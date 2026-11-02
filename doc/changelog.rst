@@ -404,6 +404,11 @@ Unreleased
 
 **Performance:**
 
+- The REPL in the browser downloads 15.7 MB less for each engine: the MNI
+  template, of which the engine reads the mask it kept, is fetched from the
+  page's site only to make that mask again (``neurolang_apps.utils.data_files``,
+  which the text embeddings use too).
+
 - The lifted solvers decline a query whose conversion to a normal form, or
   whose inclusion–exclusion, would make more than ``max_expansion_terms``
   formulas (64, ``[PROBABILISTIC_SOLVER]`` of the configuration), before
