@@ -9,11 +9,14 @@ Build what the in-browser REPL downloads, in OUTPUT_DIR:
   with the acknowledgements of each engine's data, which
   ``doc/_static/repl/credits.html`` lists,
 - ``highlight.json``, the words the page's code box colours, and
-- with torch installed (the ``embeddings`` extra), the files of the
-  engines' text embeddings, which the page fetches when a query first
-  needs them: the SPECTER2 query model for :mod:`specter2_numpy
-  <neurolang_apps.utils.specter2_numpy>` and the embeddings of the
-  studies, named in ``bundle.json`` by their path in the data directory.
+- the files the page fetches only when the engine first needs them
+  (:mod:`neurolang_apps.utils.data_files`), named in ``bundle.json`` by
+  their path in the data directory: the MNI template, which the engine
+  needs only to make again the mask it kept (the same file for every
+  engine), and, with torch installed (the ``embeddings`` extra), the files
+  of the engines' text embeddings: the SPECTER2 query model for
+  :mod:`specter2_numpy <neurolang_apps.utils.specter2_numpy>` and the
+  embeddings of the studies.
 
 ``neurosynth_iit`` is Neurosynth with tractography, and ``neurostore_iit``
 NeuroStore with the same tractogram. Their engines.yaml entry,
@@ -379,6 +382,24 @@ def write_parts(path: Path, output: Path, name: str) -> list:
     return names
 
 
+def export_template(data_dir: Path, output: Path) -> dict:
+    """
+    Move the MNI template out of *data_dir*, to *output*: the engine reads
+    the mask it kept, made from it, and the page fetches it only to make the
+    mask again. It is the same for every engine, written once under its own
+    name. Return the names of its files by its path in the data directory;
+    nothing if it is not there.
+    """
+    from neurolang_apps.utils.engine_registry import ICBM_T1
+
+    template = data_dir / "icbm" / ICBM_T1
+    if not template.exists():
+        return {}
+    names = write_parts(template, output, template.name)
+    template.unlink()
+    return {str(template.relative_to(data_dir)): names}
+
+
 def bundle_name(path: Path, engine: str = ENGINE) -> str:
     """Return the name in the bundle of the file *path* of the embeddings of
     *engine*: without ``+``, a space in the URLs of some servers."""
@@ -484,6 +505,7 @@ def bundle_engine(
         files = {} if shared else export_embeddings(
             data_dir, output, embedded, engine, embeddings_from(engine)
         )
+        files.update(export_template(data_dir, output))
         archive = Path(tmp) / data_zip(engine)
         zip_directory(data_dir, archive)
         names = write_parts(archive, output, data_zip(engine))
@@ -550,7 +572,7 @@ def main(
         for name in names_
     ]
     print(f"Wrote {', '.join(wheels)}, {', '.join(names)}, "
-          f"{', '.join(parts) or 'no embeddings'}, bundle.json and "
+          f"{', '.join(parts) or 'no files on demand'}, bundle.json and "
           f"highlight.json in {output}")
 
 
