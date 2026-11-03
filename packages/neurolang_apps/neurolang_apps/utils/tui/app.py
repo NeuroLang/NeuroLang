@@ -42,7 +42,7 @@ from .editing import session_options
 from .interrupt import call_interruptibly
 from .provenance import column_sorts
 from .results import DEFAULT_PAGE_SIZE, ResultBlock, print_next_page
-from .session import Uploads, open_session_scope
+from .session import Uploads, open_session_scope, record_written_rules
 from .submission import Submission, submission_outline
 from .statements import (
     is_comment,
@@ -202,6 +202,7 @@ class InteractiveTuiApp:
         # Those of the engine, which the page lists with the uploads.
         self.engine_tractograms = list(
             tracts.tractograms if tracts is not None else ())
+        self.written_rules: dict = {}
         open_session_scope(nl)
         if self.settings.history_path:
             self._history = FileHistory(self.settings.history_path)
@@ -483,7 +484,10 @@ class InteractiveTuiApp:
         :class:`~.submission.Submission`).
         """
         with submission:
-            return self._execute_noting_warnings(program)
+            result = self._execute_noting_warnings(program)
+            if submission.keep:
+                record_written_rules(self, program)
+        return result
 
     def _note_discarded(self, submission: Submission) -> None:
         """Tell that the failed *submission* defined nothing, if it tried."""

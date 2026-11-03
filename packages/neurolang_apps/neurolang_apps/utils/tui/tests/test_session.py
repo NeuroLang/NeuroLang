@@ -274,7 +274,9 @@ def test_logic_notation_shows_a_conditional_as_written(conditional):
         "            | selected_study(s) ∧ mentions(s, 'pain')])",
     ]
     _command(conditional, ".logic off")
-    assert "cond_num" in _command(conditional, ".datalog marg")
+    datalog = _command(conditional, ".datalog marg")
+    assert "PROB(t)) :-" in datalog and "// " in datalog
+    assert "cond_num" not in datalog
 
 
 def test_drop_removes_the_helpers_of_a_conditional(conditional):
@@ -287,6 +289,58 @@ def test_datalog_of_a_datalog_predicate(app):
     output = _command(app, ".datalog active")
     assert "active(x) :-" in output
     assert "plays(x)" in output
+
+
+def test_datalog_of_a_predicate_shows_the_rules_it_uses(app):
+    app._execute_and_display("listener(x) :- person(x), sings(x)")
+    app._execute_and_display("member(x) :- active(x)")
+    app._execute_and_display("member(x) :- listener(x)")
+    output = _command(app, ".datalog member")
+    rules = [rule for rule in output.split("\n\n") if rule.strip()]
+    assert len(rules) == 4
+    assert rules[-2].startswith("member(x) :-")
+    assert rules[-1].startswith("member(x) :-")
+    assert sum(r.startswith(("active(x) :-", "listener(x) :-")) for r in rules) == 2
+
+
+def test_datalog_of_a_conditional_predicate_used_by_another(conditional):
+    conditional._execute_and_display("top(t, p) :- marg(t, p), (p > 0.5)")
+    output = _command(conditional, ".datalog top")
+    assert "marg(t, PROB(t)) :-" in output
+    assert "cond_num" not in output and "cond_den" not in output
+    assert output.split("\n\n")[-1].startswith("top(")
+
+
+def test_datalog_shows_the_rules_as_written(app):
+    app._nl.add_tuple_set([(0, 0, 0, "s1")], name="peak")
+    app._nl.add_tuple_set([(1, 0, 0), (5, 0, 0)], name="mask")
+    app._execute_and_display(
+        "near(i, j, k, s) :- mask(i, j, k) & peak(i1, j1, k1, s) "
+        "& (EUCLIDEAN(i, j, k, i1, j1, k1) <= 3)"
+    )
+    app._execute_and_display("near_study(s) :- near(i, j, k, s)")
+    output = _command(app, ".datalog near_study")
+    assert "EUCLIDEAN(i, j, k, i1, j1, k1) ≤ 3" in output
+    assert output.split("\n\n")[-1].startswith("near_study(s) :-")
+
+
+def test_datalog_shows_a_probabilistic_rule(app):
+    app._nl.add_tuple_set([("alice", 0.5)], name="weight")
+    app._execute_and_display("likes(x) :: w :- weight(x, w)")
+    app._execute_and_display("p_likes(x, PROB) :- likes(x)")
+    output = _command(app, ".datalog p_likes")
+    assert output.split("\n\n")[0] == "likes(x) :: w :-\n    weight(x, w)"
+
+
+def test_datalog_leaves_out_the_rules_local_to_a_query(app):
+    app._execute_and_display("tmp(x) :- person(x)\nans(x) :- tmp(x)")
+    app._execute_and_display("tmp(x) :- plays(x)")
+    assert _command(app, ".datalog tmp") == "tmp(x) :-\n    plays(x)\n"
+
+
+def test_datalog_of_an_engine_the_registry_does_not_know(app):
+    app.settings.engine_name = "not_an_engine"
+    assert _command(app, ".datalog active").startswith("active(x) :-")
 
 
 def test_datalog_of_an_unknown_predicate(app):
@@ -589,6 +643,7 @@ def test_failed_submission_defines_nothing(app, program):
     assert _same_symbols(before, _session_symbols(app))
     assert sorted(_idb_names(app)) == ["active"]
     assert "'bar' is not an IDB predicate" in _command(app, ".datalog bar")
+    assert list(app.written_rules) == ["active"]
 
 
 def test_failed_rule_of_a_predicate_is_not_added(app):

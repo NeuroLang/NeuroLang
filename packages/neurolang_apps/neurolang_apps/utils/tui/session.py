@@ -24,6 +24,7 @@ import time
 import traceback
 import warnings
 from contextlib import contextmanager
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Optional
 
@@ -35,6 +36,7 @@ from rich.text import Text
 
 from nl_core.datalog import Union as DatalogUnion
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
+from nl_core.datalog.expression_processing import extract_logic_atoms
 from nl_core.datalog.expressions import AdornedSymbol
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
@@ -43,6 +45,7 @@ from nl_core.datalog.pretty_printer import (
     LogicPrettyPrinter,
     fold_probabilities,
 )
+from nl_expr.logic import Implication
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     documentation_command,
@@ -239,6 +242,7 @@ def _drop_all_rules(app, name: str, rules: tuple) -> None:
     """Remove the session's rules of the predicate *name*."""
     del app._nl.program_ir.symbol_table[Symbol(name)]
     _drop_helpers(app, name)
+    app.written_rules.pop(name, None)
     kept = len(_engine_rules(app, name))
     app.console.print(
         _removal_message(name, "rule", len(rules), kept), style="green",
@@ -258,6 +262,8 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
         _warn(app, f"Rule {number} of {name} is part of the engine.")
         return
     remaining = rules[:number - 1] + rules[number:]
+    # its rules as compiled are not numbered as those written
+    app.written_rules.pop(name, None)
     symbol_table = app._nl.program_ir.symbol_table
     if remaining:
         symbol = Symbol(name).cast(UnionOfConjunctiveQueries)
@@ -421,6 +427,7 @@ def cmd_clear(app, arg: str) -> None:
     open_session_scope(app._nl)
     app.loaded_relations.clear()
     app.loaded_ontologies.clear()
+    app.written_rules.clear()
     for line in lines or ["nothing to clear"]:
         app.console.print(line, style="green", markup=False)
 
@@ -1198,12 +1205,115 @@ def predicate_rules(app, name: str) -> list:
     return [printer.walk(rule) for rule in idb_rules(app, name) or ()]
 
 
+def _parsed_rules(parsed) -> tuple:
+    """Return the rules of the parsed program *parsed*."""
+    formulas = getattr(parsed, "formulas", None) or (parsed,)
+    return tuple(f for f in formulas if isinstance(f, Implication))
+
+
+def _predicate_name(atom):
+    """Return the name of the predicate of *atom*, or of the head of a
+    probabilistic rule, ``p :: head``; None if it is not a symbol's."""
+    atom = getattr(atom, "body", atom)
+    return getattr(atom.functor, "name", None)
+
+
+def _rules_by_name(rules) -> dict:
+    """Return the lists of the *rules* by the name of their predicate."""
+    by_name = {}
+    for rule in rules:
+        by_name.setdefault(_predicate_name(rule.consequent), []).append(rule)
+    return by_name
+
+
+def record_written_rules(app, program: str) -> None:
+    """
+    Keep the rules of the *program*, which just ran, as written.
+
+    They are kept by predicate name in the application's
+    ``written_rules``, for ``.datalog PREDICATE``, the rules as written:
+    NeuroLang compiles some rules further, for instance a conditional
+    probability into the predicate and two helpers, or a bounded
+    ``EUCLIDEAN`` distance into a relation.
+    """
+    parsed = app._nl.datalog_parser(program)
+    for name, rules in _rules_by_name(_parsed_rules(parsed)).items():
+        app.written_rules.setdefault(name, []).extend(rules)
+
+
+def _engine_rules_as_written(app) -> dict:
+    """
+    Return the rules of the engine's ``datalog_init`` by predicate name,
+    none for an engine the registry does not know, or whose rules depend on
+    a grid the session has not.
+    """
+    try:
+        config = engine_registry.get_engine_config(app.settings.engine_name)
+    except ValueError:
+        return {}
+    grid = getattr(app._nl, "template", None)
+    if grid is None and "kernel_radius_mm" in config:
+        return {}
+    program = engine_registry.filled_datalog_init(config, grid)
+    if not program:
+        return {}
+    return _rules_by_name(_parsed_rules(app._nl.datalog_parser(program)))
+
+
+def _dependency_order(rules) -> list:
+    """
+    Return the *rules* ordered so that those of a predicate come after
+    those of the predicates they use, or as they are if they are mutually
+    recursive.
+    """
+    graph = {_predicate_name(rule.consequent): set() for rule in rules}
+    for rule in rules:
+        head = _predicate_name(rule.consequent)
+        graph[head] |= {
+            _predicate_name(atom)
+            for atom in extract_logic_atoms(rule.antecedent)
+        } & graph.keys() - {head}
+    try:
+        order = list(TopologicalSorter(graph).static_order())
+    except CycleError:
+        return list(rules)
+    return sorted(
+        rules, key=lambda rule: order.index(_predicate_name(rule.consequent))
+    )
+
+
 def _print_datalog_of(app, name: str) -> None:
-    """Print the Datalog rules of the predicate *name*."""
-    rules = idb_rules(app, name)
-    if rules is None:
+    """
+    Print the Datalog rules of the predicate *name*, after those of the
+    predicates they use, each once: the program computing it.
+
+    The rules are as written, in the engine's ``datalog_init`` or in the
+    session (see :func:`record_written_rules`); the others as the engine
+    holds them.
+    """
+    symbol_table = app._nl.program_ir.symbol_table
+    if idb_rules(app, name) is None:
         _warn(app, f"{name!r} is not an IDB predicate.")
         return
+    engine = _engine_rules_as_written(app)
+    rules, to_visit, visited = {}, [name], set()
+    while to_visit:
+        predicate = to_visit.pop()
+        if predicate in visited:
+            continue
+        visited.add(predicate)
+        value = symbol_table.get(Symbol(predicate))
+        written = engine.get(predicate, []) + app.written_rules.get(
+            predicate, []
+        )
+        if not written and isinstance(value, DatalogUnion):
+            written = value.formulas
+        for rule in written:
+            rules.setdefault(rule)
+            to_visit.extend(
+                _predicate_name(atom)
+                for atom in extract_logic_atoms(rule.antecedent)
+            )
     printer = _printer(app)
     documentation = program_documentation(app._nl.program_ir).get(name)
     doc = () if documentation is None else (DatalogPrettyPrinter().walk(
@@ -1212,7 +1322,7 @@ def _print_datalog_of(app, name: str) -> None:
     app.console.print(
         query_text(
             "\n\n".join((
-                *doc, *(printer.walk(rule) for rule in _listed_rules(app, rules))
+                *doc, *(printer.walk(rule) for rule in _listed_rules(app, _dependency_order(rules)))
             )),
             "datalog", kinds=query_kinds(app),
         ),
@@ -1278,7 +1388,7 @@ def cmd_logic(app, arg: str) -> None:
 
 @command(
     ".datalog", "Show the Datalog program of the last query, or the Datalog "
-    "rules of a predicate",
+    "rules of a predicate and of those it uses",
     ".datalog [PREDICATE]",
 )
 def cmd_datalog(app, arg: str) -> None:
