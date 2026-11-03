@@ -2,6 +2,8 @@
 
 import operator
 
+import pytest
+
 from nl_expr.expressions import Constant, Query, Symbol
 from nl_expr.logic import (
     Conjunction,
@@ -175,3 +177,35 @@ def test_probabilistic_facts_and_choices():
     assert DatalogPrettyPrinter().walk(choice) == (
         "P(x) ^ (1 ÷ m) :-\n    Q(x),\n    R(m)"
     )
+
+
+a, b, c = Symbol("a"), Symbol("b"), Symbol("c")
+
+
+def _op(function):
+    return lambda left, right: Constant(function)(left, right)
+
+
+ADD, SUB, MUL, DIV, POW = map(
+    _op, (operator.add, operator.sub, operator.mul, operator.truediv,
+          operator.pow)
+)
+
+
+@pytest.mark.parametrize("expression,text", [
+    (DIV(a, MUL(b, c)), "a ÷ (b × c)"),
+    (MUL(DIV(a, b), c), "a ÷ b × c"),
+    (SUB(a, SUB(b, c)), "a − (b − c)"),
+    (MUL(ADD(a, b), c), "(a + b) × c"),
+    (ADD(a, MUL(b, c)), "a + b × c"),
+    (POW(POW(a, b), c), "(a ** b) ** c"),
+    (MUL(a, POW(b, Constant(2))), "a × b ** 2"),
+])
+def test_operands_binding_less_tightly_are_in_parentheses(expression, text):
+    assert DatalogPrettyPrinter().walk(expression) == text
+
+
+def test_probabilistic_rule_prints_its_probability():
+    p, q, v = Symbol("p"), Symbol("q"), Symbol("v")
+    rule = Implication(ProbabilisticFact(v, p(a)), q(a, v))
+    assert DatalogPrettyPrinter().walk(rule) == "p(a) :: v :-\n    q(a, v)"
