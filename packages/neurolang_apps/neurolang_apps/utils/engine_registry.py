@@ -105,6 +105,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import functools
+import math
 import re
 import sys
 import warnings
@@ -1860,17 +1861,31 @@ def _phase_atlases(nl, cfg, data_dir, engine_name, use_cache=True):
         )
 
 
+def ma_sigma_mm(cfg: Dict[str, Any]) -> float:
+    """
+    Return the standard deviation, in millimetres, of the Gaussian whose
+    full width at half maximum is the ``ma_fwhm_mm`` of the engine
+    configuration *cfg*.
+    """
+    return cfg["ma_fwhm_mm"] / (2 * math.sqrt(2 * math.log(2)))
+
+
 def filled_datalog_init(cfg, mask=None):
     """
     Return the ``datalog_init`` program of the engine configuration *cfg*,
     or None if it has none. Its ``{kernel_radius_voxels}`` is the
     ``kernel_radius_mm`` of the engine in voxels of the grid of *mask*, the
-    distances between voxel indices.
+    distances between voxel indices, and its ``{ma_sigma_mm}`` the
+    standard deviation of the ``ma_fwhm_mm`` Gaussian (:func:`ma_sigma_mm`).
     """
     datalog_init = cfg.get("datalog_init")
     if datalog_init and "{kernel_radius_voxels}" in datalog_init:
         datalog_init = datalog_init.replace(
             "{kernel_radius_voxels}", f"{kernel_radius_voxels(cfg, mask):g}"
+        )
+    if datalog_init and "{ma_sigma_mm}" in datalog_init:
+        datalog_init = datalog_init.replace(
+            "{ma_sigma_mm}", f"{ma_sigma_mm(cfg):g}"
         )
     return datalog_init
 
