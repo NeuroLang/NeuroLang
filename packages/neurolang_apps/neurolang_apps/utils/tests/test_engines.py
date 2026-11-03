@@ -2,6 +2,7 @@
 
 import numbers
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
@@ -387,6 +388,32 @@ def test_fdr_threshold_aggregation(tmp_path):
     assert engine_registry._builtin_fdr_threshold([0.5, 0.9], 0.05) == 0.0
 
 
+def test_the_width_of_the_modelled_activation_is_configured():
+    """The Gaussian of ``ma`` takes its standard deviation from the
+    engine's ``ma_fwhm_mm``: a different width changes the rule's text."""
+    import copy
+
+    from neurolang_apps.utils import engine_registry
+
+    config = copy.deepcopy(engine_registry.get_engine_config("neurosynth"))
+    assert config["ma_fwhm_mm"] == 10
+    assert "{ma_sigma_mm}" in config["datalog_init"]
+    assert "4.24" not in config["datalog_init"]
+    grid = SimpleNamespace(affine=np.diag([2.0, 2.0, 2.0, 1.0]))
+
+    def ma_rule(fwhm):
+        config["ma_fwhm_mm"] = fwhm
+        program = engine_registry.filled_datalog_init(config, grid)
+        assert "{ma_sigma_mm}" not in program
+        return next(
+            line for line in program.splitlines()
+            if line.strip().startswith("ma_value(")
+        )
+
+    assert "2 * 4.24661 ** 2" in ma_rule(10)
+    assert "2 * 8.49322 ** 2" in ma_rule(20)
+
+
 class TestNeurosynthEngineVocabulary:
     """Check the vocabulary predicates the neurosynth engine defines."""
 
@@ -453,7 +480,7 @@ class TestNeurosynthEngineVocabulary:
         assert (
             "mentions(s, t) :- term_in_study_tfidf(s, t, v)" in datalog_init
         )
-        assert "reports(s, i, j, k) :- peak_reported(i, j, k, s)" in datalog_init
+        assert "reports(s, i, j, k) :- activated(i, j, k, s)" in datalog_init
 
     def test_weighted_mention_is_declared(self):
         """Check ``weighted_mention`` has the columns of the TF-IDF."""
@@ -540,8 +567,12 @@ def _fake_relations(nl, cfg, engine_name, data_dir, rel_base_dir):
 # as a constant, not for every text (``solve_all`` cannot).
 FREE_TEXT_PREDICATES = frozenset({
     "study_similarity", "similar_study", "lift_llm", "relative_risk_llm",
-    "uniformity_llm", "ratios_llm",
+    "uniformity_llm", "ratios_llm", "association_z_llm", "uniformity_z_llm",
+    "ale_llm",
 })
+
+# The probabilistic facts a rule defines, which solve_all leaves out.
+RULE_PROBABILISTIC_FACTS = frozenset({"ma"})
 
 
 def _without_free_text_rules(config):
@@ -598,8 +629,9 @@ def _build_small_neurosynth(free_text=True, sparse_views=None):
         "term": ["memory", "memory", "language"],
         "tfidf": [0.5, 0.3, 0.02],
     })
-    mask = nib.Nifti1Image(np.ones((4, 4, 4), dtype=np.uint8), np.eye(4))
-    cortex = np.zeros((4, 4, 4), dtype=np.int16)
+    # wide enough for voxels farther than 3 voxels from the peaks of a study
+    mask = nib.Nifti1Image(np.ones((8, 8, 8), dtype=np.uint8), np.eye(4))
+    cortex = np.zeros((8, 8, 8), dtype=np.int16)
     cortex[1, 2, 3] = 1
     init = "neurolang_apps.utils.engines.neurosynth.init"
     with patch(f"{init}.fetch_neurosynth_peak_data", return_value=peaks), \
@@ -710,7 +742,7 @@ class TestNeurosynthDeclarations:
             solution = small_neurosynth.solve_all()
         assert set(signatures) == set(predicates)
         for name, arguments in signatures.items():
-            if name in FREE_TEXT_PREDICATES:
+            if name in FREE_TEXT_PREDICATES | RULE_PROBABILISTIC_FACTS:
                 continue
             frame = _relation(small_neurosynth, solution, name)
             probability = int(bool(predicates[name].get("probability")))
@@ -725,14 +757,15 @@ class TestNeurosynthDeclarations:
 
     def test_probability_declared_for_the_choice(self):
         """Check the choices over the studies and the voxels, and the
-        coverage of the atlases' regions, are the probabilistic predicates."""
+        coverage of the atlases' regions and the modelled activations of the
+        ALE, are the probabilistic predicates."""
         from neurolang_apps.utils import engine_registry
 
         assert engine_registry.get_probabilistic_predicates(
             "neurosynth"
         ) == {
             "selected_study", "selected_voxel", "schaefer_covered",
-            "schaefer400_covered", "destrieux_covered", "tian_covered",
+            "schaefer400_covered", "destrieux_covered", "tian_covered", "ma",
         }
 
 
@@ -1015,7 +1048,7 @@ class TestEngineTemplate:
     def test_the_template_is_the_mask(self, small_neurosynth):
         """Check the voxel grid of neurosynth is the MNI mask's."""
         template = small_neurosynth.template
-        assert template.shape == (4, 4, 4)
+        assert template.shape == (8, 8, 8)
         assert np.array_equal(template.affine, np.eye(4))
 
     def test_no_template_without_a_mask(self, tmp_path):
