@@ -22,9 +22,10 @@ assistant_examples:
       p_domain_given_close(q, dm, PROB) :- domain(s, dm) // close(q, s)
       ans(domain, probability) :- p_domain_given_close('a planned response must be cancelled when a stop signal appears', domain, probability)
 
-  - question: Which studies are about working memory, by its Cognitive Atlas definition, without being annotated with it?
+  - question: Which studies are about working memory, by its Cognitive Atlas definition, without being annotated with it? Give their titles.
     datalog: |-
       ans(study) :- cogat_definition('working memory', d), similar_study(d, study), ~study_concept(study, 'working memory')
+      ans(s, title) :- cogat_definition('working memory', d), similar_study(d, s), study_title(s, title), ~study_concept(s, 'working memory')
 
   - question: Which voxels do the studies of the domain executive cognitive control activate?
     datalog: |-
