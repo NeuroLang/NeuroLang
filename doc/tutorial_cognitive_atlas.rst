@@ -134,7 +134,8 @@ that mention *working memory* itself):
 
     ans(s) :- mentions(s, 'working memory')
 
-and the voxels they report, to map the concept with all its sub-concepts:
+and the voxels they activate, within 6 mm of their peaks, to map the
+concept with all its sub-concepts:
 
 .. nl-repl::
     :engine: neurostore
