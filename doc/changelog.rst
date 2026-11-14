@@ -1385,6 +1385,11 @@ v0.1a23 (2026-11-15)
   log messages only when logging is on.  The matches are the same; an
   open-world query on the Cognitive Atlas that the rewriting by its
   constraints dominates takes 215 s instead of 330 s.
+* The chase reads the bodies of the constraints of an ontology (the 10,399
+  axioms of the Cognitive Atlas) only for a predicate found nowhere else,
+  not at every stratum of every query: about 1 s less per query on the
+  engines with the Cognitive Atlas (decoding an image on neurosynth at 2 mm:
+  7.1 s to 6.0 s).
 
 * The query assistant caches its prompts on the Anthropic API, and on
   OpenRouter for Claude: the steps of
