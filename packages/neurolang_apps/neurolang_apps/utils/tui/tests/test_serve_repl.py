@@ -3953,3 +3953,20 @@ def test_assistants_are_copied_by_the_command_line(serve, tmp_path,
     assert users.assistants("bob")[0]["effort"] == "high"
     serve.main(["--users", path, "--copy-llm", "ann", "bob"])
     assert "Nothing to copy" in capsys.readouterr().out
+@pytest.mark.parametrize("target, page", [
+    ("/", "/"), ("/repl/?engine=x", "/repl/?engine=x"), ("/a#b", "/a"),
+    ("//evil.com", "/"), ("/\\evil.com", "/"), ("/\t/evil.com", "/"),
+    ("https://evil.com/", "/"), ("evil.com", "/"),
+    ("/\r\nSet-Cookie: a=b", "/"),
+])
+def test_the_page_after_login_is_of_this_site(serve, target, page):
+    assert serve.local_page(target) == page
+
+
+def test_a_header_with_a_line_break_is_refused(serve):
+    handler = serve.Handler.__new__(serve.Handler)
+    handler.request_version = "HTTP/1.1"
+    handler._headers_buffer = []
+    handler.send_header("Location", "/repl/")
+    with pytest.raises(ValueError, match="line break"):
+        handler.send_header("Location", "/\r\nSet-Cookie: a=b")
