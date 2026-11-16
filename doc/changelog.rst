@@ -356,6 +356,7 @@ Unreleased
   engine's included; ``.clear`` removes the session's, and ``.drop`` refuses
   their predicates. The page runs the statement again with the session's
   rules.
+  of the lifts of their activations); the guidance says how to write them.
 
 - Query assistant, meta-analysis engines (``neurosynth``, ``neurostore``):
   the regions a question lists (which regions, parcels or structures a
