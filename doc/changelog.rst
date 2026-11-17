@@ -328,6 +328,25 @@ Unreleased
   13 ms): with the chase fix of #1335, a session that decoded an image
   keeps 90 MB of its own instead of 0.8 GB.
 - Query assistant, meta-analysis engines (``neurosynth``, ``neurostore``):
+  examples of graphs of concepts, an edge per pair of concepts of the
+  Cognitive Atlas weighted by the similarity of the abstracts of their
+  studies (the lift of the studies closest to both definitions) or by
+  their co-activations (the correlation, across the Schaefer 400 regions,
+  of the lifts of their activations), and of the ontology of the Cognitive
+  Atlas, an edge per concept and its superclass (all of it, or the part
+  under a concept); the guidance says how to write them.
+- REPL: ``.ontology URL|PATH|UPLOADED`` loads an OWL or RDF ontology into
+  the session, as the ``ontologies`` of an engine are (the same loader,
+  ``engine_registry.load_ontology_entry``), with ``--individuals``,
+  ``--names local|prefixed`` and ``--format``. **Upload data** takes an
+  ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``, ``.n3``, ``.jsonld``) and
+  loads it with ``.ontology NAME``; on a server, which fetches no address
+  for a statement, only uploaded ones. An ontology is loaded once, the
+  engine's included; ``.clear`` removes the session's, and ``.drop`` refuses
+  their predicates. The page runs the statement again with the session's
+  rules.
+
+- Query assistant, meta-analysis engines (``neurosynth``, ``neurostore``):
   the regions a question lists (which regions, parcels or structures a
   term, a topic or a seed activates or co-activates) are answered with the
   lift of each, P(active | topic) / P(active), or with the Bayes factor
@@ -1374,6 +1393,9 @@ v0.1a23 (2026-11-15)
   j, k, u)`` on ``neurostore`` spends 1 s instead of 15 s on it.
 
 **Bug fixes:**
+
+* REPL: an unknown option of ``.image`` lists the options of the
+  command; it failed with *Cannot load ...: '--name'*.
 
 * Ontologies loaded one after the other, with ``load_ontology``, add up:
   the constraints, rules, facts and labels of a later one are added to those
