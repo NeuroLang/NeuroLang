@@ -701,6 +701,14 @@ Unreleased
   (``RelationalAlgebraFrozenSet.unique_values``), without deduplicating
   the whole relation first: the values of a column do not depend on
   duplicate rows. Same notes.
+**Performance:**
+
+- The pandas relational-algebra sets share the columns of the frames they
+  are made from, or copy, under copy-on-write (pandas 3): ``copy()``, the
+  named set made from a data frame, ``extended_projection``, the left
+  join without common columns and ``|=`` onto an empty set no longer copy
+  the rows when no write reaches them (a write copies the column it
+  changes). Before pandas 3, the copies are deep as before.
 
 **Bug fixes:**
 
