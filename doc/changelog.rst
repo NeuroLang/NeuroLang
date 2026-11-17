@@ -670,6 +670,12 @@ Unreleased
   ``REL_RISK`` compute in probabilities only, as the tutorial does, and
   asks for the construct rather than that arithmetic; its Bayes factor is
   a ``REL_RISK``.
+**Performance:**
+
+- Query assistant: a query is run once per question for its preview.
+  ``final_answer`` and the confirmation of an empty answer reuse the
+  preview of the identical (whitespace-normalised) query run before by
+  ``run_query`` or ``final_answer``, instead of running it again.
 
 **Bug fixes:**
 
