@@ -701,6 +701,13 @@ Unreleased
   ``is_conjunctive_expression_with_nested_predicates``. Fig. 2b's program
   (four named answers, neurosynth_iit), whose magic rules are walked once
   per answer, takes 20.9 s, from 22.5 s, with the same answers.
+**Performance:**
+
+- The REPL server's notes on constants take the distinct values of a
+  relation column straight from its container
+  (``RelationalAlgebraFrozenSet.unique_values``), without deduplicating
+  the whole relation first: the values of a column do not depend on
+  duplicate rows. Same notes.
 
 **Bug fixes:**
 
