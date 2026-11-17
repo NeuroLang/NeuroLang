@@ -830,8 +830,10 @@ class Sessions:
     engine (its documents' and its query model) before forking its
     sessions, which share them. The engines built ahead (:meth:`prebuild`)
     are built while the fraction *prebuild_reserve* of the memory stays
-    for the queries (see :func:`available_memory`). *build* must be
-    importable by name, as the coordinator of the builders is started
+    for the queries (see :func:`available_memory`). With *result_cache* (see
+    :class:`~neurolang_apps.utils.tui.local_backend.LocalBackend`), the
+    builder gives each engine the results its sessions share. *build* must
+    be importable by name, as the coordinator of the builders is started
     anew.
     """
 
@@ -845,6 +847,7 @@ class Sessions:
         query_seconds: Optional[float] = None,
         preload_embeddings: bool = True, uploads: Optional[dict] = None,
         prebuild_reserve: float = 0.35, memory_mb: float = 0,
+        result_cache: Optional[dict] = None,
     ):
         env = env or {}
         #: Where the sessions' uploads go, a folder each in its directory,
@@ -885,7 +888,8 @@ class Sessions:
         self._builder_conn, theirs = context.Pipe()
         options = {"data_dir": str(data_dir), "resolution": resolution,
                    "light": light, "feedback": feedback,
-                   "uploads": self.uploads, "memory_mb": memory_mb}
+                   "uploads": self.uploads, "memory_mb": memory_mb,
+                   "result_cache": result_cache}
         self._builder = context.Process(
             target=_builder, daemon=True, name="neurolang-repl-builder",
             args=(theirs, self._listener.address, authkey, options, build,
