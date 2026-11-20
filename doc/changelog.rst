@@ -676,6 +676,12 @@ Unreleased
   write the query again (a third of what the tool calls of a question
   write on the server); ``verify_provider: NAME`` sends the two requests of the check
   of an answer to a provider of their own, a smaller model.
+- The query assistant asks for its comment on each rule with its final
+  answer, not in one more request to the model after it; one is sent only
+  when the answer lacks a comment per rule. The time spent waiting for the
+  model and running its tools is shown after each answer and each tool call,
+  and the REPL server logs it, with the requests, in its activity log
+  (``llm_calls``, ``llm_seconds``, ``tool_seconds``).
 
 - Engine builds read the cached atlas activations as arrays instead of
   rebuilding a list of tuples, and ``engine_cache.digest`` hashes string

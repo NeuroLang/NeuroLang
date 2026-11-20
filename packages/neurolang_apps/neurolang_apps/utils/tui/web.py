@@ -672,6 +672,8 @@ class WebRepl:
                 "model": provider.model or provider.api,
                 **({"cost": result.usage["cost"]}
                    if "cost" in result.usage else {}),
+                "llm_seconds": round(result.model_seconds, 2),
+                "tool_seconds": round(result.tool_seconds, 2),
             }
         return Reply(
             self._output(), viewers, self.app.failed, self._tables, prompt,
