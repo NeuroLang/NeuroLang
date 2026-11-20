@@ -161,6 +161,11 @@ class AssistantConfig:
     turns the verification off. Those two requests go to the provider
     *verify_provider* (a name in the file), if any, else to the agent's:
     a smaller model checks faster than the one writing the query.
+    With *include_paper_examples*, the
+    examples are taken from the bank of the engine and from the programs
+    of the figures of the NeuroLang paper (``paper_examples``, see
+    :func:`~.examples.load_examples`); an evaluation of the assistant on
+    the paper's questions turns it off.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -169,6 +174,7 @@ class AssistantConfig:
     max_steps: int = _ASSISTANT["max_steps"]
     max_repairs: int = _ASSISTANT["max_repairs"]
     few_shot_k: int = _ASSISTANT["few_shot_k"]
+    include_paper_examples: bool = _ASSISTANT["include_paper_examples"]
     samples: int = _ASSISTANT["samples"]
     fallback_provider: Optional[ProviderConfig] = None
     verify_provider: Optional[ProviderConfig] = None

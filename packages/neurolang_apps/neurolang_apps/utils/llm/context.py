@@ -97,9 +97,12 @@ class EngineContext:
     """
 
     def __init__(self, nl, engine_name: str = "", loaded=None,
-                 ontologies=None):
+                 ontologies=None, paper_examples: Optional[bool] = None):
         self.nl = nl
         self.engine_name = engine_name
+        # Whether the examples it quotes include the paper's (None: the
+        # default of include_paper_examples).
+        self.paper_examples = paper_examples
         self.loaded = {} if loaded is None else loaded
         self.ontologies = {} if ontologies is None else ontologies
         self.declared = declared_predicates(engine_name)
@@ -336,7 +339,9 @@ class EngineContext:
             "another atom."
         )
         used = re.compile(rf"(?<![\w:]){re.escape(name)}\(")
-        for example in load_examples(self.engine_name):
+        for example in load_examples(
+            self.engine_name, self.paper_examples
+        ):
             query = example.query("datalog")
             if query and used.search(query):
                 return f"{text} For example:\n{query.strip()}"
