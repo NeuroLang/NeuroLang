@@ -188,7 +188,7 @@ Action: search_values
 Action Input: {{"pattern": "Ann"}}
 and to answer:
 Action: final_answer
-Action Input: {{"explanation": "..."}}
+Action Input: {{"explanation": "...", "comments": ["...", "..."]}}
 which answers with the query you ran last."""
 
 TOOLS = [
@@ -247,13 +247,16 @@ TOOLS = [
     {
         "name": "final_answer",
         "description": "Give a one-sentence explanation of what the final "
-        "query computes; the query is the last one run with run_query, "
+        "query computes and, for each of its rules in order, one short line "
+        "(at most 15 words) saying what it computes in terms of the question, "
+        "not of the syntax; the query is the last one run with run_query, "
         "unless another is given.",
         "parameters": {
             "type": "object",
             "properties": {
                 "query": {"type": "string"},
                 "explanation": {"type": "string"},
+                "comments": {"type": "array", "items": {"type": "string"}},
             },
             "required": ["explanation"],
         },
