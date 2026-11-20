@@ -1278,11 +1278,11 @@ paper_examples:
       replicate(b, t, p) :- RESAMPLE[boot_studies](p_given(t, p)) = b
       log_ratio_b(b, r) :- replicate(b, 'fear', f), replicate(b, 'pain', q), (r == log(f / q))
       interval(percentile(r, 2.5), percentile(r, 97.5)) :- log_ratio_b(b, r)
-      term_studies(t, count(s)) :- about_term(s, t)
+      support_studies(t, count(s)) :- about_term(s, t)
       term_active(t, count(s)) :- about_term(s, t), near_amygdala(s)
       supported(t) :- term_active(t, n), (n >= 10)
       ans[answer](fear, pain, log_ratio, ci_low, ci_high) :- p_given('fear', fear), p_given('pain', pain), supported('fear'), supported('pain'), (log_ratio == log(fear / pain)), interval(ci_low, ci_high)
-      ans[evidence](term, studies, active) :- topic(term), term_studies(term, studies), term_active(term, active)
+      ans[evidence](term, studies, active) :- topic(term), support_studies(term, studies), term_active(term, active)
 
   - question: Is the left amygdala, a peak within 3 mm of it, activated more often by studies whose abstracts use the term fear frequently, a TF-IDF above 0.1, than by those using pain so? Give the log ratio with a 95% bootstrap interval.
     id: paper.q1_reading_b
@@ -1299,11 +1299,11 @@ paper_examples:
       replicate(b, t, p) :- RESAMPLE[boot_studies](p_given(t, p)) = b
       log_ratio_b(b, r) :- replicate(b, 'fear', f), replicate(b, 'pain', q), (r == log(f / q))
       interval(percentile(r, 2.5), percentile(r, 97.5)) :- log_ratio_b(b, r)
-      term_studies(t, count(s)) :- about_term(s, t)
+      support_studies(t, count(s)) :- about_term(s, t)
       term_active(t, count(s)) :- about_term(s, t), near_amygdala(s)
       supported(t) :- term_active(t, n), (n >= 10)
       ans[answer](fear, pain, log_ratio, ci_low, ci_high) :- p_given('fear', fear), p_given('pain', pain), supported('fear'), supported('pain'), (log_ratio == log(fear / pain)), interval(ci_low, ci_high)
-      ans[evidence](term, studies, active) :- topic(term), term_studies(term, studies), term_active(term, active)
+      ans[evidence](term, studies, active) :- topic(term), support_studies(term, studies), term_active(term, active)
 
   - question: Is the left amygdala, a peak within 3 mm of it, activated more often by studies probably about fear, each with probability its TF-IDF weight, than by those probably about pain? Give the log ratio with a 95% bootstrap interval.
     id: paper.q1_reading_c
@@ -1321,8 +1321,8 @@ paper_examples:
       log_ratio_b(b, r) :- replicate(b, 'fear', f), replicate(b, 'pain', q), (r == log(f / q))
       interval(percentile(r, 2.5), percentile(r, 97.5)) :- log_ratio_b(b, r)
       term_support(s, t) :- weighted_mention(s, t, w)
-      term_studies(t, count(s)) :- term_support(s, t)
+      support_studies(t, count(s)) :- term_support(s, t)
       term_active(t, count(s)) :- term_support(s, t), near_amygdala(s)
       supported(t) :- term_active(t, n), (n >= 10)
       ans[answer](fear, pain, log_ratio, ci_low, ci_high) :- p_given('fear', fear), p_given('pain', pain), supported('fear'), supported('pain'), (log_ratio == log(fear / pain)), interval(ci_low, ci_high)
-      ans[evidence](term, studies, active) :- topic(term), term_studies(term, studies), term_active(term, active)
+      ans[evidence](term, studies, active) :- topic(term), support_studies(term, studies), term_active(term, active)
