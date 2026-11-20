@@ -54,6 +54,15 @@ Unreleased
   internal form, and the negation of an atom as ``¬S(y)``, which the
   Datalog parser reads, rather than ``¬(S(y))``.
 
+- Query assistant: the programs of the figures of the NeuroLang paper are
+  examples of the assistant, ``paper_examples`` next to the banks (Fig.
+  1a-d and f, Fig. 2a, c and d and the three readings of Fig. 4 in
+  ``coordinate_meta_analysis``; Fig. 1e and 2b in ``iit_tractogram``),
+  each with an id (``paper.fig1a``...), used when the setting
+  ``include_paper_examples`` is on (by default); an evaluation on the
+  paper's questions turns it off. Every example has an id, and the
+  agent's result records those of its prompt (``example_ids``).
+
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
