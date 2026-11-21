@@ -58,6 +58,17 @@ Unreleased
   internal form, and the negation of an atom as ``¬S(y)``, which the
   Datalog parser reads, rather than ``¬(S(y))``.
 
+- Query assistant: an engine may set the time limits of the queries the
+  assistant runs (``assistant_query_timeout``) and of their check
+  (``assistant_check_timeout``, new: the dry run of ``check_query``, which
+  had none), which a ``query_timeout`` or ``check_timeout`` of ``llm.yaml``
+  wins over, the defaults (30 and 120 s) coming last. The engines with
+  tractography give 300 and 180 s, as a program over a bundle takes tens of
+  seconds to minutes; after a timeout, their guidance asks for one bundle
+  at a time, bound first (``assistant_timeout_guidance``). The ``/mcp`` of
+  the REPL server and ``neurolang-query --mcp`` take them too. A refusal of
+  the provider's safeguards is asked again once.
+
 - Query assistant: the programs of the figures of the NeuroLang paper are
   examples of the assistant, ``paper_examples`` next to the banks (Fig.
   1a-d and f, Fig. 2a, c and d and the three readings of Fig. 4 in
