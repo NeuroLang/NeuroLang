@@ -563,7 +563,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         return logic.Union(restrict_to_constants_used(
             rules.formulas, readers,
             kept=(*kept, *(goal.consequent.functor for goal in goals)),
-            max_copies=config.getint("MAGIC_SETS", "constant_copies"),
         ))
 
     @staticmethod
