@@ -305,3 +305,18 @@ def test_head_variable_missing_from_body_named():
         dl.walk(Implication(P(x, y), Q(x) & ~Q(x)))
     assert exc_info.value.rule == 'P'
     assert exc_info.value.variables == ('y',)
+def test_is_conjunctive_negation():
+    """Conjunctions of atoms, negated or not, and of the truth values are
+    conjunctive; other constants and disjunctions are not."""
+    P, Q, f = S_('P'), S_('Q'), S_('f')
+    x, y = S_('x'), S_('y')
+    assert sdn.is_conjunctive_negation(C_(True))
+    assert sdn.is_conjunctive_negation(C_(False))
+    assert sdn.is_conjunctive_negation(logic.Conjunction((
+        P(x), logic.Negation(Q(x, y)), Q(f(x), y), C_(True)
+    )))
+    assert not sdn.is_conjunctive_negation(C_('a'))
+    assert not sdn.is_conjunctive_negation(logic.Conjunction((P(x), y)))
+    assert not sdn.is_conjunctive_negation(
+        logic.Disjunction((P(x), Q(x, y)))
+    )

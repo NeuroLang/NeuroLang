@@ -665,6 +665,21 @@ Unreleased
   ``REL_RISK`` compute in probabilities only, as the tutorial does, and
   asks for the construct rather than that arithmetic; its Bayes factor is
   a ``REL_RISK``.
+**Performance:**
+
+- Query assistant: a query is run once per question for its preview.
+  ``final_answer`` and the confirmation of an empty answer reuse the
+  preview of the identical query text run before by
+  ``run_query`` or ``final_answer``, instead of running it again.
+- Rules walked into a program: ``is_conjunctive_negation``, the guard of
+  type resolution and of the translation of rules to Datalog, built a
+  ``Constant(True)`` and a ``Constant(False)``, inferring their types, for
+  every node of the body it visited (1.3 ms a rule of six atoms); it
+  compares with ``TRUE`` and ``FALSE`` of ``nl_expr.logic`` (28 µs), as do
+  ``is_conjunctive_expression`` and
+  ``is_conjunctive_expression_with_nested_predicates``. Fig. 2b's program
+  (four named answers, neurosynth_iit), whose magic rules are walked once
+  per answer, takes 20.9 s, from 22.5 s, with the same answers.
 
 **Bug fixes:**
 
