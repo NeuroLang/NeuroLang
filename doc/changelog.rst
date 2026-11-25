@@ -450,6 +450,12 @@ Unreleased
   image-decoding examples of neurostore take 5.4 to 6.0 s rather than 5.7
   to 6.3 s (with the materialised ``term_studies``), and the banks 9 %
   (neurostore) and 18 % (neurosynth) less in all.
+- Named answers: the code reachable from a query, which the
+  post-processing of each answer's magic rules and the stratification of
+  the program read, was searched once from each rule of each predicate of
+  the query, finding the same rules each time; it is searched once from
+  all of them. Fig. 2b's program (four named answers, neurosynth_iit)
+  takes 21.2 s, from 22.5 s, with the same answers.
 
 - Lifted inference: a conjunction implies ``v != c`` when a positive
   deterministic atom of it has ``v`` where none of its tuples has the
