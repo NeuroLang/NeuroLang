@@ -31,6 +31,12 @@ Unreleased
   query assistant's syntax reference describes it, and the highlighting,
   completion and help lists have it.
 
+- Query assistant: the syntax reference now says up front that a
+  probabilistic relation cannot be queried as plain data and that its rows
+  are seen with ``ans(x, p) :- PROB[a(x)] = p``; on the benchmark questions
+  where agents had hit the refusal, a local model fell from 14 questions
+  hitting it to 4.
+
 - ``PROB[COUNT(x) >= k | a(g, x)] = p``: the probability that an event
   holds for at least (or ``>``, ``==``, ``!=``, ``<``, ``<=``) ``k``
   values of ``x``, per group; ``//`` conditions as in ``PROB``. The lifted

@@ -94,7 +94,9 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, studies) :- term_count(term, studies)`; without group
   `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
 - Probabilities over probabilistic relations (e.g. a probabilistic
-  choice): `ans(term, probability) :-
+  choice). A probabilistic relation cannot be queried as plain data: to
+  see its rows, query them with their probabilities,
+  `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
   `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
