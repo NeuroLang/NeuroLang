@@ -202,6 +202,16 @@ def test_interactive_rules():
     assert res == expected
 
 
+def test_a_word_of_the_grammar_without_category_is_a_reserved_word(
+    monkeypatch
+):
+    from .. import interactive_parsing
+
+    monkeypatch.delitem(interactive_parsing.TERMINALS_TO_CATEGORIES, 'MARG')
+    res = LarkCompleter(COMPILED_GRAMMAR).complete('A(x):-').token_options
+    assert 'MARG' in res['Reserved words']['values']
+
+
 def test_interactive_aggregation():
     completer = LarkCompleter(COMPILED_GRAMMAR)
 

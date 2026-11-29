@@ -184,15 +184,18 @@ class LarkCompleter:
 
             t_pattern = t_pattern.replace('\\\\b', '\\b').replace('\\\\', '')
 
-            # Add the processed accepted token to the final dictionary
+            # Add the processed accepted token to the final dictionary; a
+            # word of the grammar without a category is a reserved word
+            if t_name in TERMINALS_TO_CATEGORIES or not t_pattern.isidentifier():
+                category = TERMINALS_TO_CATEGORIES[t_name]
+            else:
+                category = CATEGORIES[7]
             if ('|' in t_pattern):
                 t_pattern = t_pattern.replace(
                     '(?:', '').replace(')', '').split('|')
                 for pattern in t_pattern:
-                    accepted_tokens[TERMINALS_TO_CATEGORIES[t_name]]["values"].add(
-                        pattern)
+                    accepted_tokens[category]["values"].add(pattern)
             else:
-                accepted_tokens[TERMINALS_TO_CATEGORIES[t_name]
-                                ]["values"].add(t_pattern)
+                accepted_tokens[category]["values"].add(t_pattern)
 
         return CompleteResult(len(text), "", accepted_tokens)

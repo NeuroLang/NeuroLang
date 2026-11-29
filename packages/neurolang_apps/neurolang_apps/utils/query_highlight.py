@@ -17,6 +17,9 @@ import functools
 import os
 import re
 
+from neurolang.frontend.datalog.standard_syntax import compiled_grammar
+from neurolang_apps.utils.squall_completion import terminal_words
+
 _TOKEN = re.compile(
     r"""(?P<string>"[^"]*"?|'[^']*'?)"""
     r"|(?P<comment>%.*)"
@@ -25,12 +28,13 @@ _TOKEN = re.compile(
     r"|(?P<operator>:~:|:-|::|:=|-:|//|==|<=|>=|!=|\*\*|[^\w\s])"
 )
 
-# The keywords of the Datalog grammar.
-DATALOG_KEYWORDS = frozenset({
-    "AGGREGATE", "COUNT", "EXISTS", "EXPECT", "EXPECT_NORM", "MARG", "PROB",
-    "SUCC", "ans", "exists",
-    "False", "True", "lambda", "st",
-})
+# The keywords of the Datalog grammar: the words of its terminals, as
+# ``squall_keywords`` gives those of SQUALL.
+DATALOG_KEYWORDS = frozenset(
+    word
+    for terminal in compiled_grammar().terminals
+    for word in terminal_words(terminal.pattern)
+)
 
 # The operators of the Datalog grammar that are highlighted.
 DATALOG_OPERATORS = frozenset({

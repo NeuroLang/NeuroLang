@@ -25,8 +25,8 @@ NAME_TERMINALS = frozenset({
 # report the terminals allowed at the end of the text.
 _SENTINEL = "\x01"
 
-_KEYWORD = re.compile(r"[A-Za-z]{2,}|a")
-_ALTERNATIVES = re.compile(r"\(\?:([A-Za-z|]+)\)")
+_KEYWORD = re.compile(r"[A-Za-z][A-Za-z_]+|a")
+_ALTERNATIVES = re.compile(r"\(\?:([^()]+)\)")
 _SENTENCE_END = re.compile(r"\.(?=\s)")
 
 
@@ -35,8 +35,8 @@ def terminal_words(pattern) -> list:
     Return the keywords a terminal *pattern* of the grammar matches.
 
     A string pattern gives its word, a regular expression made of
-    alternative words, as ``(?:every|all)``, gives each word; other
-    patterns, and punctuation, give none.
+    alternatives, as ``(?:every|all)`` or ``(?:True|⊤)``, gives each of
+    them that is a word; other patterns, and punctuation, give none.
     """
     if pattern.type == "str":
         candidates = [pattern.value]
