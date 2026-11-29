@@ -59,9 +59,17 @@ RULES_V2 = (
     "of f summed over the answers of the event; EXPECT[1 | event] = n is the "
     "expected number of answers."
 )
+# Amendment 6: the scope of EXPECT, with PQ_GUIDANCE=v3 (v2 and this).
+RULES_V3 = (
+    "EXPECT sums over every variable of its event, unlike PROB, which "
+    "marginalises them: a variable the question does not count goes under "
+    "exists(...). EXPECT[1 | exists(y; a(x, y))] = n is the expected number "
+    "of x; EXPECT[1 | a(x, y)] = n is the expected number of pairs (x, y)."
+)
 GUIDANCE = "\n".join(
     [language_notes(), UNCERTAINTY_DATALOG, ANSWER_DATALOG]
-    + ([RULES_V2] if os.environ.get("PQ_GUIDANCE") == "v2" else [])
+    + ([RULES_V2] if os.environ.get("PQ_GUIDANCE") in ("v2", "v3") else [])
+    + ([RULES_V3] if os.environ.get("PQ_GUIDANCE") == "v3" else [])
 )
 
 

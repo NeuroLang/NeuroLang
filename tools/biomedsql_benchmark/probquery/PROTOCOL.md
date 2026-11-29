@@ -173,3 +173,21 @@ The rule is mechanical. 20 answers are also classified by hand, and their agreem
 **Run B, recorded before the run (2026-11-27).** `EXPECT` (#1419) is merged (master 07793ce14); `PROB[COUNT(x) θ k | ...]` (#1424) is not, so the
 guidance gives the `EXPECT` syntax only (one sentence appended to `RULES_V2` in `datalog_agent.py`). The NeuroLang commit of each run is written
 in its log.
+
+## Amendment 6, before the run it describes (2026-11-29): the scope of EXPECT, Qwen on P7
+**Why.** In run B, Qwen3.6-27B wrote all 18 P7 questions with `EXPECT` and got 9 right (17 in its original S2 run). Each wrong answer left a
+variable the question does not count free in the event, so `EXPECT[1 | ...]` counted combinations. The run B guidance gave the `EXPECT` syntax
+but not its scope.
+
+**Run C.**
+- `PQ_GUIDANCE=v3`: the run B guidance plus one sentence (`RULES_V3` in `datalog_agent.py`): "EXPECT sums over every variable of its event,
+  unlike PROB, which marginalises them: a variable the question does not count goes under exists(...). EXPECT[1 | exists(y; a(x, y))] = n is
+  the expected number of x; EXPECT[1 | a(x, y)] = n is the expected number of pairs (x, y)." It uses generic predicates, and paraphrases
+  `tutorial_datalog.rst`.
+- Qwen3.6-27B, S2, the 18 scored P7 questions only, NeuroLang master 07793ce14, the vLLM settings of amendment 4. Results in
+  `results/qwen36-27b-guidance-v3/`.
+- *Primary:* P7 accuracy against run B (9/18), paired by question, intervals resampling the 3 P7 templates (wide; reported anyway).
+- *Specific prediction:* the 9 wrong P7 answers of run B, all free-variable over-counts, become correct, and the 9 right ones stay right.
+- *Also reported:* the declarative share and how many answers use `exists` inside `EXPECT`.
+- One run. Infrastructure failures (the server unreachable, the model never called) are rerun once and reported as such. The other levels are not
+  rerun, so no claim is made about v3 on P1–P6.
