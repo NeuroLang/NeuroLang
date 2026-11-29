@@ -292,8 +292,8 @@ def test_a_threshold_comparison_in_the_event(comparison, k):
 def test_a_choice_counts_at_most_one(comparison, k):
     """The values of a choice are exclusive: the count is 1."""
     expected = {">=2": 0., ">=1": 1., "<2": 1.}[f"{comparison}{k}"]
-    rows = rows(f"ans(p) :- PROB[COUNT(s) {comparison} {k} | sel(s)] = p")
-    assert (rows[0][0] if rows else 0.) == pytest.approx(expected)
+    found = rows(f"ans(p) :- PROB[COUNT(s) {comparison} {k} | sel(s)] = p")
+    assert (found[0][0] if found else 0.) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("lifted_only", [True, False])
