@@ -10,12 +10,9 @@ from collections import defaultdict
 
 import pytest
 
-from nl_core.probabilistic import dalvi_suciu_lift
 from nl_expr.exceptions import NeuroLangException, NonLiftableException
 from ...frontend import NeurolangPDL
-from .test_count_threshold import (
-    CHOICES, FACTS, GROUPS, KEPT, LIFTED_ONLY, engine, rows, worlds
-)
+from .test_count_threshold import CHOICES, GROUPS, KEPT, rows, worlds
 
 # a probability this close to 0 or 1 is that of an impossible or certain event
 EPSILON = 1e-12
@@ -158,9 +155,6 @@ def test_a_choice(lifted_only):
         ["inside"], ["sel"]
     )
     assert_relative_risks(by_group(program, lifted_only), expected)
-    assert expected[()] == pytest.approx(
-        by_group(program, False)[()]
-    )
 
 
 @BOTH_ENGINES
@@ -265,23 +259,20 @@ def test_what_is_refused(program, message):
 
 
 def test_the_tutorial_block():
-    """The facts and the query of the tutorial, as written."""
-    answers = NeurolangPDL().execute_datalog_program("""
-        0.4 ^ selected('s1').
-        0.3 ^ selected('s2').
-        0.2 ^ selected('s3').
-        0.1 ^ selected('s4').
-        mentions('s1', 'fear').
-        mentions('s2', 'fear').
-        activates('s1', 'amygdala').
-        activates('s2', 'amygdala').
-        activates('s4', 'amygdala').
-        activates('s2', 'insula').
-        activates('s3', 'insula').
-        activates('s1', 'hippocampus').
-        activates('s2', 'hippocampus').
-        ans(r, rr) :- RR[exists(s; selected(s), activates(s, r)) // exists(u; selected(u), mentions(u, 'fear'))] = rr
-    """)
-    assert {r: round(rr, 3) for r, rr in map(tuple, answers)} == {
-        "amygdala": 3., "insula": 0.643,
+    """The statements of the tutorial, as written, typed one at a time as
+    the REPL does."""
+    block = """
+        0.9 :: peak('s1', 1).
+        0.6 :: peak('s1', 2).
+        0.3 :: peak('s1', 3).
+        0.5 :: peak('s2', 1).
+        0.5 :: peak('s2', 2).
+        0.4 :: peak('s3', 1).
+        ans(s, rr) :- RR[peak(s, x), (x < 3) // peak(s, y), (y > 1)] = rr
+    """
+    nl = NeurolangPDL()
+    for statement in block.strip().splitlines():
+        answers = nl.execute_datalog_program(statement.strip())
+    assert {s: round(rr, 3) for s, rr in map(tuple, answers)} == {
+        "s1": 1.093, "s2": 2.,
     }

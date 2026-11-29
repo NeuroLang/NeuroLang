@@ -432,6 +432,13 @@ Unreleased
 
 **Bug fixes:**
 
+- A query on the probabilistic facts of a predicate written in separate
+  submissions, as in the REPL (``0.9 :: peak('s1', 1).`` then ``0.6 ::
+  peak('s1', 2).``, then ``PROB[peak(s, x)] = p``), failed with an
+  ``AttributeError``: the facts were kept as rules, and only those of a
+  query-based fact were read as relations. They are now the relation of the
+  facts of one program.
+
 - A comparison of a variable with a constant inside a negated existential,
   as ``solo(1), ~exists(z; solo(z), (z > 2))``, was dropped by the
   shattering when the relation of its atom was shattered on a constant, and

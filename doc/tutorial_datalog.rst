@@ -592,29 +592,25 @@ variable joins the head of the rule.
 
 .. nl-repl::
 
-    0.4 ^ selected('s1').
-    0.3 ^ selected('s2').
-    0.2 ^ selected('s3').
-    0.1 ^ selected('s4').
-    mentions('s1', 'fear').
-    mentions('s2', 'fear').
-    activates('s1', 'amygdala').
-    activates('s2', 'amygdala').
-    activates('s4', 'amygdala').
-    activates('s2', 'insula').
-    activates('s3', 'insula').
-    activates('s1', 'hippocampus').
-    activates('s2', 'hippocampus').
-    ans(r, rr) :- RR[exists(s; selected(s), activates(s, r)) // exists(u; selected(u), mentions(u, 'fear'))] = rr
+    0.9 :: peak('s1', 1).
+    0.6 :: peak('s1', 2).
+    0.3 :: peak('s1', 3).
+    0.5 :: peak('s2', 1).
+    0.5 :: peak('s2', 2).
+    0.4 :: peak('s3', 1).
+    ans(s, rr) :- RR[peak(s, x), (x < 3) // peak(s, y), (y > 1)] = rr
 
-The selected study mentions *fear* with probability 0.7. For the amygdala,
-:math:`P(a) = 0.8`, :math:`P(a \land b) = 0.7`: given *fear* it is
-activated for certain, and given no *fear* with probability
-:math:`0.1 / 0.3`, so :math:`\mathrm{RR} = 1 / (1/3) = 3`. For the insula,
-:math:`P(a) = 0.5` and :math:`P(a \land b) = 0.3`, :math:`P(a \mid b) =
-3/7`, :math:`P(a \mid \lnot b) = 2/3` and :math:`\mathrm{RR} = 9/14 \approx
-0.643`. The hippocampus is activated exactly when *fear* is mentioned,
-:math:`P(a \land \lnot b) = 0`: no row, see below.
+Here ``peak(s, k)`` holds when study ``s`` has a peak of size ``k``; the
+event :math:`a` is that ``s`` has a peak smaller than 3 and :math:`b` that
+it has one larger than 1, and the two share the peaks of size 2, which
+makes them dependent. For ``s1``, :math:`P(a) = 0.96`, :math:`P(b) = 0.72`
+and :math:`P(a \land b) = 0.708` (the peak of size 2, or the peaks 1 and 3),
+so :math:`P(a \mid b) = 0.708 / 0.72 = 0.983`, :math:`P(a \mid \lnot b) =
+(0.96 - 0.708) / (1 - 0.72) = 0.9` and :math:`\mathrm{RR} = 1.093`. For
+``s2``, :math:`P(a) = 0.75`, :math:`P(b) = P(a \land b) = 0.5`: given
+:math:`b`, :math:`a` is certain, and given :math:`\lnot b` it has
+probability 0.5, so :math:`\mathrm{RR} = 2`. ``s3`` has no peak larger
+than 1, :math:`P(b) = 0`: no row, see below.
 
 **Undefined values.** A group has a row when the ratio is a finite
 number. It has none where :math:`P(b) = 0` (as for the conditional
@@ -634,8 +630,9 @@ Read a relative risk of more than about :math:`10^{12}` as infinite.
 variable of both events that occurs nowhere else in the rule would be
 projected jointly in :math:`a \land b` but separately in :math:`a` and
 :math:`b`, for which :math:`P(a \land \lnot b) = P(a) - P(a \land b)` does
-not hold, so it is refused. Bind them with ``exists`` and different names,
-as above, or make them groups (write them in the head).
+not hold, so it is refused. Bind them with ``exists`` and different names
+(``RR[exists(x; a(x)) // exists(y; b(y))]``), or make them groups (write
+them in the head).
 
 **Why it is right, and the rewriting.** :math:`a` is the disjoint union of
 :math:`a \land b` and :math:`a \land \lnot b`, so
