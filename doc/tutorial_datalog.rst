@@ -171,6 +171,13 @@ parentheses a comparison keeps its own: ``b(x), (x < 3)``.
    ``a(x) | b(x)``.  A conditional probability is written with ``//`` only.
    Before, ``|`` was a synonym of ``//``.
 
+A predicate without arguments, such as the event of a probabilistic query,
+may be written without parentheses: ``event`` is ``event()``, in a head
+(``event :- a(x), ~b``), in a body, and inside ``PROB[...]``, ``EXPECT[...]``
+and ``exists(...)``, as in ``ans(p) :- PROB[event] = p``. A fact is written
+``event.`` with its dot. ``ans()``, the head of a probabilistic rule
+(``event() :: 0.3 :- b(x)``) and ``RESAMPLE[...]`` keep their parentheses.
+
 2.3 The Query Predicate — ``ans(...)``
 ----------------------------------------
 
