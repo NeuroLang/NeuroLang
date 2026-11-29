@@ -153,3 +153,20 @@ Exploratory:
   variable that occurs nowhere else in the rule, and an anonymous variable occurs nowhere else by construction, so it is summed: P7a-0 counts
   indication rows (1037 against 0.88). Sonnet avoided this by projecting the columns away in helper rules (`hcc(drug) :- drug_indication(...)`).
   `EXPECT[COUNT(x) | ...]` (#1444) projects every variable but `x`, the anonymous ones included, so it would not have this failure.
+
+## Amendment 7, run D: saying up front how to look at a probabilistic relation
+- `PQ_GUIDANCE=v2 PQ_INSPECT=1`, master 07793ce14, the 15 questions where run B hit the refusal. Sonnet job 994239, Qwen job 994238. Answers
+  in `results/sonnet-inspect/` and `results/qwen36-27b-inspect/`. Run B on the same 15 questions is the baseline (Qwen: with the rerun of
+  amendment 5).
+
+| On the same 15 questions | Sonnet run B | Sonnet run D | Qwen run B | Qwen run D |
+|---|---|---|---|---|
+| Refusals of a plain query on a probabilistic relation | 2 in 2 questions | 1 in 1 | 15 in 14 | **5 in 4** |
+| Model calls per question | 3.6 | 3.5 | 8.9 | **5.9** |
+| Correct | 15 | 15 | 12 | 14 |
+| Declarative | 14 | 14 | 14 | 14 |
+
+- **Primary:** the refusals fall for both models: Qwen from 14 questions to 4, Sonnet from 2 to 1.
+- **Prediction (near 0), partly met:** 4 Qwen questions still hit it (P5d-0, P5d-5, P6c-2, P7a-3), and 1 Sonnet question (P5d-5).
+- **Also:** Qwen needs 3 fewer model calls per question, and gets 2 more right; no other measure moves. The questions were selected on run B's
+  refusals, so part of the fall is regression to the mean.
