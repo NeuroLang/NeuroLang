@@ -27,6 +27,15 @@ Unreleased
   ``k`` values was ``O(n^k)`` for ``k`` at most 4, of a single atom); it
   now covers events of several atoms, deterministic ones and comparisons.
 
+- ``EXPECT[COUNT(x) | a(g, x, y)] = n``: the expected number of distinct
+  values of ``x`` for which the event holds, per group, the other variables
+  of the event being projected: sugar for
+  ``EXPECT[1 | exists(y; a(g, x, y))] = n``, where ``EXPECT[1 | a(g, x, y)]``
+  counts the pairs. ``COUNT(x)`` names what is counted as in
+  ``PROB[COUNT(x) >= k | a]``, with its rules (one variable, occurring
+  nowhere else in the rule); ``//`` conditions as in ``EXPECT``;
+  ``EXPECT_NORM[COUNT(x) | a]`` is refused, it is always 1.
+
 - ``EXPECT[f | a] = e`` and ``EXPECT_NORM[f | a] = e``, the expected value
   of ``f`` summed over the answers of a probabilistic query,
   :math:`\sum_x f(g, x)\,P[a(g, x)]` per group :math:`g` (``//`` conditions

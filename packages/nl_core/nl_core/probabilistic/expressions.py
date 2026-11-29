@@ -11,6 +11,7 @@ from nl_expr.logic import (
 )
 
 PROB = Symbol("PROB")
+COUNT = Symbol("COUNT")
 
 
 class ProbabilisticBinaryLogicOperator(BinaryLogicOperator):
@@ -32,7 +33,8 @@ class Expectation(LogicOperator):
     ``EXPECT[function | event // known] = result`` in the body of a rule:
     the expected value of *function* summed over the answers of *event*,
     knowing *known* (``TRUE`` for none); *normalised*, a boolean constant,
-    for ``EXPECT_NORM``.
+    for ``EXPECT_NORM``. *function* is ``COUNT(x)`` for
+    ``EXPECT[COUNT(x) | event]``, the expected number of values of ``x``.
     """
 
     def __init__(self, function, event, known, normalised, result):

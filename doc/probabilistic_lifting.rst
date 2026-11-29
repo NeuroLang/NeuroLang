@@ -33,6 +33,18 @@ plans`_, its proof.
    ``EXPECT[1 | r(x), s(x, y), t(y)] = e`` is solved by the lifted
    solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused.
 
+   ``EXPECT[COUNT(x) | a(g, x, Y)] = n`` is the same rewrite after one
+   more: it is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``, ``Y`` the
+   variables of the event other than ``g`` and ``x``. Let
+   :math:`\mathbf 1_{g,x}(W)` be the indicator that
+   :math:`\exists Y\, a(g, x, Y)` holds in the world :math:`W`; the number
+   of distinct :math:`x` is :math:`N_g = \sum_x \mathbf 1_{g,x}`, and
+   :math:`\mathbb E[N_g] = \sum_x P[\exists Y\, a(g, x, Y)]` by the
+   linearity of the expectation. The probabilities are those of ``PROB``
+   rules over the event with :math:`Y` projected, planned as any other.
+   ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
+   itself, so it is refused.
+
 Solvers and their order
 -----------------------
 
