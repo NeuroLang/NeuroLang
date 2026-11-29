@@ -18,8 +18,18 @@ def test_interactive_facts():
     completer = LarkCompleter(COMPILED_GRAMMAR)
 
     res = completer.complete('A').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'/', '+', '*', '**', '-'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': set()},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {':~:', '←', ':-', '→', '::', ':=', '-:', '^'}},
+     'Functions': {'values': set()},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': set()},
+     'Operators': {'values': {'/', '*', '-', '+', '**'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': set()},
+     'Signs': {'values': {'|', '∧', '&', '(', '∨', ','}},
+     'Strings': {'values': set()},
+     'Text': {'values': set()}}
     assert res == expected
 
     res = completer.complete('A(').token_options
@@ -92,8 +102,31 @@ def test_interactive_rules():
     assert res == expected
 
     res = completer.complete('A(x):-B').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': {'False', '⊥', '⊤', 'True'}},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {'.'}},
+     'Functions': {'values': {'lambda'}},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': {'<float>', '<integer>'}},
+     'Operators': {'values': {'//', '¬', '-', '~'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': {'EXISTS',
+                                   'EXPECT',
+                                   'EXPECT_NORM',
+                                   'MARG',
+                                   'PROB',
+                                   'RESAMPLE',
+                                   'RR',
+                                   'SUCC',
+                                   'ans',
+                                   'exists'}},
+     'Signs': {'values': {'&', '(', '∨', '|', '∃', ',', '∧', '@'}},
+     'Strings': {'values': {'<cmd_identifier>', '<text>', '<iri>', '<identifier_regexp>'}},
+     'Text': {'values': set()},
+     'base symbols': {'values': set()},
+     'commands': {'values': set()},
+     'functions': {'values': set()},
+     'query symbols': {'values': set()}}
     assert res == expected
 
     res = completer.complete('A(x):-B(').token_options
@@ -162,8 +195,18 @@ def test_interactive_rules():
     assert res == expected
 
     res = completer.complete('A(x):-B(x, y), C(3, z), (z').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'<=', '==', '>=', '**', '>', '+', '/', '<', '-', '*', '!='}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': set()},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': set()},
+     'Functions': {'values': set()},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': set()},
+     'Operators': {'values': {'/', '*', '-', '+', '**', '<=', '<', '==', '!=', '>', '>='}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': set()},
+     'Signs': {'values': {'|', ')', '∧', '&', '(', '∨', ','}},
+     'Strings': {'values': set()},
+     'Text': {'values': set()}}
     assert res == expected
 
     res = completer.complete('A(x):-B(x, y), C(3, z), (z ==').token_options
@@ -235,8 +278,18 @@ def test_interactive_uri():
     completer = LarkCompleter(COMPILED_GRAMMAR)
 
     res = completer.complete(f'`{str(label.name)}`').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'+', '**', '*', '/', '-'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': set()},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {':~:', '←', ':-', '→', '::', ':=', '-:', '^'}},
+     'Functions': {'values': set()},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': set()},
+     'Operators': {'values': {'/', '*', '-', '+', '**'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': set()},
+     'Signs': {'values': {'|', '∧', '&', '(', '∨', ','}},
+     'Strings': {'values': set()},
+     'Text': {'values': set()}}
     assert res == expected
 
     res = completer.complete(f'`{str(label.name)}`(x)').token_options
@@ -249,8 +302,31 @@ def test_interactive_uri():
     assert res == expected
 
     res = completer.complete(f'`{str(label.name)}`(x):-`{str(regional_part.name)}`').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': {'False', '⊥', '⊤', 'True'}},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {'.'}},
+     'Functions': {'values': {'lambda'}},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': {'<float>', '<integer>'}},
+     'Operators': {'values': {'//', '¬', '-', '~'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': {'EXISTS',
+                                   'EXPECT',
+                                   'EXPECT_NORM',
+                                   'MARG',
+                                   'PROB',
+                                   'RESAMPLE',
+                                   'RR',
+                                   'SUCC',
+                                   'ans',
+                                   'exists'}},
+     'Signs': {'values': {'&', '(', '∨', '|', '∃', ',', '∧', '@'}},
+     'Strings': {'values': {'<cmd_identifier>', '<text>', '<iri>', '<identifier_regexp>'}},
+     'Text': {'values': set()},
+     'base symbols': {'values': set()},
+     'commands': {'values': set()},
+     'functions': {'values': set()},
+     'query symbols': {'values': set()}}
     assert res == expected
 
     res = completer.complete(f'`{str(label.name)}`(x):-`{str(regional_part.name)}`(x, y)').token_options
@@ -268,8 +344,31 @@ def test_interactive_probabilistic_fact():
     assert res == expected
 
     res = completer.complete('p::A').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': {'False', '⊥', '⊤', 'True'}},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {'.'}},
+     'Functions': {'values': {'lambda'}},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': {'<float>', '<integer>'}},
+     'Operators': {'values': {'¬', '-', '~'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': {'EXISTS',
+                                   'EXPECT',
+                                   'EXPECT_NORM',
+                                   'MARG',
+                                   'PROB',
+                                   'RESAMPLE',
+                                   'RR',
+                                   'SUCC',
+                                   'ans',
+                                   'exists'}},
+     'Signs': {'values': {'(', '@', '∃'}},
+     'Strings': {'values': {'<cmd_identifier>', '<text>', '<iri>', '<identifier_regexp>'}},
+     'Text': {'values': set()},
+     'base symbols': {'values': set()},
+     'commands': {'values': set()},
+     'functions': {'values': set()},
+     'query symbols': {'values': set()}}
     assert res == expected
 
     res = completer.complete('p::A(').token_options
@@ -519,8 +618,18 @@ def test_interactive_lambda_definition():
     completer = LarkCompleter(COMPILED_GRAMMAR)
 
     res = completer.complete('c').token_options
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'**', '-', '+', '/', '*'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Boleans': {'values': set()},
+     'Cmd_identifier': {'values': set()},
+     'Expression symbols': {'values': {':~:', '←', ':-', '→', '::', ':=', '-:', '^'}},
+     'Functions': {'values': set()},
+     'Identifier_regexp': {'values': set()},
+     'Numbers': {'values': set()},
+     'Operators': {'values': {'/', '*', '-', '+', '**'}},
+     'Python string': {'values': set()},
+     'Reserved words': {'values': set()},
+     'Signs': {'values': {'|', '∧', '&', '(', '∨', ','}},
+     'Strings': {'values': set()},
+     'Text': {'values': set()}}
     assert res == expected
 
     res = completer.complete('c :=').token_options

@@ -202,9 +202,12 @@ class CPLogicMixin(PatternWalker):
             self._register_prob_pred_symb_set_symb(
                 pred_symb, self.pfact_pred_symb_set_symb
             )
-            self.symbol_table[pred_symb] = build_probabilistic_fact_set(
-                pred_symb, pfacts
-            )
+            if len(pfacts) > 1:
+                self.symbol_table[pred_symb] = build_probabilistic_fact_set(
+                    pred_symb, pfacts
+                )
+            else:
+                self.walk(list(pfacts)[0])
         self.walk(Union(other_expressions))
 
     @add_match(Union, union_contains_probabilistic_choice_facts)
