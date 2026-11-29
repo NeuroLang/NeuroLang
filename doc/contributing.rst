@@ -384,6 +384,67 @@ NumPy-style docstrings. Run ``flake8`` before committing:
    uvx flake8 packages/
 
 
+Code Rules
+----------
+
+Every change to the code base follows these rules. Reviews check them.
+
+**Smallest change.** Make the smallest, most succinct change that does the
+job. Before writing a helper, look for an existing function, method or
+pattern and build on it; extend an existing code path rather than adding a
+parallel one. Drop guards a correctness argument does not need. New tests
+are welcome.
+
+**Reuse.** Do not duplicate logic. If a function already does part of the
+work, call it, giving it what it reads, rather than copying its traversal.
+Lists kept in several places (keywords, completions, highlighting) are
+updated together.
+
+**Walkers for logic transformations.** A rewrite of formulas or a planner
+over formulas is an ``ExpressionWalker`` or ``PatternWalker`` with
+``@add_match`` rules, composed from the existing mixins
+(``nl_expr/logic/transformations.py``,
+``nl_core/datalog/expression_processing.py``,
+``nl_core/probabilistic/transforms.py``), not a recursive function over
+``isinstance`` checks. Each rewrite is a logical equivalence, and is
+documented as one.
+
+**Minimal patterns.** An ``@add_match`` pattern and its guard match the
+smallest expression shape the rule rewrites, not a broad node type with a
+large guard or case analysis in the method. Prefer several small rules. A
+``PatternWalker`` mixin has no catch-all ``@add_match(Expression)`` rule; a
+walker that must visit every node subclasses ``ExpressionWalker``.
+
+**Keep relational algebra patterns.** Rewrite and optimiser classes of the
+relational algebra are kept even when nothing uses them yet: they are the
+toolkit optimisers are composed from.
+
+**No private imports.** No name starting with ``_`` is imported from another
+module. If a helper is needed elsewhere, make it public (rename it at its
+definition and every use).
+
+**Fix the bugs you find.** An engine bug met during a change (a crash or a
+wrong result) is fixed in that work, with a test against brute force (the
+enumeration of the possible worlds for a probabilistic query), not worked
+around in guidance or examples.
+
+**Document lifting.** A new lifting rule, a rewrite applied before lifting,
+or a change to the conditions of a rule updates
+:doc:`probabilistic_lifting` in the same pull request: the strategy, and its
+correctness argument with the check of each hypothesis.
+
+**Defaults in configuration, not in code.** Tunable values are read from one
+place: the assistant's ``llm/defaults.yaml``, an engine's ``engines.yaml``,
+or ``nl_expr/config/config.ini`` for the engine internals. No new
+module-level tuning constant; docs that quote a default are checked against
+it by a test.
+
+**Commits.** Add files by path (``git add path``), never ``git add -A``:
+test runs can leave directories behind. Pull requests are squash-merged, so
+keep each one independent on ``master``, or in a stack (see
+`Submitting a Pull Request`_).
+
+
 Adding a New Dataset Engine
 ----------------------------
 

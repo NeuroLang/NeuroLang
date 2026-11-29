@@ -409,6 +409,10 @@ Unreleased
   arrays as fixed-width bytes instead of through ``repr``; the cache
   ``VERSION`` is 2, so caches kept by earlier versions are found again once.
 
+- The contributing guide has a *Code Rules* section (smallest change, reuse,
+  walkers, minimal patterns, no private imports, bugs fixed with brute-force
+  tests, lifting documented, defaults in configuration).
+
 **Bug fixes:**
 
 - A query of the Python query builder whose body holds a formula under
