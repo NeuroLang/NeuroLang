@@ -111,6 +111,29 @@ def test_view_pages_are_returned_not_opened(repl, monkeypatch, tmp_path):
     assert not list(tmp_path.glob("neurolang_view_*.html"))
 
 
+def test_a_page_of_another_worker_is_left_alone(repl, monkeypatch, tmp_path):
+    """The workers of a test run share the temporary directory."""
+    monkeypatch.setattr(nifti.tempfile, "tempdir", str(tmp_path))
+    repl.submit("ans(x) :- person(x, n)")
+    monkeypatch.setattr(
+        nifti, "last_result_images", lambda app, block, save: [("layer", Path("a"))]
+    )
+    other = []
+
+    def page(*args, **kwargs):
+        # another worker saves its page while this one is captured
+        other.append(nifti._html_file("<html>of another worker</html>"))
+        return "<html>page</html>"
+
+    monkeypatch.setattr(nifti, "_viewer_page", page)
+    reply = repl.submit(".view")
+    assert reply.viewers == ["<html>page</html>"]
+    assert other[0].read_text(encoding="utf-8") == (
+        "<html>of another worker</html>"
+    )
+    assert list(tmp_path.glob("neurolang_view_*.html")) == other
+
+
 class TestTables:
     """Check results come back as data for the page's table viewer."""
 
