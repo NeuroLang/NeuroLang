@@ -41,7 +41,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
-from .sugar import count_groups
+from .sugar import count_groups, keyword_function
 from .lark_errors import lark_errors_as_neurolang
 
 # The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
@@ -1057,11 +1057,13 @@ class DatalogTransformer(Transformer):
         # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
         # SEP and known None without "//"
         f, _, event, _, known, result = ast
-        return expectation(f, event, result, known)
+        return expectation(keyword_function(f), event, result, known)
 
     def expect_norm_body_predicate(self, ast):
         f, _, event, _, known, result = ast
-        return expectation(f, event, result, known, normalised=True)
+        return expectation(
+            keyword_function(f), event, result, known, normalised=True
+        )
 
     def resample_body_predicate(self, ast):
         # RESAMPLE[boot](pred(x)) = b → ast = [boot, pred(x), b]

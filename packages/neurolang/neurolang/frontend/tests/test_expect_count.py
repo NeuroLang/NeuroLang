@@ -258,7 +258,8 @@ def test_the_tutorial_example_counts_studies_not_pairs():
         pytest.skip("needs the documentation")
     # the block of the example: the pairs, then the distinct studies
     programs = re.findall(
-        r"^    (ans\(n\) :- EXPECT\[1 \|.*)\n    (ans\(n\) :- EXPECT\[COUNT\(s\).*)$",
+        r"^    (ans\(n\) :- EXPECT\[1 \|.*)\n"
+        r"    (ans\(n\) :- EXPECT\[COUNT\(s\).*)$",
         text.read_text(), re.M,
     )
     assert len(programs) == 1

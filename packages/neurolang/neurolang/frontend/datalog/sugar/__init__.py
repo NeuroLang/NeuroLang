@@ -29,6 +29,7 @@ from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
 )
+from nl_core.utils.relational_algebra_set import count_distinct
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import TRUE, Conjunction, Implication, ExistentialPredicate
 from nl_expr.logic.transformations import ExtractBoundVariables
@@ -443,8 +444,16 @@ class RefuseExpectationMixin(ew.PatternWalker):
         )
 
 
-# The function of EXPECT[COUNT(x) | event], the number of values of x
-COUNT = Symbol("COUNT")
+# The function of EXPECT[COUNT(x) | event], the number of values of x: the
+# constant of the aggregation ``count``, as in AGGREGATE and SQUALL
+COUNT = Constant(count_distinct)
+
+
+def keyword_function(f):
+    """The function of an EXPECT: ``COUNT`` is the constant `COUNT`."""
+    if isinstance(f, FunctionApplication) and f.functor == Symbol("COUNT"):
+        return COUNT(*f.args)
+    return f
 
 
 def count_groups(x, event, known, outside):
