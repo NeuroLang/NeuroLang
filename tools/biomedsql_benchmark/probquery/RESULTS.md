@@ -170,3 +170,24 @@ Exploratory:
 - **Prediction (near 0), partly met:** 4 Qwen questions still hit it (P5d-0, P5d-5, P6c-2, P7a-3), and 1 Sonnet question (P5d-5).
 - **Also:** Qwen needs 3 fewer model calls per question, and gets 2 more right; no other measure moves. The questions were selected on run B's
   refusals, so part of the fall is regression to the mean.
+
+## Where the model calls go (exploratory, from the logs; `calls_taxonomy.py`, `results/calls_taxonomy.txt`)
+
+| Per question | Sonnet original | Sonnet run A | Sonnet run B | Qwen original | Qwen run B |
+|---|---|---|---|---|---|
+| Calls (mean / median) | 3.7 / 3 | 2.9 / 3 | 3.2 / 3 | 7.8 / 7 | 4.9 / 4 |
+| Questions above 10 calls | 7 | 0 | 1 | 34 | 5 |
+| Data searches (`search_values`) | 0.87 | 0.64 | 0.85 | 2.49 | 1.55 |
+| Failed query calls | 0.37 | 0.10 | 0.10 | 1.82 | 0.93 |
+| Query calls after the first that holds the answer | 0.10 | 0.06 | 0.17 | 0.80 | 0.19 |
+
+Failed query calls of Qwen run B, by kind: internal error 51 (0.36 per question), parse error 33 (0.23), plain query on a probabilistic
+relation 15 (0.10), predicate not defined 11, unbound variable 9, other 15.
+
+- **The internal error is an engine bug, fixed since.** All 51 are `AttributeError: 'bool' object has no attribute 'expression'` on
+  `PROB[exists(d; a(d), b(d))] = p`, a `PROB` over an `exists` with a deterministic atom. It fails at 07793ce14 (runs B, C, D) and gives the
+  right value on master 2658dd89d (checked on a two-tuple table: 0.3 and 0.65); the fix is #1440 (PROB over an existential, merged after run B).
+- **The parse errors are mostly nullary predicates without parentheses:** `event :- ...`, `PROB[event]`, `~has_ad`. The grammar needs
+  `event()`. A body that is a top-level disjunction (`event() :- a() | b()`) also fails to parse.
+- **Confirmation costs little** (0.19 query calls per question after the answer is first seen, for Qwen run B), so a stop rule would save
+  little. The calls go to failures and to data searches.
