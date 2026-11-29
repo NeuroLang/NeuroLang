@@ -54,6 +54,7 @@ from ..relational_algebra_provenance import (
 from .cplogic.program import CPLogicProgram
 from .exceptions import RepeatedTuplesInProbabilisticRelationError
 from .expression_processing import (
+    build_probabilistic_fact_set,
     construct_within_language_succ_result,
     is_query_based_probpredicate,
     is_within_language_prob_query,
@@ -387,7 +388,12 @@ def _add_to_probabilistic_program(
         # P(x_1, ..., x_n) : y :- Q(y, x_1, ..., x_n)
         # where Q is an extensional relation symbol
         # so the values can be retrieved from the EDB
-        if impl.antecedent.functor in det_edb:
+        if impl.antecedent == TRUE:
+            # the facts written one at a time, in separate submissions
+            ra_set = build_probabilistic_fact_set(
+                pred_symb, expr.formulas
+            ).value
+        elif impl.antecedent.functor in det_edb:
             ra_set = det_edb[impl.antecedent.functor].value
             if check_qbased_pfact_tuple_unicity:
                 _check_tuple_prob_unicity(ra_set)

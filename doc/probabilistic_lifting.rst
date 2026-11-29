@@ -768,7 +768,15 @@ Comparisons with a constant
    unless the conjunction has a negation or a disjunction. The query
    :math:`\exists x, y\, R(x) \land S_{>1}(x, y)` is then lifted by the
    separator variable :math:`x`. A comparison :math:`c\ \theta\ y` is
-   first written :math:`y\ \theta'\ c`.
+   first written :math:`y\ \theta'\ c`. The sets are those of the
+   comparisons of the conjunctions of the query as written and of its
+   disjunctive normal form: under a negation, :math:`\lnot\exists y\,
+   (R(y) \land y > 2)` is :math:`\forall y\, (\lnot R(y) \lor y \leq 2)`
+   there, with no conjunction of the atom and the comparison, and the
+   shattering, which removes the comparison from the query, had not split
+   :math:`R` on it: :math:`R(1) \land \lnot\exists y\, (R(y) \land y > 2)`
+   was planned as :math:`R(1) \land \lnot\exists y\, R(y)`, of probability
+   0.
 
 Constants a deterministic atom excludes
    Before shattering, a conjunction gets :math:`v \neq c` when a variable

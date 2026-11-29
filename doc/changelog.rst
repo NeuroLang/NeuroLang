@@ -636,6 +636,25 @@ Unreleased
   definitions of the 583 Cognitive Atlas concepts with the 14,371 studies
   and timed out, takes the 21 kinds of *memory*.
 
+- A query on the probabilistic facts of a predicate written in separate
+  submissions, as in the REPL (``0.9 :: peak('s1', 1).`` then ``0.6 ::
+  peak('s1', 2).``, then ``PROB[peak(s, x)] = p``), failed with an
+  ``AttributeError``: the facts were kept as rules, and only those of a
+  query-based fact were read as relations. They are now the relation of the
+  facts of one program.
+
+- A comparison of a variable with a constant inside a negated existential,
+  as ``solo(1), ~exists(z; solo(z), (z > 2))``, was dropped by the
+  shattering when the relation of its atom was shattered on a constant, and
+  the query solved as ``solo(1), ~exists(z; solo(z))``: the lifted solvers
+  and the default engine answered no row, or declined a liftable query,
+  where the probability is 0.63. The shattering now splits the relation
+  by the comparisons of the conjunctions of the query as written too.
+
+- The negation of an empty derived relation of no typed column
+  (``ev() :- det(5)``, ``q(x) :- det(x), ~ev()``) failed with a
+  ``ValueError``.
+
 
 v0.1a23 (2026-11-15)
 --------------------
