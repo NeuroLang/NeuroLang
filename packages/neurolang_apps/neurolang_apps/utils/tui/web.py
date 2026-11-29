@@ -26,7 +26,6 @@ import json
 import math
 import re
 import shlex
-import tempfile
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -955,18 +954,14 @@ def _viewers_returned():
     """
     def shown(console, html) -> None:
         console.print("The viewer is shown below.", style="dim")
+        saved.append(html)
 
     pages: list = []
-    before = set(_viewer_files())
+    saved: list = []
     with mock.patch.object(nifti, "_open_in_browser", shown):
         try:
             yield pages
         finally:
-            for path in sorted(set(_viewer_files()) - before):
+            for path in saved:
                 pages.append(path.read_text(encoding="utf-8"))
                 path.unlink()
-
-
-def _viewer_files():
-    """Return the files of the viewer pages ``.view`` saved."""
-    return Path(tempfile.gettempdir()).glob("neurolang_view_*.html")
