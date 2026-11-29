@@ -680,6 +680,49 @@ class Constant(Expression):
         return (Constant, (self.value, ))
 
 
+class Keyword(Constant):
+    """
+    A word of the language that stands for a constant, as ``COUNT`` for the
+    function counting the distinct values of a variable.
+
+    The front-end or the solver that gives a word its meaning registers it
+    at run time, ``Keyword("COUNT", count_distinct)``; ``Keyword("COUNT")``
+    is then that same object, so that a rewrite matches a keyword by
+    identity (``functor is COUNT``), never by the name of a symbol. As a
+    constant, it is evaluated as its value. A word registered twice must be
+    given the same value.
+    """
+
+    registered = {}
+
+    def __new__(cls, word, value=None):
+        if word is ...:
+            return super().__new__(cls)
+        keyword = Keyword.registered.get(word)
+        if keyword is None:
+            if value is None:
+                raise NeuroLangException(f"`{word}` is not a keyword")
+            keyword = super().__new__(cls)
+        elif value is not None and value is not keyword.value:
+            raise NeuroLangException(
+                f"The keyword `{word}` is already {keyword.value!r}"
+            )
+        return keyword
+
+    def __init__(self, word, value=None):
+        if Keyword.registered.get(word) is self:
+            return
+        super().__init__(value)
+        self.word = word
+        Keyword.registered[word] = self
+
+    def __reduce__(self):
+        return (Keyword, (self.word, self.value))
+
+    def __repr__(self):
+        return f"K{{{self.word}}}"
+
+
 class Lambda(Definition):
     def __init__(self, args, function_expression):
         self.args = args
