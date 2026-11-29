@@ -222,6 +222,12 @@ Unreleased
   (``schaefer_activated``). They take about 90 s to compute the first
   time, then are kept with the engine's other tables (8 MB).
 
+- Query assistant: the syntax reference now says up front that a
+  probabilistic relation cannot be queried as plain data and that its rows
+  are seen with ``ans(x, p) :- PROB[a(x)] = p``; on the benchmark questions
+  where agents had hit the refusal, a local model fell from 14 questions
+  hitting it to 4.
+
 - REPL: the box of the assistant starts with one of the assistant's example
   questions chosen at random: filled in when the assistant can answer, as the
   grey hint otherwise. "Surprise me" picks another. Picking an example, a question or a query, fills
