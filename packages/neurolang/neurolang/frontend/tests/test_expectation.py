@@ -321,7 +321,9 @@ def _selected_active(chosen, world):
     return [s] if any(("act", (s, r)) in world for r in ("r1", "r2")) else []
 
 
-@pytest.mark.parametrize("lifted_only", [True, False], ids=["lifted", "default"])
+@pytest.mark.parametrize(
+    "lifted_only", [True, False], ids=["lifted", "default"]
+)
 @pytest.mark.parametrize("program, answers, f, normalised", [
     # g is named, so summed; _ is projected: x = 2, linked to u and v, once
     ("q(e) :- EXPECT[x | item(g, x), link(x, _)] = e",
