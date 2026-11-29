@@ -390,7 +390,9 @@ def _add_to_probabilistic_program(
         # so the values can be retrieved from the EDB
         if impl.antecedent == TRUE:
             # the facts written one at a time, in separate submissions
-            ra_set = build_probabilistic_fact_set(pred_symb, expr.formulas).value
+            ra_set = build_probabilistic_fact_set(
+                pred_symb, expr.formulas
+            ).value
         elif impl.antecedent.functor in det_edb:
             ra_set = det_edb[impl.antecedent.functor].value
             if check_qbased_pfact_tuple_unicity:
