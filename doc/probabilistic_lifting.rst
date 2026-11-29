@@ -19,7 +19,7 @@ plans`_, its proof.
 .. note::
 
    ``RR[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
-   \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy either:
+   \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy and changes no plan:
    the engine rewrites it into the ``PROB`` rules of :math:`a`, :math:`b`
    and :math:`a \land b` (the conjunction of their formulas), per group
    :math:`g` of the variables of the events that occur elsewhere in the
