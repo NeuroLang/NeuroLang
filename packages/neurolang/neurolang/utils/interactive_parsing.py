@@ -186,7 +186,10 @@ class LarkCompleter:
 
             # Add the processed accepted token to the final dictionary; a
             # word of the grammar without a category is a reserved word
-            if t_name in TERMINALS_TO_CATEGORIES or not t_pattern.isidentifier():
+            if (
+                t_name in TERMINALS_TO_CATEGORIES
+                or not t_pattern.isidentifier()
+            ):
                 category = TERMINALS_TO_CATEGORIES[t_name]
             else:
                 category = CATEGORIES[7]
