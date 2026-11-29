@@ -188,6 +188,7 @@ relation 15 (0.10), predicate not defined 11, unbound variable 9, other 15.
   `PROB[exists(d; a(d), b(d))] = p`, a `PROB` over an `exists` with a deterministic atom. It fails at 07793ce14 (runs B, C, D) and gives the
   right value on master 2658dd89d (checked on a two-tuple table: 0.3 and 0.65); the fix is #1440 (PROB over an existential, merged after run B).
 - **The parse errors are mostly nullary predicates without parentheses:** `event :- ...`, `PROB[event]`, `~has_ad`. The grammar needs
-  `event()`. A body that is a top-level disjunction (`event() :- a() | b()`) also fails to parse.
+  `event()`. Top-level disjunctions in a body parse on master (`event() :- a() | b()` gives 0.65 on the same table); they failed in the logs
+  only where their atoms were nullary without parentheses.
 - **Confirmation costs little** (0.19 query calls per question after the answer is first seen, for Qwen run B), so a stop rule would save
   little. The calls go to failures and to data searches.
