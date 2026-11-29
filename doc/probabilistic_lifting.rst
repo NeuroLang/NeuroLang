@@ -344,9 +344,9 @@ prove their algorithm complete for unions of conjunctive queries on
 tuple-independent databases: a query on which it fails is #P-hard
 [Dalvi2012]_. The implementation restricts some of its rules, ranking and
 inclusion–exclusion, so a query it declines is not necessarily #P-hard.
-NeuroLang's additions are tried in between: independent negation,
-the disjoint separator and the guard on the clauses of the conjunctive
-normal form (see `Extensions of the Dalvi–Suciu algorithm`_).
+NeuroLang's additions are tried in between: the exclusive disjuncts,
+first, independent negation, the disjoint separator and the guard on the
+clauses of the conjunctive normal form (see `Extensions of the Dalvi–Suciu algorithm`_).
 
 Shattering constants
    An atom with a constant, such as :math:`R(x, a)`, is replaced by an atom
@@ -1165,6 +1165,68 @@ Disjoint separator
    tried after the separator variables, a conjunctive query being the
    union of a single disjunct.
 
+Exclusive disjuncts
+   A choice is not shattered: its tuples are exclusive, not independent,
+   so its atoms with different constants keep the same relation. The
+   union :math:`C(a) \lor C(b)` has then a single component, no
+   separator, and a conjunctive normal form of one clause, and was
+   declined; so was the marginal of a node of a Bayesian network whose
+   probability tables are choices, one per row of a table, as in
+   :math:`(A(t) \land B_t(v)) \lor (A(f) \land B_f(v))` for a node
+   :math:`B` of parent :math:`A`, inclusion–exclusion meeting
+   :math:`A(t) \lor A(f)`. Two disjuncts are *exclusive* when each has,
+   as a conjunct, an atom of the same choice, the two atoms having
+   different constants at a position (``_are_exclusive``): they are
+   different tuples of the choice, at most one of which is true (Lemma 2
+   in `Correctness of the plans`_). The disjuncts are grouped into the
+   connected components of the graph of their pairs that are not
+   exclusive, and, with more than one group,
+
+   .. math::
+
+      P\Big[\bigvee_i Q_i\Big] = \sum_g P\Big[\bigvee_{i \in g} Q_i\Big]
+
+   for every answer (``ExclusiveDisjunctsPlan``): the plan is the
+   ``DisjointProjection`` on the free variables of the ``Union`` of the
+   plans of the groups, each tagged with a column of its number, so that
+   no two rows of the union are merged. Two disjuncts may be exclusive
+   through different choices: in the marginal of :math:`E` in the chain
+   :math:`A \to B \to E`, the disjunct of :math:`A = t, B = t` is
+   exclusive with that of :math:`A = f, B = t` through :math:`A`, and with
+   that of :math:`A = t, B = f` through :math:`B_t`. The rule applies to
+   the union with its quantifiers pushed into the disjuncts, when every
+   disjunct has every free variable of the query, and is tried first, as
+   the normal forms of a union can be much larger than it: the
+   conjunctive normal form of :math:`n` disjuncts of :math:`k` atoms has
+   up to :math:`k^n` clauses. The proof is in `Correctness of the
+   plans`_.
+
+   *Bayesian networks.* Let the probability table of each node :math:`Y`
+   of a network be given by one choice :math:`C_{Y, \bar c}` per value
+   :math:`\bar c` of its parents, and the node by the rules
+   :math:`Y(v) \leftarrow \mathrm{pa}_Y(\bar c) \land C_{Y, \bar
+   c}(v)`. A query fixing the values of a set of nodes (a marginal, a
+   joint, or either side of a conditional probability) unfolds into the
+   union, over the assignments :math:`\sigma` of the ancestors
+   :math:`\mathcal{A}` of these nodes (themselves included) that agree
+   with the query, of :math:`\bigwedge_{Y \in \mathcal{A}} C_{Y,
+   \sigma(\mathrm{pa}_Y)}(\sigma(Y))`. Any two of these disjuncts are
+   exclusive: for :math:`\sigma \neq \tau`, let :math:`Y` be the first
+   node, in a topological order, with :math:`\sigma(Y) \neq
+   \tau(Y)`; its parents come before it, so :math:`\sigma(\mathrm{pa}_Y)
+   = \tau(\mathrm{pa}_Y)`, and both disjuncts have an atom of the choice
+   :math:`C_{Y, \sigma(\mathrm{pa}_Y)}`, with the different constants
+   :math:`\sigma(Y)` and :math:`\tau(Y)`. Each group is thus a single
+   disjunct, a conjunction of atoms of different choices, lifted as their
+   independent join, and the plan is the chain rule of the network,
+   :math:`\sum_\sigma \prod_Y P[C_{Y, \sigma(\mathrm{pa}_Y)}(\sigma(Y))]`.
+   This holds for any directed acyclic graph. The plan is linear in the
+   size of the union, which is exponential in the number of ancestors;
+   the budget of the normal forms (``check_lifting_budget``) declines the
+   larger unions. The plan of variable elimination, linear in the network
+   for a tree, would need the rules of the intermediate nodes, which the
+   unfolding of the query into a union removes.
+
 
 Clauses of the conjunctive normal form
    The conjunctive normal form :math:`K_1 \land \dots \land K_n` of a
@@ -1793,7 +1855,8 @@ Polynomial time
    [Dalvi2012]_, do not call
    the rules of this section; the disjoint separator, added to them,
    lifts a union with the variables of the choice no longer quantified,
-   one quantifier less, or nothing when the rest is deterministic. The
+   one quantifier less, or nothing when the rest is deterministic; the
+   exclusive disjuncts lift unions of fewer of the disjuncts. The
    order being well founded, the
    construction terminates.
 
@@ -2276,6 +2339,44 @@ Disjoint separator
    other unions are lifted by inclusion–exclusion, applied to the
    conjunctive queries that the rule lifts; that this covers all that the
    old union rule lifted is not proved.
+
+Exclusive disjuncts
+   Let :math:`Q = Q_1 \lor \dots \lor Q_n`, its quantifiers pushed into
+   the disjuncts, and :math:`\theta` values of its free variables.
+
+   *Exclusivity.* Let :math:`Q_i` and :math:`Q_j` be exclusive: the body
+   of :math:`Q_i`, below its existential prefix, has the conjunct
+   :math:`C(\bar u)`, that of :math:`Q_j` the conjunct :math:`C(\bar w)`,
+   :math:`C` a choice, and :math:`u_k`, :math:`w_k` are different
+   constants. A world satisfying :math:`Q_i\theta` satisfies
+   :math:`C(\bar u)\theta\beta` for some values :math:`\beta` of the
+   quantified variables, and one satisfying :math:`Q_j\theta` satisfies
+   :math:`C(\bar w)\theta\gamma` for some :math:`\gamma`. The two tuples
+   differ at position :math:`k` whatever :math:`\beta` and
+   :math:`\gamma`, so no world satisfies both (Lemma 2). Only the
+   positive conjuncts are looked at (``ExtractConjunctAtoms`` of
+   ``_existential_variables_and_body``): an atom within a negation, a
+   quantifier or a disjunction is not implied by the disjunct.
+
+   *Groups.* Two disjuncts of different groups are exclusive, otherwise
+   an edge of the graph would join them. For groups :math:`g \neq h`,
+   :math:`G_g\theta \land G_h\theta = \bigvee_{i \in g, j \in h}
+   (Q_i\theta \land Q_j\theta)` is then impossible: the events of the
+   groups are pairwise disjoint, their union is :math:`Q\theta`, and
+   :math:`P[Q\theta] = \sum_g P[G_g\theta]`.
+
+   *Plan.* The plan of a group gives each answer :math:`\theta` its
+   probability, an answer without a row having probability 0. Every
+   disjunct has every free variable of :math:`Q`
+   (``_union_has_the_same_columns``), so the plans have the same columns,
+   and the tag column, a constant different for each group, makes the
+   rows of the union of the tagged plans pairwise different: ``Union``,
+   which combines only equal rows, keeps each row with its probability.
+   ``DisjointProjection`` on the free variables sums them for each
+   answer, the groups without a row adding nothing.
+
+   *Termination.* With at least two groups, each group is a union of a
+   proper subset of the disjuncts of :math:`Q`, smaller than :math:`Q`.
 
 Rewriting of the choices
    By Lemma 2, :math:`C(\bar x) \land C(\bar y) \equiv C(\bar x) \land
