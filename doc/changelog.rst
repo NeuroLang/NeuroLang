@@ -262,6 +262,14 @@ Unreleased
   engine's own tractogram is listed first, never removed, its *Index*
   putting it back (:doc:`tutorial_decoding`).
 
+- A predicate without arguments may be written without parentheses in the
+  standard syntax, ``event`` for ``event()``: in a head (``event :- a(x)``),
+  as a fact with its dot (``event.``, ``0.3 :: event``), and in a body, alone,
+  negated, in a conjunction or a disjunction, inside ``PROB[...]``,
+  ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. Where the parentheses
+  stay required (the head ``ans``, ``RESAMPLE[...]``, the head of a
+  probabilistic rule), the error says to write ``event()``.
+
 **Performance:**
 
 - Lifted inference: the separator variable of a query need not be in the
@@ -671,6 +679,11 @@ Unreleased
   assistant example of the left uncinate fasciculus, which compared the
   definitions of the 583 Cognitive Atlas concepts with the 14,371 studies
   and timed out, takes the 21 kinds of *memory*.
+
+- A single probabilistic fact of a predicate in a Datalog program
+  (``0.4 :: ev()``) was read as a query-based fact and failed the query on it
+  with an ``AttributeError``; and the negation of an empty derived relation
+  of no typed column (``ev :- det(5)``, ``~ev``) failed with a ``ValueError``.
 
 
 v0.1a23 (2026-11-15)

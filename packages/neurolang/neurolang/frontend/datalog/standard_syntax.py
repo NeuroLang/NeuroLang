@@ -6,6 +6,7 @@ from itertools import chain, combinations
 from typing import Tuple
 
 from lark import Lark, Transformer
+from lark.exceptions import UnexpectedToken
 from operator import add, eq, ge, gt, le, lt, mul, ne, pow, sub, truediv
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
@@ -21,7 +22,11 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
-from nl_expr.exceptions import NeuroLangFrontendException, ParserError
+from nl_expr.exceptions import (
+    NeuroLangFrontendException,
+    ParserError,
+    UnexpectedTokenError,
+)
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
 from nl_expr.logic import Disjunction, ExistentialPredicate
@@ -118,7 +123,7 @@ agg_group_vars : cmd_identifier ("," cmd_identifier)*
 
 agg_fn_call : cmd_identifier "(" argument ")"
 
-probabilistic_rule : head PROBA_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (condition | body)
 
 rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
@@ -141,6 +146,7 @@ existential_predicate : exists "(" existential_body ")"
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
+      | identifier -> head_predicate
 head_predicate : (identifier | iri_identifier) "(" [ arguments ] ")"
 
 // "|" (or "\N{LOGICAL OR}") is a disjunction; "," binds tighter than it.
@@ -163,6 +169,7 @@ NEG_UNICODE : "\u00AC"
 // reduce/reduce collision): the priority reads it as a body formula, so
 // write "(f(x) < 3)" rather than "((f(x)) < 3)".
 predicate.2 : id_application
+          | int_ext_identifier -> id_application
           | iri_identifier "(" [ arguments ] ")" -> id_application
           | negated_predicate
           | existential_predicate
@@ -236,7 +243,7 @@ probabilistic_fact : ( arithmetic_operation | int_ext_identifier ) PROBA_OP cons
 PROBA_OP : "::"
 
 probabilistic_choice_fact : ( arithmetic_operation | int_ext_identifier ) CHOICE_OP constant_predicate
-probabilistic_choice_rule : head CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_choice_rule : head_predicate CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
 CHOICE_OP : "^" | ":~:"
 
 command : "." cmd_identifier "(" [ cmd_args ] ")"
@@ -276,6 +283,7 @@ POW : "**"
 fact : head_predicate
 constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | ext_identifier))* ")"
                    | identifier "(" ")"
+                   | identifier
 
 ?literal : number | text | iri | tuple_literal
 
@@ -1340,7 +1348,7 @@ class DatalogTransformer(Transformer):
         )
 
     def head_predicate(self, ast):
-        if ast[1] is not None:
+        if len(ast) > 1 and ast[1] is not None:
             arguments = list(ast[1])
             arguments = self._wrap_aggregation_args(arguments)
             arguments = self._expand_implicit_prob(arguments)
@@ -1440,7 +1448,7 @@ class DatalogTransformer(Transformer):
         else:
             f = ast[0]
 
-        return FunctionApplication(f, args=ast[1])
+        return FunctionApplication(f, args=ast[1] if len(ast) > 1 else None)
 
     def minus_signed_id(self, ast):
         return Constant(mul)(Constant(-1), ast[0])
@@ -1667,6 +1675,9 @@ def strip_comment(line):
     return line
 
 
+_BARE_FACT = re.compile(r"\s*[A-Za-z_]\w*\.")
+
+
 def _preprocess(code):
     """Strip % comments and trailing Prolog-style dots before Lark parsing.
 
@@ -1679,7 +1690,10 @@ def _preprocess(code):
         line = strip_comment(line)
         # Strip trailing Prolog-style dot
         stripped = line.rstrip()
-        if stripped.endswith('.') and stripped != '.':
+        if _BARE_FACT.fullmatch(stripped):
+            # A fact without arguments, ``event.``, is ``event()``
+            line = stripped[:-1] + "()"
+        elif stripped.endswith('.') and stripped != '.':
             line = stripped[:-1]
         else:
             line = stripped
@@ -1852,6 +1866,33 @@ def _transform(tree, docs):
     return transformer.expressions(formulas)
 
 
+_BEFORE_PARENTHESES = re.compile(r"(\w+)$")
+_BEFORE_PROBABILITY_OP = re.compile(r"(\w+)\s*(?:::|:~:|\^)$")
+
+
+def _nullary_hint(error, code):
+    """
+    Return the hint to add to the parse *error* of *code* when it is a
+    predicate without arguments written without parentheses where they
+    are required (the ``ans`` head, ``RESAMPLE``, the head of a
+    probabilistic rule ``event() :: 0.3 :- ...``), or ``""``.
+    """
+    before = code[:error.pos_in_stream].rstrip()
+    expected = set(error.expected or ())
+    if "LPAR" in expected and expected <= {"LPAR", "LSQB"}:
+        name = _BEFORE_PARENTHESES.search(before)
+    elif error.token.type in ("INT", "FLOAT"):
+        name = _BEFORE_PROBABILITY_OP.search(before)
+    else:
+        name = None
+    if name is None:
+        return ""
+    return (
+        f"\n{name.group(1)}: write {name.group(1)}() for a predicate "
+        "without arguments here"
+    )
+
+
 def parser(code, locals=None, globals=None, interactive=False):
     """
     Return the expressions of the Datalog program *code*.
@@ -1869,7 +1910,13 @@ def parser(code, locals=None, globals=None, interactive=False):
             docs = _doc_blocks(code)
             code = _preprocess(code)
             # Keep leading blank lines so error positions match the input.
-            jp = compiled_grammar().parse(code.rstrip())
+            try:
+                jp = compiled_grammar().parse(code.rstrip())
+            except UnexpectedToken as e:
+                raise UnexpectedTokenError(
+                    str(e) + _nullary_hint(e, code.rstrip()),
+                    line=e.line, column=e.column
+                ) from e
             return _transform(jp, docs)
 
 
