@@ -45,6 +45,55 @@ plans`_, its proof.
    ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
    itself, so it is refused.
 
+.. note::
+
+   ``RR[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
+   \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy either:
+   the engine rewrites it into the ``PROB`` rules of :math:`a`, :math:`b`
+   and :math:`a \land b` (the conjunction of their formulas), per group
+   :math:`g` of the variables of the events that occur elsewhere in the
+   rule, and a rule that combines them,
+
+   .. math::
+
+       \mathrm{RR}_g = \frac{P[a \land b]\,(1 - P[b])}
+       {(P[a] - P[a \land b])\,P[b]}.
+
+   *Correctness.* In a possible world :math:`a` holds with :math:`b` or
+   with :math:`\lnot b`, which exclude each other, so
+   :math:`P[a] = P[a \land b] + P[a \land \lnot b]`, that is
+   :math:`P[a \land \lnot b] = P[a] - P[a \land b]`, and
+   :math:`P[\lnot b] = 1 - P[b]`. Whenever :math:`0 < P[b] < 1` the two
+   conditional probabilities are defined,
+   :math:`P[a \mid b] = P[a \land b] / P[b]` and
+   :math:`P[a \mid \lnot b] = P[a \land \lnot b] / P[\lnot b]`, and their
+   ratio, defined when :math:`P[a \land \lnot b] > 0`, is the formula. It
+   holds for every dependence of :math:`a` and :math:`b`, and needs none of
+   the independence hypotheses of the plans. The identity needs :math:`a`
+   and :math:`b` to be events of the same possible worlds, with their
+   variables bound apart: with a variable projected in both,
+   :math:`\exists x\, a(x) \land \exists x\, b(x)` is not :math:`\exists
+   x\, (a(x) \land b(x))`, so that case is refused. ``PROB`` leaves out the
+   groups of probability 0: the groups are those where :math:`a` and
+   :math:`b` have a positive probability (the rows of the two ``PROB``
+   rules joined), the others having :math:`P[b] = 0`, or :math:`P[a] = 0`
+   and a ratio :math:`0/0`; the probability of :math:`a \land b` is read
+   as 0 where its rule has no row, by the sum over tagged terms of
+   ``PROB[COUNT]``, so that a group where :math:`a` and :math:`b` exclude
+   each other has the relative risk 0; and the groups with :math:`P[b] =
+   1` or :math:`P[a] - P[a \land b] = 0` have no row.
+
+   *Liftable exactly when* :math:`a`, :math:`b` *and* :math:`a \land b`
+   *are.* The rules are three positive queries: the lifted solvers answer
+   each by the plans of this page, with no negation, and the arithmetic
+   after them is deterministic, so the ``RR`` is solved by them exactly when
+   the three ``PROB`` rules are, and is an error with the lifted solvers
+   only as soon as one is refused. It is solved where the hand-written
+   ``PROB[a // ~b]`` is not: negating an existential event is outside the
+   non-repeating queries with negation, while here no negation remains.
+   The three queries share atoms and are solved one after the other, each
+   planned on its own.
+
 Solvers and their order
 -----------------------
 
@@ -780,7 +829,15 @@ Comparisons with a constant
    unless the conjunction has a negation or a disjunction. The query
    :math:`\exists x, y\, R(x) \land S_{>1}(x, y)` is then lifted by the
    separator variable :math:`x`. A comparison :math:`c\ \theta\ y` is
-   first written :math:`y\ \theta'\ c`.
+   first written :math:`y\ \theta'\ c`. The sets are those of the
+   comparisons of the conjunctions of the query as written and of its
+   disjunctive normal form: under a negation, :math:`\lnot\exists y\,
+   (R(y) \land y > 2)` is :math:`\forall y\, (\lnot R(y) \lor y \leq 2)`
+   there, with no conjunction of the atom and the comparison. The
+   comparison is removed from the conjunction only when the sets have it:
+   without it, :math:`R(1) \land \lnot\exists y\, (R(y) \land y > 2)`
+   was planned as :math:`R(1) \land \lnot\exists y\, R(y)`, with the
+   probability 0.
 
 Constants a deterministic atom excludes
    Before shattering, a conjunction gets :math:`v \neq c` when a variable

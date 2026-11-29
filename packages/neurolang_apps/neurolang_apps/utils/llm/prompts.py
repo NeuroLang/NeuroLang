@@ -125,6 +125,14 @@ per line; the query is the rule whose head is `ans(...)`.
   studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
   the number an integer (at most about 19), and the counted variable
   occurs nowhere else in the rule.
+- How much more likely a is given b than given not b:
+  `ans(r, rr) :- RR[a(r) // b(t)] = rr` is P(a | b) / P(a | not b),
+  per variable shared with the rest of the rule. Use it, never divide two
+  PROB results or write `PROB[a // ~b]`, which negates an existential and
+  is often not solved. The events share no variable that is projected:
+  write each event's own variables under its own `exists(s; ...)` with
+  different names. A group with P(b) = 0 or 1, or with P(a and not b) = 0,
+  has no row.
 - Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
   within 6 of a point; between the points of two relations it is fast
   only when both are stored relations, not rules.

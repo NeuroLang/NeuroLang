@@ -570,6 +570,102 @@ a relation of coverages:
 
     ans(label, p) :- PROB[COUNT(s) >= 10 | schaefer400_covered(label, s)] = p
 
+5.2.2 RR — Relative Risk
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``RR[a // b] = r`` is the relative risk of the event ``a`` given the event
+``b``: how many times more likely ``a`` is when ``b`` holds than when it
+does not,
+
+.. math::
+
+    \mathrm{RR} = \frac{P(a \mid b)}{P(a \mid \lnot b)}
+    = \frac{P(a \land b) / P(b)}{\big(P(a) - P(a \land b)\big) / \big(1 - P(b)\big)}.
+
+Write it with ``RR``, not as two ``PROB`` results divided in the rule, and
+not as ``PROB[a // ~b]``, which negates an existential: the lifted solvers
+often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
+deterministic atoms, comparisons, ``exists``); the variables of either
+that occur elsewhere in the rule are the groups :math:`g`, one row each,
+and the others are projected in their event, as in ``PROB``. The result
+variable joins the head of the rule.
+
+.. nl-repl::
+
+    0.4 ^ selected('s1').
+    0.3 ^ selected('s2').
+    0.2 ^ selected('s3').
+    0.1 ^ selected('s4').
+    mentions('s1', 'fear').
+    mentions('s2', 'fear').
+    activates('s1', 'amygdala').
+    activates('s2', 'amygdala').
+    activates('s4', 'amygdala').
+    activates('s2', 'insula').
+    activates('s3', 'insula').
+    activates('s1', 'hippocampus').
+    activates('s2', 'hippocampus').
+    ans(r, rr) :- RR[exists(s; selected(s), activates(s, r)) // exists(u; selected(u), mentions(u, 'fear'))] = rr
+
+The selected study mentions *fear* with probability 0.7. For the amygdala,
+:math:`P(a) = 0.8`, :math:`P(a \land b) = 0.7`: given *fear* it is
+activated for certain, and given no *fear* with probability
+:math:`0.1 / 0.3`, so :math:`\mathrm{RR} = 1 / (1/3) = 3`. For the insula,
+:math:`P(a) = 0.5` and :math:`P(a \land b) = 0.3`, :math:`P(a \mid b) =
+3/7`, :math:`P(a \mid \lnot b) = 2/3` and :math:`\mathrm{RR} = 9/14 \approx
+0.643`. The hippocampus is activated exactly when *fear* is mentioned,
+:math:`P(a \land \lnot b) = 0`: no row, see below.
+
+**Undefined values.** A group has a row when the ratio is a finite
+number. It has none where :math:`P(b) = 0` (as for the conditional
+``PROB``), where :math:`P(b) = 1` (nothing to compare with) and where
+:math:`P(a \land \lnot b) = 0`, in which the relative risk is infinite (or
+0 / 0, if :math:`P(a \land b) = 0` too, or :math:`P(a) = 0`). It is not
+``NaN`` or ``inf``, which no comparison filters out as the absence of a row
+does. :math:`P(a \land b) = 0` with the others defined gives the row 0.
+:math:`P(a \land \lnot b)` is computed as :math:`P(a) - P(a \land b)`, a
+difference of two probabilities of the same magnitude when :math:`a` almost
+implies :math:`b`: its relative error grows as :math:`P(a \land \lnot b)`
+falls, and a value that is 0 in exact arithmetic but of the order of
+:math:`10^{-16}` as computed gives a very large ratio instead of no row.
+Read a relative risk of more than about :math:`10^{12}` as infinite.
+
+**The variables of the events.** Each event projects its own variables: a
+variable of both events that occurs nowhere else in the rule would be
+projected jointly in :math:`a \land b` but separately in :math:`a` and
+:math:`b`, for which :math:`P(a \land \lnot b) = P(a) - P(a \land b)` does
+not hold, so it is refused. Bind them with ``exists`` and different names,
+as above, or make them groups (write them in the head).
+
+**Why it is right, and the rewriting.** :math:`a` is the disjoint union of
+:math:`a \land b` and :math:`a \land \lnot b`, so
+:math:`P(a \land \lnot b) = P(a) - P(a \land b)`, and
+:math:`P(\lnot b) = 1 - P(b)`. The rule
+
+.. code-block:: neurolang
+
+    ans(g, r) :- RR[a(g, x) // b(g, y)] = r
+
+is rewritten into three ``PROB`` rules, none with a negation, and one rule
+that combines them,
+
+.. code-block:: neurolang
+
+    pa(g, PROB(g)) :- a(g, x)
+    pb(g, PROB(g)) :- b(g, y)
+    pab(g, PROB(g)) :- a(g, x), b(g, y)
+    ans(g, r) :- pa(g, wa), pb(g, wb), pab0(g, w), (wb < 1), (d == wa - w),
+                 (d > 0), (r == w * (1 - wb) / (d * wb))
+
+where ``pab0`` is the sum by group of ``pab`` and of 0 on the groups of
+``pa`` and ``pb``: ``PROB`` leaves out the groups of probability 0, and
+``pab`` has no row for a group where :math:`a` and :math:`b` exclude each
+other, whose :math:`P(a \land b)` is 0. The groups are those of ``pa``
+joined with ``pb`` (the ones of :math:`a` and of :math:`b` when they have
+different variables). A relative risk is thus solved by the lifted solvers
+exactly when ``a``, ``b`` and ``a, b`` are (see
+:ref:`probabilistic-lifting`).
+
 5.3 MARG — Marginal Probability of a Conjunction
 --------------------------------------------------
 
