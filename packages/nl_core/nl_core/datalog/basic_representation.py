@@ -13,6 +13,7 @@ from typing import AbstractSet, Any, Callable, Tuple
 from warnings import warn
 
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NotConjunctiveExpression,
     NotConjunctiveExpressionNestedPredicates,
     ProtectedKeywordError,
@@ -64,16 +65,20 @@ class UnionOfConjunctiveQueries:
     pass
 
 
-def check_head_is_a_predicate(head, walked_head):
+def check_head_is_a_predicate(head, walked_head, symbol_table):
     """
-    Raise if the functor of the *head* of a rule, walked as
-    *walked_head*, is a function of the engine (a ``function_`` of the
-    solver, or a symbol given a callable), which a rule cannot define.
+    Raise if the functor of the *head* of a rule or a fact, walked as
+    *walked_head*, is a function of the engine (a ``function_`` or a
+    ``constant_`` of the solver, as the aggregation ``count``, or a symbol
+    given a callable), which a rule or a fact cannot define.
     """
-    if not isinstance(walked_head.functor, Symbol):
-        raise NeuroLangException(
+    functor = walked_head.functor
+    if isinstance(functor, Symbol):
+        functor = symbol_table.get(functor, functor)
+    if not isinstance(functor, (Symbol, Union, Constant[AbstractSet])):
+        raise ForbiddenExpressionError(
             f"`{head.functor.name}` is a function of the engine: a rule "
-            "cannot define it; give the predicate another name"
+            "or a fact cannot define it; give the predicate another name"
         )
 
 
@@ -139,6 +144,7 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
             raise ProtectedKeywordError(
                 f'symbol {self.constant_set_name} is protected'
             )
+        check_head_is_a_predicate(fact, fact, self.symbol_table)
 
         if any(
             not isinstance(a, Constant)
@@ -187,7 +193,9 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
         antecedent = self.walk(expression.antecedent)
         expression = Implication(consequent, antecedent)
 
-        check_head_is_a_predicate(original_expression.consequent, consequent)
+        check_head_is_a_predicate(
+            original_expression.consequent, consequent, self.symbol_table
+        )
         self._validate_implication_syntax(consequent, antecedent)
         check_range_restriction(expression, self.symbol_table)
 

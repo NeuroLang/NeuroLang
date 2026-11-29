@@ -64,7 +64,9 @@ class DatalogProgramNegationMixin(NegationOfTruthValueMixin):
         antecedent = self.walk(expression.antecedent)
         expression = Implication(consequent, antecedent)
 
-        check_head_is_a_predicate(original_expression.consequent, consequent)
+        check_head_is_a_predicate(
+            original_expression.consequent, consequent, self.symbol_table
+        )
         self._check_implication(consequent, antecedent)
 
         consequent_symbols = consequent._symbols - consequent.functor._symbols

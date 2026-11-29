@@ -592,7 +592,10 @@ Constants of the query
    which is evaluated: a true one is removed, a false one makes the body
    false, and the rule gives no answer
    (``FlattenQueryInNonRecursiveUCQ.comparison_of_constants``, the truth
-   values removed by ``SimplifyFlatQuery``).
+   values removed by ``SimplifyFlatQuery``). The truth values ``True``
+   and ``False`` written in a body are kept by the flattening
+   (``FlattenQueryInNonRecursiveUCQ.truth_value``) and removed in the
+   same way.
 
    The existential quantifiers of the variables of the body out of the
    head are then pushed down (``PushExistentialsDownConjunctionsMixin``),
@@ -1787,7 +1790,9 @@ Constants of the query
    constants has the same truth value in every world: a true conjunct is
    removed, :math:`\top \land \psi \equiv \psi`, and a false one makes
    the conjunction false in every world, :math:`\bot \land \psi \equiv
-   \bot`, the probability 0 of an answer that is not given. Swapping
+   \bot`, the probability 0 of an answer that is not given; so are the
+   truth values written in the body, which have the same value in every
+   world. Swapping
    :math:`\exists x` through the chain
    :math:`\exists y_1 \dots \exists y_k\, \psi` gives
    :math:`\exists y_1 \dots \exists y_k \exists x\, \psi`, an

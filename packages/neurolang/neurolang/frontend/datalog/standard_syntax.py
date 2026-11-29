@@ -278,7 +278,7 @@ constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | e
                    | identifier "(" ")"
                    | identifier
 
-?literal : number | text | iri | tuple_literal
+?literal : number | text | iri | tuple_literal | logical_constant
 
 tuple_literal : "(" argument ("," argument)+ ")"
 
@@ -287,7 +287,7 @@ identifier : cmd_identifier | identifier_regexp
 identifier_regexp : IDENTIFIER_REGEXP
 IDENTIFIER_REGEXP : "`" /[0-9a-zA-Z\\/#%._:-]+/ "`"
 cmd_identifier : CMD_IDENTIFIER
-CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bnot\\s+[a-zA-Z_])(?!\\bAGGREGATE\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
+CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bnot\\s+[a-zA-Z_])(?!\\bAGGREGATE\\b)(?!\\bTrue\\b)(?!\\bFalse\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
 
 exists : EXISTS_WORD | EXISTS_SYMBOL
 EXISTS_WORD : "exists" | "EXISTS"
@@ -1311,6 +1311,9 @@ class DatalogTransformer(Transformer):
             # A formula in parentheses: ~(a(x))
             formula = formula.formulas[0]
         return Negation(self._hide_anonymous(formula))
+
+    def logical_constant(self, ast):
+        return Constant(ast[0].type == "TRUE")
 
     def comparison(self, ast):
         operator = Constant(OPERATOR[ast[1].value])

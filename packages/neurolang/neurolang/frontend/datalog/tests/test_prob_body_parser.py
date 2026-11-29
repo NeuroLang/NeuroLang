@@ -623,7 +623,7 @@ def test_true_and_false_constants():
                 Conjunction(
                     (
                         R_(x_, y_),
-                        Constant(operator.eq)(y_, Symbol("True")),
+                        Constant(operator.eq)(y_, Constant(True)),
                     )
                 ),
             ),

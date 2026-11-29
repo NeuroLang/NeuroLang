@@ -47,6 +47,7 @@ from nl_expr.logic.transformations import (
     MoveNegationsToAtoms,
     PushExistentialsDown,
     RemoveUniversalPredicates,
+    SimplifyTruthValuesMixin,
     WalkLogicProgramAggregatingSets,
 )
 
@@ -151,6 +152,10 @@ class MoveNegationsToAtomsOrExistentialQuantifiers(MoveNegationsToAtoms):
         return exp
 
 
+class SimplifyTruthValues(SimplifyTruthValuesMixin, LogicExpressionWalker):
+    """The truth values ⊤ and ⊥ of a formula simplified away."""
+
+
 def convert_to_srnf(e):
     """
     Convert an expression to safe range normal form.
@@ -161,6 +166,7 @@ def convert_to_srnf(e):
     over atoms or existential quantifiers.
     """
     w = ChainedWalker(
+        SimplifyTruthValues,
         DesambiguateQuantifiedVariables,
         EliminateImplications,
         PushExistentialsDown,
