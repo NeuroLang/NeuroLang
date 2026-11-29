@@ -104,3 +104,33 @@ Exploratory:
   before `EXPECT`. Run B tests that.
 - **Secondary:** accuracy 143/143 against 142/143.
 - **The classifier against a hand reading** of 20 answers (10 of run A, 10 of Qwen S2, drawn with seed 0): 20 of 20 agree.
+
+## Amendment 5, run B: guidance rules (`PQ_GUIDANCE=v2`)
+- NeuroLang master 07793ce14 (`EXPECT`, #1419, merged; the `COUNT` threshold, #1424, not merged, so the guidance gives the `EXPECT` syntax only).
+- Sonnet 5.5: job 990965, $1.47. A first submission (990964) failed on authentication before any model call and was cancelled.
+- Qwen3.6-27B: job 990963. Five questions (P6a-2..5, P6b-0) failed because the vLLM server dropped its connections ("connection refused"); the
+  model never saw them. They were rerun on a fresh server (job 991956, `results/qwen36-27b-guidance-rerun/`) and their answers replace the
+  failed records. This rerun was not in the protocol; without it the five count as no answer (Qwen: 127/143 correct, 136 declarative).
+
+| | Sonnet run A | Sonnet run B | Qwen original S2 | Qwen run B |
+|---|---|---|---|---|
+| Correct | 143 / 143 | **143 / 143** | 124 / 143 | **132 / 143** |
+| Declarative | 126 (88%) | **142 (99%)** | 90 (63%) | **141 (99%)** |
+| Paired difference, declarative | | +0.112 [-0.007, +0.256] | | **+0.357 [+0.227, +0.500]** |
+| Paired difference, correct | | 0 | | +0.056 [-0.067, +0.177] |
+| P7 written with `EXPECT` | 0 / 18 | 18 / 18 | 0 / 18 | 18 / 18 |
+
+Readings, by the rules fixed beforehand:
+1. **Declarative share:** up for both. For Qwen the interval excludes 0. For Sonnet, already at 88% after run A, it touches 0. The remaining
+   non-declarative answers: Sonnet P5d-0 (hand-grounded, correct); Qwen P6b-3 (hand-grounded, correct) and P5d-0 (no answer after 25 steps).
+2. **Accuracy:** unchanged for Sonnet (143/143). For Qwen +5.6 points, interval across 0.
+3. **Specific prediction, confirmed:** the P6a "given" questions, 5 of 6 wrong for Qwen S2 (none used `//`), are 6 of 6 right in run B, all with
+   `//`.
+
+Exploratory:
+- **Qwen P7 fell from 17/18 to 9/18.** Qwen wrote every P7 question with `EXPECT` but left the variables the question does not count (a dataset,
+  the other columns of `drug_indication`) free in the event, so `EXPECT[1 | ...]` counted combinations (P7b-2: gene-dataset pairs; P7a-0: 1387
+  against 0.88). The guidance sentence on `EXPECT` did not say that such variables go under `exists(...)`, as `tutorial_datalog.rst` does; Sonnet
+  wrote them that way unprompted. The drop is in part due to the guidance as written.
+- **Without P7, Qwen goes from 107 to 123 correct of 125.**
+- **Effort:** Qwen needs fewer model calls (7.5 to 4.7 per question); Sonnet 2.8 to 3.1.
