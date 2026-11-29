@@ -584,6 +584,12 @@ Unreleased
   on navy (a contrast of 1.6). They are now the page's, each with a
   contrast of at least 4.5 (WCAG AA), dim text included.
   
+- ``RESAMPLE`` was not highlighted as a keyword, in the terminal and in the
+  REPL page: the keywords of the highlighting were a list written by hand.
+  They are now the words of the terminals of the Datalog grammar, as those
+  of SQUALL already were (which adds ``or`` to them), and the completion
+  counts a word of the grammar without a category as a reserved word.
+
 - REPL in the browser: *Map the studies* is offered for the columns of
   studies only. A map of voxels, ``ans(i, j, k, lift)``, offered a map of
   the studies in ``i``, ``j`` and ``k``, its voxel indices taken for
