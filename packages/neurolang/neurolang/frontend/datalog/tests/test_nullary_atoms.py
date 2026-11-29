@@ -74,7 +74,9 @@ def test_an_argument_is_never_an_atom():
     )
     [rule] = parser("q(x) :- a(x, 'c', 3), b(f(x), x + 1, -2)").formulas
     x = Symbol("x")
-    assert rule.antecedent.formulas[0] == Symbol("a")(x, Constant("c"), Constant(3))
+    assert rule.antecedent.formulas[0] == Symbol("a")(
+        x, Constant("c"), Constant(3)
+    )
     assert rule.antecedent.formulas[1].args[0] == Symbol("f")(x)
     assert rule.antecedent.formulas[1].args[2] == Constant(-2)
 

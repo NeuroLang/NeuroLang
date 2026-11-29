@@ -37,7 +37,8 @@ PROGRAMS = [
     ),
     (
         "ev :- item('a')\nlow :- flag('c')\nq(p) :- PROB[ev | low] = p",
-        "ev() :- item('a')\nlow() :- flag('c')\nq(p) :- PROB[ev() | low()] = p",
+        "ev() :- item('a')\nlow() :- flag('c')\n"
+        "q(p) :- PROB[ev() | low()] = p",
     ),
     (
         "ev :- item('a')\nq(p) :- PROB[flag('a'), ~ev] = p",
