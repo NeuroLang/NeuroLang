@@ -646,6 +646,25 @@ class NegatedChoicesAsOtherTuples(
         self.choice_symbols = choice_symbols
 
 
+def differ_by_a_constant(atom, other):
+    """Whether two atoms of the same relation have different constants at
+    a position: of a probabilistic choice, at most one of them is true."""
+    return atom.functor == other.functor and any(
+        isinstance(term, Constant) and isinstance(value, Constant)
+        and term != value
+        for term, value in zip(atom.args, other.args)
+    )
+
+
+def are_exclusive(atoms, other_atoms):
+    """Whether an atom of `atoms` and one of `other_atoms` differ by a
+    constant (`differ_by_a_constant`)."""
+    return any(
+        differ_by_a_constant(atom, other)
+        for atom in atoms for other in other_atoms
+    )
+
+
 def is_probabilistic_predicate_symbol(pred_symb, program):
     """
     Whether ``pred_symb`` is a probabilistic predicate of ``program``.
