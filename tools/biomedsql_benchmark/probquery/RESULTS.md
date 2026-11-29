@@ -143,11 +143,11 @@ Exploratory:
 | P7a (drugs with an indication, then targets with evidence) | 1 / 6 | 0 / 6 |
 | P7b (target genes with evidence in a reliable dataset) | 2 / 6 | **6 / 6** |
 | P7c (reliable datasets where a target has evidence) | 6 / 6 | 6 / 6 |
-| **All P7** | **9 / 18** | **12 / 18** (+3; 7 fixed, 1 lost) |
+| **All P7** | **9 / 18** | **12 / 18** (+3: 4 fixed, 1 lost) |
 
 - **Primary:** 12/18 against 9/18. With 3 templates the paired interval is not informative; the effect is by template.
-- **Specific prediction, partly confirmed:** of the 9 run B errors, 7 became correct and 2 stayed wrong (P7a-0, P7a-2..5 wrong in both; P7a-1
-  right in B, wrong in C). All 18 answers are declarative and all 18 use `exists` inside `EXPECT`.
+- **Specific prediction, partly confirmed:** of the 9 run B errors, the 4 of P7b became correct and the 5 of P7a stayed wrong; P7a-1, right in
+  B, is wrong in C. All 18 answers are declarative and all 18 use `exists` inside `EXPECT`.
 - **Why P7a still fails (exploratory):** the remaining errors are anonymous variables. Qwen moved the named variables under `exists(...)` but
   left the `_` of `drug_indication(_, _, drug, _, ...)` (22 columns) and `test_evidence(_, g, ...)` outside it. `EXPECT` sums over every event
   variable that occurs nowhere else in the rule, and an anonymous variable occurs nowhere else by construction, so it is summed: P7a-0 counts
