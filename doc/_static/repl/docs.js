@@ -22,6 +22,7 @@ export const TOPICS = {
   EXPECT_NORM: ["EXPECT_NORM[f | event] = e is that expected value divided by the sum of the probabilities of the answers", `${DATALOG}#expect-expected-values`],
   MARG: ["MARG[query] = p is the marginal probability of a conjunction", `${DATALOG}#marg-marginal-probability-of-a-conjunction`],
   SUCC: ["SUCC is the success probability of a query", `${DATALOG}#succ-success-probability`],
+  REL_RISK: ["REL_RISK[a // b] = r is the relative risk P(a | b) / P(a | not b) of the event a given the event b", `${DATALOG}#rel-risk-relative-risk`],
   AGGREGATE: ["AGGREGATE[group](body @ f(x)) = r summarises x with count, sum, mean, percentile…", `${DATALOG}#aggregation`],
   exists: ["exists(x; p(x)) is an existential predicate", `${DATALOG}#existential-predicates`],
   EXISTS: ["EXISTS is an existential predicate", `${DATALOG}#existential-predicates`],

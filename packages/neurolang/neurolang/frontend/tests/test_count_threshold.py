@@ -47,7 +47,7 @@ LIFTED_ONLY = dict(
 )
 
 
-def _engine(lifted_only=True):
+def engine(lifted_only=True):
     nl = NeurolangPDL(**(LIFTED_ONLY if lifted_only else {}))
     for name, tuples in FACTS.items():
         nl.add_probabilistic_facts_from_tuples(
@@ -62,16 +62,16 @@ def _engine(lifted_only=True):
     return nl
 
 
-def _rows(program, lifted_only=True):
-    result = _engine(lifted_only).execute_datalog_program(program)
+def rows(program, lifted_only=True):
+    result = engine(lifted_only).execute_datalog_program(program)
     return [tuple(row) for row in result]
 
 
 def _by_group(program, lifted_only=True):
-    return {row[:-1]: row[-1] for row in _rows(program, lifted_only)}
+    return {row[:-1]: row[-1] for row in rows(program, lifted_only)}
 
 
-def _worlds(names, choices=()):
+def worlds(names, choices=()):
     """(probability, chosen, world) of each possible world of the facts of
     `names` and the choices `choices`."""
     facts = [(n, t) for n in names for t in FACTS[n]]
@@ -94,7 +94,7 @@ def _distribution(counts, names, choices=()):
     """P[N_g = j] by enumerating the worlds, `counts(chosen, world)` the
     count of each group, the groups with an answer being those it names."""
     result = defaultdict(lambda: defaultdict(float))
-    for p, chosen, world in _worlds(names, choices):
+    for p, chosen, world in worlds(names, choices):
         for group, n in counts(chosen, world).items():
             result[group][n] += p
     return result
@@ -149,7 +149,7 @@ def test_independent_tuples_per_group(comparison, k, lifted_only):
 @pytest.mark.parametrize("comparison", list(OPERATORS))
 @pytest.mark.parametrize("k", [1, 2])
 def test_without_a_group_variable(comparison, k):
-    [(found,)] = _rows(
+    [(found,)] = rows(
         f"ans(p) :- PROB[COUNT(x) {comparison} {k} | solo(x)] = p"
     )
     distribution = _distribution(
@@ -166,7 +166,7 @@ def test_without_a_group_variable(comparison, k):
 def test_a_constant_in_the_event(comparison, k):
     """The constant is shattered into a variable projected in each copy,
     which the plan matches up to the renaming."""
-    found = _rows(
+    found = rows(
         f"ans(p) :- PROB[COUNT(x) {comparison} {k} | seen('g1', x)] = p"
     )
     distribution = _distribution(_seen_counts, ["seen"])[("g1",)]
@@ -292,8 +292,8 @@ def test_a_threshold_comparison_in_the_event(comparison, k):
 def test_a_choice_counts_at_most_one(comparison, k):
     """The values of a choice are exclusive: the count is 1."""
     expected = {">=2": 0., ">=1": 1., "<2": 1.}[f"{comparison}{k}"]
-    rows = _rows(f"ans(p) :- PROB[COUNT(s) {comparison} {k} | sel(s)] = p")
-    assert (rows[0][0] if rows else 0.) == pytest.approx(expected)
+    found = rows(f"ans(p) :- PROB[COUNT(s) {comparison} {k} | sel(s)] = p")
+    assert (found[0][0] if found else 0.) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("lifted_only", [True, False])
@@ -311,7 +311,7 @@ def test_independent_values_of_the_chosen(comparison, k, lifted_only):
         ["inside"], ["sel"]
     )
     expected = _expected(distribution, comparison, k)[()]
-    [(found,)] = _rows(program, lifted_only)
+    [(found,)] = rows(program, lifted_only)
     assert found == pytest.approx(expected)
 
 
@@ -322,7 +322,7 @@ def test_dependent_events_are_refused_by_the_lifted_solvers():
         "ans(p) :- PROB[COUNT(x) >= 2 | exists(y; link(x, y), other(y))] = p"
     )
     with pytest.raises(NeuroLangException):
-        _rows(program)
+        rows(program)
     distribution = _distribution(
         lambda c, w: {(): len({
             x for x in (1, 2, 3)
@@ -331,12 +331,12 @@ def test_dependent_events_are_refused_by_the_lifted_solvers():
         })},
         ["link", "other"]
     )
-    [(found,)] = _rows(program, lifted_only=False)
+    [(found,)] = rows(program, lifted_only=False)
     assert found == pytest.approx(distribution[()][2] + distribution[()][3])
 
 
 def test_a_disjunctive_event_is_counted_by_model_counting():
-    [(found,)] = _rows(
+    [(found,)] = rows(
         "ans(p) :- PROB[COUNT(x) >= 2 | seen('g1', x) | seen('g2', x)] = p",
         lifted_only=False
     )
@@ -370,8 +370,8 @@ def test_conditioning_on_a_related_event_is_refused_then_counted():
         "ans(p) :- PROB[COUNT(x) >= 2 | seen('g1', x) // seen('g1', 1)] = p"
     )
     with pytest.raises(NeuroLangException):
-        _rows(program)
-    [(found,)] = _rows(program, lifted_only=False)
+        rows(program)
+    [(found,)] = rows(program, lifted_only=False)
     # given seen(g1, 1): at least one more of the two others
     assert found == pytest.approx(1 - (1 - 0.6) * (1 - 0.3))
 
@@ -415,7 +415,7 @@ def _product(probabilities, on):
 ])
 def test_what_is_refused(program, message):
     with pytest.raises(NeuroLangException, match=message):
-        _rows(program)
+        rows(program)
 
 
 def test_aggregating_a_probabilistic_query_without_answer():
@@ -428,7 +428,7 @@ def test_aggregating_a_probabilistic_query_without_answer():
         "total(g, sum(p)) :- none(g, p)\n"
         "ans(g, s) :- total(g, s)"
     )
-    assert _rows(program) == []
+    assert rows(program) == []
 
 
 @pytest.mark.parametrize("comparison, k", [("<", 2), ("==", 1), (">=", 2)])
@@ -467,7 +467,7 @@ def test_a_count_at_the_limit_of_copies():
 
 def test_a_disjunctive_event_has_at_most_four_copies():
     with pytest.raises(NeuroLangException, match="disjunction"):
-        _rows(
+        rows(
             "ans(p) :- PROB[COUNT(x) >= 5 | seen('g1', x) | seen('g2', x)]"
             " = p"
         )
@@ -476,7 +476,7 @@ def test_a_disjunctive_event_has_at_most_four_copies():
 def test_count_before_the_probability_for_the_chosen():
     """The recipe for the values of a choice: count first, then the
     probability that the chosen has enough."""
-    nl = _engine()
+    nl = engine()
     nl.add_tuple_set(
         [("s1", "a"), ("s1", "b"), ("s1", "c"), ("s2", "a"), ("s3", "a"),
          ("s3", "b")],
