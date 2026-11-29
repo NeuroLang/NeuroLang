@@ -117,7 +117,7 @@ agg_group_vars : cmd_identifier ("," cmd_identifier)*
 
 agg_fn_call : cmd_identifier "(" argument ")"
 
-probabilistic_rule : head PROBA_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (condition | body)
 
 rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
@@ -140,6 +140,7 @@ existential_predicate : exists "(" existential_body ")"
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
+      | identifier -> head_predicate
 head_predicate : (identifier | iri_identifier) "(" [ arguments ] ")"
 
 // "|" (or "\N{LOGICAL OR}") is a disjunction; "," binds tighter than it.
@@ -162,6 +163,7 @@ NEG_UNICODE : "\u00AC"
 // reduce/reduce collision): the priority reads it as a body formula, so
 // write "(f(x) < 3)" rather than "((f(x)) < 3)".
 predicate.2 : id_application
+          | int_ext_identifier -> id_application
           | iri_identifier "(" [ arguments ] ")" -> id_application
           | negated_predicate
           | existential_predicate
@@ -233,7 +235,7 @@ probabilistic_fact : ( arithmetic_operation | int_ext_identifier ) PROBA_OP cons
 PROBA_OP : "::"
 
 probabilistic_choice_fact : ( arithmetic_operation | int_ext_identifier ) CHOICE_OP constant_predicate
-probabilistic_choice_rule : head CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_choice_rule : head_predicate CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
 CHOICE_OP : "^" | ":~:"
 
 command : "." cmd_identifier "(" [ cmd_args ] ")"
@@ -273,6 +275,7 @@ POW : "**"
 fact : head_predicate
 constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | ext_identifier))* ")"
                    | identifier "(" ")"
+                   | identifier
 
 ?literal : number | text | iri | tuple_literal
 
@@ -283,7 +286,7 @@ identifier : cmd_identifier | identifier_regexp
 identifier_regexp : IDENTIFIER_REGEXP
 IDENTIFIER_REGEXP : "`" /[0-9a-zA-Z\\/#%._:-]+/ "`"
 cmd_identifier : CMD_IDENTIFIER
-CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bAGGREGATE\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
+CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bnot\\s+[a-zA-Z_])(?!\\bAGGREGATE\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
 
 exists : EXISTS_WORD | EXISTS_SYMBOL
 EXISTS_WORD : "exists" | "EXISTS"
@@ -1324,7 +1327,7 @@ class DatalogTransformer(Transformer):
         )
 
     def head_predicate(self, ast):
-        if ast[1] is not None:
+        if len(ast) > 1 and ast[1] is not None:
             arguments = list(ast[1])
             arguments = self._wrap_aggregation_args(arguments)
             arguments = self._expand_implicit_prob(arguments)
@@ -1424,7 +1427,7 @@ class DatalogTransformer(Transformer):
         else:
             f = ast[0]
 
-        return FunctionApplication(f, args=ast[1])
+        return FunctionApplication(f, args=ast[1] if len(ast) > 1 else None)
 
     def minus_signed_id(self, ast):
         return Constant(mul)(Constant(-1), ast[0])
@@ -1651,6 +1654,9 @@ def strip_comment(line):
     return line
 
 
+_BARE_FACT = re.compile(r"\s*[A-Za-z_]\w*\.")
+
+
 def _preprocess(code):
     """Strip % comments and trailing Prolog-style dots before Lark parsing.
 
@@ -1663,7 +1669,10 @@ def _preprocess(code):
         line = strip_comment(line)
         # Strip trailing Prolog-style dot
         stripped = line.rstrip()
-        if stripped.endswith('.') and stripped != '.':
+        if _BARE_FACT.fullmatch(stripped):
+            # A fact without arguments, ``event.``, is ``event()``
+            line = stripped[:-1] + "()"
+        elif stripped.endswith('.') and stripped != '.':
             line = stripped[:-1]
         else:
             line = stripped

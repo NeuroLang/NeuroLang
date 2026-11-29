@@ -14,8 +14,7 @@ def test_interactive_empty_input():
 
 def test_interactive_facts():
     res = parser('A', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'/', '+', '*', '**', '-'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ',', '|', '∧', '∨'}}, 'Numbers': {'values': set()}, 'Text': {'values': set()}, 'Operators': {'values': {'*', '**', '+', '-', '/'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {'-:', ':-', '::', ':=', ':~:', '^', '←', '→'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
     assert res == expected
 
     res = parser('A(', interactive=True)
@@ -86,8 +85,7 @@ def test_interactive_rules():
     assert res == expected
 
     res = parser('A(x):-B', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ',', '@', '|', '∃', '∧', '∨'}}, 'Numbers': {'values': {'<float>', '<integer>'}}, 'Text': {'values': set()}, 'Operators': {'values': {'-', '//', '~', '¬'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': {'lambda'}}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': {'EXISTS', 'EXPECT', 'EXPECT_NORM', 'MARG', 'PROB', 'REL_RISK', 'RESAMPLE', 'SUCC', 'ans', 'exists'}}, 'Boleans': {'values': {'False', 'True', '⊤', '⊥'}}, 'Expression symbols': {'values': {'.'}}, 'Python string': {'values': set()}, 'Strings': {'values': {'<cmd_identifier>', '<identifier_regexp>', '<iri>', '<text>'}}, 'commands': {'values': set()}, 'functions': {'values': set()}, 'base symbols': {'values': set()}, 'query symbols': {'values': set()}}
     assert res == expected
 
     res = parser('A(x):-B(', interactive=True)
@@ -156,8 +154,7 @@ def test_interactive_rules():
     assert res == expected
 
     res = parser('A(x):-B(x, y), C(3, z), (z', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'<=', '==', '>=', '**', '>', '+', '/', '<', '-', '*', '!='}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ')', ',', '|', '∧', '∨'}}, 'Numbers': {'values': set()}, 'Text': {'values': set()}, 'Operators': {'values': {'!=', '*', '**', '+', '-', '/', '<', '<=', '==', '>', '>='}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
     assert res == expected
 
     res = parser('A(x):-B(x, y), C(3, z), (z ==', interactive=True)
@@ -225,8 +222,7 @@ def test_interactive_uri():
         name='http://sig.biostr.washington.edu/fma3.0#regional_part_of'
     )
     res = parser(f'`{str(label.name)}`', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'+', '**', '*', '/', '-'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ',', '|', '∧', '∨'}}, 'Numbers': {'values': set()}, 'Text': {'values': set()}, 'Operators': {'values': {'*', '**', '+', '-', '/'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {'-:', ':-', '::', ':=', ':~:', '^', '←', '→'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
     assert res == expected
 
     res = parser(f'`{str(label.name)}`(x)', interactive=True)
@@ -239,8 +235,7 @@ def test_interactive_uri():
     assert res == expected
 
     res = parser(f'`{str(label.name)}`(x):-`{str(regional_part.name)}`', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ',', '@', '|', '∃', '∧', '∨'}}, 'Numbers': {'values': {'<float>', '<integer>'}}, 'Text': {'values': set()}, 'Operators': {'values': {'-', '//', '~', '¬'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': {'lambda'}}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': {'EXISTS', 'EXPECT', 'EXPECT_NORM', 'MARG', 'PROB', 'REL_RISK', 'RESAMPLE', 'SUCC', 'ans', 'exists'}}, 'Boleans': {'values': {'False', 'True', '⊤', '⊥'}}, 'Expression symbols': {'values': {'.'}}, 'Python string': {'values': set()}, 'Strings': {'values': {'<cmd_identifier>', '<identifier_regexp>', '<iri>', '<text>'}}, 'commands': {'values': set()}, 'functions': {'values': set()}, 'base symbols': {'values': set()}, 'query symbols': {'values': set()}}
     assert res == expected
 
     res = parser(f'`{str(label.name)}`(x):-`{str(regional_part.name)}`(x, y)', interactive=True)
@@ -256,8 +251,7 @@ def test_interactive_probabilistic_fact():
     assert res == expected
 
     res = parser('p::A', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': set()}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'(', '@', '∃'}}, 'Numbers': {'values': {'<float>', '<integer>'}}, 'Text': {'values': set()}, 'Operators': {'values': {'-', '~', '¬'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': {'lambda'}}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': {'EXISTS', 'EXPECT', 'EXPECT_NORM', 'MARG', 'PROB', 'REL_RISK', 'RESAMPLE', 'SUCC', 'ans', 'exists'}}, 'Boleans': {'values': {'False', 'True', '⊤', '⊥'}}, 'Expression symbols': {'values': {'.'}}, 'Python string': {'values': set()}, 'Strings': {'values': {'<cmd_identifier>', '<identifier_regexp>', '<iri>', '<text>'}}, 'commands': {'values': set()}, 'functions': {'values': set()}, 'base symbols': {'values': set()}, 'query symbols': {'values': set()}}
     assert res == expected
 
     res = parser('p::A(', interactive=True)
@@ -493,8 +487,7 @@ def test_interactive_prob_explicit():
 
 def test_interactive_lambda_definition():
     res = parser('c', interactive=True)
-    expected = {'Signs': {'values': {'('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'**', '-', '+', '/', '*'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {':=', '^', ':~:', '::'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
+    expected = {'Signs': {'values': {'&', '(', ',', '|', '∧', '∨'}}, 'Numbers': {'values': set()}, 'Text': {'values': set()}, 'Operators': {'values': {'*', '**', '+', '-', '/'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': set()}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': set()}, 'Boleans': {'values': set()}, 'Expression symbols': {'values': {'-:', ':-', '::', ':=', ':~:', '^', '←', '→'}}, 'Python string': {'values': set()}, 'Strings': {'values': set()}}
     assert res == expected
 
     res = parser('c :=', interactive=True)

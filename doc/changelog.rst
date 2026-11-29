@@ -268,6 +268,14 @@ Unreleased
   engine's own tractogram is listed first, never removed, its *Index*
   putting it back (:doc:`tutorial_decoding`).
 
+- A predicate without arguments may be written without parentheses in the
+  standard syntax, ``event`` for ``event()``: in a head (``event :- a(x)``),
+  as a fact with its dot (``event.``, ``0.3 :: event``), and in a body, alone,
+  negated, in a conjunction or a disjunction, inside ``PROB[...]``,
+  ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
+  ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
+  parentheses.
+
 **Performance:**
 
 - Lifted inference: the separator variable of a query need not be in the
