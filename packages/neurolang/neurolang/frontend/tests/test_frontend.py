@@ -928,8 +928,33 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     B(x,y) :- 
     """
     )
-    expected = {'Signs': {'values': {'@', '∃', '('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'~', '¬'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': {'lambda'}}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': {'AGGREGATE', 'EXISTS', 'MARG', 'EXPECT', 'EXPECT_NORM', 'RESAMPLE', 'PROB', 'REL_RISK', 'SUCC', 'exists'}}, 'Boleans': {'values': {'False', '⊤', '⊥', 'True'}}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': {'<identifier_regexp>', '<cmd_identifier>', '<iri>'}}, 'commands': {'values': set()}, 'functions': {'values': set()}, 'base symbols': {'values': set()}, 'query symbols': {'values': set()}}
+    expected = {'Signs': {'values': {'∃', '@', '('}},
+                'Numbers': {'values': set()},
+                'Text': {'values': set()},
+                'Operators': {'values': {'¬', '~'}},
+                'Cmd_identifier': {'values': set()},
+                'Functions': {'values': {'lambda'}},
+                'Identifier_regexp': {'values': set()},
+                'Reserved words': {'values': {'AGGREGATE',
+                                              'EXISTS',
+                                              'EXPECT',
+                                              'EXPECT_NORM',
+                                              'MARG',
+                                              'PROB',
+                                              'REL_RISK',
+                                              'RESAMPLE',
+                                              'SUCC',
+                                              'exists'}},
+                'Boleans': {'values': {'True', '⊥', 'False', '⊤'}},
+                'Expression symbols': {'values': set()},
+                'Python string': {'values': set()},
+                'Strings': {'values': {'<cmd_identifier>',
+                                       '<identifier_regexp>',
+                                       '<iri>'}},
+                'commands': {'values': set()},
+                'functions': {'values': set()},
+                'base symbols': {'values': set()},
+                'query symbols': {'values': set()}}
     assert res == expected
 
 

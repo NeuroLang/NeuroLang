@@ -1,5 +1,6 @@
 """
-``REL_RISK[a // b] = r``, the relative risk P(a | b) / P(a | not b) of the event
+``REL_RISK[a // b] = r``, the relative risk P(a | b) / P(a | not b) of the
+event
 ``a`` given the event ``b``, per group. It is compared to the possible worlds
 of the facts, enumerated, over engines that have only the lifted solvers
 (which solve the program the sugar is rewritten to, or refuse it) and over
@@ -43,7 +44,10 @@ def assert_relative_risks(found, expected):
 
 
 def rows(program, lifted_only=True):
-    return [tuple(r) for r in engine(lifted_only).execute_datalog_program(program)]
+    return [
+        tuple(r)
+        for r in engine(lifted_only).execute_datalog_program(program)
+    ]
 
 
 def by_group(program, lifted_only):
@@ -84,7 +88,10 @@ def test_variables_projected_without_exists(lifted_only):
         "ans(g, r) :- REL_RISK[exists(x; seen(g, x), (x < 3)) // "
         "exists(y; seen(g, y), (y > 1))] = r"
     )
-    implicit = "ans(g, r) :- REL_RISK[seen(g, x), (x < 3) // seen(g, y), (y > 1)] = r"
+    implicit = (
+        "ans(g, r) :- "
+        "REL_RISK[seen(g, x), (x < 3) // seen(g, y), (y > 1)] = r"
+    )
     assert_relative_risks(
         by_group(implicit, lifted_only), by_group(explicit, lifted_only)
     )
@@ -95,7 +102,9 @@ def test_a_group_missing_from_the_probability_of_the_conjunction(lifted_only):
     """The values of a choice exclude each other: P(a and b) = 0, which
     PROB leaves out, is read as 0 for the pairs of different values, and
     the pair of the same one has P(a and not b) = 0, no row."""
-    found = by_group("ans(s, t, r) :- REL_RISK[sel(s) // sel(t)] = r", lifted_only)
+    found = by_group(
+        "ans(s, t, r) :- REL_RISK[sel(s) // sel(t)] = r", lifted_only
+    )
     assert found == {
         (s, t): 0. for s, t in itertools.permutations(CHOICES["sel"], 2)
     }
@@ -129,7 +138,8 @@ def test_groups_of_the_two_events_differ(lifted_only):
 @BOTH_ENGINES
 def test_deterministic_atoms_and_a_group_bound_outside(lifted_only):
     program = (
-        "ans(g, r) :- groups(g), REL_RISK[exists(x; seen(g, x), kept(g, x)) // "
+        "ans(g, r) :- groups(g), "
+        "REL_RISK[exists(x; seen(g, x), kept(g, x)) // "
         "exists(y; seen(g, y), (y > 1))] = r"
     )
     expected = relative_risks(
@@ -196,7 +206,9 @@ def test_undefined_relative_risks_have_no_row(
 @BOTH_ENGINES
 def test_a_defined_relative_risk_of_0_has_a_row(lifted_only):
     """a and b exclude each other, P(b) in ]0, 1[: P(a | b) = 0."""
-    [(found,)] = rows("ans(r) :- REL_RISK[sel('s1') // sel('s2')] = r", lifted_only)
+    [(found,)] = rows(
+        "ans(r) :- REL_RISK[sel('s1') // sel('s2')] = r", lifted_only
+    )
     assert found == 0.
 
 
@@ -248,7 +260,8 @@ def test_a_relative_risk_that_the_negation_form_does_not_lift():
         "share no projected variable",
     ),
     (
-        "ans(n) :- AGGREGATE[](REL_RISK[flag(g) // seen(g, 1)] = m @ sum(m)) = n",
+        "ans(n) :- "
+        "AGGREGATE[](REL_RISK[flag(g) // seen(g, 1)] = m @ sum(m)) = n",
         "AGGREGATE",
     ),
     (

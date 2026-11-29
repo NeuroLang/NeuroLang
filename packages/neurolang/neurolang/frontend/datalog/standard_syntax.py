@@ -190,8 +190,8 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
 expect_body_predicate : "EXPECT" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 expect_norm_body_predicate : "EXPECT_NORM" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 
-// REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from the
-// probabilities of a, b and of a and b together, per group
+// REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
+// the probabilities of a, b and of a and b together, per group
 rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
@@ -520,7 +520,8 @@ class DatalogTransformer(Transformer):
 
     @staticmethod
     def _extract_special_body_atoms(conjunction):
-        """Separate __PROB__, __MARG__, __COUNT__ and __REL_RISK__ marker atoms from regular atoms.
+        """Separate __PROB__, __MARG__, __COUNT__ and __REL_RISK__ marker
+        atoms from regular atoms.
 
         Returns (regular_formulas, prob_specs) where each prob_spec is
         a tuple of (marker_name, args).
@@ -961,7 +962,10 @@ class DatalogTransformer(Transformer):
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
-            if any(spec[0] in ("__COUNT__", "__REL_RISK__") for spec in prob_specs):
+            if any(
+                spec[0] in ("__COUNT__", "__REL_RISK__")
+                for spec in prob_specs
+            ):
                 raise NeuroLangFrontendException(
                     "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
                     "AGGREGATE: aggregate the values of a rule that holds it"
