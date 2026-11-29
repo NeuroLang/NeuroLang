@@ -14,6 +14,7 @@ from nl_expr.logic import (
     Union,
 )
 from ..basic_representation import DatalogProgram
+from .. import Fact
 from ..expression_processing import (
     extract_logic_free_variables,
     extract_logic_predicates,
@@ -305,3 +306,15 @@ def test_flatten_binds_the_head_variable_to_the_query_constant():
     assert len(flat.formulas) == 2
     assert all(a in formula.args for formula in flat.formulas)
     assert x not in extract_logic_free_variables(flat)
+
+
+def test_flatten_evaluates_ground_deterministic_atoms():
+    """An atom of constants of a deterministic relation is true, and
+    dropped, or false, and the query with it."""
+    program = TestDatalogProgram()
+    program.walk(Fact(P(a)))
+    assert flatten_query(Conjunction((P(a), R(x))), program) \
+        == Conjunction((R(x),))
+    assert flatten_query(Conjunction((P(b), R(x))), program) == FALSE
+    assert flatten_query(Conjunction((P(x), R(x))), program) \
+        == Conjunction((P(x), R(x)))

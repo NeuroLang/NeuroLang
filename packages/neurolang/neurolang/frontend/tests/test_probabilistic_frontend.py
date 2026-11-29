@@ -3355,3 +3355,41 @@ def test_head_constant_of_a_rule_with_a_wide_deterministic_atom():
     assert p_bound == pytest.approx(brute_force)
     assert unbound_row["a"] == pytest.approx(brute_force)
     assert unbound_row["b"] == pytest.approx(0.3)
+
+
+def _chain_program(n, cpts):
+    """A Bayesian chain x0 -> x1 -> ... of binary variables with one
+    exclusive choice per row of each conditional probability table."""
+    lines = []
+    for i, ((p0,), rows) in enumerate(cpts):
+        if i == 0:
+            lines += [f"{p0} ^ c0('T')", f"{1 - p0} ^ c0('F')", "x0(v) :- c0(v)"]
+            continue
+        for parent, p in zip("FT", rows):
+            lines += [
+                f"{p} ^ c{i}{parent}('T')", f"{1 - p} ^ c{i}{parent}('F')",
+                f"x{i}(v) :- x{i - 1}('{parent}'), c{i}{parent}(v)",
+            ]
+    return "\n".join(lines)
+
+
+def test_chain_of_choices_marginal_is_exact():
+    """x2 = T with x0 -> x1 -> x2 a chain of exclusive choices: the
+    conjunction of its lifted clauses is too large for inclusion-exclusion,
+    which used to run for hours; the lifted solver refuses it and weighted
+    model counting answers it, as the enumeration of the joint does."""
+    cpts = [((0.94,), None), ((0,), (0.59, 0.53)), ((0,), (0.85, 0.75))]
+    p0, (y_f, y_t), (o_f, o_t) = 0.94, (0.59, 0.53), (0.85, 0.75)
+    expected = sum(
+        (p0 if g == "T" else 1 - p0)
+        * ((y_t if g == "T" else y_f) if y == "T"
+           else 1 - (y_t if g == "T" else y_f))
+        * ((o_t if y == "T" else o_f) if o == "T"
+           else 1 - (o_t if y == "T" else o_f))
+        for g, y, o in itertools.product("TF", repeat=3) if o == "T"
+    )
+    program = _chain_program(3, cpts) + "\nans(p) :- PROB[x2('T')] = p"
+    nl = NeurolangPDL()
+    with nl.scope:
+        result = nl.execute_datalog_program(program)
+    assert [tuple(r) for r in result] == [pytest.approx((expected,))]
