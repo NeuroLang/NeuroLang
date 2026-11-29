@@ -18,35 +18,6 @@ plans`_, its proof.
 
 .. note::
 
-   ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
-   add no strategy and change no plan: the engine rewrites them, as it
-   rewrites a conditional query, into one
-   ``PROB`` rule over the event ``a``, ``p(g, x, PROB(g, x)) :- a``, which
-   is planned as any other, and an aggregation of ``f`` times its
-   probability over the answers. The expectation is
-   :math:`\sum_x f(g, x)\,P[a(g, x)]` by linearity of the expectation,
-   which needs none of the independence or exclusivity hypotheses of the
-   plans, so an ``EXPECT`` is refused exactly when that ``PROB`` rule is.
-   Every variable of ``a`` is an answer variable of the rule, so it can be
-   planned where ``PROB[a] = p``, which marginalises the :math:`x`, is
-   not: with ``r``, ``s`` and ``t`` probabilistic facts,
-   ``EXPECT[1 | r(x), s(x, y), t(y)] = e`` is solved by the lifted
-   solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused.
-
-   ``EXPECT[COUNT(x) | a(g, x, Y)] = n`` is the same rewrite after one
-   more: it is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``, ``Y`` the
-   variables of the event other than ``g`` and ``x``. Let
-   :math:`\mathbf 1_{g,x}(W)` be the indicator that
-   :math:`\exists Y\, a(g, x, Y)` holds in the world :math:`W`; the number
-   of distinct :math:`x` is :math:`N_g = \sum_x \mathbf 1_{g,x}`, and
-   :math:`\mathbb E[N_g] = \sum_x P[\exists Y\, a(g, x, Y)]` by the
-   linearity of the expectation. The probabilities are those of ``PROB``
-   rules over the event with :math:`Y` projected, planned as any other.
-   ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
-   itself, so it is refused.
-
-.. note::
-
    ``RR[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
    \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy either:
    the engine rewrites it into the ``PROB`` rules of :math:`a`, :math:`b`
@@ -93,6 +64,35 @@ plans`_, its proof.
    non-repeating queries with negation, while here no negation remains.
    The three queries share atoms and are solved one after the other, each
    planned on its own.
+
+.. note::
+
+   ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
+   add no strategy and change no plan: the engine rewrites them, as it
+   rewrites a conditional query, into one
+   ``PROB`` rule over the event ``a``, ``p(g, x, PROB(g, x)) :- a``, which
+   is planned as any other, and an aggregation of ``f`` times its
+   probability over the answers. The expectation is
+   :math:`\sum_x f(g, x)\,P[a(g, x)]` by linearity of the expectation,
+   which needs none of the independence or exclusivity hypotheses of the
+   plans, so an ``EXPECT`` is refused exactly when that ``PROB`` rule is.
+   Every variable of ``a`` is an answer variable of the rule, so it can be
+   planned where ``PROB[a] = p``, which marginalises the :math:`x`, is
+   not: with ``r``, ``s`` and ``t`` probabilistic facts,
+   ``EXPECT[1 | r(x), s(x, y), t(y)] = e`` is solved by the lifted
+   solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused.
+
+   ``EXPECT[COUNT(x) | a(g, x, Y)] = n`` is the same rewrite after one
+   more: it is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``, ``Y`` the
+   variables of the event other than ``g`` and ``x``. Let
+   :math:`\mathbf 1_{g,x}(W)` be the indicator that
+   :math:`\exists Y\, a(g, x, Y)` holds in the world :math:`W`; the number
+   of distinct :math:`x` is :math:`N_g = \sum_x \mathbf 1_{g,x}`, and
+   :math:`\mathbb E[N_g] = \sum_x P[\exists Y\, a(g, x, Y)]` by the
+   linearity of the expectation. The probabilities are those of ``PROB``
+   rules over the event with :math:`Y` projected, planned as any other.
+   ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
+   itself, so it is refused.
 
 Solvers and their order
 -----------------------
