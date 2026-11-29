@@ -41,6 +41,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
+from .sugar import count_groups, keyword_function
 from .lark_errors import lark_errors_as_neurolang
 
 # The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
@@ -789,26 +790,7 @@ class DatalogTransformer(Transformer):
             raise NeuroLangFrontendException(
                 f"COUNT is compared to an integer, not {k}"
             )
-        free = extract_logic_free_variables(event)
-        known_free = (
-            extract_logic_free_variables(known) if known is not None
-            else set()
-        )
-        if not (isinstance(x, Symbol) and x in free) or x in outside:
-            raise NeuroLangFrontendException(
-                f"COUNT({x}) counts a variable of its event that does not "
-                "occur elsewhere in the rule"
-            )
-        group = tuple(sorted(
-            (free | (known_free & outside)) & outside, key=lambda v: v.name
-        ))
-        projected = free - set(group) - {x}
-        if known_free & ({x} | projected):
-            raise NeuroLangFrontendException(
-                "the variables of what is known are those of the groups: "
-                f"{sorted(v.name for v in known_free & ({x} | projected))}"
-                " are projected or counted by the event"
-            )
+        group, projected = count_groups(x, event, known, outside)
         terms = {
             ge: ((1, k.value),), gt: ((1, k.value + 1),),
             lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
@@ -1075,11 +1057,13 @@ class DatalogTransformer(Transformer):
         # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
         # SEP and known None without "//"
         f, _, event, _, known, result = ast
-        return expectation(f, event, result, known)
+        return expectation(keyword_function(f), event, result, known)
 
     def expect_norm_body_predicate(self, ast):
         f, _, event, _, known, result = ast
-        return expectation(f, event, result, known, normalised=True)
+        return expectation(
+            keyword_function(f), event, result, known, normalised=True
+        )
 
     def resample_body_predicate(self, ast):
         # RESAMPLE[boot](pred(x)) = b → ast = [boot, pred(x), b]

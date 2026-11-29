@@ -18,7 +18,7 @@ const DATALOG = "tutorial_datalog.html";
 export const TOPICS = {
   PROB: ["PROB[query] = p is the probability of a query over a probabilistic choice", `${DATALOG}#prob-marginal-probability`],
   COUNT: ["PROB[COUNT(x) >= k | event] = p is the probability that the event holds for at least k values of x", `${DATALOG}#prob-count-probability-of-a-count`],
-  EXPECT: ["EXPECT[f | event] = e is the expected value of f summed over the answers of a probabilistic event", `${DATALOG}#expect-expected-values`],
+  EXPECT: ["EXPECT[f | event] = e is the expected value of f summed over the answers of a probabilistic event; EXPECT[COUNT(x) | event] = n the expected number of values of x", `${DATALOG}#expect-expected-values`],
   EXPECT_NORM: ["EXPECT_NORM[f | event] = e is that expected value divided by the sum of the probabilities of the answers", `${DATALOG}#expect-expected-values`],
   MARG: ["MARG[query] = p is the marginal probability of a conjunction", `${DATALOG}#marg-marginal-probability-of-a-conjunction`],
   SUCC: ["SUCC is the success probability of a query", `${DATALOG}#succ-success-probability`],

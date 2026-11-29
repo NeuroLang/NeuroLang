@@ -106,10 +106,14 @@ per line; the query is the rule whose head is `ans(...)`.
   before the bar over the answers of the event, each weighted by its
   probability: the sum is over ALL the variables of the event that are
   not in the answer, so project the ones that must not be summed with
-  `exists(d; ...)` (counting the drugs of a drug-target-dataset event
-  needs `exists(g, d; ...)`). The value uses only variables the event
-  binds: write `EXPECT[v | a(x), score(x, v)]`, never `EXPECT[score(x) |
-  a(x)]`. A conditional is `EXPECT[f(x) | a(x) // b(y)] = e`, and
+  `exists(d; ...)`. To count the distinct values of x (the expected
+  number of x), write `EXPECT[COUNT(x) | a(x, y)] = n`: the other
+  variables are projected, as `EXPECT[1 | exists(y; a(x, y))]`, whereas
+  `EXPECT[1 | a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
+  only variables the event binds: write `EXPECT[v | a(x), score(x, v)]`,
+  never `EXPECT[score(x) | a(x)]`. A conditional is
+  `EXPECT[f(x) | a(x) // b(y)] = e`, and
   `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
   sum of the probabilities). Over a plain relation every tuple has
   probability 1, so it is the plain sum; it replaces a sum over a PROB
