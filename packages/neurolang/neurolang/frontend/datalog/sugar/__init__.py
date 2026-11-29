@@ -19,7 +19,11 @@ from nl_core.datalog.expressions import (
     AdornedSymbol,
     AggregationApplication,
 )
-from nl_expr.exceptions import ForbiddenExpressionError, SymbolNotFoundError
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangFrontendException,
+    SymbolNotFoundError,
+)
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
 from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
@@ -29,6 +33,7 @@ from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import TRUE, Conjunction, Implication, ExistentialPredicate
 from nl_expr.logic.transformations import ExtractBoundVariables
 from nl_core.probabilistic.expressions import (
+    COUNT,
     PROB,
     Condition,
     Expectation,
@@ -439,6 +444,37 @@ class RefuseExpectationMixin(ew.PatternWalker):
         )
 
 
+def count_groups(x, event, known, outside):
+    """
+    The grouping variables ``g`` and the projected ones ``Y`` of
+    ``COUNT(x)`` over ``event // known`` in a rule where *outside* are the
+    variables occurring outside of it: ``g`` those of the event, and of
+    what is known, that occur outside, ``Y`` the other variables of the
+    event than ``g`` and ``x``. ``PROB[COUNT(x) >= k | event]`` and
+    ``EXPECT[COUNT(x) | event]`` share it.
+    """
+    free = extract_logic_free_variables(event)
+    known_free = (
+        extract_logic_free_variables(known) if known is not None else set()
+    )
+    if not (isinstance(x, Symbol) and x in free) or x in outside:
+        raise NeuroLangFrontendException(
+            f"COUNT({x}) counts a variable of its event that does not "
+            "occur elsewhere in the rule"
+        )
+    group = tuple(sorted(
+        (free | (known_free & outside)) & outside, key=lambda v: v.name
+    ))
+    projected = free - set(group) - {x}
+    if known_free & ({x} | projected):
+        raise NeuroLangFrontendException(
+            "the variables of what is known are those of the groups: "
+            f"{sorted(v.name for v in known_free & ({x} | projected))}"
+            " are projected or counted by the event"
+        )
+    return group, projected
+
+
 class TranslateExpectationMixin(ew.PatternWalker):
     """
     Translate a rule with ``EXPECT[f | a // c] = e`` in its body: the
@@ -459,6 +495,12 @@ class TranslateExpectationMixin(ew.PatternWalker):
 
     and, for ``EXPECT_NORM``, ``F2(g, sum(v), sum(p))`` is divided,
     ``e == n / d``, when ``d > 0``.
+
+    ``EXPECT[COUNT(x) | a(g, x, Y)] = e`` is
+    ``EXPECT[1 | exists(Y; a(g, x, Y))] = e``: the other variables ``Y`` of
+    the event than ``g`` and ``x`` are projected, and the sum over ``x`` of
+    the probabilities of the indicators of ``exists Y a(g, x, Y)`` is the
+    expected number of ``x``, by linearity of the expectation.
     """
 
     @ew.add_match(
@@ -495,6 +537,11 @@ class TranslateExpectationMixin(ew.PatternWalker):
         f, event, known = (
             expectation.function, expectation.event, expectation.known
         )
+        if isinstance(f, FunctionApplication) and f.functor == COUNT:
+            _, projected = count_groups(*f.args, event, known, outside)
+            for y in sorted(projected, key=lambda v: v.name, reverse=True):
+                event = ExistentialPredicate(y, event)
+            f = Constant(1)
         variables = extract_logic_free_variables(event)
         # a group that only what is known has is a group all the same
         variables |= extract_logic_free_variables(known) & outside

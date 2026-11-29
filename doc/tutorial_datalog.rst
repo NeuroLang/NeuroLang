@@ -645,6 +645,28 @@ studies of their number of terms. The sum is over the pairs
 
     ans(r, n) :- EXPECT[1 | selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
 
+**Counting distinct values.** ``EXPECT[COUNT(x) | a(g, x, y)] = n`` is the
+expected number of distinct values of ``x`` for which the event holds: the
+other variables of the event than the groups, ``y``, are projected, as
+``PROB[COUNT(x) >= k | event]`` (5.2.1) projects them. It is written
+``EXPECT[1 | exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
+``EXPECT[1 | a(g, x, y)]`` counts the pairs :math:`(x, y)`:
+
+.. nl-repl::
+
+    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[COUNT(s) | selected_study(s), mentions(s, t)] = n
+
+The first is the expected number of pairs (study, term), the mean number of
+terms of the selected study; the second is the expected number of studies
+that mention a term, the probability that the selected study mentions one,
+as the studies are counted once however many terms they mention. The counted
+variable occurs nowhere else in the rule (``EXPECT[COUNT(x) | ...]`` counts
+a single variable), ``//`` conditions as in ``EXPECT``, and
+``EXPECT_NORM[COUNT(x) | ...]`` is refused: the count divided by its own
+expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x) | ...]``
+see also the proof in :doc:`probabilistic_lifting`.
+
 **Why it is right.** Let :math:`S_g(W) = \{x : W \models a(g, x)\}` be the
 random set of answers of ``a`` in a possible world :math:`W`, and
 :math:`\mathbf 1_{g,x}(W)` the indicator that :math:`x \in S_g(W)`. Then
