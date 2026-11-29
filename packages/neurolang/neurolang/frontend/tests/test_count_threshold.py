@@ -47,7 +47,7 @@ LIFTED_ONLY = dict(
 )
 
 
-def _engine(lifted_only=True):
+def engine(lifted_only=True):
     nl = NeurolangPDL(**(LIFTED_ONLY if lifted_only else {}))
     for name, tuples in FACTS.items():
         nl.add_probabilistic_facts_from_tuples(
@@ -63,7 +63,7 @@ def _engine(lifted_only=True):
 
 
 def _rows(program, lifted_only=True):
-    result = _engine(lifted_only).execute_datalog_program(program)
+    result = engine(lifted_only).execute_datalog_program(program)
     return [tuple(row) for row in result]
 
 
@@ -71,7 +71,7 @@ def _by_group(program, lifted_only=True):
     return {row[:-1]: row[-1] for row in _rows(program, lifted_only)}
 
 
-def _worlds(names, choices=()):
+def worlds(names, choices=()):
     """(probability, chosen, world) of each possible world of the facts of
     `names` and the choices `choices`."""
     facts = [(n, t) for n in names for t in FACTS[n]]
@@ -94,7 +94,7 @@ def _distribution(counts, names, choices=()):
     """P[N_g = j] by enumerating the worlds, `counts(chosen, world)` the
     count of each group, the groups with an answer being those it names."""
     result = defaultdict(lambda: defaultdict(float))
-    for p, chosen, world in _worlds(names, choices):
+    for p, chosen, world in worlds(names, choices):
         for group, n in counts(chosen, world).items():
             result[group][n] += p
     return result
@@ -476,7 +476,7 @@ def test_a_disjunctive_event_has_at_most_four_copies():
 def test_count_before_the_probability_for_the_chosen():
     """The recipe for the values of a choice: count first, then the
     probability that the chosen has enough."""
-    nl = _engine()
+    nl = engine()
     nl.add_tuple_set(
         [("s1", "a"), ("s1", "b"), ("s1", "c"), ("s2", "a"), ("s3", "a"),
          ("s3", "b")],

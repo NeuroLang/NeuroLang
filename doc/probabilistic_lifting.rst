@@ -18,6 +18,55 @@ plans`_, its proof.
 
 .. note::
 
+   ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
+   \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy and changes no plan:
+   the engine rewrites it into the ``PROB`` rules of :math:`a`, :math:`b`
+   and :math:`a \land b` (the conjunction of their formulas), per group
+   :math:`g` of the variables of the events that occur elsewhere in the
+   rule, and a rule that combines them,
+
+   .. math::
+
+       \mathrm{RR}_g = \frac{P[a \land b]\,(1 - P[b])}
+       {(P[a] - P[a \land b])\,P[b]}.
+
+   *Correctness.* In a possible world :math:`a` holds with :math:`b` or
+   with :math:`\lnot b`, which exclude each other, so
+   :math:`P[a] = P[a \land b] + P[a \land \lnot b]`, that is
+   :math:`P[a \land \lnot b] = P[a] - P[a \land b]`, and
+   :math:`P[\lnot b] = 1 - P[b]`. Whenever :math:`0 < P[b] < 1` the two
+   conditional probabilities are defined,
+   :math:`P[a \mid b] = P[a \land b] / P[b]` and
+   :math:`P[a \mid \lnot b] = P[a \land \lnot b] / P[\lnot b]`, and their
+   ratio, defined when :math:`P[a \land \lnot b] > 0`, is the formula. It
+   holds for every dependence of :math:`a` and :math:`b`, and needs none of
+   the independence hypotheses of the plans. The identity needs :math:`a`
+   and :math:`b` to be events of the same possible worlds, with their
+   variables bound apart: with a variable projected in both,
+   :math:`\exists x\, a(x) \land \exists x\, b(x)` is not :math:`\exists
+   x\, (a(x) \land b(x))`, so that case is refused. ``PROB`` leaves out the
+   groups of probability 0: the groups are those where :math:`a` and
+   :math:`b` have a positive probability (the rows of the two ``PROB``
+   rules joined), the others having :math:`P[b] = 0`, or :math:`P[a] = 0`
+   and a ratio :math:`0/0`; the probability of :math:`a \land b` is read
+   as 0 where its rule has no row, by the sum over tagged terms of
+   ``PROB[COUNT]``, so that a group where :math:`a` and :math:`b` exclude
+   each other has the relative risk 0; and the groups with :math:`P[b] =
+   1` or :math:`P[a] - P[a \land b] = 0` have no row.
+
+   *Liftable exactly when* :math:`a`, :math:`b` *and* :math:`a \land b`
+   *are.* The rules are three positive queries: the lifted solvers answer
+   each by the plans of this page, with no negation, and the arithmetic
+   after them is deterministic, so the ``REL_RISK`` is solved by them exactly when
+   the three ``PROB`` rules are, and is an error with the lifted solvers
+   only as soon as one is refused. It is solved where the hand-written
+   ``PROB[a // ~b]`` is not: negating an existential event is outside the
+   non-repeating queries with negation, while here no negation remains.
+   The three queries share atoms and are solved one after the other, each
+   planned on its own.
+
+.. note::
+
    ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
    add no strategy and change no plan: the engine rewrites them, as it
    rewrites a conditional query, into one
