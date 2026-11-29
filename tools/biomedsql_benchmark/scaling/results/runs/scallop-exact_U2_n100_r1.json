@@ -1,0 +1,1 @@
+{"system": "scallop-exact", "query": "U2", "wall": 368.8102008821443, "max_rss_mb": 31527.609375, "status": "oom", "stderr_tail": "memory allocation of 32 bytes failed\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n", "size": 100, "repeat": 1}

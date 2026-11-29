@@ -1,0 +1,1 @@
+{"system": "scallop-topk", "query": "U1", "wall": 182.07661572797224, "max_rss_mb": 14411.57421875, "status": "ok", "data": "/scratch/dwasserm/nl_scaling/data/n10000", "answers": [[[], 9.567913020851326e-05]], "n_answers": 1, "times": {"load": 0.3744706339202821, "infer": 135.7682639900595}, "info": {"provenance": "topkproofs(k=3)"}, "size": 10000, "repeat": 3}

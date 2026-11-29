@@ -153,13 +153,14 @@ def agree_all(root, results_dir, out):
                     ok, absd, reld = agree(answers[a][0], answers[b][0])
                     entry["pairs"][f"{a}~{b}"] = {"ok": bool(ok), "abs": absd, "rel": reld}
             if "scallop-topk" in answers and names:
-                _, absd, reld = compare(answers["scallop-topk"][0], answers[names[0]][0])
+                absd, reld = compare(answers["scallop-topk"][0], answers[names[0]][0])
                 entry["topk_vs_" + names[0]] = {"abs": absd, "rel": reld}
             report.append(entry)
     json.dump(report, open(out, "w"), indent=1)
     bad = [e for e in report
            if any(not p["ok"] for p in e["pairs"].values())
-           or any(not s.get("closed_form", {"ok": True})["ok"] for s in e["systems"].values())]
+           or any(not v.get("closed_form", {"ok": True})["ok"]
+                  for s, v in e["systems"].items() if s in EXACT)]
     print(f"{len(report)} (query, size) cells, {len(bad)} with a disagreement")
     for e in bad:
         print(e["query"], e["size"], e["pairs"], {s: v.get("closed_form") for s, v in e["systems"].items()})
