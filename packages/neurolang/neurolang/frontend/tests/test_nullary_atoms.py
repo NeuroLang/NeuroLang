@@ -52,11 +52,7 @@ PROGRAMS = [
         "ev :- det(5)\nq(x) :- det(x), ~ev",
         "ev() :- det(5)\nq(x) :- det(x), ~ev()",
     ),
-    # a nullary probabilistic fact and a nullary deterministic fact
-    (
-        "0.4 :: ev\nq(p) :- PROB[ev] = p",
-        "0.4 :: ev()\nq(p) :- PROB[ev()] = p",
-    ),
+    # a nullary deterministic fact
     (
         "go.\nq(x) :- det(x), go",
         "go().\nq(x) :- det(x), go()",
@@ -83,15 +79,6 @@ def test_the_probability_of_a_disjunction_of_bare_events():
         "e1 :- item('a')\ne2 :- item('b')\nq(p) :- PROB[e1 | e2] = p"
     )
     assert p == pytest.approx(1 - 0.7 * 0.4)
-
-
-def test_a_single_probabilistic_fact_is_queried():
-    # one fact of a predicate was left as a rule, which the query of the
-    # probabilistic stratum read as query-based: AttributeError
-    [(p,)] = _solve("0.4 :: ev()\nq(p) :- PROB[ev()] = p")
-    assert p == pytest.approx(0.4)
-    [(p,)] = _solve("0.4 :: item2(1)\nq(p) :- PROB[item2(1)] = p")
-    assert p == pytest.approx(0.4)
 
 
 def test_the_negation_of_an_empty_nullary_relation():

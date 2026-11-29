@@ -680,10 +680,8 @@ Unreleased
   definitions of the 583 Cognitive Atlas concepts with the 14,371 studies
   and timed out, takes the 21 kinds of *memory*.
 
-- A single probabilistic fact of a predicate in a Datalog program
-  (``0.4 :: ev()``) was read as a query-based fact and failed the query on it
-  with an ``AttributeError``; and the negation of an empty derived relation
-  of no typed column (``ev :- det(5)``, ``~ev``) failed with a ``ValueError``.
+- The negation of an empty derived relation of no typed column
+  (``ev :- det(5)``, ``q(x) :- det(x), ~ev``) failed with a ``ValueError``.
 
 
 v0.1a23 (2026-11-15)
