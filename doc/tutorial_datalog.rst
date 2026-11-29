@@ -626,8 +626,12 @@ with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
 rule: ``EXPECT`` sums them. A variable that is not to be summed is
 written under an ``exists`` (``EXPECT[w | exists(y; a(x, y)), score(x, w)]``
-sums over the :math:`x` alone). The result variable joins the head of the
-rule, as the probability of ``PROB`` does.
+sums over the :math:`x` alone), or written ``_``, which is projected as in a
+negation: ``EXPECT[1 | a(x, _)]`` is ``EXPECT[1 | exists(y; a(x, y))]``, the
+expected number of :math:`x` (before, ``_`` was summed as a named variable,
+and this was the expected number of pairs). An ``_`` in ``f`` is refused, as
+no event binds it. The result variable joins the head of the rule, as the
+probability of ``PROB`` does.
 
 .. nl-repl::
 

@@ -31,7 +31,13 @@ plans`_, its proof.
    planned where ``PROB[a] = p``, which marginalises the :math:`x`, is
    not: with ``r``, ``s`` and ``t`` probabilistic facts,
    ``EXPECT[1 | r(x), s(x, y), t(y)] = e`` is solved by the lifted
-   solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused.
+   solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused. An
+   anonymous variable ``_`` of ``a`` is projected by the parser, as in a
+   negation or a disjunct: ``EXPECT[f | a(x, _)]`` is ``EXPECT[f | exists(y;
+   a(x, y))]``, whose event has the answers :math:`x`, an :math:`x` once
+   however many :math:`y` (:math:`\mathbf 1_x = \max_y \mathbf 1_{x,y}`),
+   and the rewrite is that of this event as written, so it adds no strategy
+   either.
 
    ``EXPECT[COUNT(x) | a(g, x, Y)] = n`` is the same rewrite after one
    more: it is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``, ``Y`` the

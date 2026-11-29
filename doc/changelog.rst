@@ -424,6 +424,15 @@ Unreleased
   arrays as fixed-width bytes instead of through ``repr``; the cache
   ``VERSION`` is 2, so caches kept by earlier versions are found again once.
 
+**Changes:**
+
+- ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` project the anonymous variables
+  ``_`` of their event, as a negation and a disjunct do, instead of summing
+  them: ``EXPECT[1 | a(x, _)]``, which was the expected number of pairs
+  :math:`(x, y)`, is now the expected number of :math:`x`, as
+  ``EXPECT[1 | exists(y; a(x, y))]``. Named variables are still summed; an
+  ``_`` in ``f`` is refused.
+
 **Bug fixes:**
 
 - A query of the Python query builder whose body holds a formula under

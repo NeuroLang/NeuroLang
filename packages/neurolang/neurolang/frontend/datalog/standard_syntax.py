@@ -1053,17 +1053,24 @@ class DatalogTransformer(Transformer):
              known, ast[-1])
         )
 
-    def expect_body_predicate(self, ast):
+    def expect_body_predicate(self, ast, normalised=False):
         # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
-        # SEP and known None without "//"
+        # SEP and known None without "//". The anonymous variables of the
+        # event are projected, as in a negation, and summed in none.
         f, _, event, _, known, result = ast
-        return expectation(keyword_function(f), event, result, known)
+        if extract_logic_free_variables(f) & self.anonymous:
+            raise NeuroLangFrontendException(
+                "EXPECT[f | event]: an _ in f is a variable that the event "
+                "cannot bind; name it in the event and in f, as in "
+                "EXPECT[v | a(x, v)]"
+            )
+        return expectation(
+            keyword_function(f), self._hide_anonymous(event), result, known,
+            normalised=normalised,
+        )
 
     def expect_norm_body_predicate(self, ast):
-        f, _, event, _, known, result = ast
-        return expectation(
-            keyword_function(f), event, result, known, normalised=True
-        )
+        return self.expect_body_predicate(ast, normalised=True)
 
     def resample_body_predicate(self, ast):
         # RESAMPLE[boot](pred(x)) = b → ast = [boot, pred(x), b]

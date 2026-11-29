@@ -104,9 +104,10 @@ per line; the query is the rule whose head is `ans(...)`.
 - An expected number or value over a probabilistic relation:
   `ans(n) :- EXPECT[1 | term_association(s, t)] = n` sums the value
   before the bar over the answers of the event, each weighted by its
-  probability: the sum is over ALL the variables of the event that are
-  not in the answer, so project the ones that must not be summed with
-  `exists(d; ...)`. To count the distinct values of x (the expected
+  probability: the sum is over ALL the named variables of the event that
+  are not in the answer, so project the ones that must not be summed with
+  `exists(d; ...)` or write them `_` (`EXPECT[1 | a(x, _)]` counts x).
+  To count the distinct values of x (the expected
   number of x), write `EXPECT[COUNT(x) | a(x, y)] = n`: the other
   variables are projected, as `EXPECT[1 | exists(y; a(x, y))]`, whereas
   `EXPECT[1 | a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
