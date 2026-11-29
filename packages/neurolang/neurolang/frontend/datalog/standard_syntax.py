@@ -30,7 +30,6 @@ from nl_expr.logic.expression_processing import (
     extract_logic_free_variables,
 )
 from nl_core.probabilistic.expressions import (
-    COUNT,
     PROB,
     Condition,
     Expectation,
@@ -188,9 +187,7 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
 // EXPECT_NORM divides by the sum of their probabilities. The "|" after f is
 // that of a disjunction in the event.
 expect_body_predicate : "EXPECT" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-                      | "EXPECT" "[" "COUNT" "(" argument ")" OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument -> expect_count_body_predicate
 expect_norm_body_predicate : "EXPECT_NORM" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-                           | "EXPECT_NORM" "[" "COUNT" "(" argument ")" OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument -> expect_norm_count_body_predicate
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
 // a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p
@@ -1061,19 +1058,6 @@ class DatalogTransformer(Transformer):
         # SEP and known None without "//"
         f, _, event, _, known, result = ast
         return expectation(f, event, result, known)
-
-    def expect_count_body_predicate(self, ast):
-        # EXPECT[COUNT(x) | event // known] = e → [x, OR, event, SEP, known, e]
-        x, _, event, _, known, result = ast
-        return expectation(COUNT(x), event, result, known)
-
-    @staticmethod
-    def expect_norm_count_body_predicate(ast):
-        raise NeuroLangFrontendException(
-            "EXPECT_NORM[COUNT(x) | event] is 1 whenever the event can "
-            "hold: the count divided by itself. Use "
-            "EXPECT[COUNT(x) | event] for the expected number of values of x."
-        )
 
     def expect_norm_body_predicate(self, ast):
         f, _, event, _, known, result = ast

@@ -102,6 +102,7 @@ def test_the_other_variables_of_the_event_are_projected(lifted_only):
         ("q(g, n) :- EXPECT[COUNT(x) | a(g, x, y)] = n", 1),
         ("q(g, n) :- EXPECT[COUNT(x) | a(g, y, x)] = n", 2),
         ("q(g, n) :- EXPECT[COUNT(y) | a(g, x, y)] = n", 2),
+        ("q(g, n) :- EXPECT[COUNT(x) | a(g, x, _)] = n", 1),
     ],
 )
 def test_the_counted_variable_before_or_after_the_projected_one(
@@ -237,19 +238,16 @@ def test_the_pairs_differ_from_the_distinct_values():
             "q(g, n) :- EXPECT_NORM[COUNT(x) | a(g, x, y)] = n",
             "EXPECT_NORM\\[COUNT",
         ),
+        (
+            "q(g, n) :- EXPECT[COUNT(x, y) | a(g, x, y)] = n",
+            "a single variable",
+        ),
     ],
 )
 def test_the_refusals(program, message):
     nl = _engine(True)
     with pytest.raises(NeuroLangException, match=message):
         nl.execute_datalog_program(program)
-
-
-def test_several_counted_variables_are_not_parsed():
-    with pytest.raises(NeuroLangException):
-        _engine(True).execute_datalog_program(
-            "q(g, n) :- EXPECT[COUNT(x, y) | a(g, x, y)] = n"
-        )
 
 
 def test_the_tutorial_example_counts_studies_not_pairs():

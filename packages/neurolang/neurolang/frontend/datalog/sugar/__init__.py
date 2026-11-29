@@ -33,7 +33,6 @@ from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import TRUE, Conjunction, Implication, ExistentialPredicate
 from nl_expr.logic.transformations import ExtractBoundVariables
 from nl_core.probabilistic.expressions import (
-    COUNT,
     PROB,
     Condition,
     Expectation,
@@ -444,6 +443,10 @@ class RefuseExpectationMixin(ew.PatternWalker):
         )
 
 
+# The function of EXPECT[COUNT(x) | event], the number of values of x
+COUNT = Symbol("COUNT")
+
+
 def count_groups(x, event, known, outside):
     """
     The grouping variables ``g`` and the projected ones ``Y`` of
@@ -538,6 +541,18 @@ class TranslateExpectationMixin(ew.PatternWalker):
             expectation.function, expectation.event, expectation.known
         )
         if isinstance(f, FunctionApplication) and f.functor == COUNT:
+            if len(f.args) != 1:
+                raise NeuroLangFrontendException(
+                    "EXPECT[COUNT(x) | event] counts the values of a single "
+                    f"variable, not {f}"
+                )
+            if expectation.normalised.value:
+                raise NeuroLangFrontendException(
+                    "EXPECT_NORM[COUNT(x) | event] is 1 whenever the event "
+                    "can hold: the count divided by itself. Use "
+                    "EXPECT[COUNT(x) | event] for the expected number of "
+                    "values of x."
+                )
             _, projected = count_groups(*f.args, event, known, outside)
             for y in sorted(projected, key=lambda v: v.name, reverse=True):
                 event = ExistentialPredicate(y, event)
