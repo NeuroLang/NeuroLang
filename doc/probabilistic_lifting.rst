@@ -178,7 +178,28 @@ query body with a universal quantifier, given through the Python API, is
 rejected when the query is flattened
 (:func:`~neurolang.datalog.expression_processing.flatten_query` raises
 ``UnsupportedProgramError``), and weighted model counting is not tried
-either. Lifted plans are
+either. The atoms of constants of a deterministic relation, as the magic
+predicates of a query with constants, are evaluated when the query is
+flattened: a true atom is dropped from its conjunction and a false one makes
+it false, which does not change the probability of the query and keeps the
+normal forms below as small as the probabilistic atoms make them.
+A lifted solver also declines a query that is too large to lift
+in reasonable time, which the stack of solvers then answers by weighted model
+counting, whose result is exact: declining never changes an answer, only the
+solver that gives it. Two bounds decide it. Both lifted solvers decline a
+flattened query whose conjunctive and disjunctive normal forms, built by
+distribution, would both have more than
+``[PROBABILISTIC_SOLVER] max_normal_form_clauses`` (32) clauses
+(:func:`~neurolang.probabilistic.transforms.check_lifting_budget`): the
+sizes are the sum of the sizes of the operands of the operator of the normal
+form and the product of those of the other one, whose containment
+tests that minimise the result take hours past a few dozen clauses. The
+Dalvi–Suciu solver does not apply inclusion–exclusion to a conjunction of
+with more than ``[PROBABILISTIC_SOLVER] max_expansion_terms`` terms (see :ref:`bound-of-the-expansions`), which it expands
+into :math:`2^n - 1` disjunctions and tests the containment of each pair
+of them. A Bayesian network written as chains of exclusive choices, whose
+queries unfold into as many ground conjunctions as the paths of the network,
+is the typical case. Lifted plans are
 computed on the provenance semiring of probabilities
 (:mod:`neurolang.relational_algebra_provenance`), whose operations are
 listed in `Operations of the lifted plans`_. Conditional queries (``//``,

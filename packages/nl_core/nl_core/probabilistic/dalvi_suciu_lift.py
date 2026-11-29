@@ -133,6 +133,7 @@ from .ranking import (
 from .shattering import EQ, GT, LT, NE, shatter_constants
 from .transforms import (
     add_existentials_except,
+    check_lifting_budget,
     convert_rule_to_ucq,
     convert_to_cnf_existential_ucq,
     convert_to_dnf_existential_ucq,
@@ -254,6 +255,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         init_args=(query.consequent.functor.name,),
     ):
         flat_query_body = flatten_query(query.antecedent, cpl_program)
+        check_lifting_budget(flat_query_body)
 
     if FALSE in (
         flat_query_body,
