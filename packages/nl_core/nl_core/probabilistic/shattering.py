@@ -70,8 +70,12 @@ def conditions_per_symbol(ucq_query):
         conditions_per_symbol[atom.functor] |= condition
         number_of_args[atom.functor] = len(atom.args)
 
+    # The conjunctions of the query too: under a negation, its normal form
+    # has the comparison in a disjunction with the negated atom.
     conjunctions = (
-        expression for _, expression in expression_iterator(ucq_query_dnf)
+        expression
+        for query in (ucq_query_dnf, ucq_query)
+        for _, expression in expression_iterator(query)
         if isinstance(expression, Conjunction) and
         any(
             _formula_is_ne(formula)

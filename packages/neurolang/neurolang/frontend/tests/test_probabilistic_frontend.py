@@ -3061,6 +3061,25 @@ def test_probabilistic_facts_of_a_program_text():
     assert set(rows) == {(1, 0.5), (2, 0.2)}
 
 
+@pytest.mark.parametrize("facts", [1, 2, 3])
+def test_probabilistic_facts_submitted_one_at_a_time(facts):
+    """The facts of a predicate written in separate submissions, as in the
+    REPL, are the relation of the facts of one program, whatever their
+    number: a query on them failed with an AttributeError."""
+    expected = [(1, 0.5), (2, 0.2), (3, 0.9)][:facts]
+    statements = [f"{p} :: p({x})" for x, p in expected]
+    one_by_one = NeurolangPDL()
+    for statement in statements:
+        one_by_one.execute_datalog_program(statement)
+    together = NeurolangPDL()
+    together.execute_datalog_program("\n".join(statements))
+    program = "ans(x, pr) :- PROB[p(x)] = pr"
+    for nl in (one_by_one, together):
+        assert set(map(tuple, nl.execute_datalog_program(program))) == set(
+            expected
+        )
+
+
 @pytest.mark.parametrize("solver", ["default", "wmc"])
 @pytest.mark.parametrize("empty", [[], pd.DataFrame(columns=["a"])])
 def test_empty_deterministic_relation(solver, empty):
