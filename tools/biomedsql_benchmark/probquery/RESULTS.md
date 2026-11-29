@@ -134,3 +134,22 @@ Exploratory:
   wrote them that way unprompted. The drop is in part due to the guidance as written.
 - **Without P7, Qwen goes from 107 to 123 correct of 125.**
 - **Effort:** Qwen needs fewer model calls (7.5 to 4.7 per question); Sonnet 2.8 to 3.1.
+
+## Amendment 6, run C: the scope of EXPECT (Qwen3.6-27B, P7 only)
+- `PQ_GUIDANCE=v3`, master 07793ce14, job 994190, 18 P7 questions. Answers in `results/qwen36-27b-guidance-v3/S2.jsonl`.
+
+| Template | Run B | Run C |
+|---|---|---|
+| P7a (drugs with an indication, then targets with evidence) | 1 / 6 | 0 / 6 |
+| P7b (target genes with evidence in a reliable dataset) | 2 / 6 | **6 / 6** |
+| P7c (reliable datasets where a target has evidence) | 6 / 6 | 6 / 6 |
+| **All P7** | **9 / 18** | **12 / 18** (+3; 7 fixed, 1 lost) |
+
+- **Primary:** 12/18 against 9/18. With 3 templates the paired interval is not informative; the effect is by template.
+- **Specific prediction, partly confirmed:** of the 9 run B errors, 7 became correct and 2 stayed wrong (P7a-0, P7a-2..5 wrong in both; P7a-1
+  right in B, wrong in C). All 18 answers are declarative and all 18 use `exists` inside `EXPECT`.
+- **Why P7a still fails (exploratory):** the remaining errors are anonymous variables. Qwen moved the named variables under `exists(...)` but
+  left the `_` of `drug_indication(_, _, drug, _, ...)` (22 columns) and `test_evidence(_, g, ...)` outside it. `EXPECT` sums over every event
+  variable that occurs nowhere else in the rule, and an anonymous variable occurs nowhere else by construction, so it is summed: P7a-0 counts
+  indication rows (1037 against 0.88). Sonnet avoided this by projecting the columns away in helper rules (`hcc(drug) :- drug_indication(...)`).
+  `EXPECT[COUNT(x) | ...]` (#1444) projects every variable but `x`, the anonymous ones included, so it would not have this failure.
