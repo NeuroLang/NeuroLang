@@ -472,6 +472,13 @@ Unreleased
   ``PROB[COUNT(x) >= k | event]`` is the keyword ``COUNT`` from the parse
   on, not a symbol renamed after the parse; ``COUNT(x, y)`` is refused by
   the parser. The programs that parsed before parse the same.
+- The aggregations of the engine (``count``, ``sum``, ``max``, ``min``,
+  ``mean``, ``avg``, ``std``) are keywords registered by
+  ``BuiltinAggregationMixin``; the list of aggregation names of the
+  standard syntax (and of the completion) is read from it, and SQUALL's
+  ``count``, ``sum``, ``max``, ``min`` and ``average`` are those keywords.
+  The limits of ``PROB[COUNT(x) θ k | ...]`` are read from ``config.ini``
+  (``max_count_conjuncts``, ``max_unlifted_count``).
 
 **Bug fixes:**
 

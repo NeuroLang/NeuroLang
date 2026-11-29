@@ -90,7 +90,7 @@ from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
 from nl_expr.logic import ExistentialPredicate
-from nl_core.probabilistic.expressions import Condition
+from nl_core.probabilistic.expressions import PROB, Condition
 from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
 
@@ -308,7 +308,7 @@ def _term_name(term, atoms, columns: dict):
             return term.name
         return _variable_column(term, atoms, columns)
     functor = getattr(term, "functor", None)
-    if isinstance(functor, Symbol) and functor.name == "PROB":
+    if functor == PROB:
         return "probability"
     if isinstance(functor, Constant):
         return _aggregate_name(functor.value)
@@ -317,9 +317,9 @@ def _term_name(term, atoms, columns: dict):
 
 def _aggregate_name(function) -> str:
     """Return the SQUALL name of the aggregate *function*."""
-    from neurolang.frontend.datalog.squall_syntax_lark import _AGG_FUNC_MAP
+    from neurolang.frontend.datalog.squall_syntax_lark import AGG_FUNC_MAP
 
-    for name, constant in _AGG_FUNC_MAP.items():
+    for name, constant in AGG_FUNC_MAP.items():
         if constant.value is function:
             return name
     return getattr(function, "__name__", None)

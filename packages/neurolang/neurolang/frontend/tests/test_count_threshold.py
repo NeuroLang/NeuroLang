@@ -9,10 +9,12 @@ solved by them, or refused.
 import itertools
 import operator
 from collections import defaultdict
+from pathlib import Path
 
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
+from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangException
 from ...frontend import NeurolangPDL
 
@@ -510,3 +512,26 @@ def test_the_tutorial_block():
         "exactly_one": {"u": 0.306, "v": 0.5},
         "fewer_than_two": {"u": 0.334, "v": 0.75},
     }
+
+
+def test_the_documented_limits_of_the_count_are_the_configured_ones():
+    """The tutorial and the assistant's prompt quote the limits of
+    ``config.ini``: the greatest k of a disjunctive event, the conjuncts the
+    lifting bears, and the greatest k of an atom they allow."""
+    root = Path(__file__).resolve().parents[5]
+    tutorial = root / "doc" / "tutorial_datalog.rst"
+    prompts = (
+        root / "packages" / "neurolang_apps" / "neurolang_apps" / "utils"
+        / "llm" / "prompts.py"
+    )
+    if not (tutorial.exists() and prompts.exists()):
+        pytest.skip("needs the documentation")
+    unlifted = config.getint("PROBABILISTIC_SOLVER", "max_unlifted_count")
+    conjuncts = config.getint("PROBABILISTIC_SOLVER", "max_count_conjuncts")
+    # k copies of an atom and their k (k - 1) / 2 comparisons
+    k = max(k for k in range(1, conjuncts) if k + k * (k - 1) // 2 <= conjuncts)
+    text = " ".join(tutorial.read_text().split())
+    assert f"(``k`` is then at most {unlifted})" in text
+    assert f"The number ``k`` is at most about {k}:" in text
+    assert f"bear {conjuncts} of them" in text
+    assert f"(at most about {k})" in " ".join(prompts.read_text().split())
