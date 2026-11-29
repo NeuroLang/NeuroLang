@@ -12,7 +12,7 @@ import pytest
 
 from nl_expr.exceptions import NeuroLangException, NonLiftableException
 from ...frontend import NeurolangPDL
-from .test_count_threshold import CHOICES, GROUPS, KEPT, rows, worlds
+from .test_count_threshold import CHOICES, GROUPS, KEPT, engine, worlds
 
 # a probability this close to 0 or 1 is that of an impossible or certain event
 EPSILON = 1e-12
@@ -40,6 +40,10 @@ def assert_relative_risks(found, expected):
     assert found.keys() == expected.keys()
     for group, value in expected.items():
         assert found[group] == pytest.approx(value), group
+
+
+def rows(program, lifted_only=True):
+    return [tuple(r) for r in engine(lifted_only).execute_datalog_program(program)]
 
 
 def by_group(program, lifted_only):
@@ -258,8 +262,10 @@ def test_what_is_refused(program, message):
         rows(program)
 
 
-def test_rr_is_an_ordinary_identifier():
-    assert rows("RR(1)\nans(x) :- RR(x)", lifted_only=False) == [(1,)]
+@pytest.mark.parametrize("keyword", ["PROB", "EXPECT", "REL_RISK"])
+def test_rel_risk_is_reserved_as_prob_and_expect(keyword):
+    with pytest.raises(NeuroLangException, match="Unexpected token"):
+        rows(f"{keyword}(1)\nans(x) :- {keyword}(x)", lifted_only=False)
 
 
 def test_the_tutorial_block():

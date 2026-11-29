@@ -487,6 +487,19 @@ def count_groups(x, event, known, outside):
     return group, projected
 
 
+def probability_rule(group, body, known=TRUE):
+    """
+    The rule ``p(g, PROB(g)) :- body // known``, the probability of *body*
+    knowing *known* for each value of the variables *group*, of a fresh
+    symbol ``p``: returns ``p`` and the rule. ``PROB[...]``,
+    ``PROB[COUNT(x) >= k | ...]``, ``REL_RISK`` and ``EXPECT`` share it.
+    """
+    p = Symbol.fresh()
+    if known != TRUE:
+        body = Condition(body, known)
+    return p, Implication(p(*group, FunctionApplication(PROB, group)), body)
+
+
 class TranslateExpectationMixin(ew.PatternWalker):
     """
     Translate a rule with ``EXPECT[f | a // c] = e`` in its body: the
@@ -594,11 +607,9 @@ class TranslateExpectationMixin(ew.PatternWalker):
             )
         variables = tuple(sorted(variables, key=lambda v: v.name))
         group = tuple(v for v in variables if v in outside)
-        pa, ex, p, v = (Symbol.fresh() for _ in range(4))
-        rules = [Implication(
-            pa(*variables, FunctionApplication(PROB, variables)),
-            event if known == TRUE else Condition(event, known),
-        )]
+        pa, rule = probability_rule(variables, event, known)
+        ex, p, v = (Symbol.fresh() for _ in range(3))
+        rules = [rule]
         weighted = Conjunction((
             pa(*variables, p), Constant(op.eq)(v, Constant(op.mul)(f, p))
         ))

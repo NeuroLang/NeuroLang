@@ -24,7 +24,7 @@ from nl_expr.expressions import (
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
-from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_free_variables,
@@ -41,7 +41,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
-from .sugar import count_groups, keyword_function
+from .sugar import count_groups, keyword_function, probability_rule
 from .lark_errors import lark_errors_as_neurolang
 
 # The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
@@ -728,7 +728,6 @@ class DatalogTransformer(Transformer):
 
             _, subject, _ = classified
             is_marg = marker_name == "__MARG__"
-            fresh_pred_sym = Symbol.fresh()
             outside_connect = {
                 v for v in outside_var_set if v != result_var
             }
@@ -752,11 +751,9 @@ class DatalogTransformer(Transformer):
                 fresh_body = Conjunction((subject,))
 
             # --- common head / atom (4 of 5 branches) ---
-            fresh_head = fresh_pred_sym(
-                *prob_vars, FunctionApplication(PROB, prob_vars)
-            )
+            fresh_pred_sym, rule = probability_rule(prob_vars, fresh_body)
             query_body_atoms.append(fresh_pred_sym(*prob_vars, result_var))
-            fresh_rules.append(Implication(fresh_head, fresh_body))
+            fresh_rules.append(rule)
 
             if result_var not in head_args:
                 head_args.append(result_var)
@@ -832,11 +829,8 @@ class DatalogTransformer(Transformer):
                 c.formulas if isinstance(c, Conjunction) else (c,)
                 for c in copies
             )) + tuple(Constant(ne)(a, b) for a, b in combinations(xs, 2)))
-            if known is not None:
-                body = Condition(body, known)
-            pa = Symbol.fresh()
-            return pa, Implication(
-                pa(*group, FunctionApplication(PROB, group)), body
+            return probability_rule(
+                group, body, TRUE if known is None else known
             )
 
         probabilities = {
@@ -924,19 +918,12 @@ class DatalogTransformer(Transformer):
         ]
         group_a, group_b, group = groups
 
-        def probability(events, group):
-            fresh = Symbol.fresh()
-            return fresh, Implication(
-                fresh(*group, FunctionApplication(PROB, group)),
-                Conjunction(tuple(chain.from_iterable(
-                    e.formulas if isinstance(e, Conjunction) else (e,)
-                    for e in events
-                )))
-            )
-
         (pa, rule_a), (pb, rule_b), (pab, rule_ab) = (
-            probability((a,), group_a), probability((b,), group_b),
-            probability((a, b), group)
+            probability_rule(group_a, Conjunction(extract_conjuncts(a))),
+            probability_rule(group_b, Conjunction(extract_conjuncts(b))),
+            probability_rule(
+                group, Conjunction(extract_conjuncts(a) + extract_conjuncts(b))
+            ),
         )
         wa, wb, wab, joint, difference, result = (
             Symbol.fresh() for _ in range(6)
