@@ -151,7 +151,12 @@ query body with a universal quantifier, given through the Python API, is
 rejected when the query is flattened
 (:func:`~neurolang.datalog.expression_processing.flatten_query` raises
 ``UnsupportedProgramError``), and weighted model counting is not tried
-either. A lifted solver also declines a query that is too large to lift
+either. The atoms of constants of a deterministic relation, as the magic
+predicates of a query with constants, are evaluated when the query is
+flattened: a true atom is dropped from its conjunction and a false one makes
+it false, which does not change the probability of the query and keeps the
+normal forms below as small as the probabilistic atoms make them.
+A lifted solver also declines a query that is too large to lift
 in reasonable time, which the stack of solvers then answers by weighted model
 counting, whose result is exact: declining never changes an answer, only the
 solver that gives it. Two bounds decide it. Both lifted solvers decline a
