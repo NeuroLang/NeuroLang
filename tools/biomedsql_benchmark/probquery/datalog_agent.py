@@ -66,10 +66,16 @@ RULES_V3 = (
     "exists(...). EXPECT[1 | exists(y; a(x, y))] = n is the expected number "
     "of x; EXPECT[1 | a(x, y)] = n is the expected number of pairs (x, y)."
 )
+# Amendment 7: how to look at a probabilistic relation, with PQ_INSPECT=1.
+RULES_INSPECT = (
+    "A probabilistic relation cannot be queried as plain data: to see its "
+    "rows, query them with their probabilities, ans(x, p) :- PROB[a(x)] = p."
+)
 GUIDANCE = "\n".join(
     [language_notes(), UNCERTAINTY_DATALOG, ANSWER_DATALOG]
     + ([RULES_V2] if os.environ.get("PQ_GUIDANCE") in ("v2", "v3") else [])
     + ([RULES_V3] if os.environ.get("PQ_GUIDANCE") == "v3" else [])
+    + ([RULES_INSPECT] if os.environ.get("PQ_INSPECT") == "1" else [])
 )
 
 

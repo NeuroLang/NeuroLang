@@ -191,3 +191,19 @@ but not its scope.
 - *Also reported:* the declarative share and how many answers use `exists` inside `EXPECT`.
 - One run. Infrastructure failures (the server unreachable, the model never called) are rerun once and reported as such. The other levels are not
   rerun, so no claim is made about v3 on P1–P6.
+
+## Amendment 7, before the run it describes (2026-11-29): saying up front how to look at a probabilistic relation
+**Why.** A plain query on a probabilistic relation is refused. Since #1414, the error names the `PROB[...]` form to use. In run B the refusal
+still occurred in 2 Sonnet questions and 14 Qwen questions, and each cost a step. Before proposing the sentence for the assistant's shared syntax
+reference, it is tested here.
+
+**Run D.**
+- `PQ_GUIDANCE=v2` (run B's guidance) plus `PQ_INSPECT=1`: one sentence (`RULES_INSPECT` in `datalog_agent.py`), "A probabilistic relation
+  cannot be queried as plain data: to see its rows, query them with their probabilities, ans(x, p) :- PROB[a(x)] = p."
+- The 15 questions where run B hit that refusal for either model: P2a-1, P2a-4, P4a-4, P4b-0, P4b-3, P4c-1, P4d-5, P4e-0, P4e-1, P5d-0, P5d-1,
+  P5d-5, P6c-2, P7a-2, P7a-3. Both models, master 07793ce14 as run B. Results in `results/<model>-inspect/`.
+- *Primary:* the number of these refusals, and of questions hitting one, against run B on the same 15 questions.
+- *Prediction:* they fall to near 0 for both models.
+- *Also reported, paired with run B:* model calls per question, accuracy, the declarative share. The selection is on run B's refusals, so a fall
+  partly regresses to the mean. This is a check of the sentence, not an estimate of its effect on the whole benchmark.
+- Infrastructure failures are rerun once and reported.
