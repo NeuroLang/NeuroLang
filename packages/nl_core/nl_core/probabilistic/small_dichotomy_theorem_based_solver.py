@@ -34,6 +34,7 @@ from ..datalog.expression_processing import (
 )
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.exceptions import UnsupportedSolverError
+from .transforms import check_lifting_budget
 from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
@@ -158,6 +159,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         init_args=(query.consequent.functor.name,),
     ):
         flat_query_body = flatten_query(query.antecedent, cpl_program)
+        check_lifting_budget(flat_query_body)
 
     if FALSE in (
         flat_query_body,
