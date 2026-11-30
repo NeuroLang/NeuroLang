@@ -20,6 +20,7 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
+from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
@@ -36,8 +37,9 @@ from nl_core.probabilistic.expressions import (
     expectation,
     ProbabilisticChoice,
     ProbabilisticFact,
-    PROBABILITY_NODES,
+    EventStatistic,
     Probability,
+    ProbabilityNode,
     ProbabilityOfCount,
 )
 from nl_expr.type_system import Unknown
@@ -47,11 +49,6 @@ from .keywords import AGGREGATION_FUNCS, COUNT
 from .sugar import TranslateProbability, probability_rule, sum_rules
 from .lark_errors import lark_errors_as_neurolang
 
-
-
-# The constructs of a rule body that the probabilistic engine rewrites into
-# rules: EXPECT, PROB and MARG, PROB[COUNT].
-BODY_NODES = (Expectation,) + PROBABILITY_NODES
 
 ANS = "ans"
 
@@ -587,7 +584,8 @@ class DatalogTransformer(Transformer):
 
         if isinstance(body_or_cond, Conjunction):
             expectations = [
-                f for f in body_or_cond.formulas if isinstance(f, BODY_NODES)
+                f for f in body_or_cond.formulas
+                if isinstance(f, EventStatistic)
             ]
             if expectations:
                 # their results join the head
@@ -632,7 +630,7 @@ class DatalogTransformer(Transformer):
         if not isinstance(main, Implication):
             return result
         if any(
-            isinstance(f, PROBABILITY_NODES)
+            isinstance(f, ProbabilityNode)
             for f in getattr(main.antecedent, "formulas", ())
         ):
             formulas[-1:] = TranslateProbability().walk(main)

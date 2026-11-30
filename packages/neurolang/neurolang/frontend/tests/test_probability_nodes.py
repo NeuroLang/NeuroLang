@@ -8,8 +8,23 @@ import itertools
 
 import pytest
 
+from nl_core.probabilistic.expressions import (
+    EventStatistic,
+    Expectation,
+    Probability,
+    ProbabilityNode,
+    ProbabilityOfCount,
+)
 from nl_expr.exceptions import ForbiddenExpressionError
 from ...frontend import NeurolangDL, NeurolangPDL
+
+def test_the_nodes_of_a_body_share_their_ancestors():
+    assert issubclass(Probability, ProbabilityNode)
+    assert issubclass(ProbabilityOfCount, ProbabilityNode)
+    assert not issubclass(Expectation, ProbabilityNode)
+    assert issubclass(Expectation, EventStatistic)
+    assert issubclass(ProbabilityNode, EventStatistic)
+
 
 FACTS = {1: 0.3, 2: 0.6, 3: 0.5}
 

@@ -27,7 +27,20 @@ class Condition(ProbabilisticBinaryLogicOperator):
         return f"[{self.conditioned} | {self.conditioning}]"
 
 
-class Expectation(LogicOperator):
+class EventStatistic(LogicOperator):
+    """
+    A statistic of the answers of an *event* in the body of a rule, knowing
+    *known* (``TRUE`` for none), bound to *result*: the common ancestor of
+    the expectation and of the probabilities, which the parser reads from a
+    body and the rewrites match.
+    """
+
+
+class ProbabilityNode(EventStatistic):
+    """The statistics of an event that are probabilities."""
+
+
+class Expectation(EventStatistic):
     """
     ``EXPECT[function | event // known] = result`` in the body of a rule:
     the expected value of *function* summed over the answers of *event*,
@@ -65,7 +78,7 @@ def expectation(function, event, result, known=None, normalised=False):
     )
 
 
-class Probability(LogicOperator):
+class Probability(ProbabilityNode):
     """
     ``PROB[event // known] = result`` (or ``MARG[...]``) in the body of a
     rule: the probability of *event* knowing *known* (``TRUE`` for none),
@@ -83,7 +96,7 @@ class Probability(LogicOperator):
         return f"PROB[{self.event} // {self.known}] = {self.result}"
 
 
-class ProbabilityOfCount(LogicOperator):
+class ProbabilityOfCount(ProbabilityNode):
     """
     ``PROB[COUNT(x) θ k | event // known] = result`` in the body of a rule:
     the probability that the number of values of x for which *event* holds,
@@ -136,16 +149,12 @@ def contains_expectation(expression):
     return _HasExpectation().walk(expression)
 
 
-# The nodes of a rule body that are probabilities of its events.
-PROBABILITY_NODES = (Probability, ProbabilityOfCount)
-
-
 class _HasProbability(_HasExpectation):
-    constructs = PROBABILITY_NODES
+    constructs = (ProbabilityNode,)
 
 
 def contains_probability(expression):
-    """Whether *expression* is, or holds, one of `PROBABILITY_NODES`."""
+    """Whether *expression* is, or holds, a `ProbabilityNode`."""
     return _HasProbability().walk(expression)
 
 

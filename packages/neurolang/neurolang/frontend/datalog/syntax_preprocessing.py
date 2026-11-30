@@ -13,7 +13,7 @@ from nl_core.datalog.horn_clauses import (
 from nl_core.probabilistic.expressions import (
     Condition,
     Expectation,
-    PROBABILITY_NODES,
+    ProbabilityNode,
     contains_expectation,
     contains_probability,
 )
@@ -96,7 +96,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         Implication,
         lambda imp: any(
             contains_probability(formula)
-            and not isinstance(formula, PROBABILITY_NODES)
+            and not isinstance(formula, ProbabilityNode)
             for formula in (
                 imp.antecedent.formulas
                 if isinstance(imp.antecedent, Conjunction)
