@@ -1278,7 +1278,7 @@ Exclusive disjuncts
 
       P\Big[\bigvee_i Q_i\Big] = \sum_g P\Big[\bigvee_{i \in g} Q_i\Big]
 
-   for every answer (``ExclusiveDisjunctsPlan``): the plan is the
+   for every answer (``_exclusive_disjuncts_plan``): the plan is the
    ``DisjointProjection`` on the free variables of the ``Union`` of the
    plans of the groups, each tagged with a column of its number, so that
    no two rows of the union are merged. Two disjuncts may be exclusive
