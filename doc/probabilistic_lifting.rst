@@ -100,6 +100,30 @@ plans`_, its proof.
    ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
    itself, so it is refused.
 
+.. note::
+
+   ``PROB[a // c] = p`` and ``MARG[a // c] = p`` in a rule body, and
+   ``PROB[COUNT(x) θ k | a // c] = p``, add no strategy and change no plan
+   either. They are nodes of the intermediate representation
+   (``Probability`` and ``ProbabilityOfCount``, beside ``Expectation``),
+   which the engine rewrites (``TranslateProbabilityMixin``) into a rule
+   ``q(g, PROB(g)) :- a // c``, :math:`g` the variables of the events that
+   occur elsewhere in the rule, and its atom ``q(g, p)`` in the place of the
+   node: ``PROB`` in a head defines :math:`p` as :math:`P[\exists \bar y\,
+   a \mid c]` for each :math:`g`, :math:`\bar y` the other variables of the
+   events, so the rewrite is an equivalence by the definition of the node,
+   and the rule is planned as any other. ``PROB[COUNT]`` is rewritten into
+   the ``PROB`` rules of :math:`Q_j`, :math:`j` copies of the event for
+   pairwise different values of :math:`x`, and their sum by group, as
+   stated in *At least k* of `Negations and comparisons sharing
+   relations`_. A node that is not a conjunct of a rule body (under a
+   negation, a disjunction or an ``exists``) is refused, since its value
+   would depend on the variables that bind it there. The probability of a count is not encoded as an
+   ``Expectation``: an expectation over the answers of an event is linear,
+   :math:`\sum_x f(g, x)\,P[a(g, x)]`, while :math:`P[N_g \geq k]` is not a
+   sum over the answers (two independent facts of probability
+   :math:`1/2`: :math:`\mathbb E[N] = 1`, :math:`P[N \geq 2] = 1/4`).
+
 Solvers and their order
 -----------------------
 

@@ -27,7 +27,20 @@ class Condition(ProbabilisticBinaryLogicOperator):
         return f"[{self.conditioned} | {self.conditioning}]"
 
 
-class Expectation(LogicOperator):
+class EventStatistic(LogicOperator):
+    """
+    A statistic of the answers of an *event* in the body of a rule, knowing
+    *known* (``TRUE`` for none), bound to *result*: the common ancestor of
+    the expectation and of the probabilities, which the parser reads from a
+    body and the rewrites match.
+    """
+
+
+class ProbabilityNode(EventStatistic):
+    """The statistics of an event that are probabilities."""
+
+
+class Expectation(EventStatistic):
     """
     ``EXPECT[function | event // known] = result`` in the body of a rule:
     the expected value of *function* summed over the answers of *event*,
@@ -65,13 +78,52 @@ def expectation(function, event, result, known=None, normalised=False):
     )
 
 
+class Probability(ProbabilityNode):
+    """
+    ``PROB[event // known] = result`` (or ``MARG[...]``) in the body of a
+    rule: the probability of *event* knowing *known* (``TRUE`` for none),
+    for each value of the variables of the event that occur elsewhere in
+    the rule.
+    """
+
+    def __init__(self, event, known, result):
+        self.event = event
+        self.known = known
+        self.result = result
+        self._symbols = event._symbols | known._symbols | result._symbols
+
+    def __repr__(self):
+        return f"PROB[{self.event} // {self.known}] = {self.result}"
+
+
+class ProbabilityOfCount(ProbabilityNode):
+    """
+    ``PROB[COUNT(x) θ k | event // known] = result`` in the body of a rule:
+    the probability that the number of values of x for which *event* holds,
+    knowing *known*, compares to k; *count* is the comparison
+    ``θ(COUNT(x), k)``.
+    """
+
+    def __init__(self, count, event, known, result):
+        self.count = count
+        self.event = event
+        self.known = known
+        self.result = result
+        self._symbols = (
+            count._symbols | event._symbols | known._symbols
+            | result._symbols
+        )
+
+    def __repr__(self):
+        return f"PROB[{self.count} | {self.event} // {self.known}] = " \
+            f"{self.result}"
+
+
 class _HasExpectation(PatternWalker):
     """Walk the logic operators and the arguments of applications, not the
     contents of constants, which may be large."""
 
-    @add_match(Expectation)
-    def expectation(self, expression):
-        return True
+    constructs = (Expectation,)
 
     @add_match(NaryLogicOperator)
     def nary(self, expression):
@@ -79,7 +131,9 @@ class _HasExpectation(PatternWalker):
 
     @add_match(LogicOperator)
     def operator(self, expression):
-        return any(self.walk(f) for f in expression.unapply())
+        return isinstance(expression, self.constructs) or any(
+            self.walk(f) for f in expression.unapply()
+        )
 
     @add_match(FunctionApplication)
     def application(self, expression):
@@ -93,6 +147,15 @@ class _HasExpectation(PatternWalker):
 def contains_expectation(expression):
     """Whether *expression* is, or holds, an ``Expectation``."""
     return _HasExpectation().walk(expression)
+
+
+class _HasProbability(_HasExpectation):
+    constructs = (ProbabilityNode,)
+
+
+def contains_probability(expression):
+    """Whether *expression* is, or holds, a `ProbabilityNode`."""
+    return _HasProbability().walk(expression)
 
 
 class ProbabilisticPredicate(Definition):

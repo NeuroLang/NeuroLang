@@ -479,6 +479,17 @@ Unreleased
   ``count``, ``sum``, ``max``, ``min`` and ``average`` are those keywords.
   The limits of ``PROB[COUNT(x) θ k | ...]`` are read from ``config.ini``
   (``max_count_conjuncts``, ``max_unlifted_count``).
+- ``PROB[...] = p``, ``MARG[...] = p`` and ``PROB[COUNT(x) θ k | ...] = p``
+  in a rule body are nodes of the intermediate representation,
+  ``Probability`` and ``ProbabilityOfCount``, which the probabilistic
+  engine rewrites into rules (``TranslateProbabilityMixin``, beside
+  ``TranslateExpectationMixin``), instead of marker atoms read by name and
+  rules built by the parser. A ``PROB`` inside an ``AGGREGATE``, left
+  as a marker that failed at evaluation, is translated as in any rule; a
+  ``PROB`` or a ``MARG`` under a negation, in a disjunction or in an
+  ``exists`` is refused with "must be a conjunct of a rule body" instead of
+  an opaque error, and in an engine without probabilistic relations with
+  "PROB and MARG need probabilistic relations".
 
 **Bug fixes:**
 

@@ -2,7 +2,6 @@ import functools
 import json
 import os
 import re
-from itertools import chain, combinations
 from typing import Tuple
 
 from lark import Lark, Transformer
@@ -24,7 +23,7 @@ from nl_expr.expressions import (
 from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
+from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
@@ -38,14 +37,17 @@ from nl_core.probabilistic.expressions import (
     expectation,
     ProbabilisticChoice,
     ProbabilisticFact,
+    EventStatistic,
+    Probability,
+    ProbabilityNode,
+    ProbabilityOfCount,
 )
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .sugar import count_groups, probability_rule
+from .sugar import TranslateProbability, probability_rule, sum_rules
 from .lark_errors import lark_errors_as_neurolang
-
 
 
 ANS = "ans"
@@ -552,8 +554,7 @@ class DatalogTransformer(Transformer):
 
     @staticmethod
     def _extract_special_body_atoms(conjunction):
-        """Separate __PROB__, __MARG__ and __REL_RISK__ marker
-        atoms from regular atoms.
+        """Separate the __REL_RISK__ marker atoms from regular atoms.
 
         Returns (regular_formulas, prob_specs) where each prob_spec is
         a tuple of (marker_name, args).
@@ -564,9 +565,7 @@ class DatalogTransformer(Transformer):
         for f in formulas:
             if (isinstance(f, FunctionApplication)
                     and isinstance(f.functor, Symbol)
-                    and f.functor.name in (
-                        "__PROB__", "__MARG__", "__REL_RISK__"
-                    )):
+                    and f.functor.name == "__REL_RISK__"):
                 prob_specs.append((f.functor.name, f.args))
             else:
                 regular.append(f)
@@ -585,10 +584,11 @@ class DatalogTransformer(Transformer):
 
         if isinstance(body_or_cond, Conjunction):
             expectations = [
-                f for f in body_or_cond.formulas if isinstance(f, Expectation)
+                f for f in body_or_cond.formulas
+                if isinstance(f, EventStatistic)
             ]
             if expectations:
-                # the expectations join the head, as the probability of PROB
+                # their results join the head
                 head = head.functor(*head.args, *(
                     e.result for e in expectations if e.result not in head.args
                 ))
@@ -618,7 +618,8 @@ class DatalogTransformer(Transformer):
         query. A query head cannot hold an aggregation, nor can a query
         body an EXPECT, which only rules rewrite, so a main formula
         ``ans(t, count(s)) :- body`` becomes ``fresh(t, count(s)) :- body``
-        queried as ``ans(t, n) :- fresh(t, n)``.
+        queried as ``ans(t, n) :- fresh(t, n)``. The ``PROB`` of a query
+        body are translated here, by `TranslateProbability`.
         """
         if not is_query_head(head):
             return result
@@ -628,6 +629,12 @@ class DatalogTransformer(Transformer):
         main = formulas[-1]
         if not isinstance(main, Implication):
             return result
+        if any(
+            isinstance(f, ProbabilityNode)
+            for f in getattr(main.antecedent, "formulas", ())
+        ):
+            formulas[-1:] = TranslateProbability().walk(main)
+            main = formulas[-1]
         aggregation = any(
             isinstance(arg, AggregationApplication)
             for arg in main.consequent.args
@@ -648,59 +655,10 @@ class DatalogTransformer(Transformer):
             formulas[-1] = Query(main.consequent, main.antecedent)
         return Union(tuple(formulas))
 
-    @staticmethod
-    def _classify_prob_predicate(pred):
-        """Extract (prob_vars, subject, is_marg) from a PROB/MARG spec predicate.
-
-        Returns a tuple ``(prob_vars, subject, is_marg)`` or *None* for
-        unsupported predicate types.
-        """
-        if isinstance(pred, FunctionApplication):
-            return pred.args, pred, False
-        elif isinstance(pred, (Conjunction, Disjunction)):
-            return (), pred, True
-        elif isinstance(pred, (Negation, ExistentialPredicate)):
-            return tuple(extract_logic_free_variables(pred)), pred, False
-        return None
-
-    @staticmethod
-    def _is_compound(subject):
-        """A disjunction, or a conjunction of several formulas."""
-        return isinstance(subject, Disjunction) or (
-            isinstance(subject, Conjunction) and len(subject.formulas) > 1
-        )
-
-    @staticmethod
-    def _filter_prob_vars_outside(prob_vars, outside_connect):
-        """Keep only prob_vars that connect outside the probabilistic expression."""
-        return tuple(v for v in prob_vars if v in outside_connect)
-
-    @staticmethod
-    def _prob_vars_from_conjunction(subject, outside_connect):
-        """Extract prob_vars from a Conjunction, filtered to outside-connecting vars."""
-        return tuple(
-            v for v in extract_logic_free_variables(subject)
-            if v in outside_connect
-        )
-
-    @staticmethod
-    def _prob_vars_for_condition(subject, cond_body, outside_connect):
-        """Extract prob_vars from both sides of a ``//`` Condition, outside-connect filtered."""
-        all_vars = extract_logic_free_variables(subject)
-        all_vars |= extract_logic_free_variables(cond_body)
-        return tuple(v for v in all_vars if v in outside_connect)
-
     def _build_prob_rule(self, head, prob_specs, body):
-        """Build rules from PROB/MARG markers in the body.
-
-        Each PROB[pred(x)]=p in the body desugars into a fresh predicate rule::
-
-            fresh(x, PROB(x)) :- pred(x)
-
-        and the main query uses the fresh predicate to extract the probability::
-
-            ans(x, p) :- fresh(x, p)
-        """
+        """Build the rules of the REL_RISK markers of a body, and the rule
+        whose body has their atoms in their place; their results join the
+        head."""
         head_args = list(head.args) if head.args else []
         body_formulas = (
             list(body.formulas) if isinstance(body, Conjunction) else []
@@ -708,10 +666,8 @@ class DatalogTransformer(Transformer):
         fresh_rules = []
         query_body_atoms = []
 
-        # Compute outside-connecting variables: variables appearing in the head
-        # (excluding the probability result variable) or in non-prob body atoms.
-        # Only these should be projected out of PROB/MARG as grouping variables.
-        # Variables only inside the prob formula are marginalized by the solver.
+        # Variables of the head and of the atoms of the body, which the
+        # events of REL_RISK are grouped by.
         outside_var_set: set[Expression] = set()
         for arg in head_args:
             if isinstance(arg, Symbol):
@@ -722,237 +678,18 @@ class DatalogTransformer(Transformer):
                     if isinstance(arg, Symbol):
                         outside_var_set.add(arg)
 
-        for spec in prob_specs:
-            if spec[0] == "__REL_RISK__":
-                rules, atom = self._rel_risk_rules(
-                    *spec[1], outside_var_set - {spec[1][-1]}
-                )
-                fresh_rules += rules
-                query_body_atoms.append(atom)
-                if spec[1][-1] not in head_args:
-                    head_args.append(spec[1][-1])
-                continue
-            # --- unpack spec ---
-            if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[0], str):
-                marker_name, args = spec
-                if len(args) == 3:
-                    pred, cond_body, result_var = args
-                else:
-                    pred, result_var = args
-                    cond_body = None
-            else:
-                marker_name = "__PROB__"
-                if len(spec) == 3:
-                    pred, cond_body, result_var = spec
-                else:
-                    pred, result_var = spec
-                    cond_body = None
-
-            counted = self._counted(pred)
-            if counted is not None:
-                rules, atom = self._count_rules(
-                    *counted, cond_body, result_var,
-                    outside_var_set - {result_var}
-                )
-                fresh_rules += rules
-                query_body_atoms.append(atom)
-                if result_var not in head_args:
-                    head_args.append(result_var)
-                continue
-
-            # Unwrap single-formula conjunctions
-            inner = pred
-            if isinstance(pred, Conjunction) and len(pred.formulas) == 1:
-                inner = pred.formulas[0]
-            classified = self._classify_prob_predicate(inner)
-            if classified is None:
-                raise NeuroLangFrontendException(
-                    f"PROB and MARG cannot be applied to {inner}"
-                )
-
-            _, subject, _ = classified
-            is_marg = marker_name == "__MARG__"
-            outside_connect = {
-                v for v in outside_var_set if v != result_var
-            }
-
-            # --- determine prob_vars and body ---
-            if cond_body is not None:
-                prob_vars = self._prob_vars_for_condition(
-                    subject, cond_body, outside_connect
-                )
-                fresh_body = Condition(subject, cond_body)
-            elif is_marg and self._is_compound(subject):
-                prob_vars = self._prob_vars_from_conjunction(subject, outside_connect)
-                fresh_body = subject
-            elif self._is_compound(subject):
-                prob_vars = self._prob_vars_from_conjunction(subject, outside_connect)
-                fresh_body = subject
-            else:
-                prob_vars = self._filter_prob_vars_outside(
-                    classified[0], outside_connect
-                )
-                fresh_body = Conjunction((subject,))
-
-            # --- common head / atom (4 of 5 branches) ---
-            fresh_pred_sym, rule = probability_rule(prob_vars, fresh_body)
-            query_body_atoms.append(fresh_pred_sym(*prob_vars, result_var))
-            fresh_rules.append(rule)
-
-            if result_var not in head_args:
-                head_args.append(result_var)
-
-        if hasattr(head, 'functor'):
-            new_head = head.functor(*head_args)
-        else:
-            new_head = head
-
-        all_body_atoms = body_formulas + query_body_atoms
-        if all_body_atoms:
-            new_body = Conjunction(tuple(all_body_atoms))
-        else:
-            new_body = Constant(True)
-
-        main_fml = Implication(new_head, new_body)
-        return Union(tuple(fresh_rules + [main_fml]))
-
-    @staticmethod
-    def _counted(pred):
-        """``(x, θ, k, event)`` of the subject ``COUNT(x) θ k, event`` of
-        ``PROB[COUNT(x) θ k | event]``, ``None`` for another subject."""
-        if isinstance(pred, Conjunction) and len(pred.formulas) == 2:
-            comparison, event = pred.formulas
-            if (
-                isinstance(comparison, FunctionApplication)
-                and comparison.args
-                and isinstance(comparison.args[0], FunctionApplication)
-                and comparison.args[0].functor is COUNT
-            ):
-                return (
-                    *comparison.args[0].args, comparison.functor,
-                    comparison.args[1], event
-                )
-        return None
-
-    @staticmethod
-    def _count_rules(x, comparison, k, event, known, result_var, outside):
-        """Rules of ``PROB[COUNT(x) θ k | event // known] = result_var``.
-
-        With the variables of the event that occur *outside* it as the
-        grouping ones g, ``q(j)`` the probability that the event holds
-        for at least ``j`` values of ``x``, that of the query with ``j``
-        copies of it, for pairwise different values of ``x`` and other
-        variables projected in each copy::
-
-            pa_j(g, PROB(g)) :- event(x1), ..., event(xj), x1 != x2, ...
-
-        the result is ``q(k)``, ``q(k + 1)`` or the complements
-        ``1 - q(k)``, ``1 - q(k + 1)``, ``q(k) - q(k + 1)``,
-        ``1 - q(k) + q(k + 1)``, ``q(j) = 1`` for ``j <= 0``, summed by
-        group over tagged terms, so that a missing ``q(j)`` is 0 and that
-        equal terms are not merged. Returns the rules and the atom
-        ``ex(g, result_var)`` for the body.
-        """
-        if not (isinstance(k, Constant) and isinstance(k.value, int)):
-            raise NeuroLangFrontendException(
-                f"COUNT is compared to an integer, not {k}"
+        for _, args in prob_specs:
+            rules, atom = self._rel_risk_rules(
+                *args, outside_var_set - {args[-1]}
             )
-        group, projected = count_groups(x, event, known, outside)
-        terms = {
-            ge: ((1, k.value),), gt: ((1, k.value + 1),),
-            lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
-            eq: ((1, k.value), (-1, k.value + 1)),
-            ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
-        }[comparison.value]
-        terms = tuple((sign, max(j, 0)) for sign, j in terms)
+            fresh_rules += rules
+            query_body_atoms.append(atom)
+            if args[-1] not in head_args:
+                head_args.append(args[-1])
 
-        max_unlifted = config.getint(
-            "PROBABILISTIC_SOLVER", "max_unlifted_count"
-        )
-        max_conjuncts = config.getint(
-            "PROBABILISTIC_SOLVER", "max_count_conjuncts"
-        )
-
-        def probability(j):
-            if j > max_unlifted and any(
-                isinstance(f, Disjunction) for f in extract_conjuncts(event)
-            ):
-                raise NeuroLangFrontendException(
-                    f"COUNT up to {j} values of a disjunction: the lifted "
-                    "solvers do not plan it, and model counting is "
-                    f"exponential in the count (at most {max_unlifted})"
-                )
-            size = j * len(extract_conjuncts(event)) + j * (j - 1) // 2
-            if size > max_conjuncts:
-                raise NeuroLangFrontendException(
-                    f"COUNT up to {j} values needs a query of {size} "
-                    f"conjuncts, more than the {max_conjuncts} that "
-                    "the lifting handles"
-                )
-            copies, xs = [event], [x]
-            for _ in range(j - 1):
-                renames = {v: Symbol.fresh() for v in {x} | projected}
-                copies.append(ReplaceExpressionWalker(renames).walk(event))
-                xs.append(renames[x])
-            body = Conjunction(tuple(chain.from_iterable(
-                c.formulas if isinstance(c, Conjunction) else (c,)
-                for c in copies
-            )) + tuple(Constant(ne)(a, b) for a, b in combinations(xs, 2)))
-            return probability_rule(
-                group, body, TRUE if known is None else known
-            )
-
-        probabilities = {
-            j: probability(j) for j in {j for _, j in terms} | {1}
-            if j >= 1 and (j > 1 or any(j == 0 for _, j in terms) or
-                           len(terms) > 1 or terms[0][1] == 1)
-        }
-        if len(terms) == 1 and terms[0][1] >= 1:
-            pa, rule = probabilities[terms[0][1]]
-            return [rule], pa(*group, result_var)
-        anchor = probabilities[1][0]
-        weight = Symbol.fresh()
-        sources = []
-        for sign, j in terms:
-            source = probabilities[j][0] if j >= 1 else anchor
-            sources.append((
-                (source(*group, weight),),
-                Constant(mul)(Constant(float(sign)), weight) if j >= 1
-                else Constant(float(sign))
-            ))
-        rules, total = DatalogTransformer._sum_rules(group, sources)
-        return (
-            [rule for _, rule in probabilities.values()] + rules,
-            total(*group, result_var)
-        )
-
-    @staticmethod
-    def _sum_rules(group, terms):
-        """Rules of ``total(g, sum(v))``, the sum by group of the values of
-        ``terms``, each a pair of body atoms and the expression of its
-        value. The terms are tagged by their index, so that equal values
-        are not merged, and a term without a row for a group adds 0 to it.
-        Returns the rules and ``total``.
-        """
-        value, tag = Symbol.fresh(), Symbol.fresh()
-        terms_symbol, sum_symbol = Symbol.fresh(), Symbol.fresh()
-        rules = [
-            Implication(
-                terms_symbol(*group, tag, value),
-                Conjunction(body + (
-                    Constant(eq)(value, expression),
-                    Constant(eq)(tag, Constant(index)),
-                ))
-            )
-            for index, (body, expression) in enumerate(terms)
-        ]
-        rules.append(Implication(
-            sum_symbol(
-                *group, AggregationApplication(Symbol("sum"), (value,))
-            ),
-            Conjunction((terms_symbol(*group, tag, value),))
-        ))
-        return rules, sum_symbol
+        new_head = head.functor(*head_args)
+        new_body = Conjunction(tuple(body_formulas + query_body_atoms))
+        return Union(tuple(fresh_rules + [Implication(new_head, new_body)]))
 
     @staticmethod
     def _rel_risk_rules(a, b, result_var, outside):
@@ -997,7 +734,7 @@ class DatalogTransformer(Transformer):
         wa, wb, wab, joint, difference, result = (
             Symbol.fresh() for _ in range(6)
         )
-        rules, total = DatalogTransformer._sum_rules(group, [
+        rules, total = sum_rules(group, [
             ((pa(*group_a, wa), pb(*group_b, wb)), Constant(0.0)),
             ((pab(*group, wab),), wab),
         ])
@@ -1030,93 +767,13 @@ class DatalogTransformer(Transformer):
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
-            if any(
-                spec[0] == "__REL_RISK__" or self._counted(spec[1][0])
-                for spec in prob_specs
+            if prob_specs or any(
+                isinstance(f, ProbabilityOfCount) for f in regular
             ):
                 raise NeuroLangFrontendException(
                     "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
                     "AGGREGATE: aggregate the values of a rule that holds it"
                 )
-            # Separate MARG specs (which need desugaring) from PROB specs
-            # (which stay as markers in the conjunction body).
-            marg_specs = []
-            prob_marker_atoms = []
-            for spec in prob_specs:
-                marker_name = spec[0] if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[0], str) else "__PROB__"
-                if marker_name == "__MARG__":
-                    marg_specs.append(spec)
-                else:
-                    # Reconstruct the __PROB__ marker atom to keep it in the body
-                    if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[0], str):
-                        prob_marker_atoms.append(
-                            FunctionApplication(Symbol(marker_name), spec[1])
-                        )
-
-            if marg_specs:
-                # MARG specs need desugaring. When aggregating over MARG,
-                # the fresh predicate carries the group vars so that the
-                # aggregate can group over them.
-                fresh_rules_marg = []
-                for spec in marg_specs:
-                    spec_result_var = self._extract_prob_result_var(spec)
-                    if spec_result_var is None:
-                        continue
-                    spec_args = spec[1] if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[0], str) else spec[1:]
-                    pred = spec_args[0] if len(spec_args) < 3 else spec_args[0]
-
-                    inner = pred
-                    if isinstance(pred, Conjunction) and len(pred.formulas) == 1:
-                        inner = pred.formulas[0]
-
-                    fresh_sym = Symbol.fresh()
-                    prob_vars = tuple(
-                        v for v in extract_logic_free_variables(pred)
-                        if v in set(group_vars)
-                    )
-                    prob_arg = FunctionApplication(PROB, prob_vars) if prob_vars else FunctionApplication(PROB, (Conjunction((pred,) if not isinstance(pred, Conjunction) else pred.formulas),))
-
-                    if isinstance(inner, FunctionApplication) and prob_vars:
-                        fresh_head = fresh_sym(*prob_vars, prob_arg)
-                        fresh_body = inner
-                    elif isinstance(inner, FunctionApplication):
-                        fresh_head = fresh_sym(prob_arg)
-                        fresh_body = Conjunction((inner,))
-                    else:
-                        fresh_head = fresh_sym(prob_arg)
-                        fresh_body = Conjunction((inner,)) if not isinstance(inner, Conjunction) else inner
-
-                    fresh_rules_marg.append(Implication(fresh_head, fresh_body))
-                    marg_fresh_sym = fresh_sym
-                    marg_result_var = spec_result_var
-
-                head_args = list(head.args) if hasattr(head, 'args') and head.args else []
-
-                aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
-                new_head_args = []
-                for arg in head_args:
-                    if (isinstance(arg, Symbol)
-                            and result_var is not None
-                            and isinstance(result_var, Symbol)
-                            and arg.name == result_var.name):
-                        new_head_args.append(aggregation)
-                    else:
-                        new_head_args.append(arg)
-                new_head = head.functor(*new_head_args)
-
-                body_atoms = []
-                if prob_vars:
-                    body_atoms.append(marg_fresh_sym(*prob_vars, marg_result_var))
-                else:
-                    body_atoms.append(marg_fresh_sym(marg_result_var))
-
-                new_body = Conjunction(tuple(body_atoms))
-
-                main_rule = Implication(new_head, new_body)
-                return Union(tuple(fresh_rules_marg + [main_rule]))
-
-            elif prob_marker_atoms:
-                conjunction = Conjunction(tuple(regular + prob_marker_atoms)) if (regular + prob_marker_atoms) else conjunction
 
         head_args = list(head.args) if hasattr(head, 'args') and head.args else []
 
@@ -1154,24 +811,6 @@ class DatalogTransformer(Transformer):
             return Union(tuple(fresh_rules + [main_rule]))
 
     @staticmethod
-    def _extract_prob_result_var(spec):
-        """Extract the result variable from a PROB/MARG spec tuple."""
-        if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[0], str):
-            _, spec_args = spec
-            if len(spec_args) == 3:
-                _, _, rv = spec_args
-            else:
-                _, rv = spec_args
-            return rv
-        elif isinstance(spec, tuple):
-            if len(spec) == 3:
-                _, _, rv = spec
-            else:
-                _, rv = spec
-            return rv
-        return None
-
-    @staticmethod
     def _refuse_expectation_in_prob(*events):
         if any(e is not None and contains_expectation(e) for e in events):
             raise NeuroLangFrontendException(
@@ -1193,9 +832,8 @@ class DatalogTransformer(Transformer):
             cond_body = None
             result_var = ast[1]
         self._refuse_expectation_in_prob(pred, cond_body)
-        return FunctionApplication(
-            Symbol("__PROB__"),
-            (pred, cond_body, result_var)
+        return Probability(
+            pred, TRUE if cond_body is None else cond_body, result_var
         )
 
     def count_function(self, ast):
@@ -1210,14 +848,9 @@ class DatalogTransformer(Transformer):
     def count_body_predicate(self, ast):
         # PROB[COUNT(x) θ k | event] = p            → [COUNT(x), θ, k, OR, event, p]
         # PROB[COUNT(x) θ k | event // known] = p   → [COUNT(x), θ, k, OR, event, SEP, known, p]
-        # the probability of the event and the count compared, of the
-        # subject ``(COUNT(x) θ k, event)`` that _counted reads
-        subject = Conjunction((
-            Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4]
-        ))
-        known = (ast[6],) if len(ast) == 8 else ()
-        return FunctionApplication(
-            Symbol("__PROB__"), (subject, *known, ast[-1])
+        return ProbabilityOfCount(
+            Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4],
+            ast[6] if len(ast) == 8 else TRUE, ast[-1]
         )
 
     def rel_risk_body_predicate(self, ast):
@@ -1253,21 +886,9 @@ class DatalogTransformer(Transformer):
     def marg_body_predicate(self, ast):
         # MARG[pred] = var              → ast = [conjunction, argument] (2 elements)
         # MARG[pred // body] = var      → ast = [conjunction, SEP_token, body, argument] (4)
+        # the probability of PROB
         self._refuse_expectation_in_prob(ast[0], *ast[2:3])
-        if len(ast) == 4:
-            pred = ast[0]
-            cond_body = ast[2]
-            result_var = ast[3]
-            return FunctionApplication(
-                Symbol("__MARG__"),
-                (pred, cond_body, result_var)
-            )
-        pred = ast[0]
-        result_var = ast[1]
-        return FunctionApplication(
-            Symbol("__MARG__"),
-            (pred, result_var)
-        )
+        return Probability(ast[0], ast[2] if len(ast) == 4 else TRUE, ast[-1])
 
     def succ_body_predicate(self, ast):
         # SUCC[...] = var → skipped (no-op in execution)
