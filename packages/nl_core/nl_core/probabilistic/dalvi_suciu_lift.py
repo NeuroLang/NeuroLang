@@ -154,11 +154,6 @@ from .transforms import (
 
 LOG = logging.getLogger(__name__)
 
-# The answers are split on the Bell(k) partitions of k answer variables,
-# 2, 5, 15 and 52 for 2, 3, 4 and 5, whose plan for k = 5 is deeper than
-# the recursion limit of the walkers.
-MAX_ANSWER_VARIABLES_AT_A_POSITION = 4
-
 
 __all__ = [
     "dalvi_suciu_lift",
@@ -826,16 +821,13 @@ def _at_least_copies(formula):
     return xs, copies, tuple(outside)
 
 
-MAX_COPY_VARIABLES = 4
-
-
 def _copies_by_quantified_variable(atoms, variables, xs):
     """The copies of `atoms` by `x` of `xs`, each the `x`, the other
     `variables` connected to it by the atoms and the atoms, sorted by
     `x`; and the atoms without `variables`; or None if the atoms are not
     one copy for each `x`, the same up to the renaming of `x` and its
     variables (compared by the permutations of the at most
-    `MAX_COPY_VARIABLES` of them)."""
+    ``[PROBABILISTIC_SOLVER] max_copy_variables`` of them)."""
     root = {v: v for v in variables}
 
     def find(v):
@@ -868,7 +860,9 @@ def _copies_by_quantified_variable(atoms, variables, xs):
         return None, None
     x0, ys0, atoms0 = copies[0]
     ys0 = sorted(ys0, key=lambda v: v.name)
-    if len(ys0) > MAX_COPY_VARIABLES or not all(
+    if len(ys0) > config.getint(
+        "PROBABILISTIC_SOLVER", "max_copy_variables"
+    ) or not all(
         len(ys) == len(ys0) and any(
             Counter(
                 ReplaceExpressionWalker(
@@ -1786,7 +1780,9 @@ def different_free_variables_plan(rule, symbol_table):
                 Symbol.fresh()(*free_variables, *bound),
                 add_existentials_except(body, free_variables | set(bound))
             )
-        elif 2 <= len(variables) <= MAX_ANSWER_VARIABLES_AT_A_POSITION:
+        elif 2 <= len(variables) <= config.getint(
+            "PROBABILISTIC_SOLVER", "max_answer_variables_at_a_position"
+        ):
             bound = []
             query = Implication(Symbol.fresh()(*free_variables), rule)
         else:
