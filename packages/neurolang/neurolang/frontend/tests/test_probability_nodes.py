@@ -47,11 +47,7 @@ def probability(event):
 
 
 def rows(program):
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, x) for x, p in FACTS.items()], name="pa"
-    )
-    nl.add_tuple_set([(1,), (2,), (3,)], name="a")
+    nl = _builder()
     result = nl.execute_datalog_program(program)
     if result is None:
         result = nl.solve_all()["q"]
@@ -119,3 +115,65 @@ def test_a_deterministic_engine_refuses_a_probability():
     nl.add_tuple_set([(1,)], name="a")
     with pytest.raises(ForbiddenExpressionError, match="probabilistic"):
         nl.execute_datalog_program("q(x, p) :- PROB[a(x)] = p")
+
+
+def _builder():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, x) for x, p in FACTS.items()], name="pa"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, 1), (0.7, 2), (0.2, 3)], name="pb"
+    )
+    nl.add_tuple_set([(1,), (2,), (3,)], name="a")
+    return nl
+
+
+def _solved(nl, name):
+    return {
+        tuple(round(v, 9) if isinstance(v, float) else v for v in row)
+        for row in nl.solve_all()[name].as_pandas_dataframe().itertuples(
+            index=False, name=None
+        )
+    }
+
+
+@pytest.mark.parametrize("text, build", [
+    (
+        "q(x, p) :- a(x), PROB[pa(x)] = p",
+        lambda nl, e: nl.prob(e.pa[e.x], e.p),
+    ),
+    (
+        "q(x, p) :- a(x), PROB[pa(x), pb(y), (y >= x)] = p",
+        lambda nl, e: nl.prob(e.pa[e.x] & e.pb[e.y] & (e.y >= e.x), e.p),
+    ),
+    (
+        "q(x, p) :- a(x), PROB[pa(x) // pb(x)] = p",
+        lambda nl, e: nl.prob(e.pa[e.x], e.p, known=e.pb[e.x]),
+    ),
+    (
+        "q(x, p) :- a(x), PROB[COUNT(y) >= 2 | pa(y), pb(y)] = p",
+        lambda nl, e: nl.prob_count(
+            e.y, ">=", 2, e.pa[e.y] & e.pb[e.y], e.p
+        ),
+    ),
+    (
+        "q(x, p) :- a(x), REL_RISK[pa(x) // pb(x)] = p",
+        lambda nl, e: nl.rel_risk(e.pa[e.x], e.pb[e.x], e.p),
+    ),
+])
+def test_the_builder_gives_the_parser_s_node(text, build):
+    """The query builder builds the node the parser does (whose events the
+    parser writes as conjunctions), and the engine answers it the same."""
+    from ..datalog.standard_syntax import parser
+
+    parsed = parser(text).formulas[0].antecedent.formulas[1]
+    expected = rows(text)
+    nl = _builder()
+    with nl.scope as e:
+        built = build(nl, e)
+        node = built.expression.formulas[0]
+        assert type(node) is type(parsed)
+        assert node.result == parsed.result
+        e.q[e.x, e.p] = e.a[e.x] & built
+        assert _solved(nl, "q") == expected

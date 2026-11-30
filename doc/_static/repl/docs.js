@@ -23,6 +23,7 @@ export const TOPICS = {
   MARG: ["MARG[query] = p is the marginal probability of a conjunction", `${DATALOG}#marg-marginal-probability-of-a-conjunction`],
   SUCC: ["SUCC is the success probability of a query", `${DATALOG}#succ-success-probability`],
   REL_RISK: ["REL_RISK[a // b] = r is the relative risk P(a | b) / P(a | not b) of the event a given the event b", `${DATALOG}#rel-risk-relative-risk`],
+  RESAMPLE: ["RESAMPLE[boot](p(x)) = b is the relation p of each bootstrap resample b of the probabilistic relations", `${DATALOG}#confidence-intervals-by-resampling`],
   AGGREGATE: ["AGGREGATE[group](body @ f(x)) = r summarises x with count, sum, mean, percentile…", `${DATALOG}#aggregation`],
   exists: ["exists(x; p(x)) is an existential predicate", `${DATALOG}#existential-predicates`],
   EXISTS: ["EXISTS is an existential predicate", `${DATALOG}#existential-predicates`],

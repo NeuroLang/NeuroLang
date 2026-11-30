@@ -520,6 +520,26 @@ of the rule is the one you write:
          m
     0  2.8
 
+In the same way ``nl.prob(event, result)`` is ``PROB[event] = result``
+(``known=`` for ``//``), ``nl.prob_count(x, ">=", k, event, result)`` is
+``PROB[COUNT(x) >= k | event] = result`` and ``nl.rel_risk(event, given,
+result)`` is ``REL_RISK[event // given] = result``; they build the nodes
+the parser builds from the text:
+
+    >>> nl = NeurolangPDL()
+    >>> _ = nl.add_probabilistic_facts_from_tuples(
+    ...     [(0.5, 1), (0.5, 2)], name="seen"
+    ... )
+    >>> with nl.scope as e:
+    ...     res = nl.query(
+    ...         (e.p, e.q),
+    ...         nl.prob(e.seen[e.x], e.p)
+    ...         & nl.prob_count(e.y, ">=", 2, e.seen[e.y], e.q)
+    ...     )
+    >>> print(res)
+          p     q
+    0  0.75  0.25
+
 Functions of your own
 .....................
 

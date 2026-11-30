@@ -80,3 +80,43 @@ def test_the_file_picker_of_upload_data_offers_gzipped_images():
     picker = re.search(r'<input id="upload-file"[^>]*accept="([^"]*)"', page)
     accepted = set(picker.group(1).split(","))
     assert {".csv", ".tsv", ".gz", ".nii", ".nii.gz"} <= accepted, accepted
+
+
+def _js_list(text, name):
+    """The strings of the array *name* of a JavaScript object literal."""
+    array = re.search(rf"{name}: \[(.*?)\]", text, re.S).group(1)
+    return set(re.findall(r'"((?:[^"\\]|\\.)*)"', array))
+
+
+def test_the_default_words_of_the_page_are_those_of_the_grammar():
+    """highlight.js keeps the words of the grammar until highlight.json is
+    loaded: they are those query_highlight derives from the grammar."""
+    script = (ROOT / "doc" / "_static" / "repl" / "highlight.js").read_text()
+    defaults = script.split("export const DATALOG_DEFAULTS", 1)[1]
+    words = query_highlight.word_sets()
+    assert _js_list(defaults, "datalog_keywords") == set(
+        words["datalog_keywords"]
+    )
+    assert _js_list(defaults, "datalog_operators") == set(
+        words["datalog_operators"]
+    )
+
+
+# The words of the grammar that are no construct to document: values and
+# the separators of other constructs.
+NOT_CONSTRUCTS = {"True", "False", "lambda", "st"}
+
+
+def test_every_construct_of_the_grammar_has_a_topic():
+    """The page explains each keyword of the grammar that is a construct,
+    and no topic is about a word the grammar does not have."""
+    docs = (ROOT / "doc" / "_static" / "repl" / "docs.js").read_text()
+    topics = docs.split("export const TOPICS = {", 1)[1].split("\n};", 1)[0]
+    words = set(re.findall(r'^  "?([^":]+|:-)"?: \[', topics, re.M))
+    keywords = query_highlight.DATALOG_KEYWORDS
+    assert keywords - NOT_CONSTRUCTS <= words, sorted(
+        keywords - NOT_CONSTRUCTS - words
+    )
+    assert words <= keywords | query_highlight.DATALOG_OPERATORS, sorted(
+        words - keywords - query_highlight.DATALOG_OPERATORS
+    )

@@ -494,6 +494,12 @@ Unreleased
   ``TranslateProbabilityMixin`` into the same rules; the last marker atom
   read by name of a rule body, and the transformer code that built rules
   from markers, go.
+- The query builder builds the nodes of the parser: ``nl.prob(event,
+  result, known=None)``, ``nl.prob_count(x, ">=", k, event, result)`` and
+  ``nl.rel_risk(event, given, result)``, beside ``nl.expect``. Tests check
+  that ``highlight.js``'s default words are those derived from the grammar
+  and that every construct of the grammar has a topic in ``docs.js``, which
+  gains ``RESAMPLE``.
 - The engines of ``coordinate_meta_analysis`` (and those that extend it)
   write ``relative_risk`` and ``relative_risk_llm`` with ``REL_RISK``, and
   the Bayes factors of their examples as ``REL_RISK[T // R]``, instead of

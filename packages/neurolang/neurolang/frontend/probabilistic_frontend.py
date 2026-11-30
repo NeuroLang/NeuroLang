@@ -74,7 +74,7 @@ from nl_expr.expression_walker import (
     TypedSymbolTableMixin,
 )
 from nl_expr.expressions import Constant
-from nl_expr.logic import Conjunction, Implication, Union, Symbol
+from nl_expr.logic import TRUE, Conjunction, Implication, Union, Symbol
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
@@ -85,8 +85,11 @@ from nl_core.probabilistic import (
 )
 from nl_core.probabilistic.cplogic.program import CPLogicMixin
 from nl_core.probabilistic.expressions import (
-    PROB, Condition, contains_expectation, expectation,
+    PROB, Condition, Probability, ProbabilityOfCount, RelativeRisk,
+    contains_expectation, contains_probability, expectation,
 )
+from .datalog.keywords import COUNT
+from .datalog.standard_syntax import OPERATOR
 from .resampling import (
     ResampledProgram,
     relation_sums,
@@ -722,8 +725,10 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
             )
-        if contains_expectation(predicate.expression):
-            # an expectation, which only a rule rewrites
+        if contains_expectation(predicate.expression) or contains_probability(
+            predicate.expression
+        ):
+            # an expectation or a probability, which only a rule rewrites
             return self._execute_query_computing_terms(
                 head, predicate, show_rewritten, dry_run, show_ra
             )
@@ -1795,14 +1800,98 @@ class NeurolangPDL(QueryBuilderDatalog):
              m
         0  2.8
         """
-        node = expectation(
+        return self._body_node(expectation(
             function.expression if isinstance(function, fe.Expression)
             else ir.Constant(function),
             event.expression, result.expression,
             None if known is None else known.expression, normalised,
-        )
+        ))
+
+    def _body_node(self, node):
         # a rule body is a conjunction, which the engine rewrites
         return fe.Expression(self, Conjunction((node,)))
+
+    @staticmethod
+    def _known(known):
+        return TRUE if known is None else known.expression
+
+    def prob(
+        self,
+        event: fe.Expression,
+        result: fe.Expression,
+        known: Optional[fe.Expression] = None,
+    ) -> fe.Expression:
+        """
+        The probability *result* of the probabilistic *event*, knowing
+        *known*, as a conjunct of a rule's body: ``PROB[event // known] =
+        result`` of the Datalog syntax. The variables of *event* that occur
+        elsewhere in the rule are grouped, the others projected; the head is
+        the one written.
+
+        Examples
+        --------
+        >>> nl = NeurolangPDL()
+        >>> _ = nl.add_probabilistic_facts_from_tuples(
+        ...     [(0.2, 1), (0.5, 2)], name="seen"
+        ... )
+        >>> with nl.scope as e:
+        ...     e.any_seen[e.p] = nl.prob(e.seen[e.x], e.p)
+        ...     nl.solve_all()["any_seen"].as_pandas_dataframe().round(3)
+             p
+        0  0.6
+        """
+        return self._body_node(Probability(
+            event.expression, self._known(known), result.expression
+        ))
+
+    def prob_count(
+        self,
+        variable: fe.Expression,
+        comparison: str,
+        threshold: int,
+        event: fe.Expression,
+        result: fe.Expression,
+        known: Optional[fe.Expression] = None,
+    ) -> fe.Expression:
+        """
+        The probability *result* that the number of values of *variable*
+        for which *event* holds compares (``">="``, ``"<"``...) to
+        *threshold*: ``PROB[COUNT(variable) comparison threshold | event //
+        known] = result`` of the Datalog syntax.
+
+        Examples
+        --------
+        >>> nl = NeurolangPDL()
+        >>> _ = nl.add_probabilistic_facts_from_tuples(
+        ...     [(0.5, 1), (0.5, 2)], name="seen"
+        ... )
+        >>> with nl.scope as e:
+        ...     e.both[e.p] = nl.prob_count(e.x, ">=", 2, e.seen[e.x], e.p)
+        ...     nl.solve_all()["both"].as_pandas_dataframe().round(3)
+              p
+        0  0.25
+        """
+        count = ir.Constant(OPERATOR[comparison])(
+            COUNT(variable.expression), ir.Constant(threshold)
+        )
+        return self._body_node(ProbabilityOfCount(
+            count, event.expression, self._known(known), result.expression
+        ))
+
+    def rel_risk(
+        self,
+        event: fe.Expression,
+        given: fe.Expression,
+        result: fe.Expression,
+    ) -> fe.Expression:
+        """
+        The relative risk *result*, ``P(event | given) / P(event | not
+        given)``: ``REL_RISK[event // given] = result`` of the Datalog
+        syntax.
+        """
+        return self._body_node(RelativeRisk(
+            event.expression, given.expression, result.expression
+        ))
 
     def add_uniform_probabilistic_choice_over_set(
         self,
