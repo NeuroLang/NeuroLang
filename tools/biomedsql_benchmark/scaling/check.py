@@ -1,6 +1,7 @@
 """Correctness checks of PROTOCOL.md.
 
-    python check.py micro DATA_ROOT OUT.json     # every system vs possible worlds
+    python check.py micro DATA_ROOT OUT.json [SYSTEMS]
+                                                  # every system vs possible worlds
     python check.py agree DATA_ROOT RESULTS_DIR OUT.json
                                                   # closed forms, system vs system
 
@@ -91,17 +92,17 @@ def run_system(system, query, directory, cfg):
     return run_one.run_scallop(query, directory, k)
 
 
-def micro(root, out, only=None):
+def micro(root, out, systems=None):
     """Possible worlds against every option set of the menu (``menu.py``).
 
-    ``only``: optional ``system:config_json`` list to restrict the options
-    (the chosen k of Scallop, added after the dev tuning).
+    ``systems``: optional comma-separated systems to run (all by default).
     """
     import menu
     import run_one
 
     results = []
-    systems = ["neurolang", "problog", "scallop-exact", "scallop-topk"]
+    systems = (systems.split(",") if systems else
+               ["neurolang", "problog", "scallop-exact", "scallop-topk"])
     for directory in sorted(Path(root).glob("micro*"), key=lambda p: int(p.name[5:])):
         for query in QUERIES:
             q = QUERIES[query]
@@ -219,6 +220,6 @@ def agree_all(root, results_dir, out):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "micro":
-        micro(*sys.argv[2:4])
+        micro(*sys.argv[2:5])
     else:
         agree_all(*sys.argv[2:5])

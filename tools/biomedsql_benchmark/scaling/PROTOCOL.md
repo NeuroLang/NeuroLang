@@ -185,3 +185,71 @@ fixed 0.5 to 1.5 s planning cost of NeuroLang, which dominates below 10^4 rows) 
 failures as markers on the cap line explained in a shared legend, real anchor as a distinct marker, no slope text in the panels):
 Figure 1 six safe queries (double column), Figure 2 top-3 relative error (single column), Figure 3 U1 and U2 (single column), a memory figure,
 `results/slopes.md`, `results/slopes.tex`, `results/captions.md`.
+
+
+---
+
+# Amendment 2: NeuroLang rerun on master `f212ec64b` (written before any timed run of it; timestamp in `PROTOCOL.amend2.at`)
+
+**Why.** The grid of Amendment 1 ran NeuroLang at `2658dd89d`. Master is now `f212ec64bb4af514d4232fbb9c463ecce272c69f`. Between the two:
+#1454 (engine fixes: a comparison in a negated existential, facts submitted one at a time, negating an empty untyped relation), #1455
+(keywords from the grammar), #1448 (`EXPECT[COUNT]`), #1456 (`EXPECT` projects `_`), #1449 (`REL_RISK`), #1450 (nullary atoms in the standard
+syntax), #1451, #1458 (assistant and viewer), and #1467, which caches the compiled Lark grammar of the Datalog parser in a file of the user's cache
+directory (`[PARSER] grammar_cache`, default on), removing about 0.3 s from the first program a fresh process parses. Every run of this benchmark
+is a fresh process, so #1467 lowers NeuroLang's fixed cost, which Amendment 1 reported as what favours ProbLog below about 10^3 tuples. This
+amendment reruns NeuroLang only. Nothing in it was chosen after a timing on `f212ec64b`.
+
+## (a) What is rerun, what is reused
+- **Rerun: every NeuroLang cell.** The ten NeuroLang chains of Amendment 1 (S1 to S6, U1, U2 with the default options, and S4, S5 with the tuned
+  `contractions=False`), every size 10^2 to 10^6, then the two real anchors (`real`, `realscaled`), with the same settings: the tuned choices
+  of Amendment 1 (`results/tuning.json`, **not re-tuned**), the same Slurm protocol (`--exclusive --mem=0` on the same node type, one chain per
+  node, array limit `%12`), the median of 3 repeats of `load + infer`, the same caps, failure repeats and one double-cap run at a failing size,
+  the same early stop and the same anchor rule.
+- **Reused unchanged: every ProbLog and Scallop cell** (exact, tuned and top-3), including their double-cap runs. Their versions (ProbLog 2.3.0,
+  pysdd 1.0.7, scallopy 0.2.5 at `668bfb6d`) and their data are fixed; nothing they run changed.
+- **Superseded, kept:** the NeuroLang runs at `2658dd89d` move to `results/runs_2658dd8/` with their own summary, and their curve is drawn in
+  the figures as superseded (thin, dotted) next to the new one.
+
+## (b) Environment
+A new copy of master `f212ec64b` (`git archive`, no `.git`, `SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+gf212ec64b`) with its own venv built as the
+one of Amendment 1: `uv sync` on the `uv.lock` of the first copy, then the same extra packages at the versions of `freeze_after.txt`
+(polars 2.2.0, problog, pysdd). Its `pip freeze` is compared with the old one; **only the editable NeuroLang paths may differ** (scallopy is
+not installed: NeuroLang runs do not import it). Any other difference is reported as a deviation.
+
+## (c) Grammar cache: warm, as a user's would be
+A user runs queries with the cache of #1467 already written by their first query. Each chain task therefore uses a **fresh cache directory on
+the node's local disk** (`XDG_CACHE_HOME=/tmp/nl_grammar_<job>_<task>`, so the file is `.../neurolang/datalog_grammar.lark`, created by
+NeuroLang with mode 0700; a directory others can write would switch the cache off silently, so the task checks the file exists before the timed
+runs and aborts otherwise), then:
+1. **one cold-cache run**: the first process of the task, the chain's query at n = 10^2, one repeat, which compiles the grammar and writes the
+   file. It is timed like any run and written to `results/runs_cold/`, apart from the grid (it is not a fourth repeat and enters no median or
+   slope). Done for the eight default chains, one per query; the two tuned chains get an untimed warm-up process instead;
+2. the grid of the chain, every run loading the file written in 1 (warm).
+Every run file records `grammar_cache` = `cold` or `warm`. **The effect of #1467 is read from cold against warm at n = 10^2 on the same node**
+(same task), not from old against new runs, which differ in node and day.
+
+## (d) Data
+Regenerated with `gen_data.py` (same seeds, same `degrees.json`, same real CSVs) **with the venv of Amendment 1** (numpy 2.5.5, pandas 3.1.1),
+so that the generator's environment is the one that made the grid's data. Checks: the row counts per table and size equal those logged by the
+generation job of Amendment 1 (`logs/gen_994980.out`), and so do the sha256 prefixes of the real CSVs printed there. Full sha256 of every
+generated file are recorded this time (`results/data_sha256.txt`). The synthetic files of Amendment 1 were deleted and their hashes were not
+recorded, so byte identity cannot be proven directly; the indirect proof is (e) 2: the reused ProbLog and Scallop answers must equal the closed
+forms recomputed on the new data, to 1e-9, at every cell.
+
+## (e) Correctness, as in Amendment 1 (f)
+1. Possible worlds on the 12 micro instances for the NeuroLang menu (default, `backend=polars`, `contractions=False`) at `f212ec64b`, **run
+   before the grid is submitted** (`check.py micro DATA OUT neurolang`).
+2. `check.py agree` on all runs (new NeuroLang, reused ProbLog and Scallop) and the regenerated data: closed forms of S1 to S6 at every size,
+   pairwise agreement of the exact runs to 1e-9.
+3. **New against old, per cell**: status, answers (to 1e-9) and the solver that answered (`info.solver`), for every NeuroLang cell of the
+   two grids. A NeuroLang answer that changes, or a cell that fails now and finished before (or a different solver), is an engine regression of
+   the merged stack: it is fixed at the root, with a brute-force test, in a separate pull request on master, and reported.
+4. Top-3 error (`approx_error.json`): its reference is NeuroLang's default answer. If 3 shows every new NeuroLang answer equal to the old one
+   to 1e-9, the file is reused; otherwise it is recomputed.
+
+## (f) Reported
+New NeuroLang times, slopes (the two ranges of Amendment 1 (d)), largest size finished, memory; the **floor**, defined now as the median
+`load + infer` of a chain at n <= 10^3 (the three sizes 10^2, 316, 10^3), before (`2658dd89d`) and after (`f212ec64b`), and the cold-cache
+time at 10^2; per query, the largest size at which default ProbLog is faster than NeuroLang (from the tables), before and after. Figures and
+tables regenerated with the conventions of `plot.py`; Figure 2's y range set to the data (presentation only); a table of every double-cap run
+in `tables.md`.

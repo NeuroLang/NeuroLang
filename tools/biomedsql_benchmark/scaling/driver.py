@@ -96,6 +96,7 @@ def environment():
         "numpy": version("numpy"), "pandas": version("pandas"),
         "neurolang_commit": os.environ.get("BENCH_NEUROLANG_SHA"),
         "code_commit": os.environ.get("BENCH_CODE_SHA"),
+        "grammar_cache": os.environ.get("BENCH_GRAMMAR_CACHE"),
     }
 
 
