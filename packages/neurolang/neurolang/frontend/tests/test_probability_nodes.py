@@ -68,10 +68,11 @@ def test_prob_of_a_count_is_that_of_the_worlds(k):
     }
 
 
-def test_the_probability_of_a_count_is_not_an_expectation():
-    """Why ``PROB[COUNT]`` is not an ``Expectation``: an expectation over
-    the answers of the event is linear in them, the probability of a count
-    is not."""
+def test_the_probability_of_a_count_is_not_a_sum_over_the_answers():
+    """``Expectation`` is the sum over the answers of the event of f times
+    their probability, linear in them, as ``EXPECT[COUNT(x) | pa(x)]``
+    is; the probability of a count is not such a sum, which is why
+    ``PROB[COUNT]`` is a node of its own."""
     expected_count = sum(len(w) * weight for w, weight in worlds())
     at_least_two = probability(lambda w: len(w) >= 2)
     assert rows("ans(n) :- EXPECT[COUNT(x) | pa(x)] = n") == {
