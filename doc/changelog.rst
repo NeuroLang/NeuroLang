@@ -278,6 +278,12 @@ Unreleased
 
 **Performance:**
 
+- The compiled tables of the Datalog grammar are cached in a file in the
+  user's cache directory (``[PARSER]`` in ``config.ini``): the first
+  parse of a process costs 0.05 s instead of 0.3 to 0.5 s. A query run in a
+  fresh process, as a benchmark or a script does, paid it as a fixed cost
+  that was 80 % of a small lifted query's time.
+
 - Lifted inference: the separator variable of a query need not be in the
   atoms of a deterministic relation, as ``organ`` in ``te_brain(d1, g),
   organ(d1, 'brain'), te_blood(d2, g), organ(d2, 'blood')``, which was

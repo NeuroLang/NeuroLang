@@ -23,6 +23,7 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticFact,
 )
 from ..pretty_printer import DatalogPrettyPrinter
+from .. import standard_syntax
 from ..standard_syntax import ExternalSymbol, parser
 
 
@@ -1499,3 +1500,45 @@ def test_agg_body_mixed_disjunction_refused():
 # ── CHOICE statement ────────────────────────────────────────────────────────────
 # CHOICE syntax ({ }) is not yet implemented — tests removed pending
 # the grammar+lexer changes required to support curly-brace terminals.
+
+
+@pytest.fixture
+def fresh_grammar(tmp_path, monkeypatch):
+    """Compile the grammar again, with its cache file in ``tmp_path``."""
+    from nl_expr.config import config
+
+    monkeypatch.setitem(config["PARSER"], "grammar_cache_dir", str(tmp_path))
+    monkeypatch.setitem(config["PARSER"], "grammar_cache", "True")
+    standard_syntax.compiled_grammar.cache_clear()
+    yield tmp_path
+    standard_syntax.compiled_grammar.cache_clear()
+
+
+def test_grammar_cache_is_written_then_loaded(fresh_grammar):
+    code = "A(x, PROB) :- B(x, y) & ~C(y)\n%% doc\nE(x) :- F(x)"
+    expected = parser(code)
+    cache = fresh_grammar / "datalog_grammar.lark"
+    assert cache.exists()
+    assert list(fresh_grammar.iterdir()) == [cache]
+
+    standard_syntax.compiled_grammar.cache_clear()
+    loaded = standard_syntax.compiled_grammar()
+    assert loaded.options.propagate_positions
+    assert parser(code) == expected
+    with pytest.raises(NeuroLangException):
+        parser("A(x :- B(x)")
+
+
+def test_grammar_cache_off(fresh_grammar):
+    from nl_expr.config import config
+
+    config["PARSER"]["grammar_cache"] = "False"
+    parser("A(x) :- B(x)")
+    assert list(fresh_grammar.iterdir()) == []
+
+
+def test_grammar_cache_ignores_a_directory_others_can_write(fresh_grammar):
+    fresh_grammar.chmod(0o777)
+    assert standard_syntax._grammar_cache_file() is None
+    parser("A(x) :- B(x)")
+    assert list(fresh_grammar.iterdir()) == []
