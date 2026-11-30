@@ -99,6 +99,20 @@ def test_lift_and_uniformity(small_neurosynth, term):
         assert lift[v] == pytest.approx(p_at[v] / p_a[v])
         assert uniformity[v] == pytest.approx(p_at[v] / p_bar)
 
+    # REL_RISK: a row, possibly 0, where the relative risk is a finite number
+    risk = {
+        (i, j, k): r for i, j, k, r in nl.execute_datalog_program(
+            f"ans(i, j, k, r) :- relative_risk('{term}', i, j, k, r)"
+        )
+    }
+    for v in p_a:
+        denominator = p_a[v] - p_at[v] * pt
+        if pt < 1 and p_a[v] > 0 and denominator > 1e-9:
+            assert risk[v] == pytest.approx(
+                p_at[v] * (1 - pt) / denominator
+            )
+    assert set(risk) <= {v for v in p_a if p_a[v] > 0}
+
     both = {
         (i, j, k): (l, r, u)
         for i, j, k, l, r, u in nl.execute_datalog_program(
@@ -226,3 +240,49 @@ def test_uniformity_and_lift_of_a_free_text_query(llm_engine):
     for v in voxels:
         assert uniformity[v] == pytest.approx(p_at[v] / p_bar)
         assert lift[v] == pytest.approx(p_at[v] / p_a[v])
+
+    pt = len(similar) / len(peaks)
+    risk = {
+        (i, j, k): r for i, j, k, r in nl.execute_datalog_program(
+            "ans(i, j, k, r) :- relative_risk_llm('a text', i, j, k, r)"
+        )
+    }
+    for v in brain:
+        denominator = p_a[v] - p_at[v] * pt
+        if pt < 1 and p_a[v] > 0 and denominator > 1e-9:
+            assert risk[v] == pytest.approx(
+                p_at[v] * (1 - pt) / denominator
+            )
+
+
+def test_a_bayes_factor_is_a_relative_risk(small_neurosynth):
+    """The Bayes factors of ``examples.yaml`` are ``REL_RISK[T // R]``: the
+    ratio ``(P(R, T) / P(R)) / ((P(T) - P(R, T)) / (1 - P(R)))`` of the
+    probabilities over ``selected_study``, where the latter is finite."""
+    nl = small_neurosynth
+    hand = nl.execute_datalog_program(
+        """
+        active_region(i, j, k) :- activated(i, j, k, s) & selected_study(s)
+        mentioned_term(t) :- term_in_study(s, t) & selected_study(s)
+        cooccurrence(i, j, k, t) :- activated(i, j, k, s) & term_in_study(s, t) & selected_study(s)
+        region_probability(i, j, k, p_r) :- PROB[active_region(i, j, k)] = p_r
+        term_probability(t, p_t) :- PROB[mentioned_term(t)] = p_t
+        joint_probability(i, j, k, t, p_rt) :- PROB[cooccurrence(i, j, k, t)] = p_rt
+        bf_hand(i, j, k, t, bf) :- joint_probability(i, j, k, t, p_rt) & region_probability(i, j, k, p_r) & term_probability(t, p_t) & (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+        ans(i, j, k, t, bf) :- bf_hand(i, j, k, t, bf)
+        """
+    )
+    risk = nl.execute_datalog_program(
+        """
+        bf_risk(i, j, k, t, bf) :- REL_RISK[(term_in_study(s, t) & selected_study(s)) // (activated(i, j, k, s2) & selected_study(s2))] = bf
+        ans(i, j, k, t, bf) :- bf_risk(i, j, k, t, bf)
+        """
+    )
+    hand = {tuple(row[:4]): row[4] for row in hand}
+    risk = {tuple(row[:4]): row[4] for row in risk}
+    finite = {
+        key: bf for key, bf in hand.items() if np.isfinite(bf) and bf > 0
+    }
+    assert finite
+    for key, bf in finite.items():
+        assert risk[key] == pytest.approx(bf)

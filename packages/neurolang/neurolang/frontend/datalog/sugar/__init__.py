@@ -5,7 +5,7 @@ Set of syntactic sugar processors at the intermediate level.
 import operator as op
 import typing
 from itertools import chain, combinations
-from operator import eq, ge, gt, le, lt, mul, ne
+from operator import eq, ge, gt, le, lt, mul, ne, sub, truediv
 from typing import AbstractSet, Any, Callable, DefaultDict
 
 from nl_expr import expression_walker as ew
@@ -53,6 +53,7 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticQuery,
     Probability,
     ProbabilityOfCount,
+    RelativeRisk,
     contains_expectation,
     contains_probability,
 )
@@ -464,8 +465,8 @@ class RefuseExpectationMixin(ew.PatternWalker):
     )
     def refuse_probability(self, implication):
         raise ForbiddenExpressionError(
-            "PROB and MARG need probabilistic relations and this engine has "
-            "none, so a probability cannot be computed here."
+            "PROB, MARG and REL_RISK need probabilistic relations and this "
+            "engine has none, so a probability cannot be computed here."
         )
 
 
@@ -717,6 +718,71 @@ def count_probability_rules(probability, outside):
     )
 
 
+def relative_risk_rules(relative_risk, outside):
+    """Rules of ``REL_RISK[a // b] = result_var``, the relative risk
+    ``P(a | b) / P(a | not b)``, of the node *relative_risk*.
+
+    With the variables of the events that occur *outside* them as the
+    groups g, and ``P(a and not b) = P(a) - P(a and b)``, which leaves
+    no negation to lift::
+
+        pa(g, PROB(g)) :- a      pb(g, PROB(g)) :- b
+        pab(g, PROB(g)) :- a, b
+        rr = P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b))
+
+    PROB drops the groups of probability 0: the groups are those of
+    ``pa`` joined with ``pb`` (without them the ratio is 0 / 0, or
+    undefined as P(b) = 0), and ``P(a and b)`` is read as 0 where
+    ``pab`` has no row, by a sum over tagged terms. No row is given
+    where P(b) = 1 or P(a and not b) = 0, the ratio being undefined or
+    infinite. Returns the rules and the atom ``rr(g, result_var)``.
+    """
+    a, b = relative_risk.event, relative_risk.given
+    result_var = relative_risk.result
+    free_a, free_b = (extract_logic_free_variables(e) for e in (a, b))
+    if (free_a & free_b) - outside:
+        raise NeuroLangFrontendException(
+            "REL_RISK compares events that share no projected variable: "
+            f"{sorted(v.name for v in (free_a & free_b) - outside)} "
+            "must occur elsewhere in the rule, or be renamed apart"
+        )
+    groups = [
+        tuple(sorted(free & outside, key=lambda v: v.name))
+        for free in (free_a, free_b, free_a | free_b)
+    ]
+    group_a, group_b, group = groups
+
+    (pa, rule_a), (pb, rule_b), (pab, rule_ab) = (
+        probability_rule(group_a, Conjunction(extract_conjuncts(a))),
+        probability_rule(group_b, Conjunction(extract_conjuncts(b))),
+        probability_rule(
+            group, Conjunction(extract_conjuncts(a) + extract_conjuncts(b))
+        ),
+    )
+    wa, wb, wab, joint, difference, result = (
+        Symbol.fresh() for _ in range(6)
+    )
+    rules, total = sum_rules(group, [
+        ((pa(*group_a, wa), pb(*group_b, wb)), Constant(0.0)),
+        ((pab(*group, wab),), wab),
+    ])
+    ratio = Symbol.fresh()
+    rules.append(Implication(
+        ratio(*group, result),
+        Conjunction((
+            pa(*group_a, wa), pb(*group_b, wb), total(*group, joint),
+            Constant(lt)(wb, Constant(1.0)),
+            Constant(eq)(difference, Constant(sub)(wa, joint)),
+            Constant(gt)(difference, Constant(0.0)),
+            Constant(eq)(result, Constant(truediv)(
+                Constant(mul)(joint, Constant(sub)(Constant(1.0), wb)),
+                Constant(mul)(difference, wb)
+            )),
+        ))
+    ))
+    return [rule_a, rule_b, rule_ab] + rules, ratio(*group, result_var)
+
+
 class TranslateProbabilityMixin(ew.PatternWalker):
     """
     Translate a rule with ``PROB[a // c] = p`` (or ``MARG``) or
@@ -734,7 +800,9 @@ class TranslateProbabilityMixin(ew.PatternWalker):
 
     the definition of ``PROB`` in a head. ``PROB[COUNT(x) θ k | a] = p`` is
     the sum, by group, of the probabilities that ``a`` holds for at least
-    ``j`` pairwise different values of ``x`` (`count_rules`).
+    ``j`` pairwise different values of ``x`` (`count_rules`), and
+    ``REL_RISK[a // b] = r`` the ratio of the probabilities of ``a``, ``b``
+    and of both (`relative_risk_rules`).
     """
 
     @ew.add_match(Implication(..., Conjunction), has_conjunct(Probability))
@@ -749,6 +817,12 @@ class TranslateProbabilityMixin(ew.PatternWalker):
     def rewrite_probability_of_count(self, implication):
         return translate_body_nodes(
             self, implication, ProbabilityOfCount, count_probability_rules
+        )
+
+    @ew.add_match(Implication(..., Conjunction), has_conjunct(RelativeRisk))
+    def rewrite_relative_risk(self, implication):
+        return translate_body_nodes(
+            self, implication, RelativeRisk, relative_risk_rules
         )
 
 

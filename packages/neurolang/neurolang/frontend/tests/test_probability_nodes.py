@@ -1,8 +1,8 @@
 """
-``PROB[...] = p``, ``MARG[...] = p`` and ``PROB[COUNT(x) θ k | ...] = p`` are
-nodes of the body of a rule, which the engine rewrites into rules: checked
-against the enumeration of the possible worlds, and refused clearly where
-they are not a conjunct of a rule body.
+``PROB[...] = p``, ``MARG[...] = p``, ``PROB[COUNT(x) θ k | ...] = p`` and
+``REL_RISK[...] = r`` are nodes of the body of a rule, which the engine
+rewrites into rules: checked against the enumeration of the possible
+worlds, and refused clearly where they are not a conjunct of a rule body.
 """
 import itertools
 
@@ -14,6 +14,7 @@ from nl_core.probabilistic.expressions import (
     Probability,
     ProbabilityNode,
     ProbabilityOfCount,
+    RelativeRisk,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
 from ...frontend import NeurolangDL, NeurolangPDL
@@ -21,6 +22,7 @@ from ...frontend import NeurolangDL, NeurolangPDL
 def test_the_nodes_of_a_body_share_their_ancestors():
     assert issubclass(Probability, ProbabilityNode)
     assert issubclass(ProbabilityOfCount, ProbabilityNode)
+    assert issubclass(RelativeRisk, ProbabilityNode)
     assert not issubclass(Expectation, ProbabilityNode)
     assert issubclass(Expectation, EventStatistic)
     assert issubclass(ProbabilityNode, EventStatistic)
@@ -105,6 +107,7 @@ def test_the_probability_of_a_count_is_not_a_sum_over_the_answers():
     "q(x, p) :- a(x), ~(MARG[pa(x)] = p)",
     "q(x, n) :- a(x), exists(y; a(y), PROB[COUNT(z) >= 1 | pa(z)] = n)",
     "ans(x, p) :- a(x), (PROB[pa(x)] = p | a(x))",
+    "q(x, r) :- a(x), ~(REL_RISK[pa(x) // a(x)] = r)",
 ])
 def test_a_probability_out_of_a_conjunct_is_refused(program):
     with pytest.raises(ForbiddenExpressionError, match="conjunct"):

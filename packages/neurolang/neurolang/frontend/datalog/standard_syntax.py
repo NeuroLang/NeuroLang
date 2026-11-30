@@ -25,10 +25,7 @@ from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
-from nl_expr.logic.expression_processing import (
-    extract_conjuncts,
-    extract_logic_free_variables,
-)
+from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -41,12 +38,13 @@ from nl_core.probabilistic.expressions import (
     Probability,
     ProbabilityNode,
     ProbabilityOfCount,
+    RelativeRisk,
 )
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .sugar import TranslateProbability, probability_rule, sum_rules
+from .sugar import TranslateProbability
 from .lark_errors import lark_errors_as_neurolang
 
 
@@ -552,25 +550,6 @@ class DatalogTransformer(Transformer):
         arg_expr = ast[1]   # argument expression, e.g. Symbol("s")
         return fn_sym(arg_expr)
 
-    @staticmethod
-    def _extract_special_body_atoms(conjunction):
-        """Separate the __REL_RISK__ marker atoms from regular atoms.
-
-        Returns (regular_formulas, prob_specs) where each prob_spec is
-        a tuple of (marker_name, args).
-        """
-        formulas = list(conjunction.formulas)
-        regular = []
-        prob_specs = []
-        for f in formulas:
-            if (isinstance(f, FunctionApplication)
-                    and isinstance(f.functor, Symbol)
-                    and f.functor.name == "__REL_RISK__"):
-                prob_specs.append((f.functor.name, f.args))
-            else:
-                regular.append(f)
-        return regular, prob_specs
-
     def rule(self, ast):
         head = ast[0]
         body_or_cond = ast[2]
@@ -592,14 +571,6 @@ class DatalogTransformer(Transformer):
                 head = head.functor(*head.args, *(
                     e.result for e in expectations if e.result not in head.args
                 ))
-            regular, prob_specs = self._extract_special_body_atoms(
-                body_or_cond
-            )
-            if prob_specs:
-                new_body = Conjunction(regular) if regular else Constant(True)
-                result = self._build_prob_rule(head, prob_specs, new_body)
-                return self._ans_main_rule_as_query(head, result)
-            if expectations:
                 return self._ans_main_rule_as_query(
                     head, Implication(head, body_or_cond)
                 )
@@ -655,111 +626,12 @@ class DatalogTransformer(Transformer):
             formulas[-1] = Query(main.consequent, main.antecedent)
         return Union(tuple(formulas))
 
-    def _build_prob_rule(self, head, prob_specs, body):
-        """Build the rules of the REL_RISK markers of a body, and the rule
-        whose body has their atoms in their place; their results join the
-        head."""
-        head_args = list(head.args) if head.args else []
-        body_formulas = (
-            list(body.formulas) if isinstance(body, Conjunction) else []
-        )
-        fresh_rules = []
-        query_body_atoms = []
-
-        # Variables of the head and of the atoms of the body, which the
-        # events of REL_RISK are grouped by.
-        outside_var_set: set[Expression] = set()
-        for arg in head_args:
-            if isinstance(arg, Symbol):
-                outside_var_set.add(arg)
-        for f in body_formulas:
-            if isinstance(f, FunctionApplication):
-                for arg in f.args:
-                    if isinstance(arg, Symbol):
-                        outside_var_set.add(arg)
-
-        for _, args in prob_specs:
-            rules, atom = self._rel_risk_rules(
-                *args, outside_var_set - {args[-1]}
-            )
-            fresh_rules += rules
-            query_body_atoms.append(atom)
-            if args[-1] not in head_args:
-                head_args.append(args[-1])
-
-        new_head = head.functor(*head_args)
-        new_body = Conjunction(tuple(body_formulas + query_body_atoms))
-        return Union(tuple(fresh_rules + [Implication(new_head, new_body)]))
-
-    @staticmethod
-    def _rel_risk_rules(a, b, result_var, outside):
-        """Rules of ``REL_RISK[a // b] = result_var``, the relative risk
-        ``P(a | b) / P(a | not b)``.
-
-        With the variables of the events that occur *outside* them as the
-        groups g, and ``P(a and not b) = P(a) - P(a and b)``, which leaves
-        no negation to lift::
-
-            pa(g, PROB(g)) :- a      pb(g, PROB(g)) :- b
-            pab(g, PROB(g)) :- a, b
-            rr = P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b))
-
-        PROB drops the groups of probability 0: the groups are those of
-        ``pa`` joined with ``pb`` (without them the ratio is 0 / 0, or
-        undefined as P(b) = 0), and ``P(a and b)`` is read as 0 where
-        ``pab`` has no row, by a sum over tagged terms. No row is given
-        where P(b) = 1 or P(a and not b) = 0, the ratio being undefined or
-        infinite. Returns the rules and the atom ``rr(g, result_var)``.
-        """
-        free_a, free_b = (extract_logic_free_variables(e) for e in (a, b))
-        if (free_a & free_b) - outside:
-            raise NeuroLangFrontendException(
-                "REL_RISK compares events that share no projected variable: "
-                f"{sorted(v.name for v in (free_a & free_b) - outside)} "
-                "must occur elsewhere in the rule, or be renamed apart"
-            )
-        groups = [
-            tuple(sorted(free & outside, key=lambda v: v.name))
-            for free in (free_a, free_b, free_a | free_b)
-        ]
-        group_a, group_b, group = groups
-
-        (pa, rule_a), (pb, rule_b), (pab, rule_ab) = (
-            probability_rule(group_a, Conjunction(extract_conjuncts(a))),
-            probability_rule(group_b, Conjunction(extract_conjuncts(b))),
-            probability_rule(
-                group, Conjunction(extract_conjuncts(a) + extract_conjuncts(b))
-            ),
-        )
-        wa, wb, wab, joint, difference, result = (
-            Symbol.fresh() for _ in range(6)
-        )
-        rules, total = sum_rules(group, [
-            ((pa(*group_a, wa), pb(*group_b, wb)), Constant(0.0)),
-            ((pab(*group, wab),), wab),
-        ])
-        ratio = Symbol.fresh()
-        rules.append(Implication(
-            ratio(*group, result),
-            Conjunction((
-                pa(*group_a, wa), pb(*group_b, wb), total(*group, joint),
-                Constant(lt)(wb, Constant(1.0)),
-                Constant(eq)(difference, Constant(sub)(wa, joint)),
-                Constant(gt)(difference, Constant(0.0)),
-                Constant(eq)(result, Constant(truediv)(
-                    Constant(mul)(joint, Constant(sub)(Constant(1.0), wb)),
-                    Constant(mul)(difference, wb)
-                )),
-            ))
-        ))
-        return [rule_a, rule_b, rule_ab] + rules, ratio(*group, result_var)
-
     def _build_aggregate_rule(self, head, group_vars, conjunction, agg_fn_call, result_var):
         fresh_pred_sym = Symbol.fresh()
 
         fresh_rules = []
         if isinstance(conjunction, Conjunction):
-            regular, prob_specs = self._extract_special_body_atoms(conjunction)
+            regular = conjunction.formulas
             if any(isinstance(f, Expectation) for f in regular):
                 raise NeuroLangFrontendException(
                     "EXPECT cannot be inside an AGGREGATE: compute it in a "
@@ -767,8 +639,9 @@ class DatalogTransformer(Transformer):
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
-            if prob_specs or any(
-                isinstance(f, ProbabilityOfCount) for f in regular
+            if any(
+                isinstance(f, (ProbabilityOfCount, RelativeRisk))
+                for f in regular
             ):
                 raise NeuroLangFrontendException(
                     "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
@@ -856,9 +729,7 @@ class DatalogTransformer(Transformer):
     def rel_risk_body_predicate(self, ast):
         # REL_RISK[a // b] = r → [a, SEP, b, r]
         self._refuse_expectation_in_prob(ast[0], ast[2])
-        return FunctionApplication(
-            Symbol("__REL_RISK__"), (ast[0], ast[2], ast[3])
-        )
+        return RelativeRisk(ast[0], ast[2], ast[3])
 
     def expect_body_predicate(self, ast, normalised=False):
         # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
@@ -892,7 +763,7 @@ class DatalogTransformer(Transformer):
 
     def succ_body_predicate(self, ast):
         # SUCC[...] = var → skipped (no-op in execution)
-        # Return a __SUCC__ marker that _extract_special_body_atoms discards
+        # Return a __SUCC__ marker that conjunction discards
         return FunctionApplication(
             Symbol("__SUCC__"),
             (ast[1],)

@@ -20,7 +20,9 @@ plans`_, its proof.
 
    ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
    \lnot b)` (:doc:`tutorial_datalog`, 5.2.2), adds no strategy and changes no plan:
-   the engine rewrites it into the ``PROB`` rules of :math:`a`, :math:`b`
+   it is a node of the intermediate representation (``RelativeRisk``),
+   which the engine rewrites (``TranslateProbabilityMixin``) into the
+   ``PROB`` rules of :math:`a`, :math:`b`
    and :math:`a \land b` (the conjunction of their formulas), per group
    :math:`g` of the variables of the events that occur elsewhere in the
    rule, and a rule that combines them,
@@ -104,7 +106,7 @@ plans`_, its proof.
 
    ``PROB[a // c] = p`` and ``MARG[a // c] = p`` in a rule body, and
    ``PROB[COUNT(x) θ k | a // c] = p``, add no strategy and change no plan
-   either. They are nodes of the intermediate representation
+   either, as ``REL_RISK``. They are nodes of the intermediate representation
    (``Probability`` and ``ProbabilityOfCount``, beside ``Expectation``),
    which the engine rewrites (``TranslateProbabilityMixin``) into a rule
    ``q(g, PROB(g)) :- a // c``, :math:`g` the variables of the events that
@@ -117,7 +119,8 @@ plans`_, its proof.
    pairwise different values of :math:`x`, and their sum by group, as
    stated in *At least k* of `Negations and comparisons sharing
    relations`_. A node that is not a conjunct of a rule body (under a
-   negation, a disjunction or an ``exists``) is refused, since its value
+   negation, a disjunction or an ``exists``), ``REL_RISK`` included, is
+   refused, since its value
    would depend on the variables that bind it there. The probability of a count is not encoded as an
    ``Expectation``: an expectation over the answers of an event is linear,
    :math:`\sum_x f(g, x)\,P[a(g, x)]`, while :math:`P[N_g \geq k]` is not a

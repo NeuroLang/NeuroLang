@@ -37,6 +37,7 @@ from nl_core.probabilistic.expressions import (
     PROB,
     ProbabilisticFact,
     Probability,
+    RelativeRisk,
 )
 
 from ..sugar import TranslateProbability
@@ -1248,40 +1249,20 @@ def test_multiple_mixed_prob_specs():
     assert isinstance(result, Union)
 
 
-def test_direct_extract_special_body_atoms_mixed():
-    """_extract_special_body_atoms with regular + REL_RISK atoms."""
-    t = DatalogTransformer()
-    reg = FunctionApplication(Symbol("p"), (Symbol("x"),))
-    marker = FunctionApplication(
-        Symbol("__REL_RISK__"), (reg, reg, Symbol("z"))
-    )
-    conj = Conjunction((reg, marker))
-    regular, prob_specs = t._extract_special_body_atoms(conj)
-    assert len(regular) == 1
-    assert len(prob_specs) == 1
-    assert prob_specs[0][0] == "__REL_RISK__"
-
-
-def test_direct_extract_special_body_atoms_all_regular():
-    """_extract_special_body_atoms with only regular atoms."""
-    t = DatalogTransformer()
-    reg1 = FunctionApplication(Symbol("p"), (Symbol("x"),))
-    reg2 = FunctionApplication(Symbol("q"), (Symbol("x"),))
-    conj = Conjunction((reg1, reg2))
-    regular, prob_specs = t._extract_special_body_atoms(conj)
-    assert len(regular) == 2
-    assert len(prob_specs) == 0
-
-
 def test_prob_and_marg_are_probability_nodes_at_parse_time():
-    """PROB and MARG are `Probability` nodes of the body, which the engine
-    translates: no marker atom is read by name."""
+    """PROB and MARG are `Probability` nodes of the body, REL_RISK a
+    `RelativeRisk`, which the engine translates: no marker atom is read by
+    name."""
     for keyword in ("PROB", "MARG"):
         rule = parser(f"q(x, p) :- a(x), {keyword}[b(x) // c(x)] = p")
         probability = rule.formulas[0].antecedent.formulas[1]
         assert isinstance(probability, Probability)
         assert probability.event == Conjunction((Symbol("b")(x_),))
         assert probability.known == Conjunction((Symbol("c")(x_),))
+    rule = parser("q(x, r) :- a(x), REL_RISK[b(x) // c(x)] = r")
+    relative_risk = rule.formulas[0].antecedent.formulas[1]
+    assert isinstance(relative_risk, RelativeRisk)
+    assert relative_risk.given == Conjunction((Symbol("c")(x_),))
 
 
 def test_direct_transformer_minus_op_single():
