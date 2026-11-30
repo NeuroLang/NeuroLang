@@ -98,7 +98,7 @@ def evaluate(system, query, root, dev):
             sizes.append(entry)
         count = 0
         for e in sizes:
-            if e["status"] == "ok" and e.get("exact") in (True, None):
+            if e["status"] == "ok" and e.get("exact") is True:
                 count += 1
             else:
                 break

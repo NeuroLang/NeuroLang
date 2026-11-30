@@ -1,0 +1,158 @@
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 861, in _solve_rewritten
+    magic_query, magic_rules = self._magic_rewrite_query(query)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 1129, in _magic_rewrite_query
+    return self._magic_rewrite_query_seeded(query, True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 1148, in _magic_rewrite_query_seeded
+    goal, magic_rules = magic_rewrite(
+                        ^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/datalog/magic_sets.py", line 787, in magic_rewrite
+    return _magic_rewrite(
+           ^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/datalog/magic_sets.py", line 856, in _magic_rewrite
+    raise NoConstantPredicateFoundError(
+nl_core.datalog.exceptions.NoConstantPredicateFoundError: No predicate with a bound argument found.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 269, in <module>
+    main(*sys.argv[1:6])
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 249, in main
+    answers, times, info = run_neurolang(query, directory, cfg)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 119, in run_neurolang
+    rows = [tuple(r) for r in nl.execute_datalog_program(q["nl"])]
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/query_resolution_datalog.py", line 453, in execute_datalog_program
+    return self.query(
+           ^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/query_resolution_datalog.py", line 1156, in query
+    solution_set, functor_orig = self._execute_query(
+                                 ^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 719, in _execute_query
+    return self._execute_probabilistic_head_query(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 905, in _execute_probabilistic_head_query
+    solution, _ = self._execute_query(
+                  ^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 791, in _execute_query
+    return self._solve_query_rule(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 837, in _solve_query_rule
+    solved = self._solve_rewritten(query, show_rewritten, dry_run)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 875, in _solve_rewritten
+    return self._solve(query), query.consequent.functor
+           ^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 1254, in _solve
+    solution = stratum_solver.probabilistic(solution, prob_idb)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/stratum_solver.py", line 40, in probabilistic
+    return self.engine._solve_probabilistic_stratum(solution, prob_idb)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/neurolang/neurolang/frontend/probabilistic_frontend.py", line 1324, in _solve_probabilistic_stratum
+    prob_solution = compute_probabilistic_solution(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/probabilistic/query_resolution.py", line 296, in compute_probabilistic_solution
+    relation = _solve_within_language_prob_query(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/probabilistic/query_resolution.py", line 261, in _solve_within_language_prob_query
+    provset = succ_prob_solver(query, cpl)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 88, in solver
+    r = f(*a, **k)
+        ^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/probabilistic/weighted_model_counting.py", line 750, in solve_succ_query_sdd_direct
+    prob_set_result = solver.walk(ra_query)
+                      ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 261, in walk
+    return self.walk(expression)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 209, in process_expression
+    new_arg = self.walk(arg)
+              ^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 209, in process_expression
+    new_arg = self.walk(arg)
+              ^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 209, in process_expression
+    new_arg = self.walk(arg)
+              ^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 228, in process_expression
+    return self.walk(new_expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/relational_algebra_provenance.py", line 599, in name_columns_rap
+    return self.walk(ProvenanceAlgebraSet(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/relational_algebra_provenance.py", line 460, in cycle_in_build_provenance_algebra_set
+    relation = self.walk(expression.relation)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 267, in walk
+    result = super().walk(expression)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_walker.py", line 138, in walk
+    return self.match(expression)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_expr/nl_expr/expression_pattern_matching.py", line 350, in match
+    return action(self, expression)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/packages/nl_core/nl_core/relational_algebra/relational_algebra.py", line 1100, in ra_rename_columns
+    new_set = new_set.rename_columns(renames)
+              ^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'RelationalAlgebraFrozenSet' object has no attribute 'rename_columns'

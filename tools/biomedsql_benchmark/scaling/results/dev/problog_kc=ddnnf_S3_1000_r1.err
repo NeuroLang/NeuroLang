@@ -1,0 +1,35 @@
+terminate called after throwing an instance of 'std::bad_alloc'
+  what():  std::bad_alloc
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/ddnnf_formula.py", line 335, in _compile_with_dsharp
+    result = _compile(cnf, cmd, cnf_file, nnf_file)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/ddnnf_formula.py", line 392, in _compile
+    raise err
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/ddnnf_formula.py", line 387, in _compile
+    subprocess_check_call(cmd, stdout=OUT_NULL)
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/util.py", line 190, in subprocess_check_call
+    raise subprocess.CalledProcessError(retcode, cmd)
+subprocess.CalledProcessError: Command '['dsharp', '-Fnnf', '/tmp/tmpht2opjdb.nnf', '-smoothNNF', '-disableAllLits', '/tmp/tmps4dad6fi.cnf']' died with <Signals.SIGABRT: 6>.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 269, in <module>
+    main(*sys.argv[1:6])
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 251, in main
+    answers, times, info = run_problog(query, directory, cfg)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 177, in run_problog
+    compiled = evaluatable.create_from(ground)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/core.py", line 156, in create_from
+    return ProbLog.convert(obj, cls, **kwdargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/core.py", line 121, in convert
+    next_obj = path[0](current_obj, path[1](**kwdargs), **kwdargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/ddnnf_formula.py", line 341, in _compile_with_dsharp
+    raise DSharpError(e)
+problog.ddnnf_formula.DSharpError: DSharp has encountered an error:
+Command '['dsharp', '-Fnnf', '/tmp/tmpht2opjdb.nnf', '-smoothNNF', '-disableAllLits', '/tmp/tmps4dad6fi.cnf']' died with <Signals.SIGABRT: 6>..
