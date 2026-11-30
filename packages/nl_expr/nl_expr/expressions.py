@@ -680,6 +680,13 @@ class Constant(Expression):
         return (Constant, (self.value, ))
 
 
+def _definition(value):
+    """Where *value* is defined: a reloaded module gives the same."""
+    return getattr(value, "__module__", None), getattr(
+        value, "__qualname__", object()
+    )
+
+
 class Keyword(Constant):
     """
     A word of the language that stands for a constant, as ``COUNT`` for the
@@ -690,7 +697,8 @@ class Keyword(Constant):
     is then that same object, so that a rewrite matches a keyword by
     identity (``functor is COUNT``), never by the name of a symbol. As a
     constant, it is evaluated as its value. A word registered twice must be
-    given the same value.
+    given the same value, or the same definition of a reloaded module,
+    which keeps the keyword.
     """
 
     registered = {}
@@ -703,7 +711,9 @@ class Keyword(Constant):
             if value is None:
                 raise NeuroLangException(f"`{word}` is not a keyword")
             keyword = super().__new__(cls)
-        elif value is not None and value is not keyword.value:
+        elif value is not None and value is not keyword.value and (
+            _definition(value) != _definition(keyword.value)
+        ):
             raise NeuroLangException(
                 f"The keyword `{word}` is already {keyword.value!r}"
             )

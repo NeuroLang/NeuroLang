@@ -71,3 +71,31 @@ def test_a_predicate_named_count_is_not_the_keyword():
     body = program.formulas[1].antecedent.formulas
     assert body[0] == FunctionApplication(Symbol("COUNT"), (Symbol("x"),))
     assert body[1].function.functor is keywords.COUNT
+
+
+def times_three(x: int) -> int:
+    return 3 * x
+
+
+def test_a_solver_registers_its_keyword_after_the_grammar_is_compiled():
+    """A solver gives a word its meaning at run time, by a ``constant_`` of
+    its own: the symbol table of its engine holds the keyword, which a
+    program written in the compiled grammar evaluates."""
+    from ...deterministic_frontend import (
+        NeurolangDL,
+        RegionFrontendDatalogSolver,
+    )
+
+    compiled_grammar()
+
+    class WithTimesThree(RegionFrontendDatalogSolver):
+        constant_times_three = Keyword("times_three", times_three)
+
+    nl = NeurolangDL(solver_class=WithTimesThree)
+    table = nl.program_ir.symbol_table
+    assert table[Symbol("times_three")] is Keyword("times_three")
+    nl.add_tuple_set([(1,), (2,)], name="a")
+    result = nl.execute_datalog_program(
+        "ans(y) :- a(x), (y == times_three(x))"
+    )
+    assert set(result.as_pandas_dataframe()["y"]) == {3, 6}

@@ -68,3 +68,12 @@ def test_a_pattern_tells_a_keyword_from_its_constant():
 
     assert Walker().walk(TWICE(Symbol("x"))) == "keyword"
     assert Walker().walk(Constant(twice)(Symbol("x"))) == "other"
+
+
+def test_a_reloaded_definition_keeps_the_keyword():
+    def twice(x: int) -> int:
+        return 2 * x
+
+    # a function defined again, as a reloaded module defines it
+    twice.__qualname__ = globals()["twice"].__qualname__
+    assert Keyword("TWICE_TEST", twice) is TWICE
