@@ -720,11 +720,29 @@ Exclusive views
    :math:`P[X_8 = v]` is computed so too, instead of the union of
    :math:`2^9` conjunctions that the budget of the normal forms declined.
    With :math:`P[X_5 = f \land X_9 = t]`, :math:`X_5` is a view, while the
-   nodes between them are not, :math:`X_5` using what :math:`X_9` uses. A
-   variable elimination on any tree is not achieved: :math:`P[X_9 = t \mid
-   X_0 = t]` has no view between :math:`X_0` and :math:`X_9`, all of which
-   use the table of :math:`X_0`. The proof is in `Correctness of the
-   plans`_.
+   nodes between them are not, :math:`X_5` using what :math:`X_9` uses.
+   A relation of at most one tuple is exclusive too.
+
+   *Conditioning on an asserted tuple.* :math:`P[X_9 = t \mid X_0 = t]`
+   has no view between :math:`X_0` and :math:`X_9`, all of which use the
+   table of :math:`X_0`, and its joint is declined by the budget. When
+   the budget declines a query whose body has a ground conjunct
+   :math:`C(\bar a)` of a choice :math:`C` of more than one tuple (a view
+   included), the query is solved again on the program conditioned on it
+   (:func:`~neurolang.probabilistic.exclusive_views.given_an_asserted_choice`):
+   :math:`C` is the deterministic relation of :math:`\bar a`, and the
+   conjunct an atom of a fresh choice of the single tuple :math:`\bar a`
+   with the probability :math:`P[C(\bar a)]`, since
+
+   .. math::
+
+      P[C(\bar a) \land \psi] = P[C(\bar a)]\; P[\psi \mid C(\bar a)].
+
+   :math:`X_0` being then the relation of :math:`t`, of one tuple, the
+   nodes below it are exclusive and use no probabilistic relation of the
+   rest, and the parent of :math:`X_9` is a view. Each conditioning fixes
+   one more choice, so that they end. The proofs are in `Correctness of
+   the plans`_.
 
 Constants of the query
    A rule is unfolded with the most general unifier of its head and the
@@ -2586,6 +2604,33 @@ Exclusive views
    *Termination.* The query of the marginals of :math:`V` is a single atom
    of :math:`V`, which is not a view of it, so its views are predicates
    strictly below :math:`V` in the non-recursive program.
+
+   *A relation of at most one tuple* is exclusive in every world, being
+   the same in all of them.
+
+   *Conditioning on an asserted tuple.* Let :math:`Q = C(\bar a) \land
+   \psi`, :math:`C(\bar a)` a ground conjunct of the body of :math:`Q`,
+   :math:`C` a choice of the program (a view of it included, which is a
+   choice of the program the query is planned on), independent of the
+   other probabilistic relations. Then :math:`P[Q] = P[C(\bar a)]\,
+   P[\psi \mid C(\bar a)]` when :math:`P[C(\bar a)] > 0` (the tuple is
+   in the relation). Conditioned on :math:`C(\bar a)`, the tuples of
+   :math:`C` are fixed, :math:`\bar a` true and the others false, and the
+   other relations, independent of :math:`C`, keep their distribution:
+   the conditioned program, in which :math:`C` is the deterministic
+   relation of :math:`\bar a`, has the distribution of the worlds given
+   :math:`C(\bar a)`, and :math:`P[\psi \mid C(\bar a)]` is the
+   probability of :math:`\psi` on it. The conjunct :math:`C(\bar a)` is
+   replaced by an atom :math:`C'(\bar a)` of a fresh choice of the single
+   tuple :math:`\bar a` of probability :math:`P[C(\bar a)]`, used nowhere
+   else, so independent of the rest (Lemma 1): the query solved,
+   :math:`C'(\bar a) \land \psi`, has the probability
+   :math:`P[C(\bar a)]\,P[\psi \mid C(\bar a)] = P[Q]`. :math:`C'` may
+   have no true tuple, but appears only as this positive conjunct.
+   *Termination.* A conditioning is done on a choice of more than one
+   tuple and leaves it a deterministic relation, and adds a choice of one
+   tuple, which is not conditioned on: the number of choices of more than
+   one tuple decreases.
 
 Rewriting of the choices
    By Lemma 2, :math:`C(\bar x) \land C(\bar y) \equiv C(\bar x) \land

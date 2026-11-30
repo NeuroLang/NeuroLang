@@ -70,6 +70,16 @@ Unreleased
   dollars and tokens, for a user or a group: once spent, their ``.ask`` is
   refused.  The REPL tells the tokens and dollars of each answer; the
   Anthropic models have their list prices in the assistant's defaults.
+- When the budget of the normal forms declines a query whose body asserts
+  a tuple :math:`C(a)` of a probabilistic choice (or of an intermediate
+  predicate planned as one), the Dalvi–Suciu solver solves it again on the
+  program conditioned on it, :math:`P[C(a) \land \psi] = P[C(a)]\,
+  P[\psi \mid C(a)]`, :math:`C` being then the deterministic relation of
+  :math:`a` (``given_an_asserted_choice``): with evidence on a node of a
+  tree Bayesian network, the nodes below it are computed from their
+  parents (``P[x9('T') // x0('T')]`` on a chain of 10 variables was
+  declined).
+
 - The Dalvi–Suciu solver plans an intensional predicate at most one of
   whose tuples is true (a node of a Bayesian network written with one
   choice per row of each table) as a probabilistic choice of its lifted
