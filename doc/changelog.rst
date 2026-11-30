@@ -508,6 +508,11 @@ Unreleased
   study of the term activates have the row 0 and those with an infinite
   relative risk have none. ``ratios`` and ``ratios_llm`` keep the ratio
   by hand, which gives the infinite values.
+- The query assistant's syntax reference gives what ``PROB``, ``MARG``,
+  ``EXPECT``, ``EXPECT_NORM``, ``EXPECT[COUNT]``, ``PROB[COUNT]`` and
+  ``REL_RISK`` compute in probabilities only, as the tutorial does, and
+  asks for the construct rather than that arithmetic; its Bayes factor is
+  a ``REL_RISK``.
 
 **Bug fixes:**
 
