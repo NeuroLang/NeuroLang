@@ -2,7 +2,11 @@
 probabilistic choice, which are mutually exclusive, checked against the
 probabilities computed by enumerating every possible world."""
 import itertools
+import random
 
+import pytest
+
+from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     Conjunction,
@@ -14,6 +18,7 @@ from nl_expr.logic import (
 from ...relational_algebra_provenance import DisjointProjection
 from .. import dalvi_suciu_lift
 from ..cplogic.program import CPLogicProgram
+from ..expression_processing import ChoicesGivenAsserted
 from ..probabilistic_ra_utils import (
     generate_probabilistic_symbol_table_for_query,
 )
@@ -289,3 +294,77 @@ def test_negated_choice_atom_is_not_exclusive():
         ))
     )
     assert plan is None
+
+
+def test_asserted_choice_decides_its_other_atoms():
+    """C(a) ∧ φ ≡ C(a) ∧ φ[⊤/C(a), ⊥/C(t̄)], t̄ with a constant other
+    than that of `a`; atoms with variables only are kept."""
+    walker = ChoicesGivenAsserted({C, D})
+    assert walker.walk(Conjunction((
+        C(a), Disjunction((Conjunction((C(b), R(x))), S(x)))
+    ))) == Conjunction((C(a), S(x)))
+    assert walker.walk(Conjunction((
+        C(a), Disjunction((Conjunction((C(a), R(x))), S(x)))
+    ))) == Conjunction((C(a), Disjunction((R(x), S(x)))))
+    assert walker.walk(Conjunction((
+        C(a), Disjunction((C(a), S(x)))
+    ))) == C(a)
+    assert walker.walk(Conjunction((C(a), Negation(C(b)), R(x)))) == \
+        Conjunction((C(a), R(x)))
+    assert walker.walk(Conjunction((
+        D(c, b), Disjunction((D(x, a), S(x)))
+    ))) == Conjunction((D(c, b), S(x)))
+    kept = Conjunction((C(a), Disjunction((C(x), S(x)))))
+    assert walker.walk(kept) == kept
+
+
+def test_asserted_choice_in_rules():
+    """C('a') ∧ ((C('b') ∧ R('a')) ∨ S('a')), the union of the rules of
+    P, is C('a') ∧ S('a')."""
+    P = Symbol("P")
+    check(
+        {C: C3}, {R: R1, S: S1},
+        [
+            Implication(P(), Conjunction((C(b), R(a)))),
+            Implication(P(), S(a)),
+            Implication(Q(), Conjunction((C(a), P()))),
+        ],
+        Implication(ans(), Q()),
+        lambda db: {()} if ("a",) in db[C] and (
+            ("b",) in db[C] and ("a",) in db[R] or ("a",) in db[S]
+        ) else set(),
+    )
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_random_unions_given_a_choice(seed):
+    """Random C(u) ∧ (K₁ ∨ … ∨ Kₙ), each Kᵢ a conjunction of ground atoms
+    of the choices C and D and the facts R and S, against the possible
+    worlds, when the lifted solver answers it."""
+    rng = random.Random(seed)
+    D2 = {(0.4, "a"), (0.6, "b")}
+    atoms = [C(a), C(b), C(c), D(a), D(b), R(a), R(b), S(a), S(c)]
+    P = Symbol("P")
+    disjuncts = [
+        rng.sample(atoms, rng.randint(1, 3)) for _ in range(rng.randint(2, 4))
+    ]
+    asserted = rng.choice(atoms[:5])
+    rules = [
+        Implication(P(), Conjunction(tuple(disjunct)))
+        for disjunct in disjuncts
+    ] + [Implication(Q(), Conjunction((asserted, P())))]
+
+    def holds(atom, db):
+        return tuple(arg.value for arg in atom.args) in db[atom.functor]
+
+    try:
+        check(
+            {C: C3, D: D2}, {R: R1, S: S1}, rules,
+            Implication(ans(), Q()),
+            lambda db: {()} if holds(asserted, db) and any(
+                all(holds(atom, db) for atom in disjunct)
+                for disjunct in disjuncts
+            ) else set(),
+        )
+    except UnsupportedSolverError:
+        pass

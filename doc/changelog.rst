@@ -19,6 +19,15 @@ Unreleased
 
 **New features:**
 
+- The lifted solvers decide, as soon as a query is flattened, the atoms of
+  a probabilistic choice that a ground conjunct of the same choice makes
+  true or false (``ChoicesGivenAsserted``): :math:`C(a) \land \varphi`
+  keeps :math:`C(a)` and drops from :math:`\varphi` the branches that
+  select another tuple of :math:`C`. A query on a Bayesian network with
+  evidence on a node then unfolds into fewer conjunctions, and more of them
+  fit the budget of the normal forms (``P[x6('T') // x0('T')]`` on a chain
+  of 7 variables was declined).
+
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
