@@ -189,13 +189,14 @@ counting, whose result is exact: declining never changes an answer, only the
 solver that gives it. Two bounds decide it. Both lifted solvers decline a
 flattened query whose conjunctive and disjunctive normal forms, built by
 distribution, would both have more than
-``[PROBABILISTIC_SOLVER] max_normal_form_clauses`` (32) clauses
+``[PROBABILISTIC_SOLVER] max_normal_form_clauses`` (32 by default) clauses
 (:func:`~neurolang.probabilistic.transforms.check_lifting_budget`): the
 sizes are the sum of the sizes of the operands of the operator of the normal
 form and the product of those of the other one, whose containment
 tests that minimise the result take hours past a few dozen clauses. The
 Dalvi–Suciu solver does not apply inclusion–exclusion to a conjunction of
-with more than ``[PROBABILISTIC_SOLVER] max_expansion_terms`` terms (see :ref:`bound-of-the-expansions`), which it expands
+more than ``[PROBABILISTIC_SOLVER] max_expansion_terms`` terms (see
+:ref:`bound-of-the-expansions`), which it expands
 into :math:`2^n - 1` disjunctions and tests the containment of each pair
 of them. A Bayesian network written as chains of exclusive choices, whose
 queries unfold into as many ground conjunctions as the paths of the network,
@@ -494,7 +495,7 @@ Ranking
    do not shatter the constants it stands for; when the
    ranked columns are not all of real numbers or all of strings, the types
    with a total order and an equality, or contain NaN; or when more than
-   ``MAX_RANKED_VARIABLES``, two, variables are to rank, as the number of
+   ``[PROBABILISTIC_SOLVER] max_ranked_variables``, two by default, variables are to rank, as the number of
    orders, 1, 3, 13, 75…, makes planning exponential. Only variables in
    both orders in two atoms are detected, as in the check of rankedness: a
    cycle such as :math:`R(x, y) \land R(y, z) \land R(z, x)` is not
@@ -1459,7 +1460,7 @@ Answer variables as constants
    in an atom of :math:`R` that is not free, as :math:`z` in :math:`A(x, s)
    \land A(y, s) \land A(z, s)`, prevents it. The number of branches is the
    Bell number of :math:`k`, 2, 5, 15 and 52 for 2, 3, 4 and 5
-   variables; more than ``MAX_ANSWER_VARIABLES_AT_A_POSITION``, 4,
+   variables; more than ``[PROBABILISTIC_SOLVER] max_answer_variables_at_a_position``, 4 by default,
    variables at a position are declined, the plan of 52 branches being
    deeper than the recursion limit of the walkers.
 
@@ -2010,7 +2011,7 @@ Polynomial time
    enumerates the :math:`2^n - 1` non-empty subsets of the :math:`n`
    clauses (``powerset``), and ranking the weak orders of the ranked
    variables (``_weak_orders``), of which there are at most
-   ``MAX_RANKED_VARIABLES``, two.
+   ``[PROBABILISTIC_SOLVER] max_ranked_variables``, two by default.
 
    The rules of `Negations and comparisons sharing relations`_ call each
    other through the queries they lift. Each call is on a query that is
@@ -3165,7 +3166,7 @@ Liftable queries that are declined
      no conjunct of the choice has :math:`x` for the projections of
      `Planning non-repeating queries`_, and the Dalvi–Suciu algorithm marks
      the query ``NonLiftable``;
-   * more than ``MAX_ANSWER_VARIABLES_AT_A_POSITION``, four, answer
+   * more than ``[PROBABILISTIC_SOLVER] max_answer_variables_at_a_position``, four, answer
      variables at the same position of atoms of a relation: "answer
      variables as constants" splits on all their equalities, and the
      plan of the Bell number of the branches is too deep.
@@ -3174,7 +3175,7 @@ Liftable queries that are declined
      rewriting of the negated choice would give the disjunction
      :math:`f \neq x \lor g \neq y`, which no rule selects (see
      `Preparing the query`_);
-   * more than ``MAX_ANSWER_VARIABLES_AT_A_POSITION``, three, answer
+   * more than ``[PROBABILISTIC_SOLVER] max_answer_variables_at_a_position``, three, answer
 
 The tests of the rules of `Negations and comparisons sharing relations`_
 (``packages/nl_core/nl_core/probabilistic/tests/test_lifted_negation.py``) also compare
