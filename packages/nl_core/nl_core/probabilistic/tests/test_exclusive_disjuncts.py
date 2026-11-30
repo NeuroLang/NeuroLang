@@ -4,7 +4,13 @@ probabilities computed by enumerating every possible world."""
 import itertools
 
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction, Disjunction, Implication, Union
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    Implication,
+    Negation,
+    Union,
+)
 from ...relational_algebra_provenance import DisjointProjection
 from .. import dalvi_suciu_lift
 from ..cplogic.program import CPLogicProgram
@@ -264,3 +270,22 @@ def test_disjuncts_with_the_same_tuple_are_one_group():
         Disjunction((Conjunction((C(a), R(a))), Conjunction((C(b), S(a)))))
     )
     assert isinstance(plan, DisjointProjection)
+
+
+def test_negated_choice_atom_is_not_exclusive():
+    """(C('a') ∧ R('a')) ∨ (¬C('b') ∧ S('a')): ¬C('b') holds with
+    C('a'), the disjuncts are not exclusive and are one group, the plan
+    of the union being that of the other rules."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_choice_from_tuples(C, C3)
+    cpl.add_probabilistic_facts_from_tuples(R, R1)
+    cpl.add_probabilistic_facts_from_tuples(S, S1)
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl, Conjunction((C(a), R(a), S(a)))
+    )
+    plan = dalvi_suciu_lift.ExclusiveDisjunctsPlan(symbol_table).walk(
+        Disjunction((
+            Conjunction((C(a), R(a))), Conjunction((Negation(C(b)), S(a)))
+        ))
+    )
+    assert plan is None
