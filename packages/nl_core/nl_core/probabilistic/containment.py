@@ -32,14 +32,26 @@ LOG = logging.getLogger(__name__)
 __all__ = ['is_contained_rule', 'is_contained']
 
 
+class FrozenVariable(Constant[str]):
+    """A variable frozen into a constant of its name, equal only to the
+    frozen constant of the same variable, not to a constant of the queries
+    with that name."""
+    def __init__(self, variable):
+        super().__init__(variable.name)
+
+    def __eq__(self, other):
+        return isinstance(other, FrozenVariable) and self.value == other.value
+
+    def __hash__(self):
+        return hash((FrozenVariable, self.value))
+
+
 def freeze_atom(atom):
     '''
-    Converts all symbols of the atom
-    to constants with a string representing
-    the symbol.
+    Converts all symbols of the atom to `FrozenVariable` constants.
     '''
     args = (
-        Constant(arg.name) if isinstance(arg, Symbol) else arg
+        FrozenVariable(arg) if isinstance(arg, Symbol) else arg
         for arg in atom.args
     )
     return atom.functor(*args)

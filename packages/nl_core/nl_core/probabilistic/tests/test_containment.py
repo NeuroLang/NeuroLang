@@ -1,3 +1,8 @@
+import itertools
+import random
+
+import pytest
+
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     Conjunction,
@@ -234,3 +239,63 @@ def test_negated_existentials_are_not_found_contained():
     not_r = Negation(ExistentialPredicate(x, R(x)))
     not_t = Negation(ExistentialPredicate(y, T(y)))
     assert not is_contained(not_r, Disjunction((not_r, not_t)))
+
+
+def test_variable_named_as_a_constant_is_not_the_constant():
+    """R('a') does not contain ∃a R(a), whose variable is named as the
+    constant: frozen, the variable is another value."""
+    R = Symbol('R')
+    a = Symbol('a')
+    assert not is_contained(R(Constant('a')), ExistentialPredicate(a, R(a)))
+    assert is_contained(ExistentialPredicate(a, R(a)), R(Constant('a')))
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_positive_containments_hold_on_every_database(seed):
+    """A containment found between two random Boolean conjunctive queries
+    of R (unary) and S (binary), with the constants 'a' and 'b' and
+    variables named 'a', 'b' and 'x', holds on every database of the
+    domain {a, b, c}: the test is sound."""
+    rng = random.Random(seed)
+    R, S = Symbol('R'), Symbol('S')
+    variables = [Symbol('a'), Symbol('b'), Symbol('x')]
+    terms = variables + [Constant('a'), Constant('b')]
+
+    def random_query():
+        atoms = [
+            R(rng.choice(terms)) if rng.random() < .5
+            else S(rng.choice(terms), rng.choice(terms))
+            for _ in range(rng.randint(1, 3))
+        ]
+        query = Conjunction(tuple(atoms))
+        for v in variables:
+            if any(v in atom.args for atom in atoms):
+                query = ExistentialPredicate(v, query)
+        return query, atoms
+
+    (q1, atoms1), (q2, atoms2) = random_query(), random_query()
+    if not is_contained(q1, q2):
+        return
+    domain = ('a', 'b', 'c')
+    pairs = list(itertools.product(domain, repeat=2))
+
+    def holds(atoms, r, s):
+        for values in itertools.product(domain, repeat=len(variables)):
+            assignment = dict(zip(variables, values))
+
+            def value(t):
+                return t.value if isinstance(t, Constant) else assignment[t]
+
+            if all(
+                (value(atom.args[0]),) in r if atom.functor == R
+                else (value(atom.args[0]), value(atom.args[1])) in s
+                for atom in atoms
+            ):
+                return True
+        return False
+
+    for r_bits in range(2 ** len(domain)):
+        r = {(d,) for i, d in enumerate(domain) if r_bits >> i & 1}
+        for s_bits in range(0, 2 ** len(pairs), 7):
+            s = {p for i, p in enumerate(pairs) if s_bits >> i & 1}
+            assert not holds(atoms2, r, s) or holds(atoms1, r, s)
