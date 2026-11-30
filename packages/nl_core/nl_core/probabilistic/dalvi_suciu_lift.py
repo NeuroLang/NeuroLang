@@ -1642,7 +1642,8 @@ def dalvi_suciu_lift(rule, symbol_table):
     disjunction = PQD.walk(rule)
     if isinstance(disjunction, Disjunction):
         plan = ExclusiveDisjunctsPlan(symbol_table).walk(disjunction)
-        if plan is not None:
+        # Otherwise the rules below are tried on the query as it is.
+        if plan is not None and is_pure_lifted_plan(plan):
             return plan
 
     deterministic_symbols = _deterministic_symbols(rule, symbol_table)
