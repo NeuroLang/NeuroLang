@@ -202,7 +202,10 @@ def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel, ncol=3,
     for ax in axes.flat[len(qs):]:
         ax.set_visible(False)
     fig.tight_layout(rect=(0, 0.13 if ncol == 3 else 0.2, 1, 1), h_pad=0.8, w_pad=0.6)
-    legend(fig, systems, key, y=0.0, ncol=ncol, old=old is not None)
+    drawn = old is not None and any(
+        len(series(old, "neurolang", configs_of(old, "neurolang", q)[0][0], q, key)[0]) > 1
+        for q in qs)
+    legend(fig, systems, key, y=0.0, ncol=ncol, old=drawn)
     save(fig, out, name)
 
 

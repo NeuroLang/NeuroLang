@@ -5,8 +5,8 @@ it; none is computed here. Tables are numbered in order of first mention; the La
 `article_tables.py`). Figures are the PDFs of `scaling/results/`. `[CITE]` marks a reference still to be added.*
 
 Language models asked a probabilistic question over a database must combine uncertain facts through joins, quantifiers and conditioning. Their
-answers are usually computed by sampling, by top-k approximations or in the model's own reasoning, so nobody can check that the number is the
-probability the question defines. We pair a ReAct agent with NeuroLang, a probabilistic Datalog engine whose lifted inference computes that
+answers are usually computed by sampling, by top-k approximations or in the model's own reasoning [CITE], so nobody can check that the number is
+the probability the question defines. We pair a ReAct agent with NeuroLang, a probabilistic Datalog engine whose lifted inference computes that
 probability exactly in polynomial time on safe queries, and we measure accuracy, the form of the agent's programs, and the engine's scaling.
 
 ## 1. Methods
@@ -19,8 +19,9 @@ for the probability of an event, per group of answer variables. The constructs u
 - `ans(x, p) :- PROB[e(x)] = p`, the marginal probability of the event `e` for each value of `x`;
 - `PROB[e // c]`, the conditional probability of `e` given `c`;
 - `EXPECT[f | e] = n`, the expected value of `f` summed over the answers of `e` (`EXPECT[1 | e]` is the expected number of answers), and
-  `EXPECT[COUNT(x) | e]`, the expected number of distinct values of `x`, the other variables of `e` projected (#1448);
-- `PROB[COUNT(x) >= k | e] = p`, the probability that `e` holds for at least `k` values of `x` (#1441);
+  `EXPECT[COUNT(x) | e]`, the expected number of distinct values of `x`, the other variables of `e` projected (#1448, which replaced #1444
+  named in the protocol files);
+- `PROB[COUNT(x) >= k | e] = p`, the probability that `e` holds for at least `k` values of `x` (#1441, which replaced #1424);
 - `REL_RISK[a // b] = r`, the relative risk P(a | b) / P(a | ¬b), rewritten into the `PROB` rules of a, b and a ∧ b (#1449).
 
 The agent runs of Section 2 used `PROB`, `//` and, from run B on, `EXPECT` (`probquery/PROTOCOL.md`, amendments 5 to 7); `PROB[COUNT]`,
@@ -90,7 +91,8 @@ time (model plus tool) and the length of the final query (amendment 1).
 
 ### 1.4 Pre-registration
 
-Every analysis was written down before the run it describes, with the readings and, where there was one, the prediction. Each protocol and
+Every primary reading was written down before the run it describes, with its rule and, where there was one, the prediction; analyses
+marked exploratory (the error analysis, the call breakdown) were not. Each protocol and
 amendment has its time in an `.at` file next to it, and a deviation found afterwards is reported as a deviation. Table 2 lists the amendments of
 the probabilistic-question benchmark; the scaling study has its own (Section 1.6).
 
@@ -179,7 +181,7 @@ where all repeats finished and were exact, with at least 3 points.
 **NeuroLang rerun (amendment 2).** The grid ran with NeuroLang at commit `2658dd89d`. It was rerun for NeuroLang only on master `f212ec64b`,
 which adds engine fixes and a cache of the compiled Datalog grammar (#1467); ProbLog and Scallop cells were reused, their versions and data being
 fixed. The grammar cache is warm, as a user's would be: in each chain task, the first process compiles the grammar into a fresh cache on the
-node's disk and the timed runs load it. One cold-cache run per query at n = 10^2 is reported apart. A cold cache cost 0.30 to 0.51 s more on five of the six safe queries (Section 2.5), a cost a user pays once.
+node's disk and the timed runs load it. One cold-cache run per query at n = 10^2 is reported apart. One cold run per query cost 0.30 to 0.51 s more on five of the six safe queries (Section 2.5), consistent with the cost a user pays once.
 
 **Correctness.** Four checks, the same for every system (`scaling/check.py`):
 1. on 12 micro instances (at most 18 uncertain rows per query), every exact mode and every eligible option set must equal the enumeration of all
@@ -260,7 +262,7 @@ combine probabilities by arithmetic) and the syntax of `EXPECT` (Table 6).
 | Declarative | 112 (78%) | 126 (88%) | 142 (99%) | 90 (63%) | 141 (99%) |
 | Paired difference, declarative | | +0.098 [+0.007, +0.225] (vs original) | +0.112 [−0.007, +0.256] (vs A) | | +0.357 [+0.227, +0.500] (vs original) |
 | Paired difference, correct | | | 0 | | +0.056 [−0.067, +0.177] |
-| P7 written with `EXPECT` | 0 / 18 | 0 / 18 | 18 / 18 | 0 / 18 | 18 / 18 |
+| P7 written with `EXPECT` | · | 0 / 18 | 18 / 18 | 0 / 18 | 18 / 18 |
 
 The pre-registered readings, stated as confirmed or not:
 1. **Run A, declarative share (primary): confirmed.** +9.8 points, interval excluding 0. All 14 questions that hit a refusal are now answered by
@@ -289,9 +291,9 @@ The pre-registered readings, stated as confirmed or not:
 | P7c (reliable datasets where a target has evidence) | 6 / 6 | 6 / 6 |
 | All P7 | 9 / 18 | 12 / 18 |
 
-The classifier agreed with a hand reading on 20 of 20 answers. These results demonstrate that engine coverage, more than guidance, turns the
-agent's answers into single verifiable queries for Sonnet, and that for Qwen the guidance does most of the work, with costs on P7 where the
-guidance was incomplete.
+The classifier agreed with a hand reading on 20 of 20 answers. These results suggest that engine coverage and guidance both turn the agent's
+answers into single verifiable queries: for Sonnet each added about ten points (+0.098 for the fixes, +0.112 for run B, whose guidance and
+`EXPECT` cannot be separated), and for Qwen run B added 0.357, at a cost on P7 where the guidance was incomplete.
 
 ### 2.4 Where the model calls go
 
@@ -310,8 +312,9 @@ and 0.19 query calls after the first result holding the answer, so a stopping ru
 
 The failed query calls of Qwen run B were internal errors (51, 0.36 per question), parse errors (33), plain queries on a probabilistic relation
 (15), undefined predicates (11), unbound variables (9) and others (15). All 51 internal errors were one engine bug, a `PROB` over an `exists` with a
-deterministic atom, fixed since (#1440). The parse errors were mostly nullary predicates written without parentheses, which the standard syntax
-now accepts (#1450). Hence the commonest failure of Qwen in run B, and most of its parse errors, came from two engine defects that are now fixed.
+deterministic atom, fixed since (#1440). The parse errors were mostly nullary predicates written without parentheses, which #1450, merged since,
+allows in the standard syntax; whether it accepts these exact programs is not tested. Hence the commonest failure of Qwen in run B came from an
+engine defect that is now fixed, and most of its parse errors are targeted by another.
 
 ### 2.5 Scaling
 
@@ -372,8 +375,9 @@ NeuroLang's growth and not its constant (279 s against 6.08 s at 10^6); on S2, S
 | U2 | Scallop top-3 (approx.) | default | 1.20 ± 0.09 (5) | · | 0.77 |
 
 **The fixed cost and the grammar cache.** The rerun on master `f212ec64b` lowered NeuroLang's floor, its median time at n ≤ 10^3, from 0.53–1.48 s
-to 0.15–1.03 s, by 0.29 to 0.49 s on every safe chain (`scaling/results/compare_a2.md`). On the same node, the cold-cache run at n = 10^2 was
-0.30 to 0.51 s slower than the warm median on five of the six safe queries: that is the grammar compilation #1467 caches. Hence default ProbLog
+to 0.15–1.03 s, by 0.29 to 0.49 s on every safe chain (`scaling/results/compare_a2.md`). One cold-cache run per query at n = 10^2, the first process on
+the node, was 0.30 to 0.51 s slower than the warm median on five of the six safe queries (no difference on S5, whose warm repeats at 10^2
+range from 1.03 to 1.38 s), consistent with the 0.3 to 0.5 s of grammar compilation that #1467 documents; all ten chains ran on one node, marg012. Hence default ProbLog
 is now faster than NeuroLang only up to 243 to 247 tuples on S1, S2 and S6, and up to 104 on S3, against 929 to 934 and 247 before; on S4 and
 S5, where NeuroLang's floor is 0.49 to 1.03 s, ProbLog remains faster up to 934 tuples. The slopes rose (from 0.21–0.35 to 0.26–0.54 over
 n ≥ 10^3) because the constant fell; the times at 10^6 did not change beyond node-to-node noise.
@@ -443,8 +447,9 @@ No exact system gave a wrong answer anywhere (`scaling/RESULTS.md`).
 4. **Finite k.** Scallop exact with a tuned finite k is inexact at every size from 3,162 on (14 cells), as the protocol anticipated; those
    cells are not drawn as exact.
 
-In short, the speed of the lifted plans was not bought with approximation: every NeuroLang answer is the exact probability, checked three
-independent ways.
+In short, the speed of the lifted plans was not bought with approximation: every NeuroLang answer that could be checked equals the exact
+probability, by enumeration on the micro instances, by closed forms on the safe queries at every size, and against the other exact systems
+where they finish (for the unsafe queries, only at the smallest sizes).
 
 ### 2.7 Additional analyses
 
@@ -508,6 +513,7 @@ accurate than a strong model reading richer evidence when the probabilistic mode
    after them, and `EXPECT[COUNT]` (#1448) would remove the P7a failure mode. Run on held-out questions, not the 143.
 4. A Sonnet run without reasoning (direct API or the right OpenRouter setting), or a statement of the reasoning setting for every run.
 5. Reconcile the GPU of the Qwen runs: amendment 4 says one hopper GPU; the results say the Datalog arm took about 14 h on one A40.
-6. NeuroLang's `polars` backend errors on S2, S4, S5, U1 and U2 (`_AggRowProxy` in `polars.py`); fix it with a test and rerun those cells.
+6. NeuroLang's `polars` backend errored at 10^3 on S2, S4, S5, U1 and U2 at `2658dd89d` (`_AggRowProxy` in `polars.py`); it passes the micro
+   instances at `f212ec64b` but was not rechecked at 10^3 there. Fix it with a test and rerun those cells.
 7. The model-counting fallback runs out of memory on U1 at 647 tuples where ProbLog finishes; its cause (variable order, grounding) is not known.
 8. Verify the HPO licence before publishing the HPO results.

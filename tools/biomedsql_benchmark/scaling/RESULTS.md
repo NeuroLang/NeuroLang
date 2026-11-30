@@ -36,9 +36,11 @@ against new, per cell), `results/tables.md` (the superseded NeuroLang rows next 
 | S6 `default` | 6.78 | 5.57 | 0.63 | 0.24 | 0.32 / 0.45 | 0.68 / 0.77 | 0.26 / 0.26 |
 
 1. **The floor fell by 0.29 to 0.49 s on every safe chain**: NeuroLang's time at n <= 10^3 is now 0.15 (S1) to 1.03 s (S5), against 0.53 to
-   1.48 s at `2658dd8`. The cold-cache run at n = 100, on the same node as the warm runs, is 0.30 to 0.51 s slower than the warm median on S1 to
-   S4 and S6 (S1: 0.62 against 0.15 s), which is the compilation of the grammar that #1467 caches; on S5 the two are equal (1.39 s), because
-   S5's warm repeats at n = 100 range from 1.03 to 1.38 s (its median over n <= 10^3 is 0.99 to 1.03 s). What remains of the floor (program construction, parsing with the cached tables, lifted planning) is not split here.
+   1.48 s at `2658dd8`. The cold-cache run at n = 100, one run per query and the first process of its task on the
+   same node as the warm runs, is 0.30 to 0.51 s slower than the warm median on S1 to S4 and S6 (S1: 0.62 against 0.15 s), consistent with
+   the 0.3 to 0.5 s of grammar compilation that #1467 documents (`doc/performance.rst`); it is one run, and also carries any first-process
+   effect, so it is not a measurement of #1467. On S5 the two are equal (1.39 s): S5's warm repeats at n = 100 range from 1.03 to 1.38 s (its
+   median over n <= 10^3 is 0.99 to 1.03 s). The floor medians, over 9 runs per chain, are the measure to rely on. What remains of the floor (program construction, parsing with the cached tables, lifted planning) is not split here.
 2. **At 10^6 the times are within the old min-max or a little lower**: 5.6 to 7.9 s (old 6.3 to 8.1 s), memory 618 to 651 MB, as before.
    Node and day differ between the two grids, so we do not attribute the differences at 10^6 to the engine.
 3. **Slopes rose because the floor fell**: 0.26 to 0.54 for n >= 10^3 (old 0.21 to 0.35) and 0.63 to 0.86 for n >= 10^5 (old 0.55 to 0.74).
