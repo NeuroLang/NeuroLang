@@ -1,6 +1,69 @@
-# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol `PROTOCOL.md` + Amendment 1, `PROTOCOL.amend1.at` 2026-11-30T00:59:31Z, written before any new timed run)
+# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol `PROTOCOL.md` + Amendment 1, `PROTOCOL.amend1.at` 2026-11-30T00:59:31Z, + Amendment 2, `PROTOCOL.amend2.at` 2026-11-30T09:33:04Z, each written before the timed runs it describes)
 
-Figures: `results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time`, `fig_memory_safe` (`.pdf` vector and `.png` 300 dpi); tables `results/slopes.md`, `slopes.tex`, `tables.md` (all times); `results/captions.md`. Raw runs: `results/runs/` (one JSON per run, with node, load, versions), `results/dev/` (tuning), `results/tuning.json`, `agree.json`, `approx_error.json`, `correctness_micro.json`, `summary.json`. The first run is kept below as superseded.
+Figures: `results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time`, `fig_memory_safe` (`.pdf` vector and `.png` 300 dpi); tables `results/slopes.md`, `slopes.tex`, `tables.md` (all times); `results/captions.md`. Raw runs: `results/runs/` (one JSON per run, with node, load, versions), `results/dev/` (tuning), `results/tuning.json`, `agree.json`, `approx_error.json`, `correctness_micro.json`, `summary.json`. The first run is kept below as superseded. **The NeuroLang numbers of the figures and tables are those of Amendment 2 (master `f212ec64b`, next section)**; the Amendment 1 section keeps the NeuroLang numbers of `2658dd89d` as they were written, superseded (raw runs `results/runs_2658dd8/`, summary `results/superseded_2658dd8/`).
+
+## Amendment 2: NeuroLang on master `f212ec64b` (current numbers)
+Every NeuroLang cell was rerun on master `f212ec64bb4af514d4232fbb9c463ecce272c69f` (the stack #1448 to #1458 and the grammar cache #1467), with the protocol,
+tuned choices, caps, repeats and anchors of Amendment 1; ProbLog and Scallop cells are reused unchanged. Tables `results/compare_a2.md` (old
+against new, per cell), `results/tables.md` (the superseded NeuroLang rows next to the new ones), `results/slopes.md`.
+
+**Setup.**
+- Code `30a7288c8` (amendment and harness, committed before the runs). Slurm job 996015 (10 chains, exclusive nodes of the type of Amendment 1;
+  every chain ran on marg012, one after the other, the only node of the type that came free). Venv: the `uv.lock` of the first copy, then the
+  extra packages of `freeze_after.txt`; `pip freeze` equals the old one except the editable paths and scallopy (not installed): **no other
+  package changed**.
+- Grammar cache warm: each chain task wrote a fresh cache on the node's disk (`XDG_CACHE_HOME=/tmp/nl_grammar_<job>_<task>`, mode 0700, checked
+  present before the timed runs); its first process, for the eight default chains, was the cold-cache run at n = 100 (`results/runs_cold/`, not
+  in any median); the two tuned chains had an untimed warm-up. Every run file records `grammar_cache`.
+- Data regenerated with the venv of Amendment 1 (job 995793): the row counts of every table and size and the sha256 prefixes of the real CSVs
+  equal those of the generation log of Amendment 1; full sha256 in `results/data_sha256.txt`. Byte identity of the synthetic files cannot be
+  checked directly (their hashes were not recorded), but `check.py agree` run on **all the runs of Amendment 1** with the new data reproduces
+  Amendment 1's `agree.json` exactly (`results/agree_a1_runs_on_a2_data.json`): same 84 cells, same flags, identical differences to the closed forms.
+- Possible worlds at `f212ec64b` (job 995794, before the grid): NeuroLang's three option sets equal the enumeration on all 92 non-degenerate
+  (instance, query) pairs each, largest difference 7.1e-14 (`results/correctness_micro_f212.json`; the 4 degenerate cases as before).
+
+**Results** (median `load + infer`, s; `compare_a2.md`).
+
+| Query | at 10^6, 2658dd8 | at 10^6, f212ec64b | floor (n <= 10^3), old | floor, new | slope n >= 10^3, old / new | slope n >= 10^5, old / new | real / realscaled, new |
+|---|---|---|---|---|---|---|---|
+| S1 `default` | 6.70 | 6.08 | 0.53 | 0.15 | 0.35 / 0.54 | 0.74 / 0.86 | 0.18 / 0.18 |
+| S2 `default` | 7.40 | 6.66 | 0.66 | 0.37 | 0.32 / 0.46 | 0.71 / 0.81 | 0.39 / 0.30 |
+| S3 `default` | 6.36 | 5.66 | 0.64 | 0.29 | 0.30 / 0.42 | 0.68 / 0.77 | 0.30 / 0.30 |
+| S4 `default` | 6.51 | 5.69 | 0.94 | 0.49 | 0.26 / 0.34 | 0.59 / 0.68 | 0.53 / 0.53 |
+| S4 `contractions=False` | 6.32 | 6.43 | 0.96 | 0.52 | 0.25 / 0.36 | 0.57 / 0.70 | 0.55 / 0.56 |
+| S5 `default` | 7.83 | 7.87 | 1.42 | 1.03 | 0.22 / 0.27 | 0.55 / 0.63 | 1.02 / 1.10 |
+| S5 `contractions=False` | 8.10 | 7.50 | 1.48 | 0.99 | 0.21 / 0.26 | 0.57 / 0.63 | 1.04 / 1.16 |
+| S6 `default` | 6.78 | 5.57 | 0.63 | 0.24 | 0.32 / 0.45 | 0.68 / 0.77 | 0.26 / 0.26 |
+
+1. **The floor fell by 0.29 to 0.49 s on every safe chain**: NeuroLang's time at n <= 10^3 is now 0.15 (S1) to 1.03 s (S5), against 0.53 to
+   1.48 s at `2658dd8`. The cold-cache run at n = 100, on the same node as the warm runs, is 0.30 to 0.51 s slower than the warm median on S1 to
+   S4 and S6 (S1: 0.62 against 0.15 s), which is the compilation of the grammar that #1467 caches; on S5 the two are equal (1.39 s), because
+   S5's warm repeats at n = 100 range from 1.03 to 1.38 s (its median over n <= 10^3 is 0.99 to 1.03 s). What remains of the floor (program construction, parsing with the cached tables, lifted planning) is not split here.
+2. **At 10^6 the times are within the old min-max or a little lower**: 5.6 to 7.9 s (old 6.3 to 8.1 s), memory 618 to 651 MB, as before.
+   Node and day differ between the two grids, so we do not attribute the differences at 10^6 to the engine.
+3. **Slopes rose because the floor fell**: 0.26 to 0.54 for n >= 10^3 (old 0.21 to 0.35) and 0.63 to 0.86 for n >= 10^5 (old 0.55 to 0.74).
+   The growth is still sub-linear; with a smaller constant, more of the measured time is the part that grows with the data.
+4. **Where default ProbLog is faster now**: at n = 100 and 316 on S1, S2 and S6 (up to 243 to 247 tuples; before, also at 1000, up to 929 to
+   934), at n = 100 only on S3 (104 tuples; before also 316), and unchanged at n <= 1000 on S4 and S5 (up to 934 tuples), where NeuroLang's floor
+   is highest (0.5 and 1.0 s). From 3162 rows on NeuroLang is faster on every safe query, as before.
+5. **Unsafe queries**: as before. U1 runs out of memory at n = 100 (647 tuples) in all 3 repeats (`calloc failed` in pysdd, 30 GB) and at
+   double caps (60 GB, 1643 s); U2 finishes at n = 100 (2.13 s; the cold run 2.44 s), times out at n = 316 (1444 tuples) in all 3 repeats and runs out of memory
+   at double caps (64 GB, after 3720 s), as before; neither anchor is run (more tuples than the failing size)
+6. **Real anchors**: 0.18 to 1.16 s (old 0.6 to 1.6 s). On the real tables ProbLog takes 1.18 to 2.08 s on S1, S2 and S4, 39 s on S3, and
+   5.89 to 6.00 s per answer on S6 (out of memory by default): NeuroLang is faster on every query both ran, now by a factor 3 to 8 on S1, S2 and
+   S4 (1.6 to 2.5 before).
+7. **No regression.** All 91 NeuroLang cells of the two grids have the same status and the same solver (`dalvi_suciu_lift` on the safe queries,
+   `weighted_model_counting` on U2), and every answer is identical, largest difference 0 (`compare_a2.md`): the merged stack (#1448 to #1467)
+   changed no answer and broke no query of this benchmark, so no engine pull request was needed. `approx_error.json` is therefore reused (its
+   reference answers are unchanged). `agree.json` on the new runs: 84 cells, 153 comparisons of exact runs with the closed forms (largest
+   9.8e-12 absolute, 1.9e-11 relative), 119 pairwise comparisons (largest 4.8e-12), no disagreement; the 14 inexact cells of finite-k Scallop
+   as before.
+
+**Reproduce (Amendment 2).** `slurm/gen_a2.sbatch`, `slurm/micro_a2.sbatch`, `slurm/grid_a2.sbatch` (chains: the `neurolang` lines of
+`make_chains.py results/tuning.json`), the two `check.py agree` of `slurm/analyse_a2.sbatch` (run as separate jobs, 996160 on the old runs and
+998324 on the new ones), then `summarize.py`, `compare_a2.py`, `plot.py`, `report_tables.py`. The superseded summary is `summarize.py` on
+`results/runs_2658dd8` with the old `agree.json` (`results/superseded_2658dd8/`).
+
 
 ## Setup (Amendment 1)
 - **Node.** Every timed run (dev and grid) is a Slurm array task with `--exclusive --mem=0` on the type **Intel Xeon E5-2695 v3 @ 2.30 GHz, 56 logical CPUs, 503 GB, AlmaLinux 10.2** (nodes marg002 to marg012, marg021; 12 nodes, array limit `%12`). One process, 1 thread per library. Median of 3 repeats of `load + infer`, min-max shown. Python 3.12.13, numpy 2.5.5, pandas 3.1.1, polars 2.2.0 (installed for the menu, nothing else changed: `results/freeze.diff`), ProbLog 2.3.0 + pysdd 1.0.7, scallopy 0.2.5 (source `668bfb6d`), **NeuroLang monorepo `upstream/master` `2658dd89d3d79b448137a1a6e57837da387fb42b`, unchanged (the deployed copy was not rebuilt)**. Code commits: harness `ebd8cd3ef` (amendment), `bfa4857cd` (tuning frozen, grid run on it). Neighbour load before each run is in the run files.
@@ -24,6 +87,8 @@ Figures: `results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time`, `fig_m
 - Because the finite k is exact only where verified, every cell is checked at its size: Scallop `k=300` (S2) and `k=10` (S6) are **inexact at every size from 3162 on** and are shown as `inexact` (not drawn as exact points); `k=1000` (S1) never reaches 3162 (out of memory), so "best" never beat the default in size reached.
 
 ## Results
+*NeuroLang numbers in this section are at `2658dd89d`, superseded by Amendment 2 above; ProbLog and Scallop numbers stand.*
+
 Full tables of every size, option set, anchor and double-cap run: `results/tables.md`. Summary (median seconds of load + infer):
 
 | Query | NeuroLang at 10^6 | ProbLog | Scallop exact | Scallop top-3 at 10^6 (approx.) |

@@ -4,7 +4,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | 0.54 | 0.53 | 0.53 | 0.54 | 0.63 | 0.77 | 1.21 | 2.55 | 6.70 | 0.61 | 0.61 |  |
+| NeuroLang (default) | 0.15 | 0.16 | 0.15 | 0.17 | 0.23 | 0.40 | 0.84 | 2.20 | 6.08 | 0.18 | 0.18 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 0.54 | 0.53 | 0.53 | 0.54 | 0.63 | 0.77 | 1.21 | 2.55 | 6.70 | 0.61 | 0.61 |  |
 | ProbLog (default) | 0.05 | 0.11 | 0.28 | 1.23 | 3.34 | 8.38 | 28 | 89 | 279 | 1.53 | 1.77 |  |
 | Scallop exact (default) | 0.03 | 0.07 | 47 | OOM | · | · | · | · | · | · | · | 3162: oom after 660 s |
 | Scallop exact (tuned: `k=1000`) | 0.03 | 0.12 | 46 | OOM | · | · | · | · | · | · | · | 3162: oom after 733 s |
@@ -14,7 +15,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | 0.65 | 0.66 | 0.70 | 0.71 | 0.77 | 0.92 | 1.45 | 2.91 | 7.40 | 0.74 | 0.75 |  |
+| NeuroLang (default) | 0.37 | 0.49 | 0.30 | 0.30 | 0.33 | 0.59 | 1.03 | 2.74 | 6.66 | 0.39 | 0.30 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 0.65 | 0.66 | 0.70 | 0.71 | 0.77 | 0.92 | 1.45 | 2.91 | 7.40 | 0.74 | 0.75 |  |
 | ProbLog (default) | 0.06 | 0.12 | 0.33 | 1.13 | 4.04 | 25 | 193 | T/O | · | 1.18 | 1.19 | 316228: ok 2933 s |
 | Scallop exact (default) | 0.03 | 0.04 | 0.32 | 153 | OOM | · | · | · | · | 0.15 | 0.13 | 10000: oom after 642 s |
 | Scallop exact (tuned: `k=300`) | 0.04 | 0.04 | 0.32 | inexact | inexact | inexact | inexact | inexact | inexact | 0.12 | 0.13 |  |
@@ -24,7 +26,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | 0.64 | 0.64 | 0.68 | 0.78 | 0.75 | 0.89 | 1.34 | 2.65 | 6.36 | 0.69 | 0.71 |  |
+| NeuroLang (default) | 0.52 | 0.26 | 0.29 | 0.28 | 0.52 | 0.47 | 0.95 | 2.31 | 5.66 | 0.30 | 0.30 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 0.64 | 0.64 | 0.68 | 0.78 | 0.75 | 0.89 | 1.34 | 2.65 | 6.36 | 0.69 | 0.71 |  |
 | ProbLog (default) | 0.22 | 0.26 | 2.08 | 14 | 59 | 205 | 699 | OOM | · | 39 | 39 | 316228: oom after 2246 s |
 | Scallop exact (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 470 s |
 | Scallop top-3 (approx.) (default) | 0.03 | 0.03 | 0.04 | 0.07 | 0.16 | 0.43 | 1.50 | 4.69 | 16 | 0.10 | 0.10 |  |
@@ -33,8 +36,10 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (tuned: `contractions=False`) | 0.96 | 1.01 | 0.94 | 0.96 | 1.38 | 1.14 | 1.71 | 3.09 | 6.32 | 1.02 | 1.05 |  |
-| NeuroLang (default) | 0.93 | 1.17 | 0.94 | 0.95 | 1.00 | 1.13 | 1.67 | 2.63 | 6.51 | 0.98 | 0.97 |  |
+| NeuroLang (tuned: `contractions=False`) | 0.51 | 0.52 | 0.52 | 0.53 | 0.59 | 0.73 | 1.28 | 3.04 | 6.43 | 0.55 | 0.56 |  |
+| NeuroLang (tuned: `contractions=False`), at 2658dd8 (superseded) | 0.96 | 1.01 | 0.94 | 0.96 | 1.38 | 1.14 | 1.71 | 3.09 | 6.32 | 1.02 | 1.05 |  |
+| NeuroLang (default) | 0.49 | 0.49 | 0.51 | 0.51 | 0.55 | 0.70 | 1.19 | 2.54 | 5.69 | 0.53 | 0.53 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 0.93 | 1.17 | 0.94 | 0.95 | 1.00 | 1.13 | 1.67 | 2.63 | 6.51 | 0.98 | 0.97 |  |
 | ProbLog (default) | 0.08 | 0.11 | 0.30 | 1.12 | 23 | OOM | · | · | · | 2.08 | 2.05 | 31623: oom after 690 s |
 | Scallop exact (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 529 s |
 | Scallop top-3 (approx.) (default) | 0.05 | 0.05 | 0.05 | 0.08 | 0.16 | 0.49 | 1.47 | 4.42 | 15 | 0.10 | 0.13 |  |
@@ -43,8 +48,10 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (tuned: `contractions=False`) | 1.48 | 1.41 | 1.67 | 1.42 | 1.47 | 1.66 | 2.19 | 3.56 | 8.10 | 1.55 | 1.48 |  |
-| NeuroLang (default) | 1.42 | 1.40 | 1.47 | 1.43 | 1.51 | 1.62 | 2.23 | 3.63 | 7.83 | 1.50 | 1.47 |  |
+| NeuroLang (tuned: `contractions=False`) | 1.25 | 0.97 | 0.99 | 1.22 | 1.13 | 1.22 | 1.75 | 3.29 | 7.50 | 1.04 | 1.16 |  |
+| NeuroLang (tuned: `contractions=False`), at 2658dd8 (superseded) | 1.48 | 1.41 | 1.67 | 1.42 | 1.47 | 1.66 | 2.19 | 3.56 | 8.10 | 1.55 | 1.48 |  |
+| NeuroLang (default) | 1.39 | 0.99 | 1.03 | 1.01 | 1.09 | 1.23 | 1.83 | 3.20 | 7.87 | 1.02 | 1.10 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 1.42 | 1.40 | 1.47 | 1.43 | 1.51 | 1.62 | 2.23 | 3.63 | 7.83 | 1.50 | 1.47 |  |
 | ProbLog (default) | 0.08 | 0.13 | 0.35 | OOM | · | · | · | · | · | · | · | 3162: oom after 2590 s |
 | Scallop exact (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 610 s |
 | Scallop top-3 (approx.) (default) | 0.06 | 0.06 | 0.06 | 0.09 | 0.17 | 0.47 | 1.62 | 4.80 | 16 | 0.12 | 0.12 |  |
@@ -53,7 +60,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | 0.63 | 0.60 | 0.66 | 0.67 | 0.76 | 0.85 | 1.40 | 2.93 | 6.78 | 0.70 | 0.68 |  |
+| NeuroLang (default) | 0.24 | 0.22 | 0.29 | 0.24 | 0.28 | 0.42 | 0.95 | 2.21 | 5.57 | 0.26 | 0.26 |  |
+| NeuroLang (default), at 2658dd8 (superseded) | 0.63 | 0.60 | 0.66 | 0.67 | 0.76 | 0.85 | 1.40 | 2.93 | 6.78 | 0.70 | 0.68 |  |
 | ProbLog (default) | 0.09 | 0.11 | 0.30 | 2.86 | OOM | · | · | · | · | OOM | OOM | 10000: oom after 1110 s |
 | ProbLog (tuned: `per_answer=True`) | 0.14 | 0.20 | 0.91 | 2.17 | 9.03 | 49 | 357 | T/O | · | 6.00 | 5.89 | 316228: ok 3862 s |
 | Scallop exact (default) | 0.05 | 0.03 | 0.05 | 8.26 | OOM | · | · | · | · | OOM | OOM | 10000: oom after 577 s |
@@ -64,7 +72,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 1620 s |
+| NeuroLang (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 1643 s |
+| NeuroLang (default), at 2658dd8 (superseded) | OOM | · | · | · | · | · | · | · | · | · | · |  |
 | ProbLog (default) | 0.39 | OOM | · | · | · | · | · | · | · | · | · | 316: oom after 1429 s |
 | Scallop exact (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 593 s |
 | Scallop top-3 (approx.) (default) | 0.05 | 0.19 | 1.50 | 18 | 118 | OOM | · | · | · | 65 | 65 | 31623: oom after 169 s |
@@ -73,7 +82,8 @@
 
 | System / options | n=100 | n=316 | n=1000 | n=3162 | n=10000 | n=31623 | n=100000 | n=316228 | n=1000000 | real | realscaled | cap2 (2 h, 64 GiB) at failing size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| NeuroLang (default) | 2.46 | T/O | · | · | · | · | · | · | · | · | · | 316: oom after 3973 s |
+| NeuroLang (default) | 2.13 | T/O | · | · | · | · | · | · | · | · | · | 316: oom after 3720 s |
+| NeuroLang (default), at 2658dd8 (superseded) | 2.46 | T/O | · | · | · | · | · | · | · | · | · |  |
 | ProbLog (default) | 0.23 | 2.54 | OOM | · | · | · | · | · | · | · | · | 1000: oom after 1119 s |
 | Scallop exact (default) | OOM | · | · | · | · | · | · | · | · | · | · | 100: oom after 470 s |
 | Scallop top-3 (approx.) (default) | 0.08 | 0.05 | 0.10 | 0.25 | 0.87 | 4.22 | 25 | OOM | · | 0.55 | 0.46 | 316228: ok 237 s |
@@ -120,6 +130,32 @@
 | S6 | Scallop top-3 (approx.) `default` | 1000000 | all sizes |
 | U1 | Scallop top-3 (approx.) `default` | 10000 | 31623: oom (oom,oom,oom) |
 | U2 | Scallop top-3 (approx.) `default` | 100000 | 316228: oom (oom,oom,oom) |
+
+### Double-cap runs (2 h, 64 GiB; one run at the failing size of each chain)
+
+| Query | System / options | failing size | standard caps (3 repeats) | double cap | wall (s) | peak memory (MB) |
+|---|---|---|---|---|---|---|
+| S1 | Scallop exact `default` | 3162 | oom (oom,oom,oom) | oom | 660 | 64300 |
+| S1 | Scallop exact `k=1000` | 3162 | oom (oom,oom,oom) | oom | 733 | 64046 |
+| S2 | ProbLog `default` | 316228 | timeout (timeout,timeout,timeout) | ok, 2933 s | 2938 | 1913 |
+| S2 | Scallop exact `default` | 10000 | oom (oom,oom,oom) | oom | 642 | 64299 |
+| S3 | ProbLog `default` | 316228 | oom (oom,oom,oom) | oom | 2246 | 64859 |
+| S3 | Scallop exact `default` | 100 | oom (oom,oom,oom) | oom | 470 | 64245 |
+| S4 | ProbLog `default` | 31623 | oom (oom,oom,oom) | oom | 690 | 65328 |
+| S4 | Scallop exact `default` | 100 | oom (oom,oom,oom) | oom | 529 | 63760 |
+| S5 | ProbLog `default` | 3162 | oom (oom,oom,oom) | oom | 2590 | 65326 |
+| S5 | Scallop exact `default` | 100 | oom (oom,oom,oom) | oom | 610 | 63932 |
+| S6 | ProbLog `default` | 10000 | oom (oom,oom,oom) | oom | 1110 | 64689 |
+| S6 | ProbLog `per_answer=True` | 316228 | timeout (timeout,timeout,timeout) | ok, 3862 s | 3866 | 1211 |
+| S6 | Scallop exact `default` | 10000 | oom (oom,oom,oom) | oom | 577 | 64185 |
+| U1 | NeuroLang `default` | 100 | oom (oom,oom,oom) | oom | 1643 | 59772 |
+| U1 | ProbLog `default` | 316 | oom (oom,oom,oom) | oom | 1429 | 65265 |
+| U1 | Scallop exact `default` | 100 | oom (oom,oom,oom) | oom | 593 | 60184 |
+| U1 | Scallop top-3 (approx.) `default` | 31623 | oom (oom,oom,oom) | oom | 169 | 54089 |
+| U2 | NeuroLang `default` | 316 | timeout (timeout,timeout,timeout) | oom | 3720 | 64232 |
+| U2 | ProbLog `default` | 1000 | oom (oom,oom,oom) | oom | 1119 | 65327 |
+| U2 | Scallop exact `default` | 100 | oom (oom,oom,oom) | oom | 470 | 57853 |
+| U2 | Scallop top-3 (approx.) `default` | 316228 | oom (oom,oom,oom) | ok, 237 s | 292 | 34915 |
 
 ### Scallop top-3 relative error against the agreed exact answer
 

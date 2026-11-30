@@ -1,6 +1,9 @@
 """Markdown tables of RESULTS.md from results/summary.json and approx_error.json.
 
     python report_tables.py RESULTS_DIR > RESULTS_DIR/tables.md
+
+NeuroLang's superseded rows (protocol amendment 2) come from
+``superseded_2658dd8/summary.json`` when it exists.
 """
 import json
 import sys
@@ -9,6 +12,8 @@ from pathlib import Path
 out = Path(sys.argv[1])
 s = json.load(open(out / "summary.json"))
 err = json.load(open(out / "approx_error.json"))
+old_path = out / "superseded_2658dd8" / "summary.json"
+old = json.load(open(old_path)) if old_path.exists() else {"cells": [], "chains": []}
 chosen = {(c["system"], c["query"]): c["chosen"] for c in s["chains"]}
 SIZES = s["sizes"]
 NAMES = {"neurolang": "NeuroLang", "problog": "ProbLog", "scallop-exact": "Scallop exact",
@@ -27,6 +32,7 @@ def fmt(c):
 
 
 cells = {(c["system"], c["config"], c["query"], c["size"]): c for c in s["cells"]}
+old_cells = {(c["system"], c["config"], c["query"], c["size"]): c for c in old["cells"]}
 print("### Time, load + infer (s), median of 3; T/O timeout, OOM out of memory, inexact = finite k, answer not exact; · not run; last two columns: real tables, real tables with scaled probabilities\n")
 for q in ["S1", "S2", "S3", "S4", "S5", "S6", "U1", "U2"]:
     tup = s["tuples"][q]
@@ -44,6 +50,9 @@ for q in ["S1", "S2", "S3", "S4", "S5", "S6", "U1", "U2"]:
         c2 = next((f"{c['size']}: {c['cap2']['status']}" + (f" {c['cap2']['time']:.0f} s" if c['cap2'].get('time') else f" after {c['cap2']['wall']:.0f} s")
                    for c in s["cells"] if c["system"] == sysn and c["config"] == cfg and c["query"] == q and c.get("cap2")), "")
         print(f"| {label} | " + " | ".join(row) + f" | {c2} |")
+        if sysn == "neurolang" and any(k[:3] == (sysn, cfg, q) for k in old_cells):
+            row = [fmt(old_cells.get((sysn, cfg, q, n))) for n in list(SIZES) + ["real", "realscaled"]]
+            print(f"| {label}, at 2658dd8 (superseded) | " + " | ".join(row) + " |  |")
     print()
 print("### Largest size finished (all 3 repeats ok and exact) and what ended the chain\n")
 print("| Query | System / options | largest n finished | failing size: status (repeats) |")
@@ -55,6 +64,13 @@ for ch in s["chains"]:
     last = max(ok) if ok else "none"
     fail = next((f"{c['size']}: {c['status']} ({','.join(c['repeats'])})" for c in cs if c["status"] != "ok"), "all sizes")
     print(f"| {q} | {NAMES[sysn]} `{cfg}` | {last} | {fail} |")
+print("\n### Double-cap runs (2 h, 64 GiB; one run at the failing size of each chain)\n")
+print("| Query | System / options | failing size | standard caps (3 repeats) | double cap | wall (s) | peak memory (MB) |")
+print("|---|---|---|---|---|---|---|")
+for c in sorted((c for c in s["cells"] if c.get("cap2")), key=lambda c: (c["query"], list(NAMES).index(c["system"]), c["config"])):
+    d = c["cap2"]
+    res = d["status"] + (f", {d['time']:.0f} s" if d.get("time") else "")
+    print(f"| {c['query']} | {NAMES[c['system']]} `{c['config']}` | {c['size']} | {c['status']} ({','.join(c['repeats'])}) | {res} | {d['wall']:.0f} | {d['max_rss_mb']:.0f} |")
 print("\n### Scallop top-3 relative error against the agreed exact answer\n")
 print("| Query | n | tuples | answers | median | max | reference |")
 print("|---|---|---|---|---|---|---|")

@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Declarativeness and accuracy of the Datalog arm, runs A and B; paired differences by question, intervals resample templates (\texttt{probquery/RESULTS.md}). Run B with Qwen includes the rerun of five questions lost to a server failure (Section 3).}
+\label{tab:6}
+\begin{tabular}{llllll}
+\toprule
+ & Sonnet original & Sonnet run A & Sonnet run B & Qwen original & Qwen run B \\
+\midrule
+Correct & 142 / 143 & 143 / 143 & 143 / 143 & 124 / 143 & 132 / 143 \\
+Declarative & 112 (78\%) & 126 (88\%) & 142 (99\%) & 90 (63\%) & 141 (99\%) \\
+Paired difference, declarative &  & +0.098 [+0.007, +0.225] (vs original) & +0.112 [$-$0.007, +0.256] (vs A) &  & +0.357 [+0.227, +0.500] (vs original) \\
+Paired difference, correct &  &  & 0 &  & +0.056 [$-$0.067, +0.177] \\
+P7 written with \texttt{EXPECT} & 0 / 18 & 0 / 18 & 18 / 18 & 0 / 18 & 18 / 18 \\
+\bottomrule
+\end{tabular}
+\end{table}

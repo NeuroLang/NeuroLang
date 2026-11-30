@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Effort per question, Sonnet 5.5, all levels; means, intervals over templates (\texttt{probquery/RESULTS.md}).}
+\label{tab:5}
+\begin{tabular}{lll}
+\toprule
+ & Sonnet + SQL & Sonnet + Datalog \\
+\midrule
+Cost & \$0.030 & \$0.053 \\
+Cost per correct answer & \$0.031 & \$0.053 (ratio 1.72 [1.49, 1.97]) \\
+Model calls & 2.1 & 2.8 \\
+Failed tool calls & 0.02 & 0.09 \\
+Agent time (model + tool) & 7.7 s & 12.7 s \\
+Final query & 149 characters, 1.2 lines & 162 characters, 2.6 lines \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,1984 @@
+{
+ "cells": [
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.0225861431099474,
+   "new_time": 0.5540784080512822,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.048869957216084,
+   "new_time": 0.5584530010819435,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9605320319533348,
+   "new_time": 0.5127261499874294,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9384249043650925,
+   "new_time": 0.5161569602787495,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.3802726715803146,
+   "new_time": 0.5853198580443859,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.708295399788767,
+   "new_time": 1.2819741978310049,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 6.31678221700713,
+   "new_time": 6.426935242023319,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.007171398960054,
+   "new_time": 0.5207057078368962,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9559465749189258,
+   "new_time": 0.5272411112673581,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 3.0888186367228627,
+   "new_time": 3.0436775158159435,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S4",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.143870646134019,
+   "new_time": 0.7267175009474158,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.5470992070622742,
+   "new_time": 1.0425781072117388,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.476284806150943,
+   "new_time": 1.159738971851766,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4784374460577965,
+   "new_time": 1.2491557970643044,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.673094070982188,
+   "new_time": 0.9860687041655183,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4727495801635087,
+   "new_time": 1.1326012150384486,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.1924166521057487,
+   "new_time": 1.7480702139437199,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 8.097721071913838,
+   "new_time": 7.500847067218274,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4057646859437227,
+   "new_time": 0.9735157322138548,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4191184369847178,
+   "new_time": 1.2182428422383964,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 3.55553607782349,
+   "new_time": 3.2911374610848725,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "contractions=False",
+   "query": "S5",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.6602119961753488,
+   "new_time": 1.2211511358618736,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6121895657852292,
+   "new_time": 0.1825093743391335,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6085403352044523,
+   "new_time": 0.18398883705958724,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.5385720073245466,
+   "new_time": 0.14707536809146404,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.5301678162068129,
+   "new_time": 0.15024450374767184,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6341944467276335,
+   "new_time": 0.22710965108126402,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.212910519912839,
+   "new_time": 0.8375825299881399,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 6.698516583070159,
+   "new_time": 6.084519864059985,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.5252306340262294,
+   "new_time": 0.16043686075136065,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.540990830399096,
+   "new_time": 0.16510451212525368,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.554798083845526,
+   "new_time": 2.196205113083124,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S1",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7698670169338584,
+   "new_time": 0.401819153688848,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7435141047462821,
+   "new_time": 0.3894744189456105,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7481192061677575,
+   "new_time": 0.30327346129342914,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6509057558141649,
+   "new_time": 0.3706484572030604,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.700430503115058,
+   "new_time": 0.30020925402641296,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7654100628569722,
+   "new_time": 0.33289182698354125,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4452851950190961,
+   "new_time": 1.0333794779144228,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 7.401545184198767,
+   "new_time": 6.65776528371498,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6573513043113053,
+   "new_time": 0.49369650427252054,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7140566790476441,
+   "new_time": 0.2954389937222004,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.9076956869103014,
+   "new_time": 2.7358872606419027,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S2",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9232165878638625,
+   "new_time": 0.5911307050846517,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6946470108814538,
+   "new_time": 0.29892740212380886,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7139479978941381,
+   "new_time": 0.2988744070753455,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6372921271249652,
+   "new_time": 0.5150792221538723,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6808700179681182,
+   "new_time": 0.286436814814806,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7464571162126958,
+   "new_time": 0.518114629201591,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.342891430016607,
+   "new_time": 0.9531186949461699,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 6.355139604303986,
+   "new_time": 5.656086198985577,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6439000000245869,
+   "new_time": 0.2629720540717244,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7789676198735833,
+   "new_time": 0.2820352781563997,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.654960326384753,
+   "new_time": 2.3108193972148,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S3",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.8885424211621284,
+   "new_time": 0.47393416007980704,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9776140484027565,
+   "new_time": 0.5303651141002774,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9713852480053902,
+   "new_time": 0.5254135569557548,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9328341749496758,
+   "new_time": 0.4918589829467237,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.942203558050096,
+   "new_time": 0.5097291311249137,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.996998184826225,
+   "new_time": 0.5506018879823387,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.665947639849037,
+   "new_time": 1.1943700639531016,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 6.50725262099877,
+   "new_time": 5.686814050190151,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.1679499237798154,
+   "new_time": 0.4898738469928503,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.9520412250421941,
+   "new_time": 0.5110549232922494,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.626190106384456,
+   "new_time": 2.535602303687483,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S4",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.1302841063588858,
+   "new_time": 0.7047419650480151,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.5017974181100726,
+   "new_time": 1.019916060846299,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.467095288913697,
+   "new_time": 1.0981403337791562,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4169831019826233,
+   "new_time": 1.388414790853858,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.471079784911126,
+   "new_time": 1.0333159528672695,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.512096812017262,
+   "new_time": 1.0903061819262803,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.2297545759938657,
+   "new_time": 1.8341811089776456,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 7.825948236044496,
+   "new_time": 7.871186417993158,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.3998155049048364,
+   "new_time": 0.987872482277453,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.425782511010766,
+   "new_time": 1.0120086250826716,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 3.6302127223461866,
+   "new_time": 3.198669800069183,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S5",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.6236545336432755,
+   "new_time": 1.2288920069113374,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": "real",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.704790401738137,
+   "new_time": 0.256090824957937,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": "realscaled",
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6849604970775545,
+   "new_time": 0.257452298887074,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6310380310751498,
+   "new_time": 0.24031928600743413,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 1000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6577724423259497,
+   "new_time": 0.2901018592528999,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 10000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.7628168873488903,
+   "new_time": 0.28492363868281245,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 100000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 1.4015706330537796,
+   "new_time": 0.9541487041860819,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 1000000,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 6.78456655330956,
+   "new_time": 5.567641142755747,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 316,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6038720831274986,
+   "new_time": 0.2197274211794138,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 3162,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.6672591068781912,
+   "new_time": 0.2403770382516086,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 316228,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.9301932463422418,
+   "new_time": 2.213548162020743,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "S6",
+   "size": 31623,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 0.84637251496315,
+   "new_time": 0.4243786633014679,
+   "old_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "new_solver": [
+    "dalvi_suciu_lift"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "U1",
+   "size": 100,
+   "old": "oom",
+   "new": "oom",
+   "old_time": null,
+   "new_time": null,
+   "old_solver": null,
+   "new_solver": null,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "U2",
+   "size": 100,
+   "old": "ok",
+   "new": "ok",
+   "old_time": 2.459279556758702,
+   "new_time": 2.1266455771401525,
+   "old_solver": [
+    "weighted_model_counting"
+   ],
+   "new_solver": [
+    "weighted_model_counting"
+   ],
+   "answers_equal": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "regression": false
+  },
+  {
+   "config": "default",
+   "query": "U2",
+   "size": 316,
+   "old": "timeout",
+   "new": "timeout",
+   "old_time": null,
+   "new_time": null,
+   "old_solver": null,
+   "new_solver": null,
+   "regression": false
+  }
+ ],
+ "floors": [
+  {
+   "query": "S1",
+   "config": "default",
+   "old": 0.5301678162068129,
+   "new": 0.15024450374767184
+  },
+  {
+   "query": "S2",
+   "config": "default",
+   "old": 0.6573513043113053,
+   "new": 0.3706484572030604
+  },
+  {
+   "query": "S3",
+   "config": "default",
+   "old": 0.6439000000245869,
+   "new": 0.286436814814806
+  },
+  {
+   "query": "S4",
+   "config": "contractions=False",
+   "old": 0.9605320319533348,
+   "new": 0.5161569602787495
+  },
+  {
+   "query": "S4",
+   "config": "default",
+   "old": 0.942203558050096,
+   "new": 0.4918589829467237
+  },
+  {
+   "query": "S5",
+   "config": "contractions=False",
+   "old": 1.4784374460577965,
+   "new": 0.9860687041655183
+  },
+  {
+   "query": "S5",
+   "config": "default",
+   "old": 1.4169831019826233,
+   "new": 1.0333159528672695
+  },
+  {
+   "query": "S6",
+   "config": "default",
+   "old": 0.6310380310751498,
+   "new": 0.24031928600743413
+  },
+  {
+   "query": "U1",
+   "config": "default",
+   "old": null,
+   "new": null
+  },
+  {
+   "query": "U2",
+   "config": "default",
+   "old": null,
+   "new": null
+  }
+ ],
+ "cold": [
+  {
+   "query": "S1",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 0.6239347201772034,
+   "cold_wall": 3.226840273011476,
+   "warm": 0.14707536809146404,
+   "warm_wall": 2.2707627140916884,
+   "cold_minus_warm": 0.4768593520857394
+  },
+  {
+   "query": "S2",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 0.8531077331863344,
+   "cold_wall": 3.574537232052535,
+   "warm": 0.3706484572030604,
+   "warm_wall": 2.725713798776269,
+   "cold_minus_warm": 0.482459275983274
+  },
+  {
+   "query": "S3",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 0.816167273093015,
+   "cold_wall": 3.3801363110542297,
+   "warm": 0.5150792221538723,
+   "warm_wall": 2.5703487121500075,
+   "cold_minus_warm": 0.3010880509391427
+  },
+  {
+   "query": "S4",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 0.9974356228485703,
+   "cold_wall": 3.656341237947345,
+   "warm": 0.4918589829467237,
+   "warm_wall": 2.271657159086317,
+   "cold_minus_warm": 0.5055766399018466
+  },
+  {
+   "query": "S5",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 1.3887826767750084,
+   "cold_wall": 3.7003814498893917,
+   "warm": 1.388414790853858,
+   "warm_wall": 3.625854620244354,
+   "cold_minus_warm": 0.00036788592115044594
+  },
+  {
+   "query": "S6",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 0.675245244987309,
+   "cold_wall": 2.8249471089802682,
+   "warm": 0.24031928600743413,
+   "warm_wall": 2.535944483242929,
+   "cold_minus_warm": 0.43492595897987485
+  },
+  {
+   "query": "U1",
+   "size": 100,
+   "status": "oom",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold"
+  },
+  {
+   "query": "U2",
+   "size": 100,
+   "status": "ok",
+   "node": "marg012",
+   "warm_nodes": [
+    "marg012"
+   ],
+   "grammar_cache": "cold",
+   "cold": 2.4381681801751256,
+   "cold_wall": 5.21827986324206,
+   "warm": 2.1266455771401525,
+   "warm_wall": 4.653225166723132,
+   "cold_minus_warm": 0.31152260303497314
+  }
+ ],
+ "problog_faster": [
+  {
+   "query": "S1",
+   "old": [
+    100,
+    316,
+    1000
+   ],
+   "old_tuples": 929,
+   "new": [
+    100,
+    316
+   ],
+   "new_tuples": 243
+  },
+  {
+   "query": "S2",
+   "old": [
+    100,
+    316,
+    1000
+   ],
+   "old_tuples": 929,
+   "new": [
+    100,
+    316
+   ],
+   "new_tuples": 243
+  },
+  {
+   "query": "S3",
+   "old": [
+    100,
+    316
+   ],
+   "old_tuples": 247,
+   "new": [
+    100
+   ],
+   "new_tuples": 104
+  },
+  {
+   "query": "S4",
+   "old": [
+    100,
+    316,
+    1000
+   ],
+   "old_tuples": 934,
+   "new": [
+    100,
+    316,
+    1000
+   ],
+   "new_tuples": 934
+  },
+  {
+   "query": "S5",
+   "old": [
+    100,
+    316,
+    1000
+   ],
+   "old_tuples": 934,
+   "new": [
+    100,
+    316,
+    1000
+   ],
+   "new_tuples": 934
+  },
+  {
+   "query": "S6",
+   "old": [
+    100,
+    316,
+    1000
+   ],
+   "old_tuples": 934,
+   "new": [
+    100,
+    316
+   ],
+   "new_tuples": 247
+  }
+ ]
+}

@@ -11,6 +11,8 @@ dashed with open markers; the line is the median of 3 repeats of
 ``load + infer`` and the bars the min-max; the chosen (tuned) option set is
 drawn dark, the default, when it differs, lighter and thinner; failures are
 markers on the cap line (timeout, out of memory), the real-data anchor a star.
+NeuroLang's superseded curve (``superseded_2658dd8/summary.json``, protocol amendment 2),
+when present, is drawn thin and dotted, without markers.
 """
 
 import json
@@ -37,6 +39,8 @@ SHORT = {
     "U1": "unsafe $R(x)S(x,y)T(y)$", "U2": "unsafe $R(d)\\,E(d,g)\\,C(s,g)$",
 }
 SAFE = ["S1", "S2", "S3", "S4", "S5", "S6"]
+SUPERSEDED = "superseded_2658dd8/summary.json"
+OLD_LABEL = "NeuroLang at 2658dd8 (superseded)"
 CAP = 1800.0
 FAIL = {"timeout": ("X", "timeout (30 min)"), "oom": ("v", "out of memory (32 GiB)"),
         "error": ("P", "error"), "mixed": ("X", "mixed")}
@@ -85,7 +89,22 @@ def configs_of(summary, system, q):
     return [(n, t) for n, t in out if n in names]
 
 
-def draw_panel(ax, summary, q, systems, key="time", cap=CAP):
+def draw_old(ax, old, q, key):
+    """NeuroLang's superseded curve: the chosen option set, thin and dotted."""
+    config = configs_of(old, "neurolang", q)[0][0]
+    ok, _ = series(old, "neurolang", config, q, key)
+    if ok:
+        ax.plot([c["tuples"] for c in ok],
+                [c["time"] if key == "time" else c["max_rss_mb"] for c in ok],
+                **OLD_STYLE)
+
+
+OLD_STYLE = dict(color=COLORS["neurolang"], ls=":", lw=0.9, alpha=0.7, zorder=1)
+
+
+def draw_panel(ax, summary, q, systems, key="time", cap=CAP, old=None):
+    if old is not None and "neurolang" in systems:
+        draw_old(ax, old, q, key)
     for system in systems:
         for config, tuned in configs_of(summary, system, q):
             ok, fail = series(summary, system, config, q, key)
@@ -137,9 +156,12 @@ def draw_panel(ax, summary, q, systems, key="time", cap=CAP):
                  color="#9a0000" if QUERIES[q]["kind"] == "unsafe" else "black")
 
 
-def legend(fig, systems, key="time", y=0.0, ncol=3):
+def legend(fig, systems, key="time", y=0.0, ncol=3, old=False):
     h = [Line2D([], [], **style(s)) for s in systems]
     l = [NAMES[s] for s in systems]
+    if old:
+        h.append(Line2D([], [], **OLD_STYLE))
+        l.append(OLD_LABEL)
     if key == "time":
         for m, lab in (("X", "timeout (30 min)"), ("v", "out of memory (32 GiB)")):
             h.append(Line2D([], [], marker=m, ls="none", color="0.25", ms=5.5))
@@ -165,11 +187,14 @@ def save(fig, out, name):
     plt.close(fig)
 
 
-def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel, ncol=3):
+def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel, ncol=3,
+             old=None):
     fig, axes = plt.subplots(*shape, figsize=size, sharex=True, sharey=True,
                              squeeze=False)
     for ax, q in zip(axes.flat, qs):
-        draw_panel(ax, summary, q, systems, key)
+        draw_panel(ax, summary, q, systems, key, old=old)
+    tuples = [c["tuples"] for c in summary["cells"] if c["query"] in qs and c["tuples"]]
+    axes.flat[0].set_xlim(min(tuples) / 1.6, max(tuples) * 1.6)
     for ax in axes[-1]:
         ax.set_xlabel("uncertain tuples loaded")
     for ax in axes[:, 0]:
@@ -177,7 +202,7 @@ def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel, ncol=3):
     for ax in axes.flat[len(qs):]:
         ax.set_visible(False)
     fig.tight_layout(rect=(0, 0.13 if ncol == 3 else 0.2, 1, 1), h_pad=0.8, w_pad=0.6)
-    legend(fig, systems, key, y=0.0, ncol=ncol)
+    legend(fig, systems, key, y=0.0, ncol=ncol, old=old is not None)
     save(fig, out, name)
 
 
@@ -206,7 +231,9 @@ def fig_error(summary, errors, out):
                         color=colors[i % 7], alpha=0.18, lw=0)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_ylim(1e-3, 1.5)
+    values = [v for e in errors if e["query"] in qs and isinstance(e["size"], int)
+              for v in (e.get("median"), e.get("max")) if v]
+    ax.set_ylim(min(values) / 1.5, 1.5)
     ax.set_xlabel("uncertain tuples loaded")
     ax.set_ylabel("relative error of top-3\n(median, band to max)")
     ax.grid(alpha=0.25, lw=0.4)
@@ -253,13 +280,14 @@ def slopes_tables(summary, out):
 def main(out="results"):
     out = Path(out)
     summary = json.load(open(out / "summary.json"))
+    old = json.load(open(out / SUPERSEDED)) if (out / SUPERSEDED).exists() else None
     systems = list(NAMES)
     fig_grid(summary, SAFE, systems, "time", "fig1_safe_time", out, (2, 3), (6.75, 4.5),
-             "time, load + infer (s)")
+             "time, load + infer (s)", old=old)
     fig_grid(summary, ["U1", "U2"], systems, "time", "fig3_unsafe_time", out, (2, 1), (3.25, 4.4),
-             "time, load + infer (s)", ncol=2)
+             "time, load + infer (s)", ncol=2, old=old)
     fig_grid(summary, SAFE, systems, "max_rss_mb", "fig_memory_safe", out, (2, 3), (6.75, 4.5),
-             "peak memory (MB)")
+             "peak memory (MB)", old=old)
     if (out / "approx_error.json").exists():
         fig_error(summary, json.load(open(out / "approx_error.json")), out)
     slopes_tables(summary, out)
