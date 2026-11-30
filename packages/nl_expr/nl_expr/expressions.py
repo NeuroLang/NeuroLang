@@ -680,6 +680,35 @@ class Constant(Expression):
         return (Constant, (self.value, ))
 
 
+class Keyword(Constant):
+    """
+    A word of the language that stands for a constant, as ``COUNT`` for the
+    function counting the distinct values of a variable.
+
+    The solver that gives a word its meaning declares it as a ``constant_``
+    of its own, ``constant_count = Keyword("COUNT", count_distinct)``, so
+    that its symbol table holds it; the front-end reads it from the solver.
+    A rewrite matches the keyword by identity (``functor is COUNT``), never
+    by the name of a symbol. As a constant, it is evaluated as its value.
+    """
+
+    def __init__(self, word, value):
+        super().__init__(value)
+        self.word = word
+
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __reduce__(self):
+        return (Keyword, (self.word, self.value))
+
+    def __repr__(self):
+        return f"K{{{self.word}}}"
+
+
 class Lambda(Definition):
     def __init__(self, args, function_expression):
         self.args = args

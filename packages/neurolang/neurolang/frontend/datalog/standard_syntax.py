@@ -42,7 +42,8 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
-from .sugar import count_groups, keyword_function, probability_rule
+from .keywords import COUNT
+from .sugar import count_groups, probability_rule
 from .lark_errors import lark_errors_as_neurolang
 
 # The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
@@ -183,15 +184,19 @@ predicate.2 : id_application
 // least k values of x (any comparison); "|" is also a disjunction in the event
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" "COUNT" "(" argument ")" COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" "COUNT" "(" argument ")" COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
 
 // EXPECT[f | event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f | event // knowing] = e conditioned as PROB is;
 // EXPECT_NORM divides by the sum of their probabilities. The "|" after f is
 // that of a disjunction in the event.
-expect_body_predicate : "EXPECT" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-expect_norm_body_predicate : "EXPECT_NORM" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_body_predicate : "EXPECT" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+
+// COUNT(x), the number of distinct values of x: the constant COUNT applied
+?expect_function : argument | count_function
+count_function : "COUNT" "(" arguments ")"
 
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
@@ -561,7 +566,7 @@ class DatalogTransformer(Transformer):
 
     @staticmethod
     def _extract_special_body_atoms(conjunction):
-        """Separate __PROB__, __MARG__, __COUNT__ and __REL_RISK__ marker
+        """Separate __PROB__, __MARG__ and __REL_RISK__ marker
         atoms from regular atoms.
 
         Returns (regular_formulas, prob_specs) where each prob_spec is
@@ -574,7 +579,7 @@ class DatalogTransformer(Transformer):
             if (isinstance(f, FunctionApplication)
                     and isinstance(f.functor, Symbol)
                     and f.functor.name in (
-                        "__PROB__", "__MARG__", "__COUNT__", "__REL_RISK__"
+                        "__PROB__", "__MARG__", "__REL_RISK__"
                     )):
                 prob_specs.append((f.functor.name, f.args))
             else:
@@ -732,11 +737,10 @@ class DatalogTransformer(Transformer):
                         outside_var_set.add(arg)
 
         for spec in prob_specs:
-            if spec[0] in ("__COUNT__", "__REL_RISK__"):
-                rules, atom = (
-                    self._count_rules if spec[0] == "__COUNT__"
-                    else self._rel_risk_rules
-                )(*spec[1], outside_var_set - {spec[1][-1]})
+            if spec[0] == "__REL_RISK__":
+                rules, atom = self._rel_risk_rules(
+                    *spec[1], outside_var_set - {spec[1][-1]}
+                )
                 fresh_rules += rules
                 query_body_atoms.append(atom)
                 if spec[1][-1] not in head_args:
@@ -757,6 +761,18 @@ class DatalogTransformer(Transformer):
                 else:
                     pred, result_var = spec
                     cond_body = None
+
+            counted = self._counted(pred)
+            if counted is not None:
+                rules, atom = self._count_rules(
+                    *counted, cond_body, result_var,
+                    outside_var_set - {result_var}
+                )
+                fresh_rules += rules
+                query_body_atoms.append(atom)
+                if result_var not in head_args:
+                    head_args.append(result_var)
+                continue
 
             # Unwrap single-formula conjunctions
             inner = pred
@@ -813,6 +829,24 @@ class DatalogTransformer(Transformer):
 
         main_fml = Implication(new_head, new_body)
         return Union(tuple(fresh_rules + [main_fml]))
+
+    @staticmethod
+    def _counted(pred):
+        """``(x, θ, k, event)`` of the subject ``COUNT(x) θ k, event`` of
+        ``PROB[COUNT(x) θ k | event]``, ``None`` for another subject."""
+        if isinstance(pred, Conjunction) and len(pred.formulas) == 2:
+            comparison, event = pred.formulas
+            if (
+                isinstance(comparison, FunctionApplication)
+                and comparison.args
+                and isinstance(comparison.args[0], FunctionApplication)
+                and comparison.args[0].functor is COUNT
+            ):
+                return (
+                    *comparison.args[0].args, comparison.functor,
+                    comparison.args[1], event
+                )
+        return None
 
     @staticmethod
     def _count_rules(x, comparison, k, event, known, result_var, outside):
@@ -1004,7 +1038,7 @@ class DatalogTransformer(Transformer):
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
             if any(
-                spec[0] in ("__COUNT__", "__REL_RISK__")
+                spec[0] == "__REL_RISK__" or self._counted(spec[1][0])
                 for spec in prob_specs
             ):
                 raise NeuroLangFrontendException(
@@ -1171,14 +1205,26 @@ class DatalogTransformer(Transformer):
             (pred, cond_body, result_var)
         )
 
+    def count_function(self, ast):
+        # COUNT(x) → [[x]]
+        if len(ast[0]) != 1:
+            raise NeuroLangFrontendException(
+                "COUNT(x) counts the values of a single variable, "
+                f"not of {len(ast[0])}"
+            )
+        return COUNT(*ast[0])
+
     def count_body_predicate(self, ast):
-        # PROB[COUNT(x) θ k | event] = p            → [x, θ, k, OR, event, p]
-        # PROB[COUNT(x) θ k | event // known] = p   → [x, θ, k, OR, event, SEP, known, p]
-        known = ast[6] if len(ast) == 8 else None
+        # PROB[COUNT(x) θ k | event] = p            → [COUNT(x), θ, k, OR, event, p]
+        # PROB[COUNT(x) θ k | event // known] = p   → [COUNT(x), θ, k, OR, event, SEP, known, p]
+        # the probability of the event and the count compared, of the
+        # subject ``(COUNT(x) θ k, event)`` that _counted reads
+        subject = Conjunction((
+            Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4]
+        ))
+        known = (ast[6],) if len(ast) == 8 else ()
         return FunctionApplication(
-            Symbol("__COUNT__"),
-            (ast[0], Constant(OPERATOR[ast[1].value]), ast[2], ast[4],
-             known, ast[-1])
+            Symbol("__PROB__"), (subject, *known, ast[-1])
         )
 
     def rel_risk_body_predicate(self, ast):
@@ -1200,7 +1246,7 @@ class DatalogTransformer(Transformer):
                 "EXPECT[v | a(x, v)]"
             )
         return expectation(
-            keyword_function(f), self._hide_anonymous(event), result, known,
+            f, self._hide_anonymous(event), result, known,
             normalised=normalised,
         )
 

@@ -463,6 +463,16 @@ Unreleased
   ``EXPECT[1 | exists(y; a(x, y))]``. Named variables are still summed; an
   ``_`` in ``f`` is refused.
 
+- Keywords are expressions: a ``Keyword`` (``nl_expr.expressions``) is a
+  word of the language that stands for a constant, declared by the solver
+  that gives it its meaning as a ``constant_`` of its own,
+  ``constant_count = Keyword("COUNT", count_distinct)``, so that its symbol
+  table holds it, matched by identity rather than by the name of a symbol,
+  and evaluated as its constant. ``COUNT(x)`` of ``EXPECT[COUNT(x) | event]`` and
+  ``PROB[COUNT(x) >= k | event]`` is the keyword ``COUNT`` from the parse
+  on, not a symbol renamed after the parse; ``COUNT(x, y)`` is refused by
+  the parser. The programs that parsed before parse the same.
+
 **Bug fixes:**
 
 - ``True`` and ``False`` (and ``⊤``, ``⊥``) in a rule body are the truth
