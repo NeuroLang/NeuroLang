@@ -144,6 +144,10 @@ def _solved(nl, name):
         lambda nl, e: nl.prob(e.pa[e.x], e.p),
     ),
     (
+        "q(x, p) :- a(x), PROB[pa(x), pb(y), (y >= x)] = p",
+        lambda nl, e: nl.prob(e.pa[e.x] & e.pb[e.y] & (e.y >= e.x), e.p),
+    ),
+    (
         "q(x, p) :- a(x), PROB[pa(x) // pb(x)] = p",
         lambda nl, e: nl.prob(e.pa[e.x], e.p, known=e.pb[e.x]),
     ),
