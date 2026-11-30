@@ -1045,6 +1045,31 @@ class TestProvenanceUnits:
             ColumnSort("voxel", 2), None,
         )]
 
+    @pytest.mark.parametrize("statistic", [
+        "PROB[reports(s, x, y, z)] = v",
+        "PROB[reports(s, x, y, z) // reports(s2, x, y, z)] = v",
+        "EXPECT[1 | reports(s, x, y, z)] = v",
+        "REL_RISK[reports(s, x, y, z) // reports(s2, x, y, z)] = v",
+    ])
+    def test_column_sorts_through_a_statistic_of_a_rule(
+        self, tiny, statistic
+    ):
+        from neurolang_apps.utils.tui.provenance import (
+            ColumnSort,
+            column_sorts,
+        )
+
+        sorts = column_sorts(
+            tiny._nl, "tiny",
+            f"stat(x, y, z, v) :- {statistic}\n"
+            "ans(x, y, z, v) :- stat(x, y, z, v)",
+            squall=False,
+        )
+        assert list(sorts.values())[0][:3] == (
+            ColumnSort("voxel", 0), ColumnSort("voxel", 1),
+            ColumnSort("voxel", 2),
+        )
+
     def test_unknown_column_sorts(self, tiny):
         from neurolang_apps.utils.tui.provenance import (
             COMPUTED,

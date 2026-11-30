@@ -511,6 +511,11 @@ Unreleased
 
 **Bug fixes:**
 
+- The viewer finds the region labels and voxels of a result again when a
+  rule computes it with ``PROB``, ``EXPECT`` or ``REL_RISK``: the sorts of
+  the columns are read inside those constructs, which are expression nodes
+  since #1464 and #1465.
+
 - ``True`` and ``False`` (and ``⊤``, ``⊥``) in a rule body are the truth
   values: ``q(x) :- a(x), True`` gives the rows of ``a`` and ``q :- False``
   none. ``True`` was read as a relation without arguments since nullary

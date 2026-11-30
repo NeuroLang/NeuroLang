@@ -90,7 +90,7 @@ from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
 from nl_expr.logic import ExistentialPredicate
-from nl_core.probabilistic.expressions import PROB, Condition
+from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
 
@@ -340,8 +340,9 @@ def _body_atoms(formula):
 
 def _subformulas(formula) -> tuple:
     """
-    Return the formulas of a conjunction, existential or condition, or
-    the atom of a ``RESAMPLE[boot](atom) = b``.
+    Return the formulas of a conjunction, existential or condition, the
+    atom of a ``RESAMPLE[boot](atom) = b``, or the events of a ``PROB``,
+    ``EXPECT`` or ``REL_RISK`` (an :class:`EventStatistic`).
     """
     if is_resample_marker(formula):
         return (formula.args[1],)
@@ -349,6 +350,11 @@ def _subformulas(formula) -> tuple:
         return (formula.body,)
     if isinstance(formula, Condition):
         return (formula.conditioned, formula.conditioning)
+    if isinstance(formula, EventStatistic):
+        return tuple(
+            getattr(formula, name) for name in ("event", "known", "given")
+            if hasattr(formula, name)
+        )
     return tuple(getattr(formula, "formulas", ()))
 
 
