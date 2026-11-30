@@ -17,6 +17,7 @@ import typing
 from collections import defaultdict
 from itertools import product
 
+from nl_expr.config import config
 from nl_expr.exceptions import NotRankedException
 from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
@@ -48,9 +49,6 @@ from ..relational_algebra import (
     eq_,
     int2columnint_constant
 )
-
-# The number of orders of n variables grows as 1, 3, 13, 75, 541...
-MAX_RANKED_VARIABLES = 2
 
 
 def verify_that_the_query_is_ranked(query, symbol_table=None):
@@ -185,7 +183,8 @@ def rank_query(query, symbol_table):
         comparisons; an answer or a choice variable is to rank;
         the ranked columns are not all of numbers or all of strings,
         the types with a total order and an equality, or have NaN; or more
-        than `MAX_RANKED_VARIABLES` variables are to rank.
+        than ``[PROBABILISTIC_SOLVER] max_ranked_variables`` variables are
+        to rank.
     """
     free_variables = extract_logic_free_variables(query)
     matrix = MakeExistentialsImplicit().walk(
@@ -374,10 +373,9 @@ def _ranked_variables_and_positions(atoms, free_variables):
 def _check_rankable(
     matrix, variables, positions, free_variables, symbol_table
 ):
-    if len(variables) > MAX_RANKED_VARIABLES:
-        raise NotRankedException(
-            f"More than {MAX_RANKED_VARIABLES} variables to rank"
-        )
+    limit = config.getint("PROBABILISTIC_SOLVER", "max_ranked_variables")
+    if len(variables) > limit:
+        raise NotRankedException(f"More than {limit} variables to rank")
     if variables & free_variables:
         # Dalvi & Suciu rank Boolean queries; the answer variables are
         # constants, which this ranking does not shatter, and a choice

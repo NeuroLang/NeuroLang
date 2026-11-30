@@ -77,6 +77,24 @@ The main sections are:
         for a universally quantified separator variable.  Only do so if you
         know your queries are safe for lifted inference.
 
+    ``max_normal_form_clauses`` (32), ``max_inclusion_exclusion_clauses`` (5), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4), ``max_ranked_variables`` (2)
+        Limits of the lifted solvers, past which they decline a query and
+        weighted model counting, which is exact, answers it.  The lifting
+        steps are exact for any value; their cost grows exponentially, as
+        the comments of ``config.ini`` give for each (the clauses of the
+        normal forms and the pairs of inclusion-exclusion terms tested for
+        containment, the plans of the partitions of the answer variables,
+        the permutations of the copied variables and the weak orders of the
+        ranked variables).  Raise a limit for a query that the lifted solvers
+        decline and that you know is small enough to plan, lower it to give
+        up on lifting earlier; the default stack is then no slower than
+        model counting.  See :doc:`probabilistic_lifting`.
+
+    ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
+        Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
+        of its query, and the greatest count of a disjunction of events,
+        which the lifted solvers do not plan.
+
 ``[DEFAULT]`` and ``[ONTOLOGIES]`` hold debugging, pretty-printing,
 spatial-relation and ontology namespace options.
 
