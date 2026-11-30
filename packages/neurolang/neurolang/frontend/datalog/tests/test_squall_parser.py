@@ -934,7 +934,7 @@ def test_single_quoted_string_may_hold_double_quotes():
 def test_ng1_agg_npc_arbitrary_functor():
     """'every Custom_func of the Relation' uses Symbol as aggregation functor."""
 
-    # Non-builtin aggregation function: create_overlay is not in _AGG_FUNC_MAP
+    # Non-builtin aggregation function: create_overlay is not in AGG_FUNC_MAP
     result = parser(
         "define as Result every Create_overlay of the Prob_map."
     )

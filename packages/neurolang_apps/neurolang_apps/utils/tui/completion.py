@@ -15,10 +15,8 @@ from typing import Callable, Optional
 
 from prompt_toolkit.completion import Completer, Completion
 
-from neurolang.frontend.datalog.standard_syntax import (
-    AGGREGATION_FUNCS,
-    strip_comment,
-)
+from neurolang.frontend.datalog.keywords import AGGREGATION_FUNCS
+from neurolang.frontend.datalog.standard_syntax import strip_comment
 from neurolang.utils.interactive_parsing import LarkCompleter
 from neurolang_apps.utils.query_highlight import DATALOG_KEYWORDS
 

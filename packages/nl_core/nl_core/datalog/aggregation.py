@@ -29,9 +29,9 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.expressions import (
     Constant,
-    Keyword,
     Expression,
     FunctionApplication,
+    Keyword,
     Symbol,
 )
 from nl_expr.type_system import get_generic_type
@@ -73,14 +73,16 @@ def is_builtin_aggregation_functor(functor):
 
 
 class BuiltinAggregationMixin:
-    constant_max = Constant(numpy.max)
-    constant_min = Constant(numpy.min)
-    constant_mean = Constant(numpy.mean)
-    constant_avg = Constant(numpy.mean)
-    constant_sum = Constant(sum)
-    constant_std = Constant(numpy.std)
+    """The aggregations of the engine, registered as keywords."""
 
-    constant_count = Keyword("COUNT", count_distinct)
+    constant_max = Keyword("max", numpy.max)
+    constant_min = Keyword("min", numpy.min)
+    constant_mean = Keyword("mean", numpy.mean)
+    constant_avg = Keyword("avg", numpy.mean)
+    constant_sum = Keyword("sum", sum)
+    constant_std = Keyword("std", numpy.std)
+
+    constant_count = Keyword("count", count_distinct)
 
     def function_percentile(
         self, values: typing.Iterable, q: float

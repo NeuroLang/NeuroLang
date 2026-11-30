@@ -100,3 +100,26 @@ def test_a_solver_registers_its_keyword_after_the_grammar_is_compiled():
         "ans(y) :- a(x), (y == times_three(x))"
     )
     assert set(result.as_pandas_dataframe()["y"]) == {3, 6}
+
+
+def test_the_aggregation_names_are_those_of_the_engine():
+    assert keywords.AGGREGATION_FUNCS == {
+        "count", "sum", "max", "min", "mean", "avg", "std", "percentile"
+    }
+    for name in keywords.AGGREGATION_FUNCS - {"percentile"}:
+        keyword = getattr(BuiltinAggregationMixin, f"constant_{name}")
+        assert isinstance(keyword, Keyword) and keyword.word == name
+
+
+def test_the_keyword_symbol_table_holds_the_aggregation_keywords():
+    from ...probabilistic_frontend import NeurolangPDL
+
+    table = NeurolangPDL().program_ir.symbol_table
+    assert table[Symbol("count")] is BuiltinAggregationMixin.constant_count
+
+
+def test_squall_aggregations_are_the_keywords_of_the_engine():
+    from ..squall_syntax_lark import AGG_FUNC_MAP
+
+    assert AGG_FUNC_MAP["count"] is BuiltinAggregationMixin.constant_count
+    assert AGG_FUNC_MAP["average"] is BuiltinAggregationMixin.constant_mean

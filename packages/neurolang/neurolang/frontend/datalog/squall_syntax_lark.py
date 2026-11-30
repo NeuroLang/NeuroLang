@@ -67,7 +67,7 @@ from operator import add, eq, ge, gt, le, lt, mul, ne, pow as op_pow, sub, trued
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_core.datalog.expressions import AggregationApplication as _AggApp
-from nl_core.utils.relational_algebra_set import count_distinct
+from nl_core.datalog.aggregation import BuiltinAggregationMixin
 from nl_expr.exceptions import SquallSemanticError
 from nl_expr.expressions import (
     Constant,
@@ -232,13 +232,14 @@ COMPARISON_OPS = {
 # Mapping from aggregation function names (as they appear in SQUALL nouns or
 # the AGG_FUNC grammar terminal) to their corresponding Constant-wrapped
 # callables.  Grammar-valid names: count, sum, max, min, average.
-_AGG_FUNC_MAP = {
-    "count":   Constant(count_distinct),
-    "sum":     Constant(sum),
-    "max":     Constant(max),
-    "min":     Constant(min),
-    "average": Constant(np.mean),
+# The SQUALL words of the aggregations of the engine: its keywords, named
+# as BuiltinAggregationMixin names them, and SQUALL's own spelling of mean.
+AGG_FUNC_MAP = {
+    name.split("_", 1)[1]: getattr(BuiltinAggregationMixin, name)
+    for name in dir(BuiltinAggregationMixin)
+    if name.startswith("constant_")
 }
+AGG_FUNC_MAP["average"] = AGG_FUNC_MAP["mean"]
 
 
 def _tail_largest(values, n):
@@ -1682,7 +1683,7 @@ class SquallTransformer(Transformer):
         # Map noun1 name to an aggregation function constant.
         # e.g. noun1 = Symbol('max') → Constant(max)
         noun_name = noun1.name.lower() if isinstance(noun1, Symbol) else None
-        agg_func_from_noun = _AGG_FUNC_MAP.get(noun_name) if noun_name else None
+        agg_func_from_noun = AGG_FUNC_MAP.get(noun_name) if noun_name else None
 
         # If the noun is an aggregation function and we have an npc
         # (pattern: "every Max of the Quantity where ?i item_count per ?i"),
@@ -2597,7 +2598,7 @@ class SquallTransformer(Transformer):
     def agg_func(self, args):
         token = args[0]
         name = token.value if hasattr(token, 'value') else str(token)
-        func = _AGG_FUNC_MAP.get(name.lower())
+        func = AGG_FUNC_MAP.get(name.lower())
         if func is None:
             raise self._make_error(
                 f"Unknown aggregation function '{name}'.  "
