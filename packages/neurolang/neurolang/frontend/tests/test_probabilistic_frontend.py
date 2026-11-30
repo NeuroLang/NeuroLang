@@ -3393,3 +3393,74 @@ def test_chain_of_choices_marginal_is_exact():
     with nl.scope:
         result = nl.execute_datalog_program(program)
     assert [tuple(r) for r in result] == [pytest.approx((expected,))]
+
+
+def _random_tree_network(rng, n):
+    """A random Bayesian network of `n` binary variables, each with at most
+    one parent before it, as `_chain_program` writes them: its program and
+    its joint distribution, a function from an assignment to a
+    probability."""
+    parents = [None] + [
+        None if rng.random() < .2 else int(rng.integers(i)) for i in range(1, n)
+    ]
+    tables = [
+        {pv: round(float(rng.uniform(.05, .95)), 2) for pv in (
+            ("",) if parent is None else "FT"
+        )}
+        for parent in parents
+    ]
+    lines = []
+    for i, (parent, table) in enumerate(zip(parents, tables)):
+        for pv, p in table.items():
+            lines += [f"{p} ^ c{i}{pv}('T')", f"{round(1 - p, 2)} ^ c{i}{pv}('F')"]
+            body = f"c{i}{pv}(v)" if parent is None \
+                else f"x{parent}('{pv}'), c{i}{pv}(v)"
+            lines.append(f"x{i}(v) :- {body}")
+
+    def joint(world):
+        probability = 1.
+        for i, (parent, table) in enumerate(zip(parents, tables)):
+            p = table["" if parent is None else world[parent]]
+            probability *= p if world[i] == "T" else round(1 - p, 2)
+        return probability
+
+    return "\n".join(lines), joint
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_random_tree_networks_lifted_are_exact(seed):
+    """A random query P[event // evidence] on a random tree network, by
+    the lifted solvers alone, is the enumeration of the joint; the
+    networks of two and three variables are all answered."""
+    rng = np.random.default_rng(seed)
+    n = 2 + seed % 2
+    program, joint = _random_tree_network(rng, n)
+    nodes = rng.permutation(n)[:1 + int(rng.integers(min(n, 3)))]
+    values = {int(i): "T" if rng.random() < .5 else "F" for i in nodes}
+    event = dict(list(values.items())[:1])
+    evidence = dict(list(values.items())[1:])
+
+    def probability(assignment):
+        return sum(
+            joint(world) for world in itertools.product("TF", repeat=n)
+            if all(world[i] == v for i, v in assignment.items())
+        )
+
+    expected = probability({**event, **evidence}) / probability(evidence)
+    atoms = lambda a: ", ".join(f"x{i}('{v}')" for i, v in a.items())
+    condition = f" // {atoms(evidence)}" if evidence else ""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            small_dichotomy_theorem_based_solver.solve_succ_query,
+            dalvi_suciu_lift.solve_succ_query,
+        ),
+        probabilistic_marg_solvers=(
+            small_dichotomy_theorem_based_solver.solve_marg_query,
+            dalvi_suciu_lift.solve_marg_query,
+        ),
+    )
+    with nl.scope:
+        result = nl.execute_datalog_program(
+            program + f"\nans(p) :- PROB[{atoms(event)}{condition}] = p"
+        )
+    assert [tuple(r) for r in result] == [pytest.approx((expected,))]

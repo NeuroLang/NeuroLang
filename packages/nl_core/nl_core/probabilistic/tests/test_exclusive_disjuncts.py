@@ -1,0 +1,291 @@
+"""Lifted inference for unions whose disjuncts have different tuples of a
+probabilistic choice, which are mutually exclusive, checked against the
+probabilities computed by enumerating every possible world."""
+import itertools
+
+from nl_expr.expressions import Constant, Symbol
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    Implication,
+    Negation,
+    Union,
+)
+from ...relational_algebra_provenance import DisjointProjection
+from .. import dalvi_suciu_lift
+from ..cplogic.program import CPLogicProgram
+from ..probabilistic_ra_utils import (
+    generate_probabilistic_symbol_table_for_query,
+)
+from .test_lifted_negation import (
+    answer_probabilities,
+    assert_probabilities_equal,
+)
+
+ans = Symbol("ans")
+C = Symbol("C")
+D = Symbol("D")
+Q = Symbol("Q")
+R = Symbol("R")
+S = Symbol("S")
+x = Symbol("x")
+v = Symbol("v")
+a, b, c, z = (Constant(name) for name in "abcz")
+
+C3 = {(0.2, "a"), (0.5, "b"), (0.3, "c")}
+R1 = {(0.3, "a"), (0.6, "b"), (0.9, "c")}
+S1 = {(0.4, "a"), (0.7, "c")}
+
+
+def possible_worlds_probabilities(choices, facts, query):
+    """Probability of each answer of `query`, a function from a database,
+    mapping symbols to sets of tuples, to a set of answers: a tuple of
+    each choice is true, and the facts are independent."""
+    choices = [
+        [(symbol, row[1:], row[0]) for row in rows]
+        for symbol, rows in choices.items()
+    ]
+    facts = [
+        (symbol, row[1:], row[0])
+        for symbol, rows in facts.items() for row in rows
+    ]
+    probabilities = {}
+    for chosen in itertools.product(*choices):
+        for world in itertools.product((False, True), repeat=len(facts)):
+            weight = 1.
+            database = {symbol: set() for symbol, _, _ in facts}
+            for symbol, row, probability in chosen:
+                weight *= probability
+                database.setdefault(symbol, set()).add(row)
+            for present, (symbol, row, probability) in zip(world, facts):
+                if present:
+                    weight *= probability
+                    database[symbol].add(row)
+                else:
+                    weight *= 1 - probability
+            for answer in query(database):
+                probabilities[answer] = probabilities.get(answer, 0) + weight
+    return probabilities
+
+
+def check(choices, facts, rules, query, oracle):
+    cpl = CPLogicProgram()
+    for symbol, rows in choices.items():
+        cpl.add_probabilistic_choice_from_tuples(symbol, rows)
+    for symbol, rows in facts.items():
+        cpl.add_probabilistic_facts_from_tuples(symbol, rows)
+    cpl.walk(Union(tuple(rules)))
+    result = answer_probabilities(
+        dalvi_suciu_lift.solve_succ_query(query, cpl), query
+    )
+    assert_probabilities_equal(
+        result, possible_worlds_probabilities(choices, facts, oracle)
+    )
+
+
+def test_two_alternatives_of_a_choice():
+    """C('a') ∨ C('b'), of probability P[C('a')] + P[C('b')]."""
+    check(
+        {C: C3}, {},
+        [Implication(Q(), C(a)), Implication(Q(), C(b))],
+        Implication(ans(), Q()),
+        lambda db: {()} if db[C] & {("a",), ("b",)} else set(),
+    )
+
+
+def test_child_of_a_bayesian_network():
+    """The marginal of a node `B` of parent `A`, each row of the
+    probability table of `B` being a choice:
+    (A('a') ∧ B_a(v)) ∨ (A('b') ∧ B_b(v)) ∨ (A('c') ∧ B_c(v))."""
+    A, Ba, Bb, Bc, B = map(Symbol, ("A", "Ba", "Bb", "Bc", "B"))
+    tables = {
+        Ba: {(0.1, "t"), (0.9, "f")},
+        Bb: {(0.7, "t"), (0.3, "f")},
+        Bc: {(0.4, "t"), (0.6, "f")},
+    }
+    rules = [
+        Implication(B(v), Conjunction((A(Constant(value)), table(v))))
+        for value, table in zip("abc", (Ba, Bb, Bc))
+    ]
+
+    def oracle(db):
+        return {
+            (value,) for parent, table in zip("abc", (Ba, Bb, Bc))
+            if (parent,) in db[A] for value, in db[table]
+        }
+
+    check({A: C3, **tables}, {}, rules, Implication(ans(v), B(v)), oracle)
+
+
+def test_chain_of_a_bayesian_network():
+    """The marginal of the last node of the chain A → B → E, whose
+    disjuncts are exclusive through `A` or through a row of `B`."""
+    A, Bt, Bf, Et, Ef, B, E = map(
+        Symbol, ("A", "Bt", "Bf", "Et", "Ef", "B", "E")
+    )
+    t, f = Constant("t"), Constant("f")
+    choices = {
+        A: {(0.6, "t"), (0.4, "f")},
+        Bt: {(0.8, "t"), (0.2, "f")},
+        Bf: {(0.3, "t"), (0.7, "f")},
+        Et: {(0.9, "t"), (0.1, "f")},
+        Ef: {(0.25, "t"), (0.75, "f")},
+    }
+    rules = [
+        Implication(B(v), Conjunction((A(t), Bt(v)))),
+        Implication(B(v), Conjunction((A(f), Bf(v)))),
+        Implication(E(v), Conjunction((B(t), Et(v)))),
+        Implication(E(v), Conjunction((B(f), Ef(v)))),
+    ]
+
+    def oracle(db):
+        (a_,), = db[A]
+        (b_,), = db[Bt if a_ == "t" else Bf]
+        return {r for r in db[Et if b_ == "t" else Ef]}
+
+    check(choices, {}, rules, Implication(ans(v), E(v)), oracle)
+
+
+def test_diamond_of_a_bayesian_network():
+    """The marginal of `E` in the diamond A → B, A → D, (B, D) → E, a
+    node with two parents, the choice of a row of `E` given by both."""
+    A, B, D_, E = map(Symbol, ("A", "B", "D_", "E"))
+    values = ("t", "f")
+    choices = {A: {(0.6, "t"), (0.4, "f")}}
+    rows = {}
+    for i, parent in enumerate(values):
+        for node in (B, D_):
+            rows[node, parent] = Symbol(f"{node.name}{parent}")
+            p = 0.2 + 0.3 * i + (0.1 if node == B else 0.)
+            choices[rows[node, parent]] = {(p, "t"), (1 - p, "f")}
+    for j, (b_, d_) in enumerate(itertools.product(values, repeat=2)):
+        rows[E, b_, d_] = Symbol(f"E{b_}{d_}")
+        p = 0.1 + 0.2 * j
+        choices[rows[E, b_, d_]] = {(p, "t"), (1 - p, "f")}
+    rules = [
+        Implication(node(v), Conjunction((
+            A(Constant(parent)), rows[node, parent](v)
+        )))
+        for node in (B, D_) for parent in values
+    ] + [
+        Implication(E(v), Conjunction((
+            B(Constant(b_)), D_(Constant(d_)), rows[E, b_, d_](v)
+        )))
+        for b_, d_ in itertools.product(values, repeat=2)
+    ]
+
+    def oracle(db):
+        (a_,), = db[A]
+        (b_,), = db[rows[B, a_]]
+        (d_,), = db[rows[D_, a_]]
+        return set(db[rows[E, b_, d_]])
+
+    check(choices, {}, rules, Implication(ans(v), E(v)), oracle)
+
+
+def test_free_variable_and_independent_facts():
+    """(C('a') ∧ R(x)) ∨ (C('b') ∧ S(x))."""
+    check(
+        {C: C3}, {R: R1, S: S1},
+        [
+            Implication(Q(x), Conjunction((C(a), R(x)))),
+            Implication(Q(x), Conjunction((C(b), S(x)))),
+        ],
+        Implication(ans(x), Q(x)),
+        lambda db: (
+            (db[R] if ("a",) in db[C] else set()) |
+            (db[S] if ("b",) in db[C] else set())
+        ),
+    )
+
+
+def test_groups_of_disjuncts():
+    """(C('a') ∧ R('a')) ∨ (C('a') ∧ S('a')) ∨ (C('b') ∧ R('b')): the
+    first two disjuncts are not exclusive, and form a group."""
+    check(
+        {C: C3}, {R: R1, S: S1},
+        [
+            Implication(Q(), Conjunction((C(a), R(a)))),
+            Implication(Q(), Conjunction((C(a), S(a)))),
+            Implication(Q(), Conjunction((C(b), R(b)))),
+        ],
+        Implication(ans(), Q()),
+        lambda db: {()} if (
+            ("a",) in db[C] and (("a",) in db[R] or ("a",) in db[S]) or
+            ("b",) in db[C] and ("b",) in db[R]
+        ) else set(),
+    )
+
+
+def test_group_without_tuples():
+    """(C('a') ∧ R('z')) ∨ C('b'), the plan of the first group having no
+    tuple."""
+    check(
+        {C: C3}, {R: R1},
+        [
+            Implication(Q(), Conjunction((C(a), R(z)))),
+            Implication(Q(), C(b)),
+        ],
+        Implication(ans(), Q()),
+        lambda db: {()} if ("b",) in db[C] else set(),
+    )
+
+
+def test_two_column_choice():
+    """(D(x, 'a') ∧ R(x)) ∨ (D(x, 'b') ∧ S(x)), the atoms of `D` being
+    different tuples whatever `x`."""
+    check(
+        {D: {(0.1, "a", "a"), (0.2, "a", "b"), (0.3, "c", "a"),
+             (0.4, "c", "b")}},
+        {R: R1, S: S1},
+        [
+            Implication(Q(x), Conjunction((D(x, a), R(x)))),
+            Implication(Q(x), Conjunction((D(x, b), S(x)))),
+        ],
+        Implication(ans(x), Q(x)),
+        lambda db: {
+            (x_,) for x_, y_ in db[D]
+            if (x_,) in (db[R] if y_ == "a" else db[S])
+        },
+    )
+
+
+def test_disjuncts_with_the_same_tuple_are_one_group():
+    """(C('a') ∧ R('a')) ∨ (C('a') ∧ S('a')) is a single group."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_choice_from_tuples(C, C3)
+    cpl.add_probabilistic_facts_from_tuples(R, R1)
+    cpl.add_probabilistic_facts_from_tuples(S, S1)
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl, Conjunction((C(a), R(a), S(a)))
+    )
+    disjunction = Disjunction((
+        Conjunction((C(a), R(a))), Conjunction((C(a), S(a)))
+    ))
+    plan = dalvi_suciu_lift.ExclusiveDisjunctsPlan(symbol_table).walk(
+        disjunction
+    )
+    assert plan is None
+    plan = dalvi_suciu_lift.ExclusiveDisjunctsPlan(symbol_table).walk(
+        Disjunction((Conjunction((C(a), R(a))), Conjunction((C(b), S(a)))))
+    )
+    assert isinstance(plan, DisjointProjection)
+
+
+def test_negated_choice_atom_is_not_exclusive():
+    """(C('a') ∧ R('a')) ∨ (¬C('b') ∧ S('a')): ¬C('b') holds with
+    C('a'), the disjuncts are not exclusive and are one group, the plan
+    of the union being that of the other rules."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_choice_from_tuples(C, C3)
+    cpl.add_probabilistic_facts_from_tuples(R, R1)
+    cpl.add_probabilistic_facts_from_tuples(S, S1)
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl, Conjunction((C(a), R(a), S(a)))
+    )
+    plan = dalvi_suciu_lift.ExclusiveDisjunctsPlan(symbol_table).walk(
+        Disjunction((
+            Conjunction((C(a), R(a))), Conjunction((Negation(C(b)), S(a)))
+        ))
+    )
+    assert plan is None

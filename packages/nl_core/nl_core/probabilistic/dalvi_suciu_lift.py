@@ -73,6 +73,7 @@ from ..relational_algebra import (
     BinaryRelationalAlgebraOperation,
     ColumnStr,
     ExtendedProjection,
+    FunctionApplicationListMember,
     Materialise,
     NamedRelationalAlgebraFrozenSet,
     NAryRelationalAlgebraOperation,
@@ -1637,6 +1638,14 @@ def dalvi_suciu_lift(rule, symbol_table):
     if has_safe_plan:
         return res
 
+    # Before the normal forms, which can be much larger than a union.
+    disjunction = PQD.walk(rule)
+    if isinstance(disjunction, Disjunction):
+        plan = ExclusiveDisjunctsPlan(symbol_table).walk(disjunction)
+        # Otherwise the rules below are tried on the query as it is.
+        if plan is not None and is_pure_lifted_plan(plan):
+            return plan
+
     deterministic_symbols = _deterministic_symbols(rule, symbol_table)
     rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
     # The clauses of the conjunctive normal form are lifted apart.
@@ -2380,6 +2389,86 @@ def disjoint_separator(query, symbol_table):
             *(TranslateToNamedRA().walk(atom) for atom in choice_atoms),
         ])
     return True, rap.DisjointProjection(plan, attributes)
+
+
+class ExclusiveDisjunctsPlan(PatternWalker):
+    """
+    Plan of a union of conjunctive queries whose disjuncts fall into
+    mutually exclusive groups: the sum of the plans of the groups.
+
+    Two disjuncts are exclusive when each has, as a conjunct, an atom of
+    the same probabilistic choice, the two atoms having different
+    constants at a position: they are different tuples of the choice, at
+    most one of which is true. The groups are the connected components of
+    the graph of the pairs of disjuncts that are not exclusive, so that
+    any two disjuncts of different groups are, and, for every answer,
+
+    .. math::
+
+        P\\Big[\\bigvee_i Q_i\\Big]
+        = \\sum_g P\\Big[\\bigvee_{i \\in g} Q_i\\Big]
+
+    the disjoint union, planned as the disjoint projection of the union of
+    the plans of the groups, each tagged by a column of its number. The
+    walk returns None when there is a single group. Its proof is in
+    ``doc/probabilistic_lifting.rst``.
+    """
+    def __init__(self, symbol_table):
+        self.symbol_table = symbol_table
+
+    @add_match(Disjunction)
+    def disjunction(self, disjunction):
+        atoms = [
+            [
+                atom for atom in ExtractConjunctAtoms().walk(
+                    _existential_variables_and_body(disjunct)[1]
+                )
+                if is_atom_a_probabilistic_choice_relation(
+                    atom, self.symbol_table
+                )
+            ]
+            for disjunct in disjunction.formulas
+        ]
+        groups = connected_components(np.array([
+            [not _are_exclusive(first, second) for second in atoms]
+            for first in atoms
+        ]))
+        if len(groups) < 2 or not _union_has_the_same_columns(disjunction):
+            return None
+        attributes = tuple(
+            str2columnstr_constant(v.name)
+            for v in extract_logic_free_variables(disjunction)
+        )
+        tag = str2columnstr_constant(Symbol.fresh().name)
+        plans = [
+            ExtendedProjection(
+                dalvi_suciu_lift(
+                    Disjunction(tuple(
+                        disjunction.formulas[i] for i in sorted(group)
+                    )),
+                    self.symbol_table
+                ),
+                (FunctionApplicationListMember(Constant[int](g), tag),) +
+                tuple(FunctionApplicationListMember(a, a) for a in attributes)
+            )
+            for g, group in enumerate(groups)
+        ]
+        return rap.DisjointProjection(
+            join_in_chunks(plans, rap.Union), attributes
+        )
+
+
+def _are_exclusive(atoms, other_atoms):
+    """Whether an atom of `atoms` and one of `other_atoms` of the same
+    relation have different constants at a position."""
+    return any(
+        atom.functor == other.functor and any(
+            isinstance(term, Constant) and isinstance(other_term, Constant)
+            and term != other_term
+            for term, other_term in zip(atom.args, other.args)
+        )
+        for atom in atoms for other in other_atoms
+    )
 
 
 def _materialised_atom(formula, columns, symbol_table):
