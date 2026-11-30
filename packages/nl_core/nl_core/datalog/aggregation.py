@@ -29,6 +29,7 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.expressions import (
     Constant,
+    Keyword,
     Expression,
     FunctionApplication,
     Symbol,
@@ -79,7 +80,7 @@ class BuiltinAggregationMixin:
     constant_sum = Constant(sum)
     constant_std = Constant(numpy.std)
 
-    constant_count = Constant(count_distinct)
+    constant_count = Keyword("COUNT", count_distinct)
 
     def function_percentile(
         self, values: typing.Iterable, q: float

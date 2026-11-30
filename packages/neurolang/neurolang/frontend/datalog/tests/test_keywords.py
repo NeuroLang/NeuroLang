@@ -33,7 +33,8 @@ def symbol_names(expression):
 
 
 def test_count_is_the_keyword_of_the_function_of_the_aggregation_count():
-    assert keywords.COUNT is Keyword("COUNT")
+    assert keywords.COUNT is BuiltinAggregationMixin.constant_count
+    assert isinstance(keywords.COUNT, Keyword)
     assert keywords.COUNT.value is BuiltinAggregationMixin.constant_count.value
     assert "COUNT" in {t.name for t in compiled_grammar().terminals}
 
@@ -93,7 +94,7 @@ def test_a_solver_registers_its_keyword_after_the_grammar_is_compiled():
 
     nl = NeurolangDL(solver_class=WithTimesThree)
     table = nl.program_ir.symbol_table
-    assert table[Symbol("times_three")] is Keyword("times_three")
+    assert table[Symbol("times_three")] is WithTimesThree.constant_times_three
     nl.add_tuple_set([(1,), (2,)], name="a")
     result = nl.execute_datalog_program(
         "ans(y) :- a(x), (y == times_three(x))"

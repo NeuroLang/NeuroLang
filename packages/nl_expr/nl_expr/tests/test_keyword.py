@@ -1,13 +1,12 @@
 """
-A `Keyword` is registered once per word, at run time, by the front-end or
-the solver that gives the word its meaning; it is then always the same
-object, matched by identity, and evaluated as the constant it stands for.
+A `Keyword` is declared by the solver that gives the word its meaning; it
+is matched by identity, and evaluated as the constant it stands for.
 """
+import copy
 import pickle
 
 import pytest
 
-from ..exceptions import NeuroLangException
 from ..expression_walker import (
     ExpressionWalker,
     PatternWalker,
@@ -24,20 +23,19 @@ def twice(x: int) -> int:
 TWICE = Keyword("TWICE_TEST", twice)
 
 
-def test_a_word_is_one_keyword():
-    assert Keyword("TWICE_TEST") is TWICE
-    assert Keyword("TWICE_TEST", twice) is TWICE
+def test_a_keyword_has_a_word_and_a_meaning():
     assert TWICE.word == "TWICE_TEST" and TWICE.value is twice
+    assert repr(TWICE) == "K{TWICE_TEST}"
 
 
-def test_a_word_has_one_meaning():
-    with pytest.raises(NeuroLangException, match="already"):
-        Keyword("TWICE_TEST", abs)
+def test_a_keyword_has_both_a_word_and_a_meaning():
+    with pytest.raises(TypeError):
+        Keyword("TWICE_TEST")
 
 
-def test_an_unregistered_word_is_not_a_keyword():
-    with pytest.raises(NeuroLangException, match="not a keyword"):
-        Keyword("NOT_REGISTERED_TEST")
+def test_a_keyword_is_not_the_one_of_the_same_word_elsewhere():
+    assert Keyword("TWICE_TEST", twice) is not TWICE
+    assert Keyword("TWICE_TEST", twice) == TWICE
 
 
 def test_a_keyword_is_the_constant_it_stands_for():
@@ -52,8 +50,10 @@ def test_walkers_and_pickling_keep_the_keyword():
     assert ExpressionWalker().walk(application).functor is TWICE
     replaced = ReplaceExpressionWalker({x: y}).walk(application)
     assert replaced.functor is TWICE and replaced.args == (y,)
-    assert TWICE.apply(*TWICE.unapply()) is TWICE
-    assert pickle.loads(pickle.dumps(TWICE)) is TWICE
+    assert copy.deepcopy(TWICE) is TWICE
+    assert copy.deepcopy(application).functor is TWICE
+    unpickled = pickle.loads(pickle.dumps(TWICE))
+    assert isinstance(unpickled, Keyword) and unpickled == TWICE
 
 
 def test_a_pattern_tells_a_keyword_from_its_constant():
@@ -68,12 +68,3 @@ def test_a_pattern_tells_a_keyword_from_its_constant():
 
     assert Walker().walk(TWICE(Symbol("x"))) == "keyword"
     assert Walker().walk(Constant(twice)(Symbol("x"))) == "other"
-
-
-def test_a_reloaded_definition_keeps_the_keyword():
-    def twice(x: int) -> int:
-        return 2 * x
-
-    # a function defined again, as a reloaded module defines it
-    twice.__qualname__ = globals()["twice"].__qualname__
-    assert Keyword("TWICE_TEST", twice) is TWICE
