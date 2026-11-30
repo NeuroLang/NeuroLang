@@ -511,6 +511,13 @@ Unreleased
 
 **Bug fixes:**
 
+- The REPL on neurolang.github.io said *The engine could not start* with
+  *Could not download nl_expr: 404* for ten minutes after each deployment
+  of the documentation: the CDN of GitHub Pages answered ``bundle.json``
+  with its copy from before, which names the wheels the deployment had
+  removed. The page and its worker now ask for ``bundle.json`` with a
+  changing query.
+
 - ``True`` and ``False`` (and ``⊤``, ``⊥``) in a rule body are the truth
   values: ``q(x) :- a(x), True`` gives the rows of ``a`` and ``q :- False``
   none. ``True`` was read as a relation without arguments since nullary

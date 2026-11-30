@@ -24,7 +24,7 @@ import { Session, parseSession, replayTexts, withoutUploads } from "./session.js
 import { PmcLookup } from "./study_links.js";
 import { frameHeight, themeMessage, themed } from "./frames.js";
 import { tabAfter } from "./tabs.js";
-import { bundleEngines, engineChoice, withEngine } from "./engines.js";
+import { bundleEngines, engineChoice, fetchBundle, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
 
 const $ = (id) => document.getElementById(id);
@@ -505,7 +505,7 @@ function setProviders(list) {
 // Offer the engines of the bundle: a select, when there are several.
 async function loadEngines() {
   try {
-    bundle = await (await fetch("bundle.json", { cache: "no-store" })).json();
+    bundle = await fetchBundle();
   } catch {
     bundle = {}; // the worker tells that the bundle is missing
   }

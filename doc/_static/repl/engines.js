@@ -2,6 +2,16 @@
 // page's address asks for: ?engine=neurostore. `?engine=full` asks for the
 // default engine with its precomputed analyses (see worker.js).
 
+// The bundle (bundle.json) as deployed now. Its wheels carry the version and
+// the commit in their names, and each deployment of the site replaces them;
+// the CDN of GitHub Pages keeps a file for ten minutes, whatever the
+// browser's cache says, so the address changes with each request: a bundle
+// from before the last deployment would name wheels that are gone (404).
+export async function fetchBundle() {
+  const response = await fetch(`bundle.json?v=${Date.now()}`, { cache: "no-store" });
+  return response.json();
+}
+
 // The engines of the bundle, by name, with their label; a bundle from before
 // the choice has the one engine, neurosynth.
 export function bundleEngines(bundle) {
