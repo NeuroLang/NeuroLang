@@ -105,11 +105,12 @@ def draw_panel(ax, summary, q, systems, key="time", cap=CAP):
                 for c in fail:
                     m, _ = FAIL[c["status"]]
                     yy = cap if key == "time" else c["max_rss_mb"]
-                    ax.plot([c["tuples"]], [yy], marker=m, color=COLORS[system],
+                    jit = c["tuples"] * (1 + 0.12 * systems.index(system))
+                    ax.plot([jit], [yy], marker=m, color=COLORS[system],
                             ms=5.5, ls="none", mew=0.6, clip_on=False, zorder=4,
                             mfc="white" if system == "scallop-topk" else COLORS[system])
                     if ok:
-                        ax.plot([ok[-1]["tuples"], c["tuples"]], [y[-1], yy],
+                        ax.plot([ok[-1]["tuples"], jit], [y[-1], yy],
                                 color=COLORS[system], lw=0.5, ls=":", zorder=1)
                     if key == "time" and c.get("cap2") and c["cap2"]["status"] != "ok":
                         pass
@@ -164,7 +165,7 @@ def save(fig, out, name):
     plt.close(fig)
 
 
-def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel):
+def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel, ncol=3):
     fig, axes = plt.subplots(*shape, figsize=size, sharex=True, sharey=True,
                              squeeze=False)
     for ax, q in zip(axes.flat, qs):
@@ -175,8 +176,8 @@ def fig_grid(summary, qs, systems, key, name, out, shape, size, ylabel):
         ax.set_ylabel(ylabel)
     for ax in axes.flat[len(qs):]:
         ax.set_visible(False)
-    fig.tight_layout(rect=(0, 0.13, 1, 1), h_pad=0.8, w_pad=0.6)
-    legend(fig, systems, key, y=0.0, ncol=3)
+    fig.tight_layout(rect=(0, 0.13 if ncol == 3 else 0.2, 1, 1), h_pad=0.8, w_pad=0.6)
+    legend(fig, systems, key, y=0.0, ncol=ncol)
     save(fig, out, name)
 
 
@@ -184,7 +185,7 @@ def fig_error(summary, errors, out):
     fig, ax = plt.subplots(figsize=(3.25, 2.5))
     colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000"]
     marks = "osD^vP*"
-    qs = [q for q in SAFE + ["U1", "U2"]
+    qs = [q for q in SAFE
           if any(e["query"] == q and e.get("median") is not None for e in errors)]
     for i, q in enumerate(qs):
         rows = sorted((e for e in errors if e["query"] == q and isinstance(e["size"], int)
@@ -192,13 +193,20 @@ def fig_error(summary, errors, out):
         x = np.array([e["tuples"] for e in rows], float)
         med = np.array([e["median"] for e in rows])
         mx = np.array([e["max"] for e in rows])
+        label = f"{q} {SHORT[q].split('$')[0].strip()}"
+        if np.all(med <= 0):
+            # median 0 (most answers exact): only the maximum is drawn
+            ax.plot(x, mx, color=colors[i % 7], marker=marks[i % 7], ms=3, lw=0.9,
+                    ls=":", mfc="white", mew=0.7, label=label + " (max; median 0)")
+            continue
         pos = med > 0
         ax.plot(x[pos], med[pos], color=colors[i % 7], marker=marks[i % 7], ms=3, lw=0.9,
-                mfc="white", mew=0.7, label=f"{q} {SHORT[q].split('$')[0].strip()}")
+                mfc="white", mew=0.7, label=label)
         ax.fill_between(x[mx > 0], np.where(med > 0, med, mx)[mx > 0], mx[mx > 0],
                         color=colors[i % 7], alpha=0.18, lw=0)
     ax.set_xscale("log")
     ax.set_yscale("log")
+    ax.set_ylim(1e-3, 1.5)
     ax.set_xlabel("uncertain tuples loaded")
     ax.set_ylabel("relative error of top-3\n(median, band to max)")
     ax.grid(alpha=0.25, lw=0.4)
@@ -249,7 +257,7 @@ def main(out="results"):
     fig_grid(summary, SAFE, systems, "time", "fig1_safe_time", out, (2, 3), (6.75, 4.5),
              "time, load + infer (s)")
     fig_grid(summary, ["U1", "U2"], systems, "time", "fig3_unsafe_time", out, (2, 1), (3.25, 4.4),
-             "time, load + infer (s)")
+             "time, load + infer (s)", ncol=2)
     fig_grid(summary, SAFE, systems, "max_rss_mb", "fig_memory_safe", out, (2, 3), (6.75, 4.5),
              "peak memory (MB)")
     if (out / "approx_error.json").exists():

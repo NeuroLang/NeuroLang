@@ -1,0 +1,44 @@
+\begin{tabular}{llllll}
+\toprule
+Query & System & Options & $n\ge 10^3$ & $n\ge 10^5$ & wall, $n\ge 10^3$ \\
+\midrule
+S1 & NeuroLang (lifted) & \texttt{default} & $0.35 \pm 0.07 (7)$ & $0.74 \pm 0.05 (3)$ & 0.15 \\
+S1 & ProbLog & \texttt{default} & $0.97 \pm 0.02 (7)$ & $0.99 \pm 0.00 (3)$ & 0.77 \\
+S1 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S1 & Scallop, exact ($k$ large) & \texttt{k=1000 (tuned)} & -- & -- & · \\
+S1 & Scallop top-3 (approx.) & \texttt{default} & $0.86 \pm 0.05 (7)$ & $1.01 \pm 0.01 (3)$ & 0.39 \\
+S2 & NeuroLang (lifted) & \texttt{default} & $0.32 \pm 0.07 (7)$ & $0.71 \pm 0.06 (3)$ & 0.15 \\
+S2 & ProbLog & \texttt{default} & $1.36 \pm 0.10 (5)$ & -- & 1.02 \\
+S2 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S2 & Scallop, exact ($k$ large) & \texttt{k=300 (tuned)} & -- & -- & · \\
+S2 & Scallop top-3 (approx.) & \texttt{default} & $0.90 \pm 0.04 (7)$ & $1.03 \pm 0.04 (3)$ & 0.47 \\
+S3 & NeuroLang (lifted) & \texttt{default} & $0.30 \pm 0.06 (7)$ & $0.68 \pm 0.05 (3)$ & 0.13 \\
+S3 & ProbLog & \texttt{default} & $1.23 \pm 0.06 (5)$ & -- & 1.20 \\
+S3 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S3 & Scallop top-3 (approx.) & \texttt{default} & $0.89 \pm 0.05 (7)$ & $1.02 \pm 0.02 (3)$ & 0.44 \\
+S4 & NeuroLang (lifted) & \texttt{default} & $0.26 \pm 0.06 (7)$ & $0.59 \pm 0.11 (3)$ & 0.12 \\
+S4 & NeuroLang (lifted) & \texttt{contractions=False (tuned)} & $0.25 \pm 0.05 (7)$ & $0.57 \pm 0.03 (3)$ & 0.12 \\
+S4 & ProbLog & \texttt{default} & $1.83 \pm 0.45 (3)$ & -- & 1.37 \\
+S4 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S4 & Scallop top-3 (approx.) & \texttt{default} & $0.84 \pm 0.05 (7)$ & $1.01 \pm 0.03 (3)$ & 0.44 \\
+S5 & NeuroLang (lifted) & \texttt{default} & $0.22 \pm 0.05 (7)$ & $0.55 \pm 0.07 (3)$ & 0.12 \\
+S5 & NeuroLang (lifted) & \texttt{contractions=False (tuned)} & $0.21 \pm 0.06 (7)$ & $0.57 \pm 0.09 (3)$ & 0.12 \\
+S5 & ProbLog & \texttt{default} & -- & -- & · \\
+S5 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S5 & Scallop top-3 (approx.) & \texttt{default} & $0.83 \pm 0.06 (7)$ & $1.00 \pm 0.03 (3)$ & 0.42 \\
+S6 & NeuroLang (lifted) & \texttt{default} & $0.32 \pm 0.07 (7)$ & $0.68 \pm 0.03 (3)$ & 0.15 \\
+S6 & ProbLog & \texttt{default} & -- & -- & · \\
+S6 & ProbLog & \texttt{per\_answer=True (tuned)} & $1.29 \pm 0.11 (5)$ & -- & 1.14 \\
+S6 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+S6 & Scallop, exact ($k$ large) & \texttt{k=10 (tuned)} & -- & -- & · \\
+S6 & Scallop top-3 (approx.) & \texttt{default} & $0.87 \pm 0.05 (7)$ & $0.97 \pm 0.01 (3)$ & 0.44 \\
+U1 & NeuroLang (lifted) & \texttt{default} & -- & -- & · \\
+U1 & ProbLog & \texttt{default} & -- & -- & · \\
+U1 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+U1 & Scallop top-3 (approx.) & \texttt{default} & $1.89 \pm 0.13 (3)$ & -- & 1.76 \\
+U2 & NeuroLang (lifted) & \texttt{default} & -- & -- & · \\
+U2 & ProbLog & \texttt{default} & -- & -- & · \\
+U2 & Scallop, exact ($k$ large) & \texttt{default} & -- & -- & · \\
+U2 & Scallop top-3 (approx.) & \texttt{default} & $1.20 \pm 0.09 (5)$ & -- & 0.77 \\
+\bottomrule
+\end{tabular}

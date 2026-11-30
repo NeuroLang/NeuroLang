@@ -1,4 +1,69 @@
-# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol: `PROTOCOL.md`, written 2026-11-29T22:03Z before the timed runs)
+# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol `PROTOCOL.md` + Amendment 1, `PROTOCOL.amend1.at` 2026-11-30T00:59:31Z, written before any new timed run)
+
+Figures: `results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time`, `fig_memory_safe` (`.pdf` vector and `.png` 300 dpi); tables `results/slopes.md`, `slopes.tex`, `tables.md` (all times); `results/captions.md`. Raw runs: `results/runs/` (one JSON per run, with node, load, versions), `results/dev/` (tuning), `results/tuning.json`, `agree.json`, `approx_error.json`, `correctness_micro.json`, `summary.json`. The first run is kept below as superseded.
+
+## Setup (Amendment 1)
+- **Node.** Every timed run (dev and grid) is a Slurm array task with `--exclusive --mem=0` on the type **Intel Xeon E5-2695 v3 @ 2.30 GHz, 56 logical CPUs, 503 GB, AlmaLinux 10.2** (nodes marg002 to marg012, marg021; 12 nodes, array limit `%12`). One process, 1 thread per library. Median of 3 repeats of `load + infer`, min-max shown. Python 3.12.13, numpy 2.5.5, pandas 3.1.1, polars 2.2.0 (installed for the menu, nothing else changed: `results/freeze.diff`), ProbLog 2.3.0 + pysdd 1.0.7, scallopy 0.2.5 (source `668bfb6d`), **NeuroLang monorepo `upstream/master` `2658dd89d3d79b448137a1a6e57837da387fb42b`, unchanged (the deployed copy was not rebuilt)**. Code commits: harness `ebd8cd3ef` (amendment), `bfa4857cd` (tuning frozen, grid run on it). Neighbour load before each run is in the run files.
+- **Caps.** 30 min and 32 GiB address space; at each failing size the 3 repeats are completed and one run at 2 h and 64 GiB is added.
+- **Data.** New generator: the deterministic tables grow with n at the real ratio (datasets = round(28 n / 5979), at least 4); sizes 10^2 to 10^6, plus the real BiomedSQL tables (`real`: unmodified, 805 rows of probability 1; `realscaled`: probabilities of `test_evidence`, `snp_causal` times min(1, 10/rows)). Note that below n = 1000 the 4-dataset floor caps `test_evidence` at fewer than n rows (243 at n = 316, 929 at n = 1000); the x axis is the uncertain tuples actually loaded.
+- **Tuning** (`results/tuning.md`, menu and rule in the amendment). Choices (the rule applied mechanically by `tune.py select`; one dev run per option at 10^3 and 10^4):
+
+| System | Query | Chosen | Dev evidence |
+|---|---|---|---|
+| NeuroLang | S4 | `contractions=False` | 0.97 s against the default's 1.45 s at 10^4 (single dev runs; in the grid the two are within noise: 6.3 against 6.5 s at 10^6) |
+| NeuroLang | S5 | `contractions=False` | 1.53 against 1.95 s at the largest dev size (grid: 8.1 and 7.8 s at 10^6; no difference) |
+| NeuroLang | S1, S2, S3, S6, U1, U2 | default | no option at least 10% faster, or none finished (U1, U2) |
+| ProbLog | S6 | `per_answer=True` (one query per answer, SDD) | finishes 10^3 and 10^4 (11.5 s at 10^4); default and `fsdd` run out of memory at 10^4 |
+| ProbLog | S1, S2, S3, S4, S5, U1, U2 | default (`sdd`, joint) | `fsdd` and `ddnnf` never at least 10% faster; `ddnnf` errors or is slower (S1 10^4: error, S2 10^4: error after 154 s); evidence propagation for S5 gives the same dev result (1 of 2 sizes) |
+| Scallop exact | S1 | `k=1000` | smallest k exact at 10^3 (k <= 300 inexact); all k >= 1000 run out of memory at 10^4 |
+| Scallop exact | S2 | `k=300` | exact at 10^3 only |
+| Scallop exact | S6 | `k=10` | exact at 10^3; inexact at 10^4 (larger k out of memory) |
+| Scallop exact | S3, S4, S5, U1, U2 | default (k = 10^9) | no k finishes and is exact at 10^3 (fallback) |
+
+  Every ProbLog and NeuroLang option set equals the possible-worlds enumeration on the micro instances (all 746 non-degenerate runs of all menu options). **NeuroLang's `backend=polars` is documented but errors at 10^3 on S2, S4, S5, U1, U2 on the pinned commit** (`TypeError: object of type '_AggRowProxy' has no len()` in `polars.py` `aggregate`, called from the lifted solver with a multi-column `len` aggregate): a NeuroLang bug, **not fixed here** (no NeuroLang pull request was opened; it only removes an option from NeuroLang's own menu, so it does not favour NeuroLang's numbers). One deviation: `tune.py` first counted a run with no reference answer as exact; I corrected it to follow the amendment text (no reference, not counted) before the choice was frozen, which moved Scallop U1, U2 from `k=10` back to the default.
+- Because the finite k is exact only where verified, every cell is checked at its size: Scallop `k=300` (S2) and `k=10` (S6) are **inexact at every size from 3162 on** and are shown as `inexact` (not drawn as exact points); `k=1000` (S1) never reaches 3162 (out of memory), so "best" never beat the default in size reached.
+
+## Results
+Full tables of every size, option set, anchor and double-cap run: `results/tables.md`. Summary (median seconds of load + infer):
+
+| Query | NeuroLang at 10^6 | ProbLog | Scallop exact | Scallop top-3 at 10^6 (approx.) |
+|---|---|---|---|---|
+| S1 | 6.7 s | 279 s at 10^6 (linear) | 46 s at 1000, OOM at 3162 (k=1000 or default) | 12 s |
+| S2 | 7.4 s | 193 s at 10^5, T/O at 316228 (double cap: finishes in 2933 s) | 153 s at 3162, OOM at 10^4 (k=300: inexact from 3162) | 20 s |
+| S3 | 6.4 s | 699 s at 10^5, OOM at 316228 (also at 64 GiB) | OOM at 100 | 16 s |
+| S4 | 6.3 s (tuned) / 6.5 s | 23 s at 10^4, OOM at 31623 (also at 64 GiB) | OOM at 100 | 15 s |
+| S5 | 8.1 s (tuned) / 7.8 s | 0.35 s at 1000, OOM at 3162 (also at 64 GiB) | OOM at 100 | 16 s |
+| S6 | 6.8 s | default: 2.9 s at 3162, OOM at 10^4; tuned (per answer): 357 s at 10^5, T/O at 316228 (double cap: finishes in 3862 s) | default 8 s at 3162, OOM at 10^4; k=10 inexact from 3162 | 20 s |
+| U1 | OOM at 100 (647 tuples) | 0.39 s at 100, OOM at 316 | OOM at 100 | 118 s at 10^4, OOM at 31623 |
+| U2 | 2.5 s at 100, T/O at 316 (double cap: OOM after 66 min) | 2.5 s at 316, OOM at 1000 | OOM at 100 | 25 s at 10^5, OOM at 316228 (double cap: finishes in 237 s) |
+
+1. **NeuroLang answered all six safe queries at every size up to 10^6 rows (about 1.0 million uncertain tuples) with lifted plans, in 6.3 to 8.1 s and about 620 MB.** Slopes of log time on log tuples: **0.21 to 0.35 for n >= 10^3** and **0.55 to 0.74 for n >= 10^5** (`results/slopes.md`; the fixed planning cost of 0.5 to 1.5 s still weighs at 10^5, which is why the second range is steeper; the growth is sub-linear in both).
+2. **ProbLog (SDD) is linear on S1 only (slope 0.97 for n >= 10^3, 0.99 for n >= 10^5), reaching 10^6 in 279 s against NeuroLang's 6.7 s (42 times slower): on that shape it matches NeuroLang's growth rate and not its constant.** With the deterministic tables growing, it is **no longer linear on S4** (the first run, with 28 datasets at every size, reached 10^6 in 600 s; now it runs out of memory at 31623 tuples): a part of the first run's ProbLog result on S4 depended on the fixed number of datasets. On S2, S3, S4 and S6 its slope is 1.2 to 1.8 (n >= 10^3, 3 to 5 points) and it fails between 10^4 and 3 x 10^5 tuples; on S5 at 3162. Tuning helped only on S6 (one query per answer: from 3162 to 10^5; slope 1.29). NeuroLang is faster than default ProbLog above about 1000 tuples on S3, S5, S6 and 3000 tuples on S1, S2, S4; below that ProbLog is faster (0.05 to 0.2 s against 0.5 to 1.5 s).
+3. **Failure repeats and double caps.** Every failure repeated 3 times at the same status (`results/runs`, `tables.md`); no `mixed` cell. At double caps (2 h, 64 GiB): **ProbLog S2 (316228) finishes in 2933 s and ProbLog per-answer S6 (316228) in 3862 s, so these two "timeouts" are only 1.6 and 2.1 times beyond the 30 min cap, not a wall**; ProbLog S3, S4, S5, S6 (default) still run out of memory at 64 GiB; Scallop exact still out of memory everywhere it failed; NeuroLang U1 and U2 and ProbLog U1, U2 still out of memory; Scallop top-3 U2 (316228) finishes in 237 s at 64 GiB (U1 at 31623 fails at 64 GiB too). Each is one run.
+4. **Scallop exact** finishes S1 (1000 rows), S2 and S6 (3162) and fails at 100 rows on S3, S4, S5, U1, U2; it was never faster than NeuroLang once above 300 tuples; tuning did not extend its reach (finite k is exact only on the dev rows, inexact above).
+5. **Scallop top-3 is linear (slope 0.83 to 0.90 for n >= 10^3, 0.97 to 1.03 for n >= 10^5), 12 to 20 s at 10^6 (about 2 to 2.5 times NeuroLang's time there; faster below about 10^5), and its answers are wrong** (next point). It is an approximation, not an exact competitor.
+6. **Top-3 error** (`approx_error.json`, `fig2_topk_error`; reference NeuroLang's answer, checked against closed forms to 6.9e-11 and, where they finish, ProbLog / Scallop exact; the untimed re-runs equal the timed answers): S1 median over the 6 diseases 0.16 at 100 rows, 0.88 at 1000, 0.99 at 10^4, 1.00 from 10^5 (maximum 0.64 at 100, 1.0 from 10^5); S2, S3, S4: 0.55 to 0.91 at 100 rows, 0.93 to 0.98 at 1000 and 1.0 from 10^5 (the answer returned is about 10^-10 against 10^-4 to 10^-1); S5: 0.04 at 100, 0.069 at 10^6; S6 (per gene; median 0 because most genes have at most 3 proofs) maximum 0.06 at 316 rising to 0.85 at 10^6. On the real tables: S1 median 0 (saturated answers), max 0.76; S5 0.10; S6 max 0.74; S3 0.10. U1 0.97 and U2 0.95, 0.98 at the only sizes with a reference.
+7. **Unsafe queries**: no exact system scales; NeuroLang's lifted solvers refuse and the model counting fallback fails at 647 tuples on U1 (out of memory at both caps) and at 1444 on U2 (timeout, then out of memory at 64 GiB); ProbLog reaches 647 (U1) and 1444 (U2) tuples. As in the first run, the claim "ProbLog grows faster than NeuroLang" is not supported for #P-hard queries.
+8. **Real tables** (about 6000 uncertain tuples; U1 and U2 about 41000 and 30000; `real`, `realscaled` in `tables.md`): NeuroLang 0.6 to 1.6 s; ProbLog 1.5 to 2.1 s on S1, S2, S4, 39 s on S3, **out of memory on S6 by default (6 s per answer)**, S5 not run (it failed below that size); Scallop exact finishes only S2 (0.15 s; the real join is nearly empty) and runs out of memory on S6; top-3 0.08 to 0.23 s, U1 65 s, U2 0.5 s. At the real size NeuroLang is faster than ProbLog on S3 and S6 (default), about equal on S1, S2, S4 and nowhere slower; the real data is a single size, not a trend.
+
+## What the figures show and do not show
+- Fig. 1 shows time against uncertain tuples for exact and approximate methods; failure markers are at the first failing size (three of three repeats); the double-cap runs are in the table, not drawn; "tuned" and "default" are drawn together (lighter line = default).
+- They do not show: that NeuroLang beats ProbLog on every shape (S1 is linear for both, ProbLog is faster below 1000 to 3000 tuples), anything about #P-hard queries in NeuroLang's favour, behaviour on data with other structure (one synthetic family with the real fan-outs; probabilities scaled by min(1, 10/rows) so answers stay inside (0, 1)), or timings across different hardware. The slopes with 3 to 5 points (ProbLog) and the n >= 10^5 range with 3 points are rough, with the standard errors in `slopes.md`.
+- **What favours NeuroLang**, stated in advance: S5 (conditioning) and S6 (sum) are native in NeuroLang and need Python post-processing in ProbLog and Scallop; the six safe queries are chosen to be liftable and the data keep their hierarchical structure; the safe queries' lineage grows with n; NeuroLang's menu is the smallest (two options after polars failed). What favours the others: NeuroLang's fixed 0.5 to 1.5 s planning cost; ProbLog's menu includes four compilers/modes it could use.
+- Not tuned: Scallop top-3 (k = 3 is its definition) and NeuroLang beyond its two settings; the ProbLog menu was not extended (`sddx`, `bdd`, `kbest` are other compilers not on it); ProbLog's S5 evidence propagation made no difference in the dev runs.
+
+## Correctness
+- **Possible worlds** (12 micro instances x 8 queries, up to 18 uncertain rows): all 746 non-degenerate runs of all menu option sets of NeuroLang, ProbLog and Scallop exact (default k) equal the enumeration, largest difference 7.1e-14 (4 degenerate cases excluded as before). Finite k (10, 300, 1000) were not run on the micro instances; their exactness is checked at every size against the closed forms (`agree.json`, 14 inexact cells of `k=300`/`k=10`).
+- **Closed forms and between systems** (`agree.json`, 84 (query, size) cells, anchors included): 153 comparisons of exact runs with the closed forms of S1 to S6 (largest 9.8e-12 absolute, 1.9e-11 relative) and 119 pairwise comparisons between exact runs (largest 4.8e-12): **no disagreement, so no NeuroLang bug in the answers and no NeuroLang pull request.** Repeats are identical except in the last digits for Scallop.
+
+## Reproduce
+`gen_data.py [--real DIR] OUT`, `check.py micro`, `tune.py run|select`, `make_chains.py`, `driver.py` via `slurm/grid.sbatch`, `check.py agree`, `approx_error.py`, `summarize.py`, `plot.py`, `report_tables.py`; Slurm scripts in `slurm/`.
+
+---
+
+# Superseded: first run (protocol `PROTOCOL.md` before Amendment 1)
+
+**Superseded because**: up to 8 runs shared a node; timeouts and out-of-memory were single observations; ProbLog and Scallop were not tuned; the "tail" slope was chosen after the fact; the deterministic tables did not grow with n (dataset_reliable stayed at 28 rows, which let ProbLog reach 10^6 rows on S4 and 3162 on S6); the plot had overlapping slope labels; top-3's error was in the text only. Raw files: `results/first_run/`. Kept unchanged below.
 
 ## Setup
 - **Question.** For safe queries, does NeuroLang's lifted inference scale polynomially while ProbLog and Scallop grow faster or fail? Eight queries (6 safe S1 to S6, 2 unsafe U1, U2), nine sizes from 10^2 to 10^6 `test_evidence` rows (up to 7 million uncertain tuples for U1), 3 repeats, one process per run. Queries, data and rules are in `PROTOCOL.md`, `queries.py`, `gen_data.py`.
