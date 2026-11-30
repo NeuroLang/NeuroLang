@@ -514,12 +514,23 @@ Inclusion–exclusion
    :math:`T \subseteq S`, or when
    :func:`~neurolang.probabilistic.containment.is_contained` finds that
    :math:`f(T)` implies :math:`f(S)`, the relation being then closed
-   transitively. The test is sound but not complete: a negated atom
+   transitively. For positive unions of conjunctive queries without
+   comparisons, the free variables being constants, the test is complete:
+   a conjunctive query implies another exactly when there is a
+   homomorphism from the second into the first (Chandra and Merlin), and
+   a union implies another exactly when each of its disjuncts implies one
+   of the other's (Sagiv and Yannakakis); the variables are frozen into
+   values (``FrozenVariable``) different from every constant, so that a
+   variable named as a constant, as in :math:`\exists a\, R(a)`, does not
+   match it. Otherwise the test is sound but not complete: a negated atom
    :math:`\lnot R(\bar x)` is matched only by the same negated atom,
    through the relation :math:`\bar R` of ``NegatedSymbol``
-   (``negations_as_atoms``), and a disjunct with the negation of another
+   (``negations_as_atoms``), a disjunct with the negation of another
    formula, as :math:`\lnot\exists x\, R(x)`, is found contained in
-   none. The disjunctions contained in each other are
+   none, a comparison is matched as an atom, not by the implications of
+   the orders (Klug), and two atoms of a probabilistic choice, which are
+   the same tuple when both true, are known to be one only when the
+   rewriting of the choices has unified them. The disjunctions contained in each other are
    one term, lifted once, and the weight of each term is
    :math:`\mu(S) = 1 - \sum_{T \prec S} \mu(T)`
    (``mobius_weights``, ``mobius_function``), so that a term whose weight
