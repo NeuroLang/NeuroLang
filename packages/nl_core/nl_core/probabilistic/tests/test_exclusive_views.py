@@ -3,9 +3,19 @@ marginals, when exclusive and independent of the rest of the query."""
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation, Union
 
+from .. import dalvi_suciu_lift
 from ..cplogic.program import CPLogicProgram
-from ..exclusive_views import exclusive_views, is_exclusive
-from .test_exclusive_disjuncts import check
+from ..exclusive_views import (
+    exclusive_views,
+    given_an_asserted_choice,
+    is_exclusive,
+    program_with_exclusive_views,
+)
+from .test_exclusive_disjuncts import check, possible_worlds_probabilities
+from .test_lifted_negation import (
+    answer_probabilities,
+    assert_probabilities_equal,
+)
 
 ans = Symbol("ans")
 A, B, C, D, E = (Symbol(name) for name in "ABCDE")
@@ -39,16 +49,21 @@ def program(rules, choices=None, facts=None):
 
 
 def test_exclusive_predicates():
-    """A choice, a rule whose head variable is in a choice atom, and rules
-    with atoms of the same exclusive relation with different constants
-    are exclusive; a fact, a head variable in a fact only, or two rules
-    not told apart are not."""
+    """A choice, a relation of one tuple, a rule whose head variable is in
+    a choice atom, and rules with atoms of the same exclusive relation with
+    different constants are exclusive; a fact, a relation of two tuples, a
+    head variable in a fact only, or two rules not told apart are not."""
     cpl = program(CHAIN + [
         Implication(N(v), R(v)),
         Implication(K(v), Conjunction((C(x), R(v)))),
         Implication(K(v), D(v)),
     ])
+    G, H = Symbol("G"), Symbol("H")
+    cpl.add_extensional_predicate_from_tuples(G, {("a",)})
+    cpl.add_extensional_predicate_from_tuples(H, {("a",), ("b",)})
     known = {}
+    assert is_exclusive(G, cpl, known)
+    assert not is_exclusive(H, cpl, known)
     assert is_exclusive(C, cpl, known)
     assert is_exclusive(A, cpl, known)
     assert is_exclusive(B, cpl, known)
@@ -93,3 +108,60 @@ def test_chain_by_views_is_exact():
             ("b",) in db[C] and ("a",) in db[E]
         ) else set(),
     )
+
+
+def solve_given_an_asserted_choice(choices, facts, rules, query, oracle):
+    """`query` solved on its program, with its views, conditioned on an
+    asserted choice, against the possible worlds."""
+    cpl = program_with_exclusive_views(
+        query, program(rules, choices, facts),
+        dalvi_suciu_lift.solve_succ_query
+    )
+    conditioned = given_an_asserted_choice(query, cpl)
+    assert conditioned is not None
+    result = answer_probabilities(
+        dalvi_suciu_lift.solve_succ_query(*conditioned), query
+    )
+    assert_probabilities_equal(
+        result, possible_worlds_probabilities(choices, facts, oracle)
+    )
+
+
+def test_given_an_asserted_choice():
+    """C('a') ∧ ((C('b') ∧ R('a')) ∨ D('a')): C is the relation of 'a',
+    the atom C('a') that of a fresh choice of probability 0.3."""
+    P = Symbol("P")
+    solve_given_an_asserted_choice(
+        {C: C2, D: D2}, {R: R2},
+        [
+            Implication(P(), Conjunction((C(b), R(a)))),
+            Implication(P(), D(a)),
+        ],
+        Implication(ans(), Conjunction((C(a), P()))),
+        lambda db: {()} if ("a",) in db[C] and (
+            ("b",) in db[C] and ("a",) in db[R] or ("a",) in db[D]
+        ) else set(),
+    )
+
+
+def test_given_an_asserted_view():
+    """B('b') ∧ A('a') on the chain A -> B: A('a') is a view, conditioned
+    on, and B is then exclusive, A being the relation of a single
+    tuple."""
+    solve_given_an_asserted_choice(
+        {C: C2, D: D2, E: E2}, {R: R2}, CHAIN[:3],
+        Implication(ans(), Conjunction((B(b), A(a)))),
+        lambda db: {()} if ("a",) in db[C] and ("b",) in db[D] else set(),
+    )
+
+
+def test_no_asserted_choice():
+    """A choice of one tuple, or an atom with a variable, is not
+    conditioned on."""
+    cpl = program(CHAIN, {C: {(1., "a")}, D: D2, E: E2})
+    assert given_an_asserted_choice(
+        Implication(ans(), Conjunction((C(a), B(b)))), cpl
+    ) is None
+    assert given_an_asserted_choice(
+        Implication(ans(v), Conjunction((D(v), B(b)))), cpl
+    ) is None
