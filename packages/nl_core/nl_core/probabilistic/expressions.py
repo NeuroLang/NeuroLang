@@ -149,6 +149,22 @@ def contains_expectation(expression):
     return _HasExpectation().walk(expression)
 
 
+class RelativeRisk(ProbabilityNode):
+    """
+    ``REL_RISK[event // given] = result`` in the body of a rule: the
+    relative risk ``P(event | given) / P(event | not given)``.
+    """
+
+    def __init__(self, event, given, result):
+        self.event = event
+        self.given = given
+        self.result = result
+        self._symbols = event._symbols | given._symbols | result._symbols
+
+    def __repr__(self):
+        return f"REL_RISK[{self.event} // {self.given}] = {self.result}"
+
+
 class _HasProbability(_HasExpectation):
     constructs = (ProbabilityNode,)
 

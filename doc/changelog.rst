@@ -490,6 +490,10 @@ Unreleased
   ``exists`` is refused with "must be a conjunct of a rule body" instead of
   an opaque error, and in an engine without probabilistic relations with
   "PROB and MARG need probabilistic relations".
+- ``REL_RISK[a // b] = r`` is a node, ``RelativeRisk``, rewritten by
+  ``TranslateProbabilityMixin`` into the same rules; the last marker atom
+  read by name of a rule body, and the transformer code that built rules
+  from markers, go.
 
 **Bug fixes:**
 

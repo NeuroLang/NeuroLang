@@ -106,9 +106,9 @@ class ProbFol2DatalogMixin(PatternWalker):
     )
     def refuse_misplaced_probability(self, imp):
         raise ForbiddenExpressionError(
-            "PROB and MARG must be a conjunct of a rule body: they cannot "
-            "be under a negation, a disjunction or an exists. Compute the "
-            "probability in a rule of its own, m(x, p) :- PROB[a(x)] = p, "
+            "PROB, MARG and REL_RISK must be a conjunct of a rule body: they "
+            "cannot be under a negation, a disjunction or an exists. Compute "
+            "the probability in a rule of its own, m(x, p) :- PROB[a(x)] = p, "
             "and use m in the other rule."
         )
 

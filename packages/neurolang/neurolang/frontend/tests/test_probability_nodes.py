@@ -1,8 +1,8 @@
 """
-``PROB[...] = p``, ``MARG[...] = p`` and ``PROB[COUNT(x) θ k | ...] = p`` are
-nodes of the body of a rule, which the engine rewrites into rules: checked
-against the enumeration of the possible worlds, and refused clearly where
-they are not a conjunct of a rule body.
+``PROB[...] = p``, ``MARG[...] = p``, ``PROB[COUNT(x) θ k | ...] = p`` and
+``REL_RISK[...] = r`` are nodes of the body of a rule, which the engine
+rewrites into rules: checked against the enumeration of the possible
+worlds, and refused clearly where they are not a conjunct of a rule body.
 """
 import itertools
 
@@ -105,6 +105,7 @@ def test_the_probability_of_a_count_is_not_a_sum_over_the_answers():
     "q(x, p) :- a(x), ~(MARG[pa(x)] = p)",
     "q(x, n) :- a(x), exists(y; a(y), PROB[COUNT(z) >= 1 | pa(z)] = n)",
     "ans(x, p) :- a(x), (PROB[pa(x)] = p | a(x))",
+    "q(x, r) :- a(x), ~(REL_RISK[pa(x) // a(x)] = r)",
 ])
 def test_a_probability_out_of_a_conjunct_is_refused(program):
     with pytest.raises(ForbiddenExpressionError, match="conjunct"):
