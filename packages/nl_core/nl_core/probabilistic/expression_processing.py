@@ -49,6 +49,7 @@ from nl_expr.logic.transformations import (
     GuaranteeConjunction,
     LogicExpressionWalker,
     RemoveExistentialOnVariables,
+    RemoveTrivialOperationsMixin,
     SimplifyTruthValuesMixin,
     _rewrite_given_asserted
 )
@@ -663,6 +664,74 @@ def are_exclusive(atoms, other_atoms):
         differ_by_a_constant(atom, other)
         for atom in atoms for other in other_atoms
     )
+
+
+class ChoicesGivenAssertedMixin(PatternWalker):
+    """
+    Decide, in the other conjuncts of a conjunction, the atoms of a
+    probabilistic choice C of `choice_symbols` that a ground conjunct
+    C(ā) decides: at most one tuple of C is true, so
+
+        C(ā) ∧ φ ≡ C(ā) ∧ φ[⊤/C(ā), ⊥/C(t̄)]
+
+    for every atom C(t̄) with a constant different from that of ā at a
+    position, wherever it is in φ, and ⊤ ∨ φ ≡ ⊤.
+    """
+
+    @add_match(
+        Conjunction,
+        lambda conjunction: any(
+            isinstance(formula, (Disjunction, Negation, ExistentialPredicate))
+            for formula in conjunction.formulas
+        )
+    )
+    def conjunction(self, conjunction):
+        asserted = {
+            formula for formula in conjunction.formulas
+            if getattr(formula, "functor", None) in self.choice_symbols
+            and all(isinstance(arg, Constant) for arg in formula.args)
+        }
+        formulas = tuple(
+            formula if formula in asserted
+            else self.walk(_decided_choice_atoms(formula, asserted))
+            for formula in conjunction.formulas
+        )
+        if formulas == conjunction.formulas:
+            return conjunction
+        return self.walk(Conjunction(formulas))
+
+    @add_match(Disjunction, lambda disjunction: TRUE in disjunction.formulas)
+    def true_disjunct(self, disjunction):
+        return TRUE
+
+
+def _decided_choice_atoms(formula, asserted):
+    """*formula* with the atoms the *asserted* ground choice atoms decide
+    replaced by their truth values, see `ChoicesGivenAssertedMixin`."""
+    decided = {}
+    for atom in extract_logic_atoms(formula):
+        for other in asserted:
+            if atom.functor != other.functor:
+                continue
+            if atom == other:
+                decided[atom] = TRUE
+            elif differ_by_a_constant(atom, other):
+                decided[atom] = FALSE
+    return ReplaceExpressionWalker(decided).walk(formula) if decided \
+        else formula
+
+
+class ChoicesGivenAsserted(
+    SimplifyTruthValuesMixin,
+    RemoveTrivialOperationsMixin,
+    ChoicesGivenAssertedMixin,
+    LogicExpressionWalker
+):
+    """`ChoicesGivenAssertedMixin`, simplifying the truth values and the
+    operations of a single formula."""
+
+    def __init__(self, choice_symbols):
+        self.choice_symbols = choice_symbols
 
 
 def is_probabilistic_predicate_symbol(pred_symb, program):

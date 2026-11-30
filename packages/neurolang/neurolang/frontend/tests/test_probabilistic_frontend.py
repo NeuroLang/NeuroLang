@@ -3464,3 +3464,35 @@ def test_random_tree_networks_lifted_are_exact(seed):
             program + f"\nans(p) :- PROB[{atoms(event)}{condition}] = p"
         )
     assert [tuple(r) for r in result] == [pytest.approx((expected,))]
+
+
+def test_chain_given_its_root_is_lifted():
+    """P[x6 = T // x0 = T] on the chain x0 -> ... -> x6: the joint unfolds
+    into 64 conjunctions, half of which select x0 = F, which the
+    asserted x0 = T makes false before the budget of the normal forms."""
+    rng = np.random.default_rng(0)
+    cpts = [((0.6,), None)] + [
+        ((0,), tuple(round(float(p), 2) for p in rng.uniform(.1, .9, 2)))
+        for _ in range(6)
+    ]
+
+    def probability(world):
+        p = cpts[0][0][0] if world[0] == "T" else 1 - cpts[0][0][0]
+        for i in range(1, 7):
+            p_t = cpts[i][1]["FT".index(world[i - 1])]
+            p *= p_t if world[i] == "T" else 1 - p_t
+        return p
+
+    worlds = [w for w in itertools.product("TF", repeat=7) if w[0] == "T"]
+    expected = sum(probability(w) for w in worlds if w[6] == "T") / sum(
+        probability(w) for w in worlds
+    )
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    with nl.scope:
+        result = nl.execute_datalog_program(
+            _chain_program(7, cpts) + "\nans(p) :- PROB[x6('T') // x0('T')] = p"
+        )
+    assert [tuple(r) for r in result] == [pytest.approx((expected,))]
