@@ -4,6 +4,8 @@ Set of syntactic sugar processors at the intermediate level.
 
 import operator as op
 import typing
+from itertools import chain, combinations
+from operator import eq, ge, gt, le, lt, mul, ne
 from typing import AbstractSet, Any, Callable, DefaultDict
 
 from nl_expr import expression_walker as ew
@@ -30,7 +32,16 @@ from nl_expr.expression_walker import (
     ReplaceSymbolWalker,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import TRUE, Conjunction, Implication, ExistentialPredicate
+from nl_expr.config import config
+from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic import (
+    TRUE,
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
 from nl_expr.logic.transformations import ExtractBoundVariables
 from ..keywords import COUNT
 from nl_core.probabilistic.expressions import (
@@ -40,7 +51,10 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticFact,
     ProbabilisticChoice,
     ProbabilisticQuery,
+    Probability,
+    ProbabilityOfCount,
     contains_expectation,
+    contains_probability,
 )
 from nl_expr.type_system import (
     Unknown,
@@ -427,8 +441,9 @@ def delegate_to_next_match(walker, expression, skip_action):
 
 class RefuseExpectationMixin(ew.PatternWalker):
     """
-    Refuse an ``EXPECT`` in the rules of an engine without a
-    probabilistic layer, which has no relation to take an expectation of.
+    Refuse an ``EXPECT``, a ``PROB`` or a ``MARG`` in the rules of an
+    engine without a probabilistic layer, which has no relation to take an
+    expectation or a probability of.
     """
 
     @ew.add_match(
@@ -441,6 +456,16 @@ class RefuseExpectationMixin(ew.PatternWalker):
             "none, so an expected value cannot be computed here. For plain "
             "data sum, count or average a value with AGGREGATE, e.g. "
             "ans(total) :- AGGREGATE[](item(x, v) @ sum(v)) = total."
+        )
+
+    @ew.add_match(
+        Implication,
+        lambda implication: contains_probability(implication.antecedent),
+    )
+    def refuse_probability(self, implication):
+        raise ForbiddenExpressionError(
+            "PROB and MARG need probabilistic relations and this engine has "
+            "none, so a probability cannot be computed here."
         )
 
 
@@ -488,6 +513,251 @@ def probability_rule(group, body, known=TRUE):
     return p, Implication(p(*group, FunctionApplication(PROB, group)), body)
 
 
+def has_conjunct(node_class):
+    """The guard of a rule whose body has a conjunct of *node_class*."""
+    return lambda implication: any(
+        isinstance(formula, node_class)
+        for formula in implication.antecedent.formulas
+    )
+
+
+def translate_body_nodes(walker, implication, node_class, rules_of):
+    """
+    The rules of *implication* whose body has conjuncts of *node_class*
+    (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
+    knowing the variables that occur outside of it (in the head, its
+    aggregations included, and in the atoms of the body), and the rule
+    with the atom ``rules_of`` gives in its place; walked by *walker*.
+    """
+    head = implication.consequent
+    formulas = implication.antecedent.formulas
+    others = tuple(f for f in formulas if not isinstance(f, node_class))
+    outside = set(extract_logic_free_variables(head)) | {
+        arg
+        for atom in others
+        if isinstance(atom, FunctionApplication)
+        for arg in atom.args
+        if isinstance(arg, Symbol)
+    }
+    rules, atoms = [], []
+    for node in formulas:
+        if isinstance(node, node_class):
+            new_rules, atom = rules_of(node, outside - {node.result})
+            rules += new_rules
+            atoms.append(atom)
+    rules.append(Implication(head, Conjunction(others + tuple(atoms))))
+    walked = (walker.walk(rule) for rule in rules)
+    return tuple(chain.from_iterable(
+        rule if isinstance(rule, tuple) else (rule,) for rule in walked
+    ))
+
+
+def count_rules(x, comparison, k, event, known, result_var, outside):
+    """Rules of ``PROB[COUNT(x) θ k | event // known] = result_var``.
+
+    With the variables of the event that occur *outside* it as the
+    grouping ones g, ``q(j)`` the probability that the event holds
+    for at least ``j`` values of ``x``, that of the query with ``j``
+    copies of it, for pairwise different values of ``x`` and other
+    variables projected in each copy::
+
+        pa_j(g, PROB(g)) :- event(x1), ..., event(xj), x1 != x2, ...
+
+    the result is ``q(k)``, ``q(k + 1)`` or the complements
+    ``1 - q(k)``, ``1 - q(k + 1)``, ``q(k) - q(k + 1)``,
+    ``1 - q(k) + q(k + 1)``, ``q(j) = 1`` for ``j <= 0``, summed by
+    group over tagged terms, so that a missing ``q(j)`` is 0 and that
+    equal terms are not merged. Returns the rules and the atom
+    ``ex(g, result_var)`` for the body.
+    """
+    if not (isinstance(k, Constant) and isinstance(k.value, int)):
+        raise NeuroLangFrontendException(
+            f"COUNT is compared to an integer, not {k}"
+        )
+    group, projected = count_groups(x, event, known, outside)
+    terms = {
+        ge: ((1, k.value),), gt: ((1, k.value + 1),),
+        lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
+        eq: ((1, k.value), (-1, k.value + 1)),
+        ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
+    }[comparison.value]
+    terms = tuple((sign, max(j, 0)) for sign, j in terms)
+
+    max_unlifted = config.getint(
+        "PROBABILISTIC_SOLVER", "max_unlifted_count"
+    )
+    max_conjuncts = config.getint(
+        "PROBABILISTIC_SOLVER", "max_count_conjuncts"
+    )
+
+    def probability(j):
+        if j > max_unlifted and any(
+            isinstance(f, Disjunction) for f in extract_conjuncts(event)
+        ):
+            raise NeuroLangFrontendException(
+                f"COUNT up to {j} values of a disjunction: the lifted "
+                "solvers do not plan it, and model counting is "
+                f"exponential in the count (at most {max_unlifted})"
+            )
+        size = j * len(extract_conjuncts(event)) + j * (j - 1) // 2
+        if size > max_conjuncts:
+            raise NeuroLangFrontendException(
+                f"COUNT up to {j} values needs a query of {size} "
+                f"conjuncts, more than the {max_conjuncts} that "
+                "the lifting handles"
+            )
+        copies, xs = [event], [x]
+        for _ in range(j - 1):
+            renames = {v: Symbol.fresh() for v in {x} | projected}
+            copies.append(ReplaceExpressionWalker(renames).walk(event))
+            xs.append(renames[x])
+        body = Conjunction(tuple(chain.from_iterable(
+            c.formulas if isinstance(c, Conjunction) else (c,)
+            for c in copies
+        )) + tuple(Constant(ne)(a, b) for a, b in combinations(xs, 2)))
+        return probability_rule(
+            group, body, TRUE if known is None else known
+        )
+
+    probabilities = {
+        j: probability(j) for j in {j for _, j in terms} | {1}
+        if j >= 1 and (j > 1 or any(j == 0 for _, j in terms) or
+                       len(terms) > 1 or terms[0][1] == 1)
+    }
+    if len(terms) == 1 and terms[0][1] >= 1:
+        pa, rule = probabilities[terms[0][1]]
+        return [rule], pa(*group, result_var)
+    anchor = probabilities[1][0]
+    weight = Symbol.fresh()
+    sources = []
+    for sign, j in terms:
+        source = probabilities[j][0] if j >= 1 else anchor
+        sources.append((
+            (source(*group, weight),),
+            Constant(mul)(Constant(float(sign)), weight) if j >= 1
+            else Constant(float(sign))
+        ))
+    rules, total = sum_rules(group, sources)
+    return (
+        [rule for _, rule in probabilities.values()] + rules,
+        total(*group, result_var)
+    )
+
+
+def sum_rules(group, terms):
+    """Rules of ``total(g, sum(v))``, the sum by group of the values of
+    ``terms``, each a pair of body atoms and the expression of its
+    value. The terms are tagged by their index, so that equal values
+    are not merged, and a term without a row for a group adds 0 to it.
+    Returns the rules and ``total``.
+    """
+    value, tag = Symbol.fresh(), Symbol.fresh()
+    terms_symbol, sum_symbol = Symbol.fresh(), Symbol.fresh()
+    rules = [
+        Implication(
+            terms_symbol(*group, tag, value),
+            Conjunction(body + (
+                Constant(eq)(value, expression),
+                Constant(eq)(tag, Constant(index)),
+            ))
+        )
+        for index, (body, expression) in enumerate(terms)
+    ]
+    rules.append(Implication(
+        sum_symbol(
+            *group, AggregationApplication(Symbol("sum"), (value,))
+        ),
+        Conjunction((terms_symbol(*group, tag, value),))
+    ))
+    return rules, sum_symbol
+
+
+def probability_rules(probability, outside):
+    """
+    The rule of ``PROB[event // known] = p`` (or ``MARG``), with the
+    variables ``g`` of the event, and of what is known, that occur
+    *outside* it: ``pa(g, PROB(g)) :- event // known``. Returns the rule
+    and the atom ``pa(g, p)``.
+    """
+    event, known = probability.event, probability.known
+    if isinstance(event, Conjunction) and len(event.formulas) == 1:
+        event = event.formulas[0]
+    if isinstance(event, FunctionApplication):
+        variables = event.args
+    elif isinstance(
+        event, (Conjunction, Disjunction, Negation, ExistentialPredicate)
+    ):
+        variables = tuple(extract_logic_free_variables(event))
+    else:
+        raise NeuroLangFrontendException(
+            f"PROB and MARG cannot be applied to {event}"
+        )
+    if known != TRUE:
+        variables = tuple(
+            extract_logic_free_variables(event)
+            | extract_logic_free_variables(known)
+        )
+    elif not isinstance(event, Disjunction) and not (
+        isinstance(event, Conjunction) and len(event.formulas) > 1
+    ):
+        event = Conjunction((event,))
+    group = tuple(v for v in variables if v in outside)
+    pa, rule = probability_rule(group, event, known)
+    return [rule], pa(*group, probability.result)
+
+
+def count_probability_rules(probability, outside):
+    """The rules of ``PROB[COUNT(x) θ k | event // known] = p``, by
+    `count_rules`."""
+    count = probability.count
+    known = None if probability.known == TRUE else probability.known
+    return count_rules(
+        *count.args[0].args, count.functor, count.args[1],
+        probability.event, known, probability.result, outside
+    )
+
+
+class TranslateProbabilityMixin(ew.PatternWalker):
+    """
+    Translate a rule with ``PROB[a // c] = p`` (or ``MARG``) or
+    ``PROB[COUNT(x) θ k | a // c] = p`` in its body.
+
+    The variables ``g`` of ``a`` (and of ``c``) that occur elsewhere in the
+    rule are its grouping variables, the others are projected: the rule
+
+        P(g, p) :- B(g) & PROB[a(g, y) // c(g)] = p
+
+    is translated to
+
+        F(g, PROB(g)) :- a(g, y) // c(g)
+        P(g, p) :- B(g) & F(g, p)
+
+    the definition of ``PROB`` in a head. ``PROB[COUNT(x) θ k | a] = p`` is
+    the sum, by group, of the probabilities that ``a`` holds for at least
+    ``j`` pairwise different values of ``x`` (`count_rules`).
+    """
+
+    @ew.add_match(Implication(..., Conjunction), has_conjunct(Probability))
+    def rewrite_probability(self, implication):
+        return translate_body_nodes(
+            self, implication, Probability, probability_rules
+        )
+
+    @ew.add_match(
+        Implication(..., Conjunction), has_conjunct(ProbabilityOfCount)
+    )
+    def rewrite_probability_of_count(self, implication):
+        return translate_body_nodes(
+            self, implication, ProbabilityOfCount, count_probability_rules
+        )
+
+
+class TranslateProbability(TranslateProbabilityMixin, ew.ExpressionWalker):
+    """`TranslateProbabilityMixin` on rules out of a program: the parser
+    translates with it the rule of a query, ``ans(x, p) :- PROB[...] = p``,
+    which a query cannot hold."""
+
+
 class TranslateExpectationMixin(ew.PatternWalker):
     """
     Translate a rule with ``EXPECT[f | a // c] = e`` in its body: the
@@ -516,34 +786,11 @@ class TranslateExpectationMixin(ew.PatternWalker):
     expected number of ``x``, by linearity of the expectation.
     """
 
-    @ew.add_match(
-        Implication(..., Conjunction),
-        lambda implication: any(
-            isinstance(formula, Expectation)
-            for formula in implication.antecedent.formulas
-        ),
-    )
+    @ew.add_match(Implication(..., Conjunction), has_conjunct(Expectation))
     def rewrite_expectation(self, implication):
-        head = implication.consequent
-        formulas = implication.antecedent.formulas
-        others = tuple(f for f in formulas if not isinstance(f, Expectation))
-        outside = {
-            arg
-            for atom in (head,) + others
-            if isinstance(atom, FunctionApplication)
-            for arg in atom.args
-            if isinstance(arg, Symbol)
-        }
-        rules, atoms = [], []
-        for expectation in formulas:
-            if isinstance(expectation, Expectation):
-                new_rules, atom = self._expectation_rules(
-                    expectation, outside - {expectation.result}
-                )
-                rules += new_rules
-                atoms.append(atom)
-        rules.append(Implication(head, Conjunction(others + tuple(atoms))))
-        return tuple(self.walk(rule) for rule in rules)
+        return translate_body_nodes(
+            self, implication, Expectation, self._expectation_rules
+        )
 
     @staticmethod
     def _expectation_rules(expectation, outside):

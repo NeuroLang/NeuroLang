@@ -127,6 +127,7 @@ from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from . import query_resolution_expressions as fe
 from .datalog.sugar import (
     TranslateExpectationMixin,
+    TranslateProbabilityMixin,
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
@@ -195,6 +196,7 @@ def instance_lru_cache(key_fn, maxsize=128):
 
 class RegionFrontendCPLogicSolver(
     TranslateExpectationMixin,
+    TranslateProbabilityMixin,
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
     TranslateProbabilisticQueryMixin,

@@ -5,6 +5,8 @@ predicates and related constructs without executing through the solver.
 """
 
 import operator
+from itertools import chain
+
 import pytest
 
 from lark import Tree, Token
@@ -29,13 +31,15 @@ from neurolang.frontend.datalog.tests.test_squall_parser import (
     ConditionAwareLogicWeakEquivalence,
     EQ,
 )
-from nl_expr.logic import ExistentialPredicate, Negation
+from nl_expr.logic import TRUE, ExistentialPredicate, Negation
 from nl_core.probabilistic.expressions import (
     Condition,
     PROB,
     ProbabilisticFact,
+    Probability,
 )
 
+from ..sugar import TranslateProbability
 from ..standard_syntax import (
     DatalogTransformer,
     _preprocess,
@@ -160,7 +164,15 @@ z_ = Symbol("z")
 
 
 def _parse(code):
-    return parser(code)
+    """The program, its PROB and MARG translated into rules as the engine
+    translates them."""
+    walked = (
+        TranslateProbability().walk(formula)
+        for formula in parser(code).formulas
+    )
+    return Union(tuple(chain.from_iterable(
+        rules if isinstance(rules, tuple) else (rules,) for rules in walked
+    )))
 
 
 def test_marg_single_predicate():
@@ -1104,14 +1116,18 @@ def test_aggregate_with_group_vars():
 
 
 def test_aggregate_with_prob_body():
-    """AGGREGATE with PROB body predicate in the conjunction."""
+    """AGGREGATE with PROB body predicate in the conjunction: the PROB is
+    translated as in any rule, not left as a marker atom."""
     result = _parse("ans(x, cnt) :- AGGREGATE[x](PROB[R(x)] = p @ count(x)) = cnt.")
 
     expected = Union(
         (
             Implication(
+                Symbol("fresh_00000002")(x_, PROB(x_)), Conjunction((R_(x_),))
+            ),
+            Implication(
                 Symbol("fresh_00000000")(x_, count_(x_)),
-                Conjunction((__PROB__(Conjunction((R_(x_),)), None, p_),)),
+                Conjunction((Symbol("fresh_00000002")(x_, p_),)),
             ),
             Query(
                 ans_(x_, cnt_),
@@ -1127,7 +1143,9 @@ def test_aggregate_with_marg_body():
     result = _parse("p(x, cnt) :- AGGREGATE[x](MARG[R(x)] = p @ count(x)) = cnt.")
 
     expected = Union(
-        (Implication(Symbol("fresh_00000000")(x_, PROB(x_)), R_(x_)),
+        (Implication(
+            Symbol("fresh_00000000")(x_, PROB(x_)), Conjunction((R_(x_),))
+         ),
          Implication(
              p_(x_, count_(x_)),
              Conjunction((Symbol("fresh_00000000")(x_, p_),)),
@@ -1144,7 +1162,9 @@ def test_aggregate_with_marg_body_ans_head_is_query():
     )
 
     expected = Union(
-        (Implication(Symbol("fresh_00000000")(x_, PROB(x_)), R_(x_)),
+        (Implication(
+            Symbol("fresh_00000000")(x_, PROB(x_)), Conjunction((R_(x_),))
+         ),
          Implication(
              Symbol("fresh_00000001")(x_, count_(x_)),
              Conjunction((Symbol("fresh_00000000")(x_, p_),)),
@@ -1229,15 +1249,17 @@ def test_multiple_mixed_prob_specs():
 
 
 def test_direct_extract_special_body_atoms_mixed():
-    """_extract_special_body_atoms with regular + PROB atoms."""
+    """_extract_special_body_atoms with regular + REL_RISK atoms."""
     t = DatalogTransformer()
     reg = FunctionApplication(Symbol("p"), (Symbol("x"),))
-    prob_marker = FunctionApplication(Symbol("__PROB__"), (reg, None, Symbol("z")))
-    conj = Conjunction((reg, prob_marker))
+    marker = FunctionApplication(
+        Symbol("__REL_RISK__"), (reg, reg, Symbol("z"))
+    )
+    conj = Conjunction((reg, marker))
     regular, prob_specs = t._extract_special_body_atoms(conj)
     assert len(regular) == 1
     assert len(prob_specs) == 1
-    assert prob_specs[0][0] == "__PROB__"
+    assert prob_specs[0][0] == "__REL_RISK__"
 
 
 def test_direct_extract_special_body_atoms_all_regular():
@@ -1251,19 +1273,15 @@ def test_direct_extract_special_body_atoms_all_regular():
     assert len(prob_specs) == 0
 
 
-def test_direct_extract_special_body_atoms_empty():
-    """_extract_special_body_atoms with only prob atoms."""
-    t = DatalogTransformer()
-    prob_marker = FunctionApplication(
-        Symbol("__PROB__"), (Symbol("p"), None, Symbol("z"))
-    )
-    marg_marker = FunctionApplication(
-        Symbol("__MARG__"), (Symbol("q"), None, Symbol("w"))
-    )
-    conj = Conjunction((prob_marker, marg_marker))
-    regular, prob_specs = t._extract_special_body_atoms(conj)
-    assert len(regular) == 0
-    assert len(prob_specs) == 2
+def test_prob_and_marg_are_probability_nodes_at_parse_time():
+    """PROB and MARG are `Probability` nodes of the body, which the engine
+    translates: no marker atom is read by name."""
+    for keyword in ("PROB", "MARG"):
+        rule = parser(f"q(x, p) :- a(x), {keyword}[b(x) // c(x)] = p")
+        probability = rule.formulas[0].antecedent.formulas[1]
+        assert isinstance(probability, Probability)
+        assert probability.event == Conjunction((Symbol("b")(x_),))
+        assert probability.known == Conjunction((Symbol("c")(x_),))
 
 
 def test_direct_transformer_minus_op_single():
@@ -1473,31 +1491,6 @@ def test_add_prob_arg_to_conjunction_non_fa_non_conj():
     assert result is constant
 
 
-def test_classify_prob_predicate_negation_non_fa():
-    """A negation of what is not an atom is classified by its free
-    variables, as any other formula."""
-    neg = Negation(Constant(True))
-    result = DatalogTransformer._classify_prob_predicate(neg)
-    assert result == ((), neg, False)
-
-
-def test_classify_prob_predicate_existential_non_fa_body():
-    """An existential over what is not an atom is classified by its free
-    variables: the bound one is not among them."""
-    body = Conjunction((Symbol("P")(Symbol("x"), Symbol("y")),
-                        Symbol("Q")(Symbol("y"))))
-    ep = ExistentialPredicate(Symbol("y"), body)
-    result = DatalogTransformer._classify_prob_predicate(ep)
-    assert result == ((Symbol("x"),), ep, False)
-
-
-def test_classify_prob_predicate_unknown_type():
-    """_classify_prob_predicate with an unsupported type returns None
-    (line 476)."""
-    result = DatalogTransformer._classify_prob_predicate(Constant(42))
-    assert result is None
-
-
 def test_prob_body_rule_prob_marker():
     """prob_body_rule with a PROB body predicate (non-MARG) hits the
     __PROB__ marker path (lines 540-545)."""
@@ -1548,46 +1541,6 @@ def test_build_aggregate_rule_prob_marker_in_body():
         'ans(c) :- AGGREGATE[x](PROB[P(x)] = p @ count(c)) = c.'
     )
     assert isinstance(result, Union)
-
-
-def test_extract_prob_result_var_string_marker_3_args():
-    """_extract_prob_result_var with string marker and 3-element args
-    (line 762)."""
-    rv = Symbol("p")
-    spec = ("__MARG__", (Symbol("P")(Symbol("x")), Symbol("cond"), rv))
-    result = DatalogTransformer._extract_prob_result_var(spec)
-    assert result == rv
-
-
-def test_extract_prob_result_var_string_marker_2_args():
-    """_extract_prob_result_var with string marker and 2-element args
-    (line 764)."""
-    rv = Symbol("p")
-    spec = ("__MARG__", (Symbol("P")(Symbol("x")), rv))
-    result = DatalogTransformer._extract_prob_result_var(spec)
-    assert result == rv
-
-
-def test_extract_prob_result_var_plain_tuple_3():
-    """_extract_prob_result_var with plain 3-element tuple (line 768)."""
-    rv = Symbol("p")
-    spec = (Symbol("P")(Symbol("x")), Symbol("cond"), rv)
-    result = DatalogTransformer._extract_prob_result_var(spec)
-    assert result == rv
-
-
-def test_extract_prob_result_var_plain_tuple_2():
-    """_extract_prob_result_var with plain 2-element tuple (line 770)."""
-    rv = Symbol("p")
-    spec = (Symbol("P")(Symbol("x")), rv)
-    result = DatalogTransformer._extract_prob_result_var(spec)
-    assert result == rv
-
-
-def test_extract_prob_result_var_none():
-    """_extract_prob_result_var with non-tuple returns None (line 772)."""
-    result = DatalogTransformer._extract_prob_result_var(Constant(42))
-    assert result is None
 
 
 def test_condition_transformation():
@@ -1663,15 +1616,13 @@ def test_marg_body_predicate_conditional():
 
 
 def test_an_event_that_cannot_be_classified_is_refused():
-    """A PROB or MARG over what the parser cannot classify is not dropped."""
-    t = DatalogTransformer()
-    head = Symbol("q")(Symbol("p"))
-    for marker in ("__PROB__", "__MARG__"):
-        spec = FunctionApplication(
-            Symbol(marker), (Symbol("event"), None, Symbol("p"))
-        )
-        with pytest.raises(NeuroLangFrontendException, match="event"):
-            t.rule([head, ":-", Conjunction((spec,))])
+    """A PROB or MARG over what is not a formula is not dropped."""
+    rule = Implication(
+        Symbol("q")(Symbol("p")),
+        Conjunction((Probability(Symbol("event"), TRUE, Symbol("p")),)),
+    )
+    with pytest.raises(NeuroLangFrontendException, match="event"):
+        TranslateProbability().walk(rule)
 
 
 @pytest.mark.parametrize("keyword", ["PROB", "MARG"])

@@ -13,7 +13,9 @@ from nl_core.datalog.horn_clauses import (
 from nl_core.probabilistic.expressions import (
     Condition,
     Expectation,
+    PROBABILITY_NODES,
     contains_expectation,
+    contains_probability,
 )
 
 
@@ -88,6 +90,26 @@ class ProbFol2DatalogMixin(PatternWalker):
             "a negation, a disjunction or an exists. Compute it in a rule "
             "of its own, m(e) :- EXPECT[x | a(x)] = e, and use m in the "
             "other rule."
+        )
+
+    @add_match(
+        Implication,
+        lambda imp: any(
+            contains_probability(formula)
+            and not isinstance(formula, PROBABILITY_NODES)
+            for formula in (
+                imp.antecedent.formulas
+                if isinstance(imp.antecedent, Conjunction)
+                else (imp.antecedent,)
+            )
+        ),
+    )
+    def refuse_misplaced_probability(self, imp):
+        raise ForbiddenExpressionError(
+            "PROB and MARG must be a conjunct of a rule body: they cannot "
+            "be under a negation, a disjunction or an exists. Compute the "
+            "probability in a rule of its own, m(x, p) :- PROB[a(x)] = p, "
+            "and use m in the other rule."
         )
 
     @add_match(
