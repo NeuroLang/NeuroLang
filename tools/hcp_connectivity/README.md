@@ -150,6 +150,20 @@ which are on the atlas's 2 mm FSL MNI152 grid, and, from `HCP_DIR`,
    none below -0.031. The negative side of the other parcels, mirrored,
    puts the pairs above 0.01 that chance alone would give at about 1.7 %.
 
+### With Tian's subcortex
+
+`--atlas schaefer400_tian` (on `voxel-functional` and on `combine
+voxel-functional`) takes the 400 Schaefer parcels and the 32 regions of
+Tian's subcortex (scale 2, `Tian_Subcortex_S2_3T`, on the same 2 mm grid;
+Tian's label where both have one) as the 432 regions, and the voxels of
+all of them as the voxels: the partial correlation of each voxel,
+cortical or subcortical, with each region, controlling for the other 431
+(a Tian voxel's own region is the mean without it, like a cortical
+voxel's). The tables are
+`parquet/schaefer400_17_tian_voxel_partial_functional_{mean,connectivity}.parquet`
+(the parts, `PARTS`, are those of the atlas: use another folder than the
+Schaefer-only run's).
+
 ## Population tractogram (the subcortex, a stop-gap, superseded)
 
 Superseded in the engines by the subjects' own tractography (below,
