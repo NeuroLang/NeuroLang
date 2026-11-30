@@ -163,19 +163,13 @@ assistant_examples:
       p_active(l, p0) :- PROB[active(l, s)] = p0
       ans(region, lift) :- cogat_definition('reward', d), p_active_given_close(d, region, p), p_active(region, p0), (lift == p / p0)
 
-  # Bayes factors (reverse inference): BF = P(T | R) / P(T | not R)
-  # = (P(R, T) / P(R)) / ((P(T) - P(R, T)) / (1 - P(R))), the probabilities
-  # being over selected_study; a BF above sqrt(10), about 3.16, is
-  # substantial evidence.
+  # Bayes factors (reverse inference): BF = P(T | R) / P(T | not R) =
+  # REL_RISK[T // R], the probabilities being over selected_study (the
+  # events T and R are over the same choice, with different names for its
+  # study); a BF above sqrt(10), about 3.16, is substantial evidence.
   - question: Decode the left middle temporal gyrus, which terms have a Bayes factor above 3.16 for its activation?
     datalog: |-
-      active_region(l) :- destrieux_activated(l, s), selected_study(s)
-      mentioned_term(t) :- mentions(s, t), selected_study(s)
-      cooccurrence(l, t) :- destrieux_activated(l, s), mentions(s, t), selected_study(s)
-      region_probability(l, p_r) :- PROB[active_region(l)] = p_r
-      term_probability(t, p_t) :- PROB[mentioned_term(t)] = p_t
-      joint_probability(l, t, p_rt) :- PROB[cooccurrence(l, t)] = p_rt
-      bayes_factor(l, t, bf) :- joint_probability(l, t, p_rt), region_probability(l, p_r), term_probability(t, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (destrieux_activated(l, s2) & selected_study(s2))] = bf
       ans(term, bayes_factor) :- bayes_factor('L G temporal middle', term, bayes_factor), (bayes_factor > 3.16)
 
   # The same decoding for a parcel of the Schaefer atlas (17Networks LH
@@ -183,26 +177,14 @@ assistant_examples:
   - question: Decode the left posterior cingulate and precuneus parcel of the Schaefer atlas, which terms have a Bayes factor above 3.16 for its activation?
     topic: "Decoding: from the brain to terms"
     datalog: |-
-      active_region(l) :- schaefer400_activated(l, s), selected_study(s)
-      mentioned_term(t) :- mentions(s, t), selected_study(s)
-      cooccurrence(l, t) :- schaefer400_activated(l, s), mentions(s, t), selected_study(s)
-      region_probability(l, p_r) :- PROB[active_region(l)] = p_r
-      term_probability(t, p_t) :- PROB[mentioned_term(t)] = p_t
-      joint_probability(l, t, p_rt) :- PROB[cooccurrence(l, t)] = p_rt
-      bayes_factor(l, t, bf) :- joint_probability(l, t, p_rt), region_probability(l, p_r), term_probability(t, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (schaefer400_activated(l, s2) & selected_study(s2))] = bf
       ans(term, bayes_factor) :- bayes_factor('17Networks LH DefaultA pCunPCC 1', term, bayes_factor), (bayes_factor > 3.16)
 
   # And for a region of the Tian atlas (pPUT lh): putamen, basal ganglia.
   - question: Decode the left posterior putamen of the Tian atlas, which terms have a Bayes factor above 3.16 for its activation?
     topic: "Decoding: from the brain to terms"
     datalog: |-
-      active_region(l) :- tian_activated(l, s), selected_study(s)
-      mentioned_term(t) :- mentions(s, t), selected_study(s)
-      cooccurrence(l, t) :- tian_activated(l, s), mentions(s, t), selected_study(s)
-      region_probability(l, p_r) :- PROB[active_region(l)] = p_r
-      term_probability(t, p_t) :- PROB[mentioned_term(t)] = p_t
-      joint_probability(l, t, p_rt) :- PROB[cooccurrence(l, t)] = p_rt
-      bayes_factor(l, t, bf) :- joint_probability(l, t, p_rt), region_probability(l, p_r), term_probability(t, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (tian_activated(l, s2) & selected_study(s2))] = bf
       ans(term, bayes_factor) :- bayes_factor('pPUT lh', term, bayes_factor), (bayes_factor > 3.16)
 
   - question: What is the Bayes factor of fear for the activation of the left amygdala?
@@ -211,11 +193,7 @@ assistant_examples:
       amygdala(s) :- tian_activated('mAMY lh', s)
       active_roi(s) :- amygdala(s), selected_study(s)
       close(q, s) :- similar_study(q, s), selected_study(s)
-      close_and_roi(q, s) :- similar_study(q, s), amygdala(s), selected_study(s)
-      roi_probability(p_r) :- PROB[active_roi(s)] = p_r
-      close_probability(q, PROB) :- close(q, s)
-      joint_probability(q, PROB) :- close_and_roi(q, s)
-      bayes_factor(q, bf) :- joint_probability(q, p_rt), roi_probability(p_r), close_probability(q, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(q, bf) :- REL_RISK[close(q, s) // active_roi(s2)] = bf
       ans(bayes_factor) :- cogat_definition('fear', d), bayes_factor(d, bayes_factor)
 
   - question: What is the Bayes factor of fear for the activation of the left amygdala, with its 95% confidence interval?
@@ -224,11 +202,7 @@ assistant_examples:
       amygdala(s) :- tian_activated('mAMY lh', s)
       active_roi(s) :- amygdala(s), selected_study(s)
       close(q, s) :- similar_study(q, s), selected_study(s)
-      close_and_roi(q, s) :- similar_study(q, s), amygdala(s), selected_study(s)
-      roi_probability(p_r) :- PROB[active_roi(s)] = p_r
-      close_probability(q, PROB) :- close(q, s)
-      joint_probability(q, PROB) :- close_and_roi(q, s)
-      bayes_factor(q, bf) :- joint_probability(q, p_rt), roi_probability(p_r), close_probability(q, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(q, bf) :- REL_RISK[close(q, s) // active_roi(s2)] = bf
       bf_replicate(b, q, bf) :- RESAMPLE[boot_studies](bayes_factor(q, bf)) = b
       interval(bf, percentile(x, 2.5), percentile(x, 97.5)) :- cogat_definition('fear', d), bayes_factor(d, bf), bf_replicate(b, d, x)
       ans(bayes_factor, ci_low, ci_high) :- interval(bayes_factor, ci_low, ci_high)
@@ -258,12 +232,7 @@ assistant_examples:
     datalog: |-
       near(s) :- peak_mni(x, y, z, s), (euclidean(x, y, z, 40.0, -60.0, 10.0) <= {kernel_radius_mm})
       active_roi(s) :- near(s), selected_study(s)
-      mentioned_term(t) :- mentions(s, t), selected_study(s)
-      cooccurrence(t, s) :- near(s), mentions(s, t), selected_study(s)
-      roi_probability(p_r) :- PROB[active_roi(s)] = p_r
-      term_probability(t, p_t) :- PROB[mentioned_term(t)] = p_t
-      joint_probability(t, p_rt) :- PROB[cooccurrence(t, s)] = p_rt
-      bayes_factor(t, bf) :- joint_probability(t, p_rt), roi_probability(p_r), term_probability(t, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
+      bayes_factor(t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // active_roi(s2)] = bf
       ans(term, bayes_factor) :- bayes_factor(term, bayes_factor), (bayes_factor > 3.16)
 
   # Co-activation: regions or points activated by the same study. A pair

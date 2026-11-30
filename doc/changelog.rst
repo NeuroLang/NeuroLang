@@ -494,6 +494,14 @@ Unreleased
   ``TranslateProbabilityMixin`` into the same rules; the last marker atom
   read by name of a rule body, and the transformer code that built rules
   from markers, go.
+- The engines of ``coordinate_meta_analysis`` (and those that extend it)
+  write ``relative_risk`` and ``relative_risk_llm`` with ``REL_RISK``, and
+  the Bayes factors of their examples as ``REL_RISK[T // R]``, instead of
+  as a ratio of ``PROB`` results. The values are the same; a voxel has a
+  row where the relative risk is a finite number, so that those that no
+  study of the term activates have the row 0 and those with an infinite
+  relative risk have none. ``ratios`` and ``ratios_llm`` keep the ratio
+  by hand, which gives the infinite values.
 
 **Bug fixes:**
 

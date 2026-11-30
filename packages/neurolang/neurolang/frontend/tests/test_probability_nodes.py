@@ -14,6 +14,7 @@ from nl_core.probabilistic.expressions import (
     Probability,
     ProbabilityNode,
     ProbabilityOfCount,
+    RelativeRisk,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
 from ...frontend import NeurolangDL, NeurolangPDL
@@ -21,6 +22,7 @@ from ...frontend import NeurolangDL, NeurolangPDL
 def test_the_nodes_of_a_body_share_their_ancestors():
     assert issubclass(Probability, ProbabilityNode)
     assert issubclass(ProbabilityOfCount, ProbabilityNode)
+    assert issubclass(RelativeRisk, ProbabilityNode)
     assert not issubclass(Expectation, ProbabilityNode)
     assert issubclass(Expectation, EventStatistic)
     assert issubclass(ProbabilityNode, EventStatistic)

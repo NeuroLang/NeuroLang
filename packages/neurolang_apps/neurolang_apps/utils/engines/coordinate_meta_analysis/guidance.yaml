@@ -36,14 +36,14 @@ assistant_guidance: >
   PROB[activation // topic] = p, or a ratio of probabilities (lift,
   Bayes factor) when it asks for an association: the lift of A given B,
   how much B raises the chance of A, is P(A | B) / P(A), from PROB rules
-  of yours (the rules lift and relative_risk are those of a term at
+  of yours (the rules lift and relative_risk, a REL_RISK, are those of a term at
   every voxel).  Regions listed (which regions, parcels, networks or
   structures a term, a topic or a seed activates or co-activates) get
   the lift of each, P(active | topic) / P(active): p_active(l, PROB)
   :- active(l, s), and (lift == p / p0) in the answer, ans(region,
   lift); or its Bayes factor, P(topic | active) / P(topic | not
-  active), when the question asks for evidence or reverse inference,
-  as the decoding examples do.  A question asking for an expected number or
+  active), REL_RISK[topic // active] = bf, when the question asks for
+  evidence or reverse inference, as the decoding examples do.  A question asking for an expected number or
   value (how many ... on average, the mean of a value over the studies) is
   EXPECT[f | event] = e over rules of yours joining selected_study, never a
   count: EXPECT[1 | active(l, s)] is the expected number of regions that a
