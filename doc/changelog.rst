@@ -70,6 +70,15 @@ Unreleased
   dollars and tokens, for a user or a group: once spent, their ``.ask`` is
   refused.  The REPL tells the tokens and dollars of each answer; the
   Anthropic models have their list prices in the assistant's defaults.
+- The Dalvi–Suciu solver lifts a union whose disjuncts select different
+  tuples of a probabilistic choice, which exclude each other, as the sum
+  of the probabilities of the groups of disjuncts that do not
+  (``ExclusiveDisjunctsPlan``): ``PROB[c('F') | c('T')]`` and the marginal
+  of a node of a Bayesian network written with one choice per row of each
+  probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
+  \mathrm{node}]`, were declined. On the 900 questions of the BLInD
+  benchmark (networks of 2 to 10 variables), the lifted solvers answer 333
+  exactly instead of 101; the others exceed the budget of the normal forms.
 
 - ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
   \lnot b)` of an event given another, per group; the rule is rewritten
