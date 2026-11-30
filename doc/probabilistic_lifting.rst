@@ -755,6 +755,31 @@ Deterministic builtins
    tuple, as :math:`C(0, 0) \land C(0, 1)` or :math:`C(x, x) \land C(0,
    1)`, make the conjunction false.
 
+   A ground atom :math:`C(\bar a)` of a choice, a conjunct, does decide
+   the atoms of :math:`C` within the other conjuncts, at any depth, as
+   soon as the query is flattened and before the budget of the normal
+   forms:
+
+   .. math::
+
+      C(\bar a) \land \varphi \equiv C(\bar a) \land
+      \varphi[\top / C(\bar a),\ \bot / C(\bar t)]
+
+   for every atom :math:`C(\bar t)` with, at a position, a constant other
+   than that of :math:`\bar a`, and the truth values are simplified, with
+   :math:`\top \lor \psi \equiv \top`
+   (:class:`~neurolang.probabilistic.expression_processing.ChoicesGivenAsserted`,
+   applied by both lifted solvers). An atom of :math:`C` with variables
+   that agree with :math:`\bar a` on its constants is kept. In a Bayesian
+   network written with one choice per row of each table (see "Bayesian
+   networks" in `Extensions of the Dalvi–Suciu algorithm`_), evidence on a
+   root, :math:`R(t)`, makes false the half of the unfolded union that
+   selects :math:`R(f)`: :math:`P[X_6 = t \mid X_0 = t]` on the chain
+   :math:`X_0 \to \dots \to X_6`, whose joint unfolds into 64
+   conjunctions, was declined by the budget, and is lifted from the 32 of
+   :math:`X_0 = t`. The proof is in `Correctness of the plans`_
+   ("Rewriting of the choices").
+
    An atom :math:`C(\bar v)` within a negated existential of a
    conjunction which asserts :math:`C(\bar u)` is made :math:`C(\bar u)`,
    when the variables of :math:`\bar v` that are not those of
@@ -2406,6 +2431,24 @@ Rewriting of the choices
    constant of its class. A class with two different constants has no
    solution, so the conjunction is false, and so is a disjunction all of
    whose disjuncts are; a false disjunct is dropped.
+
+   A ground conjunct :math:`C(\bar a)` decides the atoms of :math:`C`
+   elsewhere in its conjunction (``ChoicesGivenAsserted``). In a world
+   where :math:`C(\bar a)` is false, both sides of :math:`C(\bar a) \land
+   \varphi \equiv C(\bar a) \land \varphi'` are false. In a world where it
+   is true, :math:`C(\bar a)` is true in every assignment of the
+   variables, as it has none, and so is replaced by :math:`\top`; and an
+   atom :math:`C(\bar t)` with a constant :math:`t_k \neq a_k` is, under
+   every assignment :math:`\beta` of its variables, the tuple
+   :math:`C(\bar t\beta) \neq C(\bar a)`, false by Lemma 2, and so is
+   replaced by :math:`\bot`. A subformula and its replacement have the
+   same truth value under every assignment in that world, whether under
+   a negation, a quantifier or a disjunction, so :math:`\varphi` and
+   :math:`\varphi'` have the same truth value there (the replacement of
+   equivalents), and the two sides of the rewriting are equivalent in
+   every world. :math:`\top \lor \psi \equiv \top`, and the simplifications
+   of the truth values, hold in every interpretation. The rewriting only
+   needs at most one tuple of :math:`C` true.
 
    Within a negation, in every world and for every answer where
    :math:`C(\bar u)` holds, :math:`C(\bar v)` holds exactly when
