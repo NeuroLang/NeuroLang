@@ -601,6 +601,42 @@ Flattening
    The rules the query depends on are unfolded into its body, giving a
    union of conjunctive queries in disjunctive normal form.
 
+Exclusive views
+   The Dalvi–Suciu solver first keeps some intensional predicates out of
+   the unfolding, as probabilistic choices of the tuples of their
+   relations with their probabilities
+   (:func:`~neurolang.probabilistic.exclusive_views.program_with_exclusive_views`).
+   A predicate :math:`V` is a *view* of the query when
+
+   * it is *exclusive*, at most one of its tuples being true in every
+     world (``is_exclusive``): it is a choice, or each of its rules has
+     every variable of its head as an argument of a positive conjunct of
+     an exclusive relation, and any two of its rules have positive
+     conjuncts of the same exclusive relation with different constants at
+     a position;
+   * no probabilistic relation that its rules use is used by the rest of
+     the query, reached without going through :math:`V`;
+   * it is reached from the query through predicates which are not views,
+     and the query is not a single atom of :math:`V`.
+
+   The probability of each tuple of :math:`V` is that of the query
+   :math:`V(\bar x)`, lifted by the same solver first (recursively, with
+   its own views); a view it declines is unfolded. A query with a negation,
+   or rules with one, has no views. In a Bayesian network written with one
+   choice per row of each table (see "Bayesian networks" in `Extensions of
+   the Dalvi–Suciu algorithm`_), a node is exclusive, its rules selecting
+   different values of its parents; the parent of the queried node of a
+   tree is a view, so that :math:`P[X_9 = t]` on a chain of 10 variables
+   is the sum over :math:`v` of :math:`P[X_8 = v]\,P[C_{9,v}(t)]`, and
+   :math:`P[X_8 = v]` is computed so too, instead of the union of
+   :math:`2^9` conjunctions that the budget of the normal forms declined.
+   With :math:`P[X_5 = f \land X_9 = t]`, :math:`X_5` is a view, while the
+   nodes between them are not, :math:`X_5` using what :math:`X_9` uses. A
+   variable elimination on any tree is not achieved: :math:`P[X_9 = t \mid
+   X_0 = t]` has no view between :math:`X_0` and :math:`X_9`, all of which
+   use the table of :math:`X_0`. The proof is in `Correctness of the
+   plans`_.
+
 Constants of the query
    A rule is unfolded with the most general unifier of its head and the
    query's atom, so that a constant of the query, as in
@@ -2403,6 +2439,59 @@ Exclusive disjuncts
 
    *Termination.* With at least two groups, each group is a union of a
    proper subset of the disjuncts of :math:`Q`, smaller than :math:`Q`.
+
+Exclusive views
+   Let :math:`V` be a view of the query :math:`Q`, :math:`\mathcal R_V`
+   the probabilistic relations its rules use, and :math:`\mathcal R'` those
+   that the rest of the query uses without going through :math:`V`:
+   :math:`\mathcal R_V \cap \mathcal R' = \emptyset`.
+
+   *Exclusivity* (``is_exclusive``), by induction on the rules, the program
+   being non-recursive. A choice has at most one true tuple. Let every
+   relation of the positive conjuncts :math:`E_k` used below be
+   exclusive. Two tuples :math:`V(\bar a) \neq V(\bar b)` true in a world
+   are derived by rules :math:`r` and :math:`s` under assignments
+   :math:`\beta` and :math:`\gamma` that satisfy their bodies. If
+   :math:`r = s`, :math:`\bar a \neq \bar b` differ at a variable
+   :math:`h` of the head, which is an argument of a conjunct
+   :math:`E(\bar t)` of the body: :math:`E(\bar t\beta)` and :math:`E(\bar
+   t\gamma)` are two true tuples of :math:`E`, different at the position of
+   :math:`h`, which is impossible. If :math:`r \neq s`, their bodies have
+   conjuncts :math:`E(\bar t)` and :math:`E(\bar w)` with different
+   constants at a position, true tuples :math:`E(\bar t\beta) \neq E(\bar
+   w\gamma)`, impossible too. So at most one tuple of :math:`V` is true.
+
+   *Independence.* The tuples of :math:`V` in a world are a function of
+   the tuples of :math:`\mathcal R_V`, its rules being evaluated; the
+   query, :math:`V` not unfolded, is a function :math:`F` of the tuples of
+   :math:`V` and of those of :math:`\mathcal R'` (its other atoms unfolded).
+   The two families of random variables are disjoint, so independent (Lemma
+   1): with :math:`S_V` the random set of the true tuples of :math:`V`,
+
+   .. math::
+
+      P[Q] = \sum_{s} P[S_V = s]\; P[F(s, \cdot)],
+
+   the sum being over the sets :math:`s` of at most one tuple. The
+   distribution of :math:`S_V` is so given by :math:`P[S_V = \{\bar a\}] =
+   P[V(\bar a)]`, the marginals, and :math:`P[S_V = \emptyset] = 1 -
+   \sum_{\bar a} P[V(\bar a)]`. A choice of the tuples :math:`\bar a` with
+   the probabilities :math:`P[V(\bar a)]`, independent of the other
+   relations, has the same distribution, and gives :math:`P[Q]` the same
+   value. The choice is not of exactly one tuple, when the marginals sum to
+   less than 1, which the rules use only in
+   ``NegatedChoicesAsOtherTuples``: no view is made for a query with a
+   negation, nor through rules with one. The other uses of the choices,
+   Lemma 2 and the disjoint projections, need at most one tuple.
+
+   *Marginals.* :math:`P[V(\bar a)]` for every :math:`\bar a` is the query
+   :math:`V(\bar x)` lifted by the same solver, which declines a view it
+   does not lift: the view is then unfolded. A tuple without a row has
+   probability 0, as in the choice.
+
+   *Termination.* The query of the marginals of :math:`V` is a single atom
+   of :math:`V`, which is not a view of it, so its views are predicates
+   strictly below :math:`V` in the non-recursive program.
 
 Rewriting of the choices
    By Lemma 2, :math:`C(\bar x) \land C(\bar y) \equiv C(\bar x) \land

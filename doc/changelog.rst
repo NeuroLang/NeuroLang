@@ -19,6 +19,16 @@ Unreleased
 
 **New features:**
 
+- The Dalvi–Suciu solver plans an intensional predicate at most one of
+  whose tuples is true (a node of a Bayesian network written with one
+  choice per row of each table) as a probabilistic choice of its lifted
+  marginals, instead of unfolding its rules, when no other atom of the
+  query uses its probabilistic relations (``exclusive_views``): the
+  marginal of a node of a tree network is computed from that of its
+  parent, in time linear in the depth instead of a union of :math:`2^d`
+  conjunctions (``P[x9('T')]`` on a chain of 10 variables was declined).
+  Queries with a negation are unchanged.
+
 - The lifted solvers decide, as soon as a query is flattened, the atoms of
   a probabilistic choice that a ground conjunct of the same choice makes
   true or false (``ChoicesGivenAsserted``): :math:`C(a) \land \varphi`
