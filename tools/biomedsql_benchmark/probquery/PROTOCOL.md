@@ -207,3 +207,101 @@ reference, it is tested here.
 - *Also reported, paired with run B:* model calls per question, accuracy, the declarative share. The selection is on run B's refusals, so a fall
   partly regresses to the mean. This is a check of the sentence, not an estimate of its effect on the whole benchmark.
 - Infrastructure failures are rerun once and reported.
+
+## Amendment 8, before any scored model call (2026-11-30): Qwen3.6-27B on current NeuroLang, a no-guidance control and fresh questions
+**Why.** Runs B to D ran on NeuroLang master of 27 November (07793ce14), and the guidance (`PQ_GUIDANCE` v2, v3, `PQ_INSPECT`) was tuned on the same 143
+questions across amendments 5 to 7. Since then master has gained #1440 (PROB over an existential), #1441 and #1448 (`PROB[COUNT]`, `EXPECT[COUNT]`), #1456
+(`EXPECT` projects `_`), #1449 and #1465 (`REL_RISK`), #1450 (nullary atoms without parentheses), #1451 (the inspection sentence in the assistant's
+syntax reference), #1460 to #1466 (`True`/`False`, Keyword and IR nodes) and #1467 (grammar cache). Two things were missing: a control without the
+benchmark's guidance, to tell the effect of the engine from the effect of the guidance, and questions that the guidance was not tuned on. Qwen3.6-27B only.
+
+**NeuroLang commit.** `e3ff28833`, the tip of the branch `keywords/7-guidance-equivalences` of NeuroLang/NeuroLang, which is #1485 on top of
+`7aa992ccf` (#1466). **#1485 was not merged at the time of the runs.** It is one commit behind master `ecb624402`, which adds #1487 (a fix of the REPL
+viewer; no effect on the benchmark). The run's built copy is `/scratch/dwasserm/nl_probquery/master_g/` (its uv environment differs from run B's only in
+`pandas` 3.1.2 against 3.1.1 and `narwhals` 2.30.0 against 2.29.0, from the lock file).
+
+**What the agent sees.** `language_notes()` in `datalog_agent.py` reads the `biomedsql` engine's `guidance.yaml`, not `prompts.py`. But the agent's
+system prompt always holds the assistant's Datalog syntax reference (`prompts.reference("datalog")`, 6,236 characters, 1,918 Qwen tokens): so the
+sentence of #1451 on inspecting a probabilistic relation, the scope of `EXPECT` with `exists` and `_`, `EXPECT[COUNT]`, `PROB[COUNT]`, `REL_RISK`, and
+#1485's probability-only equivalences ("still write the construct, never this arithmetic over PROB results") reach **every arm**, including Q0. Hence:
+- **Q0 is a control without the benchmark's guidance, not a control without guidance.** It carries the repository's own reference, which now says
+  much of what QG's sentences say. The QG − Q0 difference measures what the benchmark's sentences add to that reference, and is expected to be smaller
+  than the run B effect over the original S2.
+- **Q0 against Qwen's original S2** measures the engine (fixes since the original run) together with the syntax reference of `e3ff28833`, not the
+  engine alone.
+
+**Arms**, both S2 (the NeuroLang ReAct agent on probabilistic Datalog, lifted solvers only), Qwen3.6-27B, the settings of amendment 4. The text of each
+arm is in `results/prompts/` (`<arm>_guidance.txt`, `<arm>_syntax_reference.txt`, `<arm>_system_prompt.txt`, counts in `tokens.txt`, tokenizer of
+`Qwen/Qwen3.6-27B-FP8`):
+- **Q0:** the base guidance only (`PQ_GUIDANCE` and `PQ_INSPECT` unset): the language notes of the `biomedsql` guidance, the uncertainty paragraph and the
+  form of the answer, 1,306 characters, **317 tokens**. The whole system prompt (without the listing of the engine's predicates, the same in both arms)
+  is 5,486 tokens.
+- **QG:** `PQ_GUIDANCE=v3 PQ_INSPECT=1`: Q0's text plus `RULES_V2`, `RULES_V3` and `RULES_INSPECT` of `datalog_agent.py` (quoted in amendments 5 to 7),
+  2,365 characters, **565 tokens**; whole system prompt 5,731 tokens.
+- No new wording. `RULES_INSPECT` and `RULES_V3` now say what the syntax reference says (the inspection sentence of #1451; the scope of `EXPECT`):
+  they are kept, frozen, in QG.
+
+**Question sets.**
+- **Fresh (primary):** `questions_fresh.json`, `gold_fresh.json`. Same builder (`questions.py`), templates and rules (the 25 templates; the candidates of
+  each template listed and sorted, visited in the order of one permutation of a numpy `default_rng`; kept when their lineage holds 2 to 20 uncertain
+  rows and their answer is not trivial; the first 6 scored, the next 2 dev; the restored templates drawn last). **Seed 20261130**, fixed before any
+  model answer (the first value tried; it was not changed). Gold from possible-world enumeration (`gold.py`, 10% checked by Monte Carlo: 0 failures of
+  18). With seed 5 and no exclusion the builder reproduces `questions.json` byte for byte, and the data tables have the same checksums as the ones the
+  original gold used (the original gold recomputed equals `gold.json`).
+- **The one rule changed:** every instance of the original set (scored and dev) is removed from each template's pool before the permutation, so that no
+  fresh question repeats an old one. Check: the literal parameter tuples of each template, fresh against original: **0 in common** (and 0 repeated within
+  the fresh set). The consequence is that some templates have fewer valid unseen instances: **P4e and P6d have none** (the original build found only 2 and
+  3 valid instances), **P4c has 4 scored and no dev**, the others have 6 scored and 2 dev. The fresh set is thus **136 scored questions in 23 templates**
+  (P1 18, P2 18, P3 18, P4 22, P5 24, P6 18, P7 18) and **44 dev questions**, not 143. (The task text refers to a literal draw "from pairs with signal"
+  of an "amendment 1": that rule belongs to the ladder benchmark (`replication/PROTOCOL_LADDER.md`), not to this one; the builder's coded rules are used.)
+- **Original (secondary):** `questions.json` and `gold.json`, the 143 scored questions of runs A to D, comparable with them.
+- The harness takes the set from `PQ_SET` (unset: original; `fresh`); each record carries its set; `score.py`, `classify_queries.py`, `check_lifted.py` and
+  `amend8.py` read the set's own files, so no id is joined to the other set's questions.
+
+**Classifier.** `classify_queries.py` is updated before the run: `MARG` and `REL_RISK` count as probability constructs (an answer written with
+`REL_RISK[...]` would otherwise be called hand-coded); `EXPECT[COUNT]` and `PROB[COUNT]` were already matched by `EXPECT[` and `PROB[`. Run again on the old result
+files it gives the same counts as before (Qwen original 90 declarative, Sonnet original 112, Sonnet run A 126, Sonnet run B 142, Qwen run B 136 + 5 of
+the rerun). The IR nodes (#1461 to #1466) change nothing the classifier reads: it reads the text of the final program.
+
+**Cells.** Q0 and QG, each on fresh and on original: four scored cells, `results/qwen36-27b-g-{q0,qg}-{fresh,orig}/S2.jsonl`. The 44 fresh dev questions
+are run first with both arms (`.../dev/S2.jsonl`), only to see that the harness runs on the current engine; **no guidance changes after the dev run**
+(`calls_taxonomy.py` error patterns may be updated to the engine's current messages, before the scored runs, since it only reads logs).
+
+**Readings, fixed now.**
+Primary, on the fresh set, paired by question, 95% intervals resampling the templates (10,000 draws, seed 5, as `score.py`):
+1. QG − Q0 accuracy (correct = within 1e-3 of gold; P7 within 1%; no answer is wrong);
+2. QG − Q0 share of declarative answers (`classify_queries.py`).
+
+Secondary:
+- the same two readings on the original set;
+- Q0 (original set) against Qwen's original S2 run (`results/qwen36-27b/`), paired by question: accuracy and declarative share;
+- QG (original set) against Qwen's run B (`results/qwen36-27b-guidance/` with its rerun), and, for P7, against run C (12/18) and, for the 15 questions of
+  amendment 7, against run D;
+- model calls per question, QG − Q0; the `calls_taxonomy.py` breakdown of the failed calls; accuracy per level and per template; the readings without
+  the restored templates (P4d, P4e, P5d, P6d).
+
+**Predictions, written before any scored call** (with what counts as failing):
+1. *QG ≥ Q0 on the declarative share by a clear margin* (fresh set). Confirmed: difference ≥ +0.10 with the interval above 0. Not shown: 0 < difference
+   < +0.10, or ≥ +0.10 with the interval touching 0. Failed: difference ≤ 0. Risk stated up front: Q0 already holds the syntax reference of the repository,
+   which now carries the same instructions in part; a small margin would be the finding.
+2. *QG ≥ Q0 on accuracy* (fresh set). Confirmed: difference ≥ 0. Tie: between −0.02 and 0 (at most 2 questions of 136). Failed: difference ≤ −0.02.
+   Whether the interval excludes 0 is reported, and "shown" is claimed only then.
+3. *On the original set, Q0 beats Qwen's original S2* (accuracy, 124/143; engine and syntax reference since the original run). Confirmed: at least 3
+   more questions right (≥ +0.021). Not shown: 1 or 2 more. Failed: not more.
+4. *P7 improves over run B because `_` is now projected* (QG, original set, 18 questions; run B 9/18, run C 12/18). Confirmed: ≥ 12/18. Partly: 10 or
+   11. Failed: ≤ 9. The wrong P7 answers are read to see whether an anonymous variable still causes them.
+
+**Fixed now.**
+- vLLM settings of amendment 4: `qwen36-27b-vllm` (hopper) or `qwen36-27b-vllm-ampere`, FP8, `--max-num-seqs 32`, the `qwen3_coder` tool parser, the
+  `qwen3` reasoning parser, context 65,536. Two servers are submitted (one per variant), the first to answer is used and the other cancelled.
+- Step limit 25, `max_tokens` 8,000, temperature 0, the tools and prompts of the agent unchanged; no sampling seed was passed in runs B to D and none is
+  now. Answers can still vary slightly between runs through batching on the GPU.
+- **Concurrency differs from runs B to D** (one client at a time): up to four clients run in parallel against the one server, one per cell. This is
+  disclosed; it changes times, not the questions, prompts or settings.
+- One run per question and cell. **Infrastructure failures** (the server unreachable, the model never called) are rerun once, on the same server or a
+  fresh one, reported, in a `-rerun` folder whose records replace the failed ones.
+- No new questions or gold after this commit. Every reading and prediction is reported, whichever way it comes out.
+- Engine bugs found are fixed at the root in a separate PR on NeuroLang master and reported; they are not worked around in the guidance.
+- **Build check before the runs** (`check_lifted.py`, a hand-written reference program per template on the engine of `e3ff28833`, never shown to an agent,
+  `results/check_lifted_g.txt`): 0 mismatches or refusals on the fresh set (164 questions, scored and dev, P4d and P5d skipped as refused) and on the
+  original set.

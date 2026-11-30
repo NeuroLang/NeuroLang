@@ -23,16 +23,19 @@ import json
 import re
 import sys
 from collections import Counter
-from pathlib import Path
+
+from arms import SET, qfile
 
 QUESTIONS = {
     q["id"]: (q.get("text") or q.get("question") or "")
     for q in (lambda d: d if isinstance(d, list) else d["questions"])(
-        json.load(open(Path(__file__).resolve().parent / "questions.json")))
+        json.load(open(qfile("questions"))))
 }
 
-CONSTRUCT = re.compile(r"\b(PROB|EXPECT_NORM|EXPECT)\s*\[")
-BOUND = re.compile(r"\b(?:PROB|EXPECT_NORM|EXPECT)\s*\[.*?\]\s*=\s*([A-Za-z_]\w*)")
+# MARG and REL_RISK (amendment 8) are probability constructs too.
+CONSTRUCT = re.compile(r"\b(PROB|MARG|EXPECT_NORM|EXPECT|REL_RISK)\s*\[")
+BOUND = re.compile(
+    r"\b(?:PROB|MARG|EXPECT_NORM|EXPECT|REL_RISK)\s*\[.*?\]\s*=\s*([A-Za-z_]\w*)")
 ARITH = re.compile(r"[+\-*/]|\blog\s*\(|\bexp\s*\(")
 FLOAT = re.compile(r"(?<![\w'\"])(?:0?\.\d+|1\.0+|0\.0+)(?![\w'\"])")
 AGG = re.compile(r"AGGREGATE")
@@ -43,7 +46,8 @@ def _comparisons(program):
     return re.findall(r"\(([^()]*(?:\([^()]*\)[^()]*)*==[^()]*(?:\([^()]*\)[^()]*)*)\)", program)
 
 
-def classify(record):
+def classify(record, questions=None):
+    """*questions*: id -> text of the record's set (default: PQ_SET's)."""
     if record.get("answer") is None:
         return "none"
     program = record.get("final_query") or ""
@@ -70,7 +74,7 @@ def classify(record):
     if len(constructs) > 1:
         # several probability constructs reaching the answer
         return "hybrid"
-    question = QUESTIONS.get(record.get("id"), "").lower()
+    question = (questions or QUESTIONS).get(record.get("id"), "").lower()
     quoted = re.findall(r"'([^']*)'", program)
     if any(c.lower() not in question for c in quoted):
         return "hand-grounded"
@@ -80,6 +84,10 @@ def classify(record):
 def main(paths):
     for path in paths:
         rows = [json.loads(line) for line in open(path)]
+        # Records of amendment 8 name their set: a mismatch would join the
+        # answers to the other set's questions by id.
+        assert all(r.get("set", SET or "original") == (SET or "original")
+                   for r in rows), f"{path}: records of another set"
         counts = Counter(classify(r) for r in rows)
         n = len(rows)
         print(f"{path}: {n} answers  " + "  ".join(

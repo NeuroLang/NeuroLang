@@ -17,7 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
-from arms import RESULTS_TAG
+from arms import RESULTS_TAG, SET, qfile
 HERE = Path(__file__).resolve().parent
 
 
@@ -47,12 +47,12 @@ def main():
 def run_arm(args):
 
     split = "dev" if args.dev else "scored"
-    questions = [q for q in json.load(open(HERE / "questions.json"))
+    questions = [q for q in json.load(open(qfile("questions")))
                  if q["split"] == split]
     if args.ids:
         wanted = args.ids.split(",")
         questions = [q for q in questions if q["id"] in wanted]
-    gold = json.load(open(HERE / "gold.json"))
+    gold = json.load(open(qfile("gold")))
     out_path = HERE / "results" / RESULTS_TAG / ("dev" if args.dev else "") / f"{args.arm}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = records(out_path)
@@ -81,7 +81,8 @@ def run_arm(args):
                 print(f"spend cap {args.max_usd} reached")
                 break
             rec = {"id": q["id"], "arm": args.arm, "level": q["level"],
-                   "template": q["template"], "split": split}
+                   "template": q["template"], "split": split,
+                   "set": SET or "original"}
             rec.update(run(q["question"]))
             spent += rec["usage"]["cost"]
             out.write(json.dumps(rec, default=str) + "\n")

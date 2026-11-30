@@ -1,6 +1,7 @@
 """Gold answers of PROTOCOL.md, independent of NeuroLang.
 
     uv run --no-sync python gold.py       # questions.json -> gold.json
+    uv run --no-sync python gold.py questions_fresh.json gold_fresh.json
 
 For each question, its lineage (the rows of the uncertain tables that can
 change its answer) is collected from the tables of ``data/`` with pandas, all
@@ -395,9 +396,9 @@ def lineage_sizes(db, template, params):
     return len(whole), max((len(u.lineage()) for u in us), default=0)
 
 
-def main():
+def main(src="questions.json", dst="gold.json"):
     db = DB()
-    questions = json.load(open(HERE / "questions.json"))
+    questions = json.load(open(HERE / src))
     out = {}
     for q in questions:
         whole, largest = lineage_sizes(db, q["template"], q["params"])
@@ -424,10 +425,12 @@ def main():
         print(f"MC {q['id']}: gold {g:.6f} mc {est:.6f} se {se:.2e} "
               f"{'ok' if ok else 'FAIL'}")
     print(f"MC check: {len(checked)} questions, {failures} failures")
-    json.dump(out, open(HERE / "gold.json", "w"), indent=1)
+    json.dump(out, open(HERE / dst, "w"), indent=1)
     lin = [v["lineage"] for v in out.values()]
     print(f"{len(out)} golds; lineage {min(lin)}-{max(lin)} rows")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main(*sys.argv[1:3])

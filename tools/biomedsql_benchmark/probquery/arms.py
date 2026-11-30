@@ -8,6 +8,8 @@ Anthropic as the preferred host), temperature 0, at most 8000 tokens per reply,
 with the client of the NeuroLang assistant (``OpenRouterClient``, which also
 records each call's host and cost as OpenRouter reports them).
 
+PQ_SET (amendment 8) chooses the question set, see ``qfile``.
+
 Another model (PROTOCOL.md, amendment 3) is chosen by the environment:
 ``PQ_MODEL`` (model id), ``PQ_BASE_URL`` (an OpenAI-compatible endpoint, e.g.
 vLLM), ``PQ_API_KEY_ENV`` (the variable holding its key) and
@@ -30,6 +32,15 @@ MODEL = os.environ.get("PQ_MODEL", "anthropic/claude-sonnet-5.5")
 BASE_URL = os.environ.get("PQ_BASE_URL", "https://openrouter.ai/api/v1")
 API_KEY_ENV = os.environ.get("PQ_API_KEY_ENV", "OPENROUTER_API_KEY")
 RESULTS_TAG = os.environ.get("PQ_RESULTS_TAG", "")
+# The question set (PROTOCOL.md, amendment 8): unset, the original 143
+# (questions.json, gold.json); PQ_SET=fresh, questions_fresh.json and
+# gold_fresh.json. Every reader of these files goes through ``qfile``.
+SET = os.environ.get("PQ_SET", "")
+
+
+def qfile(stem):
+    """The path of questions.json or gold.json of the chosen set."""
+    return HERE / (f"{stem}_{SET}.json" if SET else f"{stem}.json")
 OPENROUTER = "openrouter.ai" in BASE_URL
 MAX_TOKENS = 8000
 MAX_STEPS = 25

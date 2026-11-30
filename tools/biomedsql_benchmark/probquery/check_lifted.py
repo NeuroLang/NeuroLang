@@ -1,5 +1,5 @@
 """Build check, not part of any arm: a hand-written Datalog query per template,
-run on the S2 engine (lifted solvers only), against gold.json.
+run on the S2 engine (lifted solvers only), against gold.json (PQ_SET=fresh: gold_fresh.json).
 
     uv run --no-sync python check_lifted.py [--small]
 
@@ -19,7 +19,7 @@ import sys
 import time
 
 from engine import build
-from gold import HERE
+from arms import qfile
 
 DI_COLUMNS = 23     # drug_indication: drugName is column 2, mesh_heading 15
 
@@ -83,8 +83,8 @@ def main(small=False):
     t = time.time()
     nl = build(with_biomedsql=not small)
     print(f"engine built in {time.time() - t:.0f}s", flush=True)
-    questions = json.load(open(HERE / "questions.json"))
-    gold = json.load(open(HERE / "gold.json"))
+    questions = json.load(open(qfile("questions")))
+    gold = json.load(open(qfile("gold")))
     bad = 0
     for q in questions:
         if (small and q["template"] == "P7a") or q.get("engine_refused"):

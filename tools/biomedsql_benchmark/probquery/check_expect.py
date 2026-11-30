@@ -25,7 +25,7 @@ import pandas as pd
 from build_tables import DB
 from check_lifted import REFERENCE, listed
 from engine import build
-from gold import HERE
+from arms import qfile
 
 INDICATION = "DrugTargets_IndicationsAndTherapeuticUses.parquet"
 
@@ -54,8 +54,8 @@ def main():
         pd.read_parquet(DB / INDICATION).itertuples(index=False, name=None),
         name="drug_indication",
     )
-    questions = json.load(open(HERE / "questions.json"))
-    gold = json.load(open(HERE / "gold.json"))
+    questions = json.load(open(qfile("questions")))
+    gold = json.load(open(qfile("gold")))
     bad = 0
     for q in questions:
         template = q["template"]

@@ -1,6 +1,8 @@
 """The 168 questions of PROTOCOL.md: 7 levels x 3 templates x (6 scored + 2 dev).
 
     uv run --no-sync python questions.py     # -> questions.json
+    uv run --no-sync python questions.py --seed S --exclude questions.json \
+        --out questions_fresh.json            # amendment 8
 
 For each template, in the order of ``TEXT``, the candidate instances are listed
 from the tables of ``data/`` and sorted, then visited in the order of one
@@ -188,12 +190,20 @@ def text(template, params):
     return f"{TEXT[template].format(**names)} {UNCERTAINTY}"
 
 
-def main():
+def main(seed=SEED, out="questions.json", exclude=None):
+    """Draw the questions with *seed*; the instances of the file *exclude*
+    (PROTOCOL.md, amendment 8: the original set, scored and dev) are removed
+    from every pool before the permutation."""
     db = DB()
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(seed)
+    old = {}
+    if exclude:
+        for q in json.load(open(HERE / exclude)):
+            old.setdefault(q["template"], []).append(q["params"])
     questions = []
     for template in TEXT:
-        pool = candidates(db, template)
+        pool = [p for p in candidates(db, template)
+                if p not in old.get(template, [])]
         kept = []
         for i in rng.permutation(len(pool)):
             if acceptable(db, template, pool[i]):
@@ -201,8 +211,10 @@ def main():
                 if len(kept) == SCORED + DEV:
                     break
         print(f"{template}: {len(pool)} candidates, kept {len(kept)}")
-        # A refused template keeps as many as exist (scored first).
-        assert len(kept) == SCORED + DEV or template in RESTORED, template
+        # A refused template, or one whose pool the exclusion exhausts, keeps
+        # as many as exist (scored first).
+        assert (len(kept) == SCORED + DEV or template in RESTORED
+                or exclude), template
         for n, params in enumerate(kept):
             questions.append({
                 "id": f"{template}-{n}",
@@ -214,9 +226,17 @@ def main():
                 "engine_refused": template in REFUSED,
                 "question": text(template, params),
             })
-    json.dump(questions, open(HERE / "questions.json", "w"), indent=1)
+    json.dump(questions, open(HERE / out, "w"), indent=1)
     print(f"{len(questions)} questions")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--out", default="questions.json")
+    ap.add_argument("--exclude", default=None,
+                    help="a questions file whose instances are not drawn")
+    args = ap.parse_args()
+    main(args.seed, args.out, args.exclude)
