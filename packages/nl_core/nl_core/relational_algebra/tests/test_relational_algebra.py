@@ -445,7 +445,7 @@ def test_difference_of_named_relations_one_of_a_known_type():
     assert solution.value == NamedRelationalAlgebraFrozenSet(
         ("x", "h"), [(1, "a")]
     )
-    assert solution.type is AbstractSet[Tuple[int, str]]
+    assert solution.type == AbstractSet[Tuple[int, str]]
 
 
 def test_infer_relation_type():
