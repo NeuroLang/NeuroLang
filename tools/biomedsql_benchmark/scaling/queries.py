@@ -9,6 +9,9 @@ closed form (read-once shapes) and its possible-worlds semantics.
   (see ``RELATIONS``);
 * ``scallop``: the Scallop rules; ``scallop_post``: how the answer is
   completed outside Scallop (``None``, ``'sum'`` or ``'ratio'``);
+* ``answer_column``: (table, column) whose values are the candidate answers
+  of a multi-answer query (the ProbLog option ``per_answer``; ``None`` for
+  the queries with one answer);
 * ``kind``: ``safe`` or ``unsafe`` (non-hierarchical, #P-hard);
 * ``closed``: ``closed(tables) -> {answer key: probability}`` where one exists;
 * ``worlds``: ``worlds(world) -> {answer key: 0/1 or count}``, the semantics on
@@ -167,6 +170,7 @@ QUERIES = {
         problog='ans(S) :- te(D, G, S).\nquery(ans(_)).',
         scallop="ans(s) = te(d, g, s)",
         scallop_post=None, closed=closed_s1, worlds=w_s1,
+        answer_column=("test_evidence", "disease"),
     ),
     "S2": dict(
         title="existence through a join with a deterministic table",
@@ -223,6 +227,7 @@ QUERIES = {
         problog='ans(G) :- te(D, G, "AD"), reliab(D).\nquery(ans(_)).',
         scallop='ans(g) = te(d, g, "AD"), reliab(d)',
         scallop_post="sum", closed=closed_s6, worlds=w_s6,
+        answer_column=("test_evidence", "gene"),
     ),
     "U1": dict(
         title="R(x), S(x, y), T(y)",

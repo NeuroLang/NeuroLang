@@ -25,7 +25,6 @@ import numpy as np
 from queries import QUERIES, RELATIONS, UNCERTAIN, load_tables
 
 TOL = 1e-9
-EXACT = ("neurolang", "problog", "scallop-exact")
 MAX_LINEAGE = 20
 RELATIONS_SHORT = [v[1] for v in RELATIONS.values()]
 
@@ -81,10 +80,28 @@ def agree(a, b):
     return absd <= TOL or reld <= TOL, absd, reld
 
 
-def micro(root, out):
+def run_system(system, query, directory, cfg):
+    import run_one
+
+    if system == "neurolang":
+        return run_one.run_neurolang(query, directory, cfg)
+    if system == "problog":
+        return run_one.run_problog(query, directory, cfg)
+    k = cfg.get("k", run_one.DEFAULTS[system]["k"])
+    return run_one.run_scallop(query, directory, k)
+
+
+def micro(root, out, only=None):
+    """Possible worlds against every option set of the menu (``menu.py``).
+
+    ``only``: optional ``system:config_json`` list to restrict the options
+    (the chosen k of Scallop, added after the dev tuning).
+    """
+    import menu
     import run_one
 
     results = []
+    systems = ["neurolang", "problog", "scallop-exact", "scallop-topk"]
     for directory in sorted(Path(root).glob("micro*"), key=lambda p: int(p.name[5:])):
         for query in QUERIES:
             q = QUERIES[query]
@@ -94,76 +111,109 @@ def micro(root, out):
                    "truth": [[list(k) if isinstance(k, tuple) else k, v] for k, v in truth.items()]}
             nonzero = any(v > 0 and not np.isnan(v) for v in truth.values())
             row["nondegenerate"] = bool(nonzero and not any(np.isnan(v) for v in truth.values()))
-            for system in ("neurolang", "problog", "scallop-exact", "scallop-topk"):
-                try:
-                    if system == "neurolang":
-                        ans, _, info = run_one.run_neurolang(query, directory)
-                    elif system == "problog":
-                        ans, _, info = run_one.run_problog(query, directory)
-                    else:
-                        k = run_one.EXACT_K if system == "scallop-exact" else 3
-                        ans, _, info = run_one.run_scallop(query, directory, k)
-                    ok, absd, reld = agree(ans, truth)
-                    row[system] = {"ok": bool(ok), "abs": absd, "rel": reld, "info": info}
-                except Exception as e:  # noqa: BLE001
-                    row[system] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+            row["runs"] = {}
+            for system in systems:
+                configs = ([{}] if system == "scallop-topk" else
+                           [{"k": run_one.EXACT_K}] if system == "scallop-exact" else
+                           menu.options(system, query))
+                for cfg in configs:
+                    label = f"{system}:{run_one.config_id(system, cfg)}"
+                    try:
+                        ans, _, info = run_system(system, query, directory, cfg)
+                        ok, absd, reld = agree(ans, truth)
+                        row["runs"][label] = {"ok": bool(ok), "abs": absd, "rel": reld, "info": info}
+                    except Exception as e:  # noqa: BLE001
+                        row["runs"][label] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
             results.append(row)
             print(directory.name, query, m, row["nondegenerate"],
-                  {s: row[s].get("ok", row[s].get("error", "?")) for s in
-                   ("neurolang", "problog", "scallop-exact", "scallop-topk")}, flush=True)
+                  {s: v.get("ok", v.get("error", "?")) for s, v in row["runs"].items()}, flush=True)
     json.dump(results, open(out, "w"), indent=1)
 
 
+def label_of(r):
+    return f"{r['system']}:{r.get('config', 'default')}"
+
+
 def collect(results_dir):
+    """Runs of the standard caps, by (label, query, size); ``cap2`` runs apart."""
     runs = {}
     for f in Path(results_dir).glob("*.json"):
         r = json.load(open(f))
-        runs.setdefault((r["system"], r["query"], r["size"]), []).append(r)
+        if r.get("cap2"):
+            continue
+        runs.setdefault((label_of(r), r["query"], r["size"]), []).append(r)
     return runs
 
 
+def reference_answers(answers):
+    """The agreed exact answer when there is no closed form: the first exact
+    default run (NeuroLang, ProbLog, Scallop exact, in this order)."""
+    for label in ("neurolang:default", "problog:default", "scallop-exact:default"):
+        if label in answers:
+            return label
+    return None
+
+
 def agree_all(root, results_dir, out):
+    """Per (query, size) cell and run label: closed form, reference, pairs.
+
+    ``exact`` is True when the run's answers agree with the reference (the
+    closed form of S1 to S6; otherwise the agreed exact run) to 1e-9.  A run
+    that does not is ``inexact``: expected for a finite-k Scallop, a finding
+    for any other exact run.  Anchors (``real``, ``realscaled``) are sizes
+    whose data are in ``root/<name>``.
+    """
     runs = collect(results_dir)
     report = []
     for query, q in QUERIES.items():
-        sizes = sorted({k[2] for k in runs if k[1] == query})
+        sizes = sorted({k[2] for k in runs if k[1] == query}, key=str)
         for n in sizes:
+            directory = Path(root) / (f"n{n}" if isinstance(n, int) else n)
             truth = None
-            if q["closed"] is not None:
-                truth = q["closed"](load_tables(Path(root) / f"n{n}", q["tables"]))
+            if q["closed"] is not None and directory.exists():
+                truth = q["closed"](load_tables(directory, q["tables"]))
             answers = {}
-            for system in EXACT + ("scallop-topk",):
-                ok = [r for r in runs.get((system, query, n), []) if r["status"] == "ok"]
-                if not ok:
+            for (label, qq, nn), rs in runs.items():
+                if qq != query or nn != n:
                     continue
-                answers[system] = [
-                    {tuple(k): v for k, v in r["answers"]} for r in ok
-                ]
-            entry = {"query": query, "size": n, "systems": {}}
-            for system, reps in answers.items():
+                ok = [r for r in rs if r["status"] == "ok"]
+                if ok:
+                    answers[label] = [{tuple(k): v for k, v in r["answers"]} for r in ok]
+            ref = reference_answers(answers)
+            entry = {"query": query, "size": n, "reference":
+                     "closed form" if truth is not None else ref, "systems": {}}
+            exact_labels = [l for l in answers if not l.startswith("scallop-topk")]
+            for label, reps in answers.items():
                 e = {"repeats_identical": all(compare(reps[0], r)[0] == 0 for r in reps)}
                 if truth is not None:
                     ok, absd, reld = agree(reps[0], truth)
                     e["closed_form"] = {"ok": bool(ok), "abs": absd, "rel": reld}
-                entry["systems"][system] = e
-            names = [s for s in EXACT if s in answers]
+                    e["exact"] = bool(ok)
+                elif ref is not None:
+                    ok, absd, reld = agree(reps[0], answers[ref][0])
+                    e["exact"] = bool(ok)
+                    e["vs_reference"] = {"ok": bool(ok), "abs": absd, "rel": reld}
+                else:
+                    e["exact"] = None
+                entry["systems"][label] = e
             entry["pairs"] = {}
-            for i, a in enumerate(names):
-                for b in names[i + 1:]:
+            for i, a in enumerate(exact_labels):
+                for b in exact_labels[i + 1:]:
                     ok, absd, reld = agree(answers[a][0], answers[b][0])
                     entry["pairs"][f"{a}~{b}"] = {"ok": bool(ok), "abs": absd, "rel": reld}
-            if "scallop-topk" in answers and names:
-                absd, reld = compare(answers["scallop-topk"][0], answers[names[0]][0])
-                entry["topk_vs_" + names[0]] = {"abs": absd, "rel": reld}
             report.append(entry)
     json.dump(report, open(out, "w"), indent=1)
-    bad = [e for e in report
-           if any(not p["ok"] for p in e["pairs"].values())
-           or any(not v.get("closed_form", {"ok": True})["ok"]
-                  for s, v in e["systems"].items() if s in EXACT)]
-    print(f"{len(report)} (query, size) cells, {len(bad)} with a disagreement")
-    for e in bad:
-        print(e["query"], e["size"], e["pairs"], {s: v.get("closed_form") for s, v in e["systems"].items()})
+    bad = []
+    for e in report:
+        for label, v in e["systems"].items():
+            if label.startswith("scallop-topk") or v["exact"] is not False:
+                continue
+            if label.startswith("scallop-exact:") and label != "scallop-exact:default":
+                continue  # a finite k is expected to be inexact at some sizes
+            bad.append((e["query"], e["size"], label))
+    print(f"{len(report)} (query, size) cells, {len(bad)} unexpected disagreements")
+    for b in bad:
+        print(*b)
 
 
 if __name__ == "__main__":

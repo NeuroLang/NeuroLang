@@ -1,6 +1,8 @@
 """Synthetic tuple-independent tables with the schema of ../probquery.
 
-    python gen_data.py OUT_DIR            # the nine sizes and the micro instances
+    python gen_data.py OUT_DIR                  # the nine sizes and the micro instances
+    python gen_data.py --real REAL_CSV_DIR OUT_DIR
+                                                # the real-data anchors ``real`` and ``realscaled``
 
 Writes ``OUT_DIR/n<N>/<table>.csv`` (``N`` = rows of ``test_evidence``) and
 ``OUT_DIR/micro<seed>/<table>.csv``.  Everything is drawn from the histograms
@@ -16,8 +18,13 @@ of ``degrees.json`` (the real tables), with fixed seeds:
 * ``snp_flag(snp, prob)``, ``gene_marker(gene, prob)``: one row per snp / per
   gene of ``snp_causal``, ``prob`` 0.5 (the two unary tables of the #P-hard
   query U1).
-* ``dataset_reliable(dataset, prob)``, ``dataset_organ(dataset, organ)``: the
-  real 28 rows, whatever ``N``.
+* ``dataset_reliable(dataset, prob)``, ``dataset_organ(dataset, organ)``: one
+  row per dataset; the number of datasets grows with ``N`` at the real ratio
+  (28 datasets per 5979 evidence rows, at least ``MIN_DATASETS``).  Dataset
+  ``k`` is a copy of one of the 28 real datasets (taken in a fixed shuffled
+  order, so that the first four cover brain, blood and liver), with the
+  reliability, organ and (dataset, disease) frequencies of that real dataset;
+  copy ``j > 0`` is named ``<real name>#j``.
 * ``drug_target(drug, gene)``: ``round(0.346 G)`` drugs (``G`` genes of
   ``test_evidence``), the targets per drug as in the real table, the target
   genes drawn with the real popularity (resampled drugs-per-target
@@ -31,7 +38,9 @@ answers stay inside (0, 1) instead of saturating at 1.  The micro instances
 (brute-force check) keep the real bins.
 """
 
+import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -42,6 +51,8 @@ HERE = Path(__file__).resolve().parent
 DEG = json.load(open(HERE / "degrees.json"))
 SIZES = [100, 316, 1000, 3162, 10000, 31623, 100000, 316228, 1000000]
 MICRO_SEEDS = list(range(1, 13))
+MIN_DATASETS = 4
+DATASET_PERMUTATION_SEED = 7
 TABLES = [
     "test_evidence", "dataset_reliable", "snp_causal", "snp_flag",
     "gene_marker", "drug_target", "dataset_organ",
@@ -66,13 +77,32 @@ def draw_counts(rng, hist, total):
     return [k for k in out if k > 0]
 
 
+def scaled_datasets(n_e):
+    """Names of the datasets at size ``n_e``: copies of the real ones."""
+    real = sorted(DEG["dataset_reliable"])
+    order = np.random.default_rng(DATASET_PERMUTATION_SEED).permutation(len(real))
+    ratio = len(real) / DEG["test_evidence"]["rows"]
+    count = max(MIN_DATASETS, round(ratio * n_e))
+    names = []
+    for k in range(count):
+        name = real[order[k % len(real)]]
+        names.append(name if k < len(real) else f"{name}#{k // len(real)}")
+    return names
+
+
+def proto(name):
+    return name.split("#")[0]
+
+
 def generate(n_e, seed, datasets=None, diseases=None, scale=True, n_c=None):
     rng = np.random.default_rng(seed)
     te, sc, dt = DEG["test_evidence"], DEG["snp_causal"], DEG["drug_target"]
+    names = datasets if datasets is not None else scaled_datasets(n_e)
     pairs = {
-        k: v for k, v in te["dataset_disease"].items()
-        if (datasets is None or k.split("|")[0] in datasets)
-        and (diseases is None or k.split("|")[1] in diseases)
+        f"{name}|{k.split('|')[1]}": v
+        for k, v in te["dataset_disease"].items()
+        for name in names if proto(name) == k.split("|")[0]
+        if diseases is None or k.split("|")[1] in diseases
     }
     pair_p = np.array(list(pairs.values()), float)
     pair_p /= pair_p.sum()
@@ -130,16 +160,52 @@ def generate(n_e, seed, datasets=None, diseases=None, scale=True, n_c=None):
         for g in rng.choice(len(genes), size=k, replace=False, p=pop):
             rows.append((f"x{x}", genes[g]))
     target = pd.DataFrame(rows, columns=["drug", "gene"])
-    rel = pd.DataFrame(DEG["dataset_reliable"].items(), columns=["dataset", "prob"])
-    org = pd.DataFrame(DEG["dataset_organ"].items(), columns=["dataset", "organ"])
-    if datasets is not None:
-        rel = rel[rel.dataset.isin(datasets)]
-        org = org[org.dataset.isin(datasets)]
+    rel = pd.DataFrame(
+        [(n, DEG["dataset_reliable"][proto(n)]) for n in names],
+        columns=["dataset", "prob"])
+    org = pd.DataFrame(
+        [(n, DEG["dataset_organ"][proto(n)]) for n in names],
+        columns=["dataset", "organ"])
     return {
         "test_evidence": evidence, "dataset_reliable": rel, "snp_causal": snp,
         "snp_flag": flag, "gene_marker": marker, "drug_target": target,
         "dataset_organ": org,
     }
+
+
+REAL_FILES = ["test_evidence", "dataset_reliable", "dataset_organ",
+              "drug_target", "snp_causal"]
+
+
+def real_tables(src, scale):
+    """The real tables of ``../probquery/data`` (exported to CSV beforehand).
+
+    ``scale`` multiplies the probabilities of ``test_evidence`` and
+    ``snp_causal`` by ``min(1, 10 / rows)`` as in the synthetic sizes
+    (``realscaled``); unscaled (``real``) they contain rows of probability 1.
+    ``snp_flag`` and ``gene_marker`` do not exist in the real data: one row
+    per snp / gene of the real ``snp_causal``, probability 0.5, as in the
+    synthetic data.
+    """
+    t = {n: pd.read_csv(Path(src) / f"{n}.csv", keep_default_na=False)
+         for n in REAL_FILES}
+    if scale:
+        for n in ("test_evidence", "snp_causal"):
+            t[n]["prob"] = t[n]["prob"] * min(1.0, 10 / len(t[n]))
+    t["snp_flag"] = pd.DataFrame({"snp": sorted(t["snp_causal"].snp.unique()), "prob": 0.5})
+    t["gene_marker"] = pd.DataFrame({"gene": sorted(t["snp_causal"].gene.unique()), "prob": 0.5})
+    return t
+
+
+def main_real(src, out):
+    out = Path(out)
+    for n in REAL_FILES:
+        digest = hashlib.sha256((Path(src) / f"{n}.csv").read_bytes()).hexdigest()
+        print("sha256", n, digest[:16])
+    for name, scale in (("real", False), ("realscaled", True)):
+        tables = real_tables(src, scale)
+        write(tables, out / name)
+        print(name, {k: len(v) for k, v in tables.items()}, flush=True)
 
 
 def micro_datasets():
@@ -173,4 +239,7 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "--real":
+        main_real(*sys.argv[2:4])
+    else:
+        main(sys.argv[1])

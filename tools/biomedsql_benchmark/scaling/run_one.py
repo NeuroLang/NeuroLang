@@ -1,6 +1,12 @@
 """One run: one system, one query, one data directory, in this process.
 
-    python run_one.py SYSTEM QUERY DATA_DIR OUT.json
+    python run_one.py SYSTEM QUERY DATA_DIR OUT.json [CONFIG_JSON]
+
+CONFIG_JSON is one option set of the tuning menu of PROTOCOL.md (amendment 1):
+ProbLog ``{"kc": "sdd"|"fsdd"|"ddnnf", "per_answer": bool,
+"propagate_evidence": bool}``, Scallop exact ``{"k": int}``, NeuroLang
+``{"backend": "pandas"|"polars", "contractions": bool}``; omitted keys are the
+defaults (``DEFAULTS``).  ``config_id`` names an option set.
 
 SYSTEM is ``neurolang``, ``problog``, ``scallop-exact`` (topkproofs with k
 larger than any number of proofs: no proof is dropped) or ``scallop-topk``
@@ -18,6 +24,7 @@ Phases (seconds, ``time.perf_counter``, library imports excluded):
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -27,6 +34,19 @@ import pandas as pd
 from queries import QUERIES, RELATIONS, UNCERTAIN
 
 EXACT_K = 10**9
+DEFAULTS = {
+    "neurolang": {"backend": "pandas", "contractions": True},
+    "problog": {"kc": "sdd", "per_answer": False, "propagate_evidence": False},
+    "scallop-exact": {"k": EXACT_K},
+    "scallop-topk": {"k": 3},
+}
+
+
+def config_id(system, cfg):
+    """Name of an option set: the options that differ from the defaults."""
+    diff = [f"{k}={v}" for k, v in sorted(cfg.items())
+            if DEFAULTS[system].get(k) != v]
+    return "default" if not diff else ",".join(diff)
 
 
 def facts_of(name, df):
@@ -46,7 +66,13 @@ def read(directory, query):
 
 
 # ------------------------------------------------------------------ NeuroLang
-def run_neurolang(query, directory):
+def run_neurolang(query, directory, cfg=None):
+    cfg = {**DEFAULTS["neurolang"], **(cfg or {})}
+    from neurolang.config import config
+
+    if cfg["backend"] != DEFAULTS["neurolang"]["backend"]:
+        config.set_query_backend(cfg["backend"])
+    config.set("PROBABILISTIC_SOLVER", "contractions", str(cfg["contractions"]))
     from neurolang.frontend import NeurolangPDL
     from nl_core.probabilistic import (
         dalvi_suciu_lift as lift,
@@ -103,7 +129,7 @@ def problog_file(query, directory):
     """The ProbLog program of the query's data, written once (not timed)."""
     path = Path(directory) / f"problog_{query}.pl"
     if not path.exists():
-        tmp = path.with_suffix(".tmp")
+        tmp = path.with_suffix(f".tmp{os.getpid()}")
         tmp.write_text(problog_program(query, directory))
         tmp.rename(path)
     return path
@@ -121,34 +147,61 @@ def problog_program(query, directory):
     return "\n".join(out)
 
 
-def run_problog(query, directory):
+def run_problog(query, directory, cfg=None):
     from problog import get_evaluatable
     from problog.engine import DefaultEngine
     from problog.program import PrologString
+    from problog.logic import Constant, Term
 
+    cfg = {**DEFAULTS["problog"], **(cfg or {})}
+    q = QUERIES[query]
     path = problog_file(query, directory)
+    candidates = None
     t0 = time.perf_counter()
     program = PrologString(path.read_text())
     engine = DefaultEngine()
     database = engine.prepare(program)
+    if cfg["per_answer"]:
+        # one query per answer: the candidate answers are the values of the
+        # answer column in the data (read here, counted in ``load``)
+        table, column = q["answer_column"]
+        values = read(directory, query)[table][column]
+        candidates = sorted(set(values))
     t1 = time.perf_counter()
-    ground = engine.ground_all(database)
-    t2 = time.perf_counter()
-    evaluatable = get_evaluatable()
-    compiled = evaluatable.create_from(ground)
-    t3 = time.perf_counter()
-    result = compiled.evaluate()
-    t4 = time.perf_counter()
+    evaluatable = get_evaluatable(cfg["kc"])
     answers = {}
-    for term, p in result.items():
-        key = tuple(str(a).strip('"') for a in term.args)
-        answers[key] = float(p)
-    if QUERIES[query]["scallop_post"] == "sum":
+    if candidates is None:
+        ground = engine.ground_all(
+            database, propagate_evidence=cfg["propagate_evidence"])
+        t2 = time.perf_counter()
+        compiled = evaluatable.create_from(ground)
+        t3 = time.perf_counter()
+        result = compiled.evaluate()
+        t4 = time.perf_counter()
+        for term, p in result.items():
+            key = tuple(str(a).strip('"') for a in term.args)
+            answers[key] = float(p)
+    else:
+        tg = tc = te = 0.0
+        for c in candidates:
+            a = time.perf_counter()
+            term = Term("ans", Constant(json.dumps(str(c))))
+            ground = engine.ground_all(database, queries=[term])
+            b = time.perf_counter()
+            compiled = evaluatable.create_from(ground)
+            d = time.perf_counter()
+            result = compiled.evaluate()
+            e = time.perf_counter()
+            tg, tc, te = tg + b - a, tc + d - b, te + e - d
+            for _, p in result.items():
+                answers[(str(c),)] = float(p)
+        t2, t3, t4 = t1 + tg, t1 + tg + tc, t1 + tg + tc + te
+    if q["scallop_post"] == "sum":
         answers = {(): float(sum(answers.values()))}
     return answers, {
         "load": t1 - t0, "ground": t2 - t1, "compile": t3 - t2,
         "evaluate": t4 - t3, "infer": t4 - t1,
-    }, {"knowledge_compilation": type(compiled).__name__}
+    }, {"knowledge_compilation": cfg["kc"], "options": cfg}
 
 
 # -------------------------------------------------------------------- Scallop
@@ -190,20 +243,21 @@ def run_scallop(query, directory, k):
     }
 
 
-def main(system, query, directory, out):
+def main(system, query, directory, out, cfg=None):
+    cfg = json.loads(cfg) if cfg else {}
     if system == "neurolang":
-        answers, times, info = run_neurolang(query, directory)
+        answers, times, info = run_neurolang(query, directory, cfg)
     elif system == "problog":
-        answers, times, info = run_problog(query, directory)
-    elif system == "scallop-exact":
-        answers, times, info = run_scallop(query, directory, EXACT_K)
-    elif system == "scallop-topk":
-        answers, times, info = run_scallop(query, directory, 3)
+        answers, times, info = run_problog(query, directory, cfg)
+    elif system in ("scallop-exact", "scallop-topk"):
+        k = cfg.get("k", DEFAULTS[system]["k"])
+        answers, times, info = run_scallop(query, directory, k)
     else:
         raise SystemExit(f"unknown system {system}")
     json.dump(
         {
             "system": system, "query": query, "data": str(directory),
+            "config": config_id(system, cfg), "options": cfg,
             "answers": [[list(k), v] for k, v in sorted(answers.items())],
             "n_answers": len(answers), "times": times, "info": info,
         },
@@ -212,4 +266,4 @@ def main(system, query, directory, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])

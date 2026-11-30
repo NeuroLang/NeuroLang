@@ -73,3 +73,115 @@ the data.
 
 ## Output
 `plot.py`: one panel per query, `load + infer` against uncertain tuples loaded, log-log, a line per system, timeouts/ooms/errors marked, slopes in the legend; a memory figure; PNG and PDF in `results/`. `RESULTS.md`: setup, versions, node, tables of times, slopes, largest size finished, correctness, and what the figure does and does not show, saying plainly where ProbLog or Scallop matches NeuroLang.
+
+
+---
+
+# Amendment 1 (written before any new timed run; timestamp in `PROTOCOL.amend1.at`)
+
+**Why.** The first run (kept in `RESULTS.md`, section "Superseded: first run") had seven problems: up to 8 runs shared a node, so timings were
+noisy; a timeout or out-of-memory was a single observation; ProbLog and Scallop were not tuned; the "three largest sizes" slope was chosen after
+seeing the data; the deterministic tables did not grow with `n` (`dataset_reliable` stayed at 28 rows), so S3 to S6 saw a fixed number of
+datasets; the figure printed slope labels over the curves; Scallop top-3's error was reported only in the text. This amendment fixes the repairs
+before the new runs. Everything not mentioned here is as in the protocol above. Nothing in this amendment was chosen after a timing of the new
+generator or the new harness; the harness, generator and micro instances were smoke-tested for "parses and answers" and for the closed forms
+being inside (0, 1), with no timing used.
+
+## (a) Node use
+Every timed run, including the dev runs of (c), is a Slurm array task with `--exclusive --mem=0`, so one run (one chain) has a node alone. Node
+type: **Intel Xeon E5-2695 v3 @ 2.30 GHz, 56 logical CPUs, 503 GB, AlmaLinux 10.2**: the nodes `marg002`–`marg012` and `marg021` of partition
+`normal` (the most available type, 12 nodes; the other nodes have 128 to 257 GB). The array limit is `%12`, not more than the nodes. The node name,
+its CPU model, its 1-minute load before each run, the Slurm job and the versions are recorded in every run file. A run is one process, 1 thread
+per library. **Statistic: the median of 3 repeats of `load + infer`, with the min and max shown.** The 3 repeats of a chain are consecutive on the
+same node; different chains can run on different nodes of the type (node-to-node differences are not controlled, only reported).
+
+## (b) Failure repeats and double-cap runs
+Standard caps: 30 min wall, 32 GiB address space (unchanged). A size where the first repeat is not `ok` is the **failing size** of the chain:
+the 3 repeats are completed there (so a timeout or out-of-memory is 3 observations; a cell with some `ok` repeats and some failures is `mixed` and
+is drawn as a failure), then **one run at double the caps (2 h wall, 64 GiB address space)** is made at that size and reported separately
+(`_cap2` files, a separate column, never mixed with the standard-cap cell), then the chain stops (larger sizes are not run, as before).
+`calloc failed` / `malloc failed` (pysdd) are `oom` in the driver (they were relabelled after the first run).
+
+## (c) Tuning menu, the same rule for every system, fixed now
+**Option sets (the menu).** The first of each list is the default.
+- **ProbLog 2.3.0**: knowledge compiler `sdd` (default; `get_evaluatable()` returns it), `fsdd` (forward SDD) and `ddnnf` (the `dsharp` binary
+  shipped in `problog/bin/linux`); **S5** also with evidence propagation (`ground_all(propagate_evidence=True)`), crossed with the compilers;
+  **S1 and S6** (the queries with several answers) also with one query per answer (ground, compile and evaluate `ans(c)` separately for every
+  candidate answer `c`, the candidates being the values of the answer column of the data, read in `load`), crossed with the compilers.
+- **Scallop exact (`topkproofs`)**: `k` in 10, 30, 100, 300, 1000, 3000, 10000 and 10^9 (the default). The **smallest k that stays exact** is
+  sought (below).
+- **Scallop top-3**: not tuned. `k = 3` is its definition (Scallop's default approximate mode); it is exact only by chance and is always labelled
+  approximate.
+- **NeuroLang**: the settings documented in `doc/performance.rst` or `config.ini` that can change speed: `[RAS] backend` (`pandas`, the default,
+  or `polars`, the documented optional backend; `polars` 2.2.0 is installed in the venv, the only package added, the freeze diff is
+  `results/freeze.diff`), and `[PROBABILISTIC_SOLVER] contractions` (`True` default, `False`). `check_unate` is a soundness switch, not a
+  performance setting: excluded. `[CHASE]` and `[MAGIC_SETS]` settings do not apply to these queries (no recursion). The solver stack of the
+  benchmark (small dichotomy, then Dalvi-Suciu lifting; for U1, U2 then model counting) is the benchmark's definition, not a menu item.
+  NeuroLang gets no tuning beyond these, and the menu gives it fewer options than ProbLog.
+
+**Eligibility.** A ProbLog or NeuroLang option set is eligible only if it equals the possible-worlds enumeration to 1e-9 on every non-degenerate
+micro instance (12 instances x 8 queries; `check.py micro` runs the whole menu) and does not fail to run there. A finite Scallop `k` is not
+expected to pass that check; its exactness is checked as below.
+
+**Dev subset and rule.** Sizes **n = 10^3 and 10^4 for every query** (U1 and U2 as well; most options will fail there, and the fallback below
+applies), **one run each** at the standard caps on an exclusive node, 10^4 skipped if 10^3 failed. The dev sizes are also grid sizes (the
+tuning data are not held out; the choice depends on two sizes only). A dev run counts when it is `ok` and its answers agree to 1e-9 (absolute or
+relative) with the closed form (S1 to S6) or, for U1 and U2 (no closed form), with the finished default run of the dev set. An option's score is
+the number of dev sizes it finishes in order (0, 1 or 2) and then its `load + infer` at the largest of them.
+- ProbLog, NeuroLang: best = highest count, then lowest time. **The best replaces the default only if its count is higher, or its time at the
+  largest common size is at least 10% lower**; otherwise the default is the best.
+- Scallop exact: the **smallest `k` with the highest count** (finished and exact at the dev sizes).
+- **Fallback (every system): if no option finishes at a dev size, the default is the best.**
+`tune.py select` applies this mechanically and writes `results/tuning.json` and `results/tuning.md`, committed **before the grid starts**; "best"
+is never changed after the grid is seen. **Both the default and the best are run on the whole grid and both are reported** (one chain if they
+coincide). Because a finite `k` exact at 10^4 can drop proofs at 10^5, **every cell of a finite-k chain is checked at every size against the closed
+form / agreed exact answer to 1e-9; a cell that is not exact is `inexact`, is not counted as finished and is not drawn as an exact point.**
+Deviations from the menu or the rule are reported as deviations.
+
+## (d) Slopes: two ranges, fixed now
+Least-squares slope of log(median `load + infer`) on log(uncertain tuples loaded), over (i) **all sizes with n >= 10^3**, and (ii) **all sizes with
+n >= 10^5** (10^5, 316228, 10^6; three points), using the sizes where all 3 repeats are `ok` (and exact), only with at least 3 points. The slope
+of the process wall time and the standard error of the slope are reported. No other range (the "three largest" slope of the first run is
+dropped). Slopes are printed in `results/slopes.md` / `results/slopes.tex` and in the captions, not in the panels.
+
+## (e) Data: the deterministic tables grow too, plus real anchors
+The generator changes (`gen_data.py`): `dataset_reliable` and `dataset_organ` get one row per dataset, and the number of datasets grows with `n`
+at the real ratio (28 datasets per 5979 evidence rows: `round(28 n / 5979)`), at least **4** (the micro instances' count; below `n = 1000` the
+floor applies, and the evidence rows can then be fewer than `n`, because a gene has each (dataset, disease) at most once). A dataset is a copy of
+one of the real 28 (a fixed shuffled order, so that the first four cover brain, blood and liver), with that dataset's reliability, organ and
+(dataset, disease) frequencies. `drug_target`, `snp_flag`, `gene_marker` already scaled with the genes / snps. The probability scaling
+`min(1, 10 / rows)` and all fixed seeds are as before. Before the dev runs the closed forms of S1 to S6 were computed (untimed) at every size
+to check that no answer is 0, 1 or undefined (S3, S4, S5 included); the answers of S3 shrink with `n` (about 1/n) and stay positive.
+
+**Real anchors** (`real/`, `realscaled/`, `gen_data.py --real`): the real tables of `../probquery/data` (`test_evidence` 5979 rows,
+`dataset_reliable` 28, `dataset_organ` 28, `drug_target` 1951, `snp_causal` 23671), exported to CSV (sha256 in `RESULTS.md`), as one extra size
+per query after the sweep, 3 repeats at the standard caps, no double-cap run. `real` is unmodified; **it contains 805 rows of probability 1.0 and
+the existence answers saturate at 1**, so agreement and top-3 error there are weak checks and the time is the only informative measure.
+`realscaled` multiplies the probabilities of `test_evidence` and `snp_causal` by `min(1, 10 / rows)` as in the synthetic sizes, so its answers
+are inside (0, 1). The real data have no `snp_flag` / `gene_marker`: U1's unary tables are constructed (one row per snp / gene of the real
+`snp_causal`, probability 0.5). S2's real join `drug_target` x `test_evidence` is nearly empty (4% of the target genes have an evidence row).
+An anchor is run only if its number of uncertain tuples is at most that of the chain's failing size (otherwise it would run past a failure);
+else it is `not run`. The real anchor is one point, not a trend.
+
+## (f) Correctness: as before, extended to the menu
+1. Possible worlds on the 12 micro instances for every menu option (the eligibility test above) and for the chosen `k`.
+2. Closed forms of S1 to S6 at every size for every run that finished (default and best chains, anchors).
+3. Agreement of all exact runs to 1e-9 at every (query, size); a disagreement of a non-finite-k run is a finding (engine bug => fixed at the root
+   in a separate NeuroLang pull request with a brute-force test).
+4. **Scallop top-3 relative error** `|approx - exact| / |exact|` against the agreed exact answer (NeuroLang's default, which agrees with the
+   closed form and with ProbLog / Scallop exact where they finish) at every (query, size) where top-3 finishes: for multi-answer queries (S1 per
+   disease, S6 per gene against NeuroLang's per-gene relation, cross-checked with the closed form), the median and the maximum over the answers;
+   undefined where no exact system finished (U1, U2 at all but tiny sizes). Computed by `approx_error.py` from untimed in-process re-runs of
+   top-3 while the data exist (the re-run answers are checked equal to the timed run's), saved in `results/approx_error.json`.
+
+## Fairness and what favours NeuroLang
+Stated in advance, repeated in `RESULTS.md`: NeuroLang answers S5 (conditioning) and S6 (sum) natively whereas ProbLog and Scallop need Python
+post-processing; the safe queries are chosen to be liftable, the data scale their hierarchical structure; the safe queries have lineage that
+grows with `n`, which is the case for grounding systems; NeuroLang has the smallest tuning menu. Anything that favours ProbLog or Scallop (the
+fixed 0.5 to 1.5 s planning cost of NeuroLang, which dominates below 10^4 rows) is shown by the same plots.
+
+## Figures and tables (output)
+`plot.py` (vector PDF + PNG at 300 dpi, serif font, Okabe-Ito colours, exact = solid and filled, approximate = dashed and open, min-max error bars,
+failures as markers on the cap line explained in a shared legend, real anchor as a distinct marker, no slope text in the panels):
+Figure 1 six safe queries (double column), Figure 2 top-3 relative error (single column), Figure 3 U1 and U2 (single column), a memory figure,
+`results/slopes.md`, `results/slopes.tex`, `results/captions.md`.
