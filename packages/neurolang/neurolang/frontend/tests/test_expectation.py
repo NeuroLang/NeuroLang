@@ -39,11 +39,11 @@ LINK = [(1, "u"), (2, "u"), (2, "v"), (3, "v"), (4, "v")]
 SIZE = [("s1", 10.0), ("s2", 20.0), ("s3", 40.0)]
 
 
-def _engine():
-    nl = NeurolangPDL(
+def _engine(lifted_only=True):
+    nl = NeurolangPDL(**(dict(
         probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
         probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
-    )
+    ) if lifted_only else {}))
     for name, values in CHOICES.items():
         nl.add_probabilistic_choice_from_tuples(
             [(p, v) for v, p in values.items()], name=name
@@ -307,6 +307,52 @@ def test_f_must_use_variables_of_the_event():
         )
     assert "bind every variable of f" in str(error.value)
     assert "'z'" in str(error.value)
+
+
+def _linked_items(chosen, world):
+    """(g, x): item(g, x) and x linked to some u, each pair once."""
+    linked = {x for x, _ in LINK}
+    return [(g, x) for g, x in _items(chosen, world) if x in linked]
+
+
+def _selected_active(chosen, world):
+    """The selected study s, if it is active in some region."""
+    s = chosen["sel"]
+    return [s] if any(("act", (s, r)) in world for r in ("r1", "r2")) else []
+
+
+@pytest.mark.parametrize(
+    "lifted_only", [True, False], ids=["lifted", "default"]
+)
+@pytest.mark.parametrize("program, answers, f, normalised", [
+    # g is named, so summed; _ is projected: x = 2, linked to u and v, once
+    ("q(e) :- EXPECT[x | item(g, x), link(x, _)] = e",
+     lambda c, w: [((), (g, x)) for g, x in _linked_items(c, w)],
+     lambda g, gx: gx[1], False),
+    ("q(g, e) :- EXPECT[1 | item(g, x), link(x, _)] = e",
+     lambda c, w: _linked_items(c, w), lambda g, x: 1, False),
+    # a probabilistic _: the selected study active somewhere, not the pairs
+    ("q(e) :- EXPECT[1 | sel(s), act(s, _)] = e",
+     lambda c, w: [((), s) for s in _selected_active(c, w)],
+     lambda g, s: 1, False),
+    ("q(e) :- EXPECT_NORM[w | sel(s), size(s, w), act(s, _)] = e",
+     lambda c, w: [((), s) for s in _selected_active(c, w)],
+     lambda g, s: dict(SIZE)[s], True),
+])
+def test_an_anonymous_variable_of_the_event_is_projected(
+    lifted_only, program, answers, f, normalised
+):
+    nl = _engine(lifted_only)
+    nl.execute_datalog_program(program)
+    found = {row[:-1]: row[-1] for row in _engine_rows(nl)}
+    _assert_close(found, _expectation(answers, f, normalised=normalised))
+
+
+def test_an_anonymous_variable_in_f_is_refused():
+    with pytest.raises(NeuroLangException, match="an _ in f"):
+        _engine().execute_datalog_program(
+            "q(e) :- EXPECT[_ | item(g, _)] = e"
+        )
 
 
 def test_the_event_needs_a_variable():

@@ -884,7 +884,7 @@ def test_tuple_literal_three_elements():
 def test_parser_invalid_syntax():
     """Invalid syntax raises UnexpectedTokenError."""
     with pytest.raises(UnexpectedTokenError):
-        parser("this is not valid syntax at all!")
+        parser("p(x) :- :- q(x)")
 
 
 def test_query_no_args():

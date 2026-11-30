@@ -1552,8 +1552,8 @@ class TestErrorReporting:
         err = self.run_failing(capsys, program)
         lines = err.splitlines()
         error_line = lines.index("    5 | ans(x) :- B(x), not plays(x)")
-        assert lines[error_line + 1] == "      |" + " " * 21 + "^~~~"
-        assert "Location: line 5, column 21" in err
+        assert lines[error_line + 1] == "      |" + " " * 17 + "^~~~"
+        assert "Location: line 5, column 17" in err
         assert "Use '~' for negation" in err
 
     def test_did_you_mean_uses_engine_symbols(self, capsys):

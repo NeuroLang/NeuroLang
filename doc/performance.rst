@@ -48,6 +48,20 @@ The main sections are:
         whose own query optimiser reorders joins and for which computing
         relation sizes would force evaluation of lazy frames.
 
+``[PARSER]``
+    ``grammar_cache``
+        When ``True`` (default), the compiled tables of the Datalog grammar
+        are kept in a file, so that the first program a process parses
+        costs about 0.05 s instead of 0.3 s to 0.5 s of grammar
+        compilation, which a query run in a fresh process otherwise pays
+        every time.  The file is read back with ``pickle``, so it is only
+        used from a directory that belongs to the user and that no one
+        else can write: ``grammar_cache_dir`` if set, else
+        ``$XDG_CACHE_HOME/neurolang``, else ``~/.cache/neurolang``
+        (created with mode ``0700``); otherwise the grammar is compiled
+        each time.  Delete the file
+        at will; a changed grammar or ``lark`` version is recompiled.
+
 ``[PROBABILISTIC_SOLVER]``
     ``check_unate``
         When ``True`` (default), the lifted probabilistic solver verifies that

@@ -1410,3 +1410,48 @@ def test_negated_atoms_of_a_relation_selected_by_different_constants(
         return [p for p, in nl.execute_datalog_program(program)]
 
     assert solve(LIFTED_ONLY) == pytest.approx(solve(wmc))
+
+
+@pytest.mark.parametrize("solvers", [{}, LIFTED_ONLY])
+@pytest.mark.parametrize("event, holds", [
+    ("solo(1), ~exists(z; solo(z), (z > 2))", lambda w: 1 in w and 3 not in w),
+    ("solo(1), ~exists(z; solo(z), (z > 2), (z < 100))",
+     lambda w: 1 in w and 3 not in w),
+    ("exists(y; solo(y), (y < 3)), ~exists(z; solo(z), (z > 2))",
+     lambda w: bool({1, 2} & w) and 3 not in w),
+    ("exists(y; solo(y)), ~exists(z; solo(z), (z > 2))",
+     lambda w: bool(w) and 3 not in w),
+])
+def test_a_comparison_in_a_negated_existential_of_a_shattered_relation(
+    solvers, event, holds
+):
+    """
+    ``solo(1), ~exists(z; solo(z), (z > 2))`` was solved as ``solo(1),
+    ~exists(z; solo(z))``, of probability 0: the comparison is with its
+    atom in a conjunction of the query only as written, as a disjunction
+    in its normal form, so the sets that shattering splits ``solo`` into
+    had no condition on ``z > 2``, which it removed from the query. The
+    probability is that of the possible worlds.
+    """
+    import itertools
+
+    from .. import NeurolangPDL
+
+    facts = {1: .9, 2: .6, 3: .3}
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(facts)):
+        world = {v for v, here in zip(facts, present) if here}
+        if holds(world):
+            p = 1.
+            for v, here in zip(facts, present):
+                p *= facts[v] if here else 1 - facts[v]
+            expected += p
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, v) for v, p in facts.items()], name="solo"
+    )
+    [(found,)] = [
+        tuple(r) for r in
+        nl.execute_datalog_program(f"ans(p) :- PROB[{event}] = p")
+    ]
+    assert found == pytest.approx(expected)

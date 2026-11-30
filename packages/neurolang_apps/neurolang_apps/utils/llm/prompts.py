@@ -94,7 +94,9 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, studies) :- term_count(term, studies)`; without group
   `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
 - Probabilities over probabilistic relations (e.g. a probabilistic
-  choice): `ans(term, probability) :-
+  choice). A probabilistic relation cannot be queried as plain data: to
+  see its rows, query them with their probabilities,
+  `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
   `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
@@ -102,12 +104,17 @@ per line; the query is the rule whose head is `ans(...)`.
 - An expected number or value over a probabilistic relation:
   `ans(n) :- EXPECT[1 | term_association(s, t)] = n` sums the value
   before the bar over the answers of the event, each weighted by its
-  probability: the sum is over ALL the variables of the event that are
-  not in the answer, so project the ones that must not be summed with
-  `exists(d; ...)` (counting the drugs of a drug-target-dataset event
-  needs `exists(g, d; ...)`). The value uses only variables the event
-  binds: write `EXPECT[v | a(x), score(x, v)]`, never `EXPECT[score(x) |
-  a(x)]`. A conditional is `EXPECT[f(x) | a(x) // b(y)] = e`, and
+  probability: the sum is over ALL the named variables of the event that
+  are not in the answer, so project the ones that must not be summed with
+  `exists(d; ...)` or write them `_` (`EXPECT[1 | a(x, _)]` counts x).
+  To count the distinct values of x (the expected
+  number of x), write `EXPECT[COUNT(x) | a(x, y)] = n`: the other
+  variables are projected, as `EXPECT[1 | exists(y; a(x, y))]`, whereas
+  `EXPECT[1 | a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
+  only variables the event binds: write `EXPECT[v | a(x), score(x, v)]`,
+  never `EXPECT[score(x) | a(x)]`. A conditional is
+  `EXPECT[f(x) | a(x) // b(y)] = e`, and
   `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
   sum of the probabilities). Over a plain relation every tuple has
   probability 1, so it is the plain sum; it replaces a sum over a PROB
@@ -122,6 +129,11 @@ per line; the query is the rule whose head is `ans(...)`.
   studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
   the number an integer (at most about 19), and the counted variable
   occurs nowhere else in the rule.
+- How much more likely a is given b than given not b:
+  `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
+  per `r`; use it instead of dividing two PROB results or writing
+  `PROB[a // ~b]`. The events share no variable that is projected: write
+  `exists(x; ...)` with different names for each.
 - Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
   within 6 of a point; between the points of two relations it is fast
   only when both are stored relations, not rules.

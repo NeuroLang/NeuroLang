@@ -1343,7 +1343,10 @@ def _unsort_named_relation_type(type_, columns):
     the order of the *columns*. A type without tuple types is returned as
     it is.
     """
-    tuple_args = type_system.get_args(type_system.get_args(type_)[0])
+    row_type = type_system.get_args(type_)[0]
+    if not type_system.is_parameterized(row_type):
+        return type_
+    tuple_args = type_system.get_args(row_type)
     if len(tuple_args) != len(columns):
         return type_
     position = {

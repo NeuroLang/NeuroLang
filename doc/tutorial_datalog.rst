@@ -171,6 +171,13 @@ parentheses a comparison keeps its own: ``b(x), (x < 3)``.
    ``a(x) | b(x)``.  A conditional probability is written with ``//`` only.
    Before, ``|`` was a synonym of ``//``.
 
+A predicate without arguments, such as the event of a probabilistic query,
+may be written without parentheses: ``event`` is ``event()``, in a head
+(``event :- a(x), ~b``), in a body, and inside ``PROB[...]``, ``EXPECT[...]``
+and ``exists(...)``, as in ``ans(p) :- PROB[event] = p``. A fact is written
+``event.`` with its dot. ``ans()``, the head of a probabilistic rule
+(``event() :: 0.3 :- b(x)``) and ``RESAMPLE[...]`` keep their parentheses.
+
 2.3 The Query Predicate — ``ans(...)``
 ----------------------------------------
 
@@ -570,6 +577,99 @@ a relation of coverages:
 
     ans(label, p) :- PROB[COUNT(s) >= 10 | schaefer400_covered(label, s)] = p
 
+5.2.2 REL_RISK — Relative Risk
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``REL_RISK[a // b] = r`` is the relative risk of the event ``a`` given the event
+``b``: how many times more likely ``a`` is when ``b`` holds than when it
+does not,
+
+.. math::
+
+    \mathrm{RR} = \frac{P(a \mid b)}{P(a \mid \lnot b)}
+    = \frac{P(a \land b) / P(b)}{\big(P(a) - P(a \land b)\big) / \big(1 - P(b)\big)}.
+
+Write it with ``REL_RISK``, not as two ``PROB`` results divided in the rule, and
+not as ``PROB[a // ~b]``, which negates an existential: the lifted solvers
+often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
+deterministic atoms, comparisons, ``exists``); the variables of either
+that occur elsewhere in the rule are the groups :math:`g`, one row each,
+and the others are projected in their event, as in ``PROB``. The result
+variable joins the head of the rule.
+
+.. nl-repl::
+
+    0.9 :: peak('s1', 1).
+    0.6 :: peak('s1', 2).
+    0.3 :: peak('s1', 3).
+    0.5 :: peak('s2', 1).
+    0.5 :: peak('s2', 2).
+    0.4 :: peak('s3', 1).
+    ans(s, rr) :- REL_RISK[peak(s, x), (x < 3) // peak(s, y), (y > 1)] = rr
+
+Here ``peak(s, k)`` holds when study ``s`` has a peak of size ``k``; the
+event :math:`a` is that ``s`` has a peak smaller than 3 and :math:`b` that
+it has one larger than 1, and the two share the peaks of size 2, which
+makes them dependent. For ``s1``, :math:`P(a) = 0.96`, :math:`P(b) = 0.72`
+and :math:`P(a \land b) = 0.708` (the peak of size 2, or the peaks 1 and 3),
+so :math:`P(a \mid b) = 0.708 / 0.72 = 0.983`, :math:`P(a \mid \lnot b) =
+(0.96 - 0.708) / (1 - 0.72) = 0.9` and :math:`\mathrm{RR} = 1.093`. For
+``s2``, :math:`P(a) = 0.75`, :math:`P(b) = P(a \land b) = 0.5`: given
+:math:`b`, :math:`a` is certain, and given :math:`\lnot b` it has
+probability 0.5, so :math:`\mathrm{RR} = 2`. ``s3`` has no peak larger
+than 1, :math:`P(b) = 0`: no row, see below.
+
+**Undefined values.** A group has a row when the ratio is a finite
+number. It has none where :math:`P(b) = 0` (as for the conditional
+``PROB``), where :math:`P(b) = 1` (nothing to compare with) and where
+:math:`P(a \land \lnot b) = 0`, in which the relative risk is infinite (or
+0 / 0, if :math:`P(a \land b) = 0` too, or :math:`P(a) = 0`). It is not
+``NaN`` or ``inf``, which no comparison filters out as the absence of a row
+does. :math:`P(a \land b) = 0` with the others defined gives the row 0.
+:math:`P(a \land \lnot b)` is computed as :math:`P(a) - P(a \land b)`, a
+difference of two probabilities of the same magnitude when :math:`a` almost
+implies :math:`b`: its relative error grows as :math:`P(a \land \lnot b)`
+falls, and a value that is 0 in exact arithmetic but of the order of
+:math:`10^{-16}` as computed gives a very large ratio instead of no row.
+Read a relative risk of more than about :math:`10^{12}` as infinite.
+
+**The variables of the events.** Each event projects its own variables: a
+variable of both events that occurs nowhere else in the rule would be
+projected jointly in :math:`a \land b` but separately in :math:`a` and
+:math:`b`, for which :math:`P(a \land \lnot b) = P(a) - P(a \land b)` does
+not hold, so it is refused. Bind them with ``exists`` and different names
+(``REL_RISK[exists(x; a(x)) // exists(y; b(y))]``), or make them groups (write
+them in the head).
+
+**Why it is right, and the rewriting.** :math:`a` is the disjoint union of
+:math:`a \land b` and :math:`a \land \lnot b`, so
+:math:`P(a \land \lnot b) = P(a) - P(a \land b)`, and
+:math:`P(\lnot b) = 1 - P(b)`. The rule
+
+.. code-block:: neurolang
+
+    ans(g, r) :- REL_RISK[a(g, x) // b(g, y)] = r
+
+is rewritten into three ``PROB`` rules, none with a negation, and one rule
+that combines them,
+
+.. code-block:: neurolang
+
+    pa(g, PROB(g)) :- a(g, x)
+    pb(g, PROB(g)) :- b(g, y)
+    pab(g, PROB(g)) :- a(g, x), b(g, y)
+    ans(g, r) :- pa(g, wa), pb(g, wb), pab0(g, w), (wb < 1), (d == wa - w),
+                 (d > 0), (r == w * (1 - wb) / (d * wb))
+
+where ``pab0`` is the sum by group of ``pab`` and of 0 on the groups of
+``pa`` and ``pb``: ``PROB`` leaves out the groups of probability 0, and
+``pab`` has no row for a group where :math:`a` and :math:`b` exclude each
+other, whose :math:`P(a \land b)` is 0. The groups are those of ``pa``
+joined with ``pb`` (the ones of :math:`a` and of :math:`b` when they have
+different variables). A relative risk is thus solved by the lifted solvers
+exactly when ``a``, ``b`` and ``a, b`` are (see
+:ref:`probabilistic-lifting`).
+
 5.3 MARG — Marginal Probability of a Conjunction
 --------------------------------------------------
 
@@ -626,8 +726,12 @@ with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
 rule: ``EXPECT`` sums them. A variable that is not to be summed is
 written under an ``exists`` (``EXPECT[w | exists(y; a(x, y)), score(x, w)]``
-sums over the :math:`x` alone). The result variable joins the head of the
-rule, as the probability of ``PROB`` does.
+sums over the :math:`x` alone), or written ``_``, which is projected as in a
+negation: ``EXPECT[1 | a(x, _)]`` is ``EXPECT[1 | exists(y; a(x, y))]``, the
+expected number of :math:`x` (before, ``_`` was summed as a named variable,
+and this was the expected number of pairs). An ``_`` in ``f`` is refused, as
+no event binds it. The result variable joins the head of the rule, as the
+probability of ``PROB`` does.
 
 .. nl-repl::
 
@@ -644,6 +748,28 @@ studies of their number of terms. The sum is over the pairs
 .. nl-repl::
 
     ans(r, n) :- EXPECT[1 | selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
+
+**Counting distinct values.** ``EXPECT[COUNT(x) | a(g, x, y)] = n`` is the
+expected number of distinct values of ``x`` for which the event holds: the
+other variables of the event than the groups, ``y``, are projected, as
+``PROB[COUNT(x) >= k | event]`` (5.2.1) projects them. It is written
+``EXPECT[1 | exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
+``EXPECT[1 | a(g, x, y)]`` counts the pairs :math:`(x, y)`:
+
+.. nl-repl::
+
+    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[COUNT(s) | selected_study(s), mentions(s, t)] = n
+
+The first is the expected number of pairs (study, term), the mean number of
+terms of the selected study; the second is the expected number of studies
+that mention a term, the probability that the selected study mentions one,
+as the studies are counted once however many terms they mention. The counted
+variable occurs nowhere else in the rule (``EXPECT[COUNT(x) | ...]`` counts
+a single variable), ``//`` conditions as in ``EXPECT``, and
+``EXPECT_NORM[COUNT(x) | ...]`` is refused: the count divided by its own
+expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x) | ...]``
+see also the proof in :doc:`probabilistic_lifting`.
 
 **Why it is right.** Let :math:`S_g(W) = \{x : W \models a(g, x)\}` be the
 random set of answers of ``a`` in a possible world :math:`W`, and

@@ -850,6 +850,16 @@ def test_neurolang_dl_datalog_code_many_negations():
         (i,) for i in range(100) if i % 25 >= 20
     }
 
+
+def test_neurolang_dl_datalog_code_negated_empty_nullary_relation():
+    """The negation of an empty derived relation of no typed column holds:
+    the difference with it was a ValueError."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1,), (2,)], name="det")
+    neurolang.execute_datalog_program("ev() :- det(5)\nq(x) :- det(x), ~ev()")
+    res = neurolang.solve_all()["q"]
+    assert set(res.to_unnamed()) == {(1,), (2,)}
+
 @pytest.mark.parametrize(
     "body", ['traverses(x, "orbital") | temporal(y)', 'temporal(x) | ~q(x)']
 )
@@ -918,8 +928,33 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     B(x,y) :- 
     """
     )
-    expected = {'Signs': {'values': {'@', '∃', '('}}, 'Numbers': {'values': set()}, 'Text': {'values': set()},
-                'Operators': {'values': {'~', '¬'}}, 'Cmd_identifier': {'values': set()}, 'Functions': {'values': {'lambda'}}, 'Identifier_regexp': {'values': set()}, 'Reserved words': {'values': {'AGGREGATE', 'EXISTS', 'MARG', 'EXPECT', 'EXPECT_NORM', 'RESAMPLE', 'PROB', 'SUCC', 'exists'}}, 'Boleans': {'values': {'False', '⊤', '⊥', 'True'}}, 'Expression symbols': {'values': set()}, 'Python string': {'values': set()}, 'Strings': {'values': {'<identifier_regexp>', '<cmd_identifier>', '<iri>'}}, 'commands': {'values': set()}, 'functions': {'values': set()}, 'base symbols': {'values': set()}, 'query symbols': {'values': set()}}
+    expected = {'Signs': {'values': {'∃', '@', '('}},
+                'Numbers': {'values': set()},
+                'Text': {'values': set()},
+                'Operators': {'values': {'¬', '~'}},
+                'Cmd_identifier': {'values': set()},
+                'Functions': {'values': {'lambda'}},
+                'Identifier_regexp': {'values': set()},
+                'Reserved words': {'values': {'AGGREGATE',
+                                              'EXISTS',
+                                              'EXPECT',
+                                              'EXPECT_NORM',
+                                              'MARG',
+                                              'PROB',
+                                              'REL_RISK',
+                                              'RESAMPLE',
+                                              'SUCC',
+                                              'exists'}},
+                'Boleans': {'values': {'True', '⊥', 'False', '⊤'}},
+                'Expression symbols': {'values': set()},
+                'Python string': {'values': set()},
+                'Strings': {'values': {'<cmd_identifier>',
+                                       '<identifier_regexp>',
+                                       '<iri>'}},
+                'commands': {'values': set()},
+                'functions': {'values': set()},
+                'base symbols': {'values': set()},
+                'query symbols': {'values': set()}}
     assert res == expected
 
 

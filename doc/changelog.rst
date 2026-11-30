@@ -19,6 +19,18 @@ Unreleased
 
 **New features:**
 
+- ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
+  \lnot b)` of an event given another, per group; the rule is rewritten
+  into the ``PROB`` rules of :math:`a`, :math:`b` and :math:`a \land b`,
+  with no negation, since :math:`P(a \land \lnot b) = P(a) - P(a \land
+  b)`, and a rule that combines them. It is solved by the lifted solvers
+  exactly when the three ``PROB`` rules are, where the hand-written
+  ``PROB[a // ~b]``, a negated existential, is declined. A group where
+  :math:`P(b)` is 0 or 1 or :math:`P(a \land \lnot b)` is 0 has no row; a
+  variable shared by the two events and projected in both is refused. The
+  query assistant's syntax reference describes it, and the highlighting,
+  completion and help lists have it.
+
 - ``PROB[COUNT(x) >= k | a(g, x)] = p``: the probability that an event
   holds for at least (or ``>``, ``==``, ``!=``, ``<``, ``<=``) ``k``
   values of ``x``, per group; ``//`` conditions as in ``PROB``. The lifted
@@ -26,6 +38,15 @@ Unreleased
   values in time linear in the data for any ``k`` (the plan of at least
   ``k`` values was ``O(n^k)`` for ``k`` at most 4, of a single atom); it
   now covers events of several atoms, deterministic ones and comparisons.
+
+- ``EXPECT[COUNT(x) | a(g, x, y)] = n``: the expected number of distinct
+  values of ``x`` for which the event holds, per group, the other variables
+  of the event being projected: sugar for
+  ``EXPECT[1 | exists(y; a(g, x, y))] = n``, where ``EXPECT[1 | a(g, x, y)]``
+  counts the pairs. ``COUNT(x)`` names what is counted as in
+  ``PROB[COUNT(x) >= k | a]``, with its rules (one variable, occurring
+  nowhere else in the rule); ``//`` conditions as in ``EXPECT``;
+  ``EXPECT_NORM[COUNT(x) | a]`` is refused, it is always 1.
 
 - ``EXPECT[f | a] = e`` and ``EXPECT_NORM[f | a] = e``, the expected value
   of ``f`` summed over the answers of a probabilistic query,
@@ -222,6 +243,12 @@ Unreleased
   (``schaefer_activated``). They take about 90 s to compute the first
   time, then are kept with the engine's other tables (8 MB).
 
+- Query assistant: the syntax reference now says up front that a
+  probabilistic relation cannot be queried as plain data and that its rows
+  are seen with ``ans(x, p) :- PROB[a(x)] = p``; on the benchmark questions
+  where agents had hit the refusal, a local model fell from 14 questions
+  hitting it to 4.
+
 - REPL: the box of the assistant starts with one of the assistant's example
   questions chosen at random: filled in when the assistant can answer, as the
   grey hint otherwise. "Surprise me" picks another. Picking an example, a question or a query, fills
@@ -241,7 +268,21 @@ Unreleased
   engine's own tractogram is listed first, never removed, its *Index*
   putting it back (:doc:`tutorial_decoding`).
 
+- A predicate without arguments may be written without parentheses in the
+  standard syntax, ``event`` for ``event()``: in a head (``event :- a(x)``),
+  as a fact with its dot (``event.``, ``0.3 :: event``), and in a body, alone,
+  negated, in a conjunction or a disjunction, inside ``PROB[...]``,
+  ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
+  ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
+  parentheses.
+
 **Performance:**
+
+- The compiled tables of the Datalog grammar are cached in a file in the
+  user's cache directory (``[PARSER]`` in ``config.ini``): the first
+  parse of a process costs 0.05 s instead of 0.3 to 0.5 s. A query run in a
+  fresh process, as a benchmark or a script does, paid it as a fixed cost
+  that was 80 % of a small lifted query's time.
 
 - Lifted inference: the separator variable of a query need not be in the
   atoms of a deterministic relation, as ``organ`` in ``te_brain(d1, g),
@@ -412,6 +453,15 @@ Unreleased
 - The contributing guide has a *Code Rules* section (smallest change, reuse,
   walkers, minimal patterns, no private imports, bugs fixed with brute-force
   tests, lifting documented, defaults in configuration).
+  
+**Changes:**
+
+- ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` project the anonymous variables
+  ``_`` of their event, as a negation and a disjunct do, instead of summing
+  them: ``EXPECT[1 | a(x, _)]``, which was the expected number of pairs
+  :math:`(x, y)`, is now the expected number of :math:`x`, as
+  ``EXPECT[1 | exists(y; a(x, y))]``. Named variables are still summed; an
+  ``_`` in ``f`` is refused.
 
 **Bug fixes:**
 
@@ -588,6 +638,12 @@ Unreleased
   on navy (a contrast of 1.6). They are now the page's, each with a
   contrast of at least 4.5 (WCAG AA), dim text included.
   
+- ``RESAMPLE`` was not highlighted as a keyword, in the terminal and in the
+  REPL page: the keywords of the highlighting were a list written by hand.
+  They are now the words of the terminals of the Datalog grammar, as those
+  of SQUALL already were (which adds ``or`` to them), and the completion
+  counts a word of the grammar without a category as a reserved word.
+
 - REPL in the browser: *Map the studies* is offered for the columns of
   studies only. A map of voxels, ``ans(i, j, k, lift)``, offered a map of
   the studies in ``i``, ``j`` and ``k``, its voxel indices taken for
@@ -639,6 +695,25 @@ Unreleased
   assistant example of the left uncinate fasciculus, which compared the
   definitions of the 583 Cognitive Atlas concepts with the 14,371 studies
   and timed out, takes the 21 kinds of *memory*.
+
+- A query on the probabilistic facts of a predicate written in separate
+  submissions, as in the REPL (``0.9 :: peak('s1', 1).`` then ``0.6 ::
+  peak('s1', 2).``, then ``PROB[peak(s, x)] = p``), failed with an
+  ``AttributeError``: the facts were kept as rules, and only those of a
+  query-based fact were read as relations. They are now the relation of the
+  facts of one program.
+
+- A comparison of a variable with a constant inside a negated existential,
+  as ``solo(1), ~exists(z; solo(z), (z > 2))``, was dropped by the
+  shattering when the relation of its atom was shattered on a constant, and
+  the query solved as ``solo(1), ~exists(z; solo(z))``: the lifted solvers
+  and the default engine answered no row, or declined a liftable query,
+  where the probability is 0.63. The shattering now splits the relation
+  by the comparisons of the conjunctions of the query as written too.
+
+- The negation of an empty derived relation of no typed column
+  (``ev() :- det(5)``, ``q(x) :- det(x), ~ev()``) failed with a
+  ``ValueError``.
 
 
 v0.1a23 (2026-11-15)

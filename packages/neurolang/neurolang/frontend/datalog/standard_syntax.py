@@ -21,10 +21,11 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
+from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
-from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_free_variables,
@@ -41,6 +42,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
+from .sugar import count_groups, keyword_function, probability_rule
 from .lark_errors import lark_errors_as_neurolang
 
 # The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
@@ -116,7 +118,7 @@ agg_group_vars : cmd_identifier ("," cmd_identifier)*
 
 agg_fn_call : cmd_identifier "(" argument ")"
 
-probabilistic_rule : head PROBA_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (condition | body)
 
 rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
@@ -139,6 +141,7 @@ existential_predicate : exists "(" existential_body ")"
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
+      | identifier -> head_predicate
 head_predicate : (identifier | iri_identifier) "(" [ arguments ] ")"
 
 // "|" (or "\N{LOGICAL OR}") is a disjunction; "," binds tighter than it.
@@ -161,6 +164,7 @@ NEG_UNICODE : "\u00AC"
 // reduce/reduce collision): the priority reads it as a body formula, so
 // write "(f(x) < 3)" rather than "((f(x)) < 3)".
 predicate.2 : id_application
+          | int_ext_identifier -> id_application
           | iri_identifier "(" [ arguments ] ")" -> id_application
           | negated_predicate
           | existential_predicate
@@ -169,6 +173,7 @@ predicate.2 : id_application
           | prob_body_predicate
           | expect_body_predicate
           | expect_norm_body_predicate
+          | rel_risk_body_predicate
           | resample_body_predicate
           | marg_body_predicate
           | succ_body_predicate
@@ -187,6 +192,10 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
 // that of a disjunction in the event.
 expect_body_predicate : "EXPECT" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 expect_norm_body_predicate : "EXPECT_NORM" "[" argument OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+
+// REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
+// the probabilities of a, b and of a and b together, per group
+rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
 // a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p
@@ -227,7 +236,7 @@ probabilistic_fact : ( arithmetic_operation | int_ext_identifier ) PROBA_OP cons
 PROBA_OP : "::"
 
 probabilistic_choice_fact : ( arithmetic_operation | int_ext_identifier ) CHOICE_OP constant_predicate
-probabilistic_choice_rule : head CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
+probabilistic_choice_rule : head_predicate CHOICE_OP arithmetic_operation IMPLICATION (condition | body)
 CHOICE_OP : "^" | ":~:"
 
 command : "." cmd_identifier "(" [ cmd_args ] ")"
@@ -267,6 +276,7 @@ POW : "**"
 fact : head_predicate
 constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | ext_identifier))* ")"
                    | identifier "(" ")"
+                   | identifier
 
 ?literal : number | text | iri | tuple_literal
 
@@ -277,7 +287,7 @@ identifier : cmd_identifier | identifier_regexp
 identifier_regexp : IDENTIFIER_REGEXP
 IDENTIFIER_REGEXP : "`" /[0-9a-zA-Z\\/#%._:-]+/ "`"
 cmd_identifier : CMD_IDENTIFIER
-CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bAGGREGATE\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
+CMD_IDENTIFIER : /\\b(?!\\bexists\\b)(?!\\b\\u2203\\b)(?!\\bEXISTS\\b)(?!\\bst\\b)(?!\\bans\\b)(?!\\bnot\\s+[a-zA-Z_])(?!\\bAGGREGATE\\b)[a-zA-Z_][a-zA-Z0-9_]*(?:\\:[a-zA-Z_][a-zA-Z0-9_-]*(?=\\s*\\())?\\b/
 
 exists : EXISTS_WORD | EXISTS_SYMBOL
 EXISTS_WORD : "exists" | "EXISTS"
@@ -332,15 +342,52 @@ OPERATOR = {
 }
 
 
+def _grammar_cache_file():
+    """
+    The file holding the compiled tables of the grammar, or None when
+    the cache is off or its directory is not private to the user.
+
+    Lark unpickles the file, so it must not be a file others could have
+    written: the directory is created with mode 0700 and must belong to
+    the user and be writable by nobody else.
+    """
+    if not config.get_parser_grammar_cache():
+        return None
+    directory = config.get_parser_grammar_cache_dir() or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+        "neurolang"
+    )
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        status = os.stat(directory)
+    except OSError:
+        return None
+    if status.st_uid != os.getuid() or status.st_mode & 0o022:
+        return None
+    return os.path.join(directory, "datalog_grammar.lark")
+
+
 @functools.lru_cache(maxsize=None)
 def compiled_grammar():
     """
-    Compile the Datalog grammar on first use (it takes ~0.15 s).
+    Compile the Datalog grammar on first use (it takes ~0.3 s), or load
+    its tables from the cache file of :func:`_grammar_cache_file`.
 
     The nodes of its trees have their lines, which attach a ``%%``
     documentation block to the statement it precedes.
     """
-    return Lark(GRAMMAR, parser='lalr', propagate_positions=True)
+    options = dict(parser='lalr', propagate_positions=True)
+    cache = _grammar_cache_file()
+    if cache is None or os.path.exists(cache):
+        return Lark(GRAMMAR, cache=cache or False, **options)
+    # Lark writes the file as it compiles: write it aside and move it in
+    # place, so that a process loading it never reads half of it.
+    aside = f"{cache}.{os.getpid()}"
+    try:
+        return Lark(GRAMMAR, cache=aside, **options)
+    finally:
+        if os.path.exists(aside):
+            os.replace(aside, cache)
 
 
 def __getattr__(name):
@@ -514,7 +561,8 @@ class DatalogTransformer(Transformer):
 
     @staticmethod
     def _extract_special_body_atoms(conjunction):
-        """Separate __PROB__, __MARG__ and __COUNT__ marker atoms from regular atoms.
+        """Separate __PROB__, __MARG__, __COUNT__ and __REL_RISK__ marker
+        atoms from regular atoms.
 
         Returns (regular_formulas, prob_specs) where each prob_spec is
         a tuple of (marker_name, args).
@@ -525,7 +573,9 @@ class DatalogTransformer(Transformer):
         for f in formulas:
             if (isinstance(f, FunctionApplication)
                     and isinstance(f.functor, Symbol)
-                    and f.functor.name in ("__PROB__", "__MARG__", "__COUNT__")):
+                    and f.functor.name in (
+                        "__PROB__", "__MARG__", "__COUNT__", "__REL_RISK__"
+                    )):
                 prob_specs.append((f.functor.name, f.args))
             else:
                 regular.append(f)
@@ -682,10 +732,11 @@ class DatalogTransformer(Transformer):
                         outside_var_set.add(arg)
 
         for spec in prob_specs:
-            if spec[0] == "__COUNT__":
-                rules, atom = self._count_rules(
-                    *spec[1], outside_var_set - {spec[1][-1]}
-                )
+            if spec[0] in ("__COUNT__", "__REL_RISK__"):
+                rules, atom = (
+                    self._count_rules if spec[0] == "__COUNT__"
+                    else self._rel_risk_rules
+                )(*spec[1], outside_var_set - {spec[1][-1]})
                 fresh_rules += rules
                 query_body_atoms.append(atom)
                 if spec[1][-1] not in head_args:
@@ -719,7 +770,6 @@ class DatalogTransformer(Transformer):
 
             _, subject, _ = classified
             is_marg = marker_name == "__MARG__"
-            fresh_pred_sym = Symbol.fresh()
             outside_connect = {
                 v for v in outside_var_set if v != result_var
             }
@@ -743,11 +793,9 @@ class DatalogTransformer(Transformer):
                 fresh_body = Conjunction((subject,))
 
             # --- common head / atom (4 of 5 branches) ---
-            fresh_head = fresh_pred_sym(
-                *prob_vars, FunctionApplication(PROB, prob_vars)
-            )
+            fresh_pred_sym, rule = probability_rule(prob_vars, fresh_body)
             query_body_atoms.append(fresh_pred_sym(*prob_vars, result_var))
-            fresh_rules.append(Implication(fresh_head, fresh_body))
+            fresh_rules.append(rule)
 
             if result_var not in head_args:
                 head_args.append(result_var)
@@ -789,26 +837,7 @@ class DatalogTransformer(Transformer):
             raise NeuroLangFrontendException(
                 f"COUNT is compared to an integer, not {k}"
             )
-        free = extract_logic_free_variables(event)
-        known_free = (
-            extract_logic_free_variables(known) if known is not None
-            else set()
-        )
-        if not (isinstance(x, Symbol) and x in free) or x in outside:
-            raise NeuroLangFrontendException(
-                f"COUNT({x}) counts a variable of its event that does not "
-                "occur elsewhere in the rule"
-            )
-        group = tuple(sorted(
-            (free | (known_free & outside)) & outside, key=lambda v: v.name
-        ))
-        projected = free - set(group) - {x}
-        if known_free & ({x} | projected):
-            raise NeuroLangFrontendException(
-                "the variables of what is known are those of the groups: "
-                f"{sorted(v.name for v in known_free & ({x} | projected))}"
-                " are projected or counted by the event"
-            )
+        group, projected = count_groups(x, event, known, outside)
         terms = {
             ge: ((1, k.value),), gt: ((1, k.value + 1),),
             lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
@@ -842,11 +871,8 @@ class DatalogTransformer(Transformer):
                 c.formulas if isinstance(c, Conjunction) else (c,)
                 for c in copies
             )) + tuple(Constant(ne)(a, b) for a, b in combinations(xs, 2)))
-            if known is not None:
-                body = Condition(body, known)
-            pa = Symbol.fresh()
-            return pa, Implication(
-                pa(*group, FunctionApplication(PROB, group)), body
+            return probability_rule(
+                group, body, TRUE if known is None else known
             )
 
         probabilities = {
@@ -857,31 +883,112 @@ class DatalogTransformer(Transformer):
         if len(terms) == 1 and terms[0][1] >= 1:
             pa, rule = probabilities[terms[0][1]]
             return [rule], pa(*group, result_var)
-        rules = [rule for _, rule in probabilities.values()]
         anchor = probabilities[1][0]
-        value, weight, tag, total = (Symbol.fresh() for _ in range(4))
-        terms_symbol, sum_symbol = Symbol.fresh(), Symbol.fresh()
-        for index, (sign, j) in enumerate(terms):
+        weight = Symbol.fresh()
+        sources = []
+        for sign, j in terms:
             source = probabilities[j][0] if j >= 1 else anchor
-            scaled = (
+            sources.append((
+                (source(*group, weight),),
                 Constant(mul)(Constant(float(sign)), weight) if j >= 1
                 else Constant(float(sign))
-            )
-            rules.append(Implication(
+            ))
+        rules, total = DatalogTransformer._sum_rules(group, sources)
+        return (
+            [rule for _, rule in probabilities.values()] + rules,
+            total(*group, result_var)
+        )
+
+    @staticmethod
+    def _sum_rules(group, terms):
+        """Rules of ``total(g, sum(v))``, the sum by group of the values of
+        ``terms``, each a pair of body atoms and the expression of its
+        value. The terms are tagged by their index, so that equal values
+        are not merged, and a term without a row for a group adds 0 to it.
+        Returns the rules and ``total``.
+        """
+        value, tag = Symbol.fresh(), Symbol.fresh()
+        terms_symbol, sum_symbol = Symbol.fresh(), Symbol.fresh()
+        rules = [
+            Implication(
                 terms_symbol(*group, tag, value),
-                Conjunction((
-                    source(*group, weight),
-                    Constant(eq)(value, scaled),
+                Conjunction(body + (
+                    Constant(eq)(value, expression),
                     Constant(eq)(tag, Constant(index)),
                 ))
-            ))
+            )
+            for index, (body, expression) in enumerate(terms)
+        ]
         rules.append(Implication(
             sum_symbol(
                 *group, AggregationApplication(Symbol("sum"), (value,))
             ),
             Conjunction((terms_symbol(*group, tag, value),))
         ))
-        return rules, sum_symbol(*group, result_var)
+        return rules, sum_symbol
+
+    @staticmethod
+    def _rel_risk_rules(a, b, result_var, outside):
+        """Rules of ``REL_RISK[a // b] = result_var``, the relative risk
+        ``P(a | b) / P(a | not b)``.
+
+        With the variables of the events that occur *outside* them as the
+        groups g, and ``P(a and not b) = P(a) - P(a and b)``, which leaves
+        no negation to lift::
+
+            pa(g, PROB(g)) :- a      pb(g, PROB(g)) :- b
+            pab(g, PROB(g)) :- a, b
+            rr = P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b))
+
+        PROB drops the groups of probability 0: the groups are those of
+        ``pa`` joined with ``pb`` (without them the ratio is 0 / 0, or
+        undefined as P(b) = 0), and ``P(a and b)`` is read as 0 where
+        ``pab`` has no row, by a sum over tagged terms. No row is given
+        where P(b) = 1 or P(a and not b) = 0, the ratio being undefined or
+        infinite. Returns the rules and the atom ``rr(g, result_var)``.
+        """
+        free_a, free_b = (extract_logic_free_variables(e) for e in (a, b))
+        if (free_a & free_b) - outside:
+            raise NeuroLangFrontendException(
+                "REL_RISK compares events that share no projected variable: "
+                f"{sorted(v.name for v in (free_a & free_b) - outside)} "
+                "must occur elsewhere in the rule, or be renamed apart"
+            )
+        groups = [
+            tuple(sorted(free & outside, key=lambda v: v.name))
+            for free in (free_a, free_b, free_a | free_b)
+        ]
+        group_a, group_b, group = groups
+
+        (pa, rule_a), (pb, rule_b), (pab, rule_ab) = (
+            probability_rule(group_a, Conjunction(extract_conjuncts(a))),
+            probability_rule(group_b, Conjunction(extract_conjuncts(b))),
+            probability_rule(
+                group, Conjunction(extract_conjuncts(a) + extract_conjuncts(b))
+            ),
+        )
+        wa, wb, wab, joint, difference, result = (
+            Symbol.fresh() for _ in range(6)
+        )
+        rules, total = DatalogTransformer._sum_rules(group, [
+            ((pa(*group_a, wa), pb(*group_b, wb)), Constant(0.0)),
+            ((pab(*group, wab),), wab),
+        ])
+        ratio = Symbol.fresh()
+        rules.append(Implication(
+            ratio(*group, result),
+            Conjunction((
+                pa(*group_a, wa), pb(*group_b, wb), total(*group, joint),
+                Constant(lt)(wb, Constant(1.0)),
+                Constant(eq)(difference, Constant(sub)(wa, joint)),
+                Constant(gt)(difference, Constant(0.0)),
+                Constant(eq)(result, Constant(truediv)(
+                    Constant(mul)(joint, Constant(sub)(Constant(1.0), wb)),
+                    Constant(mul)(difference, wb)
+                )),
+            ))
+        ))
+        return [rule_a, rule_b, rule_ab] + rules, ratio(*group, result_var)
 
     def _build_aggregate_rule(self, head, group_vars, conjunction, agg_fn_call, result_var):
         fresh_pred_sym = Symbol.fresh()
@@ -896,10 +1003,13 @@ class DatalogTransformer(Transformer):
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
-            if any(spec[0] == "__COUNT__" for spec in prob_specs):
+            if any(
+                spec[0] in ("__COUNT__", "__REL_RISK__")
+                for spec in prob_specs
+            ):
                 raise NeuroLangFrontendException(
-                    "PROB[COUNT(...)] cannot be inside an AGGREGATE: "
-                    "aggregate the values of a rule that holds it"
+                    "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
+                    "AGGREGATE: aggregate the values of a rule that holds it"
                 )
             # Separate MARG specs (which need desugaring) from PROB specs
             # (which stay as markers in the conjunction body).
@@ -1071,15 +1181,31 @@ class DatalogTransformer(Transformer):
              known, ast[-1])
         )
 
-    def expect_body_predicate(self, ast):
+    def rel_risk_body_predicate(self, ast):
+        # REL_RISK[a // b] = r → [a, SEP, b, r]
+        self._refuse_expectation_in_prob(ast[0], ast[2])
+        return FunctionApplication(
+            Symbol("__REL_RISK__"), (ast[0], ast[2], ast[3])
+        )
+
+    def expect_body_predicate(self, ast, normalised=False):
         # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
-        # SEP and known None without "//"
+        # SEP and known None without "//". The anonymous variables of the
+        # event are projected, as in a negation, and summed in none.
         f, _, event, _, known, result = ast
-        return expectation(f, event, result, known)
+        if extract_logic_free_variables(f) & self.anonymous:
+            raise NeuroLangFrontendException(
+                "EXPECT[f | event]: an _ in f is a variable that the event "
+                "cannot bind; name it in the event and in f, as in "
+                "EXPECT[v | a(x, v)]"
+            )
+        return expectation(
+            keyword_function(f), self._hide_anonymous(event), result, known,
+            normalised=normalised,
+        )
 
     def expect_norm_body_predicate(self, ast):
-        f, _, event, _, known, result = ast
-        return expectation(f, event, result, known, normalised=True)
+        return self.expect_body_predicate(ast, normalised=True)
 
     def resample_body_predicate(self, ast):
         # RESAMPLE[boot](pred(x)) = b → ast = [boot, pred(x), b]
@@ -1239,7 +1365,7 @@ class DatalogTransformer(Transformer):
         )
 
     def head_predicate(self, ast):
-        if ast[1] is not None:
+        if len(ast) > 1 and ast[1] is not None:
             arguments = list(ast[1])
             arguments = self._wrap_aggregation_args(arguments)
             arguments = self._expand_implicit_prob(arguments)
@@ -1339,7 +1465,7 @@ class DatalogTransformer(Transformer):
         else:
             f = ast[0]
 
-        return FunctionApplication(f, args=ast[1])
+        return FunctionApplication(f, args=ast[1] if len(ast) > 1 else None)
 
     def minus_signed_id(self, ast):
         return Constant(mul)(Constant(-1), ast[0])
@@ -1566,6 +1692,9 @@ def strip_comment(line):
     return line
 
 
+_BARE_FACT = re.compile(r"\s*[A-Za-z_]\w*\.")
+
+
 def _preprocess(code):
     """Strip % comments and trailing Prolog-style dots before Lark parsing.
 
@@ -1578,7 +1707,10 @@ def _preprocess(code):
         line = strip_comment(line)
         # Strip trailing Prolog-style dot
         stripped = line.rstrip()
-        if stripped.endswith('.') and stripped != '.':
+        if _BARE_FACT.fullmatch(stripped):
+            # A fact without arguments, ``event.``, is ``event()``
+            line = stripped[:-1] + "()"
+        elif stripped.endswith('.') and stripped != '.':
             line = stripped[:-1]
         else:
             line = stripped
