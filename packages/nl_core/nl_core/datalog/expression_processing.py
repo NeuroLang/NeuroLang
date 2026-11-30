@@ -57,6 +57,7 @@ from nl_expr.logic.transformations import (
 from nl_expr.logic.unification import most_general_unifier
 from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import AggregatedVariableReplacedByConstantError
+from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
 from .expressions import AggregationApplication, TranslateToLogic
 
 EQ = Constant(operator.eq)
@@ -924,7 +925,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     def query_predicate(self, qpred):
         pred_symb = qpred.functor
         if pred_symb not in self.idb:
-            return qpred
+            return self._ground_fact_truth_value(qpred)
         ucq = self.idb[pred_symb]
         cqs = []
         for cq in ucq.formulas:
@@ -934,6 +935,19 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
                 exp = self.walk(exp)
             cqs.append(exp)
         return maybe_disjunct(cqs)
+
+    def _ground_fact_truth_value(self, atom):
+        """An atom of constants of a deterministic relation is true or
+        false; any other atom is kept."""
+        edb = self.program.extensional_database()
+        if atom.functor not in edb or edb[atom.functor].value.is_empty() \
+                or not all(isinstance(arg, Constant) for arg in atom.args):
+            return atom
+        relation = edb[atom.functor].value
+        if isinstance(relation, WrappedRelationalAlgebraSetBaseMixin):
+            relation = relation.unwrap()
+        row = tuple(arg.value for arg in atom.args)
+        return TRUE if row in relation else FALSE
 
     @add_match(
         FunctionApplication(Constant, (Constant, Constant)),

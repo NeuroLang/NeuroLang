@@ -133,6 +133,7 @@ from .ranking import (
 from .shattering import EQ, GT, LT, NE, shatter_constants
 from .transforms import (
     add_existentials_except,
+    check_lifting_budget,
     convert_rule_to_ucq,
     convert_to_cnf_existential_ucq,
     convert_to_dnf_existential_ucq,
@@ -251,6 +252,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         init_args=(query.consequent.functor.name,),
     ):
         flat_query_body = flatten_query(query.antecedent, cpl_program)
+        check_lifting_budget(flat_query_body)
 
     if FALSE in (
         flat_query_body,
@@ -802,6 +804,10 @@ def _at_least_copies(formula):
 
 
 MAX_COPY_VARIABLES = 4
+# Inclusion-exclusion expands a conjunction of m clauses into 2^m - 1
+# disjunctions and tests the containment of each pair of them, a second per
+# thousand pairs: a conjunction of more clauses is not lifted.
+MAX_INCLUSION_EXCLUSION_CLAUSES = 5
 
 
 def _copies_by_quantified_variable(atoms, variables, xs):
@@ -1697,7 +1703,7 @@ def dalvi_suciu_lift(rule, symbol_table):
 
     if (
         cnf_is_usable and
-        len(rule_cnf.formulas) > 1 and
+        1 < len(rule_cnf.formulas) <= MAX_INCLUSION_EXCLUSION_CLAUSES and
         _have_the_same_free_variables(rule_cnf.formulas)
     ):
         return inclusion_exclusion_conjunction(rule_cnf, symbol_table)

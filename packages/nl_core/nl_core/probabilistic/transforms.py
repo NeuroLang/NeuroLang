@@ -1,6 +1,8 @@
 from itertools import product
+from math import prod
 import logging
 
+from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expression_walker import ChainedWalker, ReplaceExpressionWalker
 from nl_expr.logic import (
     Conjunction,
@@ -436,3 +438,35 @@ def unify_existential_variables(query):
     query = ReplaceExpressionWalker(substitution).walk(query)
     query = add_existentials_except(query, variables_to_project)
     return query
+
+
+# The normal form of a query by distribution has as many clauses as the
+# product of the sizes of its disjunctions (conjunctions for the DNF), and
+# the containment tests that minimise it take hours past a few dozen.
+MAX_NORMAL_FORM_CLAUSES = 32
+
+
+def normal_form_size(formula, conjunctive):
+    """The number of clauses of the CNF (`conjunctive`) or the DNF of
+    `formula` by distribution: the sum of the sizes of the operands of the
+    operator of the normal form, the product of those of the other one."""
+    if isinstance(formula, (Conjunction, Disjunction)):
+        sizes = [normal_form_size(f, conjunctive) for f in formula.formulas]
+        if isinstance(formula, Conjunction) == conjunctive:
+            return sum(sizes)
+        return prod(sizes)
+    if isinstance(formula, Negation):
+        return normal_form_size(formula.formula, not conjunctive)
+    if isinstance(formula, ExistentialPredicate):
+        return normal_form_size(formula.body, conjunctive)
+    return 1
+
+
+def check_lifting_budget(formula):
+    """Refuse (the next solver of the stack answers) a query whose CNF and
+    DNF both have more than `MAX_NORMAL_FORM_CLAUSES` clauses."""
+    if min(normal_form_size(formula, True), normal_form_size(formula, False)) \
+            > MAX_NORMAL_FORM_CLAUSES:
+        raise UnsupportedSolverError(
+            "Normal form of more than %d clauses" % MAX_NORMAL_FORM_CLAUSES
+        )

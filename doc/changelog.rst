@@ -468,6 +468,18 @@ Unreleased
   a disjunct. Variables are frozen into values different from every
   constant.
 
+- A probabilistic query on a Bayesian network written as chains of
+  exclusive choices (one choice per row of each conditional probability
+  table, ``0.3 ^ c('T')``, ``0.7 ^ c('F')``) no longer runs for minutes in
+  the lifted solvers before the weighted model counter answers it. The
+  atoms of constants of a deterministic relation, as the magic predicates
+  of a query with constants, are true or false when the query is
+  flattened instead of staying in its normal forms, and the lifted solvers
+  decline a query whose normal forms both have more than 32 clauses, and
+  the Dalvi–Suciu solver a conjunction of more than 5 clauses for
+  inclusion–exclusion (a network of 10 variables took 7 s to 150 s or did
+  not finish, and now takes 1 s to 18 s).
+
 - A query of the Python query builder whose body holds a formula under
   ``&``, ``nl.exists(...)`` or ``nl.expect(...)`` (``nl.query((e.x,), e.a[e.x]
   & nl.exists(e.y, e.b[e.x, e.y]))``) failed with "Not a Datalog function
