@@ -11,6 +11,7 @@ from operator import add, eq, ge, gt, le, lt, mul, ne, pow, sub, truediv
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expressions import AggregationApplication
+from nl_expr.config import config
 from nl_expr.expressions import (
     Command,
     Constant,
@@ -44,16 +45,6 @@ from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .sugar import count_groups, keyword_function, probability_rule
 from .lark_errors import lark_errors_as_neurolang
-
-# The greatest number of conjuncts of the query of PROB[COUNT(x) >= k]: k
-# copies of the event and the comparison of each pair, whose size the
-# transformations of the lifting, which recurse on it, bear to about 240
-# (k = 21 of an atom); its preparation takes some 10 s at k = 20.
-MAX_COUNT_CONJUNCTS = 200
-
-# The greatest count of an event that the lifted solvers do not plan, which
-# model counting solves in a time exponential in it.
-MAX_UNLIFTED_COUNT = 4
 
 # Aggregation function names recognised in rule head arguments.
 AGGREGATION_FUNCS = frozenset(
@@ -846,20 +837,25 @@ class DatalogTransformer(Transformer):
         }[comparison.value]
         terms = tuple((sign, max(j, 0)) for sign, j in terms)
 
+        max_unlifted = config.getint("PROBABILISTIC_SOLVER", "max_unlifted_count")
+        max_conjuncts = config.getint(
+            "PROBABILISTIC_SOLVER", "max_count_conjuncts"
+        )
+
         def probability(j):
-            if j > MAX_UNLIFTED_COUNT and any(
+            if j > max_unlifted and any(
                 isinstance(f, Disjunction) for f in extract_conjuncts(event)
             ):
                 raise NeuroLangFrontendException(
                     f"COUNT up to {j} values of a disjunction: the lifted "
                     "solvers do not plan it, and model counting is "
-                    f"exponential in the count (at most {MAX_UNLIFTED_COUNT})"
+                    f"exponential in the count (at most {max_unlifted})"
                 )
             size = j * len(extract_conjuncts(event)) + j * (j - 1) // 2
-            if size > MAX_COUNT_CONJUNCTS:
+            if size > max_conjuncts:
                 raise NeuroLangFrontendException(
                     f"COUNT up to {j} values needs a query of {size} "
-                    f"conjuncts, more than the {MAX_COUNT_CONJUNCTS} that "
+                    f"conjuncts, more than the {max_conjuncts} that "
                     "the lifting handles"
                 )
             copies, xs = [event], [x]

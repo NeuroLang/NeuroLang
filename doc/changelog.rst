@@ -507,6 +507,15 @@ Unreleased
   a disjunct. Variables are frozen into values different from every
   constant.
 
+- The limits of the lifted solvers and of ``PROB[COUNT(...)]``, which were
+  constants spread over ``dalvi_suciu_lift.py``, ``ranking.py``,
+  ``transforms.py`` and ``standard_syntax.py``, are options of the
+  ``[PROBABILISTIC_SOLVER]`` section of ``config.ini``, read when the query
+  is lifted: ``max_normal_form_clauses`` (32), ``max_inclusion_exclusion_clauses``
+  (5), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4),
+  ``max_ranked_variables`` (2), ``max_count_conjuncts`` (200) and
+  ``max_unlifted_count`` (4). Their values are unchanged.
+
 - A probabilistic query on a Bayesian network written as chains of
   exclusive choices (one choice per row of each conditional probability
   table, ``0.3 ^ c('T')``, ``0.7 ^ c('F')``) no longer runs for minutes in
