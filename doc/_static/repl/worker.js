@@ -15,7 +15,7 @@
 // puts them on Python's path, as it is pure Python.
 
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs";
-import { bundleEngines, dataParts, defaultEngine, joinParts } from "./engines.js";
+import { bundleEngines, dataParts, defaultEngine, fetchBundle, joinParts } from "./engines.js";
 
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 const RESOLUTION = 2;
@@ -124,7 +124,7 @@ async function start({ repo, ref, full, engine }) {
   status("Loading numpy, scipy, pandas, scikit-learn and pyarrow…");
   await pyodide.loadPackage(PYODIDE_PACKAGES);
 
-  const bundle = await (await fetch("bundle.json", { cache: "no-store" })).json();
+  const bundle = await fetchBundle();
   const engines = bundleEngines(bundle);
   const name = engines[engine] ? engine : defaultEngine(bundle);
   const entry = engines[name];

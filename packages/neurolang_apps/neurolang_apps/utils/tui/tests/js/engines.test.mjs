@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bundleEngines, dataParts, defaultEngine, engineChoice, joinParts, withEngine } from "../../../../../../../doc/_static/repl/engines.js";
+import { bundleEngines, dataParts, defaultEngine, engineChoice, fetchBundle, joinParts, withEngine } from "../../../../../../../doc/_static/repl/engines.js";
 
 const bundle = {
   wheels: [], default: "neurosynth",
@@ -47,4 +47,32 @@ test("the data of an engine is a zip or its parts, joined", () => {
   const one = new Uint8Array([1, 2]);
   assert.equal(joinParts([one]), one);
   assert.deepEqual([...joinParts([one, new Uint8Array([3]), new Uint8Array([4, 5])])], [1, 2, 3, 4, 5]);
+});
+
+test("the bundle is fetched by an address that changes, past the CDN's cache", async () => {
+  const asked = [];
+  globalThis.fetch = async (url, options) => {
+    asked.push({ url, options });
+    return { json: async () => bundle };
+  };
+  const realNow = Date.now;
+  try {
+    Date.now = () => 1;
+    assert.deepEqual(await fetchBundle(), bundle);
+    Date.now = () => 2;
+    await fetchBundle();
+  } finally {
+    Date.now = realNow;
+    delete globalThis.fetch;
+  }
+  assert.deepEqual(asked.map(({ url }) => url), ["bundle.json?v=1", "bundle.json?v=2"]);
+  assert.equal(asked[0].options.cache, "no-store");
+});
+
+test("no page script fetches bundle.json by its bare name", async () => {
+  const { readFileSync } = await import("node:fs");
+  const dir = new URL("../../../../../../../doc/_static/repl/", import.meta.url);
+  for (const file of ["repl.js", "worker.js"]) {
+    assert.doesNotMatch(readFileSync(new URL(file, dir), "utf8"), /fetch\("bundle\.json"/, file);
+  }
 });

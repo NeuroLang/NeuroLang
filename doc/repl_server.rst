@@ -1106,6 +1106,13 @@ The page says *The engine could not start*
    engine was prepared; one that was not downloads its data into
    ``--data-dir`` at its first session: check that the server reaches the
    internet (and its sources, OSF and GitHub, are up) and has room.
+   On the documentation's page (neurolang.github.io), the detail *Could not
+   download nl_expr: 404* is a ``bundle.json`` from before the last
+   deployment, which names wheels that the deployment removed: the page asks
+   for ``bundle.json`` with a changing query (``?v=``) so that the CDN of
+   GitHub Pages, which keeps a file for ten minutes, does not answer with
+   its old copy.  A page open since before a deployment may still name old
+   wheels: reload it.
 *The builder of the engines ended*
    The process that starts the engines' builders died: no session starts
    until the server restarts.  See the log, and give the server more
