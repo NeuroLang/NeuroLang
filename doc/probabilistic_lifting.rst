@@ -1198,7 +1198,8 @@ Exclusive disjuncts
    disjunct has every free variable of the query, and is tried first, as
    the normal forms of a union can be much larger than it: the
    conjunctive normal form of :math:`n` disjuncts of :math:`k` atoms has
-   up to :math:`k^n` clauses. The proof is in `Correctness of the
+   up to :math:`k^n` clauses; when a group is not lifted, the other rules
+   are tried on the union as it is. The proof is in `Correctness of the
    plans`_.
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
