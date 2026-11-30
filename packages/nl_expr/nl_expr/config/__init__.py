@@ -106,6 +106,12 @@ class NeurolangConfigParser(configparser.ConfigParser):
     def get_structural_knowledge_namespace(self):
         return self["DEFAULT"].get("structural_knowledge_namespace", "neurolang:")
 
+    def get_parser_grammar_cache(self):
+        return self.getboolean("PARSER", "grammar_cache", fallback=True)
+
+    def get_parser_grammar_cache_dir(self):
+        return self.get("PARSER", "grammar_cache_dir", fallback="").strip()
+
     def get_probabilistic_solver_check_unate(self):
         return self.getboolean("PROBABILISTIC_SOLVER", "check_unate", fallback=True)
 

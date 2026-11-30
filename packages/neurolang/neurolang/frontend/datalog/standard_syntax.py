@@ -21,6 +21,7 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
+from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
@@ -341,15 +342,52 @@ OPERATOR = {
 }
 
 
+def _grammar_cache_file():
+    """
+    The file holding the compiled tables of the grammar, or None when
+    the cache is off or its directory is not private to the user.
+
+    Lark unpickles the file, so it must not be a file others could have
+    written: the directory is created with mode 0700 and must belong to
+    the user and be writable by nobody else.
+    """
+    if not config.get_parser_grammar_cache():
+        return None
+    directory = config.get_parser_grammar_cache_dir() or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+        "neurolang"
+    )
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        status = os.stat(directory)
+    except OSError:
+        return None
+    if status.st_uid != os.getuid() or status.st_mode & 0o022:
+        return None
+    return os.path.join(directory, "datalog_grammar.lark")
+
+
 @functools.lru_cache(maxsize=None)
 def compiled_grammar():
     """
-    Compile the Datalog grammar on first use (it takes ~0.15 s).
+    Compile the Datalog grammar on first use (it takes ~0.3 s), or load
+    its tables from the cache file of :func:`_grammar_cache_file`.
 
     The nodes of its trees have their lines, which attach a ``%%``
     documentation block to the statement it precedes.
     """
-    return Lark(GRAMMAR, parser='lalr', propagate_positions=True)
+    options = dict(parser='lalr', propagate_positions=True)
+    cache = _grammar_cache_file()
+    if cache is None or os.path.exists(cache):
+        return Lark(GRAMMAR, cache=cache or False, **options)
+    # Lark writes the file as it compiles: write it aside and move it in
+    # place, so that a process loading it never reads half of it.
+    aside = f"{cache}.{os.getpid()}"
+    try:
+        return Lark(GRAMMAR, cache=aside, **options)
+    finally:
+        if os.path.exists(aside):
+            os.replace(aside, cache)
 
 
 def __getattr__(name):
