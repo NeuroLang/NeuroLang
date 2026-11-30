@@ -232,14 +232,14 @@ COMPARISON_OPS = {
 # Mapping from aggregation function names (as they appear in SQUALL nouns or
 # the AGG_FUNC grammar terminal) to their corresponding Constant-wrapped
 # callables.  Grammar-valid names: count, sum, max, min, average.
-# The SQUALL words of the aggregations of the engine: its keywords.
+# The SQUALL words of the aggregations of the engine: its keywords, named
+# as BuiltinAggregationMixin names them, and SQUALL's own spelling of mean.
 AGG_FUNC_MAP = {
-    "count":   BuiltinAggregationMixin.constant_count,
-    "sum":     BuiltinAggregationMixin.constant_sum,
-    "max":     BuiltinAggregationMixin.constant_max,
-    "min":     BuiltinAggregationMixin.constant_min,
-    "average": BuiltinAggregationMixin.constant_mean,
+    name.split("_", 1)[1]: getattr(BuiltinAggregationMixin, name)
+    for name in dir(BuiltinAggregationMixin)
+    if name.startswith("constant_")
 }
+AGG_FUNC_MAP["average"] = AGG_FUNC_MAP["mean"]
 
 
 def _tail_largest(values, n):

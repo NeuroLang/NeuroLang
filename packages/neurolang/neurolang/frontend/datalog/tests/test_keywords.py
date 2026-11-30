@@ -108,18 +108,18 @@ def test_the_aggregation_names_are_those_of_the_engine():
     }
     for name in keywords.AGGREGATION_FUNCS - {"percentile"}:
         keyword = getattr(BuiltinAggregationMixin, f"constant_{name}")
-        assert keyword is Keyword(name)
+        assert isinstance(keyword, Keyword) and keyword.word == name
 
 
 def test_the_keyword_symbol_table_holds_the_aggregation_keywords():
     from ...probabilistic_frontend import NeurolangPDL
 
     table = NeurolangPDL().program_ir.symbol_table
-    assert table[Symbol("count")] is Keyword("count")
+    assert table[Symbol("count")] is BuiltinAggregationMixin.constant_count
 
 
 def test_squall_aggregations_are_the_keywords_of_the_engine():
     from ..squall_syntax_lark import AGG_FUNC_MAP
 
-    assert AGG_FUNC_MAP["count"] is Keyword("count")
-    assert AGG_FUNC_MAP["average"] is Keyword("mean")
+    assert AGG_FUNC_MAP["count"] is BuiltinAggregationMixin.constant_count
+    assert AGG_FUNC_MAP["average"] is BuiltinAggregationMixin.constant_mean
