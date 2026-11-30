@@ -92,7 +92,10 @@ from .deterministic_subqueries import (
     materialised_relation,
     replace_deterministic_negations,
 )
-from .exclusive_views import program_with_exclusive_views
+from .exclusive_views import (
+    given_an_asserted_choice,
+    program_with_exclusive_views,
+)
 from .expression_processing import (
     STRICT_COMPARISONS,
     ChoicesGivenAsserted,
@@ -264,7 +267,15 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         flat_query_body = ChoicesGivenAsserted(
             cpl_program.pchoice_pred_symbs
         ).walk(flatten_query(query.antecedent, cpl_program))
-        check_lifting_budget(flat_query_body)
+        try:
+            check_lifting_budget(flat_query_body)
+        except UnsupportedSolverError:
+            conditioned = given_an_asserted_choice(query, cpl_program)
+            if conditioned is None:
+                raise
+            return solve_succ_query(
+                *conditioned, run_relational_algebra_solver
+            )
 
     if FALSE in (
         flat_query_body,
