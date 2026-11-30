@@ -531,3 +531,74 @@ def test_a_subject_without_a_usable_run_is_left_out(hcp, capsys):
     message = capsys.readouterr().out
     assert "100003" in message and "no usable run" in message
     assert not list(out.glob("part-*.npz"))
+
+
+TIAN_NAMES = ["Tian_A", "Tian_B"]
+
+
+def tian_atlas():
+    """The atlas with two subcortical regions, 4 and 5, one of them over a
+    voxel of the cortical parcel 3."""
+    labels = atlas()
+    labels[3, :, :2] = 4
+    labels[2, 2:, :2] = 5
+    labels[2, 0, 0] = 5
+    return labels
+
+
+def test_the_volume_of_schaefer_and_tian_numbers_tian_after_the_cortex(
+        tmp_path, monkeypatch):
+    from hcp_connectivity import atlases
+
+    cortex = atlas()
+    subcortex = np.zeros(SHAPE, dtype=np.int16)
+    subcortex[3, :, :2] = 1
+    subcortex[2, 0, 0] = 2  # over the cortical parcel 3: Tian's wins
+    nib.save(nib.Nifti1Image(subcortex, AFFINE), tmp_path / "tian.nii.gz")
+    monkeypatch.setattr(voxel_functional, "schaefer_volume",
+                        lambda folder: (cortex, AFFINE, list(NAMES)))
+    monkeypatch.setattr(atlases, "fetch", lambda url, folder: (
+        tmp_path / "tian.nii.gz"))
+    monkeypatch.setattr(atlases, "tian_names", lambda folder: TIAN_NAMES)
+    monkeypatch.setattr(voxel_functional, "N_PARCELS", len(NAMES))
+    monkeypatch.setattr(voxel_functional, "N_TIAN", len(TIAN_NAMES))
+    from hcp_connectivity import tractography
+    monkeypatch.setattr(tractography, "N_CORTEX", len(NAMES))
+    labels, affine, names = voxel_functional.volume(
+        "schaefer400_tian", tmp_path)
+    assert names == NAMES + TIAN_NAMES
+    assert (labels[3, :, :2] == 4).all() and labels[2, 0, 0] == 5
+    assert labels[2, 1, 0] == 3 and labels[0, 0, 0] == 1
+    assert np.allclose(affine, AFFINE)
+
+
+@pytest.fixture
+def tian_hcp(hcp, monkeypatch):
+    names = NAMES + TIAN_NAMES
+    labels = tian_atlas()
+    monkeypatch.setattr(voxel_functional, "schaefer_tian_volume",
+                        lambda folder: (labels, AFFINE, names))
+    return hcp, names, labels
+
+
+def test_the_tables_of_schaefer_and_tian_have_the_voxels_and_regions_of_both(
+        tian_hcp):
+    hcp, names, labels = tian_hcp
+    work, out, dataset = hcp / "work", hcp / "parts", hcp / "dataset"
+    voxel_functional.run(work, hcp / "hcp", out, 0, 1, "schaefer400_tian")
+    combine.voxel_functional(work, out, dataset, 0.0, "schaefer400_tian")
+    key = voxel_functional.KEY_TIAN
+    assert key != KEY
+    full = pd.read_parquet(
+        dataset / "parquet" / f"{key}_functional_mean.parquet")
+    assert list(full.columns) == names
+    assert len(full) == int((labels > 0).sum())  # cortical and subcortical
+    pairs = pd.read_parquet(
+        dataset / "parquet" / f"{key}_functional_connectivity.parquet")
+    assert {"Tian_A", "Tian_B"} <= set(pairs["label"].astype(str))
+    # the voxels of a Tian region have a row for each of the regions
+    x, y, z = np.array([[-2.0 * 3 + 90, 2 * 0 - 126, 2 * 0 - 72]]).T
+    voxel = pairs[(pairs.x == x[0]) & (pairs.y == y[0]) & (pairs.z == z[0])]
+    assert set(voxel["label"].astype(str)) == set(names)
+    assert not (dataset / "parquet" / f"{KEY}_functional_mean.parquet"
+                ).exists()
