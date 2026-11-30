@@ -140,6 +140,43 @@ def test_chain_of_a_bayesian_network():
     check(choices, {}, rules, Implication(ans(v), E(v)), oracle)
 
 
+def test_diamond_of_a_bayesian_network():
+    """The marginal of `E` in the diamond A → B, A → D, (B, D) → E, a
+    node with two parents, the choice of a row of `E` given by both."""
+    A, B, D_, E = map(Symbol, ("A", "B", "D_", "E"))
+    values = ("t", "f")
+    choices = {A: {(0.6, "t"), (0.4, "f")}}
+    rows = {}
+    for i, parent in enumerate(values):
+        for node in (B, D_):
+            rows[node, parent] = Symbol(f"{node.name}{parent}")
+            p = 0.2 + 0.3 * i + (0.1 if node == B else 0.)
+            choices[rows[node, parent]] = {(p, "t"), (1 - p, "f")}
+    for j, (b_, d_) in enumerate(itertools.product(values, repeat=2)):
+        rows[E, b_, d_] = Symbol(f"E{b_}{d_}")
+        p = 0.1 + 0.2 * j
+        choices[rows[E, b_, d_]] = {(p, "t"), (1 - p, "f")}
+    rules = [
+        Implication(node(v), Conjunction((
+            A(Constant(parent)), rows[node, parent](v)
+        )))
+        for node in (B, D_) for parent in values
+    ] + [
+        Implication(E(v), Conjunction((
+            B(Constant(b_)), D_(Constant(d_)), rows[E, b_, d_](v)
+        )))
+        for b_, d_ in itertools.product(values, repeat=2)
+    ]
+
+    def oracle(db):
+        (a_,), = db[A]
+        (b_,), = db[rows[B, a_]]
+        (d_,), = db[rows[D_, a_]]
+        return set(db[rows[E, b_, d_]])
+
+    check(choices, {}, rules, Implication(ans(v), E(v)), oracle)
+
+
 def test_free_variable_and_independent_facts():
     """(C('a') ∧ R(x)) ∨ (C('b') ∧ S(x))."""
     check(
