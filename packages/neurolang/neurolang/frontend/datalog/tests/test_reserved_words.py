@@ -130,3 +130,19 @@ def test_a_function_of_the_engine_cannot_name_a_relation(name, program):
         ForbiddenExpressionError, match=f"`{name}` is a function of the engine"
     ):
         solve(program.format(name, name))
+
+
+def test_a_truth_value_is_a_value_of_a_function():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="a")
+
+    @nl.add_symbol
+    def scaled(x: int, flag: bool) -> int:
+        return 10 * x if flag else x
+
+    result = nl.execute_datalog_program(
+        "ans(x, z) :- a(x), (z == scaled(x, True))"
+    )
+    assert set(result.as_pandas_dataframe().itertuples(
+        index=False, name=None
+    )) == {(1, 10), (2, 20)}
