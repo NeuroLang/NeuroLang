@@ -92,6 +92,7 @@ from .deterministic_subqueries import (
     materialised_relation,
     replace_deterministic_negations,
 )
+from .exclusive_views import program_with_exclusive_views
 from .expression_processing import (
     STRICT_COMPARISONS,
     ChoicesGivenAsserted,
@@ -257,6 +258,9 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         "Preparing query %s",
         init_args=(query.consequent.functor.name,),
     ):
+        cpl_program = program_with_exclusive_views(
+            query, cpl_program, solve_succ_query
+        )
         flat_query_body = ChoicesGivenAsserted(
             cpl_program.pchoice_pred_symbs
         ).walk(flatten_query(query.antecedent, cpl_program))
