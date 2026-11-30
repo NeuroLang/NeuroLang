@@ -950,6 +950,11 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     def builtin_application(self, fa):
         return fa
 
+    @add_match(Constant[bool])
+    def truth_value(self, truth_value):
+        """⊤ and ⊥ of a rule's body, simplified by `SimplifyFlatQuery`."""
+        return truth_value
+
     def _unify_cq_antecedent(self, cq, qpred):
         mgu = most_general_unifier(cq.consequent, qpred)
         # if we cannot unify, this is always a false statement

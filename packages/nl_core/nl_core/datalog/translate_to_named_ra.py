@@ -230,6 +230,16 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         in_set = NameColumns(in_set, column_names)
         return in_set
 
+    @add_match(Constant[bool])
+    def translate_truth_value(self, truth_value):
+        """⊤ is the relation without columns holding the empty tuple, ⊥ the
+        one holding none: the neutral and the absorbing relations of the
+        natural join, as ⊤ and ⊥ are of the conjunction."""
+        return Constant[AbstractSet[Tuple]](
+            NamedRelationalAlgebraFrozenSet.dee() if truth_value.value
+            else NamedRelationalAlgebraFrozenSet.dum()
+        )
+
     @add_match(Negation)
     def translate_negation(self, expression):
         if isinstance(expression.formula, Negation):

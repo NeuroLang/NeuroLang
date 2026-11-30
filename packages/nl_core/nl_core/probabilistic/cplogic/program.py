@@ -1,7 +1,10 @@
 import typing
 
 from ...datalog import DatalogProgram
-from ...datalog.basic_representation import UnionOfConjunctiveQueries
+from ...datalog.basic_representation import (
+    UnionOfConjunctiveQueries,
+    check_head_is_a_predicate,
+)
 from ...datalog.negation import DatalogProgramNegationMixin
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
@@ -219,6 +222,8 @@ class CPLogicMixin(PatternWalker):
             code, is_probabilistic_choice_fact
         )
         for pred_symb, facts in choices.items():
+            head = facts[0].consequent.body
+            check_head_is_a_predicate(head, head, self.symbol_table)
             if len(facts) > 1:
                 self.add_probabilistic_choice_from_tuples(
                     pred_symb, probabilistic_fact_tuples(facts)
@@ -238,7 +243,9 @@ class CPLogicMixin(PatternWalker):
 
     @add_match(Implication(ProbabilisticFact, TRUE))
     def probabilistic_fact(self, expression):
-        pred_symb = expression.consequent.body.functor
+        head = expression.consequent.body
+        check_head_is_a_predicate(head, head, self.symbol_table)
+        pred_symb = head.functor
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb
         )
@@ -277,8 +284,9 @@ class CPLogicMixin(PatternWalker):
         fully declared.
 
         """
-        pred_symb = implication.consequent.body.functor
-        pred_symb = pred_symb.cast(UnionOfConjunctiveQueries)
+        head = implication.consequent.body
+        check_head_is_a_predicate(head, head, self.symbol_table)
+        pred_symb = head.functor.cast(UnionOfConjunctiveQueries)
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pchoice_pred_symb_set_symb
         )
@@ -309,8 +317,9 @@ class CPLogicMixin(PatternWalker):
         fully declared.
 
         """
-        pred_symb = implication.consequent.body.functor
-        pred_symb = pred_symb.cast(UnionOfConjunctiveQueries)
+        head = implication.consequent.body
+        check_head_is_a_predicate(head, head, self.symbol_table)
+        pred_symb = head.functor.cast(UnionOfConjunctiveQueries)
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb
         )
@@ -333,6 +342,9 @@ class CPLogicMixin(PatternWalker):
     @add_match(Implication(..., Condition), is_within_language_prob_query)
     def within_language_marg_query(self, implication):
         self._validate_within_language_marg_query(implication)
+        check_head_is_a_predicate(
+            implication.consequent, implication.consequent, self.symbol_table
+        )
         pred_symb = implication.consequent.functor.cast(
             UnionOfConjunctiveQueries
         )
@@ -355,6 +367,9 @@ class CPLogicMixin(PatternWalker):
     @add_match(Implication, is_within_language_prob_query)
     def within_language_succ_query(self, implication):
         self._validate_within_language_succ_query(implication)
+        check_head_is_a_predicate(
+            implication.consequent, implication.consequent, self.symbol_table
+        )
         pred_symb = implication.consequent.functor.cast(
             UnionOfConjunctiveQueries
         )

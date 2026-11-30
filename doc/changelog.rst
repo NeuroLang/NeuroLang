@@ -465,6 +465,17 @@ Unreleased
 
 **Bug fixes:**
 
+- ``True`` and ``False`` (and ``⊤``, ``⊥``) in a rule body are the truth
+  values: ``q(x) :- a(x), True`` gives the rows of ``a`` and ``q :- False``
+  none. ``True`` was read as a relation without arguments since nullary
+  atoms are written without parentheses, so that ``q`` was silently empty,
+  and ``⊥``, ``False`` were dropped from a body, giving the rows of the
+  rest of it. Both words are reserved: they cannot name a relation.
+- A rule or a fact, probabilistic or not, whose head is named like a
+  function or a constant of the engine (``count``, ``sum``, ``max``,
+  ``log``...) is refused with "`count` is a function of the engine",
+  instead of failing with ``AttributeError``.
+
 - A query of the Python query builder whose body holds a formula under
   ``&``, ``nl.exists(...)`` or ``nl.expect(...)`` (``nl.query((e.x,), e.a[e.x]
   & nl.exists(e.y, e.b[e.x, e.y]))``) failed with "Not a Datalog function
