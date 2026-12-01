@@ -15,7 +15,7 @@ assistant_guidance: >
   abbreviation, meaning) says what each abbreviation stands for. An answer
   of regions keeps the label of each region in its own column, the one
   the viewer reads to draw the regions, and joins the name in another,
-  beside it, ans(l, name, ...): it never gives the names in place of the
+  beside it, ans(label, name, ...): it never gives the names in place of the
   labels; a question
   naming a region or a part of a network in words finds its labels through
   the names (str_contains(lcase(name), 'prefrontal')) or the abbreviations
