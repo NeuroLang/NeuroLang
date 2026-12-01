@@ -639,3 +639,29 @@ def test_view_draws_the_regions_of_a_connectivity_result(
     )
     assert saved.regions == 2 and saved.outside == 0
     assert set(saved.image.get_fdata().ravel()) == {0.0, 5.0, 10.0}
+
+
+def test_examples_giving_names_keep_the_labels():
+    """The viewer draws the regions of the labels of a column: an example
+    joining ``<atlas>_name(l, name)`` answers with ``l`` as well as with
+    the name, never with the names alone."""
+    import re
+    from pathlib import Path
+
+    import yaml
+
+    engines = Path(__file__).parent.parent / "engines"
+    named = re.compile(r"\b\w+_name\((\w+),\s*\w+\)")
+    checked = 0
+    for path in sorted(engines.glob("*/examples.yaml")):
+        for example in yaml.safe_load(path.read_text()).get("assistant_examples", []):
+            if not isinstance(example, dict):
+                continue
+            for line in str(example.get("datalog", "")).splitlines():
+                if not line.startswith("ans("):
+                    continue
+                head = line.split(":-")[0]
+                for label in named.findall(line.split(":-")[1]):
+                    checked += 1
+                    assert re.search(rf"\b{label}\b", head), (path, line)
+    assert checked
