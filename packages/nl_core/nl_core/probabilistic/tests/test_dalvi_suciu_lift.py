@@ -1357,6 +1357,32 @@ def test_formula_outside_fo_existential_negation_is_declined():
     assert isinstance(error.value.__cause__, NotInFONegE)
 
 
+def test_sizes_of_the_normal_forms():
+    a, b, c, d = (Symbol(n)() for n in "abcd")
+    formula = Disjunction((Conjunction((a, b)), Conjunction((c, d))))
+    assert transforms.CNF_SIZE.walk(formula) == 4
+    assert transforms.DNF_SIZE.walk(formula) == 2
+    assert transforms.ATOM_OCCURRENCES.walk(formula) == 4
+
+
+def test_normal_form_beyond_the_bound_is_declined():
+    """Distributing 7 disjunctions of 2 atoms makes 128 conjunctions,
+    more than `max_expansion_terms`, 64; a conjunction of 100 atoms is
+    not multiplied, and is converted."""
+    x = Symbol("x")
+    clauses = Conjunction(tuple(
+        Disjunction((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(7)
+    ))
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        dalvi_suciu_lift.convert_ucq_to_ccq(clauses, transformation="DNF")
+    atoms = Conjunction(tuple(Symbol(f"R{i}")(x) for i in range(100)))
+    assert len(
+        dalvi_suciu_lift.convert_ucq_to_ccq(atoms, transformation="CNF")
+        .formulas
+    ) == 100
+
+
 @pytest.mark.parametrize("unate", ("on", "off"))
 def test_union_with_a_negated_component_is_not_planned(request, unate):
     """∃y R(x, y) ∨ ¬T(x): the union of a negation is not planned, rather
