@@ -295,6 +295,34 @@ The classifier agreed with a hand reading on 20 of 20 answers. These results sug
 answers into single verifiable queries: for Sonnet each added about ten points (+0.098 for the fixes, +0.112 for run B, whose guidance and
 `EXPECT` cannot be separated), and for Qwen run B added 0.357, at a cost on P7 where the guidance was incomplete.
 
+**Held-out rerun on current NeuroLang (amendment 8).** Runs B to D used the 143 questions the guidance was tuned on, on a master of 27 November. We reran
+Qwen3.6-27B on NeuroLang `e3ff28833` (#1485 on top of master of 30 November; #1485 was not merged) with two arms: **Q0**, the base guidance only (317
+tokens), and **QG**, the frozen guidance of runs B to D (565 tokens), on **136 fresh questions** (a new seed, every original instance removed from the
+pools, same 23 templates; P4e and P6d have no unseen valid instance) and on the original 143. Both arms also carry the repository's own syntax
+reference, which now includes the inspection sentence, the scope of `EXPECT`, `EXPECT[COUNT]`, `REL_RISK` and #1485's equivalences, so Q0 is a control
+without the benchmark's guidance, not without guidance (Table 6b).
+
+**Table 6b.** Qwen3.6-27B, Datalog arm, current NeuroLang (`probquery/RESULTS.md`, amendment 8); paired differences by question, intervals resample templates.
+
+| | Q0 fresh | QG fresh | Q0 original | QG original | Qwen original S2 | Qwen run B |
+|---|---|---|---|---|---|---|
+| Correct | 130 / 136 | 130 / 136 | 136 / 143 | 139 / 143 | 124 / 143 | 132 / 143 |
+| Declarative | 127 (93%) | 132 (97%) | 135 (94%) | 140 (98%) | 90 (63%) | 141 (99%) |
+| QG − Q0, accuracy | | 0.000 [−0.101, +0.118] | | +0.021 [−0.021, +0.084] | | |
+| QG − Q0, declarative | | +0.037 [+0.007, +0.074] | | +0.035 [+0.000, +0.077] | | |
+| Q0 − original S2, accuracy / declarative | | | +0.084 [+0.034, +0.139] / +0.315 [+0.194, +0.452] | | | |
+
+7. **Declarative share, QG − Q0 on the fresh set (primary; prediction: a clear margin, at least +0.10): not shown.** +0.037, interval above 0 but below the
+   registered margin; Q0 is already 93% declarative.
+8. **Accuracy, QG ≥ Q0 on the fresh set: met without an effect** (130 and 130 of 136). QG fixes the "given" questions (P6a: Q0 drops the condition in
+   12 of 12, QG is right in 10 of 12) and loses elsewhere: a shared variable in four P6c questions, and two P5d questions per set left unanswered
+   after 25 steps, because the rule "one `PROB` query" pushes the model to a form the lifted solvers refuse.
+9. **Engine since the original S2 run, original set: confirmed.** Q0 is right on 136 against 124 questions (+0.084 [+0.034, +0.139]) and declarative on
+   94% against 63%; this is the engine and the repository's syntax reference together.
+10. **P7 improves over run B: confirmed.** 18/18 for both arms (run B 9/18, run C 12/18), mostly with `EXPECT[COUNT]`; no benchmark sentence is needed.
+11. The inspection sentence matters in the guidance section more than in the reference: 29 refused plain queries on a probabilistic relation for Q0
+    against 5 for QG, with the sentence in both. No internal error remains (51 failed calls in run B), and no engine bug was found.
+
 ### 2.4 Where the model calls go
 
 Qwen spends its extra calls on failures and data searches, not on confirmation (Table 8). In run B it made 0.93 failed query calls per question
@@ -483,8 +511,10 @@ accurate than a strong model reading richer evidence when the probabilistic mode
 ## 3. Limitations
 
 - **The benchmark is ours.** We wrote the questions, the uncertainty model and the gold, and the Datalog guidance was tuned on the same 143
-  questions across amendments 5 to 7 (runs B, C and D change the guidance after seeing earlier runs). Each amendment was written before its run,
-  but the guidance is not tested on held-out questions. An external benchmark is planned (open items).
+  questions across amendments 5 to 7 (runs B, C and D change the guidance after seeing earlier runs). Each amendment was written before its run.
+  Amendment 8 tests the frozen guidance on 136 fresh questions drawn with a new seed, built by the same templates and rules, so questions and
+  templates are not independent of the tuning: the held-out test is of instances, not of question shapes. The fresh set has no instance of P4e and P6d.
+  An external benchmark is planned (open items).
 - **SQL is near the ceiling with Sonnet** (0.958), so the benchmark cannot show an accuracy advantage for that model; the comparison rests on the
   form and verifiability of the answers, and on Qwen.
 - **Qwen's P7 drop was partly due to the guidance.** Run B's `EXPECT` sentence gave the syntax and not its scope; P7 fell from 17/18 to 9/18 and
@@ -509,8 +539,8 @@ accurate than a strong model reading richer evidence when the probabilistic mode
 1. **External benchmark (BLInD / QUITE), still planned.** The probabilistic-question benchmark is ours and the guidance was tuned on it; an
    external one is needed before any claim on accuracy.
 2. Add the references marked `[CITE]`: Dalvi & Suciu, ProbLog, Scallop, BiomedSQL, HPO, NeuroLang.
-3. Rerun runs B to D on current master: #1440 (the internal error behind 51 of Qwen's failed calls) and #1450 (nullary predicates) were merged
-   after them, and `EXPECT[COUNT]` (#1448) would remove the P7a failure mode. Run on held-out questions, not the 143.
+3. ~~Rerun runs B to D on current master, on held-out questions.~~ Done (amendment 8, Table 6b): Qwen3.6-27B, Q0 and QG, fresh and original
+   questions, NeuroLang `e3ff28833`. Still open: the same for Sonnet, and the run with #1485 merged (the run used its branch tip).
 4. A Sonnet run without reasoning (direct API or the right OpenRouter setting), or a statement of the reasoning setting for every run.
 5. Reconcile the GPU of the Qwen runs: amendment 4 says one hopper GPU; the results say the Datalog arm took about 14 h on one A40.
 6. NeuroLang's `polars` backend errored at 10^3 on S2, S4, S5, U1 and U2 at `2658dd89d` (`_AggRowProxy` in `polars.py`); it passes the micro

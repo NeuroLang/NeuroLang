@@ -4,7 +4,8 @@ fresh and original question sets). Written before any scored run.
     python amend8.py [--dev]        # prints to stdout; see results/amend8_analysis.txt
 
 Cells (``results/qwen36-27b-g-<arm>-<set>/S2.jsonl``, arm q0 or qg, set fresh
-or orig; a ``-rerun`` folder next to a cell holds the questions rerun after an
+or orig; a ``-r`` folder holds the last questions of a cell, run by a second
+client to shorten the run (the first was cancelled when it reached them); a ``-rerun`` folder next to a cell holds the questions rerun after an
 infrastructure failure, and its records replace the failed ones). With
 ``--dev``, the dev questions of the fresh set (``.../dev/S2.jsonl``).
 
@@ -31,6 +32,10 @@ SETS = {"fresh": ("questions_fresh.json", "gold_fresh.json"),
         "orig": ("questions.json", "gold.json")}
 
 
+RESTORED = ("P4d", "P4e", "P5d", "P6d")
+SET_NAME = {"fresh": "fresh", "orig": "original"}   # as run.py records it
+
+
 def load_set(name):
     qs, gs = SETS[name]
     questions = {q["id"]: q for q in json.load(open(HERE / qs))}
@@ -44,13 +49,13 @@ def load_cell(folder, name, dev=False):
     questions, gold = load_set(name)
     texts = {i: q["question"] for i, q in questions.items()}
     recs = {}
-    for suffix in ("", "-rerun"):
+    for suffix in ("", "-r", "-r2", "-r3", "-rerun"):
         path = RES / f"{folder}{suffix}" / ("dev" if dev else "") / "S2.jsonl"
         if not path.exists():
             continue
         for line in open(path):
             r = json.loads(line)
-            assert r.get("set", name) == name, (path, r["id"])
+            assert r.get("set", SET_NAME[name]) == SET_NAME[name], (path, r["id"])
             r["gold"] = gold[r["id"]]["gold"]
             r["correct"] = correct(r["level"], r["answer"], r["gold"])
             r["cls"] = classify_queries.classify(r, texts)
@@ -220,6 +225,25 @@ def main():
         a = {i: r for i, r in fresh["qg"].items() if r["level"] == lv}
         b = {i: r for i, r in fresh["q0"].items() if r["level"] == lv}
         paired(a, b, "correct", rng, lv)
+
+    print("\nWITHOUT the restored templates (P4d, P4e, P5d, P6d)")
+    keep = lambda recs: {i: r for i, r in recs.items()
+                         if r["template"] not in RESTORED}
+    for label, a, b in (
+            ("fresh, QG - Q0", fresh["qg"], fresh["q0"]),
+            ("original, QG - Q0", orig["qg"], orig["q0"]),
+            ("original, Q0 - Qwen original S2", orig["q0"],
+             old["Qwen original S2"]),
+            ("original, QG - Qwen run B", orig["qg"], old["Qwen run B"])):
+        for key in ("correct", "declarative"):
+            paired(keep(a), keep(b), key, rng, f"{label}, {key}")
+
+    print("\nThe wrong answers (cell, id, answer, gold, form, model calls)")
+    for name in ("Q0 fresh", "QG fresh", "Q0 original", "QG original"):
+        for i, r in sorted(cells[name].items()):
+            if not r["correct"]:
+                print(f"  {name:<12} {i:<7} {r['answer']} gold {r['gold']:.4f} "
+                      f"{r['cls']} {r['steps']}")
 
     print("\nPrediction 4: P7 of QG on the original set against run B "
           "(9/18 for run B; run C 12/18)")

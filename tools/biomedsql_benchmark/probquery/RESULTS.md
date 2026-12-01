@@ -1,4 +1,4 @@
-# Carrying probabilities through queries: results (protocol: `PROTOCOL.md`, amendments 1 to 5 written before the runs)
+# Carrying probabilities through queries: results (protocol: `PROTOCOL.md`, amendments 1 to 8 written before the runs)
 
 ## Sonnet 5.5 (through OpenRouter)
 - 143 scored questions, three arms, one run each, on the Margaret cluster: job 987206, 4 h 05 min.
@@ -192,3 +192,85 @@ relation 15 (0.10), predicate not defined 11, unbound variable 9, other 15.
   only where their atoms were nullary without parentheses.
 - **Confirmation costs little** (0.19 query calls per question after the answer is first seen, for Qwen run B), so a stop rule would save
   little. The calls go to failures and to data searches.
+
+## Amendment 8: Qwen3.6-27B on NeuroLang `e3ff28833`, a no-guidance control (Q0) and fresh questions
+- **NeuroLang:** `e3ff28833` = #1485 on top of `7aa992ccf` (#1466); **#1485 was not merged** at run time; it lacks #1487 (viewer fix, irrelevant here).
+  The agent's system prompt carries the repository's Datalog syntax reference, so the #1451 sentence, `EXPECT[COUNT]`, `REL_RISK` and #1485's
+  equivalences reach **both** arms (`language_notes()` itself reads `guidance.yaml`, not `prompts.py`).
+- **Arms** (text in `results/prompts/`, tokens by the tokenizer of Qwen3.6-27B): **Q0** = base guidance, 317 tokens (whole system prompt 5,486);
+  **QG** = `PQ_GUIDANCE=v3 PQ_INSPECT=1`, 565 tokens (5,731).
+- **Sets:** fresh = `questions_fresh.json`, seed 20261130, **136 scored questions in 23 templates** (P4e and P6d have no unseen valid instance, P4c has 4),
+  0 literal tuples in common with the original; original = the 143 of runs A to D. 44 fresh dev questions.
+- **Server:** the ampere variant, job 1000204 (the hopper job never started and was cancelled by the selector), `--max-num-seqs 32`; vLLM
+  generated about 20 tokens/s per stream. No infrastructure failure: no rerun. Answers in `results/qwen36-27b-g-{q0,qg}-{fresh,orig}{,-r,-r2,-r3}/S2.jsonl`
+  and the dev ones in `.../dev/S2.jsonl`; analysis `results/amend8_analysis.txt`, `amend8_dev.txt`, `calls_taxonomy_g.txt` (from `amend8.py`,
+  `classify_queries.py`, `calls_taxonomy.py`).
+
+| | Q0 fresh | QG fresh | Q0 original | QG original | Qwen original S2 | Qwen run B |
+|---|---|---|---|---|---|---|
+| Questions | 136 | 136 | 143 | 143 | 143 | 143 |
+| Correct | **130** (0.956 [0.87, 1.00]) | **130** (0.956 [0.88, 1.00]) | **136** (0.951 [0.86, 1.00]) | **139** (0.972 [0.93, 1.00]) | 124 (0.867) | 132 (0.923) |
+| Declarative | 127 (0.934 [0.88, 0.98]) | 132 (0.971 [0.93, 1.00]) | 135 (0.944 [0.89, 0.99]) | 140 (0.979 [0.95, 1.00]) | 90 (0.629) | 141 (0.986) |
+| Hybrid / hand-grounded / none | 7 / 2 / 0 | 0 / 2 / 2 | 6 / 2 / 0 | 0 / 1 / 2 | 38 / 8 / 6 | 0 / 1 / 1 |
+| Model calls per question (mean) | 4.4 | 4.6 | 5.0 | 4.3 | 7.5 | 4.9 |
+| Without P5d | 4.3 | 3.5 | 4.8 | 3.6 | | |
+
+Per level (correct / n), fresh Q0 and QG: P1 to P4 and P7 are 100% in both cells (P4 22/22, P7 18/18); P5 24/24 and 22/24; **P6 12/18 and 14/18**.
+Original Q0 and QG: P5 23/24 and 22/24, P6 15/21 and 19/21. The wrong answers, all of them (`amend8_analysis.txt`):
+- **Q0 drops the "given" of P6a in all 12 questions** (0/6 in both sets; `PROB[...]` of the event alone, no `//`, answers 0.944 or 0.0699 against 0.97
+  to 0.80): the repository's syntax reference shows the conditional form but QG's rule "for 'given', use `PROB[event // condition]`" is what makes
+  P6a right (6/6 fresh, 4/6 original; the two original misses still drop the condition).
+- **QG fresh P6c, 4 questions** write `PROB[e(D), r(D) // e(D), brain(D)]` with the same variable `D` on both sides, conditioning on one dataset
+  being brain (0.900 against 0.907 or 0.98); QG on the original P6c is 6/6 and Q0 is 6/6 on both sets.
+- **P5d** ("brain, or at least two datasets"): QG left 2 of 6 unanswered in each set (out of 25 steps: 27 model calls per P5d question in fresh,
+  against 8 for Q0), Q0 is 6/6 (fresh) and 5/6 (original) but with 2 hybrid answers (fresh), 2 hybrid and 1 hand-grounded (original). QG insists on one `PROB[...]`: it writes
+  `PROB[A | COUNT(D) >= 2 | B]`, which nests the bar, or a disjunction of open formulas with different free variables, which the translation
+  refuses as not safe range, or `(D1 != D2)` inside `PROB`, refused by the lifting ("Builtins not allowed").
+- **Q0 original P5d-1**, one wrong value (0.0904 against 0.1457).
+
+### Pre-registered readings (fresh set primary; paired by question; intervals resample templates)
+1. **QG − Q0, accuracy (fresh): 0.000 [−0.101, +0.118]** (6 questions better, 6 worse).
+2. **QG − Q0, declarative share (fresh): +0.037 [+0.007, +0.074]** (7 better, 2 worse); without the restored templates +0.040 [+0.008, +0.081].
+3. Secondary, original set: QG − Q0 accuracy +0.021 [−0.021, +0.084], declarative +0.035 [+0.000, +0.077]. Without the restored templates, fresh accuracy
+   +0.016 [−0.095, +0.145], original +0.032 [+0.000, +0.095].
+4. **Q0 − Qwen original S2 (original set): accuracy +0.084 [+0.034, +0.139]** (13 better, 1 worse: 136 against 124 right); **declarative +0.315
+   [+0.194, +0.452]** (47 better, 2 worse). This is the engine plus the repository's syntax reference, not the engine alone.
+5. QG (original) − Qwen run B: accuracy +0.049 [−0.033, +0.147] (11 better, 4 worse), declarative −0.007 [−0.030, +0.014].
+6. Model calls per question, QG − Q0: fresh +0.1 [−1.0, +2.1], original −0.8 [−1.8, +0.5]. QG saves calls everywhere but P5d: without P5d 3.5 against
+   4.3 (fresh), 3.6 against 4.8 (original); P5d costs 27.2 and 20.5 calls for QG against 8.2 and 10.2 for Q0 (the 25-step limit).
+7. Per level (QG − Q0, fresh): 0 for P1 to P4 and P7; P5 −0.083 (2 questions); P6 +0.111 (6 better, 4 worse; the templates make the interval
+   uninformative).
+
+### Predictions
+1. **QG ≥ Q0 on the declarative share by a clear margin: not shown.** +0.037 is below the registered +0.10, although its interval excludes 0: a real but small
+   gain from a baseline of 93%. Stated risk realised: Q0 already carries the repository's reference.
+2. **QG ≥ Q0 on accuracy: met, with no effect.** The difference is exactly 0 (130 and 130 of 136); the interval is wide. QG wins P6a (+6) and
+   loses P6c (−4) and P5d (−2): the guidance moves errors between templates.
+3. **Q0 beats Qwen's original S2 (engine, original set): confirmed**, +12 questions, interval above 0 (confounded with the syntax reference).
+4. **P7 improves over run B: confirmed.** QG is 18/18 on the original P7 (run B 9/18, run C 12/18) and Q0 is also 18/18, so it is not due to
+   the benchmark sentences: `EXPECT[COUNT]` was written in 15/18 (QG) and 17/18 (Q0) answers, the rest with `EXPECT[1 | exists(...)]`; no wrong P7 answer
+   in any cell, none leaves an anonymous `_` counted.
+
+### Exploratory
+- **Plain query on a probabilistic relation** (the #1451 sentence is in both arms): Q0 29 failed calls in 136 fresh questions (29 in 143 original), QG 5
+  (5): placing the sentence in the guidance section matters more than having it in the syntax reference. On the 15 questions of amendment 7: Q0 6
+  refusals in 4 questions, 6.6 calls; QG 2 in 2, 6.0 (Qwen run B: 15 in 14, 8.9; run D: 5 in 4, 5.9).
+- **No "internal error"** in any cell (run B: 51 of Qwen's failed calls; #1440). Failed calls per question: Q0 0.32 (fresh), 0.46 (original); QG 0.49 and 0.37,
+  the extra being parse and translation errors on P5d (`calls_taxonomy_g.txt`).
+- **No engine bug found.** Every failed query is a malformed query or a documented limit: a disjunction of open formulas (the translation could push the
+  existentials into the disjuncts, an improvement, not a bug), `!=` inside a lifted `PROB`, a union through a helper that is not liftable.
+  `check_lifted.py` agreed with gold on 164 fresh and all original questions (reference programs) before the run.
+- **Effort:** QG generated 1.30 M output tokens in the fresh cell and 1.14 M in the original, Q0 0.64 M and 0.80 M, almost all of the difference on P5d.
+- **Dev set** (44 fresh questions, `amend8_dev.txt`): Q0 42/44 correct, 38 declarative; QG 42/44, 43 declarative.
+
+### Deviations from the registered plan
+1. **Concurrency.** Up to 10 clients ran at once (6 at the start with the 2 dev clients), not 4: the cells were split over extra clients to shorten the run
+   (`-r`: the last 45 questions, `-r2`, `-r3` for the slow P5d tail of QG); the first client of a cell was cancelled when it reached the questions of the
+   other (`margaret/g_stop.sh`). Each question was answered exactly once (checked: every scored id appears once per cell). One question in flight at each
+   cancellation was lost and rerun by the other client (not a rerun of an answered question).
+2. **The scored runs started while the dev runs were still going** (8 of 44 done each, no failure seen; the dev runs finished afterwards, 44 answers each), not after them; nothing was changed afterwards.
+3. The first selector job passed only one server to its list (`sbatch --export` splits on commas); it was resubmitted before any client had called a
+   model. The hopper server never started.
+4. The fresh set has 136, not 143, questions (declared before the run).
+5. `calls_taxonomy.py` counts the calls of the log (including the final answer), `amend8.py` the model calls recorded by the client (`steps`; QG fresh
+   P5d reaches 29 to 37 because of repair calls), so the two tables differ slightly.

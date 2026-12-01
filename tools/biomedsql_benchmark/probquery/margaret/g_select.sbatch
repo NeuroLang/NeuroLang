@@ -2,7 +2,7 @@
 # Amendment 8: choose the one vLLM server of the run (the first of the two
 # submitted jobs to answer), cancel the other and write its address to
 # server_g.env, which the clients read. Submit as:
-#   sbatch --export=ALL,JOBS=<job>:<port>,<job>:<port> g_select.sbatch
+#   sbatch --export=ALL,JOBS=<job>:<port>+<job>:<port> g_select.sbatch
 #SBATCH --job-name=pq_g_select
 #SBATCH --partition=normal
 #SBATCH --cpus-per-task=1
@@ -13,13 +13,13 @@ set -e
 ENV=/scratch/dwasserm/nl_probquery/server_g.env
 rm -f $ENV
 for i in $(seq 1 5000); do
-  for pair in ${JOBS//,/ }; do
+  for pair in ${JOBS//+/ }; do
     J=${pair%%:*}; P=${pair##*:}
     if [ "$(squeue -h -j $J -o %T)" = RUNNING ]; then
       N=$(squeue -h -j $J -o %N)
       if curl -sf http://$N:$P/v1/models >/dev/null; then
         echo "URL=http://$N:$P/v1" > $ENV.tmp; echo "SERVER=$J" >> $ENV.tmp
-        for other in ${JOBS//,/ }; do [ "${other%%:*}" != "$J" ] && scancel ${other%%:*}; done
+        for other in ${JOBS//+/ }; do [ "${other%%:*}" != "$J" ] && scancel ${other%%:*} || true; done
         mv $ENV.tmp $ENV; cat $ENV; exit 0
       fi
     fi

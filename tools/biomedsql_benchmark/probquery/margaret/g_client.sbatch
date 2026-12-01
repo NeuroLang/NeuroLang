@@ -4,7 +4,10 @@
 # TAG names the cell (results/qwen36-27b-g-<TAG>), SET is fresh or original
 # (PQ_SET), ARM is q0 (no benchmark guidance) or qg (PQ_GUIDANCE=v3
 # PQ_INSPECT=1), DEV=1 runs the dev questions of the set. RERUN=1 writes to
-# the -rerun folder (infrastructure failures, once).
+# the -rerun folder (infrastructure failures, once). To split a cell over two
+# clients, a second one takes the last questions into the folder with
+# SUFFIX=-r, IDS_FILE=<file of comma-separated ids> (a comma cannot go through
+# --export); the first is cancelled when it reaches them (g_stop.sh).
 #SBATCH --job-name=pq_g_client
 #SBATCH --partition=normal
 #SBATCH --cpus-per-task=4
@@ -17,7 +20,9 @@ for i in $(seq 1 5000); do [ -f $ENV ] && break; sleep 30; done
 [ -f $ENV ] || { echo "no server chosen"; exit 1; }
 source $ENV
 export PQ_BASE_URL=$URL PQ_MODEL=qwen36-27b-vllm PQ_API_KEY_ENV=QWEN_KEY QWEN_KEY=EMPTY
-export PQ_RESULTS_TAG=qwen36-27b-g-$TAG$([ "$RERUN" = 1 ] && echo -rerun)
+[ "$RERUN" = 1 ] && SUFFIX=-rerun
+[ -n "$IDS_FILE" ] && IDS=$(cat $IDS_FILE)
+export PQ_RESULTS_TAG=qwen36-27b-g-$TAG$SUFFIX
 [ "$SET" = fresh ] && export PQ_SET=fresh
 if [ "$ARM" = qg ]; then export PQ_GUIDANCE=v3 PQ_INSPECT=1; fi
 cd /scratch/dwasserm/nl_probquery/master_g/tools/biomedsql_benchmark/probquery
