@@ -276,8 +276,9 @@ def provsql_tokens(conn, statements):
     named ``tok...`` (ProvSQL's own appended ``provsql`` column is dropped).
     A list of statements, one row each, gives one row of their tokens."""
     if isinstance(statements, list):
+        # an empty result is an impossible event: no token (None)
         return [tuple(t for s in statements
-                      for t in provsql_tokens(conn, s)[0])]
+                      for t in (provsql_tokens(conn, s) or [(None,)])[0])]
     cur = conn.execute(statements)
     names = [d.name for d in cur.description]
     keys = [i for i, c in enumerate(names)
@@ -293,6 +294,10 @@ def provsql_probability(conn, rows, how, cfg):
               else ", 'compilation', 'd4'")
     if how == "ratio":
         (ab, b), = rows
+        if b is None:              # P(B) = 0: undefined
+            return {(): float("nan")}
+        if ab is None:
+            return {(): 0.0}
         r = conn.execute(f"SELECT probability_evaluate(%s::uuid{method}) / "
                          f"probability_evaluate(%s::uuid{method})", (ab, b))
         return {(): float(r.fetchone()[0])}
