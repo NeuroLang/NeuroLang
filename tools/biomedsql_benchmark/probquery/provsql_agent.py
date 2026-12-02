@@ -238,6 +238,13 @@ class Database:
         now = self.probabilities()
         return now == self.reference, now
 
+    def _connection(self):
+        """The agent's connection, opened again if a backend failed."""
+        if self.con.closed or self.con.broken:
+            self.con = self.psycopg.connect(self.server.conninfo.replace(
+                "user=postgres", "user=agent"), autocommit=True)
+        return self.con
+
     def run(self, query):
         """The result of *query* as text, or its error."""
         stripped = _strip(query).strip().rstrip(";").strip()
@@ -246,7 +253,8 @@ class Database:
         if not re.match(r"(?is)^\(*\s*(select|with|values|table)\b", stripped):
             return "Error: the database is read-only; only SELECT queries run."
         try:
-            cur = self.con.execute(query.strip().rstrip(";"), prepare=False)
+            cur = self._connection().execute(query.strip().rstrip(";"),
+                                             prepare=False)
             columns = [d.name for d in cur.description] if cur.description else []
             rows = cur.fetchmany(MAX_ROWS + 1)
         except self.psycopg.errors.QueryCanceled:
@@ -278,7 +286,9 @@ class Database:
         if n != 1:
             out["error"] = f"{n} rows, not one"
             return out
-        numbers = [v for v in lines[2].split("\t") if _is_number(v)]
+        # an aggregate over tracked tables prints as 'value (*)'
+        cells = [_agg_value(v) for v in lines[2].split("\t")]
+        numbers = [v for v in cells if _is_number(v)]
         if not numbers:
             out["error"] = "no number in the answer row"
             return out
@@ -289,6 +299,12 @@ class Database:
         if not self.con.closed:
             self.con.close()
         self.server.stop()
+
+
+def _agg_value(text):
+    """'1.25 (*)' (ProvSQL's display of an aggregate) -> '1.25'."""
+    text = text.strip()
+    return text[:-4].strip() if text.endswith(" (*)") else text
 
 
 def _is_number(text):

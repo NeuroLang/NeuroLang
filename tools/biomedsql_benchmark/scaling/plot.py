@@ -88,6 +88,9 @@ def configs_of(summary, system, q):
     out = [(chosen, True)]
     if "default" in names and chosen != "default":
         out.append(("default", False))
+    if system == "provsql":   # amendment 3: d4 forced drawn too (light)
+        out += [(n, False) for n in names if n == "method=compilation"
+                and n != chosen]
     return [(n, t) for n, t in out if n in names]
 
 

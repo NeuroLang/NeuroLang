@@ -466,6 +466,14 @@ the templates, 10,000 draws, seed 5, as `score.py` / `amend8.py`):
    affected.
 No prediction is registered: the arm is descriptive (H2), and every reading is reported, whichever way it comes out.
 
+**Recorded before any model call (2026-12-02), after an end-to-end test of the loop with a scripted client (no model):** (i) an aggregate
+over tracked tables prints as `value (*)`; the answer extraction now reads its value (without this, a `SUM`/`COUNT` answer row would have
+been scored as no answer); (ii) the agent's connection is reopened if a backend fails; (iii) the client's environment holds the monorepo's
+packages and their dependencies (the LLM client's package imports the engine registry, which imports `nibabel`); (iv) a dev gate,
+`s10_devcheck.py`: after the dev run the job fails, and the scored cells (dependent on it) do not start, if a dev record is missing, holds a
+harness or model exception, or the probabilities changed, or fewer than half the dev questions have an answer (accuracy is not read). The
+prompt and the classifier are unchanged.
+
 **Fixed now.** No new questions or gold; no change of the prompt, the harness or the classifier after this commit; Amendments 8 and 9 are not
 modified and their runs are only read. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
 

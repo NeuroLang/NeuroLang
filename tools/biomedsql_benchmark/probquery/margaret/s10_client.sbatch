@@ -21,7 +21,15 @@ export PQ_BASE_URL=$URL PQ_MODEL=qwen36-27b-vllm PQ_API_KEY_ENV=QWEN_KEY QWEN_KE
 [ "$RERUN" = 1 ] && SUFFIX=-rerun
 export PQ_RESULTS_TAG=qwen36-27b-s10-s3-$SET$SUFFIX
 [ "$SET" = fresh ] && export PQ_SET=fresh
-export PYTHONPATH=$B/code/packages/neurolang_apps PQ_PROVSQL_TEMPLATE=$B/agentdb
+# the monorepo's packages from the code tree (their third-party dependencies
+# are in the venv: the LLM client's package imports the engine registry)
+K=$B/code/packages
+export PYTHONPATH=$K/nl_expr:$K/nl_core:$K/neurolang:$K/neurolang_apps PQ_PROVSQL_TEMPLATE=$B/agentdb
 cd $B/code/tools/biomedsql_benchmark/probquery
 echo "server $SERVER at $URL; tag $PQ_RESULTS_TAG set ${PQ_SET:-original}; node $(hostname); code $(cat $B/code/SHA)"
 $B/venv/bin/python -W ignore run.py S3 --no-lock --max-usd 1e9 $([ "$DEV" = 1 ] && echo --dev)
+# the dev gate (exit non-zero if the harness does not work): the scored
+# clients depend on this job with afterok
+if [ "$DEV" = 1 ]; then
+  $B/venv/bin/python -W ignore s10_devcheck.py results/$PQ_RESULTS_TAG/dev/S3.jsonl
+fi
