@@ -1,6 +1,73 @@
-# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol `PROTOCOL.md` + Amendment 1, `PROTOCOL.amend1.at` 2026-11-30T00:59:31Z, + Amendment 2, `PROTOCOL.amend2.at` 2026-11-30T09:33:04Z, each written before the timed runs it describes)
+# Scaling of exact probabilistic query answering: NeuroLang, ProbLog, Scallop (protocol `PROTOCOL.md` + Amendment 1, `PROTOCOL.amend1.at` 2026-11-30T00:59:31Z, + Amendment 2, `PROTOCOL.amend2.at` 2026-11-30T09:33:04Z, + Amendment 3 (ProvSQL), `PROTOCOL.amend3.at`, each written before the timed runs it describes)
 
 Figures: `results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time`, `fig_memory_safe` (`.pdf` vector and `.png` 300 dpi); tables `results/slopes.md`, `slopes.tex`, `tables.md` (all times); `results/captions.md`. Raw runs: `results/runs/` (one JSON per run, with node, load, versions), `results/dev/` (tuning), `results/tuning.json`, `agree.json`, `approx_error.json`, `correctness_micro.json`, `summary.json`. The first run is kept below as superseded. **The NeuroLang numbers of the figures and tables are those of Amendment 2 (master `f212ec64b`, next section)**; the Amendment 1 section keeps the NeuroLang numbers of `2658dd89d` as they were written, superseded (raw runs `results/runs_2658dd8/`, summary `results/superseded_2658dd8/`).
+
+## Amendment 3: ProvSQL (PostgreSQL 18.7 + ProvSQL 1.14.0, `PROTOCOL.amend3.at` 2026-12-02)
+Results in `results/provsql/`: `table4_provsql.md` (ProvSQL's column group: completed, time, fails at), `tables.md` (every system, all
+sizes), `slopes.md`, `methods.md` (the methods that answered each cell, `provsql.last_eval_method`), `prediction.md`, `curves.csv` (the
+effective-time curves of every system), `fig_a3_safe_time`, `fig_a3_unsafe_time`, `fig_a3_memory_safe` (PDF, PNG), `agree.json`,
+`summary.json` (every system's cells: the non-ProvSQL cells equal `results/summary.json` field by field, so nothing earlier moved), raw runs
+`runs/`, dev runs `dev/`, `tuning.json`, `correctness_micro*.json`, `mobius_repro.txt`, `build.log`.
+
+**Setup.** Built from source in user space on Margaret, no container (`provsql/build.sbatch`): PostgreSQL 18.7, ProvSQL `v1.14.0`
+(`d69107ce`), d4 `crillab/d4` `333370cc` (C++17, GMP 6.3.0 built alongside), Boost 1.90.0; client psycopg 3.3.9. Data regenerated with
+the venv of Amendment 1: **all 160 files byte-identical** to Amendment 2's (`results/data_sha256.txt`). Grid job 1004362 (23 chains: the
+default, d4 forced and `provenance=boolean` on every query, S6 without d4; exclusive nodes of the type of Amendment 1), dev job 1004156,
+code at the commits recorded in every run file.
+
+**The premise did not hold for this version.** ProvSQL 1.14.0 implements safe plans (an inversion-free certifier on by default; a
+safe-query rewriter, Möbius and joint-width routes behind `provsql.provenance = 'boolean'`), unlike the version its ICDE 2026 paper
+describes; Amendment 3 states it before the runs.
+
+**Correctness.**
+- Possible worlds, 12 micro instances: default and d4 forced equal the enumeration on all 92 non-degenerate pairs (largest difference
+  ~1e-15). **`provenance=boolean` gave P(PD) = 0 instead of 0.9695 on S1 / `micro12`** in the registered check; run alone 60 times it was
+  wrong 10 times (`mobius_repro.txt`): the Möbius route is nondeterministically wrong. It was declared not eligible before any dev run,
+  run on the grid for the record, and was wrong again on the grid (S1 at n = 100, all 3 repeats: P = 0 for one disease, `mobius`).
+- Grid (`check.py agree`, every repeat of a ProvSQL cell checked): 159 ProvSQL cells; 147 checked against the closed forms, all exact to
+  1.8e-11 except that `boolean` S1 cell; 201 comparisons with NeuroLang's exact answer (every query and size both finished, U2 at 100
+  included), all agree to 2.3e-11 except the same cell. U1 and U2 agree with ProbLog and NeuroLang where they finished.
+
+**Results (median `load + infer`, s; `table4_provsql.md`).**
+
+| Query | ProvSQL default: largest n, time | slope n ≥ 10³ / n ≥ 10⁵ | methods (default) | d4 forced: largest n, then | `boolean` (not eligible) | NeuroLang at 10^6 |
+|---|---|---|---|---|---|---|
+| S1 | 10^6, 79 s | 0.92 / 1.01 | independent | 10^4 (259 s), d4 crash (signal 11) at 31623 | 10^6, 508 s (wrong at 100) | 6.08 |
+| S2 | 10^6, 74 s | 0.91 / 0.99 | independent | 31623 (473 s), timeout at 10^5 | 10^6, 74 s (`sq-rewrite`) | 6.66 |
+| S3 | 10^3, 80 s; **timeout at 3162** (also at double caps) | · | d-tree, fold | 100 (295 s), d4 error at 316 (32 GB) | 10^6, 77 s (`sq-rewrite`) | 5.66 |
+| S4 | 10^6, 90 s | 0.89 / 0.92 | fold, tree-decomposition (some from the d-DNNF cache), d-tree | 3162 (17 s), timeout at 10^4 | 10^6, 86 s | 5.69 |
+| S5 | 10^6, 144 s | 0.93 / 0.98 | independent, tree-decomposition | 316 (0.86 s), mixed at 1000 | 10^6, 82 s | 7.87 |
+| S6 | 10^6, 156 s (`expected(COUNT(*))`) | 0.93 / 0.95 | independent, sieve, possible-worlds | (no method argument) | 10^6, 175 s | 5.57 |
+| U1 | 316 (10 s), out of memory at 1000 (6,639 tuples) | · | d-tree, fold, sieve | 100: mixed | as default | out of memory at 100 |
+| U2 | 1000 (14 s), timeout at 3162 | · | d-tree | 100 (2.5 s), out of memory at 316 | as default | 2.13 s at 100, timeout at 316 |
+
+1. **Prediction (registered: "like the grounding systems on S2–S5, linear on S6"), judged on the default: S2 failed, S3 held, S4
+   failed, S5 failed, S6 held.** On S2, S4 and S5 the default finishes 10^6 with slopes 0.89 to 0.93 (all points n ≥ 10^3), linear, where
+   ProbLog stops at 10^3 to 10^5 with slopes 1.23 to 1.83. On S3 (the self-join through `dataset_reliable`) the default chooser takes the
+   d-tree and times out at 3162 rows, like ProbLog's grounding (ProbLog reached 10^5); with the (ineligible) safe-query rewriter S3 is
+   linear to 10^6. S6 is linear (0.93). With d4 forced every safe query fails between 316 and 10^5 rows with slopes above 2, which is what
+   the prediction describes: it describes ProvSQL's knowledge-compilation path, not its default.
+2. **ProvSQL scales like NeuroLang in shape on five of the six safe queries, not in constant.** Both are polynomial; NeuroLang's
+   slopes are lower (0.27 to 0.54 for n ≥ 10^3, its fixed planning cost weighing) and its times at 10^6 are 11 to 28 times smaller (5.6
+   to 7.9 s against 74 to 156 s). Most of ProvSQL's time at 10^6 is loading: `load` (CSV `COPY`, `add_provenance`, `set_prob` on every row,
+   `ANALYZE`) is 66 to 70 s on every query; `infer` (provenance plus probability) is 4.1 s (S2), 11 s (S1), 24 s (S4), 78 s (S5) and 86 s
+   (S6). NeuroLang's `load + infer` at 10^6 is still below ProvSQL's `infer` alone on S1, S4, S5 and S6; on S2 ProvSQL's `infer` (4.1 s) is below it (6.66 s).
+3. **Memory** at 10^6 (largest process): 0.3 to 0.7 GB, S5 4.0 GB (NeuroLang about 0.62 GB). For a timed-out run the backend is killed
+   before it is reaped, so its peak is not in the record (the reported 0.12 GB is the client's).
+4. **Unsafe queries.** ProvSQL goes further than every other exact system: U1 to 316 rows (2,103 tuples; ProbLog 100, NeuroLang none), U2
+   to 1000 rows (4,761 tuples; ProbLog 316, NeuroLang 100), by d-tree and splitting into independent parts, then fails (out of memory,
+   timeout) at the next size.
+5. **What this changes.** The article's claim that the advantage at scale comes from lifted inference holds against grounding systems
+   (ProbLog, Scallop, ProvSQL with d4), but a current probabilistic SQL with safe-query and tractable-circuit routes also scales
+   polynomially on these safe queries; NeuroLang's measured advantage over it is the constant (11 to 28 times at 10^6, most of it ProvSQL's loading) and S3, which
+   ProvSQL's default does not lift. The d4 path's failures, not ProvSQL's default, are the "grounding" behaviour.
+6. **MayBMS was not run.** Its only packaged release is a 2009 32-bit Linux installer of version 2.1-beta (a PostgreSQL 8.3 fork);
+   no VM or container image exists on its site or SourceForge page, and the git master must be built like PostgreSQL 8.3 (with a 2026
+   compiler). Not attempted within the time allowed.
+
+**Paper files to regenerate from these** (the paper directory `papers/icml_units_of_evidence/` is not on this machine): Table 4's
+ProvSQL column group from `results/provsql/table4_provsql.md`; the effective-time figure (`scripts/plot_effective_time.py`) from
+`results/provsql/curves.csv` (or use `fig_a3_safe_time.pdf`).
 
 ## Amendment 2: NeuroLang on master `f212ec64b` (current numbers)
 Every NeuroLang cell was rerun on master `f212ec64bb4af514d4232fbb9c463ecce272c69f` (the stack #1448 to #1458 and the grammar cache #1467), with the protocol,

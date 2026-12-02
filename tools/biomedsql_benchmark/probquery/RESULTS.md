@@ -416,3 +416,12 @@ H1 (S1's final query as the answer, no model call):
 - The check that no API key appears in the committed records could not be run (a search for the key itself was refused by the session's
   permission rules, and passing it on a command line is against the key rule); the sandbox's environment holds no key (tested), and the records
   hold model text, tool output and usage only.
+
+## Amendment 10: the ProvSQL arm S3 (Qwen3.6-27B) — queued, not run yet
+Protocol written and committed before any model call (`PROTOCOL10.at`, 2026-12-02); harness `provsql_agent.py`, classifier
+`classify_provsql.py`, analysis `amend10.py`, dev gate `s10_devcheck.py`, prompt `results/prompts/s3_system_prompt.txt` (3,884 tokens).
+The database (PostgreSQL 18.7 + ProvSQL 1.14.0, the twelve tables, the uncertain ones with provenance and `set_prob`) is built
+(`/scratch/dwasserm/nl_provsql/agentdb`, 6.8 GB) and checked: read-only role, the mutating ProvSQL functions refused, probabilities
+unchanged after a question, `probability_evaluate(a | b)` and `expected(COUNT(*))` answer, the loop tested end to end with a scripted client.
+**No model answer exists**: the two vLLM servers (Slurm 1003962 hopper, 1003963 ampere) are queued, with a Slurm start estimate of
+4 December; the dev run, then the two scored cells and the server's cancellation are chained on them. Sonnet 5.5 is deferred (not run).

@@ -1,6 +1,6 @@
 # NeuroLang + an LLM agent as a neurosymbolic system: summary of the evaluation
 
-State on 1 December 2026. One file gathering the results that are otherwise spread over `probquery/RESULTS.md`,
+State on 3 December 2026. One file gathering the results that are otherwise spread over `probquery/RESULTS.md`,
 `scaling/RESULTS.md`, `replication/RESULTS.md`, `tools/hpo_benchmark/` and `ARTICLE.md`.
 
 ## 1. The question
@@ -203,6 +203,20 @@ Re-checking after the answer is found is rare, so a stopping rule would save lit
 - **Figures:** `scaling/results/fig1_safe_time`, `fig2_topk_error`, `fig3_unsafe_time` and `fig_memory_safe`
   (PDF + PNG), with `captions.md`, `slopes.tex` and `tables.md`.
 
+### 3.1 Amendment 3: ProvSQL, a probabilistic SQL (`scaling/RESULTS.md`, `scaling/results/provsql/`)
+
+- **System:** PostgreSQL 18.7 + ProvSQL 1.14.0 (`d69107ce`) + d4, built from source on Margaret. This version **implements safe plans**
+  (inversion-free certification by default; a safe-query rewriter, Möbius and joint-width routes behind `provsql.provenance =
+  'boolean'`), unlike the version described in its authors' ICDE 2026 paper. Options: the default, d4 forced, and `boolean`.
+- **`boolean` is not eligible:** its Möbius route is nondeterministically wrong (S1 on a micro instance: P = 0 instead of 0.97 in 10
+  of 60 runs; wrong again on the grid at n = 100). Default and d4 are exact everywhere they finish (to 1.8e-11; agree with NeuroLang in
+  201 comparisons).
+- **Default:** finishes 10^6 on S1, S2, S4, S5, S6 with slopes 0.89–0.93 (linear) in 74–156 s, of which 66–70 s is loading; times out
+  on S3 at 3,162 rows. NeuroLang is 11–28× faster at 10^6 and lifts S3. With d4 forced, every safe query fails between 316 and 10^5 rows.
+- **Prediction** ("like the grounding systems on S2–S5, linear on S6", default): S2, S4, S5 failed; S3 and S6 held.
+- **Unsafe:** ProvSQL goes furthest of the exact systems (U1 to 316 rows, U2 to 1,000).
+- **MayBMS:** not run (only a 2009 32-bit installer; no VM image).
+
 ## 4. Earlier analyses (`replication/`, `tools/hpo_benchmark/`)
 
 - **Calibration:** the BiomedSQL engine's evidence predicates (`support_prior`, `support_graded`) give ECE 0.048.
@@ -251,6 +265,8 @@ Re-checking after the answer is found is rare, so a stopping rule would save lit
 - #1405: this benchmark, the scaling study and the article draft.
 
 ## 6. Open items
+
+0. Amendment 10 (ProvSQL agent arm S3, Qwen): queued on the GPU servers (estimated 4 December); its readings come from `amend10.py`.
 
 1. P5d: the lifted solvers refuse the single `PROB[...]` the guided agent insists on (2 questions per set unanswered);
    check whether it can lift, as an engine improvement.

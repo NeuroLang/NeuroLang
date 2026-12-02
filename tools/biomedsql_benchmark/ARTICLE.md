@@ -462,6 +462,16 @@ These results demonstrate that lifted inference keeps exact answers to safe quer
 grounding and knowledge compilation run out of time or memory between 10^3 and 3 × 10^5 tuples;
 on #P-hard queries they show nothing in NeuroLang's favour.
 
+**ProvSQL** (`scaling/PROTOCOL.md` amendment 3, `scaling/results/provsql/`). We added ProvSQL 1.14.0 [CITE ProvSQL], a probabilistic
+SQL on PostgreSQL 18.7, with three option sets: its default (a cost-based chooser of exact methods, including an inversion-free
+certifier for safe queries), knowledge compilation with d4 forced, and the `boolean` provenance class (a safe-query rewriter). The
+`boolean` class was excluded before the runs: its Möbius route returned a wrong probability on one micro instance in 10 of 60 runs. With
+its default, ProvSQL answered S1, S2, S4, S5 and S6 exactly up to 10^6 rows, linearly (slopes 0.89 to 0.93), in 74 to 156 s, 11 to 28 times
+NeuroLang's time (most of it loading the provenance); it timed out on S3 at 3,162 rows. With d4 forced, every safe query failed between
+316 and 10^5 rows, like ProbLog. On the unsafe queries ProvSQL went further than the other exact systems (U1 to 316 rows, U2 to 1,000).
+Lifted inference is therefore not unique to NeuroLang among current systems: what separates the systems at scale is whether their default
+path is lifted (or tractable-circuit) or grounded, and, between the two lifted ones, a constant factor and S3.
+
 ### 2.6 Correctness
 
 No exact system gave a wrong answer anywhere (`scaling/RESULTS.md`).
