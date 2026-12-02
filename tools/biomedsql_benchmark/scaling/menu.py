@@ -19,6 +19,15 @@ NEUROLANG = [
     {"backend": "polars"},
     {"contractions": False},
 ]
+# ProvSQL 1.14.0 (amendment 3): the default (exact guarantee, the cost-based
+# chooser; inversion-free certification on), the documented 'boolean'
+# provenance class (safe-query rewriting, joint-width and Moebius routes), and
+# knowledge compilation forced with d4.
+PROVSQL = [
+    {},
+    {"provenance": "boolean"},
+    {"method": "compilation"},
+]
 # not on the menu: [PROBABILISTIC_SOLVER] check_unate (a soundness switch,
 # not a performance setting); [CHASE], [MAGIC_SETS] (not used by these
 # queries: no recursion, no constants bound by magic sets beyond the query's)
@@ -27,6 +36,9 @@ NEUROLANG = [
 def options(system, query):
     if system == "neurolang":
         return NEUROLANG
+    if system == "provsql":
+        # S6 is expected(COUNT(*)), which takes no method: no d4 option
+        return PROVSQL[:2] if query == "S6" else PROVSQL
     if system == "problog":
         extra = [{}]
         if query == "S5":

@@ -2,6 +2,9 @@
 
     python summarize.py DATA_ROOT RUNS_DIR AGREE_JSON TUNING_JSON OUT_DIR
 
+RUNS_DIR and TUNING_JSON may list several, separated by ``:`` (amendment 3:
+``runs:provsql/runs``, ``tuning.json:provsql/tuning.json``).
+
 Per (system, option set, query, size): the status of every repeat, the median
 and the min and max of the primary time ``load + infer`` (in process, imports
 excluded), the process wall time, the phases and the peak memory (max over
@@ -26,7 +29,7 @@ import numpy as np
 
 from queries import QUERIES, uncertain_rows
 
-SYSTEMS = ["neurolang", "problog", "scallop-exact", "scallop-topk"]
+SYSTEMS = ["neurolang", "problog", "scallop-exact", "scallop-topk", "provsql"]
 RANGES = {"n>=1e3": 1000, "n>=1e5": 100000}
 FAILS = ("timeout", "oom", "error")
 
@@ -46,7 +49,8 @@ def slope(points):
 
 def main(root, runs_dir, agree_json, tuning_json, out):
     runs, cap2 = {}, {}
-    for f in Path(runs_dir).glob("*.json"):
+    files = [f for d in runs_dir.split(":") for f in Path(d).glob("*.json")]
+    for f in files:
         r = json.load(open(f))
         key = (r["system"], r.get("config", "default"), r["query"], r["size"])
         (cap2 if r.get("cap2") else runs).setdefault(key, []).append(r)
@@ -54,7 +58,8 @@ def main(root, runs_dir, agree_json, tuning_json, out):
     for e in json.load(open(agree_json)):
         for label, v in e["systems"].items():
             exact[(label, e["query"], e["size"])] = v["exact"]
-    chosen = {(r["system"], r["query"]): r["chosen"] for r in json.load(open(tuning_json))}
+    chosen = {(r["system"], r["query"]): r["chosen"]
+              for t in tuning_json.split(":") for r in json.load(open(t))}
     sizes = sorted({k[3] for k in runs if isinstance(k[3], int)})
     anchors = sorted({k[3] for k in runs if isinstance(k[3], str)})
     tuples = {}

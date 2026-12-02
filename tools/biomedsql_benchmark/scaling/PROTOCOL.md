@@ -253,3 +253,139 @@ New NeuroLang times, slopes (the two ranges of Amendment 1 (d)), largest size fi
 time at 10^2; per query, the largest size at which default ProbLog is faster than NeuroLang (from the tables), before and after. Figures and
 tables regenerated with the conventions of `plot.py`; Figure 2's y range set to the data (presentation only); a table of every double-cap run
 in `tables.md`.
+
+
+---
+
+# Amendment 3: ProvSQL, a probabilistic SQL, on the same grid (written before any timed run of it; timestamp in `PROTOCOL.amend3.at`)
+
+**Why.** The article argues that NeuroLang's advantage at scale comes from lifted inference. ProvSQL
+(<https://github.com/PierreSenellart/provsql>) is a maintained probabilistic SQL, a PostgreSQL extension that records each answer's
+provenance as a circuit and computes its probability. Reviewers will ask for it. This amendment adds it as a fifth system; nothing of
+Amendments 1 and 2 is rerun or changed (their runs, tables and figures stay as they are; ProvSQL's results go to `results/provsql/`).
+
+**The premise, checked against the version built.** The request that led to this amendment describes ProvSQL from its authors' ICDE 2026
+paper (Sen, Maniu, Senellart, arXiv:2504.12058, Sec. V-D and VI-E): read-once or tree-decomposition (width <= 10) evaluation in linear
+time, otherwise an external knowledge compiler (d4), and **no safe (lifted) plans**. The documentation of the release built here (1.14.0,
+2026-11-17; `doc/source/user/probabilities.rst`, section "When is exact evaluation tractable?", and `CHANGELOG.md` 1.6.0 to 1.14.0) says
+otherwise for this version: (i) an *inversion-free* certifier (Jha & Suciu, ICDT 2011) for hierarchical UCQs over tuple-independent tables,
+self-joins allowed, **on by default** (`provsql.inversion_free`), whose route the default chooser takes in linear time; (ii) a *safe-query
+rewriter* for self-join-free hierarchical CQs (Dalvi & Suciu), FD-aware, behind the provenance class `provsql.provenance = 'boolean'`
+(default `'semiring'`), with a *Möbius-inversion* route for safe UCQs and a *joint-width* compiler that evaluates some #P-hard UCQs exactly
+(e.g. `R(x), S(x, y), T(y)`) when the data have low joint treewidth; (iii) splitting a lineage into independent parts (`provsql.idp_fold`,
+default `auto`) and a cache of compiled d-DNNFs. So the system benchmarked is **not** the one the paper describes: it implements safe
+plans, partly by default. We build the latest release anyway (an older one would be chosen to make the prediction hold) and record it.
+
+## (a) System and versions (Margaret, user space, from source; no root, no container)
+- **PostgreSQL 18.7** (`postgresql-18.7.tar.bz2`, sha256 `441dfae4...0411bfd`, the latest 18.x; ProvSQL's CI tests 11 to 18), configured
+  `--without-icu --without-readline --with-uuid=e2fs`, contrib `uuid-ossp`; GCC 15.2.0.
+- **ProvSQL 1.14.0**, tag `v1.14.0`, commit `d69107ceae0a40a3070d80447461a9102cecaf92`, built with PGXS against Boost 1.90.0 (the
+  cluster's module; `boost_serialization`).
+- **d4** from `github.com/crillab/d4` (the compiler ProvSQL's Dockerfile builds and names `d4`), commit `333370cc1e843dd0749c1efe88516e72b5239174`
+  (2023-05-17; the repository has no tag or version string), with GMP 6.3.0 built in user space (the nodes have no GMP headers); on the
+  server's tool search path (`provsql.tool_search_path`).
+- Client: Python 3.12.13, psycopg 3.3.9 (binary), numpy 2.5.5, pandas 3.1.1, venv `/scratch/dwasserm/nl_provsql/venv`.
+- Build script `provsql/build.sbatch` (log in `results/provsql/`); every run records `version()` and `provsql.build_id()`.
+
+**Function names, verified in the 1.14.0 documentation** (`tutorial.rst`, `probabilities.rst`, `conditioning.rst`, `configuration.rst`):
+`add_provenance(regclass)` (adds the `provsql` token column), `provenance()` (the token of the current output row), `set_prob(token,
+p)`, `get_prob(token)`, `probability_evaluate(token[, method[, arguments]])` (methods include `'independent'`, `'inversion-free'`,
+`'tree-decomposition'`, `'compilation'` with tool `'d4'`, `'possible-worlds'`, `'monte-carlo'`; no method = the exact guarantee and the
+cost-based chooser), `expected(aggregate[, condition])` for `COUNT`, `SUM`, `MIN`, `MAX`, `AVG` (exact for `AVG` over tuple-independent
+rows and for aggregates of at most 20 tuples, otherwise Monte Carlo at `provsql.rv_mc_samples`, which, set to 0, raises an error
+instead), the conditioning operator `a | b` / `cond(a, b)`, negation `!a`, and the GUC `provsql.last_eval_method`, which lists the
+methods `probability_evaluate` used in the session.
+
+**Done before this amendment** (disclosed): the build; the possible-worlds check of the three options on the 12 micro instances, as a harness
+test (all pass; it is rerun after this commit as the eligibility test); one untimed-for-choice smoke run of every query and option at
+n = 10^3 on a shared node, to see that each parses and answers (its phase times were printed and seen; they choose nothing, and the
+choices below were written from the documentation before it); a check that `expected(COUNT(*))` is exact beyond 20 tuples (below); the
+database of the agent arm (`../probquery`, Amendment 10). The smoke run finished S1 and S2 for the three options (methods `independent` by default,
+`mobius` / `sq-rewrite` with `provenance=boolean`, `compilation:d4` forced) then S3 with the default (`d-tree`, `fold`, 78 s) and with `provenance=boolean`
+(`sq-rewrite`), and was cancelled while S3 with d4 forced had run for more than an hour (seen; S4 to U2 not reached at 10^3; all pass on
+the micro instances). The prediction below is the request's, not revised on it.
+
+## (b) Database and loading (`provsql_server.py`, `run_one.run_provsql`)
+- **One server per run**: `run_one.py` runs `initdb` into a fresh directory on the node's local disk (`/tmp`, never the NFS scratch), then
+  starts `postgres` as its own child process, so the run's `RLIMIT_AS` (32 GiB) applies to the postmaster and **to each backend and
+  knowledge-compiler process separately** (a per-process, not a total, cap: disclosed; the peak below is the largest single process).
+  After the run the driver kills any process left in that directory (backends call `setsid`, so a process-group kill does not reach
+  them) and deletes it; the killed pids are recorded. Server start and stop are not timed.
+- **Settings** (all else default): `shared_preload_libraries = 'provsql'`; Unix socket only; `max_parallel_workers_per_gather = 0` and
+  `max_parallel_maintenance_workers = 0` (one CPU); `fsync`, `synchronous_commit`, `full_page_writes` off (a throw-away database reloaded at
+  every run, like the in-memory systems); `provsql.rv_mc_samples = 0` in the session (an expectation is exact or an error, never sampled).
+- **Load** (timed, `load`): per table of the query, `CREATE TABLE` (text columns, `prob` double precision), server-side `COPY` of the same
+  CSV files as the other systems; for the uncertain tables `add_provenance` then `set_prob(provenance(), prob)` on every row; `ANALYZE`.
+  No index. The deterministic tables get no provenance.
+- **Queries** (`queries.py`, key `provsql`), two timed statements: **`provenance`**, a query returning each answer's provenance token
+  (`provenance()` over a `GROUP BY` or `SELECT DISTINCT`: the disjunction of its derivations; a Boolean query as one row), and
+  **`probability`**, `probability_evaluate` on those tokens (passed back as a `uuid[]`); `infer` = their sum, **primary time
+  `load + infer`** as for every system. `provsql.last_eval_method` is emptied before `probability` and read after it: **the methods that
+  answered** are recorded in every run file (for a multi-answer query, the set over its answers).
+  - **S5** is the ratio of two `probability_evaluate` calls in one SQL statement, P(A ∧ B) / P(B), the tokens of A ∧ B and of B built by
+    the provenance query (A ∧ B is the Boolean query over the product of the two existence subqueries). ProvSQL 1.14 also has a native
+    conditioning operator (`probability_evaluate(a | b)`, documented as Pr(A ∧ B)/Pr(B)); the ratio is used as requested, and the native
+    form is the one the agent arm of `../probquery` is told about.
+  - **S6** is **ProvSQL's expected value of COUNT**, `SELECT expected(COUNT(*)) FROM (SELECT DISTINCT gene FROM ... WHERE disease = 'AD') g`:
+    no post-processing (ProbLog and Scallop sum per-answer probabilities in Python). The documentation says `expected` is exact for at most 20
+    input tuples and otherwise sampled; with `rv_mc_samples = 0` it would then raise an error, so every S6 answer is exact or an error; in the
+    pre-run check (n = 10^3, 1013 tuples, untimed) it returned the closed form to 5e-16 without error. It is one statement, so S6's
+    `provenance` phase is 0 and its whole time is `probability`. `expected` takes no method argument, so S6 has **no d4-forced option**
+    (the menu below has two options for S6).
+  - S1 to S4, U1, U2: `probability_evaluate` per answer, no post-processing.
+
+## (c) Modes, menu and tuning (Amendment 1 (c), applied to ProvSQL)
+The menu, fixed now (`menu.PROVSQL`; for S6 the first two), every option exact:
+1. **default**: `probability_evaluate(token)`, the exact guarantee, ProvSQL's cost-based chooser (inversion-free on, `'semiring'` class);
+2. **`provenance=boolean`**: `SET provsql.provenance = 'boolean'`, the documented switch of the safe-query rewriter (and the joint-width and
+   Möbius routes), "an opt-in shortcut, never a different result" (added by us: it is ProvSQL's documented speed setting, and leaving it
+   out would under-tune ProvSQL, which Amendment 1 was written to avoid);
+3. **`method=compilation`**: `probability_evaluate(token, 'compilation', 'd4')`, knowledge compilation with d4 forced (the configuration
+   requested, the grounding-and-compilation pipeline of the paper's description).
+
+Eligibility: equal to the possible-worlds enumeration to 1e-9 on every non-degenerate micro instance (`check.py micro DATA OUT provsql`),
+before any dev run. Dev runs at n = 10^3 and 10^4, one each, exclusive node; **Amendment 1's rule** (`tune.py select ... provsql`, best =
+most dev sizes finished and exact, then lowest time; replaces the default only if it finishes more or is >= 10% faster) names the
+**tuned** option set, written to `results/provsql/tuning.json` and committed before the grid. No other choice uses a timing. **All the
+option sets (three, two for S6) are then run on the whole grid** (so the tuning only names which one is ProvSQL's entry in the summary tables; d4-forced is
+run whatever the rule says, as requested); the tuned one is the dark curve, the others light.
+
+## (d) Grid, caps, measurement: as Amendments 1 and 2
+Sizes n = 10^2 ... 10^6 and the anchors `real`, `realscaled` (same anchor rule); 3 repeats; 30 min wall, 32 GiB `RLIMIT_AS` (per process,
+above); failing size completed and one double-cap run; 1 CPU, `--exclusive --mem=0`, the node type and partition of Amendment 1, array
+limit `%12`, one chain per node. Memory: the run's peak resident set from `wait4` (the server is the run's child and is reaped, so its
+backends' and compiler's peaks reach it), and the backend's own `VmHWM`. Failure classes as before; a backend's "out of memory" or
+`bad_alloc` in the server log (printed to stderr on failure) is `oom`.
+**Data**: regenerated with `gen_data.py` and the venv of Amendment 1 (read only), into `/scratch/dwasserm/nl_provsql/data`; the sha256 of
+every file must equal `results/data_sha256.txt` (Amendment 2), else the amendment stops.
+
+## (e) Correctness
+1. Possible worlds on the 12 micro instances, the three option sets (eligibility, above).
+2. `check.py agree` with the closed forms (S1 to S6) at every size, and **against NeuroLang's exact answer** of Amendment 2 at every size
+   (all queries; for U1, U2 where NeuroLang finished), to 1e-9 absolute or relative. A ProvSQL disagreement is reported with the instance.
+
+## (f) Prediction (registered as requested) and what counts
+**Prediction, as given in the request:** "like the grounding systems on S2–S5, linear on S6." Operationalised now, per query and per
+option set, on ProvSQL's slope (Amendment 1 (d), n >= 10^3) and its largest size finished:
+- S2, S3, S4, S5, *like the grounding systems* (ProbLog: slopes 1.23 to 1.83, largest finished 10^4 to 10^5): **held** if the chain fails
+  before 10^6 or its slope is >= 1.2; **failed** if it finishes 10^6 with a slope < 1.0; otherwise **partly** (finishes 10^6 with a slope
+  in [1.0, 1.2)).
+- S6, *linear*: **held** if it finishes 10^6 with a slope in [0.8, 1.2]; **failed** otherwise (which way is reported).
+- S1, U1, U2: no prediction; reported.
+The prediction is judged on the **default** option set (primary) and reported for the other two.
+
+**Risk, stated before any run.** By the documentation above, the default chooser's inversion-free route should certify S2 (a join with a
+deterministic table), S3 (a self-join with distinct constants) and possibly S4, and `provenance=boolean` adds the safe-query rewriter and
+the Möbius route for unions; if so, ProvSQL computes these probabilities in linear time and the prediction fails for them. The conditional
+S5 is evaluated from tokens built by subqueries, and S6 through `expected`, where certification is less likely. U1 might be answered exactly by
+the joint-width route if the generated data have low joint treewidth. A ProvSQL that scales like NeuroLang on the safe queries would mean
+that the advantage this benchmark shows is that of lifted inference, not of NeuroLang alone; it is reported as such in `RESULTS.md`,
+`SUMMARY.md` and `ARTICLE.md`.
+
+## (g) Output
+`results/provsql/`: runs (`runs/`, dev `dev/`), `tuning.json/.md`, `correctness_micro.json`, `agree.json`, `summary.json` (with the other
+systems' cells, so that one figure shows all), `tables.md`, `slopes.md`, `table4_provsql.md` (ProvSQL's column group: completed, time,
+fails at), `curves.csv` (the effective-time curves of every system), `fig_a3_safe_time` (PDF, PNG), and a section "Amendment 3: ProvSQL"
+in `RESULTS.md`: per query whether the prediction held, the methods that answered each run (`provsql.last_eval_method`), slopes above 10^3,
+correctness. **MayBMS** (which implements safe plans, a PostgreSQL 8.3 fork) is tried only if a working VM image runs within a day;
+otherwise `RESULTS.md` says it was not run and why.

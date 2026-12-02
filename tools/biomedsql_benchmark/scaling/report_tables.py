@@ -11,13 +11,14 @@ from pathlib import Path
 
 out = Path(sys.argv[1])
 s = json.load(open(out / "summary.json"))
-err = json.load(open(out / "approx_error.json"))
+err = (json.load(open(out / "approx_error.json"))
+       if (out / "approx_error.json").exists() else [])
 old_path = out / "superseded_2658dd8" / "summary.json"
 old = json.load(open(old_path)) if old_path.exists() else {"cells": [], "chains": []}
 chosen = {(c["system"], c["query"]): c["chosen"] for c in s["chains"]}
 SIZES = s["sizes"]
 NAMES = {"neurolang": "NeuroLang", "problog": "ProbLog", "scallop-exact": "Scallop exact",
-         "scallop-topk": "Scallop top-3 (approx.)"}
+         "scallop-topk": "Scallop top-3 (approx.)", "provsql": "ProvSQL"}
 
 
 def fmt(c):

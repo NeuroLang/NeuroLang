@@ -88,6 +88,8 @@ def run_system(system, query, directory, cfg):
         return run_one.run_neurolang(query, directory, cfg)
     if system == "problog":
         return run_one.run_problog(query, directory, cfg)
+    if system == "provsql":
+        return run_one.run_provsql(query, directory, cfg)
     k = cfg.get("k", run_one.DEFAULTS[system]["k"])
     return run_one.run_scallop(query, directory, k)
 
@@ -136,9 +138,11 @@ def label_of(r):
 
 
 def collect(results_dir):
-    """Runs of the standard caps, by (label, query, size); ``cap2`` runs apart."""
+    """Runs of the standard caps, by (label, query, size); ``cap2`` runs apart.
+    *results_dir* may list several directories separated by ``:``."""
     runs = {}
-    for f in Path(results_dir).glob("*.json"):
+    files = [f for d in str(results_dir).split(":") for f in Path(d).glob("*.json")]
+    for f in files:
         r = json.load(open(f))
         if r.get("cap2"):
             continue
@@ -149,7 +153,8 @@ def collect(results_dir):
 def reference_answers(answers):
     """The agreed exact answer when there is no closed form: the first exact
     default run (NeuroLang, ProbLog, Scallop exact, in this order)."""
-    for label in ("neurolang:default", "problog:default", "scallop-exact:default"):
+    for label in ("neurolang:default", "problog:default", "scallop-exact:default",
+                  "provsql:default"):
         if label in answers:
             return label
     return None

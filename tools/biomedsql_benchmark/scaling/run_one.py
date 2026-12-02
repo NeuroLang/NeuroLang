@@ -5,12 +5,14 @@
 CONFIG_JSON is one option set of the tuning menu of PROTOCOL.md (amendment 1):
 ProbLog ``{"kc": "sdd"|"fsdd"|"ddnnf", "per_answer": bool,
 "propagate_evidence": bool}``, Scallop exact ``{"k": int}``, NeuroLang
-``{"backend": "pandas"|"polars", "contractions": bool}``; omitted keys are the
-defaults (``DEFAULTS``).  ``config_id`` names an option set.
+``{"backend": "pandas"|"polars", "contractions": bool}``, ProvSQL (amendment 3)
+``{"method": "default"|"compilation", "provenance": "semiring"|"boolean"}``;
+omitted keys are the defaults (``DEFAULTS``).  ``config_id`` names an option set.
 
 SYSTEM is ``neurolang``, ``problog``, ``scallop-exact`` (topkproofs with k
 larger than any number of proofs: no proof is dropped) or ``scallop-topk``
-(topkproofs, k = 3, the default, approximate).  Writes ``OUT.json`` with the
+(topkproofs, k = 3, the default, approximate) or ``provsql`` (PostgreSQL +
+ProvSQL, amendment 3; ``provsql_server.py``).  Writes ``OUT.json`` with the
 answers and the phase times; ``driver.py`` adds the process wall time and the
 peak memory.
 
@@ -20,7 +22,12 @@ Phases (seconds, ``time.perf_counter``, library imports excluded):
   pandas then the system's loading call) or the ProbLog program text
   (``problog.program.PrologString`` parse and ``DefaultEngine.prepare``);
 * ProbLog also ``ground``, ``compile`` (the SDD) and ``evaluate``;
-* ``infer``: everything after loading (for ProbLog the three phases above).
+* ``infer``: everything after loading (for ProbLog the three phases above);
+* ProvSQL: ``load`` (tables created, CSV copied in, provenance added and
+  ``set_prob`` from the column ``prob`` on the uncertain tables, ANALYZE),
+  ``provenance`` (the query building each answer's provenance token) and
+  ``probability`` (``probability_evaluate`` on the tokens), ``infer`` their
+  sum; the server's start and stop are not timed.
 """
 
 import json
@@ -39,6 +46,7 @@ DEFAULTS = {
     "problog": {"kc": "sdd", "per_answer": False, "propagate_evidence": False},
     "scallop-exact": {"k": EXACT_K},
     "scallop-topk": {"k": 3},
+    "provsql": {"method": "default", "provenance": "semiring"},
 }
 
 
@@ -243,12 +251,111 @@ def run_scallop(query, directory, k):
     }
 
 
+# -------------------------------------------------------------------- ProvSQL
+SQL_TYPES = {"prob": "double precision"}
+
+
+def provsql_load(conn, directory, query):
+    """The query's tables into PostgreSQL: CSV copied in; the uncertain ones
+    with provenance and set_prob from their column prob; ANALYZE."""
+    for name in QUERIES[query]["tables"]:
+        path = Path(directory) / f"{name}.csv"
+        header = path.open().readline().strip().split(",")
+        cols = ", ".join(f"{c} {SQL_TYPES.get(c, 'text')}" for c in header)
+        conn.execute(f"CREATE TABLE {name} ({cols})")
+        conn.execute(f"COPY {name} FROM '{path.resolve()}' (FORMAT csv, HEADER true)")
+        if name in UNCERTAIN:
+            conn.execute(f"SELECT add_provenance('{name}')")
+            conn.execute(
+                f"DO $$BEGIN PERFORM set_prob(provenance(), prob) FROM {name}; END$$")
+        conn.execute(f"ANALYZE {name}")
+
+
+def provsql_tokens(conn, statements):
+    """The provenance phase: (key..., token) rows; the token columns are
+    named ``tok...`` (ProvSQL's own appended ``provsql`` column is dropped).
+    A list of statements, one row each, gives one row of their tokens."""
+    if isinstance(statements, list):
+        return [tuple(t for s in statements
+                      for t in provsql_tokens(conn, s)[0])]
+    cur = conn.execute(statements)
+    names = [d.name for d in cur.description]
+    keys = [i for i, c in enumerate(names)
+            if not c.startswith("tok") and c != "provsql"]
+    toks = [i for i, c in enumerate(names) if c.startswith("tok")]
+    rows = [tuple(r[i] for i in keys + toks) for r in cur.fetchall()]
+    return [r for r in rows if r[-1] is not None]
+
+
+def provsql_probability(conn, rows, how, cfg):
+    """The probability phase on the token rows of the provenance phase."""
+    method = ("" if cfg["method"] == "default"
+              else ", 'compilation', 'd4'")
+    if how == "ratio":
+        (ab, b), = rows
+        r = conn.execute(f"SELECT probability_evaluate(%s::uuid{method}) / "
+                         f"probability_evaluate(%s::uuid{method})", (ab, b))
+        return {(): float(r.fetchone()[0])}
+    keys = ["|".join(map(str, r[:-1])) for r in rows]
+    tokens = [r[-1] for r in rows]
+    out = conn.execute(
+        f"SELECT k, probability_evaluate(t{method}) FROM "
+        f"unnest(%s::text[], %s::uuid[]) AS x(k, t)", (keys, tokens)).fetchall()
+    answers = {tuple(k.split("|")) if k else (): float(p) for k, p in out}
+    if how == "sum":
+        return {(): float(sum(answers.values()))}
+    return answers
+
+
+def run_provsql(query, directory, cfg=None):
+    from provsql_server import Server, backend_peak_mb
+
+    cfg = {**DEFAULTS["provsql"], **(cfg or {})}
+    q = QUERIES[query]["provsql"]
+    server = Server()
+    try:
+        with server.connect() as conn:
+            conn.execute("SET provsql.rv_mc_samples = 0")   # exact or error
+            if cfg["provenance"] != "semiring":
+                conn.execute(f"SET provsql.provenance = '{cfg['provenance']}'")
+            t0 = time.perf_counter()
+            provsql_load(conn, directory, query)
+            t1 = time.perf_counter()
+            rows = provsql_tokens(conn, q["tokens"]) if q["tokens"] else None
+            t2 = time.perf_counter()
+            conn.execute("SET provsql.last_eval_method = ''")
+            if q["eval"] == "expected":     # S6: one statement, all in probability
+                value = conn.execute(q["expected"]).fetchone()[0]
+                answers = {(): float(value)}
+            else:
+                answers = provsql_probability(conn, rows, q["eval"], cfg)
+            t3 = time.perf_counter()
+            methods = conn.execute("SHOW provsql.last_eval_method").fetchone()[0]
+            info = {
+                "methods": sorted(set(filter(None, methods.split(",")))),
+                "options": cfg,
+                "backend_peak_mb": backend_peak_mb(conn),
+                "server": conn.execute("SELECT version()").fetchone()[0],
+                "provsql_build": conn.execute(
+                    "SELECT provsql.build_id()").fetchone()[0],
+            }
+    except Exception:
+        sys.stderr.write("server log:\n" + server.log_tail() + "\n")
+        raise
+    finally:
+        server.stop()
+    return answers, {"load": t1 - t0, "provenance": t2 - t1,
+                     "probability": t3 - t2, "infer": t3 - t1}, info
+
+
 def main(system, query, directory, out, cfg=None):
     cfg = json.loads(cfg) if cfg else {}
     if system == "neurolang":
         answers, times, info = run_neurolang(query, directory, cfg)
     elif system == "problog":
         answers, times, info = run_problog(query, directory, cfg)
+    elif system == "provsql":
+        answers, times, info = run_provsql(query, directory, cfg)
     elif system in ("scallop-exact", "scallop-topk"):
         k = cfg.get("k", DEFAULTS[system]["k"])
         answers, times, info = run_scallop(query, directory, k)

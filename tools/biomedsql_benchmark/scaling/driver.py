@@ -7,6 +7,10 @@ Protocol of PROTOCOL.md (amendment 1):
 
 * one process per run (``run_one.py``), threads limited to 1, address space
   limited to 32 GiB (``RLIMIT_AS``), wall-clock limit 30 min;
+* ProvSQL (amendment 3): the run starts its own PostgreSQL server as a child
+  (``provsql_server.py``), so the address-space cap applies to the server and
+  to each backend; after the run every process left in its data directory is
+  killed (``swept_pids``);
 * every (size) has 3 repeats.  When a repeat is not ``ok`` the size is the
   *failing size*: the 3 repeats are completed, one more run is made at double
   the caps (64 GiB, 2 h, file suffix ``_cap2``, reported separately) and the
@@ -123,6 +127,11 @@ def run(system, cfg, query, directory, out, timeout=TIMEOUT, memory=MEMORY):
         _, status, usage = os.wait4(proc.pid, 0)
         timer.cancel()
     wall = time.perf_counter() - t0
+    swept = []
+    if system == "provsql":
+        # backends call setsid: kill what the run's group kill missed
+        from provsql_server import sweep
+        swept = sweep(proc.pid)
     stderr = err.read_text()[-2000:]
     ok = os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0 and out.exists()
     record = {
@@ -131,6 +140,8 @@ def run(system, cfg, query, directory, out, timeout=TIMEOUT, memory=MEMORY):
         "caps": {"timeout_s": timeout, "memory_gib": memory / 2**30},
         "status": "ok" if ok else classify(status, flag.is_set(), stderr),
     }
+    if system == "provsql":
+        record["swept_pids"] = swept
     if ok:
         record.update(json.load(open(out)))
         err.unlink()

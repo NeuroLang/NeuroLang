@@ -1,7 +1,7 @@
 """Dev tuning of PROTOCOL.md (amendment 1): the menu on sizes 10^3 and 10^4.
 
     python tune.py run SYSTEM QUERY DATA_ROOT DEV_DIR
-    python tune.py select DATA_ROOT DEV_DIR OUT.json [OUT.md]
+    python tune.py select DATA_ROOT DEV_DIR OUT.json [OUT.md] [SYSTEM ...]
 
 ``run``: every option set of ``menu.options(system, query)`` on the dev sizes
 (``menu.DEV_SIZES``), one run each at the standard caps (``driver.py --dev``:
@@ -78,7 +78,7 @@ def evaluate(system, query, root, dev):
     for n in menu.DEV_SIZES:
         reference[n] = closed(query, root, n)
         if reference[n] is None:
-            for s in ("problog", "neurolang"):
+            for s in ("problog", "neurolang", "provsql"):
                 f = dev_file(dev, s, {}, query, n)
                 if reference[n] is None and f.exists() and json.load(open(f))["status"] == "ok":
                     reference[n] = answers_of(json.load(open(f)))
@@ -130,9 +130,9 @@ def choose(system, rows):
     return default, "no option at least 10% faster than the default"
 
 
-def select(root, dev, out, md=None):
+def select(root, dev, out, md=None, systems=("neurolang", "problog", "scallop-exact")):
     report, lines = [], ["| System | Query | Chosen option set | Reason |", "|---|---|---|---|"]
-    for system in ("neurolang", "problog", "scallop-exact"):
+    for system in systems:
         for query in QUERIES:
             rows = evaluate(system, query, root, dev)
             best, reason = choose(system, rows)
@@ -150,4 +150,4 @@ if __name__ == "__main__":
     if cmd == "run":
         run(*sys.argv[2:6])
     else:
-        select(*sys.argv[2:6])
+        select(*sys.argv[2:6], *([tuple(sys.argv[6:])] if sys.argv[6:] else []))

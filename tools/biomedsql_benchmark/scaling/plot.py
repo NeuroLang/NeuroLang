@@ -29,10 +29,12 @@ from matplotlib.lines import Line2D  # noqa: E402
 from queries import QUERIES  # noqa: E402
 
 COLORS = {"neurolang": "#0072B2", "problog": "#D55E00",
-          "scallop-exact": "#009E73", "scallop-topk": "#009E73"}
+          "scallop-exact": "#009E73", "scallop-topk": "#009E73",
+          "provsql": "#CC79A7"}
 NAMES = {"neurolang": "NeuroLang (lifted)", "problog": "ProbLog",
          "scallop-exact": "Scallop, exact ($k$ large)",
-         "scallop-topk": "Scallop top-3 (approx.)"}
+         "scallop-topk": "Scallop top-3 (approx.)",
+         "provsql": "ProvSQL"}
 SHORT = {
     "S1": "exists, per disease", "S2": "exists + join", "S3": "shared variable",
     "S4": "union", "S5": "conditional", "S6": "expected count",

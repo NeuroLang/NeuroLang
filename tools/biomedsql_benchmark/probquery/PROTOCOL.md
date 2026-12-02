@@ -232,7 +232,7 @@ sentence of #1451 on inspecting a probabilistic relation, the scope of `EXPECT` 
 
 **Arms**, both S2 (the NeuroLang ReAct agent on probabilistic Datalog, lifted solvers only), Qwen3.6-27B, the settings of amendment 4. The text of each
 arm is in `results/prompts/` (`<arm>_guidance.txt`, `<arm>_syntax_reference.txt`, `<arm>_system_prompt.txt`, counts in `tokens.txt`, tokenizer of
-`Qwen/Qwen3.6-27B-FP8`):
+`Qwen/Qwen3.6-27B-FP8`; 10,888 characters, **3,884 tokens**, against S1's 3,374):
 - **Q0:** the base guidance only (`PQ_GUIDANCE` and `PQ_INSPECT` unset): the language notes of the `biomedsql` guidance, the uncertainty paragraph and the
   form of the answer, 1,306 characters, **317 tokens**. The whole system prompt (without the listing of the engine's predicates, the same in both arms)
   is 5,486 tokens.
@@ -378,3 +378,93 @@ reading its arithmetic. Also reported: the new S1 against the old S1 run (origin
 **Fixed now.** The server settings above; step limit 25, temperature 0; one run per question and cell; infrastructure failures (the server
 unreachable, the model never called) are rerun once, in a `-rerun` folder whose records replace the failed ones, and reported. No new questions or
 gold, no change of the rule or of the check after this commit. Every reading and prediction is reported, whichever way it comes out.
+
+## Amendment 10, before any scored model call (2026-12-02): a third agent arm on a probabilistic SQL, ProvSQL (Qwen3.6-27B; Sonnet 5.5 deferred)
+**Why (H2).** The Datalog arm (S2) is compared with an SQL arm (S1) whose engine knows nothing of probabilities: the agent composes them itself.
+A reviewer will ask whether the Datalog arm's advantage is that of a *probabilistic* query language rather than of Datalog. ProvSQL 1.14.0 is a
+probabilistic SQL (a PostgreSQL extension; the build, its versions and the verified function names are in `../scaling/PROTOCOL.md`,
+Amendment 3 (a)). Arm **S3**: the SQL arm on a PostgreSQL + ProvSQL database, with the answer read as in the Datalog arm.
+
+**Models.** **Qwen3.6-27B** now, with the settings of amendments 4, 8 and 9 (vLLM, FP8, `--max-num-seqs 32`, the `qwen3_coder` tool parser, the
+`qwen3` reasoning parser, context 65,536, `max_tokens` 8,000, temperature 0, no seed). Two servers are submitted (`qwen36-27b-vllm` on hopper,
+`-ampere`), the first to answer is used and the other cancelled; they are this amendment's own (the servers of Amendment 9 are not shared, its
+runs are not touched). **Sonnet 5.5 is deferred**, at the user's request ("for now just do the tests with QWEN"): it is not run under this
+amendment, and when it is, it will be under its own amendment with the same harness and prompt.
+
+**Harness (`provsql_agent.py`, a copy of `sql_agent.py`).**
+- **Database:** the twelve tables of S1, loaded once from the same parquet files into a PostgreSQL 18.7 + ProvSQL 1.14.0 cluster (a template
+  directory copied to the client node's local disk by each job, where the job starts its own server; `../scaling/provsql_server.py`). The five
+  BiomedSQL tables as S1's DuckDB views show them (missing text `''`, booleans the text `'True'`/`'False'`, missing numbers NULL); column types
+  from the parquet schema; column names in lower case (PostgreSQL folds unquoted names; the schema text is S1's, unchanged). The four uncertain
+  tables carry provenance (`add_provenance`) and each row's token has the probability of its column `prob` (`set_prob(provenance(), prob)`); the
+  column `prob` stays, as in S1. The deterministic tables have no provenance. `ANALYZE`, no index. `provsql.rv_mc_samples = 0`: an expectation is
+  exact or an error, never sampled.
+- **One tool, `run_sql`:** one statement, which must start with `SELECT`, `WITH`, `VALUES` or `TABLE`, run as a role `agent` with
+  `default_transaction_read_only = on`, `statement_timeout` = 300 s, no right to execute the ProvSQL functions that change provenance or
+  probabilities (`set_prob`, `add_provenance`, `remove_provenance`, `repair_key`, `create_provenance_mapping[_view]`, `set_table_info`,
+  `set_ancestors`, `remove_table_info`, `reset_constants_cache`, `prob_cache_reset`: revoked); at most 200 rows shown, as S1. After every
+  question the harness checks that `get_prob(provenance())` still equals `prob` on every row of the four uncertain tables
+  (`probabilities_unchanged` in each record).
+- **The answer is the final query run again by the harness**, exactly as for the Datalog arm (the H1 strict harness): the last query that ran
+  without error, re-executed after the agent's last reply; it must return exactly one row, and the last numeric value of that row is the answer
+  (ProvSQL appends a `provsql` token column to results over tracked tables: not numeric, never read). Several rows, no row, no number, an error,
+  no successful query, or no final reply within 25 steps: no answer. **The reply's text, an `ANSWER:` line included, is ignored.** The agent
+  stops at its first reply without a tool call.
+- Step cap 25, temperature 0, 300 s per query, no examples, as S1.
+
+**Prompt** (`system_prompt()`; the text is frozen in `results/prompts/s3_system_prompt.txt` with its token count, tokenizer of
+`Qwen/Qwen3.6-27B-FP8`): S1's role sentence adapted to PostgreSQL with ProvSQL; S1's schema text and uncertainty paragraph, unchanged; a short
+description of ProvSQL's probability functions from the 1.14.0 documentation (`PROVSQL` in `provsql_agent.py`: what `provenance()` is and how
+joins, `GROUP BY`/`DISTINCT`/`UNION` and `EXCEPT` combine tokens; `probability_evaluate(provenance())` with one example; the conditional
+`probability_evaluate(a | b)` / `cond(a, b)`; `expected(COUNT(*))`, `expected(SUM(x))`; the appended `provsql` column and the `n (*)` display of
+aggregates over tracked tables); the guidance (`RULES`), translated from the Datalog arm's run B: one query returns the answer; ProvSQL's
+functions for every probability (`|` for "given", `expected` for an expected value); no arithmetic on probabilities or on the column `prob`; no
+number or entity copied from an earlier result; if a query fails, rewrite the query, not the arithmetic; and the form of the answer (`ANSWER`).
+No worked examples. Nothing in the prompt is changed after the dev run.
+
+**Question sets and cells.** The original 143 scored questions (`questions.json`) and the 136 fresh ones (`questions_fresh.json`; Amendment 8
+is complete). Cells `results/qwen36-27b-s10-s3-{fresh,original}/S3.jsonl`; the 44 fresh dev questions first (`.../dev/S3.jsonl`), only to see
+that the harness runs. At most 2 clients at once against the one server (one per cell), each with its own database server. Infrastructure
+failures (the server unreachable, the model never called, the database server down) are rerun once in a `-rerun` folder whose records replace
+the failed ones, and reported.
+
+**Classifier of S3 answers (`classify_provsql.py`, fixed now).** Classes as for the Datalog arm (Amendment 5):
+- *declarative*: exactly one call of a ProvSQL probability function (`probability_evaluate`, `expected`) in the final query, its value the
+  answer column with no arithmetic on it (only `ROUND`, a cast, `COALESCE`, `ABS` or an alias around it; or a subquery's column, the outermost
+  `SELECT` list then holding no arithmetic and no aggregate; parsed with sqlglot 30.36.0, PostgreSQL dialect), the column `prob` not read, and no
+  non-integer numeric literal absent from the question;
+- *hybrid*: several probability-function calls, or `prob` read, or arithmetic or an aggregate on the call's value;
+- *hand-grounded*: otherwise declarative, but quoting a constant the question does not mention;
+- *hand-coded*: no probability-function call, or a typed non-integer literal (a typed probability);
+- *none*: no answer.
+Tested before the run on hand-written queries (declarative, ROUND-wrapped, conditional `|`, ratio, `1 - p`, sum over a subquery, `prob`
+arithmetic, grounded, typed). 20 scored answers (seed 20261202) are also classified by hand after the run, before the script's output is read
+for them, and the agreement is reported.
+
+**Measures M1–M6 and the computed / plugged-in / hidden shares.** The scripts the request cites (`papers/icml_units_of_evidence/scripts/
+complexity/run.py`, `hidden.py`) exist in no branch or checkout found, and `ARTICLE.md` and `SUMMARY.md` do not define these measures. We
+define the nearest well-defined ones now, **ours, not the paper's**, on the final query of every SQL answer (S3 here; S1 and S1E for
+comparison):
+M1 characters; M2 lines; M3 joins (`JOIN` keywords plus extra tables of comma-separated `FROM` lists); M4 sub-SELECTs (SELECTs after the
+first); M5 aggregate calls (`arms._AGGREGATES`); M6 arithmetic operators (`+ - * /`, `power`, `exp`, `ln`, `log`) outside strings and comments
+(`classify_provsql.measures`). For the Datalog arms M1 and M2 only. The shares are the classes of Amendment 9's `classify_sql.classify` renamed:
+**computed** = self-contained, **plugged-in** = typed constants, **hidden** = not self-contained (the submitted answer is not what the final
+query returns), plus none. **Under the strict harness the hidden share of S3 is zero by construction** (its answer *is* the final query's
+output); it is reported to show that, and S1's shares are reported beside it.
+
+**Readings, fixed now** (`amend10.py`; correct = within 1e-3 of gold, P7 within 1%; no answer wrong; paired by question; 95% intervals resampling
+the templates, 10,000 draws, seed 5, as `score.py` / `amend8.py`):
+1. Accuracy of S3 by level and overall, both sets.
+2. Paired differences: S3 − QG and S3 − Q0 (Amendment 8's Datalog cells on the same questions, both sets); S3 − original S2 and S3 − original
+   S1 (Qwen's original runs `results/qwen36-27b/`, original set). All levels, P4–P7 pooled, per level.
+3. The declarative share of S3, against the Datalog arms' (`classify_queries.py`) on the same questions, paired.
+4. M1–M6 and the computed / plugged-in / hidden shares, S3 against S1 (original run).
+5. Time per answer (model seconds + tool seconds, and wall) and cost per correct answer in GPU time: the model seconds of the answers
+   (client-side, a share of one GPU), and the server job's GPU hours over the correct answers of the cells it served.
+6. **Every question where ProvSQL refused a query** (an error from ProvSQL, as opposed to a syntax or name error; mechanically, an error text
+   mentioning ProvSQL, provenance or probability, then checked by reading) **or a query ran out of time**, and whether the final answer was
+   affected.
+No prediction is registered: the arm is descriptive (H2), and every reading is reported, whichever way it comes out.
+
+**Fixed now.** No new questions or gold; no change of the prompt, the harness or the classifier after this commit; Amendments 8 and 9 are not
+modified and their runs are only read. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
