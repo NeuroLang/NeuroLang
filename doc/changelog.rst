@@ -278,6 +278,16 @@ Unreleased
 
 **Performance:**
 
+- The lifted solvers decline a query whose conversion to a normal form, or
+  whose inclusion–exclusion, would make more than ``max_expansion_terms``
+  formulas (64, ``[PROBABILISTIC_SOLVER]`` of the configuration), before
+  spending the exponential time of the expansion: the encoding of a
+  Bayesian network of 3 binary variables, a choice per row of each
+  conditional probability table, was declined after 3 minutes, one of 4
+  after more than 5; the queries on BLInD's networks of 2 to 10 variables
+  that the lifted solvers do not plan are now declined in 0.3 to 6 s, and
+  answered by weighted model counting
+  (see "Bound of the expansions" in :ref:`probabilistic-lifting`).
 - The compiled tables of the Datalog grammar are cached in a file in the
   user's cache directory (``[PARSER]`` in ``config.ini``): the first
   parse of a process costs 0.05 s instead of 0.3 to 0.5 s. A query run in a

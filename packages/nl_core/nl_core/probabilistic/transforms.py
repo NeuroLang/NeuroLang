@@ -1,12 +1,23 @@
 from itertools import product
+from math import prod
 import logging
 
-from nl_expr.expression_walker import ChainedWalker, ReplaceExpressionWalker
+from nl_expr.config import config
+from nl_expr.exceptions import NonLiftableException
+from nl_expr.expression_walker import (
+    ChainedWalker,
+    PatternWalker,
+    ReplaceExpressionWalker,
+    add_match,
+)
+from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
     ExistentialPredicate,
+    LogicOperator,
     Negation,
+    Quantifier,
 )
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -189,6 +200,69 @@ def convert_to_dnf_existential_ucq(expression):
         CollapseConjunctions,
     )
     return c.walk(expression)
+
+
+class NormalFormSize(PatternWalker):
+    """The number of formulas of a normal form of a formula before its
+    minimisation, the size of a conjunction and of a disjunction being
+    `conjunction` and `disjunction` of the sizes of their operands: `sum`
+    and `prod` for the clauses of the conjunctive normal form, made by
+    distributing each disjunction (`DistributeDisjunctions`), `prod` and
+    `sum` for the disjuncts of the disjunctive normal form, `sum` and `sum`
+    for the occurrences of atoms.
+    """
+
+    def __init__(self, conjunction, disjunction):
+        self.conjunction = conjunction
+        self.disjunction = disjunction
+
+    @add_match(Conjunction)
+    def size_of_conjunction(self, expression):
+        return self.conjunction(map(self.walk, expression.formulas))
+
+    @add_match(Disjunction)
+    def size_of_disjunction(self, expression):
+        return self.disjunction(map(self.walk, expression.formulas))
+
+    @add_match(Quantifier)
+    def size_of_quantifier(self, expression):
+        return self.walk(expression.body)
+
+    @add_match(LogicOperator)
+    def size_of_other_operator(self, expression):
+        # A negation, or a formula the conversions decline, as an
+        # implication.
+        return 1
+
+    @add_match(FunctionApplication)
+    def size_of_atom(self, expression):
+        return 1
+
+    @add_match(Constant)
+    def size_of_constant(self, expression):
+        return 1
+
+    @add_match(Symbol)
+    def size_of_symbol(self, expression):
+        return 1
+
+
+CNF_SIZE = NormalFormSize(sum, prod)
+DNF_SIZE = NormalFormSize(prod, sum)
+ATOM_OCCURRENCES = NormalFormSize(sum, sum)
+
+
+def verify_the_expansion_is_bounded(formula, size):
+    """Decline, raising `NonLiftableException`, a `formula` whose normal
+    form, of `size` formulas, has more than `max_expansion_terms` of the
+    configuration and more than the formula has atoms, see
+    :ref:`bound-of-the-expansions`."""
+    bound = config.getint("PROBABILISTIC_SOLVER", "max_expansion_terms")
+    terms = size.walk(formula)
+    if terms > max(bound, ATOM_OCCURRENCES.walk(formula)):
+        raise NonLiftableException(
+            f"A normal form of {terms} formulas, more than {bound}"
+        )
 
 
 def minimize_component_disjunction(disjunction, head_vars=None):

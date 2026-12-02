@@ -136,9 +136,12 @@ from .transforms import (
     convert_rule_to_ucq,
     convert_to_cnf_existential_ucq,
     convert_to_dnf_existential_ucq,
+    CNF_SIZE,
+    DNF_SIZE,
     minimize_ucq_in_cnf,
     minimize_ucq_in_dnf,
-    unify_existential_variables
+    unify_existential_variables,
+    verify_the_expansion_is_bounded,
 )
 
 LOG = logging.getLogger(__name__)
@@ -380,7 +383,7 @@ def _prepare_and_optimise_query(
     flat_query, cpl_program, deterministic_relations=None
 ):
     flat_query_body = _normal_form(
-        convert_to_dnf_existential_ucq, flat_query.antecedent
+        convert_to_dnf_existential_ucq, DNF_SIZE, flat_query.antecedent
     )
     flat_query_body = RTO.walk(lift_optimization_for_choice_predicates(
         flat_query_body, cpl_program
@@ -1698,6 +1701,9 @@ def dalvi_suciu_lift(rule, symbol_table):
     if (
         cnf_is_usable and
         len(rule_cnf.formulas) > 1 and
+        2 ** len(rule_cnf.formulas) - 1 <= config.getint(
+            "PROBABILISTIC_SOLVER", "max_expansion_terms"
+        ) and
         _have_the_same_free_variables(rule_cnf.formulas)
     ):
         return inclusion_exclusion_conjunction(rule_cnf, symbol_table)
@@ -1983,13 +1989,13 @@ def convert_ucq_to_ccq(rule, transformation='CNF'):
     )
     if transformation == 'CNF':
         fresh_symbols_expression = _normal_form(
-            convert_to_cnf_existential_ucq, fresh_symbols_expression
+            convert_to_cnf_existential_ucq, CNF_SIZE, fresh_symbols_expression
         )
         minimize = minimize_ucq_in_cnf
         gcd = GuaranteeConjunction()
     elif transformation == 'DNF':
         fresh_symbols_expression = _normal_form(
-            convert_to_dnf_existential_ucq, fresh_symbols_expression
+            convert_to_dnf_existential_ucq, DNF_SIZE, fresh_symbols_expression
         )
         minimize = minimize_ucq_in_dnf
         gcd = GuaranteeDisjunction()
@@ -2008,9 +2014,11 @@ def convert_ucq_to_ccq(rule, transformation='CNF'):
     return gcd.walk(final_expression)
 
 
-def _normal_form(convert, formula):
+def _normal_form(convert, size, formula):
     """`convert(formula)`, declining a formula outside FO∃¬, which the
-    conversions to normal forms do not support."""
+    conversions to normal forms do not support, and one whose normal form,
+    of `size` formulas, is too large (`verify_the_expansion_is_bounded`)."""
+    verify_the_expansion_is_bounded(formula, size)
     try:
         return convert(formula)
     except NotInFONegE as error:

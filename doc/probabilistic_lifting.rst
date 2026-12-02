@@ -191,6 +191,56 @@ overall approach is described in [Zanitti2023]_. Probabilistic facts are
 single key-less block, where exactly one tuple is true, a special case of
 *block-independent disjoint* (BID) relations [Suciu2011]_.
 
+.. _bound-of-the-expansions:
+
+Bound of the expansions
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The conversions of a query to a normal form and inclusion–exclusion are
+exponential in the size of the query: distributing a conjunction of
+:math:`k` disjunctions of two atoms gives :math:`2^k` conjunctions, and
+inclusion–exclusion on :math:`n` clauses has :math:`2^n - 1` terms, each
+minimised and ordered by containment tests (``_formulas_weights``) before
+it is lifted. On a query that is not liftable the solver spent this time
+before it found a subquery it could not plan: the encoding of a Bayesian
+network of 3 binary variables, a choice per row of each conditional
+probability table and a rule per row, was declined after 3 minutes, and
+one of 4 variables after more than 5, where weighted model counting
+answers in under a second. Both lifted solvers therefore decline a query
+whose expansion exceeds ``max_expansion_terms`` of the configuration
+(``[PROBABILISTIC_SOLVER]`` of ``nl_expr/config/config.ini``, 64):
+
+* a conversion to conjunctive (disjunctive) normal form, by the Dalvi–Suciu
+  solver, or the conversion to disjunctive normal form of the shattering of
+  constants, by the small dichotomy solver, is declined, raising
+  ``NonLiftableException``
+  (:func:`~neurolang.probabilistic.transforms.verify_the_expansion_is_bounded`),
+  when the normal form would have more clauses (disjuncts) than the bound
+  and than the formula has occurrences of atoms. The number is counted
+  before the conversion by ``NormalFormSize``: a disjunction of formulas of
+  :math:`n_1, \dots, n_k` clauses has :math:`n_1 \cdots n_k` clauses, a
+  conjunction their sum (dually for the disjunctive normal form). A formula
+  that the conversion does not multiply, as a conjunction of 250 atoms, is
+  never declined;
+* inclusion–exclusion is not applied to a conjunction of :math:`n` clauses
+  with :math:`2^n - 1` terms more than the bound, :math:`n \geq 7` with 64,
+  and the rules after it are tried.
+
+The bound changes no answer. A query declined is solved exactly by the
+next solver, weighted model counting. A query planned is planned by rules
+whose plans are exact whatever the bound, which only removes some of them:
+the rules after a skipped inclusion–exclusion, or, when a conversion is
+declined inside the planning of the Dalvi–Suciu solver, the planning of
+the query by projections (``projection_plan``), which plans a union of
+7 conjunctions of two atoms on different relations, whose conjunctive
+normal form has 128 clauses. The bound restricts the queries the lifted
+solvers plan, as the restrictions of the rules listed in `The Dalvi–Suciu
+algorithm`_ do; no query of the earlier tests reaches it, the largest
+inclusion–exclusion of which has 3 clauses. With the bound,
+the queries on the Bayesian networks of 2 to 10 binary variables of BLInD
+[Nafar2025]_ that the lifted solvers do not plan are declined in 0.3 to
+6 s.
+
 Operations of the lifted plans
 ------------------------------
 
@@ -556,7 +606,8 @@ Inclusion–exclusion
    which makes the plan impure (``is_pure_lifted_plan``), and the query is
    declined unless another rule lifts it. The rule is applied only when
    all the conjuncts have the same free variables
-   (``_have_the_same_free_variables``).
+   (``_have_the_same_free_variables``), and when its :math:`2^n - 1` terms
+   are at most ``max_expansion_terms`` (see `Bound of the expansions`_).
    :ref:`inclusion-exclusion` proves that the plan is exact although the
    containment test is not complete.
 
@@ -3081,6 +3132,10 @@ References
 .. [Fink2016] R. Fink and D. Olteanu. *Dichotomies for queries with
    negation in probabilistic databases*. ACM Transactions on Database
    Systems, 41(1), 1–47, 2016.
+
+.. [Nafar2025] A. Nafar, K. B. Venable and P. Kordjamshidi. *Reasoning over
+   uncertain text by generative large language models*. In Proceedings of
+   the AAAI Conference on Artificial Intelligence, 2025. arXiv:2402.09614.
 
 .. [Olteanu2009] D. Olteanu and J. Huang. *Secondary-storage confidence
    computation for conjunctive queries with inequalities*. In Proceedings
