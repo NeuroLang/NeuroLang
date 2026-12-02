@@ -276,18 +276,32 @@ Original Q0 and QG: P5 23/24 and 22/24, P6 15/21 and 19/21. The wrong answers, a
    P5d reaches 29 to 37 because of repair calls), so the two tables differ slightly.
 
 ## Amendment 11: code-interpreter arm
-S4 = S1's loop, tools and prompt plus `run_python` and `submit` in a sandbox (60 s, 2 GiB by an RSS watchdog, no network by `sandbox-exec`,
-read-only DuckDB); the answer is the last number printed by the submitted program, re-run by the harness. Sonnet 5.5 through OpenRouter;
-qwen-3.8-27b on ILAAS (not Qwen3.6-27B, which ILAAS does not serve), with new same-model comparators on qwen-3.8-27b: S1 (original and fresh),
-S2 Q0 (original) and S2 QG (original and fresh) on NeuroLang `e3ff28833`. Protocol commit `263bf2532` (`PROTOCOL11.at`), pushed before the
-first scored call. Runs 2026-12-02, 15:20 to 22:59 CET, one turn of the heavy-job lock, four lanes. **No question was lost**: no `LLMError`, no
-HTTP retry (`usage.retries` empty everywhere), no rerun; every cell has its 143 or 136 records. Replies cut at `max_tokens` (Qwen's reasoning
-counts against it): Qwen S1 4 (original) and 3 (fresh), Qwen S4 run B fresh 1, none elsewhere. Cost: Sonnet's three S4 runs 1.48 + 1.54 + 1.47
-USD (OpenRouter's bill); ILAAS reports no price.
+S4 = S1's loop, tools and prompt plus `run_python` and `submit` in a sandbox (wall-clock and memory caps, the memory cap by an RSS watchdog, no
+network by `sandbox-exec`, read-only DuckDB); the answer is the last number printed by the submitted program, re-run by the harness. Sonnet 5.5
+through OpenRouter; qwen-3.8-27b on ILAAS (not Qwen3.6-27B, which ILAAS does not serve), with new same-model comparators on qwen-3.8-27b: S1
+(original and fresh), S2 Q0 (original) and S2 QG (original and fresh) on NeuroLang `e3ff28833` (assembled by `amend11_engine.sh`). Protocol
+commit `263bf2532` (`PROTOCOL11.at`), pushed before the first scored call. Runs on 2 December, in one turn of the heavy-job lock, four lanes.
+The run-A Datalog comparator differs by model (Sonnet: the original S2; Qwen: Q0 on `e3ff28833`), and Sonnet has no comparator on the fresh set.
 
 Every number below is generated from the result files by `amend11.py` (full output `results/amend11_analysis.txt`, `amend11_numbers.json`) and
 `paper_s4.py` (`results/paper_s4/results_section.md`, pasted here; LaTeX fragments in `results/paper_s4/`). Cells: model, run (A no guidance, B
 the three rules), set, arm; S2m is Sonnet's amendment-5 run A on master (secondary). Bold comparisons are the primary ones.
+
+Run facts (this amendment's 11 cells, 1545 records): LLM errors 0, HTTP retries 0, no answer 0, reruns 0; questions with a reply cut at max_tokens: qwen-3.8-27b A orig S1 4 (3 of them right); qwen-3.8-27b B fresh S4 1 (1 of them right); qwen-3.8-27b B fresh S1 2 (1 of them right); Sonnet S4 cost 1.48 + 1.54 + 1.47 USD; client time 20.2 hours summed over the cells.
+
+- Sonnet 5.5 run A: S4 - S1: S4 only right 1, other only right 13
+- Sonnet 5.5 run A: S4 - S2: S4 only right 0, other only right 17
+- qwen-3.8-27b run A: S4 - S1: S4 only right 9, other only right 8
+- qwen-3.8-27b run A: S4 - S2: S4 only right 3, other only right 10
+- qwen-3.8-27b run B fresh: S4 - S2 (QG): S4 only right 3, other only right 10
+- qwen-3.8-27b run B fresh: S4 - S1: S4 only right 12, other only right 4
+- M5=0&IS=0 gap of S4 to the Datalog arm, over the 6 comparisons: -99 to -79 points; highest 90% upper bound of S4 - Datalog: +0.000
+- Sonnet 5.5 A orig S4: 0 of 18 wrong answers printed the gold in their stdout
+- Sonnet 5.5 B orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- Sonnet 5.5 B fresh S4: 0 of 9 wrong answers printed the gold in their stdout
+- qwen-3.8-27b A orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- qwen-3.8-27b B orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- qwen-3.8-27b B fresh S4: 0 of 10 wrong answers printed the gold in their stdout
 
 | cell | n | correct | P1 | P2 | P3 | P4 | P5 | P6 | P7 | no answer | LLM errors | rejected submits | calls | s / question | output tokens (reasoning) | USD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -368,35 +382,37 @@ H1 (S1's final query as the answer, no model call):
 - qwen-3.8-27b, orig: S1 128/143, H1 40/143 (one-column H1 22), H1 - S1 -0.615 [-0.734, -0.483], H1 no answer 94
 - qwen-3.8-27b, fresh: S1 118/136, H1 42/136 (one-column H1 27), H1 - S1 -0.559 [-0.699, -0.418], H1 no answer 85
 
-### Verdicts
-- **Prediction 1 (S4 >= S1 in accuracy, both models): failed.** Sonnet's S4 is below its S1 (McNemar 1 against 13); Qwen's S4 ties its S1
-  (difference above 0 by one question, TOST-equivalent within +-0.05, not shown).
-- **Prediction 2 (M5 > 0 at least as often as S1): confirmed** for both models, on the final-SQL measure. The comparison is the easy side: S1's
-  final SQL is mostly not where S1 computes (classes above: Sonnet 124 of 143, Qwen 87 of 143 not self-contained).
-- **Prediction 3 (IS > 0 more often than S2): confirmed** for both models, by a wide margin in run A. In run B the three rules bring S4's IS share
-  close to the Datalog arm's (paired differences with intervals covering 0 for Qwen), while M5 rises to nearly every program: the rules move the
-  constants into queries but the probability logic stays hand-written.
-- **Falsification criterion: not met in any comparison**, so the paper's claim is **not contradicted** by this arm. S4 is never TOST-equivalent
-  to the Datalog arm (every 90% interval reaches below -0.05), and its share of answers with M5 = 0 and IS = 0 is 79 to 99 points below the
-  Datalog arm's, far outside the 10-point band. The Qwen run-A case is the closest on accuracy (90% interval up to 0.000): the accuracy part
-  alone is borderline there; the measure part is not.
-- **H1**: read strictly from the final query, S1 loses most of its accuracy (the answer is in the prose, not in the query's output), which is the
-  "hidden computation" S4 and S2 remove by construction. S4's ANSWER line: no reply of S4 wrote one, so the prose-versus-program comparison is
-  empty (0 differing).
+### Verdicts (numbers in the tables and lists above)
+- **Prediction 1 (S4 >= S1 in accuracy, both models): failed.** Sonnet's S4 is below its S1 (difference and McNemar above); Qwen's S4 ties its
+  S1 (TOST-equivalent, difference not shown above 0).
+- **Prediction 2 (M5 > 0 at least as often as S1): confirmed** for both models, on the final-SQL measure. It is the easy side: S1's final SQL is
+  mostly not where S1 computes (`classify_sql` classes above).
+- **Prediction 3 (IS > 0 more often than S2): confirmed** for both models in run A. In run B the three rules bring S4's IS share close to the
+  Datalog arm's (Qwen's paired intervals cover 0), while M5 > 0 rises to nearly every program: the rules move the constants into queries, and the
+  probability logic stays hand-written.
+- **Falsification criterion: not met in any comparison**, so the paper's claim is not contradicted by this arm: S4 is never TOST-equivalent to
+  the Datalog arm, and its share of answers with M5 = 0 and IS = 0 is far outside the 10-point band (gap range above). Qwen's run A is the
+  closest on accuracy (its 90% interval reaches 0 from below but also below -0.05); the measure part is not close for any comparison.
+- **H1**: read strictly from the final query, S1 loses most of its accuracy (its answer is in the prose, not in the query's output): the hidden
+  computation S4 and S2 remove by construction. No S4 reply wrote an ANSWER line, so S4's prose-versus-program comparison is empty.
+- The last-number rule cost nothing: no wrong S4 answer printed the gold anywhere in its stdout (list above). The Qwen questions with a reply cut
+  at `max_tokens` are few (run facts above).
 
-### Exploratory (not registered)
-- Sonnet's S4 errors in run A are mostly modelling errors written into code with typed constants: on P2a it multiplies the evidence by the
-  dataset's reliability when the question does not ask for a reliable dataset (5 questions), and on P4 it treats events that share rows as
-  independent (`print(e * c)` with typed probabilities). Code removes arithmetic slips; it does not supply the semantics.
-- Qwen's S4 misses are on P5 (19/24, where its S1 has 23/24) and P6 (14/21, S1 13/21): disjunctions and conditioning written by hand;
-  its S1 and S4 trade places question by question (McNemar 9 against 8).
-- Halstead and McCabe of S4 programs grow from run A to run B (the rules make the programs read the tables), and they are not comparable with
-  SQL or Datalog.
+### Exploratory (not registered; from reading the wrong programs)
+- Sonnet's S4 errors in run A are modelling errors written into code, with typed constants: on P2a it multiplies the evidence by the dataset's
+  reliability though the question asks for no reliable dataset, and on P4 it treats events that share rows as independent (a product of
+  typed probabilities). Code removes arithmetic slips; it does not supply the semantics.
+- Qwen's S4 errors in run A are of the same kind: P5 disjunctions whose two events share an evidence row, treated as independent; P6a with the
+  condition ("given ...") dropped; its S1 and S4 trade places question by question (McNemar counts above).
+- Halstead and McCabe of S4 programs grow from run A to run B (the rules make the programs read the tables); they are not comparable with SQL
+  or Datalog.
 
 ### Deviations from the registered plan
+- `amend11.py` and `paper_s4.py` changed after the protocol commit: the H1 reading (next item), the markdown and run-facts writers, the format of
+  p values, and the exploratory last-number and cut-reply checks. No reading, test, margin or measure changed.
 - H1: the amendment says "one row, one numeric column". The first implementation required a single column, which made every answer of a query
   returning text columns beside the number "no answer"; after seeing that on partial S1 results it was read as "one row holding exactly one
-  numeric cell". The single-column reading is reported beside it (`h1_strict` in `amend11_numbers.json`, "one-column H1" above).
-- The S2 lanes took longer than the S1/S4 lane (about 2 minutes per question against 15 to 40 s); no change of order or concurrency was made.
-- The check that no API key appears in the committed records could not be run as a `grep` of the key (the session's permission rules refused it);
-  the sandbox's environment holds no key (tested), and the records hold model text, tool output and usage only.
+  numeric cell". The single-column reading is reported beside it (`h1_strict` in `amend11_numbers.json`).
+- The check that no API key appears in the committed records could not be run (a search for the key itself was refused by the session's
+  permission rules, and passing it on a command line is against the key rule); the sandbox's environment holds no key (tested), and the records
+  hold model text, tool output and usage only.

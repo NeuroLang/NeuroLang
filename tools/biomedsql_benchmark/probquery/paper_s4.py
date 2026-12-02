@@ -120,9 +120,55 @@ def h1(out):
     return "\n".join(rows) + "\n"
 
 
+def run_facts(out):
+    """Losses, retries, cut replies, time and cost of this amendment's
+    cells (the older comparators' records have no retry or cut count)."""
+    new = {k: c for k, c in out["cells"].items()
+           if c["folder"].startswith(("qwen38", "sonnet-s4"))}
+    folders = {}
+    for k, c in new.items():
+        folders.setdefault(c["folder"], (k, c))
+    e = lambda f: sum(c["effort"][f] for _, c in folders.values())
+    cut = "; ".join(
+        f"{k.replace('|', ' ')} {c['effort']['questions_cut']} "
+        f"({c['effort']['questions_cut_correct']} of them right)"
+        for k, c in folders.values() if c["effort"]["questions_cut"])
+    usd = " + ".join(f"{c['effort']['total_usd']:.2f}"
+                     for k, c in folders.values() if "Sonnet" in k)
+    return (f"Run facts (this amendment's {len(folders)} cells, "
+            f"{sum(c['accuracy']['n'] for _, c in folders.values())} "
+            f"records): LLM errors {e('llm_errors')}, HTTP retries "
+            f"{e('retries')}, no answer {e('no_answer')}, reruns "
+            f"{sum(c['rerun']['n'] for _, c in folders.values())}; "
+            f"questions with a reply cut at max_tokens: {cut or 'none'}; "
+            f"Sonnet S4 cost {usd} USD; client time "
+            f"{e('hours'):.1f} hours summed over the cells.")
+
+
+def verdict_numbers(out):
+    """The numbers the verdicts of RESULTS.md cite."""
+    L = []
+    for label, c in out["compare"].items():
+        if c["primary"]:
+            L.append(f"- {label}: S4 only right {c['a_only']}, other only "
+                     f"right {c['b_only']}")
+    gaps = [f["declarative_gap"] for f in out["falsification"].values()]
+    L.append(f"- M5=0&IS=0 gap of S4 to the Datalog arm, over the "
+             f"{len(gaps)} comparisons: {100 * min(gaps):+.0f} to "
+             f"{100 * max(gaps):+.0f} points; highest 90% upper bound of "
+             f"S4 - Datalog: {max(f['hi90'] for f in out['falsification'].values()):+.3f}")
+    for label, cell in out["cells"].items():
+        if "last_number" in cell:
+            ln = cell["last_number"]
+            L.append(f"- {label.replace('|', ' ')}: {ln['gold_printed']} of "
+                     f"{ln['wrong']} wrong answers printed the gold in their "
+                     f"stdout")
+    return "\n".join(L)
+
+
 def results_md(out):
     """The tables of the RESULTS.md section "Amendment 11"."""
-    L = ["| cell | n | correct | " + " | ".join(LEVELS) + " | no answer | "
+    L = [run_facts(out), "", verdict_numbers(out), "","| cell | n | correct | " + " | ".join(LEVELS) + " | no answer | "
          "LLM errors | rejected submits | calls | s / question | output "
          "tokens (reasoning) | USD |", "|" + "---|" * (len(LEVELS) + 10)]
     for label, cell in out["cells"].items():

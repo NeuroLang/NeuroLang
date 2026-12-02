@@ -183,11 +183,29 @@ def effort(recs):
         "seconds": mean(lambda r: r["seconds"]),
         "model_seconds": mean(lambda r: r["usage"]["model_seconds"]),
         "truncated": sum(r["usage"].get("truncated", 0) for r in rs),
+        "retries": sum(len(r["usage"].get("retries", [])) for r in rs),
+        "questions_cut": sum(bool(r["usage"].get("truncated")) for r in rs),
+        "questions_cut_correct": sum(bool(r["usage"].get("truncated"))
+                                     and r["correct"] for r in rs),
+        "hours": sum(r["seconds"] for r in rs) / 3600,
         "llm_errors": sum(r["error"].startswith("LLMError") for r in rs),
         "no_answer": sum(r["answer"] is None for r in rs),
         "rejected_submits": sum(r.get("rejected", 0) for r in rs),
         "total_usd": sum(r["usage"]["cost"] or 0 for r in rs),
     }
+
+
+def last_number_check(recs):
+    """S4, exploratory: of the wrong answers, how many printed the gold
+    somewhere in the accepted program's stdout (the last-number rule, not
+    the model, would then be at fault)."""
+    from code_agent import LAST_NUMBER
+
+    wrong = [r for r in recs.values() if not r["correct"]]
+    hit = [r["id"] for r in wrong if any(
+        correct(r["level"], float(x), r["gold"]) for x in
+        LAST_NUMBER.findall((r.get("submit") or {}).get("stdout", "")))]
+    return {"wrong": len(wrong), "gold_printed": len(hit), "ids": hit}
 
 
 def hidden(recs):
@@ -285,7 +303,8 @@ def numbers(dev=False):
             "shares": shares(recs), "effort": effort(recs),
             "rerun": {"n": len(rerun),
                       "correct": sum(r["correct"] for r in rerun.values())},
-        } | ({"hidden": hidden(recs)} if arm == "S4" else {}) | (
+        } | ({"hidden": hidden(recs), "last_number": last_number_check(
+            recs)} if arm == "S4" else {}) | (
             {"classify_sql": sql_classes(recs, name)} if arm == "S1"
             and not dev else {})
     for label, model, run, name, arm, primary in comparisons():
@@ -397,6 +416,10 @@ def report(out):
     for label, cell in out["cells"].items():
         if "hidden" in cell:
             print(f"  {label}: {cell['hidden']}")
+    print("\nS4, exploratory: wrong answers whose stdout printed the gold")
+    for label, cell in out["cells"].items():
+        if "last_number" in cell:
+            print(f"  {label}: {cell['last_number']}")
     print("\nEffort per question (means) and losses")
     for label, cell in out["cells"].items():
         e = cell["effort"]

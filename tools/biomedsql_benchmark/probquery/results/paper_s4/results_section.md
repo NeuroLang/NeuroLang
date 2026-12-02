@@ -1,3 +1,19 @@
+Run facts (this amendment's 11 cells, 1545 records): LLM errors 0, HTTP retries 0, no answer 0, reruns 0; questions with a reply cut at max_tokens: qwen-3.8-27b A orig S1 4 (3 of them right); qwen-3.8-27b B fresh S4 1 (1 of them right); qwen-3.8-27b B fresh S1 2 (1 of them right); Sonnet S4 cost 1.48 + 1.54 + 1.47 USD; client time 20.2 hours summed over the cells.
+
+- Sonnet 5.5 run A: S4 - S1: S4 only right 1, other only right 13
+- Sonnet 5.5 run A: S4 - S2: S4 only right 0, other only right 17
+- qwen-3.8-27b run A: S4 - S1: S4 only right 9, other only right 8
+- qwen-3.8-27b run A: S4 - S2: S4 only right 3, other only right 10
+- qwen-3.8-27b run B fresh: S4 - S2 (QG): S4 only right 3, other only right 10
+- qwen-3.8-27b run B fresh: S4 - S1: S4 only right 12, other only right 4
+- M5=0&IS=0 gap of S4 to the Datalog arm, over the 6 comparisons: -99 to -79 points; highest 90% upper bound of S4 - Datalog: +0.000
+- Sonnet 5.5 A orig S4: 0 of 18 wrong answers printed the gold in their stdout
+- Sonnet 5.5 B orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- Sonnet 5.5 B fresh S4: 0 of 9 wrong answers printed the gold in their stdout
+- qwen-3.8-27b A orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- qwen-3.8-27b B orig S4: 0 of 14 wrong answers printed the gold in their stdout
+- qwen-3.8-27b B fresh S4: 0 of 10 wrong answers printed the gold in their stdout
+
 | cell | n | correct | P1 | P2 | P3 | P4 | P5 | P6 | P7 | no answer | LLM errors | rejected submits | calls | s / question | output tokens (reasoning) | USD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Sonnet 5.5 A orig S4 (sonnet-s4a-original) | 143 | 125 (0.874 [0.77, 0.96]) | 18/18 | 13/18 | 17/18 | 17/26 | 22/24 | 21/21 | 17/18 | 0 | 0 | 1 | 2.5 | 9 | 685 (310) | 1.48 |

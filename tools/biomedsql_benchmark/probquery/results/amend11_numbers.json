@@ -103,6 +103,10 @@
     "seconds": 8.839160839160838,
     "model_seconds": 8.194965034965035,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.3511111111111111,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 1,
@@ -117,6 +121,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 18,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "Sonnet 5.5|A|orig|S1": {
@@ -214,6 +223,10 @@
     "seconds": 8.16013986013986,
     "model_seconds": 8.132937062937064,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.3241388888888889,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -324,6 +337,10 @@
     "seconds": 87.8972027972028,
     "model_seconds": 8.997762237762238,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 3.491472222222222,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -429,6 +446,10 @@
     "seconds": 70.94405594405595,
     "model_seconds": 7.075174825174825,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 2.8180555555555555,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -542,6 +563,10 @@
     "seconds": 8.637062937062936,
     "model_seconds": 7.908741258741259,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.3430833333333333,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 3,
@@ -556,6 +581,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 14,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "Sonnet 5.5|B|fresh|S4": {
@@ -661,6 +691,10 @@
     "seconds": 8.616911764705883,
     "model_seconds": 7.847867647058823,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.3255277777777778,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 6,
@@ -675,6 +709,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 9,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "Sonnet 5.5|B|orig|S2": {
@@ -772,6 +811,10 @@
     "seconds": 68.65174825174826,
     "model_seconds": 6.39027972027972,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 2.7270000000000003,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -885,6 +928,10 @@
     "seconds": 13.825874125874126,
     "model_seconds": 13.193076923076925,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.5491944444444444,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 2,
@@ -899,6 +946,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 14,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "qwen-3.8-27b|A|orig|S1": {
@@ -996,6 +1048,10 @@
     "seconds": 36.71888111888112,
     "model_seconds": 36.703916083916084,
     "truncated": 4,
+    "retries": 0,
+    "questions_cut": 4,
+    "questions_cut_correct": 3,
+    "hours": 1.4585555555555556,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1106,6 +1162,10 @@
     "seconds": 132.19230769230768,
     "model_seconds": 26.186503496503498,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 5.250972222222222,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1219,6 +1279,10 @@
     "seconds": 17.082517482517485,
     "model_seconds": 16.448671328671335,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.6785555555555556,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 16,
@@ -1233,6 +1297,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 14,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "qwen-3.8-27b|B|fresh|S4": {
@@ -1338,6 +1407,10 @@
     "seconds": 18.478676470588237,
     "model_seconds": 17.288235294117644,
     "truncated": 1,
+    "retries": 0,
+    "questions_cut": 1,
+    "questions_cut_correct": 1,
+    "hours": 0.6980833333333333,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 15,
@@ -1352,6 +1425,11 @@
     "with_prose": 0,
     "prose_differs": 0,
     "share_differs": 0.0
+   },
+   "last_number": {
+    "wrong": 10,
+    "gold_printed": 0,
+    "ids": []
    }
   },
   "qwen-3.8-27b|B|fresh|S1": {
@@ -1449,6 +1527,10 @@
     "seconds": 19.96764705882353,
     "model_seconds": 19.949779411764705,
     "truncated": 3,
+    "retries": 0,
+    "questions_cut": 2,
+    "questions_cut_correct": 1,
+    "hours": 0.7543333333333333,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1559,6 +1641,10 @@
     "seconds": 125.39440559440558,
     "model_seconds": 18.055314685314684,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 4.980944444444445,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1664,6 +1750,10 @@
     "seconds": 128.03455882352944,
     "model_seconds": 28.73882352941176,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 4.836861111111111,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1769,6 +1859,10 @@
     "seconds": 36.71888111888112,
     "model_seconds": 36.703916083916084,
     "truncated": 4,
+    "retries": 0,
+    "questions_cut": 4,
+    "questions_cut_correct": 3,
+    "hours": 1.4585555555555556,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
@@ -1879,6 +1973,10 @@
     "seconds": 8.16013986013986,
     "model_seconds": 8.132937062937064,
     "truncated": 0,
+    "retries": 0,
+    "questions_cut": 0,
+    "questions_cut_correct": 0,
+    "hours": 0.3241388888888889,
     "llm_errors": 0,
     "no_answer": 0,
     "rejected_submits": 0,
