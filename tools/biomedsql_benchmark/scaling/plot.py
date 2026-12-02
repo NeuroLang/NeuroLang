@@ -180,7 +180,8 @@ def legend(fig, systems, key="time", y=0.0, ncol=3, old=False):
     h.append(Line2D([], [], marker="*", ls="none", color="0.25", ms=6.5))
     l.append("real BiomedSQL tables")
     h.append(Line2D([], [], color="0.25", lw=0.6, alpha=0.45, marker="o"))
-    l.append("default options (when tuned differs)")
+    l.append("default options (when tuned differs)"
+             + ("; ProvSQL: d4 forced" if "provsql" in systems else ""))
     fig.legend(h, l, loc="lower center", ncol=ncol, frameon=False,
                bbox_to_anchor=(0.5, y), handlelength=2.2, columnspacing=1.2,
                borderaxespad=0.2)

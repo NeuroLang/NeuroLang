@@ -45,7 +45,8 @@ for q in ["S1", "S2", "S3", "S4", "S5", "S6", "U1", "U2"]:
             continue
         sysn, cfg = ch["system"], ch["config"]
         label = NAMES[sysn] + (" (default)" if cfg == "default" and chosen.get((sysn, q)) not in (None, "default") else
-                               "" if cfg == "default" else f" (tuned: `{cfg}`)")
+                               "" if cfg == "default" else f" (tuned: `{cfg}`)"
+                               if ch["chosen"] else f" (option: `{cfg}`)")
         row = [fmt(cells.get((sysn, cfg, q, n))) for n in SIZES]
         row += [fmt(cells.get((sysn, cfg, q, a))) for a in ("real", "realscaled")]
         c2 = next((f"{c['size']}: {c['cap2']['status']}" + (f" {c['cap2']['time']:.0f} s" if c['cap2'].get('time') else f" after {c['cap2']['wall']:.0f} s")

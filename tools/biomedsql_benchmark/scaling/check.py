@@ -205,10 +205,10 @@ def agree_all(root, results_dir, out):
                     ok, absd, reld = res[0]
                     e["exact"] = all(bool(x[0]) for x in res)
                     e["vs_reference"] = {"ok": bool(ok), "abs": absd, "rel": reld}
-                if len(res) > 1:
-                    e["repeats_exact"] = [bool(x[0]) for x in res]
                 else:
                     e["exact"] = None
+                if len(res) > 1:
+                    e["repeats_exact"] = [bool(x[0]) for x in res]
                 entry["systems"][label] = e
             entry["pairs"] = {}
             for i, a in enumerate(exact_labels):
