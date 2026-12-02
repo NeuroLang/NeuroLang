@@ -15,6 +15,7 @@ Needs duckdb, which the project does not depend on: run with
 ``uv run --no-sync --with duckdb``.
 """
 
+import os
 import threading
 import time
 
@@ -49,9 +50,24 @@ TOOL = {
 }
 
 
+# Amendment 9, with PQ_SQL_RULES=explicit (arm S1E): one rule, frozen in
+# PROTOCOL.md. Unset, the prompt of S1 is unchanged.
+RULES_EXPLICIT = (
+    "The final SQL query must compute the answer from the tables by itself, "
+    "so that it can be checked against the question. Every probability "
+    "combination (products, complements, inclusion-exclusion, sums of "
+    "expectations, conditioning ratios) must be written in that query. The "
+    "answer must not be computed outside SQL or in earlier steps, and no "
+    "probability or intermediate result may be typed in as a number. Earlier "
+    "queries are only for exploring the data."
+)
+
+
 def system_prompt():
+    explicit = os.environ.get("PQ_SQL_RULES") == "explicit"
     return "\n\n".join([
         ROLE, "# Database\n" + schema(), "# Uncertainty\n" + UNCERTAINTY,
+    ] + (["# Final query\n" + RULES_EXPLICIT] if explicit else []) + [
         ANSWER_SQL,
     ])
 

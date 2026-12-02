@@ -305,3 +305,76 @@ Secondary:
 - **Build check before the runs** (`check_lifted.py`, a hand-written reference program per template on the engine of `e3ff28833`, never shown to an agent,
   `results/check_lifted_g.txt`): 0 mismatches or refusals on the fresh set (164 questions, scored and dev, P4d and P5d skipped as refused) and on the
   original set.
+
+## Amendment 9, before any scored model call (2026-12-02): Qwen3.6-27B's SQL arm told to put every computation in the final SQL
+**Why.** In the SQL arm (S1) the agent often runs queries that only fetch rows and composes the probabilities in its own reasoning, or types numbers
+into a final query; the final SQL then cannot be checked against the question. The final Datalog program of S2 is the whole computation. A fair
+comparison of verifiability needs an SQL arm that is told to put the whole computation in the final query. Mechanical check on the old runs
+(`classify_sql.py`, below): of Qwen's original S1 answers, 52/143 (36%) have a self-contained final SQL, 25 (17%) typed constants, 65 (45%) are not
+self-contained, 1 no answer; of Sonnet's original S1 answers, 13 (9%), 6, 124 and 0.
+
+**Arms**, both S1 (SQL over DuckDB, `sql_agent.py`), Qwen3.6-27B, the settings of amendment 4. Prompts in `results/prompts/` (`s1_system_prompt.txt`,
+`s1e_system_prompt.txt`, `s1e_rule.txt`; counts in `tokens_s9.txt`, tokenizer of `Qwen/Qwen3.6-27B-FP8`):
+- **S1** (control): the SQL arm exactly as before, the prompt unchanged (`PQ_SQL_RULES` unset), 8,657 characters, **3,374 tokens**.
+- **S1E:** `PQ_SQL_RULES=explicit` adds one section, `RULES_EXPLICIT` of `sql_agent.py`, frozen here, before the answer-format line (466 characters with its
+  heading, **91 tokens**; whole prompt 9,125 characters, **3,466 tokens**):
+  > # Final query
+  > The final SQL query must compute the answer from the tables by itself, so that it can be checked against the question. Every probability combination
+  > (products, complements, inclusion-exclusion, sums of expectations, conditioning ratios) must be written in that query. The answer must not be computed
+  > outside SQL or in earlier steps, and no probability or intermediate result may be typed in as a number. Earlier queries are only for exploring the data.
+- The tool, the step limit (25), temperature 0, `max_tokens` 8,000 and the answer format are unchanged.
+
+**Server.** Qwen3.6-27B on Margaret's vLLM, as amendments 4 and 8: `margaret-llm serve qwen36-27b-vllm` (hopper) or the `-ampere` variant, FP8,
+`--max-num-seqs 32`, the `qwen3_coder` tool parser, the `qwen3` reasoning parser, context 65,536. Two servers are submitted (one per variant), the
+first to answer is used and the other cancelled. No sampling seed; answers can vary slightly between runs through batching on the GPU. At most 4
+clients run at once against the one server (one per cell); the SQL queries run on the client's node (DuckDB, 4 threads). The NeuroLang engine is not
+used; the harness runs from a copy of the probe branch's `probquery` folder and `neurolang_apps` package (`/scratch/dwasserm/nl_probquery/sqlE/`).
+
+**Question sets.** Fresh (primary; `questions_fresh.json`, `gold_fresh.json`; 136 scored, 44 dev) and original (secondary; the 143 scored questions).
+**Both arms are rerun on both sets on the current harness and server**; Qwen's old S1 run (`results/qwen36-27b/S1.jsonl`, 86.7%) is not used as the
+control (it is months older), only compared with the new S1 as a check. Cells: `results/qwen36-27b-s9-{s1,s1e}-{fresh,original}/S1.jsonl`
+(`original`, not `orig`: `*orig` is in `.gitignore`). Order: the 44 fresh dev questions with both arms first (`.../dev/S1.jsonl`), only to see the
+harness runs; **the rule is not changed after the dev run**; then the four scored cells.
+
+**The mechanical verifiability check (`classify_sql.py`), fixed now.** The counterpart of `classify_queries.py`. The final SQL is the record's
+`final_query`: the last query that ran without error. A query that explored the data after the one that computed the answer therefore counts as the
+final one (reported as it comes). Classes:
+- *self-contained*: re-executing the final SQL alone on the S1 database returns exactly one row with a numeric cell equal to the submitted answer
+  (|difference| <= 1e-3; P7: <= 1% of the cell), and the query holds no numeric literal other than 0, 1 and the numbers of the question text (comments
+  and string literals are not read; digits inside identifiers are not literals). A probability column read from a table is fine; a typed probability is not;
+- *typed constants*: it returns the answer but holds other numeric literals (precomputed values). Reported also split into queries with a non-integer
+  literal (a typed probability) and with integers only (e.g. `ROUND(x, 4)`, `LIMIT 5`, `POWER(x, 3)`); the class is the strict one;
+- *not self-contained*: no final query, an error, a result of more than one row, or no cell equal to the answer: the answer was computed outside it;
+- *none*: no answer.
+Number words in the question ("two") are not read as numbers (a literal 2 then counts as a typed constant). **Hand check** before the runs
+(`classify_sql_handcheck.py`, seed 20261202, 20 answers drawn from the pooled old runs: Qwen original S1, Sonnet original S1, Sonnet dev S1; labelled by
+reading the question, the final SQL and its result, before the classifier was shown): 20/20 agree (`results/classify_sql_handcheck.txt`); the sample
+holds 4 self-contained, 2 typed constants, 14 not self-contained, 0 none, so it checks the "not" and the boundary cases more than the others.
+
+**Readings, fixed now** (as `score.py`, `amend8.py`: correct = within 1e-3 of gold, P7 within 1%; no answer wrong; paired by question; 95% intervals
+resampling the templates, 10,000 draws, seed 5; script `amend9.py`).
+Primary, fresh set:
+1. S1E - S1 share of self-contained answers;
+2. S1E - S1 accuracy.
+Secondary: the same two on the original set; per level; S1E - S1 for model calls and for final query length (lines, characters); the P4-P7 pooled
+versions of 1 and 2; the share of typed constants; **S1E against the Datalog arms of amendment 8 (Q0 and QG) on the same questions**, accuracy (all levels
+and P5-P7) and the verifiable share (S1E's self-contained SQL against the Datalog arm's declarative programs). *The two checks are not identical:*
+"self-contained" means the SQL, run alone, gives the answer without typed probabilities, but the probability logic is whatever SQL the agent wrote;
+"declarative" means one PROB/EXPECT construct gives the answer (the engine does the probability logic) and no arithmetic is applied to its values.
+A declarative program is verifiable against the question's wording; a self-contained SQL query is reproducible and complete, and verifiable only by
+reading its arithmetic. Also reported: the new S1 against the old S1 run (original set), and the answers whose class is none.
+
+**Predictions, written before running** (with what counts as failing):
+1. *S1E raises the self-contained share a lot* (fresh). Confirmed: difference >= +0.30 with the interval above 0. Not shown: 0 < difference < +0.30, or
+   >= +0.30 with the interval touching 0. Failed: difference <= 0.
+2. *Accuracy falls, or rises less than the self-contained share, on P4-P7* (fresh). Confirmed: S1E - S1 accuracy on P4-P7 is below the S1E - S1
+   self-contained share on P4-P7 (point estimates). Failed: it is at least as large. Whether accuracy falls (difference < 0) and whether the interval
+   excludes 0 are reported.
+3. *S1E's final queries grow with the level* (lines, fresh). Confirmed: mean lines on P4-P7 are at least twice those on P1-P2 and the rank correlation
+   of the seven level means with the level is >= 0.7. Failed: ratio < 1.5 or correlation < 0.3. Otherwise not shown.
+4. *S1E stays below the Datalog arms in accuracy on P5-P7* (fresh; pooled P5-P7 accuracy, point estimates). Confirmed: below both Q0 and QG. Partly:
+   below one. Failed: below neither.
+
+**Fixed now.** The server settings above; step limit 25, temperature 0; one run per question and cell; infrastructure failures (the server
+unreachable, the model never called) are rerun once, in a `-rerun` folder whose records replace the failed ones, and reported. No new questions or
+gold, no change of the rule or of the check after this commit. Every reading and prediction is reported, whichever way it comes out.
