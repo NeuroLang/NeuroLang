@@ -379,6 +379,13 @@ reading its arithmetic. Also reported: the new S1 against the old S1 run (origin
 unreachable, the model never called) are rerun once, in a `-rerun` folder whose records replace the failed ones, and reported. No new questions or
 gold, no change of the rule or of the check after this commit. Every reading and prediction is reported, whichever way it comes out.
 
+**Pre-run note (2026-12-04, before any scored model call of this amendment).** The clients' environment on Margaret
+(`sqlE/venv`) could not import `neurolang_apps.utils.llm.providers`, which `sql_agent.py` imports on its first call:
+the engine registry needs `nibabel` and the monorepo packages. Added to the venv: the packages `neurolang`, `nl_core`
+and `nl_expr` (a `.pth` file pointing to copies of the same probe-branch code) and `nibabel`, `omegaconf`,
+`typing-inspect`, `lark`, `scipy`, `rdflib`. The import was checked on a compute node. No prompt, rule, question or
+reading changes; the SQL arm does not use the NeuroLang engine.
+
 ## Amendment 10, before any scored model call (2026-12-02): a third agent arm on a probabilistic SQL, ProvSQL (Qwen3.6-27B; Sonnet 5.5 deferred)
 **Why (H2).** The Datalog arm (S2) is compared with an SQL arm (S1) whose engine knows nothing of probabilities: the agent composes them itself.
 A reviewer will ask whether the Datalog arm's advantage is that of a *probabilistic* query language rather than of Datalog. ProvSQL 1.14.0 is a
