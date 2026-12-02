@@ -20,6 +20,7 @@ from pathlib import Path
 
 from arms import RESULTS_TAG, SET, qfile
 HERE = Path(__file__).resolve().parent
+MAX_LLM_ERRORS = 5
 
 
 def records(path):
@@ -90,8 +91,13 @@ def run_arm(args):
 
         run = DatalogArm().run
 
+    failures = 0    # LLM errors in a row
     with open(out_path, "a") as out:
         for q in todo:
+            if failures >= MAX_LLM_ERRORS:
+                print(f"{failures} LLM errors in a row: stopping (the server "
+                      "or the key fails); a new run resumes here")
+                break
             if spent >= args.max_usd:
                 print(f"spend cap {args.max_usd} reached")
                 break
@@ -100,6 +106,8 @@ def run_arm(args):
                    "set": SET or "original"}
             rec.update(run(q["question"]))
             spent += rec["usage"]["cost"]
+            failures = failures + 1 if rec["error"].startswith("LLMError") \
+                else 0
             out.write(json.dumps(rec, default=str) + "\n")
             out.flush()
             g = gold[q["id"]]["gold"]

@@ -468,3 +468,152 @@ No prediction is registered: the arm is descriptive (H2), and every reading is r
 
 **Fixed now.** No new questions or gold; no change of the prompt, the harness or the classifier after this commit; Amendments 8 and 9 are not
 modified and their runs are only read. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
+
+## Amendment 11, before any scored model call (2026-12-02): a code-interpreter arm (S4), Sonnet 5.5 and qwen-3.8-27b
+**Why.** The paper compares an agent that writes SQL (S1) with one that writes probabilistic Datalog (S2). The natural competitor is a model that
+offloads the arithmetic to a program it writes (Program-of-Thoughts, Chen et al., TMLR 2023; PAL, Gao et al., ICML 2023). Without it, the Datalog
+advantage can be read as "use any program instead of mental arithmetic", not "use a language with a probabilistic semantics". S4 has the model, data,
+uncertainty description, step cap and scoring of S1 and S2, plus a Python interpreter; like S2, its answer is read from a program the harness re-runs,
+never from the model's prose. (Amendment 10 is the ProvSQL arm S3, written by another session; the two do not share runs.)
+
+**The arm S4** (`code_agent.py`; the loop, client, step cap `MAX_STEPS = 25`, temperature 0, `max_tokens` 8,000, observation cap 30,000 characters
+and record of S1 are `sql_agent.run` itself, given the extra tools: no second loop). `score.py` and the other scripts read its records as S1's.
+- **Tools.** `run_sql(query)`, S1's, unchanged. `run_python(code)`: a fresh process, its stdout then stderr, cut at the observation cap.
+  `submit(code)`: the final answer: the harness runs `code` again in a fresh process with the same limits and the same `con`; **the answer is the last
+  number printed to stdout** (`code_agent.LAST_NUMBER`: `arms._NUMBER`, not preceded by a letter, digit, `_` or `.`, over the whole stdout).
+  **As S2's `final_answer`** (which rejects a query that fails and lets the agent correct it), a submission whose program fails (an error, the time
+  or memory cap) or prints no number is **rejected**, with its output, and the model may correct it; the first accepted submission ends the run; no
+  accepted submission within the 25 steps is no answer. A reply without a tool call gets the nudge "Call run_sql or run_python, or give your final
+  answer with submit(code)." The reply prose is never scored; the last `ANSWER: <number>` of any reply is recorded as `answer_prose`.
+- **What a program has.** Python 3 (the interpreter of the harness's environment), the standard library, math, numpy, pandas, and `con`: a DuckDB
+  connection opened `read_only=True` on a database file holding S1's twelve views (built by `sql_agent.create_views`, shared with S1's `Database`), with
+  S1's settings (`sql_agent.lock_statements`: no file but the tables' can be read, external access off, configuration locked).
+- **Limits and how each is enforced** (tested by `python code_agent.py`, 18/18 pass, `results/code_sandbox_test.txt`, before any run):
+  60 s of wall clock, then the process group is killed; **2 GiB**: macOS enforces neither `RLIMIT_AS` nor `RLIMIT_DATA` (`setrlimit` fails), so a
+  watchdog sums the resident memory of the process and its descendants every 50 ms and kills the group above 2 GiB (tested with touched numpy pages
+  and with a grandchild; the overshoot is under 0.15 GiB); **no network** and no writes outside the run's own empty directory: `sandbox-exec` with the
+  profile `code_agent.PROFILE` (`deny network*`, `deny file-write*` but the run's directory), which also denies reading the gold, the questions, the
+  results and the protocol of the benchmark and the shell files that hold keys; a minimal environment (`PATH`, `HOME`, `TMPDIR`, `LANG`; no key of any
+  provider reaches a program, tested); the logs of the runs (`/private/tmp/nlca_logs`, which print the gold) and the session files (`~/.claude`,
+  `/private/tmp/claude-*`) cannot be read (tested); NeuroLang's packages cannot be imported (an import hook of the prelude).
+- **Prompt** (`results/prompts/s4a_system_prompt.txt`, 8,920 characters; tools in `s4_tools.txt`): S1's prompt with these changes. The role
+  sentence "You have no other tool: no Python and no calculator; compute with SQL. Explore the tables as you need, then give your final answer in a
+  reply without a tool call." becomes "You can run Python with run_python, and you must answer with submit(code): a program whose last printed number is
+  the answer. No calculator; compute with code. Explore the tables as you need, then give your final answer with submit(code)." The uncertainty
+  paragraph (`UNCERTAINTY`) and the schema (`schema.txt`) are unchanged. S1's last line (end the reply with `ANSWER: <number>`) contradicts the
+  answer rule, so it is replaced (a fourth change, needed) by: "Answer with a single number: call submit(code) with a program whose last printed number
+  is the answer (a decimal number, no percent sign). The program is run again in a fresh process and the last number it prints is the answer; a
+  program that fails or prints no number is rejected and you can correct it." No worked examples, no verification round.
+- **Run B** (`PQ_CODE_RULES=guidance`, `s4b_system_prompt.txt`, 9,298 characters): a section `# Rules` before the answer line, mirroring the run-B
+  guidance of the Datalog arm (`results/prompts/qg_guidance.txt`):
+  > Read every probability from the tables inside the submitted program; never type a probability or a count you saw in an earlier result. The
+  > submitted program must answer the question from the data alone, so that it stays right if the data change. Write the event the question asks
+  > about, then compute its probability; check whether events share rows before multiplying.
+- **Development** used only dev questions (46 original dev questions, before this commit): Sonnet run A and B, all 46 each; qwen-3.8-27b run A 7 and
+  run B 15 (stopped there, as the ILAAS server was slow); a few dev questions of Qwen's S1 and S2 (QG) to check the harness on ILAAS. One change was made
+  during development: the first version ended the run at the first `submit` whatever its outcome; two Sonnet dev programs failed on a DuckDB
+  function name (`prod`) with no chance to correct them, so the rule was aligned with S2's `final_answer` (above); the dev records of the first
+  version were deleted and the dev runs redone. The run driver (`amend11_runs.py --rehearse`) was then run on two dev questions per cell (all
+answered, no retry, no cut reply; records deleted). Nothing changes after this commit.
+
+**Models.**
+- **Sonnet 5.5** through the route of `arms.py` (OpenRouter, Anthropic as host), as S1 and S2; `--max-usd` 40 per run.
+- **qwen-3.8-27b** on ILAAS (`https://devllm.ilaas.fr/v1`, OpenAI-compatible; `PQ_MODEL=qwen-3.8-27b PQ_BASE_URL=https://devllm.ilaas.fr/v1
+  PQ_API_KEY_ENV=ILAAS_API_KEY`), temperature 0, `max_tokens` 8,000. ILAAS does not serve Qwen3.6-27B (the Qwen of amendments 4 to 10);
+  `qwen-3.6-35b-instruct` answers HTTP 400 to requests with tools. qwen-3.8-27b returns reasoning tokens (counted in `usage.reasoning`; the reasoning
+  text is not sent back on the next turn, as with vLLM before) and, on the dev questions, no reply was cut at `max_tokens` (`usage.truncated`, new)
+  and no reasoning text reached the content. ILAAS returns no price: cost is recorded as 0 (tokens are recorded), so `--max-usd` does not stop a Qwen
+  run; `list_cost` is at Sonnet's list price and means nothing for Qwen.
+- The client retries HTTP 429 and 5xx answers itself (`providers.py`: at most 6 attempts, waiting as the server asks or 2^k s, at most 60 s);
+  each retried answer is now logged in `usage.retries` (`arms.py`). A request that times out (600 s) is not retried: the question ends with an
+  `LLMError` (no answer).
+
+**Comparators.** Every earlier Qwen run (S1, S2, and the Q0/QG cells of amendment 8) used Qwen3.6-27B, so none is a paired comparator for
+qwen-3.8-27b. New runs on qwen-3.8-27b, under the protocol of the runs they repeat:
+- **S1** (`sql_agent.py`, the prompt unchanged: `s1_system_prompt.txt` is identical before and after this amendment's refactor of `sql_agent.py`) on
+  the 143 original and the 136 fresh questions;
+- **S2 Q0** (amendment 8's no-guidance arm: `PQ_GUIDANCE`, `PQ_INSPECT` unset) on the 143 original questions: the comparator of run A;
+- **S2 QG** (amendment 8's run-B configuration: `PQ_GUIDANCE=v3 PQ_INSPECT=1`) on the 136 fresh and the 143 original questions: the comparator of run B.
+  S2 runs on **NeuroLang `e3ff28833`**, as amendment 8 (this branch's NeuroLang has no `EXPECT`), assembled in `/private/tmp/nl-code-arm-engine`: a
+  detached checkout of `e3ff28833`, plus this branch's `biomedsql` engine folder and its `engines.yaml` entry, plus this branch's `probquery` folder as
+  of this commit; its own uv environment; lifted solvers only.
+For **Sonnet**, the existing runs are the comparators: `results/S1.jsonl` and `results/S2.jsonl` (the original S1 and S2, 143 questions) for run A;
+for run B, `results/sonnet-guidance/S2.jsonl` (amendment 5's run B: `PQ_GUIDANCE=v2` on NeuroLang master `07793ce14`), **which is not QG's
+configuration** (v3 and the inspection rule, on `e3ff28833`), and `results/S1.jsonl`. No Sonnet S1 or S2 exists on the fresh questions: Sonnet's
+run B on the fresh set is reported without a paired comparator.
+**The run-A Datalog comparator differs between the models**: Sonnet's is the original S2 (an older engine and syntax reference); Qwen's is Q0 on
+`e3ff28833`, whose syntax reference already carries much of the run-B guidance (amendment 8). Prediction 3 and the falsification criterion inherit
+this difference. Secondary for Sonnet: `results/sonnet-master/S2.jsonl` (amendment 5's run A, master `07793ce14`, no benchmark guidance).
+
+**Cells** (`results/<tag>/<arm>.jsonl`; tags do not end in `orig`, which `.gitignore` hides):
+- Sonnet: `sonnet-s4a-original/S4` (run A), `sonnet-s4b-original/S4`, `sonnet-s4b-fresh/S4` (run B);
+- qwen-3.8-27b: `qwen38-27b-ilaas-s4a-original/S4` (run A), `-s4b-original/S4`, `-s4b-fresh/S4` (run B), `-s1-original/S1`, `-s1-fresh/S1`,
+  `-q0-original/S2`, `-qg-original/S2` (its second half, run by a second client, in `-qg-original-r/S2`), `-qg-fresh/S2`.
+**Order and concurrency** (`amend11_runs.py`): all scored runs in one turn of this Mac's shared heavy-job lock, in four lanes at once, so at most four
+clients against ILAAS (before the runs, one request to each provider must succeed; a cell stops after 5 LLM errors in a row, and a stopped
+or interrupted lane is relaunched, each cell resuming at its first question without a record: that is the protocol run continuing, not a rerun;
+the losses before the stop stay in the protocol count): two lanes of S2 (14 GB of memory each: Q0 original then the first half of QG original; QG fresh then the second half), one lane
+of Qwen's S1 and S4 cells, one lane of Sonnet's S4 cells. Concurrency changes times, not prompts or settings.
+
+**Question sets.** Run A: the 143 scored original questions. Run B: the 136 fresh questions of amendment 8 (`questions_fresh.json`,
+`gold_fresh.json`; primary for run B, as in amendment 8) and the 143 original. No new questions or gold.
+
+**Measures** (`measures_code.py`, frozen now). The program an answer is read from: S4 the submitted code; S1 the final SQL (`final_query`, the last
+query that ran); S2 the final Datalog program. Shares are over the answers given (no answer, no program). *Not* amendment 10's M1-M6: its M5 is a
+count of aggregate calls; here M5 is the rule count below.
+- **IS** (instance-specific constants): the literals that are neither in the question nor generic: numbers other than 0, 1 and the question's
+  numbers (digits and number words one to twenty), not counting the digits of a rounding (second argument of round/ROUND), a LIMIT, an ORDER BY or
+  GROUP BY position or a format specification; strings naming values (SQL and Datalog: every quoted string; Python: a string compared, listed, used as a
+  dict key or value, or given to isin) that are not in the question (case-insensitive) and are not a table or column name, 'True', 'False' or ''.
+  SQL inside Python (a string or f-string holding SELECT ... FROM) is measured as SQL and added. IS_num: numbers only (the variant).
+- **M5** (probability rules applied by hand), on the syntax tree (Python `ast`; SQL DuckDB's `json_serialize_sql`; Datalog the text outside the
+  brackets of PROB/EXPECT/... by regular expressions): complements 1 - x; products x * y, PRODUCT, prod, `*=`, EXP(SUM(LN)); powers; noisy-or (a
+  complement of a product or power, counted besides them); sums (SUM/sum of a non-constant, `+=`) as expectations; inclusion-exclusion a + b - (...*...);
+  divisions x / y as conditioning (x, y not numbers).
+- **Hand check** (`measures_handcheck.py`, `results/measures_handcheck.txt`): 20 programs per language drawn with seed 2026120211 (SQL: Sonnet and
+  Qwen3.6-27B original S1; Datalog: Sonnet original S2, Qwen3.6-27B original S2, Sonnet run B, Qwen Q0 original; Python: the dev S4 programs above),
+  labelled by reading (M5 > 0? IS > 0?) without seeing the program's own counts: **60/60 agree on both**. Before labelling, the aggregate shares of
+  the measures had been printed for some of the pooled files (a test of the script), not per program. While labelling the SQL sample, the rule was
+  refined once (ORDER BY / GROUP BY positions are not constants). The Datalog sample holds one program with M5 > 0 and none with IS > 0, so the check
+  says little about those cases there.
+- S1's final SQL is often not where S1 computes (Sonnet's original S1: 124 of 143 answers not self-contained, amendment 9), so S1's M5 undercounts
+  the rules it applies (in its prose). Reported beside it: `classify_sql`'s classes of S1's answers (computed, typed constants, hidden).
+- Python only: Halstead volume and effort (`radon.metrics.h_visit`), McCabe complexity (radon's `ComplexityVisitor`: the module's own plus its
+  functions', since `cc_visit` leaves out code outside functions); **not comparable across languages**. Declarative share is not defined for Python;
+  reported instead: the share of programs with exactly one query, M5 <= 1 and IS = 0 ("one expression over a query result").
+- Hidden: S4's answer is the program's by construction (0% hidden); reported: the share of answers whose `answer_prose` differs from the scored answer.
+
+**Readings, fixed now** (`amend11.py`; correct = within 1e-3 of gold, P7 within 1% relative; no answer is wrong; 95% percentile intervals of 10,000
+bootstrap draws of the templates, seed 5, as `score.py`; a paired difference is the mean over the questions of both cells):
+- Primary, run A (original set), each model: **S4 - S1** and **S4 - S2**: the paired accuracy difference with its interval, **McNemar's exact
+  test** (two-sided binomial on the discordant questions), and **equivalence by TOST with margin +-0.05**, declared now: equivalent when the 90%
+  template-bootstrap interval of the paired difference lies inside (-0.05, +0.05). Primary, run B (qwen-3.8-27b, fresh set): **S4 - QG** and
+  **S4 - S1**, the same tests. No other test is confirmatory.
+- Secondary: run B on the original set (Qwen: S4 - QG, S4 - S1; Sonnet: S4 - amendment 5's run B, with the configuration mismatch above, and S4 - S1);
+  Sonnet's run B on the fresh set alone; accuracy per level and overall for every cell; the measures above per cell and their paired differences; cost,
+  tokens (input, output, reasoning), model calls, time per question; retries, LLM errors and rejected submissions.
+- **H1**, no model call: S1 scored as H1, the answer being the single number of the final query's output (one row, one numeric column; otherwise no
+  answer), the final query re-run on S1's database; for Sonnet's original S1 and qwen-3.8-27b's S1 (both sets), reported beside S1 with H1 - S1.
+
+**Predictions, written before any scored call** (run A, original set; with what counts as failing):
+1. *S4 accuracy >= S1, for both models* (S1's arithmetic errors come from prose). Confirmed: the paired difference >= 0 for both models (point
+   estimates); "shown" only where the interval excludes 0. Failed: < 0 for either model.
+2. *S4 programs apply probability rules by hand (M5 > 0) at least as often as S1's final SQL, for both models* (Python has no probabilistic
+   semantics). Confirmed: share(M5 > 0, S4) >= share(M5 > 0, S1) for both. Failed otherwise. (Given the undercount of S1 above, this is the easy side.)
+3. *S4 programs hold instance-specific constants (IS > 0) more often than S2's, for both models.* Confirmed: share(IS > 0, S4) > share(IS > 0, S2) for
+   both. Failed otherwise.
+
+**Falsification criterion**, per model, on run A (S4 against S2) and, secondary, on run B (S4 against QG, and Sonnet's against amendment 5's run B):
+if S4 is TOST-equivalent to S2 in accuracy (margin +-0.05) **and** its share of answers with M5 = 0 and IS = 0 is within 10 points of S2's, the paper's
+claim that the probabilistic language, not the program, moves the computation out of the model is **not supported**, and the paper must say so.
+
+**Outputs.** `results/<tag>/<arm>.jsonl`; `results/amend11_analysis.txt` and `amend11_numbers.json` (from `amend11.py`); a section "Amendment 11:
+code-interpreter arm" in `RESULTS.md`; for the paper, LaTeX fragments written by `paper_s4.py` from the result files (`results/paper_s4/`: the
+"+ Python" column of Table 2 per model, accuracy rows and complexity block; the row of the harness table of App. C; a draft paragraph for Sec. 5.1;
+H1). The paper's `main.tex` and a `measures.py` with `m5_sql_v2`, `is_count`, `is_alt_extra` exist in no branch of origin or upstream: IS and M5 are
+implemented here from their definitions above, for all three languages, so the comparisons use one implementation.
+
+**Fixed now.** S1, S2, the questions, the gold and the uncertainty model are not changed. One run per question and cell. A question lost to an
+infrastructure failure (an `LLMError`: the server unreachable, a timeout, retries exhausted) counts as no answer in the protocol count, is listed, and
+is rerun once in a `-rerun` folder, reported separately (never merged into the protocol count). The prompt, harness, measures and analysis do not
+change after this commit; every reading and prediction is reported, whichever way it comes out.

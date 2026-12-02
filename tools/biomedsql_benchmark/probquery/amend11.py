@@ -37,6 +37,7 @@ CELLS = {
     (SONNET, "A", "orig", "S4"): "sonnet-s4a-original",
     (SONNET, "A", "orig", "S1"): "",                       # results/S1.jsonl
     (SONNET, "A", "orig", "S2"): "",                       # results/S2.jsonl
+    (SONNET, "A", "orig", "S2m"): "sonnet-master",         # amendment 5 run A
     (SONNET, "B", "orig", "S4"): "sonnet-s4b-original",
     (SONNET, "B", "fresh", "S4"): "sonnet-s4b-fresh",
     (SONNET, "B", "orig", "S2"): "sonnet-guidance",        # amendment 5 run B
@@ -61,7 +62,8 @@ def load(folder, arm, name, dev=False, suffix=""):
     questions, gold = load_set(name)
     recs = {}
     for part in ((suffix,) if suffix else ("", "-r")):
-        path = RES / (folder + part) / ("dev" if dev else "") / f"{arm}.jsonl"
+        path = RES / (folder + part) / ("dev" if dev else "") / \
+            f"{arm[:2]}.jsonl"
         if path.exists():
             recs.update(_records(path, name, questions, gold))
     return recs
@@ -244,6 +246,8 @@ def comparisons():
         out += [(f"{model} run A: S4 - S1", model, "A", "orig", "S1", True),
                 (f"{model} run A: S4 - S2", model, "A", "orig", "S2", True)]
     out += [
+        (f"{SONNET} run A: S4 - S2 on master (amendment 5 run A)", SONNET,
+         "A", "orig", "S2m", False),
         (f"{QWEN} run B fresh: S4 - S2 (QG)", QWEN, "B", "fresh", "S2", True),
         (f"{QWEN} run B fresh: S4 - S1", QWEN, "B", "fresh", "S1", True),
         (f"{QWEN} run B original: S4 - S2 (QG)", QWEN, "B", "orig", "S2",
@@ -307,10 +311,10 @@ def numbers(dev=False):
                 sh2["is>0"][0]),
         }
     for label, model, run, name, arm, primary in comparisons():
-        if arm != "S2" or label not in out["compare"]:
+        if not arm.startswith("S2") or label not in out["compare"]:
             continue
         a = data[(model, run, name, "S4")]
-        b = data[(model, run, name, "S2")]
+        b = data[(model, run, name, arm)]
         c = out["compare"][label]
         gap = shares(a)["m5=0&is=0"][0] - shares(b)["m5=0&is=0"][0]
         out["falsification"][label] = {

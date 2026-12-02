@@ -26,7 +26,8 @@ code_agent.py --test``:
   and its children every 50 ms and kills the group above 2 GiB;
 * no network and no writes outside the run's own empty directory:
   ``sandbox-exec`` with the profile ``PROFILE``, which also denies reading
-  the gold, the questions, the results and the protocol of the benchmark;
+  the gold, the questions, the results and the protocol of the benchmark,
+  the logs of the runs and the sessions' files (which print the gold);
 * a minimal environment (no key of any provider reaches the program);
 * NeuroLang's packages cannot be imported.
 
@@ -124,7 +125,9 @@ PROFILE = r"""(version 1)
 (deny file-read* (regex #"/probquery/(gold|questions)[^/]*\.json$")
        (regex #"/probquery/results(/|$)")
        (regex #"/probquery/(RESULTS|PROTOCOL)")
-       (regex #"/\.(secret_env|zshrc|zshenv|netrc)$"))
+       (regex #"/\.(secret_env|zshrc|zshenv|netrc)$")
+       (regex #"/\.claude(/|$)")
+       (regex #"^/private/tmp/(nlca_logs|claude-)"))
 """
 
 PRELUDE = r'''import json, sys, traceback
@@ -352,6 +355,8 @@ CHECKS = [
      "Operation not permitted"),
     ("a write in the run's directory", "open('x.txt', 'w').write('1')\n"
      "print('wrote')", "ok", "wrote"),
+    ("the run logs cannot be read", "import os\nos.listdir("
+     "'/private/tmp/nlca_logs')", "error", "Operation not permitted"),
     ("NeuroLang cannot be imported", "import neurolang", "error",
      "not available"),
     ("numpy and pandas", "import numpy, pandas\nprint(numpy.prod([0.5, "
