@@ -191,14 +191,22 @@ def agree_all(root, results_dir, out):
             exact_labels = [l for l in answers if not l.startswith("scallop-topk")]
             for label, reps in answers.items():
                 e = {"repeats_identical": all(compare(reps[0], r)[0] == 0 for r in reps)}
+                # ProvSQL (amendment 3): every repeat is checked, not only the
+                # first (its Moebius route was found nondeterministic)
+                checked = reps if label.startswith("provsql") else reps[:1]
+                res = []
                 if truth is not None:
-                    ok, absd, reld = agree(reps[0], truth)
+                    res = [agree(r, truth) for r in checked]
+                    ok, absd, reld = res[0]
                     e["closed_form"] = {"ok": bool(ok), "abs": absd, "rel": reld}
-                    e["exact"] = bool(ok)
+                    e["exact"] = all(bool(x[0]) for x in res)
                 elif ref is not None:
-                    ok, absd, reld = agree(reps[0], answers[ref][0])
-                    e["exact"] = bool(ok)
+                    res = [agree(r, answers[ref][0]) for r in checked]
+                    ok, absd, reld = res[0]
+                    e["exact"] = all(bool(x[0]) for x in res)
                     e["vs_reference"] = {"ok": bool(ok), "abs": absd, "rel": reld}
+                if len(res) > 1:
+                    e["repeats_exact"] = [bool(x[0]) for x in res]
                 else:
                     e["exact"] = None
                 entry["systems"][label] = e
