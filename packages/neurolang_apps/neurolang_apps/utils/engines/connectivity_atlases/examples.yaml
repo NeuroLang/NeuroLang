@@ -22,4 +22,4 @@ assistant_examples:
     datalog: |-
       pfcd(l) :- schaefer400(l, r), atlas_abbreviation('schaefer', a, 'dorsal prefrontal cortex'), str_contains(l, a)
       thalamus(t) :- tian(t, r), atlas_abbreviation('tian', a, 'thalamus'), str_contains(t, a)
-      ans(parcel, structure, streamline_count) :- schaefer400_tian_structural_connectivity(t, l, streamline_count), thalamus(t), pfcd(l), schaefer400_name(l, parcel), tian_name(t, structure), (streamline_count > 50)
+      ans(label, parcel, tian_label, structure, streamline_count) :- schaefer400_tian_structural_connectivity(tian_label, label, streamline_count), thalamus(tian_label), pfcd(label), schaefer400_name(label, parcel), tian_name(tian_label, structure), (streamline_count > 50)

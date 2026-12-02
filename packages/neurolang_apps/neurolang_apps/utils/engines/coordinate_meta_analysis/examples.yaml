@@ -851,7 +851,7 @@ assistant_examples:
       caudate(t) :- tian(t, b), (t == 'aCAU lh')
       caudate(t) :- tian(t, b), (t == 'pCAU lh')
       both(t, l, n, r) :- caudate(t), destrieux_tian_structural_connectivity(t, l, n), destrieux_tian_functional_connectivity(t, l, r), destrieux(l, a), (n > 100), (r > 0.2)
-      ans(structure, region, streamlines, correlation) :- both(t, l, streamlines, correlation), tian_name(t, structure), destrieux_name(l, region)
+      ans(tian_label, structure, label, region, streamlines, correlation) :- both(tian_label, label, streamlines, correlation), tian_name(tian_label, structure), destrieux_name(label, region)
 
   - question: Which regions activated by studies about pain are functionally connected at rest to the thalamus, and how strongly?
     topic: "Encoding: from a term to the brain"

@@ -13,7 +13,10 @@ assistant_guidance: >
   gyrus (F1), left', 'Ventroanterior thalamus, left', 'Default A network,
   dorsal prefrontal cortex 1, left'); atlas_abbreviation(atlas,
   abbreviation, meaning) says what each abbreviation stands for. An answer
-  of regions joins their names to show them beside the labels; a question
+  of regions keeps the label of each region in its own column, the one
+  the viewer reads to draw the regions, and joins the name in another,
+  beside it, ans(label, name, ...): it never gives the names in place of the
+  labels; a question
   naming a region or a part of a network in words finds its labels through
   the names (str_contains(lcase(name), 'prefrontal')) or the abbreviations
   (str_contains(label, abbreviation)), in each atlas it asks about.
