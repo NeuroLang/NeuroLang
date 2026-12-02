@@ -28,6 +28,11 @@ PROVSQL = [
     {"provenance": "boolean"},
     {"method": "compilation"},
 ]
+# Not eligible (possible-worlds check, amendment 3 (c)): 'boolean' gave PD = 0
+# instead of 0.9695 for S1 on micro12 in the registered check (and in 10 of
+# 60 repeats of that run; the Moebius route answers nondeterministically).
+# It is run on the grid for the record, never chosen by the tuning rule.
+INELIGIBLE = {"provsql": [{"provenance": "boolean"}]}
 # not on the menu: [PROBABILISTIC_SOLVER] check_unate (a soundness switch,
 # not a performance setting); [CHASE], [MAGIC_SETS] (not used by these
 # queries: no recursion, no constants bound by magic sets beyond the query's)

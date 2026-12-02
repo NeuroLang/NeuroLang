@@ -83,6 +83,8 @@ def evaluate(system, query, root, dev):
                 if reference[n] is None and f.exists() and json.load(open(f))["status"] == "ok":
                     reference[n] = answers_of(json.load(open(f)))
     for cfg in menu.options(system, query):
+        if cfg in menu.INELIGIBLE.get(system, []):
+            continue
         sizes = []
         for n in menu.DEV_SIZES:
             f = dev_file(dev, system, cfg, query, n)

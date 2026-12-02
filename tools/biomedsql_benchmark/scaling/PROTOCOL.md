@@ -350,6 +350,17 @@ most dev sizes finished and exact, then lowest time; replaces the default only i
 option sets (three, two for S6) are then run on the whole grid** (so the tuning only names which one is ProvSQL's entry in the summary tables; d4-forced is
 run whatever the rule says, as requested); the tuned one is the dark curve, the others light.
 
+**Recorded after the eligibility check, before any dev or timed run (2026-12-02).** The registered possible-worlds check
+(`results/provsql/correctness_micro_run1.json`) found **`provenance=boolean` wrong on one non-degenerate instance**: S1 on `micro12`
+gave P(PD) = 0 instead of 0.9695047 (method `mobius`); default and d4-forced were right on all 92 non-degenerate pairs. The check also
+stopped on the degenerate S5 of `micro5` (P(B) = 0: an empty existence query gave no token row); the harness now treats an empty
+existence query as an impossible event (commit after `70bb1bee5`), and the check was run again on the whole menu
+(`correctness_micro.json`): all pass, `boolean` included. Run alone 60 times, S1 on `micro12` with `boolean` gave P(PD) = 0 in 10 runs and
+the right value in 50 (default: right in 60 of 60): **the Möbius route of ProvSQL 1.14.0 is nondeterministically wrong** on this
+instance. By the eligibility rule `boolean` is **not eligible**: the tuning rule cannot choose it (`menu.INELIGIBLE`). It is still run on
+the whole grid, for the record, every cell checked against the closed form (and `inexact` if wrong), and reported apart, never as
+ProvSQL's entry. The prediction is judged on the default, as registered.
+
 ## (d) Grid, caps, measurement: as Amendments 1 and 2
 Sizes n = 10^2 ... 10^6 and the anchors `real`, `realscaled` (same anchor rule); 3 repeats; 30 min wall, 32 GiB `RLIMIT_AS` (per process,
 above); failing size completed and one double-cap run; 1 CPU, `--exclusive --mem=0`, the node type and partition of Amendment 1, array
