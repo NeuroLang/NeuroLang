@@ -1,5 +1,6 @@
-"""What the three arms share: the model route, the schema text, the
-uncertainty paragraph and the parsing of a final number.
+"""What the arms share: the model route, the schema text, the uncertainty
+paragraph and the parsing of a final number (S4, the code arm of amendment
+11, is S1's loop with ``code_agent``'s tools).
 
     uv run --no-sync python arms.py      # (re)writes schema.txt
 
@@ -207,7 +208,9 @@ def openrouter_client():
     """The NeuroLang assistant's OpenAI-API client, routed to Anthropic on
     OpenRouter, recording the host and cost of each call in ``calls``."""
     from neurolang_apps.utils.llm.config import ProviderConfig
-    from neurolang_apps.utils.llm.providers import OpenAIChatClient
+    from neurolang_apps.utils.llm.providers import (
+        RETRY_STATUSES, OpenAIChatClient,
+    )
 
     class OpenRouterClient(OpenAIChatClient):
         calls = None
@@ -255,6 +258,19 @@ def openrouter_client():
     client = OpenRouterClient(provider, REQUEST_TIMEOUT)
     client.calls = []
     client.model_seconds = 0.0
+    # The client retries 429 and 5xx answers by itself (providers.py, at
+    # most 6 attempts, waiting as asked or longer and longer); each such
+    # answer is logged here as a retry, with its status.
+    client.retries = []
+    post = client._http.post
+
+    def logged_post(*args, **kwargs):
+        response = post(*args, **kwargs)
+        if response.status_code in RETRY_STATUSES:
+            client.retries.append(response.status_code)
+        return response
+
+    client._http.post = logged_post
     return provider, client
 
 
@@ -271,6 +287,9 @@ def usage_of(client):
     out["calls"] = len(calls)
     out["hosts"] = sorted({str(c["host"]) for c in calls})
     out["cost_missing"] = sum(c["cost"] is None for c in calls)
+    # Replies cut at max_tokens (reasoning counts against it).
+    out["truncated"] = sum(c["finish"] == "length" for c in calls)
+    out["retries"] = list(getattr(client, "retries", []))
     return out
 
 

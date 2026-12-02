@@ -4,9 +4,11 @@ the token count (no model call).
     uv run --no-sync --with duckdb python sql_prompt_dump.py [--tokenizer Qwen/Qwen3.6-27B-FP8]
 
 Writes results/prompts/s1_system_prompt.txt, s1e_system_prompt.txt and
-s1e_rule.txt (the rule alone); needs the tokenizer for the counts.
+s1e_rule.txt (the rule alone), and for S4 (amendment 11)
+s4a_system_prompt.txt, s4b_system_prompt.txt and s4_tools.txt (the
+definitions of run_python and submit); needs the tokenizer for the counts.
 """
-import argparse, os
+import argparse, json, os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,6 +29,16 @@ for arm, env in (("s1", None), ("s1e", "explicit")):
         os.environ.pop("PQ_SQL_RULES", None)
     texts[f"{arm}_system_prompt"] = sql_agent.system_prompt()
 texts["s1e_rule"] = "# Final query\n" + sql_agent.RULES_EXPLICIT
+# Amendment 11: the code arm S4, run A and run B (PQ_CODE_RULES=guidance).
+import code_agent
+
+for arm, env in (("s4a", None), ("s4b", "guidance")):
+    if env:
+        os.environ["PQ_CODE_RULES"] = env
+    else:
+        os.environ.pop("PQ_CODE_RULES", None)
+    texts[f"{arm}_system_prompt"] = code_agent.system_prompt()
+texts["s4_tools"] = json.dumps(code_agent.TOOLS, indent=1)
 out = HERE / "results" / "prompts"
 out.mkdir(parents=True, exist_ok=True)
 for name, text in texts.items():

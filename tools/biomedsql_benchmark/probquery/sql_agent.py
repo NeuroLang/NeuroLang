@@ -72,6 +72,39 @@ def system_prompt():
     ])
 
 
+def create_views(con):
+    """The twelve tables as views over their parquet files, on *con*."""
+    big = biomedsql_tables()
+    for name, path in table_files().items():
+        source = f"read_parquet('{path}')"
+        if name in big:
+            cols = con.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+            exprs = []
+            for col, kind, *_ in cols:
+                q = f'"{col}"'
+                if kind == "VARCHAR":
+                    exprs.append(f"coalesce({q}, '') AS {q}")
+                elif kind == "BOOLEAN":
+                    exprs.append(
+                        f"CASE WHEN {q} THEN 'True' WHEN NOT {q} THEN "
+                        f"'False' ELSE '' END AS {q}"
+                    )
+                else:
+                    exprs.append(q)
+            select = f"SELECT {', '.join(exprs)} FROM {source}"
+        else:
+            select = f"SELECT * FROM {source}"
+        con.execute(f"CREATE VIEW {name} AS {select}")
+
+
+def lock_statements():
+    """The settings after which no file but the tables' can be read, locked."""
+    dirs = sorted({str(p.parent) + "/" for p in table_files().values()})
+    return [f"SET allowed_directories = {dirs!r}",
+            "SET enable_external_access = false",
+            "SET lock_configuration = true"]
+
+
 class Database:
     """A read-only DuckDB connection over the parquet files of the tables."""
 
@@ -80,34 +113,10 @@ class Database:
 
         self.duckdb = duckdb
         self.con = duckdb.connect(":memory:", config={"threads": 4})
-        big = biomedsql_tables()
-        for name, path in table_files().items():
-            source = f"read_parquet('{path}')"
-            if name in big:
-                cols = self.con.execute(
-                    f"DESCRIBE SELECT * FROM {source}"
-                ).fetchall()
-                exprs = []
-                for col, kind, *_ in cols:
-                    q = f'"{col}"'
-                    if kind == "VARCHAR":
-                        exprs.append(f"coalesce({q}, '') AS {q}")
-                    elif kind == "BOOLEAN":
-                        exprs.append(
-                            f"CASE WHEN {q} THEN 'True' WHEN NOT {q} THEN "
-                            f"'False' ELSE '' END AS {q}"
-                        )
-                    else:
-                        exprs.append(q)
-                select = f"SELECT {', '.join(exprs)} FROM {source}"
-            else:
-                select = f"SELECT * FROM {source}"
-            self.con.execute(f"CREATE VIEW {name} AS {select}")
+        create_views(self.con)
         # No file but the tables' can be read, and the setting is locked.
-        dirs = sorted({str(p.parent) + "/" for p in table_files().values()})
-        self.con.execute(f"SET allowed_directories = {dirs!r}")
-        self.con.execute("SET enable_external_access = false")
-        self.con.execute("SET lock_configuration = true")
+        for statement in lock_statements():
+            self.con.execute(statement)
 
     def run(self, query):
         """The result of *query* as text, or its error."""
@@ -144,13 +153,18 @@ class Database:
         return text
 
 
-def run(question, db):
-    """Answer *question*: a record of the answer, steps, usage and log."""
+def run(question, db, python=None):
+    """Answer *question*: a record of the answer, steps, usage and log.
+
+    With *python* (arm S4, ``code_agent.Python``) the model also has the
+    tools run_python and submit, its prompt is ``code_agent.system_prompt``,
+    and the answer is submit's, never the reply's text."""
     from neurolang_apps.utils.llm.providers import LLMError
 
     _, client = openrouter_client()
     messages = [
-        {"role": "system", "content": system_prompt()},
+        {"role": "system",
+         "content": python.system_prompt() if python else system_prompt()},
         {"role": "user", "content": question},
     ]
     log, answer, error = [], None, ""
@@ -161,20 +175,24 @@ def run(question, db):
     while steps < MAX_STEPS:
         steps += 1
         try:
-            reply = client.complete(messages, [TOOL], TEMPERATURE)
+            reply = client.complete(messages, [TOOL] + (
+                python.TOOLS if python else []), TEMPERATURE)
         except LLMError as e:
             error = f"LLMError: {e}"
             break
+        if python:
+            python.prose(reply.text)
         if not reply.tool_calls:
             messages.append({"role": "assistant", "content": reply.text})
             log.append({"step": steps, "text": reply.text})
-            answer = parse_answer(reply.text)
+            answer = None if python else parse_answer(reply.text)
             if answer is not None:
                 break
             messages.append({
                 "role": "user",
-                "content": "Call run_sql, or give your final answer as "
-                           "'ANSWER: <number>'.",
+                "content": python.NUDGE if python else
+                "Call run_sql, or give your final answer as "
+                "'ANSWER: <number>'.",
             })
             continue
         messages.append({"role": "assistant", "content": reply.text,
@@ -182,20 +200,28 @@ def run(question, db):
         for call in reply.tool_calls:
             tools["calls"] += 1
             t1 = time.perf_counter()
-            if call.name != "run_sql" or "query" not in call.arguments:
-                result = "Error: the only tool is run_sql(query)."
+            if python and call.name in python.NAMES:
+                result = python.call(call.name, call.arguments)
+            elif call.name != "run_sql" or "query" not in call.arguments:
+                result = (python.UNKNOWN if python else
+                          "Error: the only tool is run_sql(query).")
             else:
                 result = db.run(call.arguments["query"])
             tools["seconds"] += time.perf_counter() - t1
             if result.startswith("Error:"):
                 tools["failed"] += 1
-            else:
+            elif call.name == "run_sql":
                 final_query = call.arguments["query"]
             log.append({"step": steps, "text": reply.text,
                         "tool": call.name, "arguments": call.arguments,
                         "result": result[:2000]})
             messages.append({"role": "tool", "tool_call_id": call.id,
                              "name": call.name, "content": result})
+            if python and python.submitted:
+                break
+        if python and python.submitted:
+            answer = python.answer
+            break
     if answer is None and not error:
         error = f"no answer after {MAX_STEPS} steps"
     tools["seconds"] = round(tools["seconds"], 2)
@@ -205,4 +231,4 @@ def run(question, db):
         "query_size": query_size(final_query, sql=True),
         "usage": usage_of(client), "seconds": round(time.time() - t0, 1),
         "log": log,
-    }
+    } | (python.record() if python else {})

@@ -3,10 +3,11 @@
     uv run --no-sync --with duckdb python run.py ARM [--dev] [--ids A,B] [--max-usd X]
 
 ARM is S0 (Sonnet alone), S1 (Sonnet + SQL), S2 (Sonnet + probabilistic
-Datalog) or S3 (SQL on PostgreSQL + ProvSQL, amendment 10). The scored questions go to ``results/<ARM>.jsonl``, the dev ones
+Datalog), S3 (SQL on PostgreSQL + ProvSQL, amendment 10) or S4 (S1 +
+Python, amendment 11; run with ``--with psutil`` too). The scored questions go to ``results/<ARM>.jsonl``, the dev ones
 (``--dev``) to ``results/dev/<ARM>.jsonl``; a question already there is not run
 again. ``--ids`` runs only those questions; the run stops once the arm's file
-has cost ``--max-usd`` (default 40, as OpenRouter bills it). S1 and S2 first
+has cost ``--max-usd`` (default 40, as OpenRouter bills it). S1, S2 and S4 first
 wait for their turn of this Mac's shared heavy-job lock (heavy.py), unless
 ``--no-lock`` is given (elsewhere, e.g. on Margaret, give it: the lock lives
 in /private/tmp; without that directory the lock is skipped anyway). Needs
@@ -27,7 +28,7 @@ def records(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("arm", choices=["S0", "S1", "S2", "S3"])
+    ap.add_argument("arm", choices=["S0", "S1", "S2", "S3", "S4"])
     ap.add_argument("--dev", action="store_true")
     ap.add_argument("--ids", default="")
     ap.add_argument("--max-usd", type=float, default=40.0)
@@ -75,6 +76,15 @@ def run_arm(args):
 
         db = ProvDatabase()
         run = lambda question: run_prov(question, db)
+    elif args.arm == "S4":
+        import atexit
+
+        from code_agent import Sandbox, run as run_code
+        from sql_agent import Database
+
+        db, box = Database(), Sandbox()
+        atexit.register(box.close)
+        run = lambda question: run_code(question, db, box)
     else:
         from datalog_agent import DatalogArm
 

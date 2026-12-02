@@ -67,8 +67,9 @@ def load(dev, exclude_restored=False):
     return arms
 
 
-def bootstrap(stat, templates, rng):
-    """Percentile 95% interval of stat(multiplicity of each template)."""
+def bootstrap(stat, templates, rng, q=(2.5, 97.5)):
+    """Percentile 95% interval of stat(multiplicity of each template) (the
+    percentiles *q*: (5, 95) is the 90% interval of a TOST)."""
     idx = rng.integers(0, len(templates), (DRAWS, len(templates)))
     mult = np.zeros((DRAWS, len(templates)))
     np.add.at(mult, (np.arange(DRAWS)[:, None], idx), 1)
@@ -76,7 +77,7 @@ def bootstrap(stat, templates, rng):
     values = values[np.isfinite(values)]
     if not len(values):
         return float("nan"), float("nan"), 0
-    lo, hi = np.percentile(values, [2.5, 97.5])
+    lo, hi = np.percentile(values, list(q))
     return float(lo), float(hi), DRAWS - len(values)
 
 
