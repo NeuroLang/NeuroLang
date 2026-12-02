@@ -10,7 +10,8 @@ Writes results/paper_s4/:
   one-expression share, Halstead volume and McCabe complexity);
 * harness_row.tex: the row of S4 in the harness table (App. C);
 * sec51_paragraph.tex: a draft paragraph for Sec. 5.1;
-* h1.tex: S1 scored as H1, beside S1.
+* h1.tex: S1 scored as H1, beside S1;
+* results_section.md: the tables of the RESULTS.md section.
 """
 
 from amend11 import QWEN, RES, SONNET, numbers
@@ -28,6 +29,10 @@ def pct(x):
 
 def ci(t):
     return f"{pct(t[0])} [{pct(t[1])}, {pct(t[2])}]"
+
+
+def pval(p):
+    return "$p<0.001$" if p < 0.001 else f"$p={p:.3g}$"
 
 
 def sci(t):
@@ -86,10 +91,10 @@ def sec51(out):
             f"{ci(cell['accuracy']['all'])}\\% of the {c1['n']} questions "
             f"right, against {pct(c1['acc_b'])}\\% with SQL alone "
             f"(difference {sci((c1['diff'], c1['lo'], c1['hi']))} points, "
-            f"McNemar $p={c1['p_mcnemar']:.3g}$) and {pct(c2['acc_b'])}\\% "
+            f"McNemar {pval(c1['p_mcnemar'])}) and {pct(c2['acc_b'])}\\% "
             f"with probabilistic Datalog (difference "
             f"{sci((c2['diff'], c2['lo'], c2['hi']))} points, McNemar "
-            f"$p={c2['p_mcnemar']:.3g}$; "
+            f"{pval(c2['p_mcnemar'])}; "
             + ("equivalent" if c2["equivalent"] else "not equivalent")
             + f" within $\\pm$5 points by TOST). Its programs apply a "
             f"probability rule by hand in {pct(s['m5>0'][0])}\\% of the "
@@ -115,13 +120,91 @@ def h1(out):
     return "\n".join(rows) + "\n"
 
 
+def results_md(out):
+    """The tables of the RESULTS.md section "Amendment 11"."""
+    L = ["| cell | n | correct | " + " | ".join(LEVELS) + " | no answer | "
+         "LLM errors | rejected submits | calls | s / question | output "
+         "tokens (reasoning) | USD |", "|" + "---|" * (len(LEVELS) + 10)]
+    for label, cell in out["cells"].items():
+        a, e = cell["accuracy"], cell["effort"]
+        L.append(
+            f"| {label.replace('|', ' ')} ({cell['folder']}) | {a['n']} | "
+            f"{a['all'][3]} ({a['all'][0]:.3f} [{a['all'][1]:.2f}, "
+            f"{a['all'][2]:.2f}]) | "
+            + " | ".join(f"{a[lv][3]}/{a[lv][4]}" if lv in a else ""
+                         for lv in LEVELS)
+            + f" | {e['no_answer']} | {e['llm_errors']} | "
+            f"{e['rejected_submits']} | {e['calls']:.1f} | "
+            f"{e['seconds']:.0f} | {e['output']:.0f} ({e['reasoning']:.0f}) |"
+            f" {e['total_usd']:.2f} |")
+    L += ["", "| comparison | n | accuracy | difference [95%] | 90% (TOST "
+          "+-0.05) | McNemar (S4 only / other only, p) | M5>0 diff | IS>0 "
+          "diff | M5=0&IS=0 diff |", "|---|---|---|---|---|---|---|---|---|"]
+    for label, c in out["compare"].items():
+        f = lambda k: (f"{c[k][1]:+.3f} [{c[k][2]:+.2f}, {c[k][3]:+.2f}]"
+                       if c[k] else "")
+        L.append(
+            f"| {'**' if c['primary'] else ''}{label}"
+            f"{'**' if c['primary'] else ''} | {c['n']} | {c['acc_a']:.3f} "
+            f"vs {c['acc_b']:.3f} | {c['diff']:+.3f} [{c['lo']:+.3f}, "
+            f"{c['hi']:+.3f}] | [{c['lo90']:+.3f}, {c['hi90']:+.3f}] "
+            f"{'equivalent' if c['equivalent'] else 'not equivalent'} | "
+            f"{c['a_only']} / {c['b_only']}, p = {c['p_mcnemar']:.3g} | "
+            f"{f('m5>0')} | {f('is>0')} | {f('m5=0&is=0')} |")
+    L += ["", "| cell | answered | M5>0 | IS>0 | M5=0 and IS=0 | IS_num>0 | "
+          "one expression | Halstead volume | McCabe |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for label, cell in out["cells"].items():
+        sh = cell["shares"]
+        if not sh:
+            continue
+        g = lambda k: (f"{sh[k][0]:.3f} [{sh[k][1]:.2f}, {sh[k][2]:.2f}]"
+                       if k in sh else "")
+        L.append(f"| {label.replace('|', ' ')} | {sh['answered']} | "
+                 f"{g('m5>0')} | {g('is>0')} | {g('m5=0&is=0')} | "
+                 f"{g('is_num>0')} | {g('one_expression')} | "
+                 + (f"{sh['halstead_volume']:.1f} | {sh['mccabe']:.2f} |"
+                    if "mccabe" in sh else " | |"))
+    L += ["", "S1, classes of the final SQL (`classify_sql`): " + "; ".join(
+        f"{label.replace('|', ' ')}: {cell['classify_sql']}"
+        for label, cell in out["cells"].items() if "classify_sql" in cell)]
+    L += ["", "S4, answers whose ANSWER line differs from the scored answer: "
+          + "; ".join(f"{label.replace('|', ' ')}: {cell['hidden']['prose_differs']}"
+                      f" of {cell['hidden']['answered']} (ANSWER line in "
+                      f"{cell['hidden']['with_prose']})"
+                      for label, cell in out["cells"].items()
+                      if "hidden" in cell)]
+    L += ["", "Predictions (run A, original set):"]
+    for model, preds in out["predictions"].items():
+        for k, v in preds.items():
+            L.append(f"- {model}, {k}: " + ", ".join(
+                f"{x:.3f}" if isinstance(x, float) else str(x) for x in v))
+    L += ["", "Falsification criterion (S4 TOST-equivalent to the Datalog arm "
+          "and M5=0&IS=0 share within 10 points):"]
+    for label, f in out["falsification"].items():
+        L.append(f"- {label}: equivalent {f['equivalent']} (90% "
+                 f"[{f['lo90']:+.3f}, {f['hi90']:+.3f}]), M5=0&IS=0 gap "
+                 f"{f['declarative_gap']:+.3f}; claim not supported: "
+                 f"{f['claim_not_supported']}")
+    L += ["", "H1 (S1's final query as the answer, no model call):"]
+    for label, h in out["h1"].items():
+        c = h["h1_minus_s1"]
+        L.append(f"- {label.replace('|', ', ')}: S1 {h['s1'][3]}/{h['s1'][4]},"
+                 f" H1 {h['h1'][3]}/{h['h1'][4]} (one-column H1 "
+                 f"{h['h1_strict'][3]}), H1 - S1 {c['diff']:+.3f} "
+                 f"[{c['lo']:+.3f}, {c['hi']:+.3f}], H1 no answer "
+                 f"{h['no_answer']}")
+    return "\n".join(L) + "\n"
+
+
 def main():
     out = numbers()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, text in (("table2_python.tex", table2(out)),
                        ("harness_row.tex", harness_row()),
                        ("sec51_paragraph.tex", sec51(out)),
-                       ("h1.tex", h1(out))):
+                       ("h1.tex", h1(out)),
+                       ("results_section.md", results_md(out))):
         (OUT / name).write_text(text)
         print(f"--- {name}\n{text}")
 

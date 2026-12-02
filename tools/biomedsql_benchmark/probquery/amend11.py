@@ -201,20 +201,27 @@ def hidden(recs):
             "share_differs": len(differ) / len(rs) if rs else None}
 
 
-def h1(recs, db):
+def h1(recs, db, strict=False):
     """S1 read as H1: the answer is the single number of the final query's
-    output (one row, one numeric column), else no answer; scored as S1."""
+    output (one row holding exactly one numeric cell, whatever its other,
+    non-numeric cells), else no answer; scored as S1. *strict*: the row
+    must also have a single column (the first implementation, reported
+    beside)."""
     out = {}
     for i, r in recs.items():
         answer = None
         if r.get("final_query"):
             lines = db.run(r["final_query"]).splitlines()
-            if len(lines) == 3 and lines[0] == "1 rows:" and \
-                    "\t" not in lines[1]:
-                try:
-                    answer = float(lines[2])
-                except ValueError:
-                    pass
+            if len(lines) == 3 and lines[0] == "1 rows:" and not (
+                    strict and "\t" in lines[1]):
+                numbers = []
+                for cell in lines[2].split("\t"):
+                    try:
+                        numbers.append(float(cell))
+                    except ValueError:
+                        pass
+                if len(numbers) == 1:
+                    answer = numbers[0]
         out[i] = dict(r, answer=answer, arm="H1",
                       correct=correct(r["level"], answer, r["gold"]))
     return out
@@ -335,6 +342,7 @@ def numbers(dev=False):
                 hh = h1(s1, db)
                 out["h1"][f"{model}|{name}"] = {
                     "s1": accuracy(s1)["all"], "h1": accuracy(hh)["all"],
+                    "h1_strict": accuracy(h1(s1, db, True))["all"],
                     "h1_minus_s1": compare(hh, s1),
                     "no_answer": sum(r["answer"] is None
                                      for r in hh.values())}
