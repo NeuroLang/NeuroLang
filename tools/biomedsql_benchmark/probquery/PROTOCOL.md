@@ -825,3 +825,75 @@ separate NeuroLang PR on master with a brute-force test, never worked around.
 turn was released (its three leftover wait-loops, which matched `pgrep -f amend12_runs.py` forever, were stopped by their session first). The ILAAS
 preflight passed. The prompt token counts, left to the first run above, are in `results/prompts/tokens_s13.txt`, counted by the server's
 `usage.prompt_tokens` as in Amendment 12: **S0 3,338, S2-orig 4,572** (tool definitions excluded).
+
+## Amendment 14, before any scored model call (2026-12-03): the ProvSQL arm S3 on qwen-3.8-27b (ILAAS), run from Margaret CPU nodes
+**Why.** Amendment 10's S3 (SQL on PostgreSQL + ProvSQL) was queued for Qwen3.6-27B on Margaret GPU servers that have not started (jobs 1003962,
+1003963; no model call of Amendment 10 has been made). ILAAS serves `qwen-3.8-27b`, on which amendments 11, 12 and 13 ran every other arm. This
+amendment runs S3 on that model, so that S3 is compared with S1, S1E, Q0, QG, S4, S0 and S2-orig **within one model**. It was agreed with the
+session that owns Amendment 10, which keeps its own queued chain untouched (its jobs are neither used nor modified here). *Numbering:* the request
+called this "amendment 14"; amendments 10 to 13 exist.
+**The model is ILAAS `qwen-3.8-27b`, not Qwen3.6-27B**, so Amendment 10's readings are carried over **to a new model**: nothing of Amendment 10 was
+run, and the numbers here are not comparable with Qwen3.6-27B results except as a second model.
+
+**Predictions: none.** Amendment 10 registers none ("the arm is descriptive (H2), and every reading is reported, whichever way it comes out"), and
+none was added to it, to RESULTS or to the article since. None is invented here; the carried-over items are Amendment 10's readings.
+
+**Same harness, prompt and classifier as Amendment 10, byte for byte.** `provsql_agent.py`, `classify_provsql.py`, `s10_devcheck.py`,
+`results/prompts/s3_system_prompt.txt` (the frozen prompt of Amendment 10), `sql_agent.py`, `datalog_agent.py`, `arms.py`, `run.py`, `score.py`,
+`classify_sql.py`, `classify_queries.py`, the question and gold files and `../scaling/provsql_server.py`: `git diff fcef41c96 HEAD` (the commit of
+Amendment 10's last change) is **empty** for all of them, checked when this is committed. The step cap is 25, 300 s per query, temperature 0,
+`max_tokens` 8,000 (as for ILAAS in Amendment 11), one run per question, no seed. The answer is the final query run again by the harness (strict
+harness), exactly as Amendment 10 defines it. Environment only: `PQ_MODEL=qwen-3.8-27b PQ_BASE_URL=https://devllm.ilaas.fr/v1
+PQ_API_KEY_ENV=ILAAS_API_KEY`, `SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt`. The prompt's token count for this model is not measured (no
+Qwen3.8 tokenizer here); Amendment 10's count (3,884, Qwen3.6-27B-FP8 tokenizer) is indicative, the two tokenize alike (Amendment 12).
+**No harness change was needed.**
+
+**Where it runs.** Margaret `normal` partition (CPU nodes; no GPU, no model server). Each client job copies the read-only template
+`/scratch/dwasserm/nl_provsql/agentdb` (PostgreSQL 18.7 + ProvSQL 1.14.0, the twelve tables; `PQ_PROVSQL_TEMPLATE`, never written to) to its node's
+local disk and starts its own server (`margaret/a14_client.sbatch`, a copy of `s10_client.sbatch` without the GPU-server wait). The code is a
+`git archive` of this amendment's commit under `/scratch/dwasserm/nl_provsql/a14/code` (its SHA in `a14/code/SHA`); logs and results are under
+`a14/`, copied back to `results/qwen38-27b-ilaas-s3-{fresh,original}`. The ILAAS key reaches only the job's environment (read over ssh stdin and
+exported for the `sbatch` call; never on a command line, in a script, a log or a record). **Concurrency:** 2 clients (one per cell) at first;
+more only when the coordinator says so (at most 4 across the sessions) or, for 3, when no `amend13_runs.py` runs and S2-orig is at 143/143.
+
+**Question sets and cells.** Dev first: the 44 fresh dev questions, one client, `results/qwen38-27b-ilaas-s3-fresh/dev/S3.jsonl`. **Dev gate**
+(`s10_devcheck.py`, Amendment 10's, unchanged): the dev job fails and the scored cells, submitted with `--dependency=afterok`, do not start if a dev
+record is missing, holds a harness or model exception, the probabilities changed, or fewer than half of the dev questions have an answer (accuracy
+is not read). Then the scored cells: **fresh** (136 questions, `questions_fresh.json`; primary) `results/qwen38-27b-ilaas-s3-fresh/S3.jsonl` and
+**original** (143, secondary) `results/qwen38-27b-ilaas-s3-original/S3.jsonl`. No prompt, harness, classifier or reading changes after the dev
+run. If the gate fails on **infrastructure** (ILAAS unreachable, a node or database-server failure, an `LLMError`), the dev job is rerun once; if it
+fails for any other reason (a harness fault) the run stops and is reported, nothing is changed. **Reruns:** only a question lost to an
+infrastructure failure (an `LLMError` or a database server down) is rerun, **once**, in a `-rerun` folder whose record replaces the failed one in the
+readings (as Amendments 8, 9, 12); the list is reported. A cell that stops on the harness's rule (5 LLM errors in a row) resumes at its first
+question without a record.
+
+**Readings** (`amend14.py`, frozen at this commit; correct = within 1e-3 of gold, P7 within 1% relative, no answer is wrong; paired by question
+over the questions both cells have; 95% percentile intervals of 10,000 draws of the templates, seed 5): Amendment 10's six readings, carried over
+with the Qwen3.6-27B comparators replaced by same-model cells, and the paired readings against those cells added.
+1. Accuracy of S3 by level and overall, both sets (S3 against the same-model cells in one table).
+2. Paired accuracy differences S3 − X, for X in the comparators below, all levels, P4–P7, P5–P7 and each level.
+3. The verifiable share of S3 (the "declarative" class of `classify_provsql.py`) and its paired difference with the verifiable share of S1, S1E
+   (self-contained, `classify_sql.py`), Q0, QG and S2-orig (declarative, `classify_queries.py`), all levels and P4–P7; the checks differ
+   (Amendment 12, reading 3). S3's classes, and the computed / plugged-in / hidden shares against S1 and S1E (hidden is zero for S3 by construction).
+4. M1–M6 of the final query of S3 against S1 and S1E (and M1, M2 for Q0, QG).
+5. Time per answer (model seconds, tool seconds, wall) and the number of model calls. **No GPU cost per correct answer**: ILAAS gives no GPU time.
+6. Every question where ProvSQL refused a query or a query ran out of time, and whether the final answer was affected.
+7. S3 against amendment 11's S1 (both sets) and QG fresh, as replicates only, in no reading above.
+20 scored answers (seed 20261202; drawn over the union of both cells) are classified by hand after the run, before the script's output for them
+is read, and the agreement with `classify_provsql.py` is reported (Amendment 10).
+
+**The same-model comparators, named now** (all `qwen-3.8-27b` on ILAAS, `results/<folder>`; `-r` and `-rerun` folders are read with them):
+- *Fresh set:* S1 `qwen38-27b-ilaas-a12-s1-fresh`; S1E `...-a12-s1e-fresh`; Q0 `...-a12-q0-fresh`; QG `...-a12-qg-fresh`; S4 run B
+  `...-s4b-fresh` (the only fresh S4 cell).
+- *Original set:* S1 `...-a12-s1-original`; S1E `...-a12-s1e-original`; Q0 `...-q0-original` and QG `...-qg-original` (+`-r`), amendment 11's (not
+  rerun in Amendment 12); S4 run A `...-s4a-original` and run B `...-s4b-original`; S0 `...-s0-original`; S2-orig `...-s2orig-original` (+`-r`),
+  amendment 13's, **read as they are when `amend14.py` is run for the analysis**: if amendment 13's S2-orig cell is then still incomplete, the
+  paired readings use the questions both cells have and say so with n (it had 127 of 143 when this was written).
+- *Replicates only:* amendment 11's `...-s1-fresh`, `...-s1-original`, `...-qg-fresh`.
+**Said before the run:** the comparators' cells exist and their accuracies were printed once (by `amend14.py`, to test that it loads them) before any
+S3 call; S3 itself has no record. Amendment 13 is still running (S2-orig and S0 may change); the other session's S2-orig and S0 are not touched.
+
+**Outputs.** `results/qwen38-27b-ilaas-s3-{fresh,original}` (and `fresh/dev`), `results/amend14_dev.txt`, `results/amend14_analysis.txt` (from
+`amend14.py`), the classifier's output and the hand check; a section "Amendment 14" in `RESULTS.md`, and a subsection in `../ARTICLE.md` and
+`../SUMMARY.md`. **Fixed now:** the harness, prompt, classifier, scoring, step cap, temperature, `max_tokens`, model, comparators and readings. Engine
+bugs found in NeuroLang (none is used here) or in ProvSQL would be reported, a NeuroLang fix going into a separate pull request.
