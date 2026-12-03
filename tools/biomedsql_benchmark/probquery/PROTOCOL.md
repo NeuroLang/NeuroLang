@@ -721,3 +721,94 @@ client's retries) is rerun, **once**, in a `-rerun` folder; as in amendments 8 a
 (amendment 11 left them out; here a question lost to the server says nothing about the arms), and the list of such questions is reported. Nothing else
 is rerun. Every reading and prediction is reported, whichever way it comes out; an engine bug found on the way is fixed at the root in a separate
 NeuroLang PR on master with a brute-force test, never worked around in the guidance.
+
+## Amendment 13, before any scored model call (2026-12-03): the Qwen3.6-27B cells the paper still reports, S0 and S2 on the original engine, repeated on qwen-3.8-27b (ILAAS)
+**Why.** The paper replaces every Qwen3.6-27B result with qwen-3.8-27b, the model ILAAS serves (it does not serve Qwen3.6-27B). Amendment 11
+(S1 original and fresh; S2 Q0 original; S2 QG original and fresh; S4) and amendment 12 (S1, S1E, Q0 and QG on the fresh set) already ran on it. Two
+Qwen3.6-27B results of the paper have no qwen-3.8-27b repeat in either: **the model alone (S0)** and **the Datalog arm on the original engine and
+guidance, the "as run" numbers before the engine fixes and `EXPECT` (S2-orig)**. Each is repeated under the protocol of the run it repeats, so that every
+Qwen number of the paper comes from one model. *Numbering:* the request called this "amendment 12"; amendment 12 (above) was written meanwhile by another
+session and is running, so this is amendment 13. **No scored call has been made when this is committed**; nothing here changes an earlier amendment or any
+file of `results/` of an earlier amendment.
+
+**Not rerun, and why.** *Q0 on the fresh set* (the paper's third cell) is amendment 12's `qwen38-27b-ilaas-a12-q0-fresh` (same model, same NeuroLang build
+`e3ff28833`, same prompt): reading 3 uses that cell if it exists; this amendment never runs it. *Run C* (amendment 6: `PQ_GUIDANCE=v3`, P7 only) and *run D*
+(amendment 7: `PQ_INSPECT=1`) are inside QG (`v3` and inspection), run on qwen-3.8-27b on both sets (amendment 11 original, amendment 12 fresh): the
+paper reports QG's P7 accuracy and refusal counts in their place. *Amendment 9* (S1E) is amendment 12's. *Amendment 10* (S3, ProvSQL) is not in the paper's results.
+
+**Cells** (`results/<tag>/<arm>.jsonl`; no tag ends in `orig`, which `.gitignore` hides):
+1. **S0 original**, `run.py S0`, the 143 scored original questions, `qwen38-27b-ilaas-s0-original`. The prompt is the original S0's (`sonnet_alone.py` and
+   `arms.py`'s schema, uncertainty paragraph and answer line; `results/prompts/s0_system_prompt.txt`, 8,523 characters, written by `prompts_s13.py`).
+2. **S2-orig**, `run.py S2`, the 143 scored original questions, `PQ_GUIDANCE` and `PQ_INSPECT` unset, on the NeuroLang of the original Qwen3.6-27B S2
+   run (below), `qwen38-27b-ilaas-s2orig-original` (first half of the questions) and `-s2orig-original-r` (second half, a second client).
+
+**The NeuroLang commit of the original S2 run, and how it was pinned.** The Margaret copy the job (988206, `qwen_S2.sbatch`:
+`/scratch/dwasserm/nl_probquery/repo`) ran from is a file copy, not a git checkout, and its logs record no commit. It was pinned by content: every file
+under `packages/` of the copy (743 files hashed with `git hash-object`, on Margaret) was compared with the same tree of every commit of this repository from
+10 to 26 November. The tree **without the `biomedsql` engine folder and its block of `engines.yaml`** is identical to NeuroLang master **`9848159f5`**
+("Lifting: constants a deterministic atom excludes (#1402)", 21 November, in `upstream/master`) and unchanged until the probe commit `a04bf6211` (24
+November), which adds the `biomedsql` engine and one line to a test list (`test_engine_inheritance.py`, a test file, not in the engine's code path). With
+the engine folder and `engines.yaml` the copy equals the tree of the probe commit `7098bd839` (25 November, 15:00) and of the 21 probe-branch commits that
+follow it up to the amendment 4 commit. The `biomedsql` engine files of the copy (`init.py`, `guidance.yaml`, `examples.yaml`, `engines.yaml`) are
+**byte-identical** to this branch's. So the pin is exact for the NeuroLang code; this is **before** the lifting fixes #1414 to #1418 and `EXPECT` (#1419),
+as the paper's "as run" numbers require. `uv.lock` of the copy differs from the repository's in one file only (not the engine's code). **What differs from
+the original run**, said now: (a) the harness files (`arms.py`, `run.py`, `datalog_agent.py`, `score.py`, `sql_agent.py`, `questions.py`, `gold.py`,
+`check_lifted.py`) are this branch's, which add the question-set switch, retry logging (`usage.retries`, `usage.truncated`) and the `PQ_GUIDANCE`/`PQ_INSPECT`
+text, **which are off by default: `datalog_agent.GUIDANCE` is byte-identical to the original's when both variables are unset** (checked by the diff of
+the two files, which shows only those additions; `results/prompts/s2orig_guidance.txt` equals `q0_guidance.txt`); (b) the model, route and server (vLLM
+on Margaret then, ILAAS now); (c) `results/prompts/s2orig_syntax_reference.txt` (the assistant's syntax reference of the pinned NeuroLang, 3,260
+characters) differs from `q0_syntax_reference.txt` (that of `e3ff28833`): that is the point of the cell, and `s2orig_system_prompt.txt` (13,057 characters, without
+the engine's predicate listing) is the prompt the model sees.
+
+**Build.** `amend13_engine.sh` (amendment 11's `amend11_engine.sh` with the commit as `9848159f5`): a detached worktree `/private/tmp/nl-a13-engine`, this
+branch's `biomedsql` engine folder and `engines.yaml` block, this `probquery` folder, its own uv environment; lifted solvers only (`engine.py`). **Checked,
+no model call:** `check_lifted.py` on that build (all templates, every hand-written query solved by the lifted solvers, as gold): **170 questions ok, 0
+mismatches or refusals** (`results/check_lifted_a13.txt`); the engine loads this branch's `biomedsql` folder without a patch. The harness copy in the
+worktree is rsynced again from this commit before the first run (`diff -r` of the two `probquery` folders, results and data excluded, must be empty).
+
+**Model and route**, as amendment 11 and 12: `PQ_MODEL=qwen-3.8-27b PQ_BASE_URL=https://devllm.ilaas.fr/v1 PQ_API_KEY_ENV=ILAAS_API_KEY`; temperature 0,
+`max_tokens` 8,000, step cap 25, the client's retry rules (HTTP 429 and 5xx retried up to 6 attempts; a timeout of 600 s is an `LLMError`, no answer). No sampling
+seed: runs are not repeatable to the token. One run per question and cell. Token counts of the two prompts (server `usage.prompt_tokens`, as
+`tokens_s12.py`) are **to be filled at the first run**: `tokens_s13.py` needs the key and makes two tiny requests (no question); the character counts
+are above. **Server, concurrency and the key.** `amend13_runs.py scored ENGINE_DIR`: one turn of the shared heavy-job lock (`heavy.py`), three clients (S2-orig
+first half, S2-orig second half, S0), so at most four clients against ILAAS **in total with amendment 12's: the runs start only after amendment 12's cells have
+finished and its lock turn is released** (the lock enforces the order; the driver also refuses to start while an `amend12_runs.py` process is alive). The
+key `ILAAS_API_KEY` is exported by `~/.secrets_env` (the path is the variable `KEYFILE` of the driver); it is loaded **only in the subshell of each client
+process** (`. ~/.secrets_env && exec <client>`), never in the driver's environment, never printed or logged (the file's other secrets are not used);
+sourcing resets `PATH`, so every binary is called by its full path. Before the runs one request must succeed (`preflight`, in a key subshell). A cell stops
+after 5 LLM errors in a row and a relaunch resumes at its first question without a record (the protocol run continuing, not a rerun). **Infrastructure
+failures** (an `LLMError`: the model never saw the question) are rerun once, by `amend13_runs.py rerun`, in `-rerun` folders; as in amendment 12, the rerun
+record replaces the failed one in the readings, and the list of such questions is reported.
+
+**Readings, fixed now** (`amend13.py`, frozen at this commit; numbers in `results/amend13_numbers.json`, output in `results/amend13_analysis.txt`;
+correct = within 1e-3 of gold, P7 within 1% relative, no answer is wrong; intervals resample templates, 10,000 draws, seed 5; McNemar exact; paired by
+question; the script was tested end to end on the existing cells, with the Qwen3.6-27B runs standing in for the two empty ones, `--stand-in`):
+1. **S0** accuracy, all and per level (Table 2's "alone" column).
+2. **S2-orig against Q0** (original set: amendment 11's `qwen38-27b-ilaas-q0-original`): accuracy and declarative share (`classify_queries.py`); **QG
+   against S2-orig** (amendment 11's `-qg-original` and `-r`): the same (tab:declarative's "orig." and "B" columns). Per level too.
+3. **Q0 fresh against QG fresh**: accuracy and declarative share, from amendment 12's `qwen38-27b-ilaas-a12-q0-fresh` and `-a12-qg-fresh`. `amend13.py`
+   reads them if present and says so if not (or if incomplete); it does not run them.
+4. **`classify_sql.py` on S1 original** (amendment 11's cell): hidden (not self-contained), plugged in (typed constants), computed (self-contained); and the
+   **"by hand" share** of S1 original, S2-orig, Q0 and QG (original): SQL, hidden or M5 > 0 of the final SQL; Datalog, M5 > 0 (`measures_code.py`), over the answers given.
+5. **`measures_code.py` shares** (M5 > 0, IS > 0, neither) for S2-orig (S0 has no program; the other cells are in `amend11_numbers.json` and recomputed here).
+6. **The P7 sub-count:** among S2-orig's P7 answers, those that are not declarative, and of them the expected counts written as **one `PROB` per element
+   and a `sum` aggregation** (a rule `... @ sum(p)` over probabilities, with a `PROB[` and no `EXPECT`; `amend13.per_element`), with their accuracy.
+   (The old engine has no `EXPECT`; the class `hand-coded` of `classify_queries.py` is also reported.)
+
+**Predictions, written before any run.** Disclosure: the test of `amend13.py` printed amendment 11's cells (Q0, QG, S1 original) and the existing
+Qwen3.6-27B S0 and S2 numbers (already in `RESULTS.md`); no qwen-3.8-27b S0 or S2-orig record exists. Amendment 11's Q0 and QG original are known to be high
+(declarative share 0.97 and 0.99 there), which makes prediction 2 a real test of the old engine and not of the guidance.
+1. *S0 alone is below 10% accuracy* (Qwen3.6-27B: 3.5%; no database, 126 probabilistic questions needing the data). Failed if the accuracy is above 0.10.
+2. *S2-orig is below Q0 in declarative share, as Qwen3.6 was* (point estimate of the paired difference < 0; "shown" if its interval excludes 0). Failed if >= 0.
+3. *S2-orig is below Q0 in accuracy, and QG is above S2-orig in accuracy and in declarative share* (point estimates). Failed if S2-orig >= Q0 in accuracy.
+4. *The by-hand share of S2-orig is above Q0's* (the old engine pushes the model to combine probabilities itself). Failed if not above.
+5. *At least half of S2-orig's P7 answers (9 of 18) are expected counts written as one `PROB` per element* (`EXPECT` does not exist on that engine). Failed if fewer.
+**Falsification criterion** for the paper's claim that the engine fixes and `EXPECT`, not the model, moved the answers to the declarative form: if S2-orig's
+declarative share on qwen-3.8-27b is within 5 points of Q0's, the claim is **not supported on this model** and the paper says so.
+
+**Outputs.** `results/qwen38-27b-ilaas-s0-original/`, `-s2orig-original/`, `-s2orig-original-r/`; `results/amend13_analysis.txt`, `amend13_numbers.json`;
+`results/prompts/{s0,s2orig}_*.txt` (written now), `tokens_s13.txt` (at the first run); a section "Amendment 13" in `RESULTS.md`.
+
+**Fixed now.** The questions, gold, schema, prompts, guidance, step cap (25), temperature (0), `max_tokens` (8,000), the model, the NeuroLang commit
+`9848159f5`, the readings and the predictions. Every reading is reported, whichever way it comes out. An engine bug found on the way is fixed at the root in a
+separate NeuroLang PR on master with a brute-force test, never worked around.
