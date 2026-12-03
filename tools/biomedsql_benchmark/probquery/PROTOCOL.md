@@ -722,6 +722,14 @@ client's retries) is rerun, **once**, in a `-rerun` folder; as in amendments 8 a
 is rerun. Every reading and prediction is reported, whichever way it comes out; an engine bug found on the way is fixed at the root in a separate
 NeuroLang PR on master with a brute-force test, never worked around in the guidance.
 
+**Pre-run note (2026-12-03, before any scored call of this amendment).** The dev run was cut short: the SQL dev cells ran in full (44 questions each, S1
+and S1E), the Datalog dev cells (Q0, QG) were stopped by hand after 21 and 20 of the 44 questions (the first questions of each level order: P1 to P4),
+because the Datalog arms take about 5 minutes a question under four concurrent clients and the other session's scored runs were waiting for the shared
+lock. All 41 Datalog dev records ran without an error, a reply cut at max_tokens or an LLM error, so the harness is seen to run on this server; the
+dev results are in `results/amend12_dev.txt`. Nothing of the arms, prompts, rule, step limit, concurrency, sets or readings changes. The usage notes of
+`amend12_runs.py` and `tokens_s12.py` now name the key file `~/.secrets_env` (renamed by the user; the clients' environment still receives the key
+only through the shell that launches them).
+
 ## Amendment 13, before any scored model call (2026-12-03): the Qwen3.6-27B cells the paper still reports, S0 and S2 on the original engine, repeated on qwen-3.8-27b (ILAAS)
 **Why.** The paper replaces every Qwen3.6-27B result with qwen-3.8-27b, the model ILAAS serves (it does not serve Qwen3.6-27B). Amendment 11
 (S1 original and fresh; S2 Q0 original; S2 QG original and fresh; S4) and amendment 12 (S1, S1E, Q0 and QG on the fresh set) already ran on it. Two
