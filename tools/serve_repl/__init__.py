@@ -938,11 +938,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._reply_json({"error": "Your assistant's key is "
                                          "the one your admin set"}, 403)
             body = self._body()
-            self.users.change(self.user, llm=False if body.get("remove")
-                              else {k: body.get(k) for k in (
-                                  "provider", "model", "base_url", "key")})
+            self.users.change(self.user, llm={k: body.get(k) for k in (
+                "name", "remove", "provider", "model", "base_url", "key",
+                "price")})
             self._refresh_sessions([self.user])
             return self._reply_json({"ok": True})
+        if path == "/account/api/llm-choice" and self.command == "POST":
+            self.users.choose(self.user, str(self._body().get("id", "")))
+            self._refresh_sessions([self.user])
+            return self._reply_json({"ok": True})
+        if path == "/account/api/spend" and self.command == "GET":
+            activity = getattr(self.sessions, "activity", None)
+            return self._reply_json(activity.spend(
+                _month_start(), user=self.user) if activity else [])
         if path == "/account/api/unlink-orcid" and self.command == "POST":
             self._body()
             orcid_id = self.users.unlink_orcid(self.user)
@@ -1042,6 +1050,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         activity = getattr(self.sessions, "activity", None)
         if path == "/admin/api/usage":
             return self._reply_json(activity.totals() if activity else [])
+        if path == "/admin/api/spend":
+            return self._reply_json(activity.spend(_month_start())
+                                    if activity else [])
         if path in ACTIVITY_PATHS:
             return self._activity(path, activity)
         if path == "/admin/activity.jsonl" and activity:
@@ -2098,23 +2109,41 @@ def read_users_file(path: Path, new: bool = False) -> tuple:
         entry = dict(entry or {})
         group = {"env": _env(path, f"the group {name}", entry.get("env"))}
         _read_assistant(path, f"the group {name}", entry)
-        group.update({k: entry[k] for k in ("llm", "own_key", "claude_code")
-                      if k in entry})
+        group.update({k: entry[k] for k in ("llm", "llms", "own_key",
+                                            "claude_code") if k in entry})
         kept[str(name)] = group
     return {str(name): entry for name, entry in users.items()}, kept
 
 
 def _read_assistant(path, owner: str, entry: dict) -> None:
-    """Check the assistant of *entry*: ``llm``, its ``provider``, ``model``,
-    ``base_url`` and ``key``, and ``own_key``, whether its users may give
-    their own key, and ``claude_code``, whether the sessions may use the
-    Claude Code provider, which runs on the sign-in of the server's user."""
-    llm = entry.get("llm")
-    if llm is not None:
+    """Check the assistants of *entry*: ``llm``, its ``provider``,
+    ``model``, ``base_url``, ``key`` and ``price`` (its ``input`` and
+    ``output``, in dollars a million tokens), and ``llms``, more of them by
+    name (``llm`` is the one named ``default``); ``own_key``, whether its
+    users may give their own key, and ``claude_code``, whether the sessions
+    may use the Claude Code provider, which runs on the sign-in of the
+    server's user."""
+    def checked(llm, what):
         if not isinstance(llm, dict) or not llm.get("provider"):
-            sys.exit(f"{path}: the llm of {owner} has no provider")
-        entry["llm"] = {k: str(llm[k]) for k in
-                        ("provider", "model", "base_url", "key") if llm.get(k)}
+            sys.exit(f"{path}: the {what} of {owner} has no provider")
+        kept = {k: str(llm[k]) for k in
+                ("provider", "model", "base_url", "key") if llm.get(k)}
+        try:
+            if llm.get("price") is not None:
+                kept["price"] = {k: float(llm["price"][k])
+                                 for k in ("input", "output")}
+        except (TypeError, KeyError, ValueError):
+            sys.exit(f"{path}: the price of the {what} of {owner} is its "
+                     "input and output, in dollars a million tokens")
+        return kept
+
+    if entry.get("llm") is not None:
+        entry["llm"] = checked(entry["llm"], "llm")
+    if entry.get("llms") is not None:
+        if not isinstance(entry["llms"], dict):
+            sys.exit(f"{path}: the llms of {owner} are a mapping by name")
+        entry["llms"] = {str(name): checked(llm, f"llm {name}")
+                         for name, llm in entry["llms"].items()}
     for policy in ("own_key", "claude_code"):
         if policy in entry and not isinstance(entry[policy], bool):
             sys.exit(f"{path}: {policy} of {owner} is true or false")
@@ -2219,18 +2248,34 @@ class Users:
                 env.setdefault(variable, value)
         return {**env, **entry.get("env", {})}
 
-    def assistant(self, name: str):
-        """Return the assistant *name* has (``llm``: provider, model, key),
-        with whose it is, ``source``: theirs (``own``) or that of the first
-        of their groups, by name, that has one (``group:NAME``); or None."""
+    def assistants(self, name: str) -> list:
+        """Return the assistants *name* may use (provider, model, key, price),
+        theirs then those of their groups, by name, each with whose it is,
+        ``source`` (``own`` or ``group:NAME``), and its ``id``
+        (``SOURCE/NAME``)."""
         entry = self.current().get(name, {})
-        if entry.get("llm"):
-            return {**entry["llm"], "source": "own"}
-        for group in entry.get("groups", []):
-            llm = self._groups.get(group, {}).get("llm")
-            if llm:
-                return {**llm, "source": f"group:{group}"}
-        return None
+        owners = [("own", entry)] + [
+            (f"group:{group}", self._groups.get(group, {}))
+            for group in entry.get("groups", [])]
+        return [{**llm, "source": source, "id": f"{source}/{llm_name}"}
+                for source, owner in owners
+                for llm_name, llm in _assistants(owner).items()]
+
+    def assistant(self, name: str):
+        """Return the assistant *name* has: the one they chose
+        (``llm_choice``, an id of :meth:`assistants`) if they still may,
+        else their first; or None."""
+        assistants = self.assistants(name)
+        choice = self.current().get(name, {}).get("llm_choice")
+        return next((a for a in assistants if a["id"] == choice),
+                    assistants[0] if assistants else None)
+
+    def choose(self, name: str, choice: str) -> None:
+        """Have *name* use their assistant *choice*, an id of
+        :meth:`assistants`."""
+        if choice not in [a["id"] for a in self.assistants(name)]:
+            raise ValueError(f"No assistant {choice!r} of yours")
+        self.change(name, llm_choice=choice)
 
     def own_key(self, name: str) -> bool:
         """Whether *name* may give their own key: as they say, else not if
@@ -2281,17 +2326,18 @@ class Users:
         return {**allowed,
                 "assistant": "own" if source == "own" else "group",
                 **({} if source == "own" else {"group": source[6:]}),
-                "provider": f"{assistant['provider']} "
-                            f"({assistant.get('model') or 'its model'})",
+                "provider": _label(assistant), "chosen": assistant["id"],
+                "assistants": [{"id": a["id"], "label": _label(a)}
+                               for a in self.assistants(name)],
                 "variable": ""}
 
     def group_status(self, group: str) -> dict:
         """Return a group's assistant and settings, for the console."""
         entry = self._groups.get(group, {})
-        llm = entry.get("llm")
         return {"variables": sorted(entry.get("env", {})),
-                "llm": f"{llm['provider']} ({llm.get('model') or 'its model'})"
-                       if llm else "",
+                "llm": ", ".join(
+                    ("" if name == "default" else f"{name}: ") + _label(llm)
+                    for name, llm in _assistants(entry).items()),
                 "own_key": entry.get("own_key", True),
                 "claude_code": entry.get("claude_code", False)}
 
@@ -2316,13 +2362,15 @@ class Users:
 
     def change(self, name: str, password=None, groups=None, env=None,
                create: bool = False, llm=None, own_key=None,
-               orcid_name=None, claude_code=None) -> None:
+               orcid_name=None, claude_code=None, llm_choice=None) -> None:
         """Add the user *name* (*create*) or change theirs: the *password*,
         the *groups*, the variables *env* (a None value removes one), their
         assistant *llm* (see :func:`_change_assistant`), whether they may
         give their own key, *own_key* (``"inherit"``: as their groups say),
         whether they may use the Claude Code provider, *claude_code* (the
-        same), and the name ORCID gives a user named by their iD, *orcid_name*.
+        same), the assistant they chose, *llm_choice* (see
+        :meth:`choose`), and the name ORCID gives a user named by their iD,
+        *orcid_name*.
         A new user has a password, or an ORCID iD as their name.
         """
         if password and len(password) < SHORTEST_PASSWORD:
@@ -2344,6 +2392,8 @@ class Users:
                                  "ORCID)")
             if orcid_name is not None:
                 entry["orcid_name"] = str(orcid_name)
+            if llm_choice is not None:
+                entry["llm_choice"] = str(llm_choice)
             if hashed:
                 entry["password"] = hashed
             if groups is not None:
@@ -2431,9 +2481,11 @@ class Users:
                 target["orcid_name"] = source["orcid_name"]
             target["groups"] = sorted(set(target["groups"])
                                       | set(source["groups"]))
-            for key in ("llm", "own_key", "claude_code"):
+            for key in ("llm", "own_key", "claude_code", "llm_choice"):
                 if key in source and key not in target:
                     target[key] = source[key]
+            if source.get("llms"):
+                target["llms"] = {**source["llms"], **target.get("llms", {})}
             for variable, value in source["env"].items():
                 target["env"].setdefault(variable, value)
             del users[orcid_id]
@@ -2560,42 +2612,86 @@ def _mcp_digest(token: str) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
 
+def _month_start():
+    """The start of this month, UTC: from when the spend is shown."""
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _assistants(entry: dict) -> dict:
+    """Return the assistants of a user's or group's *entry*, by name:
+    ``llm``, named ``default``, then ``llms``."""
+    return {**({"default": entry["llm"]} if entry.get("llm") else {}),
+            **entry.get("llms", {})}
+
+
+def _label(llm: dict) -> str:
+    return f"{llm['provider']} ({llm.get('model') or 'its model'})"
+
+
 def _change_assistant(entry: dict, llm, own_key, claude_code=None) -> None:
-    """Change the assistant of a user's or group's *entry*: *llm*, a
+    """Change an assistant of a user's or group's *entry*: *llm*, a
     provider of the page's form with its ``model``, ``base_url`` (that of
-    ``custom``) and ``key`` (the key it had kept if none is given, for the
-    same provider and address only), or False to remove it, None to leave
-    it; *own_key* and *claude_code* (whether the sessions may use the Claude
-    Code provider) True, False, ``"inherit"`` or None."""
-    if llm is False:
+    ``custom``), ``key`` (the key it had kept if none is given, for the
+    same provider and address only) and ``price`` (``input`` and
+    ``output``, dollars a million tokens; the one it had if not given),
+    named ``name`` (``default``, the ``llm``, if none), or with
+    ``remove`` to remove it, or False to remove the default, None to
+    leave it; *own_key* and *claude_code* (whether the sessions may use the
+    Claude Code provider) True, False, ``"inherit"`` or None."""
+    if llm is not None:
+        name = str((llm or {}).get("name") or "default").strip()
+        named = _assistants(entry)
+        if llm is False or llm.get("remove"):
+            named.pop(name, None)
+        else:
+            named[name] = _assistant_of(llm, named.get(name) or {})
         entry.pop("llm", None)
-    elif llm:
-        provider = str(llm.get("provider", ""))
-        try:
-            from neurolang_apps.utils.llm.browser import PROVIDERS
-        except ImportError:  # without the extra llm: not checked
-            PROVIDERS = None
-        if not provider or PROVIDERS is not None and provider not in PROVIDERS:
-            raise ValueError(f"No provider {provider!r}: one of "
-                             f"{', '.join(PROVIDERS or [])}")
-        base_url = llm.get("base_url") or ""
-        if PROVIDERS and not PROVIDERS[provider]["base_url"] and not base_url:
-            raise ValueError(f"The assistant of {provider} needs its address, "
-                             "base_url")
-        old = entry.get("llm") or {}
-        same = (old.get("provider"), old.get("base_url") or "") == \
-            (provider, base_url)
-        key = llm.get("key") or (old.get("key") if same else "")
-        if not key:
-            raise ValueError(f"The assistant of {provider} needs its key")
-        entry["llm"] = {k: str(v) for k, v in {
-            "provider": provider, "model": llm.get("model"),
-            "base_url": base_url, "key": key}.items() if v}
+        entry.pop("llms", None)
+        if "default" in named:
+            entry["llm"] = named.pop("default")
+        if named:
+            entry["llms"] = named
     for policy, choice in (("own_key", own_key), ("claude_code", claude_code)):
         if choice == "inherit":
             entry.pop(policy, None)
         elif choice is not None:
             entry[policy] = bool(choice)
+
+
+def _assistant_of(llm: dict, old: dict) -> dict:
+    """Return the assistant *llm* of the page's form says, in place of
+    *old* (see :func:`_change_assistant`)."""
+    provider = str(llm.get("provider", ""))
+    try:
+        from neurolang_apps.utils.llm.browser import PROVIDERS
+    except ImportError:  # without the extra llm: not checked
+        PROVIDERS = None
+    if not provider or PROVIDERS is not None and provider not in PROVIDERS:
+        raise ValueError(f"No provider {provider!r}: one of "
+                         f"{', '.join(PROVIDERS or [])}")
+    base_url = llm.get("base_url") or ""
+    if PROVIDERS and not PROVIDERS[provider]["base_url"] and not base_url:
+        raise ValueError(f"The assistant of {provider} needs its address, "
+                         "base_url")
+    same = (old.get("provider"), old.get("base_url") or "") == \
+        (provider, base_url)
+    key = llm.get("key") or (old.get("key") if same else "")
+    if not key:
+        raise ValueError(f"The assistant of {provider} needs its key")
+    kept = {k: str(v) for k, v in {
+        "provider": provider, "model": llm.get("model"),
+        "base_url": base_url, "key": key}.items() if v}
+    price = llm.get("price") or old.get("price")
+    if price:
+        try:
+            kept["price"] = {k: float(price[k]) for k in ("input", "output")}
+        except (TypeError, KeyError, ValueError):
+            raise ValueError("A price is its input and output, in dollars a "
+                             "million tokens")
+    return kept
 
 
 def guest_identity(strip=()) -> tuple:

@@ -23,3 +23,10 @@ assistant:
   query_memory_mb: 4096.0 # memory a query the agent runs may take
   verify_rounds: 1        # ReAct: final answers its check may reject
   comment_rules: true     # one more request: a comment line on each rule
+
+# The prices of the models, in dollars a million tokens, by the model's
+# name, which the spend of an answer is reckoned with when its provider
+# does not tell it (OpenRouter does); an assistant of a user or a group of
+# the REPL server may have its own (price: in its users file). E.g.:
+#   claude-sonnet-4-5: {input: 3.0, output: 15.0}
+prices: {}

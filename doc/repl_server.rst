@@ -361,6 +361,13 @@ server and the console keep it so)::
          provider: openrouter
          model: anthropic/claude-sonnet-5.5
          key: sk-or-...
+       llms:                             # more of them, by name
+         albert:
+           provider: custom
+           base_url: https://albert.api.etalab.gouv.fr/v1
+           model: deepseek-v4-flash-0731
+           key: ...
+           price: {input: 0, output: 0}  # dollars a million tokens
        own_key: false                    # the lab's users may not give theirs
      guest: {}
 
@@ -375,8 +382,16 @@ A user has:
    Their own assistant: a ``provider`` of the page's form (``anthropic``,
    ``openai``, ``openrouter``, or ``custom``, an OpenAI-compatible API at
    ``base_url``, which it needs), its ``model`` (the provider's by default)
-   and its ``key``.  A change that gives no key keeps the one before, for
-   the same provider and ``base_url`` only.
+   and its ``key``, and its ``price``, if given: its ``input`` and
+   ``output``, in dollars a million tokens (see `Spend`_).  A change that
+   gives no key keeps the one before, for the same provider and
+   ``base_url`` only.
+``llms``
+   More of their assistants, by name, each as ``llm`` (which is the one
+   named ``default``).
+``llm_choice``
+   The assistant they chose on their account page (see `The AI assistant's
+   keys`_).
 ``own_key``
    Whether they may give their own key, in the page and on their account
    page.
@@ -384,7 +399,8 @@ A user has:
    Variables of their sessions: a key for the server's AI configuration
    (see `The AI assistant's keys`_).
 
-A group has ``llm``, ``own_key`` and ``env`` too, which its users have.
+A group has ``llm``, ``llms``, ``own_key`` and ``env`` too, which its
+users have.
 
 The server reads the file again when it changes: an edit by hand, or by the
 command line, reaches it without a restart, and the open pages of a user
@@ -404,8 +420,10 @@ The assistant of a session answers with, in order:
 
 1. the key the user gives in the page (the *API key* button), if they may
    give their own;
-2. their own ``llm``;
-3. the ``llm`` of their groups: the first, by name, that has one;
+2. the assistant they chose on their account page, among their own and
+   those of their groups, if they still have it; else the first of them:
+   their own ``llm``, their own ``llms``, then those of their groups, by
+   name;
 4. the server's AI configuration, :file:`~/.config/neurolang/llm.yaml`
    (see :doc:`query_assistant`), with the key in the variable its provider
    names (``api_key_env``, e.g. ``ALBERT_API_KEY``), taken from the user's
@@ -421,7 +439,30 @@ The keys stay on the server: the page, the console and the account page
 never show one; a session has its user's key in the environment of its own
 process only.  An admin who wants to know which key a user has looks at the
 console's *AI assistant* column: theirs, their group's (which group), the
-server's, or none.
+server's, or none, and the assistants they may choose among.
+
+Each assistant has an id, ``own/NAME`` (the user's) or ``group:GROUP/NAME``
+(a group's); the user chooses by it on their account page, and the
+activity log records it with each answer (see `Spend`_).  A choice that is
+no longer theirs (they left the group, the assistant was removed) falls
+back to the first.
+
+
+Spend
+-----
+
+With ``--activity-db``, each answer of the assistant is logged with its
+tokens, the key that paid (``page``: the user's, given in the page;
+``server``: the server's AI configuration; else the id of the assistant),
+and its dollars: those the provider tells (OpenRouter does), else its
+tokens at the assistant's ``price``, else at the price of its model in the
+assistant's defaults (``prices`` in
+:file:`neurolang_apps/utils/llm/defaults.yaml`), else none.  The price is
+an estimate: tokens read from a provider's cache are counted at the full
+price, and an answer stopped before its end is not logged.  The admin
+console shows the spend of this month by key, model and user; a user sees
+their own on their account page; the activity page and the dashboard's
+*tokens* table show it too.  It is monitored, not capped.
 
 
 Claude Code as the assistant
@@ -492,12 +533,14 @@ The admin console
 refusal (403).  It shows:
 
 - **Users**: their groups, their assistant (whose key: their own, their
-  group's, the server's or none; its provider and model), their variables'
-  names, whether they may give their own key.  It adds a user, changes their
-  password, groups or own key, sets or removes their assistant, and removes
-  them (ending their sessions).  The last admin cannot be removed.
-- **Groups**: their members, assistant, variables and own key; it sets or
-  removes a group's assistant and own key.
+  group's, the server's or none; its provider and model, and the others
+  they may choose), their variables' names, whether they may give their
+  own key.  It adds a user, changes their password, groups or own key,
+  sets or removes an assistant of theirs, by name, with its price, and
+  removes them (ending their sessions).  The last admin cannot be removed.
+- **Groups**: their members, assistants, variables and own key; it sets or
+  removes a group's assistant, by name, with its price, and own key.
+- **Spend this month**: see `Spend`_.
 - **Engines**: with ``--local``, the engines the server prepared
   (``--engine``), whether its page offers each, and the one it starts with
   (``--default-engine``).  A change is the page's when it is opened (or

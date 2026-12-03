@@ -34,6 +34,18 @@ DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
 _PROVIDER = DEFAULTS["provider"]
 _ASSISTANT = DEFAULTS["assistant"]
 
+
+def cost(model: str, tokens_in: int, tokens_out: int,
+         price: Optional[dict] = None) -> Optional[float]:
+    """Return the dollars of *tokens_in* and *tokens_out* at *price*
+    (``input`` and ``output``, dollars a million tokens), else at that of
+    *model* in defaults.yaml (``prices``); None if it has none."""
+    price = price or (DEFAULTS.get("prices") or {}).get(model)
+    if not price:
+        return None
+    return (tokens_in * price["input"] + tokens_out * price["output"]) / 1e6
+
+
 APIS = ("openai", "anthropic", "command", "claude-code")
 # "1" in the sessions of a shared server (neurolang-repl-serve --users): the
 # sign-in to Claude of whoever runs it is not theirs, the provider

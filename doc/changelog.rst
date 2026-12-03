@@ -19,6 +19,15 @@ Unreleased
 
 **New features:**
 
+- The REPL server: a user or a group may have several AI assistants, by
+  name (``llms`` in the users file, besides ``llm``), each a provider,
+  model and key of its own, with a price; a user chooses among theirs and
+  their groups' on their account page, and their open pages take it at
+  once.  The activity log records the dollars of each answer (as the
+  provider tells them, else by the price) and the assistant that paid;
+  the admin console shows the spend of the month by key, model and user,
+  the account page a user's own.
+
 - ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
   \lnot b)` of an event given another, per group; the rule is rewritten
   into the ``PROB`` rules of :math:`a`, :math:`b` and :math:`a \land b`,

@@ -248,6 +248,9 @@ class OpenAIChatClient(ChatClient):
                 "cached": (usage.get("prompt_tokens_details") or {}).get(
                     "cached_tokens"
                 ) or 0,
+                # The dollars, if the provider tells them (OpenRouter).
+                **({"cost": float(usage["cost"])}
+                   if usage.get("cost") is not None else {}),
             },
         )
 

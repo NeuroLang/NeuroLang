@@ -249,3 +249,20 @@ def test_a_query_of_the_last_day_leaves_out_the_earlier_hours_of_its_day(
     log.add("eve", "submit", text="x", created=early.isoformat())
     assert "eve" not in {r["user"] for r in _query(log, "by_user", "1")}
     assert "eve" in {r["user"] for r in _query(log, "by_user", "2")}
+
+
+def test_the_spend_is_by_key_model_and_user(tmp_path):
+    log = ActivityLog(tmp_path / "a.sqlite")
+    for user, key, cost in (("ann", "group:lab/sonnet", 0.25),
+                            ("ann", "group:lab/sonnet", 0.5),
+                            ("bob", "page", None)):
+        log.add(user, "submit", tokens_in=1000, tokens_out=10,
+                llm="openrouter/m", llm_key=key, cost=cost)
+    log.add("bob", "submit", text="ans(x) :- p(x)")  # no assistant
+    spend = log.spend()
+    assert [(s["key"], s["user"], s["answers"], s["priced"], s["cost"])
+            for s in spend] == [("group:lab/sonnet", "ann", 2, 2, 0.75),
+                                ("page", "bob", 1, 0, None)]
+    assert log.spend(user="bob")[0]["tokens_in"] == 1000
+    figures = log.report()["figures"]
+    assert figures["cost"] == 0.75 and figures["tokens_server"] == 2020

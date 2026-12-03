@@ -641,6 +641,8 @@ class WebRepl:
                 "output": result.usage.get("output", 0),
                 "calls": result.calls, "provider": provider.name,
                 "model": provider.model or provider.api,
+                **({"cost": result.usage["cost"]}
+                   if "cost" in result.usage else {}),
             }
         return Reply(
             self._output(), viewers, self.app.failed, self._tables, prompt,

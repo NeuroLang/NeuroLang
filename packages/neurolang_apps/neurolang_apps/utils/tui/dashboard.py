@@ -74,11 +74,13 @@ SELECT engine,
        ROUND(MAX(memory), 1) AS most_memory_mb
 FROM activity WHERE {_SINCE}
 GROUP BY engine ORDER BY inputs DESC"""),
-    "tokens": ("The tokens of the assistant, by user, model and key", f"""
+    "tokens": ("The tokens and dollars of the assistant, by user, model "
+               "and key", f"""
 SELECT user, llm, llm_key AS whose_key,
        COUNT(*) AS answers,
        SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out,
-       SUM(tokens_in) + SUM(tokens_out) AS tokens
+       SUM(tokens_in) + SUM(tokens_out) AS tokens,
+       ROUND(SUM(cost), 4) AS dollars
 FROM activity WHERE kind = 'submit' AND llm IS NOT NULL AND {_SINCE}
 GROUP BY user, llm, llm_key ORDER BY tokens DESC"""),
     "slowest": ("The slowest inputs", f"""
