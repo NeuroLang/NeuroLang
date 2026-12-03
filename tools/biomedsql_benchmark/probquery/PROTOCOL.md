@@ -749,7 +749,7 @@ under `packages/` of the copy (743 files hashed with `git hash-object`, on Marga
 ("Lifting: constants a deterministic atom excludes (#1402)", 21 November, in `upstream/master`) and unchanged until the probe commit `a04bf6211` (24
 November), which adds the `biomedsql` engine and one line to a test list (`test_engine_inheritance.py`, a test file, not in the engine's code path). With
 the engine folder and `engines.yaml` the copy equals the tree of the probe commit `7098bd839` (25 November, 15:00) and of the 21 probe-branch commits that
-follow it up to the amendment 4 commit. The `biomedsql` engine files of the copy (`init.py`, `guidance.yaml`, `examples.yaml`, `engines.yaml`) are
+follow it up to 26 November. The `biomedsql` engine files of the copy (`init.py`, `guidance.yaml`, `examples.yaml`, `engines.yaml`) are
 **byte-identical** to this branch's. So the pin is exact for the NeuroLang code; this is **before** the lifting fixes #1414 to #1418 and `EXPECT` (#1419),
 as the paper's "as run" numbers require. `uv.lock` of the copy differs from the repository's in one file only (not the engine's code). **What differs from
 the original run**, said now: (a) the harness files (`arms.py`, `run.py`, `datalog_agent.py`, `score.py`, `sql_agent.py`, `questions.py`, `gold.py`,
