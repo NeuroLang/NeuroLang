@@ -157,6 +157,27 @@ Qwen run B's failed calls, by cause:
 
 Re-checking after the answer is found is rare, so a stopping rule would save little.
 
+### 2.5b Amendment 12: the SQL arms and the Datalog arms on one model, qwen-3.8-27b (ILAAS)
+
+All four arms on `qwen-3.8-27b`, 136 fresh questions (original set for S1 and S1E; Q0 and QG original are amendment 11's runs). Verifiable = self-contained SQL or
+declarative Datalog (two different checks).
+
+| arm | fresh: correct | fresh: verifiable | fresh: lines | original: correct | original: verifiable |
+|---|---|---|---|---|---|
+| S1 (SQL) | 0.875 | 0.169 | 2.4 | 0.881 | 0.140 |
+| S1E (SQL, rule: compute in the final query) | 0.890 | 0.721 | 10.1 | 0.902 | 0.790 |
+| Q0 (Datalog, no guidance) | 0.941 | 0.963 | 1.7 | 0.951 | 0.972 |
+| QG (Datalog, guidance) | 0.971 | 0.993 | 1.6 | 0.986 | 0.986 |
+
+- **All four predictions of amendment 9 hold on this model:** S1E - S1 self-contained share +0.551 [+0.435, +0.659]; P4-P7 accuracy +0.037 [-0.054, +0.128] (no fall, below the +0.683 share);
+  S1E's query lines grow 10.5 times from P1-P2 to P4-P7 (Spearman 0.79); S1E is below Q0 and QG on P5-P7.
+- S1E - S1 accuracy: +0.015 [-0.044, +0.074]: the rule makes the SQL checkable, it does not make it more accurate. It costs +1.6 calls and +7.7 lines per question.
+- S1E - QG: accuracy -0.081 [-0.130, -0.031], verifiable share -0.272 [-0.371, -0.176]; S1E - Q0: -0.051 [-0.116, +0.022] and -0.243 [-0.353, -0.138].
+- QG - Q0 (amendment 8's reading): accuracy +0.029 [-0.022, +0.101], declarative +0.029 [0.000, +0.066]: on this model the no-guidance control is already at 94% and 96%.
+- Against Qwen3.6-27B (exploratory): the Datalog arms differ by -0.015 to +0.015 in accuracy, all intervals include 0 (Q0 original: identical answers).
+- 0 LLM errors in 830 scored questions of this amendment (no rerun). The Datalog dev run was stopped at 21 and 20 of 44 (pre-run note).
+- Files: `probquery/results/amend12_analysis.txt`, `amend12_dev.txt`, `calls_taxonomy_a12.txt`, `RESULTS.md` (Amendment 12), cells `qwen38-27b-ilaas-a12-*`.
+
 ## 3. Scaling: NeuroLang's lifted inference against ProbLog and Scallop (`scaling/`)
 
 - **Queries:**

@@ -518,6 +518,21 @@ named; their headline results are as follows.
 All in all, exact inference makes the engine's numbers coherent, calibrated within the stated bounds and checkable; it does not make them more
 accurate than a strong model reading richer evidence when the probabilistic model is misspecified.
 
+### 2.8 A second model, and an SQL arm told to compute in SQL (amendment 12)
+
+Amendments 9 and 8 asked whether the verifiability gap between SQL and Datalog is just a matter of instruction. Amendment 9 (an SQL arm S1E told to put the whole computation, every
+probability combination, in the final query) never ran on Qwen3.6-27B; we ran it with the three other arms on a second model, `qwen-3.8-27b` on ILAAS, because it was the available
+model that handles tool calls. All four arms (S1, S1E, Q0, QG) ran on it, on the 136 fresh questions (primary) and the 143 original ones, with the same prompts and NeuroLang commit as before; the comparisons are
+within the one model.
+
+On the fresh set, accuracy is 0.875 (S1), 0.890 (S1E), 0.941 (Q0) and 0.971 (QG). The rule works as a rule: the self-contained share of the final SQL rises from 0.169 to 0.721
+(+0.551 [+0.435, +0.659]), and its accuracy does not change (+0.015 [-0.044, +0.074]); the final queries grow from 2.4 to 10.1 lines, growing 10-fold from the simplest to the structured levels (P4-P7), and each
+question takes 1.6 more model calls. The four predictions of amendment 9 hold. The Datalog arms remain more accurate and far more verifiable: QG is above S1E by 0.081 [0.031, 0.130] in accuracy
+(0.117 [0.033, 0.200] on P5-P7) and by 0.272 [0.176, 0.371] in verifiable share, with the caveat that the two shares are different checks: a self-contained SQL query is reproducible and
+complete but its probability logic is whatever arithmetic the model wrote (16% of S1E's answers still contain typed probabilities), while a declarative Datalog program states the event and leaves the
+arithmetic to the engine. The benchmark's guidance (QG - Q0) adds little on this model (+0.029 [-0.022, +0.101]), as its no-guidance arm is already declarative in 96% of the answers. Against Qwen3.6-27B the
+Datalog arms differ by at most 0.015 in accuracy. Examples with S1, S1E and QG side by side are in `RESULTS.md`.
+
 ## 3. Limitations
 
 - **The benchmark is ours.** We wrote the questions, the uncertainty model and the gold, and the Datalog guidance was tuned on the same 143
@@ -542,6 +557,8 @@ accurate than a strong model reading richer evidence when the probabilistic mode
   keep their hierarchical structure; their lineage grows with n, the regime where grounding suffers; S5 (conditioning) and S6 (sum) are native in
   NeuroLang and need Python post-processing in ProbLog and Scallop. Against this, NeuroLang has the smallest tuning menu, and its `polars`
   backend failed on the pinned commit, leaving two options.
+- **The ILAAS model is a second model, not a replicate.** Amendment 12's results use `qwen-3.8-27b` served by ILAAS, which returns different tokens for identical temperature-0 requests, one run per question; the
+  original-set Datalog cells are a day-older runs from another amendment; the Datalog dev run was stopped at 21 and 20 of 44 questions.
 - **One run per question and model**, two models, one schema; the Sonnet runs went through OpenRouter, which turns on reasoning by default.
 
 ## 4. Open items before submission

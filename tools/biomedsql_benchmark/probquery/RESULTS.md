@@ -417,6 +417,94 @@ H1 (S1's final query as the answer, no model call):
   permission rules, and passing it on a command line is against the key rule); the sandbox's environment holds no key (tested), and the records
   hold model text, tool output and usage only.
 
+## Amendment 12: amendment 9's SQL arms and amendment 8's Datalog arms on qwen-3.8-27b (ILAAS)
+Protocol `PROTOCOL.md` amendment 12 (`PROTOCOL12.at`, commit 83d590469; pre-run note 136817226), analysis `amend12.py` -> `results/amend12_analysis.txt`,
+dev `results/amend12_dev.txt`, calls `results/calls_taxonomy_a12.txt`. All four arms on `qwen-3.8-27b` (ILAAS), temperature 0, 25 steps, same prompts as
+amendments 8 and 9 (tokens by the server: S1 3,375, S1E 3,465, Q0 5,485, QG 5,730), NeuroLang `e3ff28833` (the head of the open PR #1485, so its
+equivalences are in the syntax reference; not in master). Four concurrent clients; **0 LLM errors, 0 retries, no rerun**. Cells
+`results/qwen38-27b-ilaas-a12-{s1,s1e,q0,qg}-fresh` and `-a12-{s1,s1e}-original`; Q0 and QG on the original set are amendment 11's cells (reused, marked).
+
+### Per cell (accuracy and verifiable share, mean [95% CI over templates]; verifiable = self-contained SQL or declarative Datalog)
+| cell | n | correct | verifiable | model calls | final-query lines | no answer |
+|---|---|---|---|---|---|---|
+| S1 fresh | 136 | 0.875 [0.80, 0.94] | 0.169 [0.07, 0.29] | 3.6 | 2.4 | 0 |
+| S1E fresh | 136 | 0.890 [0.83, 0.94] | 0.721 [0.62, 0.81] | 5.2 | 10.1 | 2 |
+| Q0 fresh | 136 | 0.941 [0.85, 1.00] | 0.963 [0.93, 0.99] | 4.7 | 1.7 | 1 |
+| QG fresh | 136 | 0.971 [0.93, 1.00] | 0.993 [0.98, 1.00] | 4.2 | 1.6 | 0 |
+| S1 original | 143 | 0.881 [0.78, 0.96] | 0.140 [0.04, 0.27] | 3.2 | 2.1 | 0 |
+| S1E original | 143 | 0.902 [0.83, 0.96] | 0.790 [0.71, 0.87] | 4.9 | 10.2 | 0 |
+| Q0 original (amend. 11) | 143 | 0.951 [0.86, 1.00] | 0.972 [0.94, 1.00] | 4.8 | 1.6 | 0 |
+| QG original (amend. 11) | 143 | 0.986 [0.96, 1.00] | 0.986 [0.97, 1.00] | 4.5 | 1.5 | 0 |
+
+Classes of the final program, fresh: S1 self-contained 23, typed constants 29, not self-contained 84; S1E 98, 22, 14, none 2; Q0 declarative 131,
+hand-grounded 3, hybrid 1, none 1; QG declarative 135, hand-grounded 1. Accuracy and verifiable share per level and mean lines and calls per level are
+in `results/amend12_analysis.txt`. S1E's mean lines by level (fresh): P1 1.0, P2 1.8, P3 6.2, P4 13.2, P5 14.6, P6 19.9, P7 12.1.
+
+### Predictions of amendment 9, carried over (fresh, S1E - S1, paired by question)
+1. Self-contained share **+0.551 [+0.435, +0.659]** (>= +0.30, interval above 0): **confirmed**. (Original: +0.650 [+0.514, +0.773].)
+2. On P4-P7 accuracy changes by **+0.037 [-0.054, +0.128]**, the self-contained share by +0.683: accuracy rises less than the share (**confirmed**), and does not fall.
+   All levels: accuracy +0.015 [-0.045, +0.076] (12 better, 10 worse); original +0.021 [-0.038, +0.080].
+3. S1E lines on P4-P7 over P1-P2 = 10.5, Spearman with the level 0.79: **confirmed**. Effort: +1.6 model calls [+1.25, +2.06], +7.7 lines [+5.1, +10.6].
+4. S1E below Q0 and QG on P5-P7 (point estimates, fresh): **confirmed** (below both; S1E - QG -0.117 [-0.200, -0.033]; S1E - Q0 -0.033 [-0.167, +0.117]).
+
+### Amendment 8's primary readings (fresh), QG - Q0
+Accuracy **+0.029 [-0.022, +0.101]** (6 better, 2 worse); declarative share **+0.029 [+0.000, +0.066]**. Original (Q0 and QG both amendment 11's): +0.035 [+0.000, +0.098]
+and +0.014 [-0.014, +0.050]. The guidance gains little on this model because Q0 is already at 0.94 and 96% declarative.
+
+### Cross-arm readings (fresh; the two checks differ)
+Pairs, accuracy all levels / P5-P7, and verifiable share all levels (self-contained SQL vs declarative Datalog):
+| pair | accuracy | accuracy P5-P7 | verifiable share |
+|---|---|---|---|
+| S1E - S1 | +0.015 [-0.044, +0.074] | +0.033 [-0.083, +0.150] | +0.551 [+0.442, +0.659] |
+| QG - Q0 | +0.029 [-0.022, +0.103] | +0.083 [-0.017, +0.233] | +0.029 [+0.000, +0.066] |
+| S1E - QG | **-0.081 [-0.130, -0.031]** | **-0.117 [-0.200, -0.033]** | **-0.272 [-0.371, -0.176]** |
+| S1E - Q0 | -0.051 [-0.116, +0.022] | -0.033 [-0.167, +0.117] | **-0.243 [-0.353, -0.138]** |
+| S1 - QG | **-0.096 [-0.152, -0.037]** | **-0.150 [-0.233, -0.067]** | **-0.824 [-0.918, -0.706]** |
+| S1 - Q0 | -0.066 [-0.147, +0.015] | -0.067 [-0.233, +0.100] | **-0.794 [-0.891, -0.676]** |
+On the original set (Datalog cells from amendment 11, not same-run) the signs and sizes agree (S1E - QG -0.084 [-0.136, -0.040]; S1E - Q0 -0.049 [-0.104, +0.007];
+S1E - QG verifiable -0.196). "Self-contained" says the SQL alone reproduces the answer without typed probabilities, its probability logic being whatever SQL
+was written; "declarative" says one PROB/EXPECT construct computes it. The rule made 72% of S1E's answers self-contained but 16% still carry typed constants
+and 10% are not self-contained; the arms are not equal on the verifiability that matters for reading the program against the question.
+
+### Where the calls go
+Q0 fresh 5.7 tool calls per question (search_values 2.28, run_query 1.57, check_query 0.49, describe_predicate 0.32), 0.25 failed queries per question, 8
+questions above 10 calls, 1 out of steps; QG 4.8 calls (search_values 1.90, run_query 1.23, check_query 0.57), 0.17 failed per question, 1 above 10. Almost all
+query calls come before the first one that holds the answer (1.8 per question; 0.03 to 0.07 after). S1's tool calls: 497 on the fresh set (22 failed), S1E 766 (67 failed).
+Reasoning tokens per question: S1 2,033 and S1E 2,172 (fresh); 6 and 4 replies cut at max_tokens (S1E and S1, fresh).
+
+### Examples (fresh)
+- **P1a-0** ("probability that the SMR test of RNF40 in multiancestry is evidence that RNF40 mediates AD"). S1: `SELECT * FROM test_evidence WHERE gene='RNF40' AND disease='AD'`,
+  answer 0.0874 read off in its reasoning: correct, not self-contained. S1E: `SELECT te.prob * dr.prob ... JOIN dataset_reliable`: self-contained, **wrong** (0.0787), the rule made
+  it multiply in a reliability factor the question does not ask for. QG: `ans(p) :- PROB[test_evidence('multiancestry','RNF40','AD')] = p`: correct.
+- **P4a-5** (some target gene of Esketamine Hydrochloride has both QTL evidence and a causal SNP). S1: one query with nine typed numbers (0.0874, 0.8172, 0.5, 0.1, ...): correct,
+  typed constants. S1E: still types 0.0874, 0.8172, 0.5, 0.1 inside `POWER(...)` and counts the genes by hand: **wrong** (0.7842 vs 0.7817). QG: one `PROB[exists(g; drug_target(...), test_evidence(_, g, 'AD'), snp_causal(_, g, 'AD'))]`: correct.
+- **P5a-1** (LIPC has evidence in a brain dataset or in a reliable dataset). S1: its last query is `SELECT * FROM dataset_organ`, the answer composed in prose (not self-contained). S1E: a 5-line query
+  `1 - EXP(SUM(LN(1 - CASE ...)))` with joins and a COALESCE: correct and self-contained, but the union is encoded as a CASE on the organ, not stated as a union. QG: `PROB[(exists(d; ...brain) | exists(d2; ...reliable))]`, one line,
+  the union stated as in the question.
+- **P5b-3** (EGFR or EPHA1 has evidence in a reliable dataset). S1: nine typed factors. S1E: a three-CTE query grouping by dataset, correct and self-contained (12 lines). QG: one line of `PROB[(...) | (...)]`.
+  Same accuracy; the difference is the length and what a reader must check.
+
+### Exploratory: qwen-3.8-27b against Qwen3.6-27B (no prediction; paired by question)
+| cell | accuracy 3.8 - 3.6 | declarative / self-contained share | model calls |
+|---|---|---|---|
+| Q0 fresh | -0.015 [-0.037, +0.000] | +0.029 [-0.029, +0.087] | +0.29 |
+| QG fresh | +0.015 [-0.043, +0.080] | +0.022 [-0.015, +0.066] | -0.39 |
+| Q0 original | +0.000 [0, 0] (same answers on all 143) | +0.028 [-0.007, +0.068] | -0.25 |
+| QG original | +0.014 [+0.000, +0.043] | +0.007 [-0.027, +0.047] | +0.20 |
+| S1 original (old run) | +0.014 [-0.098, +0.137] | self-contained -0.224 [-0.322, -0.126] | |
+The Datalog arms behave alike on the two models. The old S1 run (months older harness) was more often self-contained than the new run on this model (S1 original: 20 of 143 vs 52 of 143 for Qwen3.6).
+S1E and fresh S1 have no Qwen3.6 run. **Replicates:** this amendment's S1 (fresh +0.007 [-0.052, +0.072]; original -0.014 [-0.048, +0.020]) and QG fresh (-0.007 [-0.022, +0.000]) against amendment 11's
+runs agree within sampling, although ILAAS returns different tokens for identical temperature-0 requests.
+
+### Deviations from the registered plan
+- Numbered 12 (the request said 10; 10 and 11 were taken meanwhile). Amendment 9 never ran, so S1E on Qwen3.6 does not exist.
+- **Datalog dev stopped by hand at 21 (Q0) and 20 (QG) of 44** (pre-run note, committed before any scored call); the SQL dev ran in full.
+- Q0 and QG on the original set are amendment 11's cells, reused, not rerun (registered); every reading using them is marked secondary.
+- Token counts come from the server (no Qwen3.8 tokenizer), as registered.
+- No infrastructure failure: no `-rerun` folder. The heavy-job lock was held for all scored cells (about 6 h; the Datalog lanes ran at about 4.8 minutes a question under four clients).
+- Engine errors seen (Q0: 2 internal errors and 7 "translation to Datalog" failures over 136 questions; QG: none of the first, 4 of the second) were **not triaged for root causes here**; none changed a final answer
+  (each question went on to a program that ran). They are listed in `results/calls_taxonomy_a12.txt` for a separate engine session.
+
 ## Amendment 10: the ProvSQL arm S3 (Qwen3.6-27B) — queued, not run yet
 Protocol written and committed before any model call (`PROTOCOL10.at`, 2026-12-02); harness `provsql_agent.py`, classifier
 `classify_provsql.py`, analysis `amend10.py`, dev gate `s10_devcheck.py`, prompt `results/prompts/s3_system_prompt.txt` (3,884 tokens).
