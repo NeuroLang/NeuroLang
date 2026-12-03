@@ -1,5 +1,5 @@
 unchanged probabilities after every question: True
-records: S3 fresh 136, S3 orig 143; comparators: fresh: S1 136, S1E 136, Q0 136, QG 136, S4 (run B) 136; orig: S1 143, S1E 143, Q0 143, QG 143, S4 (run A) 143, S4 (run B) 143, S0 143, S2-orig 139
+records: S3 fresh 136, S3 orig 143; comparators: fresh: S1 136, S1E 136, Q0 136, QG 136, S4 (run B) 136; orig: S1 143, S1E 143, Q0 143, QG 143, S4 (run A) 143, S4 (run B) 143, S0 143, S2-orig 143
 
 1. Accuracy by level (correct / n), S3 and the same-model cells
 
@@ -31,7 +31,7 @@ S4 (run B)     136 0.926 [0.88,0.97]                 -    3.4     0
   S4 (run A)             P1 18/18  P2 18/18  P3 18/18  P4 25/26  P5 19/24  P6 14/21  P7 17/18  all 129/143
   S4 (run B)             P1 18/18  P2 18/18  P3 18/18  P4 25/26  P5 18/24  P6 17/21  P7 15/18  all 129/143
   S0                     P1 4/18  P2 0/18  P3 0/18  P4 0/26  P5 0/24  P6 4/21  P7 0/18  all 8/143
-  S2-orig                P1 18/18  P2 18/18  P3 17/18  P4 26/26  P5 19/23  P6 8/18  P7 14/18  all 120/139
+  S2-orig                P1 18/18  P2 18/18  P3 17/18  P4 26/26  P5 20/24  P6 11/21  P7 14/18  all 124/143
   S1 (a11) replicate     P1 18/18  P2 18/18  P3 17/18  P4 23/26  P5 23/24  P6 13/21  P7 16/18  all 128/143
 
 Per cell, original (secondary) (mean [95% CI over templates])
@@ -44,13 +44,13 @@ QG             143 0.986 [0.96,1.00] 0.986 [0.97,1.00]    4.5     0
 S4 (run A)     143 0.902 [0.83,0.96]                 -    3.3     0
 S4 (run B)     143 0.902 [0.84,0.96]                 -    3.3     0
 S0             143 0.056 [0.00,0.13]                 -    1.0     2
-S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
+S2-orig        143 0.867 [0.75,0.96] 0.657 [0.51,0.78]    7.6     4
 
 2. Paired accuracy differences, S3 - comparator, same model
 
  S3 - S1, fresh set
-  all levels: +0.066 [-0.007, +0.138] on 136 questions (14 better, 5 worse)
-  P4-P7: +0.085 [-0.024, +0.183] on 82 questions (12 better, 5 worse)
+  all levels: +0.066 [-0.007, +0.134] on 136 questions (14 better, 5 worse)
+  P4-P7: +0.085 [-0.024, +0.188] on 82 questions (12 better, 5 worse)
   P5-P7: +0.067 [-0.083, +0.200] on 60 questions (9 better, 5 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: +0.111 [+0.000, +0.333] on 18 questions (2 better, 0 worse)
@@ -61,7 +61,7 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
 
  S3 - S1E, fresh set
-  all levels: +0.051 [-0.029, +0.123] on 136 questions (14 better, 7 worse)
+  all levels: +0.051 [-0.029, +0.119] on 136 questions (14 better, 7 worse)
   P4-P7: +0.049 [-0.075, +0.159] on 82 questions (11 better, 7 worse)
   P5-P7: +0.033 [-0.133, +0.183] on 60 questions (9 better, 7 worse)
   P1: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
@@ -73,7 +73,7 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: -0.111 [-0.500, +0.167] on 18 questions (1 better, 3 worse)
 
  S3 - Q0, fresh set
-  all levels: +0.000 [-0.087, +0.101] on 136 questions (7 better, 7 worse)
+  all levels: +0.000 [-0.083, +0.101] on 136 questions (7 better, 7 worse)
   P4-P7: +0.000 [-0.143, +0.167] on 82 questions (7 better, 7 worse)
   P5-P7: +0.000 [-0.200, +0.233] on 60 questions (7 better, 7 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
@@ -87,7 +87,7 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
  S3 - QG, fresh set
   all levels: -0.029 [-0.090, +0.022] on 136 questions (4 better, 8 worse)
   P4-P7: -0.061 [-0.155, +0.013] on 82 questions (3 better, 8 worse)
-  P5-P7: -0.083 [-0.200, +0.017] on 60 questions (3 better, 8 worse)
+  P5-P7: -0.083 [-0.217, +0.017] on 60 questions (3 better, 8 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
   P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
@@ -97,8 +97,8 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: -0.167 [-0.500, +0.000] on 18 questions (0 better, 3 worse)
 
  S3 - S4 (run B), fresh set
-  all levels: +0.015 [-0.058, +0.080] on 136 questions (9 better, 7 worse)
-  P4-P7: +0.012 [-0.107, +0.113] on 82 questions (8 better, 7 worse)
+  all levels: +0.015 [-0.058, +0.076] on 136 questions (9 better, 7 worse)
+  P4-P7: +0.012 [-0.107, +0.110] on 82 questions (8 better, 7 worse)
   P5-P7: +0.000 [-0.150, +0.133] on 60 questions (7 better, 7 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
@@ -121,21 +121,21 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: +0.167 [-0.167, +0.500] on 18 questions (4 better, 1 worse)
 
  S3 - S1E, original set
-  all levels: -0.007 [-0.067, +0.053] on 143 questions (9 better, 10 worse)
+  all levels: -0.007 [-0.067, +0.054] on 143 questions (9 better, 10 worse)
   P4-P7: +0.000 [-0.094, +0.094] on 89 questions (9 better, 9 worse)
-  P5-P7: +0.016 [-0.106, +0.136] on 63 questions (8 better, 7 worse)
+  P5-P7: +0.016 [-0.100, +0.136] on 63 questions (8 better, 7 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
   P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
-  P4: -0.038 [-0.222, +0.077] on 26 questions (1 better, 2 worse)
+  P4: -0.038 [-0.214, +0.077] on 26 questions (1 better, 2 worse)
   P5: +0.000 [-0.250, +0.250] on 24 questions (3 better, 3 worse)
   P6: +0.048 [-0.125, +0.250] on 21 questions (4 better, 3 worse)
   P7: +0.000 [-0.167, +0.167] on 18 questions (1 better, 1 worse)
 
  S3 - Q0, original set
-  all levels: -0.056 [-0.128, +0.027] on 143 questions (5 better, 13 worse)
-  P4-P7: -0.079 [-0.190, +0.054] on 89 questions (5 better, 12 worse)
-  P5-P7: -0.079 [-0.227, +0.095] on 63 questions (5 better, 10 worse)
+  all levels: -0.056 [-0.129, +0.027] on 143 questions (5 better, 13 worse)
+  P4-P7: -0.079 [-0.189, +0.054] on 89 questions (5 better, 12 worse)
+  P5-P7: -0.079 [-0.227, +0.106] on 63 questions (5 better, 10 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
   P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
@@ -146,7 +146,7 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
 
  S3 - QG, original set
   all levels: -0.091 [-0.150, -0.042] on 143 questions (1 better, 14 worse)
-  P4-P7: -0.135 [-0.218, -0.065] on 89 questions (1 better, 13 worse)
+  P4-P7: -0.135 [-0.219, -0.065] on 89 questions (1 better, 13 worse)
   P5-P7: -0.159 [-0.263, -0.076] on 63 questions (1 better, 11 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
@@ -157,8 +157,8 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
 
  S3 - S4 (run A), original set
-  all levels: -0.007 [-0.059, +0.048] on 143 questions (10 better, 11 worse)
-  P4-P7: +0.000 [-0.082, +0.083] on 89 questions (10 better, 10 worse)
+  all levels: -0.007 [-0.060, +0.048] on 143 questions (10 better, 11 worse)
+  P4-P7: +0.000 [-0.082, +0.086] on 89 questions (10 better, 10 worse)
   P5-P7: +0.016 [-0.095, +0.127] on 63 questions (9 better, 8 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
@@ -169,20 +169,20 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: +0.000 [-0.167, +0.167] on 18 questions (1 better, 1 worse)
 
  S3 - S4 (run B), original set
-  all levels: -0.007 [-0.073, +0.067] on 143 questions (10 better, 11 worse)
+  all levels: -0.007 [-0.072, +0.067] on 143 questions (10 better, 11 worse)
   P4-P7: +0.000 [-0.106, +0.110] on 89 questions (10 better, 10 worse)
-  P5-P7: +0.016 [-0.121, +0.159] on 63 questions (9 better, 8 worse)
+  P5-P7: +0.016 [-0.123, +0.159] on 63 questions (9 better, 8 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
   P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
-  P4: -0.038 [-0.192, +0.077] on 26 questions (1 better, 2 worse)
+  P4: -0.038 [-0.214, +0.077] on 26 questions (1 better, 2 worse)
   P5: +0.083 [-0.083, +0.250] on 24 questions (5 better, 3 worse)
   P6: -0.143 [-0.333, +0.000] on 21 questions (1 better, 4 worse)
   P7: +0.111 [-0.167, +0.500] on 18 questions (3 better, 1 worse)
 
  S3 - S0, original set
-  all levels: +0.839 [+0.725, +0.923] on 143 questions (121 better, 1 worse)
-  P4-P7: +0.798 [+0.627, +0.913] on 89 questions (72 better, 1 worse)
+  all levels: +0.839 [+0.724, +0.924] on 143 questions (121 better, 1 worse)
+  P4-P7: +0.798 [+0.625, +0.913] on 89 questions (72 better, 1 worse)
   P5-P7: +0.746 [+0.524, +0.894] on 63 questions (48 better, 1 worse)
   P1: +0.778 [+0.667, +1.000] on 18 questions (14 better, 0 worse)
   P2: +0.944 [+0.833, +1.000] on 18 questions (17 better, 0 worse)
@@ -193,38 +193,38 @@ S2-orig        139 0.863 [0.74,0.96] 0.676 [0.54,0.80]    7.4     4
   P7: +0.944 [+0.833, +1.000] on 18 questions (17 better, 0 worse)
 
  S3 - S2-orig, original set
-  all levels: +0.043 [-0.035, +0.130] on 139 questions (14 better, 8 worse)
-  P4-P7: +0.071 [-0.049, +0.212] on 85 questions (13 better, 7 worse)
-  P5-P7: +0.136 [-0.017, +0.316] on 59 questions (13 better, 5 worse)
+  all levels: +0.028 [-0.043, +0.108] on 143 questions (14 better, 10 worse)
+  P4-P7: +0.045 [-0.068, +0.167] on 89 questions (13 better, 9 worse)
+  P5-P7: +0.095 [-0.050, +0.258] on 63 questions (13 better, 7 worse)
   P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
   P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
   P3: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
   P4: -0.077 [-0.222, +0.000] on 26 questions (0 better, 2 worse)
-  P5: +0.043 [-0.167, +0.381] on 23 questions (3 better, 2 worse)
-  P6: +0.222 [-0.167, +0.667] on 18 questions (6 better, 2 worse)
+  P5: +0.000 [-0.167, +0.208] on 24 questions (3 better, 3 worse)
+  P6: +0.143 [-0.222, +0.524] on 21 questions (6 better, 3 worse)
   P7: +0.167 [+0.167, +0.167] on 18 questions (4 better, 1 worse)
 
 3. Verifiable share (S3 declarative; S1, S1E self-contained; Q0, QG, S2-orig declarative: the checks differ)
   S3 fresh               declarative 104 (76%)  hand-grounded 1 (1%)  hybrid 27 (20%)  none 4 (3%)
   S3 - S1 fresh:  verifiable share: +0.596 [+0.435, +0.725] on 136 questions (88 better, 7 worse)
-  S3 - S1 fresh P4-P7:  verifiable share: +0.683 [+0.575, +0.786] on 82 questions (57 better, 1 worse)
+  S3 - S1 fresh P4-P7:  verifiable share: +0.683 [+0.577, +0.786] on 82 questions (57 better, 1 worse)
   S3 - S1E fresh:  verifiable share: +0.044 [-0.065, +0.149] on 136 questions (28 better, 22 worse)
-  S3 - S1E fresh P4-P7:  verifiable share: +0.000 [-0.095, +0.095] on 82 questions (13 better, 13 worse)
+  S3 - S1E fresh P4-P7:  verifiable share: +0.000 [-0.098, +0.095] on 82 questions (13 better, 13 worse)
   S3 - Q0 fresh:  verifiable share: -0.199 [-0.287, -0.109] on 136 questions (5 better, 32 worse)
-  S3 - Q0 fresh P4-P7:  verifiable share: -0.171 [-0.286, -0.050] on 82 questions (5 better, 19 worse)
-  S3 - QG fresh:  verifiable share: -0.228 [-0.304, -0.152] on 136 questions (1 better, 32 worse)
+  S3 - Q0 fresh P4-P7:  verifiable share: -0.171 [-0.286, -0.049] on 82 questions (5 better, 19 worse)
+  S3 - QG fresh:  verifiable share: -0.228 [-0.304, -0.149] on 136 questions (1 better, 32 worse)
   S3 - QG fresh P4-P7:  verifiable share: -0.220 [-0.317, -0.119] on 82 questions (1 better, 19 worse)
   S3 orig                declarative 102 (71%)  hand-coded 1 (1%)  hand-grounded 1 (1%)  hybrid 31 (22%)  none 8 (6%)
-  S3 - S1 orig:  verifiable share: +0.573 [+0.426, +0.700] on 143 questions (89 better, 7 worse)
+  S3 - S1 orig:  verifiable share: +0.573 [+0.425, +0.699] on 143 questions (89 better, 7 worse)
   S3 - S1 orig P4-P7:  verifiable share: +0.663 [+0.576, +0.750] on 89 questions (61 better, 2 worse)
-  S3 - S1E orig:  verifiable share: -0.077 [-0.162, +0.000] on 143 questions (21 better, 32 worse)
-  S3 - S1E orig P4-P7:  verifiable share: -0.090 [-0.174, -0.010] on 89 questions (11 better, 19 worse)
-  S3 - Q0 orig:  verifiable share: -0.259 [-0.333, -0.185] on 143 questions (4 better, 41 worse)
+  S3 - S1E orig:  verifiable share: -0.077 [-0.161, +0.000] on 143 questions (21 better, 32 worse)
+  S3 - S1E orig P4-P7:  verifiable share: -0.090 [-0.175, -0.010] on 89 questions (11 better, 19 worse)
+  S3 - Q0 orig:  verifiable share: -0.259 [-0.333, -0.186] on 143 questions (4 better, 41 worse)
   S3 - Q0 orig P4-P7:  verifiable share: -0.225 [-0.303, -0.141] on 89 questions (4 better, 24 worse)
-  S3 - QG orig:  verifiable share: -0.273 [-0.353, -0.192] on 143 questions (2 better, 41 worse)
-  S3 - QG orig P4-P7:  verifiable share: -0.247 [-0.337, -0.151] on 89 questions (2 better, 24 worse)
-  S3 - S2-orig orig:  verifiable share: +0.043 [-0.129, +0.231] on 139 questions (36 better, 30 worse)
-  S3 - S2-orig orig P4-P7:  verifiable share: +0.165 [-0.073, +0.417] on 85 questions (31 better, 17 worse)
+  S3 - QG orig:  verifiable share: -0.273 [-0.352, -0.191] on 143 questions (2 better, 41 worse)
+  S3 - QG orig P4-P7:  verifiable share: -0.247 [-0.337, -0.152] on 89 questions (2 better, 24 worse)
+  S3 - S2-orig orig:  verifiable share: +0.056 [-0.111, +0.241] on 143 questions (38 better, 30 worse)
+  S3 - S2-orig orig P4-P7:  verifiable share: +0.180 [-0.052, +0.424] on 89 questions (33 better, 17 worse)
 
 4. Computed / plugged-in / hidden shares; M1-M6 (ours, amendment 10)
   S3 fresh               computed 131 (96%)  none 4 (3%)  plugged-in 1 (1%)
@@ -353,21 +353,21 @@ M1-M6 of the final query (mean over answers with a final query; ours, PROTOCOL.m
 
 8b. Declarative share with the alias 'AS prob' not counted as a read of the column prob (post hoc variant, beside the registered one)
   S3 fresh: declarative 129 (95%) against 104 registered; records with the alias 25
-  S3(variant) - S1E fresh:  verifiable share: +0.228 [+0.119, +0.341] on 136 questions (34 better, 3 worse)
+  S3(variant) - S1E fresh:  verifiable share: +0.228 [+0.123, +0.338] on 136 questions (34 better, 3 worse)
   S3(variant) - S1E fresh P4-P7:  verifiable share: +0.159 [+0.060, +0.262] on 82 questions (15 better, 2 worse)
-  S3(variant) - Q0 fresh:  verifiable share: -0.015 [-0.075, +0.037] on 136 questions (5 better, 7 worse)
+  S3(variant) - Q0 fresh:  verifiable share: -0.015 [-0.076, +0.037] on 136 questions (5 better, 7 worse)
   S3(variant) - Q0 fresh P4-P7:  verifiable share: -0.012 [-0.113, +0.071] on 82 questions (5 better, 6 worse)
   S3(variant) - QG fresh:  verifiable share: -0.044 [-0.101, +0.000] on 136 questions (1 better, 7 worse)
   S3(variant) - QG fresh P4-P7:  verifiable share: -0.061 [-0.146, +0.012] on 82 questions (1 better, 6 worse)
   S3 orig: declarative 131 (92%) against 102 registered; records with the alias 30
-  S3(variant) - S1E orig:  verifiable share: +0.126 [+0.042, +0.218] on 143 questions (27 better, 9 worse)
+  S3(variant) - S1E orig:  verifiable share: +0.126 [+0.041, +0.219] on 143 questions (27 better, 9 worse)
   S3(variant) - S1E orig P4-P7:  verifiable share: +0.056 [-0.022, +0.125] on 89 questions (13 better, 8 worse)
-  S3(variant) - Q0 orig:  verifiable share: -0.056 [-0.095, -0.020] on 143 questions (4 better, 12 worse)
-  S3(variant) - Q0 orig P4-P7:  verifiable share: -0.079 [-0.134, -0.022] on 89 questions (4 better, 11 worse)
+  S3(variant) - Q0 orig:  verifiable share: -0.056 [-0.096, -0.020] on 143 questions (4 better, 12 worse)
+  S3(variant) - Q0 orig P4-P7:  verifiable share: -0.079 [-0.135, -0.023] on 89 questions (4 better, 11 worse)
   S3(variant) - QG orig:  verifiable share: -0.070 [-0.129, -0.020] on 143 questions (2 better, 12 worse)
-  S3(variant) - QG orig P4-P7:  verifiable share: -0.101 [-0.188, -0.022] on 89 questions (2 better, 11 worse)
+  S3(variant) - QG orig P4-P7:  verifiable share: -0.101 [-0.191, -0.022] on 89 questions (2 better, 11 worse)
 
 7. Replicates (amendment 11's cells, same questions), S3 - replicate
-  S3 - S1 (a11) fresh:  accuracy: +0.074 [-0.022, +0.179] on 136 questions (16 better, 6 worse)
-  S3 - QG (a11) fresh:  accuracy: -0.037 [-0.097, +0.015] on 136 questions (2 better, 7 worse)
+  S3 - S1 (a11) fresh:  accuracy: +0.074 [-0.022, +0.181] on 136 questions (16 better, 6 worse)
+  S3 - QG (a11) fresh:  accuracy: -0.037 [-0.098, +0.015] on 136 questions (2 better, 7 worse)
   S3 - S1 (a11) orig:  accuracy: +0.000 [-0.077, +0.087] on 143 questions (12 better, 12 worse)

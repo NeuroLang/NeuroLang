@@ -536,8 +536,8 @@ new model (Amendment 10 registered no prediction, so none is judged here). The d
 | Q0 / QG original | 143 | 0.951 / 0.986 | 0.972 / 0.986 | 4.8 / 4.5 | 0 / 0 |
 | S4 run A / run B original | 143 | 0.902 / 0.902 | - | 3.3 | 0 |
 | S0 original | 143 | 0.056 | - | 1.0 | 2 |
-| S2-orig original | 139 of 143 | 0.863 [0.74, 0.96] | 0.676 [0.54, 0.80] | 7.4 | 4 |
-(S2-orig is amendment 13's, still running when this was analysed: the paired readings use the 139 questions it has, as registered.)
+| S2-orig original | 143 of 143 | 0.867 [0.75, 0.96] | 0.657 [0.51, 0.78] | 7.6 | 4 |
+(S2-orig is amendment 13's. It was at 139 of 143 when first analysed; update 2026-12-03: rerun on all 143 once amendment 13 completed, `results/amend14_analysis.txt` regenerated, the S2-orig rows now read 143. The other rows are unchanged up to the third decimal of some bootstrap interval ends.)
 
 S3 by level, fresh: P1 18/18, P2 18/18, P3 18/18, P4 22/22, P5 23/24, P6 14/18, P7 15/18. Original: 18/18, 17/18, 18/18, 24/26, 20/24, 14/21, 17/18.
 Of S3's 8 wrong answers on the fresh set, 4 are no answer (3 on P7, 1 on P5: several rows returned or no number) and 4 are wrong numbers (all P6, conditional questions).
@@ -551,7 +551,7 @@ Of S3's 8 wrong answers on the fresh set, 4 are no answer (3 on P7, 1 on P5: sev
 | QG | -0.029 [-0.090, +0.022] | -0.061 [-0.155, +0.013] | -0.091 [-0.150, -0.042] | -0.135 [-0.218, -0.065] |
 | S4 (run B) | +0.015 [-0.058, +0.080] | +0.012 [-0.107, +0.113] | -0.007 [-0.073, +0.067] | +0.000 [-0.106, +0.110] |
 | S4 (run A) | | | -0.007 [-0.059, +0.048] | +0.000 [-0.082, +0.083] |
-| S2-orig | | | +0.043 [-0.035, +0.130] (139) | +0.071 [-0.049, +0.212] |
+| S2-orig | | | +0.028 [-0.043, +0.108] (143; 139 first) | +0.045 [-0.068, +0.167] |
 | S0 | | | +0.839 [+0.725, +0.923] | +0.798 [+0.627, +0.913] |
 Reading: a probabilistic SQL answers as accurately as the Datalog arm without guidance (fresh: identical, 128 of 136), and more accurately than plain SQL by 0.07 on the fresh
 set (the interval touches 0), but the guided Datalog arm is above it, significantly on the original set (-0.091 [-0.150, -0.042]; P5-P7 -0.159 [-0.263, -0.076]). Against the code interpreter (S4)
@@ -560,7 +560,7 @@ and S1E, no difference. The gap to QG is concentrated in P6-P7 (conditionals and
 ### Verifiable share (registered classifier, `classify_provsql.py`)
 S3 fresh: declarative 104 (76%), hand-grounded 1, hybrid 27 (20%), none 4. Original: declarative 102 (71%), hand-coded 1, hand-grounded 1, hybrid 31 (22%), none 8. Hidden: 0 by construction;
 computed 131 (96%) fresh, 135 (94%) original, plugged-in 1 (fresh). Paired verifiable share S3 - X, fresh: S1 +0.596 [+0.435, +0.725]; S1E +0.044 [-0.065, +0.149]; Q0 -0.199 [-0.287, -0.109];
-QG -0.228 [-0.304, -0.152]; original: S1 +0.573, S1E -0.077 [-0.162, 0.000], Q0 -0.259, QG -0.273, S2-orig +0.043 [-0.129, +0.231] (the checks differ, as in Amendment 12).
+QG -0.228 [-0.304, -0.152]; original: S1 +0.573, S1E -0.077 [-0.162, 0.000], Q0 -0.259, QG -0.273, S2-orig +0.056 [-0.111, +0.241] (the checks differ, as in Amendment 12).
 
 **Classifier defect found after the run (reported, not fixed in `classify_provsql.py`).** The registered classifier tests `\bprob\b` in the final query to detect a read of the column `prob`, so
 the alias `AS prob` (`SELECT probability_evaluate(provenance()) AS prob`) makes a declarative query hybrid. 25 fresh and 30 original records carry that alias. The hand check of 20 answers (seed
@@ -588,7 +588,7 @@ Replicates (amendment 11's S1 and QG fresh): S3 - S1 (a11) fresh +0.074 [-0.022,
 
 ### Deviations
 - The classifier defect above (found by the hand check after the run; the registered numbers are primary and unchanged). `amend14.py` gained the hand check and the variant after the run (readings 8a, 8b), both flagged.
-- Amendment 13's S2-orig was not complete (139 of 143) when analysed; paired readings use the questions it had, as registered.
+- Amendment 13's S2-orig was not complete (139 of 143) when first analysed; the readings were rerun on all 143 once it completed (update of 2026-12-03 above).
 - Margaret: a key-prefix check wrote the prefix for a second to a file in `/dev/shm` (memory, removed at once); no key was written anywhere else.
 - Nothing else: no harness change, no rerun, no LLM error, 2 clients throughout.
 
