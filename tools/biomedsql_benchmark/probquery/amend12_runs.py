@@ -2,7 +2,7 @@
 heavy-job lock (heavy.py), four lanes at once (at most four clients against
 ILAAS), the helpers of amend11_runs.py.
 
-    ( . ~/.secret_env >/dev/null 2>&1; nohup /usr/local/bin/uv run --no-sync \\
+    ( . ~/.secrets_env >/dev/null 2>&1; nohup /usr/local/bin/uv run --no-sync \\
       --with duckdb --with psutil python amend12_runs.py dev|scored ENGINE_DIR ) &
 
 ``dev``: the 44 fresh dev questions, the four arms (one lane each). ``scored``:

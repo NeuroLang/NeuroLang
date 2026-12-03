@@ -5,7 +5,7 @@ prompt and whose user message is 'ok', minus the same request with an empty
 system message ('x'). The tool definitions are excluded. The key is read from
 the environment variable ILAAS_API_KEY and never printed.
 
-    ( . ~/.secret_env; python tokens_s12.py > results/prompts/tokens_s12.txt )
+    ( . ~/.secrets_env; python tokens_s12.py > results/prompts/tokens_s12.txt )
 """
 import json
 import os
