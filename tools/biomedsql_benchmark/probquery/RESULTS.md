@@ -520,7 +520,7 @@ Protocol `PROTOCOL.md` amendment 14 (`PROTOCOL14.at`, commit f536ff228; dev comm
 Amendment 10's, byte for byte (`git diff fcef41c96 HEAD` empty for them); only the environment changes (`qwen-3.8-27b`, ILAAS, `max_tokens` 8,000). The clients ran on
 Margaret `normal` nodes (job 1008489 dev, 1008490 fresh, 1008491 original; two clients at once), each with its own PostgreSQL 18.7 + ProvSQL 1.14.0 server on a copy of the read-only
 template. **No LLM error, no rerun, no retry; probabilities unchanged after every question (279 of 279).** The model is not Qwen3.6-27B: Amendment 10's readings are carried over to a
-new model (Amendment 10 registered no prediction, so none is judged here). The dev run answered 44 of 44 (gate OK; 43 correct, 8 questions with a ProvSQL refusal, all but one recovered).
+new model (Amendment 10 registered no prediction, so none is judged here). The dev run answered 44 of 44 (gate OK; 43 correct, 3 questions with a ProvSQL refusal, all three final answers correct).
 
 ### Per cell (accuracy and verifiable share, mean [95% CI over templates]; verifiable = S3 declarative (registered classifier), self-contained SQL, declarative Datalog: different checks)
 | cell | n | correct | verifiable | model calls | no answer |

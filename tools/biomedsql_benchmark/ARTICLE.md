@@ -541,7 +541,7 @@ H2 asks whether the Datalog arm's advantage is that of a probabilistic query lan
 
 On the fresh set S3 is correct on 0.941 [0.88, 0.99], as many as Q0 (0.941; difference 0.000 [-0.087, +0.101]) and above plain SQL (S1 0.875; +0.066 [-0.007, +0.138]) and the rule-told SQL (S1E 0.890; +0.051 [-0.029, +0.123]),
 and below QG (0.971; -0.029 [-0.090, +0.022]). On the original set it is 0.895, below QG by 0.091 [0.042, 0.150] and equal to S1, S1E and the code interpreter (S4). The errors are in P6 and P7 (conditionals, expected counts):
-P1 to P5 are 109 of 110 on the fresh set. With the registered classifier 76% (fresh) and 71% (original) of its final queries are declarative (one probability function, no arithmetic): 0.596 [0.435, 0.725] above S1's
+P1 to P5 are 99 of 100 on the fresh set. With the registered classifier 76% (fresh) and 71% (original) of its final queries are declarative (one probability function, no arithmetic): 0.596 [0.435, 0.725] above S1's
 self-contained share and level with S1E's, but 0.20 to 0.23 below the Datalog arms. The classifier counts the alias `AS prob` as a read of the column `prob`; a hand check agrees with it on 17 of 20 answers, the three
 disagreements being this alias, and ignoring it raises S3's declarative share to 95% (fresh) and 92% (original), about the Datalog arms' (-0.015 [-0.075, +0.037] against Q0 fresh; reported beside the registered numbers, post hoc).
 So the probabilistic-SQL arm closes most of the verifiability gap of the SQL arms, and part of the accuracy gap to the guided Datalog arm; what remains is on the hardest levels. It is also faster per answer than

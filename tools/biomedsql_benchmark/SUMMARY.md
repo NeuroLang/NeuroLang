@@ -190,7 +190,7 @@ Arm S3 = SQL on PostgreSQL + ProvSQL 1.14.0, read like the Datalog arm; run from
 | Q0 / QG | 0.941 / 0.971 | 0.963 / 0.993 | 0.951 / 0.986 | 0.972 / 0.986 |
 
 - S3 - S1 fresh +0.066 [-0.007, +0.138]; S3 - S1E +0.051 [-0.029, +0.123]; S3 - Q0 0.000 [-0.087, +0.101]; S3 - QG -0.029 [-0.090, +0.022] (original: -0.091 [-0.150, -0.042]); S3 - S4 +0.015 [-0.058, +0.080] fresh.
-- Errors are in P6-P7; P1-P5 are 109 of 110 correct (fresh). Model time per answer 14.3 s (S1 36, QG 49).
+- Errors are in P6-P7; P1-P5 are 99 of 100 correct (fresh). Model time per answer 14.3 s (S1 36, QG 49).
 - Classifier defect (alias `AS prob` counted as a read of `prob`): the hand check agrees on 17/20; registered numbers kept, a post hoc variant beside them.
 
 ## 3. Scaling: NeuroLang's lifted inference against ProbLog and Scallop (`scaling/`)
