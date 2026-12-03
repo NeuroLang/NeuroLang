@@ -591,3 +591,68 @@ Replicates (amendment 11's S1 and QG fresh): S3 - S1 (a11) fresh +0.074 [-0.022,
 - Amendment 13's S2-orig was not complete (139 of 143) when analysed; paired readings use the questions it had, as registered.
 - Margaret: a key-prefix check wrote the prefix for a second to a file in `/dev/shm` (memory, removed at once); no key was written anywhere else.
 - Nothing else: no harness change, no rerun, no LLM error, 2 clients throughout.
+
+## Amendment 13: the qwen-3.8-27b cells that replace the remaining Qwen3.6-27B runs (S0, S2 on the original engine)
+- **Model and route:** qwen-3.8-27b on ILAAS, as amendments 11 and 12. NeuroLang `9848159f5` (pinned by content: the Margaret copy of the original
+  Qwen3.6 S2 run has no `.git`; see `PROTOCOL.md`), `results/check_lifted_a13.txt`: 170 questions exact, 0 mismatches or refusals.
+- **Run:** one driver (`amend13_runs.py scored`), one heavy-job lock turn, started 3 December about 17:20 once Amendment 12's lock was released (its three
+  leftover wait-loops, which matched `pgrep -f amend12_runs.py` forever, had to be stopped by their session first), ended 21:45; three lanes (S2-orig
+  first half, S2-orig second half, S0), up to four ILAAS clients in total with Amendment 12 and 14 never at once. Client-hours: S0 1.4, S2-orig 7.2.
+- **Failures:** 0 `LLMError`, 0 retried requests, no infrastructure rerun (the `rerun` phase had nothing to rerun). S0: 2 replies cut at `max_tokens`
+  (no `ANSWER:` line, counted wrong). S2-orig: 4 questions with no answer (3 after the 25 steps, 1 `No valid query after 25 steps`), 3 replies cut at
+  `max_tokens`; they are counted wrong and declared "none" by the classifier. Prompt tokens by the server: S0 3,338, S2-orig 4,572
+  (`results/prompts/tokens_s13.txt`).
+- Cells: `results/qwen38-27b-ilaas-s0-original/S0.jsonl` (143), `-s2orig-original/S2.jsonl` (71) and `-s2orig-original-r/S2.jsonl` (72: the second half).
+  Analysis: `amend13.py` -> `results/amend13_analysis.txt`, `results/amend13_numbers.json`. Reading 3 reads Amendment 12's cells
+  `qwen38-27b-ilaas-a12-q0-fresh` and `-a12-qg-fresh` (136 each), which this amendment did not run.
+
+**Reading 1, S0 (the model alone), original set.** Accuracy 0.056 [0.000, 0.126] (8 of 143): P1 4/18, P6 4/21, P2 P3 P4 P5 P7 0.
+
+**Reading 2, original set** (correct = within 1e-3, P7 1%; intervals resample templates; paired by question):
+
+| Cell | Accuracy | Declarative share | Classes (declarative / hybrid / hand-grounded / none) |
+|---|---|---|---|
+| S2-orig (NeuroLang `9848159f5`, no guidance) | 0.867 [0.753, 0.959] | 0.657 [0.514, 0.790] | 94 / 28 / 17 / 4 |
+| Q0 (amendment 11, e3ff28833) | 0.951 [0.858, 1.000] | 0.972 [0.937, 1.000] | 139 / 2 / 2 / 0 |
+| QG | 0.986 [0.957, 1.000] | 0.986 [0.965, 1.000] | 141 / 0 / 2 / 0 |
+
+| Difference | Accuracy | Declarative share |
+|---|---|---|
+| S2-orig − Q0 | −0.084 [−0.160, −0.021] (0 better, 12 worse; McNemar p = 0.0005) | −0.315 [−0.443, −0.197] (0 better, 45 worse) |
+| QG − S2-orig | +0.119 [+0.040, +0.216] (17 better, 0 worse; p < 0.0001) | +0.329 [+0.208, +0.457] (47 better, 0 worse) |
+
+Per level, S2-orig − Q0 accuracy: P3 −0.056, P5 −0.125, P6 −0.190, P7 −0.222; P1, P2 and P4 0. QG − S2-orig: P3 +0.056, P5 +0.167, P6 +0.381, P7 +0.222.
+
+**Reading 3, fresh set (amendment 12's cells), Q0 against QG.** Q0 fresh 0.941 [0.846, 1.000], declarative 0.963 (131 / 1 hybrid / 3 hand-grounded /
+1 none); QG fresh 0.971 [0.934, 1.000], declarative 0.993. QG − Q0: accuracy +0.029 [−0.022, +0.103] (6 better, 2 worse; McNemar p = 0.289);
+declarative +0.029 [+0.000, +0.066] (5 better, 1 worse); P6 +0.167 [−0.167, +0.667].
+
+**Reading 4, hidden / plugged in / computed (`classify_sql.py`) and the "by hand" share, original set.**
+- S1 (SQL arm; amendment 11): computed (self-contained) 22 (15%), hidden (not self-contained) 87 (61%), plugged in (typed constants) 34 (24%).
+- By hand (hidden, or M5 > 0): S1 0.832 [0.706, 0.933] (143); **S2-orig 0.194 [0.087, 0.333] (139 answers with a program)**; Q0 0.014 [0.000, 0.043]; QG 0.000.
+
+**Reading 5, `measures_code.py` shares, original set** (M5 > 0 / IS > 0 / neither; S0 has no program):
+
+| Cell | M5 > 0 | IS > 0 | neither |
+|---|---|---|---|
+| S2-orig (139) | 0.194 | 0.187 | 0.676 |
+| Q0 (143) | 0.014 | 0.021 | 0.972 |
+| QG (143) | 0.000 | 0.014 | 0.986 |
+| S1 (143) | 0.245 | 0.524 | 0.441 |
+
+**Reading 6, P7 of S2-orig.** 17 of 18 answered, 14 right; 16 of 18 are expected counts written as one `PROB` per element and summed (`EXPECT` does not exist
+on that engine), 13 of them right; 0 are classed `hand-coded` (they are `hybrid`: the classifier reads the sum as arithmetic on `PROB` values).
+
+**Predictions** (`PROTOCOL.md`, Amendment 13), whichever way:
+1. S0 below 10% accuracy: **held** (0.056).
+2. S2-orig below Q0 in declarative share: **confirmed** (−0.315, the interval excludes 0).
+3. S2-orig below Q0 in accuracy, QG above S2-orig in both: **confirmed** (−0.084; +0.119 and +0.329).
+4. By-hand share of S2-orig above Q0's: **confirmed** (0.194 against 0.014).
+5. At least 9 of 18 P7 answers of S2-orig are one `PROB` per element: **confirmed** (16 of 18).
+
+**Falsification criterion** (S2-orig's declarative share within 5 points of Q0's would leave the claim unsupported on this model): the difference is 31.5
+points, so the claim that the engine fixes and `EXPECT`, not the model, moved the answers to the declarative form is **supported on qwen-3.8-27b**, as on
+Qwen3.6-27B (S2-orig 0.657 here against 0.63 there).
+
+**Notes.** The by-hand and `measures_code` shares for S2-orig are over the 139 answers with a program; the 4 questions without an answer are excluded
+there, not counted as by-hand. The S2-orig cell was run with the syntax reference of the old NeuroLang, which differs from Q0's (disclosed in the amendment).
