@@ -820,3 +820,8 @@ declarative share on qwen-3.8-27b is within 5 points of Q0's, the claim is **not
 **Fixed now.** The questions, gold, schema, prompts, guidance, step cap (25), temperature (0), `max_tokens` (8,000), the model, the NeuroLang commit
 `9848159f5`, the readings and the predictions. Every reading is reported, whichever way it comes out. An engine bug found on the way is fixed at the root in a
 separate NeuroLang PR on master with a brute-force test, never worked around.
+
+**Run-time note (2026-12-03, after the scored runs started; no prompt, rule or reading changes).** The scored runs started once Amendment 12's lock
+turn was released (its three leftover wait-loops, which matched `pgrep -f amend12_runs.py` forever, were stopped by their session first). The ILAAS
+preflight passed. The prompt token counts, left to the first run above, are in `results/prompts/tokens_s13.txt`, counted by the server's
+`usage.prompt_tokens` as in Amendment 12: **S0 3,338, S2-orig 4,572** (tool definitions excluded).
