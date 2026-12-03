@@ -178,6 +178,21 @@ declarative Datalog (two different checks).
 - 0 LLM errors in 830 scored questions of this amendment (no rerun). The Datalog dev run was stopped at 21 and 20 of 44 (pre-run note).
 - Files: `probquery/results/amend12_analysis.txt`, `amend12_dev.txt`, `calls_taxonomy_a12.txt`, `RESULTS.md` (Amendment 12), cells `qwen38-27b-ilaas-a12-*`.
 
+### 2.5c Amendment 14: ProvSQL (a probabilistic SQL) as an agent arm, qwen-3.8-27b (ILAAS)
+
+Arm S3 = SQL on PostgreSQL + ProvSQL 1.14.0, read like the Datalog arm; run from Margaret CPU nodes with the model on ILAAS; amendment 10's harness, prompt and classifier unchanged; no prediction registered;
+0 errors, no rerun (`probquery/results/amend14_analysis.txt`, `RESULTS.md` Amendment 14, cells `qwen38-27b-ilaas-s3-*`).
+
+| arm | fresh: correct | fresh: verifiable | original: correct | original: verifiable |
+|---|---|---|---|---|
+| S3 (ProvSQL) | 0.941 | 0.765 (0.949 with the alias `AS prob` ignored) | 0.895 | 0.713 (0.916) |
+| S1 / S1E | 0.875 / 0.890 | 0.169 / 0.721 | 0.881 / 0.902 | 0.140 / 0.790 |
+| Q0 / QG | 0.941 / 0.971 | 0.963 / 0.993 | 0.951 / 0.986 | 0.972 / 0.986 |
+
+- S3 - S1 fresh +0.066 [-0.007, +0.138]; S3 - S1E +0.051 [-0.029, +0.123]; S3 - Q0 0.000 [-0.087, +0.101]; S3 - QG -0.029 [-0.090, +0.022] (original: -0.091 [-0.150, -0.042]); S3 - S4 +0.015 [-0.058, +0.080] fresh.
+- Errors are in P6-P7; P1-P5 are 109 of 110 correct (fresh). Model time per answer 14.3 s (S1 36, QG 49).
+- Classifier defect (alias `AS prob` counted as a read of `prob`): the hand check agrees on 17/20; registered numbers kept, a post hoc variant beside them.
+
 ## 3. Scaling: NeuroLang's lifted inference against ProbLog and Scallop (`scaling/`)
 
 - **Queries:**
@@ -287,7 +302,7 @@ declarative Datalog (two different checks).
 
 ## 6. Open items
 
-0. Amendment 10 (ProvSQL agent arm S3, Qwen): queued on the GPU servers (estimated 4 December); its readings come from `amend10.py`.
+0. Amendment 10 (ProvSQL agent arm S3, Qwen3.6-27B): queued on the GPU servers (estimated 4 December); its readings come from `amend10.py`. Amendment 14 ran the same arm on qwen-3.8-27b (section 2.5c).
 
 1. P5d: the lifted solvers refuse the single `PROB[...]` the guided agent insists on (2 questions per set unanswered);
    check whether it can lift, as an engine improvement.

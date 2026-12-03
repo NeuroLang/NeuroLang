@@ -513,3 +513,81 @@ The database (PostgreSQL 18.7 + ProvSQL 1.14.0, the twelve tables, the uncertain
 unchanged after a question, `probability_evaluate(a | b)` and `expected(COUNT(*))` answer, the loop tested end to end with a scripted client.
 **No model answer exists**: the two vLLM servers (Slurm 1003962 hopper, 1003963 ampere) are queued, with a Slurm start estimate of
 4 December; the dev run, then the two scored cells and the server's cancellation are chained on them. Sonnet 5.5 is deferred (not run).
+
+## Amendment 14: the ProvSQL arm S3 on qwen-3.8-27b (ILAAS), run from Margaret CPU nodes
+Protocol `PROTOCOL.md` amendment 14 (`PROTOCOL14.at`, commit f536ff228; dev commit 5b050f75c), analysis `amend14.py` -> `results/amend14_analysis.txt`, dev
+`results/amend14_dev.txt`, cells `results/qwen38-27b-ilaas-s3-{fresh,original}` (+ `fresh/dev`). The harness, prompt (`s3_system_prompt.txt`), classifier and dev gate are
+Amendment 10's, byte for byte (`git diff fcef41c96 HEAD` empty for them); only the environment changes (`qwen-3.8-27b`, ILAAS, `max_tokens` 8,000). The clients ran on
+Margaret `normal` nodes (job 1008489 dev, 1008490 fresh, 1008491 original; two clients at once), each with its own PostgreSQL 18.7 + ProvSQL 1.14.0 server on a copy of the read-only
+template. **No LLM error, no rerun, no retry; probabilities unchanged after every question (279 of 279).** The model is not Qwen3.6-27B: Amendment 10's readings are carried over to a
+new model (Amendment 10 registered no prediction, so none is judged here). The dev run answered 44 of 44 (gate OK; 43 correct, 8 questions with a ProvSQL refusal, all but one recovered).
+
+### Per cell (accuracy and verifiable share, mean [95% CI over templates]; verifiable = S3 declarative (registered classifier), self-contained SQL, declarative Datalog: different checks)
+| cell | n | correct | verifiable | model calls | no answer |
+|---|---|---|---|---|---|
+| **S3 fresh** | 136 | 0.941 [0.88, 0.99] | 0.765 [0.69, 0.84] | 4.1 | 4 |
+| S1 fresh | 136 | 0.875 [0.81, 0.94] | 0.169 [0.07, 0.29] | 3.6 | 0 |
+| S1E fresh | 136 | 0.890 [0.83, 0.94] | 0.721 [0.62, 0.81] | 5.2 | 2 |
+| Q0 fresh | 136 | 0.941 [0.85, 1.00] | 0.963 [0.93, 0.99] | 4.7 | 1 |
+| QG fresh | 136 | 0.971 [0.93, 1.00] | 0.993 [0.98, 1.00] | 4.2 | 0 |
+| S4 run B fresh | 136 | 0.926 [0.88, 0.97] | - | 3.4 | 0 |
+| **S3 original** | 143 | 0.895 [0.84, 0.95] | 0.713 [0.64, 0.79] | 4.0 | 8 |
+| S1 / S1E original | 143 | 0.881 / 0.902 | 0.140 / 0.790 | 3.2 / 4.9 | 0 / 0 |
+| Q0 / QG original | 143 | 0.951 / 0.986 | 0.972 / 0.986 | 4.8 / 4.5 | 0 / 0 |
+| S4 run A / run B original | 143 | 0.902 / 0.902 | - | 3.3 | 0 |
+| S0 original | 143 | 0.056 | - | 1.0 | 2 |
+| S2-orig original | 139 of 143 | 0.863 [0.74, 0.96] | 0.676 [0.54, 0.80] | 7.4 | 4 |
+(S2-orig is amendment 13's, still running when this was analysed: the paired readings use the 139 questions it has, as registered.)
+
+S3 by level, fresh: P1 18/18, P2 18/18, P3 18/18, P4 22/22, P5 23/24, P6 14/18, P7 15/18. Original: 18/18, 17/18, 18/18, 24/26, 20/24, 14/21, 17/18.
+Of S3's 8 wrong answers on the fresh set, 4 are no answer (3 on P7, 1 on P5: several rows returned or no number) and 4 are wrong numbers (all P6, conditional questions).
+
+### Paired accuracy, S3 - X (same model, questions both have; 95% interval over templates)
+| X | fresh, all levels | fresh, P4-P7 | original, all levels | original, P4-P7 |
+|---|---|---|---|---|
+| S1 | +0.066 [-0.007, +0.138] | +0.085 [-0.024, +0.183] | +0.014 [-0.068, +0.105] | +0.011 [-0.115, +0.151] |
+| S1E | +0.051 [-0.029, +0.123] | +0.049 [-0.075, +0.159] | -0.007 [-0.067, +0.053] | +0.000 [-0.094, +0.094] |
+| Q0 | +0.000 [-0.087, +0.101] | +0.000 [-0.143, +0.167] | -0.056 [-0.128, +0.027] | -0.079 [-0.190, +0.054] |
+| QG | -0.029 [-0.090, +0.022] | -0.061 [-0.155, +0.013] | -0.091 [-0.150, -0.042] | -0.135 [-0.218, -0.065] |
+| S4 (run B) | +0.015 [-0.058, +0.080] | +0.012 [-0.107, +0.113] | -0.007 [-0.073, +0.067] | +0.000 [-0.106, +0.110] |
+| S4 (run A) | | | -0.007 [-0.059, +0.048] | +0.000 [-0.082, +0.083] |
+| S2-orig | | | +0.043 [-0.035, +0.130] (139) | +0.071 [-0.049, +0.212] |
+| S0 | | | +0.839 [+0.725, +0.923] | +0.798 [+0.627, +0.913] |
+Reading: a probabilistic SQL answers as accurately as the Datalog arm without guidance (fresh: identical, 128 of 136), and more accurately than plain SQL by 0.07 on the fresh
+set (the interval touches 0), but the guided Datalog arm is above it, significantly on the original set (-0.091 [-0.150, -0.042]; P5-P7 -0.159 [-0.263, -0.076]). Against the code interpreter (S4)
+and S1E, no difference. The gap to QG is concentrated in P6-P7 (conditionals and expected counts).
+
+### Verifiable share (registered classifier, `classify_provsql.py`)
+S3 fresh: declarative 104 (76%), hand-grounded 1, hybrid 27 (20%), none 4. Original: declarative 102 (71%), hand-coded 1, hand-grounded 1, hybrid 31 (22%), none 8. Hidden: 0 by construction;
+computed 131 (96%) fresh, 135 (94%) original, plugged-in 1 (fresh). Paired verifiable share S3 - X, fresh: S1 +0.596 [+0.435, +0.725]; S1E +0.044 [-0.065, +0.149]; Q0 -0.199 [-0.287, -0.109];
+QG -0.228 [-0.304, -0.152]; original: S1 +0.573, S1E -0.077 [-0.162, 0.000], Q0 -0.259, QG -0.273, S2-orig +0.043 [-0.129, +0.231] (the checks differ, as in Amendment 12).
+
+**Classifier defect found after the run (reported, not fixed in `classify_provsql.py`).** The registered classifier tests `\bprob\b` in the final query to detect a read of the column `prob`, so
+the alias `AS prob` (`SELECT probability_evaluate(provenance()) AS prob`) makes a declarative query hybrid. 25 fresh and 30 original records carry that alias. The hand check of 20 answers (seed
+20261202, the classes recorded by hand before the script's output for them was read) agrees with the script on **17 of 20**; the 3 disagreements (original P4b-2, P4d-5, P5c-3) are this alias. A post hoc
+variant that ignores `AS prob` (reading 8b of `amend14.py`, beside the registered numbers, never instead of them) gives declarative **129 (95%) fresh and 131 (92%) original**; then S3 - S1E is
++0.228 [+0.119, +0.341] (fresh) and +0.126 [+0.042, +0.218] (original), S3 - Q0 -0.015 [-0.075, +0.037] and -0.056 [-0.095, -0.020], S3 - QG -0.044 [-0.101, 0.000] and -0.070 [-0.129, -0.020].
+All 27 fresh and all 31 original registered "hybrids" are correct answers. The two sessions should decide whether Amendment 10's classifier (its own file) is fixed before its Qwen3.6 run.
+
+### Measures, time, refusals
+M1-M6 of the final query, fresh: S3 288 characters, 7.7 lines, 1.4 joins, 1.7 sub-SELECTs, 0.1 aggregates, 0.1 arithmetic operators; S1 122 / 2.4 / 0.1 / 0.3 / 0.1 / 2.4; S1E 347 / 10.1 / 1.3 / 1.9 / 1.3 / 6.2
+(Datalog: 144 and 146 characters, 1.7 and 1.6 lines). S3 holds the probability logic in ProvSQL, so it has no arithmetic left (like Datalog) but longer queries than S1 (joins, sub-SELECTs, as S1E). Model time per answer: S3
+14.3 s (fresh), S1 36.4, S1E 42.1, Q0 55.6, QG 48.5; wall per answer S3 15.5 s against 143.9 s for QG (the engine's tool time is 46 to 57 s, ProvSQL's 0.2 s). No GPU cost applies on ILAAS.
+ProvSQL refused a query on 6 fresh and 9 original questions (an uuid used with `AND`/`OR`/`NOT` instead of `&`, `|`, `cond`; "subquery over a provenance-tracked relation not supported"; "DISTINCT on aggregate
+results not supported"; `provenance()` on a table without provenance): the model rewrote and the final answer was correct in all but one (fresh P6b-0). No timeout.
+Replicates (amendment 11's S1 and QG fresh): S3 - S1 (a11) fresh +0.074 [-0.022, +0.179], S3 - QG (a11) -0.037 [-0.097, +0.015], S3 - S1 (a11) original +0.000.
+
+### Examples (S3, original and fresh)
+- Fresh P1a-0, "probability that the SMR test of gene RNF40 in dataset multiancestry is evidence that RNF40 mediates AD": `SELECT probability_evaluate(provenance()) FROM test_evidence WHERE gene = 'RNF40'
+  AND dataset = 'multiancestry' AND disease = 'AD'` (3 steps, 5 s, 0.0874, correct; declarative).
+- Original P6a-1, "given that PSMB9, a target of Bortezomib, has evidence in a blood dataset, ... Bortezomib targets a gene with evidence in a reliable QTL dataset": a single
+  `SELECT probability_evaluate(a | b) AS p FROM (SELECT (SELECT provenance() FROM (SELECT DISTINCT 1 ...) x) AS a, (SELECT provenance() FROM (...) y) AS b) e`, the conditional of ProvSQL (6 steps, answer 0.878,
+  gold 0.976: **wrong**; declarative in form, but the event `a` is restricted to blood datasets, which the question does not ask for).
+- Original P7b-1, "expected number of target genes of Enalapril Maleate with evidence in a reliable dataset": `SELECT expected(COUNT(*)) FROM (SELECT DISTINCT g.gene FROM drug_target g JOIN test_evidence te ... JOIN dataset_reliable dr ...) x`
+  (3 steps, 9.7 s, correct): the same shape as the Datalog `EXPECT`.
+
+### Deviations
+- The classifier defect above (found by the hand check after the run; the registered numbers are primary and unchanged). `amend14.py` gained the hand check and the variant after the run (readings 8a, 8b), both flagged.
+- Amendment 13's S2-orig was not complete (139 of 143) when analysed; paired readings use the questions it had, as registered.
+- Margaret: a key-prefix check wrote the prefix for a second to a file in `/dev/shm` (memory, removed at once); no key was written anywhere else.
+- Nothing else: no harness change, no rerun, no LLM error, 2 clients throughout.

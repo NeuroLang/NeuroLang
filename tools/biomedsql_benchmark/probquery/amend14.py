@@ -27,6 +27,7 @@ S1E's ``self-contained`` (classify_sql), Q0, QG and S2-orig's ``declarative``
 
 import argparse
 import json
+import re
 from collections import Counter
 
 import numpy as np
@@ -145,6 +146,61 @@ def cell_table(title, cells, rng):
         print(f"{name:<14}{len(ids):>4} {out[0]:>17} {out[1]:>17}{calls:>7.1f}{none:>6}")
 
 
+# Added after the run (see RESULTS.md, amendment 14): the registered classifier
+# reads any word "prob" as the column `prob`, so the alias "AS prob" makes a
+# declarative query hybrid. `classify_provsql.py` is not changed; this is a
+# variant that ignores the alias, reported beside it, never instead of it.
+ALIAS = re.compile(r"(?i)\bas\s+prob\b")
+
+
+def alias_variant(recs, texts):
+    out = {}
+    for i, r in recs.items():
+        v = dict(r)
+        v["final_query"] = ALIAS.sub("AS p", r.get("final_query") or "")
+        v["declarative"] = classify_provsql.classify(v, texts[i]) == "declarative"
+        v["verif"] = v["declarative"]
+        out[i] = v
+    return out
+
+
+HAND_SEED = 20261202
+# Classes assigned by hand, by reading each question and final query, to the 20
+# answers drawn below (seed 20261202, over the answered records of both cells,
+# sorted by (cell, id)), before the script's classes for them were printed.
+HAND = {("fresh", "P1a-0"): "declarative", ("fresh", "P2a-1"): "declarative",
+        ("fresh", "P2c-1"): "declarative", ("fresh", "P3a-4"): "declarative",
+        ("fresh", "P3a-5"): "declarative", ("fresh", "P3b-4"): "declarative",
+        ("fresh", "P4d-4"): "declarative", ("fresh", "P5d-1"): "declarative",
+        ("fresh", "P7a-1"): "declarative", ("fresh", "P7c-1"): "declarative",
+        ("fresh", "P7c-3"): "declarative", ("original", "P1b-3"): "declarative",
+        ("original", "P3b-4"): "declarative", ("original", "P3b-5"): "declarative",
+        ("original", "P4b-2"): "declarative", ("original", "P4d-5"): "declarative",
+        ("original", "P5c-3"): "declarative", ("original", "P6a-1"): "declarative",
+        ("original", "P6a-2"): "declarative", ("original", "P7b-1"): "declarative"}
+
+
+def handcheck(s3):
+    items = sorted((cell, i) for cell, recs in (("fresh", s3["fresh"]),
+                                                ("original", s3["orig"]))
+                   for i, r in recs.items() if r["answer"] is not None)
+    idx = sorted(np.random.default_rng(HAND_SEED).choice(len(items), 20,
+                                                         replace=False))
+    drawn = [items[k] for k in idx]
+    assert set(drawn) == set(HAND), "the draw differs from the recorded one"
+    print("\n8a. Hand check of 20 answers (seed 20261202): hand class vs "
+          "classify_provsql.py")
+    agree = 0
+    for cell, i in drawn:
+        r = s3["fresh" if cell == "fresh" else "orig"][i]
+        ok = r["cls"] == HAND[(cell, i)]
+        agree += ok
+        if not ok:
+            print(f"  {cell} {i}: hand {HAND[(cell, i)]}, script {r['cls']} "
+                  f"(alias 'AS prob': {bool(ALIAS.search(r['final_query'] or ''))})")
+    print(f"  agreement {agree}/20")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", action="store_true")
@@ -228,6 +284,23 @@ def main():
     print("\n6. Refusals and timeouts")
     for st in ("fresh", "orig"):
         amend10.refusals(f"S3 {st}", s3[st])
+
+    handcheck(s3)
+    print("\n8b. Declarative share with the alias 'AS prob' not counted as a read "
+          "of the column prob (post hoc variant, beside the registered one)")
+    for st in ("fresh", "orig"):
+        texts = {i: q["question"] for i, q in load_set(st)[0].items()}
+        v = alias_variant(s3[st], texts)
+        n = len(v)
+        print(f"  S3 {st}: declarative {sum(r['declarative'] for r in v.values())} "
+              f"({sum(r['declarative'] for r in v.values()) / n:.0%}) against "
+              f"{sum(r['declarative'] for r in s3[st].values())} registered; "
+              f"records with the alias {sum(bool(ALIAS.search(r.get('final_query') or '')) for r in s3[st].values())}")
+        for k in ("S1E", "Q0", "QG"):
+            print(f"  S3(variant) - {k} {st}:", end="")
+            paired(v, cmp_[st][k], "verif", rng, "verifiable share")
+            print(f"  S3(variant) - {k} {st} P4-P7:", end="")
+            pair_levels(v, cmp_[st][k], "verif", rng, HARD, "verifiable share")
 
     print("\n7. Replicates (amendment 11's cells, same questions), S3 - replicate")
     for st in ("fresh", "orig"):
