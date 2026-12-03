@@ -632,3 +632,92 @@ implemented here from their definitions above, for all three languages, so the c
 infrastructure failure (an `LLMError`: the server unreachable, a timeout, retries exhausted) counts as no answer in the protocol count, is listed, and
 is rerun once in a `-rerun` folder, reported separately (never merged into the protocol count). The prompt, harness, measures and analysis do not
 change after this commit; every reading and prediction is reported, whichever way it comes out.
+
+## Amendment 12, before any scored model call (2026-12-03): amendment 9's SQL arms and amendment 8's Datalog arms on qwen-3.8-27b (ILAAS)
+**Why.** Amendment 9 (S1 against S1E on Qwen3.6-27B) never ran a scored call: the GPU queue of Margaret blocked it for more than a day and its jobs
+were cancelled (nothing of it was run, so its prompts, rule, check and four predictions stand unchanged and are carried over here). The user chose
+ILAAS (`https://devllm.ilaas.fr/v1`) instead. ILAAS does not serve Qwen3.6-27B; the model that handles tool calls is `qwen-3.8-27b` (`qwen-3.6-35b-instruct`
+answers HTTP 400 to requests with tools; amendment 11). **All four arms run on `qwen-3.8-27b`, so every comparison below is within that one model.** Its
+results are not comparable with amendments 4 to 8 except as a second model (exploratory reading 5). *Numbering:* the request that started this work
+called it "amendment 10"; amendments 10 (ProvSQL, S3) and 11 (code interpreter, S4) were written meanwhile by other sessions, so this is amendment 12.
+
+**What already exists, said before the runs.** Amendment 11 ran qwen-3.8-27b on ILAAS yesterday, under the same harness and prompts: S1 on both sets,
+Q0 on the original set, QG on both sets (`results/qwen38-27b-ilaas-{s1,q0,qg}-*`; amendment 11's analysis is in `results/amend11_analysis.txt` and
+`RESULTS.md`). The author of this amendment has counted their records, times and retries but has **not read their accuracy or any analysis of them**; they
+are nevertheless known to exist and may have been read by others, so readings that use only new cells are the blind ones. **Decision, before any run:**
+- **S1, S1E (both sets) and Q0, QG on the fresh set are run again, now, under tags `qwen38-27b-ilaas-a12-<arm>-<set>`.** S1 and S1E run at the same
+  time on the same server, so the paired S1E - S1 reading has a same-run control; likewise Q0 and QG. Amendment 11's S1 (both sets) and QG fresh cells
+  are loaded by `amend12.py` only as **replicates** (a12 - a11 paired by question), in no prediction.
+- **Q0 and QG on the original set are not rerun** (about 5 client-hours each at 2 minutes a question, and the original set is secondary): amendment 11's
+  cells `qwen38-27b-ilaas-q0-original` and `-qg-original` (`-r`) are used, unchanged. They are not same-run controls for the a12 SQL cells (a day apart);
+  every reading that uses them is marked and secondary.
+- The harness did not change between amendment 11's protocol commit (263bf2532) and this one: `git diff 263bf2532 HEAD` touches no file of the arms
+  (`sql_agent.py`, `datalog_agent.py`, `arms.py`, `run.py`, `classify_*.py`, `score.py`).
+
+**Arms**, all on `qwen-3.8-27b`, ILAAS, `max_tokens` 8,000, temperature 0, step limit 25, no sampling seed (the client sends none; ILAAS does not take
+one into account that we know of: two identical requests of the probe below came back with 35 and 68 completion tokens, so runs are not repeatable to the
+token), one run per question and cell. The prompts are those of amendments 8 and 9, unchanged (`results/prompts/`):
+- **S1:** SQL over DuckDB (`sql_agent.py`), `PQ_SQL_RULES` unset.
+- **S1E:** S1 with `PQ_SQL_RULES=explicit`: the section `# Final query` of amendment 9 (`RULES_EXPLICIT`, frozen there, unchanged).
+- **Q0:** probabilistic Datalog on the NeuroLang engine (`datalog_agent.py`), `PQ_GUIDANCE` and `PQ_INSPECT` unset: the benchmark's guidance absent.
+- **QG:** as Q0 with `PQ_GUIDANCE=v3 PQ_INSPECT=1`, the frozen guidance bundle of amendment 8.
+Token counts of the system prompts (no Qwen3.8 tokenizer is available here; `tokens_s12.py`, `results/prompts/tokens_s12.txt`): the **server's own
+`usage.prompt_tokens`**, for a request with the prompt as system message and 'ok' as user message minus the same request with the system message 'x',
+tool definitions excluded: **S1 3,375, S1E 3,465** (the rule 90), **Q0 5,485, QG 5,730**. (Amendment 9 counted 3,374 and 3,466 with the Qwen3.6-27B-FP8
+tokenizer: the two models tokenize alike.) The prompt files are those of amendments 8 and 9, byte for byte (checked after the build, below).
+
+**NeuroLang for the Datalog arms: `e3ff28833`, the code of amendment 8 and 11.** It is the head of the still-open NeuroLang PR #1485 ("The assistant's
+syntax reference gives what the probability constructs compute"), so **#1485 is in** (its equivalences are in the syntax reference both arms read); it is
+not in master (`905f4a956` at this date). Same build as amendment 11 (`amend11_engine.sh`: a detached checkout of `e3ff28833`, the branch's `biomedsql`
+engine and `probquery` folder as of this commit, its own uv environment; lifted solvers only), at `/private/tmp/nl-a12-engine`. The SQL arms do not use
+the engine and run from this worktree's own `.venv`.
+
+**Server and concurrency.** ILAAS (OpenAI-compatible), `PQ_MODEL=qwen-3.8-27b PQ_BASE_URL=https://devllm.ilaas.fr/v1 PQ_API_KEY_ENV=ILAAS_API_KEY`;
+the key reaches only the clients' environment. Probe before this commit (a short tool-call request, 1, 2, 4, 8 in parallel): all answered, 0.3 to
+1.5 s, tool call returned, reasoning tokens in `usage.completion_tokens_details.reasoning_tokens` (30 of 68, or 0 of 35 for a few identical requests),
+reasoning text in `message.reasoning_content` (not content; the harness does not send it back), no rate limit, no HTTP error. The harness needs nothing
+special (no reasoning-parser setting: the server does it). Amendment 11 ran about 1,100 questions through four clients at once with **no `LLMError`, no
+retry of any request** (`usage.retries` empty in every record of its cells) and 6 replies cut at `max_tokens` (S1). **Concurrency is fixed at four
+clients**, one turn of the shared heavy-job lock (`/private/tmp/nmethods-heavy.queue`, `heavy.py`) for all four lanes (`amend12_runs.py`): Q0 fresh
+(S2), QG fresh (S2), S1 fresh then S1 original, S1E fresh then S1E original. The S2 lanes need about 14 GB each (the machine has 64 GB). A relaunch
+resumes each cell at its first question without a record. Cells stop after 5 LLM errors in a row (the harness's rule).
+
+**Question sets.** Fresh (primary; `questions_fresh.json`, `gold_fresh.json`: 136 scored, 44 dev) and original (secondary: 143 scored). **Dev first:**
+the 44 fresh dev questions, all four arms (`.../a12-<arm>-fresh/dev/`), only to see that the harness runs on this server; **no prompt, rule, check or
+reading changes after the dev run**; then the scored cells. Cells (the folder names do not end in `orig`, which `.gitignore` hides):
+`qwen38-27b-ilaas-a12-{s1,s1e,q0,qg}-fresh`, `-a12-{s1,s1e}-original`; reused: `qwen38-27b-ilaas-{q0,qg}-original`.
+
+**Readings and predictions** (`amend12.py`, frozen at this commit; correct = within 1e-3 of gold, P7 within 1% relative, no answer is wrong; paired by
+question; 95% percentile intervals of 10,000 draws of the templates, seed 5; SQL classes from `classify_sql.py`, Datalog's from `classify_queries.py`):
+1. **Amendment 9's readings and four predictions, carried over unchanged, on this model, fresh set** (S1E - S1 self-contained share; S1E - S1 accuracy;
+   the P4-P7 versions; calls and final-query length; the share of typed constants), with their criteria:
+   P1 *S1E raises the self-contained share a lot*: confirmed if the difference >= +0.30 with the interval above 0; not shown if 0 < d < +0.30 or the
+   interval touches 0; failed if d <= 0. P2 *accuracy falls, or rises less than the self-contained share, on P4-P7*: confirmed if the S1E - S1 accuracy
+   difference on P4-P7 is below the self-contained one (point estimates). P3 *S1E's final queries grow with the level* (lines, fresh): confirmed if mean
+   lines on P4-P7 >= 2 x those on P1-P2 and the Spearman correlation of the seven level means with the level >= 0.7; failed if the ratio < 1.5 or the
+   correlation < 0.3. P4 *S1E stays below the Datalog arms on P5-P7* (fresh, point estimates): confirmed if below both Q0 and QG, partly if below one.
+   (Here the Datalog arms are this amendment's fresh Q0 and QG, same model.)
+2. **Amendment 8's primary readings, fresh:** QG - Q0 accuracy and QG - Q0 declarative share (no prediction attached, as there).
+3. **The cross-arm reading, fresh primary and original secondary:** for all four arms, the **verifiable share** (SQL: self-contained, Datalog:
+   declarative) and the **accuracy per level**, and the six pairwise paired differences (S1E - S1, QG - Q0, S1E - QG, S1E - Q0, S1 - QG, S1 - Q0), each
+   for accuracy (all levels, P4-P7, P5-P7, each level) and for the verifiable share (all levels, P4-P7), paired by question with intervals resampling
+   templates. **The two checks differ.** "Self-contained" means the SQL, run alone, gives the answer without typed probabilities, but the probability
+   logic is whatever SQL the agent wrote; "declarative" means one PROB/EXPECT construct gives the answer (the engine does the probability logic) and no
+   arithmetic is applied to its values. A declarative program is verifiable against the question's wording; a self-contained query is reproducible and
+   complete, and verifiable only by reading its arithmetic. The difference in verifiable share between a SQL and a Datalog arm compares two checks.
+   No prediction.
+4. **Secondary:** the same on the original set (Datalog arms: amendment 11's, marked), the new S1 against amendment 11's (replicate), the a12 QG fresh
+   against amendment 11's QG fresh, per level model calls and final-query lines for every cell, the typed-constants split, the answers whose class is none.
+5. **Exploratory, no prediction: this model against Qwen3.6-27B** on the same arms and questions, paired: Q0 and QG (fresh and original) against
+   amendment 8's `qwen36-27b-g-{q0,qg}-{fresh,orig}`; S1 (original) against the old run `results/qwen36-27b` (S1E and S1 on the fresh set have no Qwen3.6
+   run). Accuracy, declarative or self-contained share, calls.
+
+**Outputs.** `results/qwen38-27b-ilaas-a12-*`; `results/amend12_dev.txt`, `results/amend12_analysis.txt` (from `amend12.py`), the call breakdown
+(`calls_taxonomy.py` on the cells, `results/calls_taxonomy_a12.txt`); a section "Amendment 12" in `RESULTS.md`, `ARTICLE.md` and `../SUMMARY.md`.
+
+**Fixed now.** Prompts, rule, harness, classifiers, scoring, step limit (25), temperature (0), `max_tokens` (8,000), the model, the concurrency (4), the
+NeuroLang commit. **Reruns:** only a question lost to an infrastructure failure (an `LLMError`: HTTP 5xx, a timeout, rate limits exhausting the
+client's retries) is rerun, **once**, in a `-rerun` folder; as in amendments 8 and 9, **the rerun record replaces the failed one in the readings**
+(amendment 11 left them out; here a question lost to the server says nothing about the arms), and the list of such questions is reported. Nothing else
+is rerun. Every reading and prediction is reported, whichever way it comes out; an engine bug found on the way is fixed at the root in a separate
+NeuroLang PR on master with a brute-force test, never worked around in the guidance.
