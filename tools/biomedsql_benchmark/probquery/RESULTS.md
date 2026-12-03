@@ -597,7 +597,7 @@ Replicates (amendment 11's S1 and QG fresh): S3 - S1 (a11) fresh +0.074 [-0.022,
   Qwen3.6 S2 run has no `.git`; see `PROTOCOL.md`), `results/check_lifted_a13.txt`: 170 questions exact, 0 mismatches or refusals.
 - **Run:** one driver (`amend13_runs.py scored`), one heavy-job lock turn, started 3 December about 17:20 once Amendment 12's lock was released (its three
   leftover wait-loops, which matched `pgrep -f amend12_runs.py` forever, had to be stopped by their session first), ended 21:45; three lanes (S2-orig
-  first half, S2-orig second half, S0), up to four ILAAS clients in total with Amendment 12 and 14 never at once. Client-hours: S0 1.4, S2-orig 7.2.
+  first half, S2-orig second half, S0), never more than four ILAAS clients in total: Amendment 12 had ended before this driver started, and Amendment 14's S3 run (two clients, another session) overlapped it. Client-hours: S0 1.4, S2-orig 7.2.
 - **Failures:** 0 `LLMError`, 0 retried requests, no infrastructure rerun (the `rerun` phase had nothing to rerun). S0: 2 replies cut at `max_tokens`
   (no `ANSWER:` line, counted wrong). S2-orig: 4 questions with no answer (3 after the 25 steps, 1 `No valid query after 25 steps`), 3 replies cut at
   `max_tokens`; they are counted wrong and declared "none" by the classifier. Prompt tokens by the server: S0 3,338, S2-orig 4,572
