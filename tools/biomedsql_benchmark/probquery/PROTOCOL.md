@@ -1097,3 +1097,70 @@ a brute-force test, never worked around in a prompt.
 ## Part B (no model call): the EFO pilot, feasibility only
 Decided separately from this amendment (`EFO_PILOT.md`, written after Amendment 16's runs are under way); no amendment 17 is written before its
 recommendation is read.
+
+## Amendment 17, before any scored model call (2026-12-04): Sonnet 5.5 on the NeuroLang arms Q0 and QG, through the Anthropic API
+**Why.** The paper reports Sonnet 5.5's NeuroLang arm only from older runs: OpenRouter, an older engine, before `EXPECT` (#1419) and before run B's
+guidance. Amendment 15 ran Sonnet on S1, S1E and S3 on the fresh and original sets and said that, without a Sonnet Q0 and QG on the fresh set,
+Amendment 9's prediction 4 is not testable and that S1E and S3 can be compared with the Datalog arms on the original set only, against old cells. This
+amendment runs Sonnet 5.5 on the same engine (`e3ff28833`), harness and prompts as qwen-3.8-27b's Q0 and QG cells (Amendments 12 and 13), so each arm of
+the paper is compared within each of two LLMs. *Numbering:* Amendments 10, 11, 13, 15 and 16 belong to the other session (ProvSQL/Qwen); 17 is ours.
+
+**What already exists, said before the runs.** *Not rerun:* Sonnet's S1, S1E, S3 (Amendment 15: `results/sonnet55-anthropic-{s1,s1e,s3}-{fresh,original}`),
+S4 (Amendment 11) and Sonnet's older NeuroLang cells, all on OpenRouter and on the original set only, kept as replicates (no prediction):
+the original S2 (`results/S2.jsonl`, 25 Nov, before the lifting fixes #1414-#1418, no benchmark guidance; its commit is not recorded for Sonnet, Amendment 13
+pinned Qwen's copy of the same period to `9848159f5`), run A (`sonnet-master`, master `b89d83164`, no benchmark guidance), run B (`sonnet-guidance`, master
+`07793ce14`, `PQ_GUIDANCE=v2`) and run D (`sonnet-inspect`, master `07793ce14`, v2 + `PQ_INSPECT=1`, the 15 questions of run B's refusals). *Known when this is written:*
+the accuracy of every comparator was printed once by `amend17.py --pre` and written to `results/amend17_numbers.json` before any call: Sonnet's old Datalog
+cells are at or near the ceiling on the original set (S2 142/143, run A 143/143, run B 143/143; declarative 112, 126, 142), Sonnet's S1E is 131/136 fresh and
+135/143 original, S1 131/136 and 138/143, S3 132/136 and 139/143. So the accuracy readings below have little room and many ties: this is said now, not found later.
+No Sonnet Q0 or QG record exists on either set, and none of this amendment's cells has been read.
+
+**Cells.** `results/sonnet55-anthropic-a17-{q0,qg}-{fresh,original}/S2.jsonl` (dev in `.../dev/`; no tag ends in `orig`). **Q0** (`PQ_GUIDANCE`, `PQ_INSPECT` unset) and
+**QG** (`PQ_GUIDANCE=v3 PQ_INSPECT=1`), each on the **fresh** set (136 scored, primary; 44 dev) and the **original** set (143 scored, secondary), Sonnet 5.5
+with Amendment 15's route unchanged: `PQ_PROVIDER=anthropic PQ_MODEL=claude-sonnet-5-5 PQ_BASE_URL=https://api.anthropic.com/v1/ PQ_API_KEY_ENV=ANTHROPIC_API_INRIA_KEY`;
+no temperature sent, thinking at the model's defaults, thinking blocks sent back, prompt caching (system block and last user block), `max_tokens` 8,000, step cap 25, one run
+per question, the client's retries (429 and 5xx; 529 logged). The differences from OpenRouter are those listed in Amendment 15, not repeated. Q0 and QG run **at the same time**
+(two lanes), fresh then original, so each pair has a same-run control (as Amendment 12). The original set's Q0/QG are therefore also same-run, unlike Amendment 12's.
+
+**One difference of the Datalog loop from S1's, said now.** Amendment 15 checked the thinking-block return on `sql_agent`. The NeuroLang `ReactAgent` asks again once for an empty reply
+(`_complete`), which makes two replies for one assistant message; the harness pairs the k-th assistant message with the k-th reply (`arms.py`), so after such a retry the
+following assistant turns could carry the wrong blocks and the API could answer 400. `arms.py` is frozen: if it happens, the question is an infrastructure failure (an `LLMError`),
+rerun once (below) and listed; if more than 2% of a cell's questions are lost that way, the cell is stopped and reported (a harness change is then needed). The dev run shows whether it occurs.
+
+**NeuroLang build and harness.** `e3ff28833`, the tip of #1485 (the equivalences in the syntax reference), the build of Amendments 8, 11, 12 and 13, in the detached worktree
+`/private/tmp/nl-a12-engine` (its own uv environment; lifted solvers only). Checked now, no model call: the worktree is at `e3ff288337232d03d1b52dd86dc3192b3aab186b`; the prompts built
+from it with this harness (`check_prompts_default.py`) equal `results/prompts/q0_system_prompt.txt` and `qg_system_prompt.txt` byte for byte (and S1E's and S3's). Before the first run
+`amend17_runs.py check` re-verifies that and that the harness files of the build (`arms.py`, `datalog_agent.py`, `run.py`, `engine.py`, `score.py`, `classify_queries.py`, `heavy.py`, the
+question, gold and schema files) are identical to this folder's, after the harness is synced into the build (as `amend11_engine.sh` does). **Frozen, checked with `git diff` against this
+commit's parent: `arms.py`, `datalog_agent.py`, `run.py`, `sql_agent.py`, `classify_*.py`, `score.py`, `amend8.py`, `amend12.py`, `amend15*`, `results/prompts/`, questions and gold: the diff is empty.**
+Only new files are added (`amend17.py`, `amend17_runs.py`, `amend17_preflight.py`, `PROTOCOL17.at`, `results/amend17_numbers.json`). Amendment 16 changed `arms.py`/`datalog_agent.py` after Amendment 15 (the `PQ_MESH` switch); it is inert
+when `PQ_MESH` is unset, which the driver guarantees (`unset PQ_MESH`) and `check_prompts_default.py` confirms. The classifier of the Datalog arms is `classify_queries.py` as in Amendment 8.
+
+**Preflight (2026-12-04, 13:12 CET, no question).** `amend17_preflight.py`: one tiny request through the harness client in the Datalog arm's request shape (a system message and the six tool definitions of
+the assistant, `prompts.TOOLS`), run locally with the engine's Python, the key from a per-process subshell (`( . ~/.secrets_env; ... )`, binaries by full path; never printed, logged, stored or put on a command line).
+Result: the route answered (`claude-sonnet-5-5`, Anthropic API), reply "OK", no tool call, 895 input tokens (891 written to the cache), 4 output tokens, no retry. The key is accepted.
+
+**Cost, estimated before running** (`amend17.py --pre`, written to `results/amend17_numbers.json`, key `estimates`). Method: Sonnet's run A (for Q0) and run B (for QG) on OpenRouter give input and output
+tokens and calls per question (original set); every call gets the longer system prompt of Q0 / QG (qwen-3.8-27b server counts, `tokens_s12.txt`, `tokens_s13.txt`: Q0 +913, QG +1,158 tokens against the old prompt;
+QG's addition is overstated since run B's guidance is already in its prompt); the fresh set is taken equal to the original (conservative: the qwen cells give 0.98 and 0.86 for Q0 input and output, 0.91 and 0.93 for QG).
+List price is `arms.PRICE` (2 and 10 USD per Mtok, cache at the input price, as Amendment 15); the bill uses Amendment 15's prices and the cache shares of its S1E cells (the closest in calls per question): 93.4% read,
+6.5% written. A route check: Amendment 15's S1 on this route used 1.01 times the input and 0.95 times the output of the old OpenRouter S1 on the same questions. **Per question: Q0 0.0577 USD at list (0.0130 billed), QG 0.0675 (0.0139).**
+Per cell, at list / estimated billed (billed with the write share doubled in brackets): Q0 fresh 7.84 / 1.77 (1.89), Q0 original 8.24 / 1.86 (1.98), QG fresh 9.19 / 1.89 (2.02), QG original 9.66 / 1.98 (2.13); dev (44 each) Q0 2.54 / 0.57, QG 2.97 / 0.61.
+**Total scored 34.93 at list, 7.51 billed (8.02); dev 5.51 at list, 1.18 billed.** A lower variant (run A's tokens scaled by qwen-3.8-27b's ratios between arms, Q0 over S2-orig and QG over Q0, `list_usd_low_variant`) gives 17.31 at
+list for the scored cells; the estimate used for caps and the dev check is the higher one. The other session's guess (15 to 25 at list, 6 to 9 billed) lies between the two at list and brackets the billed figure. Reference: Sonnet's runs A and B cost 1.46 and 1.47 USD billed on OpenRouter.
+**Caps** (`--max-usd`, tokens at list, 1.5 times the cell's estimate): Q0 fresh 12.0, Q0 original 12.5, QG fresh 14.0, QG original 14.5 (53.0 in all); dev Q0 4.0, QG 4.5 (8.5 in all). A cell that reaches its cap stops and is reported; a cap is not raised without reporting.
+**Dev stop:** if a dev cell's estimated bill per question (`amend17.py --dev`) or its list cost per question is above twice the estimate above, the scored cells do not start and the coordinator is told.
+
+**Order, concurrency, failures.** At most 4 clients on the API in all; this amendment uses two, on this Mac, in one turn of the shared heavy-job lock (`amend17_runs.py`: the S2 lanes need 14 to 16 GB each). Dev first (44 fresh dev
+questions, both arms), the dev check, then `scored`; no prompt, guidance, rule or reading changes after dev. A cell stops after 5 LLM errors in a row and resumes at its first question without a record. Infrastructure failures (an `LLMError`: the model never saw the question)
+are rerun once, `amend17_runs.py rerun`, in `-rerun` folders whose records replace the failed ones, and listed. A cell that cannot finish (key rejected, rate limits) is reported.
+
+**Readings and predictions** (`amend17.py`; correct = within 1e-3 of gold, P7 within 1%, no answer is wrong; every interval is the 95% percentile of 10,000 template-bootstrap draws, the generator reseeded with 5 for each interval; exact McNemar on accuracy; paired by question).
+1. **Carried over unchanged, registered for Qwen3.6-27B in Amendment 8, now on Sonnet 5.5 (fresh primary; the original set is printed as secondary): prediction 1** QG - Q0 declarative share: confirmed if the difference is >= +0.10 with the interval above 0, not shown if 0 < d < +0.10 or the interval touches 0, failed if d <= 0; **prediction 2** QG - Q0 accuracy: confirmed if d >= 0, tie if -0.02 < d < 0, failed if d <= -0.02, "shown" only if the interval excludes 0. Amendment 8's predictions 3 and 4 concern Qwen's original S2 and run B and are not carried over. **No new prediction is registered.** Disclosed risk: Sonnet's declarative share is already high in the old cells, so prediction 1 may well be "not shown", and prediction 2 may be a tie at the ceiling.
+2. **Amendment 9's prediction 4, now testable on Sonnet:** S1E below Q0 and QG on P5-P7, fresh, point estimates (confirmed if below both, partly if below one, failed if below neither; Amendment 12's criteria), with Amendment 15's S1E; printed on the original set too.
+3. **Paired comparisons within Sonnet, both sets** (added to Amendment 15's): S1E - Q0, S1E - QG, S1 - Q0, S1 - QG, S3 - Q0, S3 - QG and QG - Q0, each for accuracy (all levels, P4-P7, P5-P7, each level) and the verifiable share (all levels, P4-P7: SQL self-contained, Datalog and ProvSQL declarative; the checks differ). No prediction.
+4. **Replicates, original set only, no prediction:** Q0 - original S2, Q0 - run A, QG - run B, QG - run D (15 questions), QG - run A: accuracy, declarative share, model calls, final-program lines. They differ in engine, guidance, route and chance.
+5. **Exploratory, no prediction:** Sonnet 5.5 - qwen-3.8-27b on the same arms (Q0, QG, S1, S1E, S3; Amendments 12, 13, 14; original-set Datalog cells are Amendment 11's, a day apart).
+6. **Also reported:** per cell and per level accuracy and declarative share, the forms (`classify_queries`), P7 (`EXPECT[COUNT]` use and the per-element sums of `amend13.per_element`), tool failures and calls, truncations, retries, errors, the questions whose answer is none, the spend per cell. Every reading, including those that go against the paper, is reported whichever way it comes out; an engine bug found is fixed at the root in a separate NeuroLang PR.
+
+**Fixed now.** The model, route, build, prompts, guidance, harness, classifiers, scoring, caps, step cap, `max_tokens`, the questions and gold, the readings and the predictions above.
