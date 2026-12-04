@@ -645,7 +645,7 @@ class Session:
             cpu=cpu, memory=memory, tokens_in=tokens.get("input"),
             tokens_out=tokens.get("output"),
             llm=tokens and f"{tokens.get('provider')}/{tokens.get('model')}"
-            or None, llm_key=tokens.get("key"),
+            or None, llm_key=tokens.get("key"), cost=tokens.get("cost"),
         )
 
     def set_llm(self, **options) -> None:

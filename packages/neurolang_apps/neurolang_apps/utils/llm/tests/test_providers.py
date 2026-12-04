@@ -415,3 +415,16 @@ def test_requests_are_paced(monkeypatch):
     chat.complete(CONVERSATION)
     chat.complete(CONVERSATION)
     assert len(waits) == 1 and 1.9 < waits[0] <= 2.0
+
+
+def test_openai_reply_tells_the_cost_the_provider_tells(monkeypatch):
+    def handler(request):
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "hi"}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 3,
+                      "cost": 0.0021},
+        })
+
+    reply = client("openai", handler, monkeypatch).complete(
+        CONVERSATION, TOOLS, 0.2)
+    assert reply.usage["cost"] == 0.0021

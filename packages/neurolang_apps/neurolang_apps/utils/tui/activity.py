@@ -38,7 +38,11 @@ CREATE TABLE IF NOT EXISTS activity (
     tokens_in INTEGER,       -- the tokens the assistant sent and received
     tokens_out INTEGER,      -- answering the input, if it did,
     llm TEXT,                -- with the provider/model,
-    llm_key TEXT             -- and whose key: page (theirs), server
+    llm_key TEXT,            -- whose key: page (theirs), server (its
+                             -- configuration's), or the id of the user's
+                             -- or their group's (own/NAME, group:G/NAME),
+    cost REAL                -- and its dollars: as the provider told, else
+                             -- by its price, if known
 );
 CREATE INDEX IF NOT EXISTS activity_user ON activity (user, id);
 CREATE INDEX IF NOT EXISTS activity_created ON activity (created);
@@ -133,10 +137,10 @@ class ActivityLog:
 
     COLUMNS = ("created", "user", "groups", "tab", "engine", "kind", "text",
                "response", "failed", "seconds", "cpu", "memory",
-               "tokens_in", "tokens_out", "llm", "llm_key")
+               "tokens_in", "tokens_out", "llm", "llm_key", "cost")
     #: The columns a log made before them lacks.
     ADDED = {"tokens_in": "INTEGER", "tokens_out": "INTEGER", "llm": "TEXT",
-             "llm_key": "TEXT"}
+             "llm_key": "TEXT", "cost": "REAL"}
 
     def __init__(self, path):
         self.path = str(path)
@@ -208,9 +212,26 @@ class ActivityLog:
                 "AS cpu, "
                 "ROUND(MAX(memory), 1) AS memory, "
                 "SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, "
-                "MAX(created) AS last "
+                "ROUND(SUM(cost), 4) AS cost, MAX(created) AS last "
                 f"FROM activity WHERE {where} GROUP BY user "
                 "ORDER BY last DESC", params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def spend(self, since=None, user=None) -> list:
+        """Return the tokens and dollars of the assistant from *since*, of
+        *user* if given, by key (``llm_key``), model and user, the most
+        first; ``priced``, the answers of them whose dollars are known."""
+        where, params = self._where(since, user)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT llm_key AS key, llm, user, COUNT(*) AS answers, "
+                "COUNT(cost) AS priced, SUM(tokens_in) AS tokens_in, "
+                "SUM(tokens_out) AS tokens_out, ROUND(SUM(cost), 4) AS cost "
+                f"FROM activity WHERE {where} AND llm IS NOT NULL "
+                "GROUP BY llm_key, llm, user "
+                "ORDER BY COALESCE(SUM(cost), 0) DESC, "
+                "SUM(tokens_in) + SUM(tokens_out) DESC", params,
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -271,7 +292,7 @@ class ActivityLog:
         with self._connect() as db:
             events = db.execute(
                 "SELECT created, kind, user, failed, cpu, memory, "
-                "tokens_in, tokens_out, llm_key, text FROM activity "
+                "tokens_in, tokens_out, llm_key, cost, text FROM activity "
                 f"WHERE {where} ORDER BY id", params).fetchall()
             names = [r[0] for r in db.execute(
                 "SELECT DISTINCT user FROM activity ORDER BY user")]
@@ -289,7 +310,8 @@ class ActivityLog:
         series = _buckets(start, now, tz, hourly)
         index = {b["start"]: b for b in series}
         figures = {"inputs": 0, "failed": 0, "cpu": 0.0, "tokens_in": 0,
-                   "tokens_out": 0, "tokens_server": 0, "memory": None,
+                   "tokens_out": 0, "tokens_server": 0, "cost": 0.0,
+                   "memory": None,
                    "sessions": 0, "users": 0}
         users, ends = set(), {}
         for e in events:
@@ -307,8 +329,9 @@ class ActivityLog:
             figures["cpu"] += e["cpu"] or 0
             figures["tokens_in"] += e["tokens_in"] or 0
             figures["tokens_out"] += e["tokens_out"] or 0
-            if e["llm_key"] == "server":
+            if e["llm_key"] not in (None, "page"):  # not the user's own
                 figures["tokens_server"] += tokens
+            figures["cost"] += e["cost"] or 0
             users.add(e["user"])
             bucket = index.get(_floor(_parse(e["created"]), tz, hourly))
             if bucket is not None:
@@ -319,6 +342,7 @@ class ActivityLog:
                 bucket["users"].add(e["user"])
         figures["users"] = len(users)
         figures["cpu"] = round(figures["cpu"], 1)
+        figures["cost"] = round(figures["cost"], 4)
         if figures["memory"] is not None:
             figures["memory"] = round(figures["memory"], 1)
         for bucket in series:

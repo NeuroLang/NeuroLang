@@ -1894,7 +1894,8 @@ def test_the_assistant_of_a_user_their_groups_and_their_own_key(
     # The group's assistant; the group forbids its users their own key.
     assert users.assistant("bob") == {"provider": "openrouter",
                                       "model": "m-lab", "key": "lab-key",
-                                      "source": "group:lab"}
+                                      "source": "group:lab",
+                                      "id": "group:lab/default"}
     assert not users.own_key("bob") and users.own_key("eve")
     env, _ = users.identity("bob")
     assert json.loads(env[serve.ASSISTANT_ENV])["key"] == "lab-key"
@@ -1954,7 +1955,7 @@ def test_the_command_line_sets_assistants_and_own_keys(
     users = serve.Users(users.path)
     assert users.assistant("bob")["model"] == "m"
     assert users.assistant("ann") == {"provider": "anthropic", "key": "k-1",
-                                      "source": "own"}
+                                      "source": "own", "id": "own/default"}
     assert not users.own_key("bob")
     capsys.readouterr()
     serve.main(["--users", path, "--list-users"])
@@ -3521,3 +3522,87 @@ def test_a_users_file_rejects_a_claude_code_that_is_not_a_boolean(
     path.write_text("users:\n  ann:\n    password: x\n    claude_code: maybe\n")
     with pytest.raises(SystemExit):
         serve.Users(path)
+
+
+def test_a_user_chooses_among_their_assistants_and_their_groups(
+    serve, tmp_path
+):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]),
+                   bob=("b", ["lab"]), eve=("e", ["other"]))
+    users.change_group("lab", llm={"provider": "openai", "key": "lab-key"})
+    users.change_group("lab", llm={
+        "name": "sonnet", "provider": "openrouter", "model": "m-s",
+        "key": "or-key", "price": {"input": 3, "output": 15}})
+    users.change_group("other", llm={"provider": "openai", "key": "o-key"})
+    users.change("bob", llm={"provider": "anthropic", "key": "bob-key"})
+    assert [a["id"] for a in users.assistants("bob")] == [
+        "own/default", "group:lab/default", "group:lab/sonnet"]
+    assert users.assistant("bob")["id"] == "own/default"  # his first
+    users.choose("bob", "group:lab/sonnet")
+    settings = json.loads(users.identity("bob")[0][serve.ASSISTANT_ENV])
+    assert settings == {"provider": "openrouter", "model": "m-s",
+                        "key": "or-key", "id": "group:lab/sonnet",
+                        "price": {"input": 3.0, "output": 15.0}}
+    with pytest.raises(ValueError, match="No assistant"):
+        users.choose("bob", "group:other/default")  # not his group's
+    status = users.status("bob")
+    assert status["chosen"] == "group:lab/sonnet"
+    assert len(status["assistants"]) == 3
+    assert "key" not in json.dumps(status).replace('"own_key"', "")
+    # Out of the group, his choice is gone: his first answers.
+    users.change("bob", groups=["other"])
+    assert users.assistant("bob")["id"] == "own/default"
+    # A named one removed; the group's default stays.
+    users.change_group("lab", llm={"name": "sonnet", "remove": True})
+    assert [a["id"] for a in users.assistants("ann")] == []
+    assert users.group_status("lab")["llm"] == "openai (its model)"
+    with pytest.raises(ValueError, match="price"):
+        users.change("eve", llm={"provider": "openai", "key": "k",
+                                 "price": {"input": "x"}})
+
+
+def test_a_users_file_of_one_assistant_each_is_kept_as_it_was(
+    serve, tmp_path
+):
+    import yaml
+
+    path = tmp_path / "users.yaml"
+    path.write_text(
+        f"users:\n  bob:\n    password: {serve.hash_password('b')}\n"
+        "    groups: [lab]\n"
+        "groups:\n  lab:\n    llm: {provider: openai, key: lab-key}\n"
+        "    llms:\n      albert: {provider: custom, base_url: "
+        "'https://a/v1', key: a-key, price: {input: 0, output: 0}}\n")
+    users = serve.Users(path)
+    assert [a["id"] for a in users.assistants("bob")] == [
+        "group:lab/default", "group:lab/albert"]
+    users.change("bob", llm={"provider": "anthropic", "key": "bob-key"})
+    data = yaml.safe_load(path.read_text())
+    assert data["users"]["bob"]["llm"] == {"provider": "anthropic",
+                                           "key": "bob-key"}
+    assert "llms" not in data["users"]["bob"]
+    assert data["groups"]["lab"]["llm"] == {"provider": "openai",
+                                            "key": "lab-key"}
+    assert data["groups"]["lab"]["llms"]["albert"]["price"] == {
+        "input": 0.0, "output": 0.0}
+
+
+def test_a_user_chooses_and_sees_their_spend_in_their_account(console):
+    port, users = console
+    bob = _basic("bob-pw", "bob")
+    _json_of(port, "/admin/api/group", "ann", "ann-pw", {
+        "name": "lab", "llm": {"name": "fast", "provider": "openai",
+                               "key": "lab-key"}})
+    assert _status(port, "/account/api/llm", bob, "POST", {
+        "provider": "anthropic", "key": "bob-key"}) == 200
+    me = _json_of(port, "/account/api/me", "bob", "bob-pw")
+    assert [a["id"] for a in me["assistant"]["assistants"]] == [
+        "own/default", "group:lab/fast"]
+    assert "lab-key" not in json.dumps(me) and "bob-key" not in json.dumps(me)
+    assert _status(port, "/account/api/llm-choice", bob, "POST",
+                   {"id": "group:lab/fast"}) == 200
+    assert users.assistant("bob")["id"] == "group:lab/fast"
+    assert _status(port, "/account/api/llm-choice", bob, "POST",
+                   {"id": "group:admin/default"}) == 400
+    assert _json_of(port, "/account/api/spend", "bob", "bob-pw") == []
+    assert _json_of(port, "/admin/api/spend", "ann", "ann-pw") == []

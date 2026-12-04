@@ -287,3 +287,22 @@ def test_a_build_preloads_the_text_embeddings_if_asked(tmp_path, monkeypatch):
     backend = LocalBackend(tmp_path, build=build, preload_embeddings=True)
     backend.start("destrieux")
     assert len(preloaded) == 1 and preloaded[0] is not nl
+
+
+def test_the_tokens_of_an_answer_tell_the_assistant_and_its_dollars(
+    backend, monkeypatch
+):
+    from neurolang_apps.utils.tui import local_backend, web
+
+    monkeypatch.setenv(local_backend.ASSISTANT_ENV, json.dumps({
+        "provider": "openai", "key": "k", "id": "group:lab/fast",
+        "price": {"input": 2.0, "output": 10.0}}))
+    backend.start("neurostore")
+    monkeypatch.setattr(backend.repl, "submit", lambda text: web.Reply(
+        html="", tokens={"input": 1000, "output": 100, "model": "m"}))
+    tokens = backend.submit(".ask who?")["tokens"]
+    assert tokens["key"] == "group:lab/fast"
+    assert tokens["cost"] == pytest.approx(0.003)
+    monkeypatch.setattr(backend.repl, "submit", lambda text: web.Reply(
+        html="", tokens={"input": 1000, "output": 100, "cost": 0.5}))
+    assert backend.submit(".ask who?")["tokens"]["cost"] == 0.5  # told

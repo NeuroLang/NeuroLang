@@ -340,9 +340,8 @@ class LocalBackend:
         def work():
             try:
                 payload = reply_payload(self._repl().submit(text))
-                if payload["tokens"]:  # whose key: the page's, or the server's
-                    payload["tokens"]["key"] = \
-                        "page" if self._page_key else "server"
+                if payload["tokens"]:
+                    self._whose(payload["tokens"])
                 if not (self._over and payload["failed"]):
                     return payload
             except KeyboardInterrupt:
@@ -362,6 +361,22 @@ class LocalBackend:
                 "viewers": [], "tables": [],
             }
         return self._working(work, watched=True)
+
+    def _whose(self, tokens: dict) -> None:
+        """Tell in *tokens* whose key answered (``key``): the page's, the
+        user's or their group's (its id), or the server's; and their
+        dollars (``cost``), if the provider did not, by its price."""
+        from neurolang_apps.utils.llm.config import cost
+
+        chosen = {} if self._page_key else \
+            json.loads(os.environ.get(ASSISTANT_ENV) or "{}")
+        tokens["key"] = "page" if self._page_key else \
+            chosen.get("id", "server")
+        dollars = tokens.get("cost", cost(
+            tokens.get("model", ""), tokens.get("input", 0),
+            tokens.get("output", 0), chosen.get("price")))
+        if dollars is not None:
+            tokens["cost"] = dollars
 
     def set_llm(
         self, provider: str = "", key: str = "", model: str = "",

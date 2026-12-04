@@ -381,6 +381,7 @@ function renderFigures() {
     ["Inputs", count(f.inputs), f.inputs ? `${count(f.failed)} failed (${percent(f.failed, f.inputs)})` : "none in this period"],
     ["CPU time", duration(f.cpu), f.inputs ? `${duration(f.cpu / f.inputs)} per input` : ""],
     ["LLM tokens", count(tokens), tokens ? `${percent(f.tokens_server, tokens)} on the server's keys` : "no question to the assistant"],
+    ["LLM spend", "$" + (f.cost ?? 0).toFixed(2), "as the providers told, else by the prices set"],
     ["Most memory", memory(f.memory), "of one session, its own"],
   ];
   $("figures").replaceChildren(...items.map(([label, value, sub]) =>
