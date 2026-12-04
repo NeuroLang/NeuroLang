@@ -123,6 +123,7 @@
 <form id="choice" hidden>
   <label>Answer with <select name="assistant"></select></label>
   <div class="actions"><button class="primary">Use it</button></div>
+  <p id="choice-note" class="note" hidden>This is the only assistant you have: with another, of your own (below) or of a group, you could choose between them here.</p>
 </form>
 <h3>Your own keys</h3>
 <form id="llm">
@@ -229,7 +230,10 @@ function showMe() {
     for (const field of $("llm").elements) field.disabled = !a.own_key;
     // several assistants (theirs and their groups'): which one answers
     const choices = a.assistants ?? [];
-    $("choice").hidden = choices.length < 2;
+    // shown with one too, then fixed: there is nothing else to choose
+    $("choice").hidden = !choices.length;
+    $("choice").assistant.disabled = $("choice").querySelector("button").disabled = choices.length < 2;
+    $("choice-note").hidden = choices.length > 1;
     $("choice").assistant.replaceChildren(...choices.map((c) => new Option(`${c.id}: ${c.label}`, c.id, false, c.id === a.chosen)));
   });
 }
