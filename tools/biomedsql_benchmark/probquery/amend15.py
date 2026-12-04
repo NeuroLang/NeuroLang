@@ -395,8 +395,21 @@ def main():
 HAND_SEED = 20261202
 # Classes assigned by hand to the 20 answers drawn below (seed 20261202, over
 # the answered records of both S3 cells, sorted by (cell, id)), before the
-# script's classes for them are printed. Filled after the run.
-HAND = {}
+# script's classes for them are printed. Filled after the run, by reading
+# each question and final query: 18 declarative; two (fresh P3a-5, original
+# P5a-0) return the probability and a literal 1 after it, which the strict
+# harness reads as the answer (the last numeric value of the row): the answer
+# is not the probability function's value, labelled hand-coded.
+HAND = {("fresh", "P1a-0"): "declarative", ("fresh", "P2a-2"): "declarative",
+        ("fresh", "P2c-2"): "declarative", ("fresh", "P3a-5"): "hand-coded",
+        ("fresh", "P3b-1"): "declarative", ("fresh", "P3b-5"): "declarative",
+        ("fresh", "P5a-1"): "declarative", ("fresh", "P5d-4"): "declarative",
+        ("fresh", "P7a-5"): "declarative", ("fresh", "P7c-2"): "declarative",
+        ("fresh", "P7c-5"): "declarative", ("original", "P1b-5"): "declarative",
+        ("original", "P3c-1"): "declarative", ("original", "P3c-2"): "declarative",
+        ("original", "P4b-4"): "declarative", ("original", "P5a-0"): "hand-coded",
+        ("original", "P5c-4"): "declarative", ("original", "P6a-0"): "declarative",
+        ("original", "P6a-1"): "declarative", ("original", "P7b-0"): "declarative"}
 
 
 def handcheck(s3):

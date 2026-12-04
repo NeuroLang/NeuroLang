@@ -656,3 +656,75 @@ Qwen3.6-27B (S2-orig 0.657 here against 0.63 there).
 
 **Notes.** The by-hand and `measures_code` shares for S2-orig are over the 139 answers with a program; the 4 questions without an answer are excluded
 there, not counted as by-hand. The S2-orig cell was run with the syntax reference of the old NeuroLang, which differs from Q0's (disclosed in the amendment).
+
+## Amendment 15: Sonnet 5.5 on the SQL (S1), explicit SQL (S1E) and ProvSQL (S3) arms, through the Anthropic API
+Protocol `PROTOCOL.md` amendment 15 (`PROTOCOL15.at`, commit 9b75436fb), analysis `amend15.py` -> `results/amend15_analysis.txt`, dev `results/amend15_dev.txt`,
+cells `results/sonnet55-anthropic-{s1,s1e,s3}-{fresh,original}` (+ `fresh/dev`). Model `claude-sonnet-5-5` on the Anthropic API (Inria key), route switch
+`PQ_PROVIDER=anthropic` in `arms.py` (OpenRouter and ILAAS routes unchanged); prompts, harness, classifiers and questions are those of Amendments 9 and 10 byte for byte.
+Differences from the OpenRouter route (in the amendment): no temperature sent (Sonnet 5.5 rejects it), thinking at the model's default, thinking blocks sent back,
+prompt caching on the same prefix, cost = tokens at list price.
+**Run facts.** Preflight (one request) OK locally and from a Margaret compute node. Dev on the 44 fresh dev questions: S1 43/44, S1E 41/44, S3 43/44 (S3 gate OK,
+44/44 answered); cached input 92–94%; estimated bill per question 0.74–0.87 of the registered estimate, under the 2x stop. Scored: S1 and S1E on this Mac (two lanes,
+one heavy-lock turn), S3 on Margaret `normal` (jobs 1010084 fresh, 1010085 original, marg001); at most 4 clients. **No LLM error, no retry (429/529), no truncated reply,
+no cap reached, no rerun**; S3's probabilities unchanged after every question (279/279). One S3 original record has no answer (P7b-1: the last successful query
+explored `drug_target` after the answer; not an infrastructure failure, so not rerun).
+
+**Spend** (tokens at list price, 2/10 USD per M; bill estimated with the cache prices, 0.10 per M cache reads, 2.50 per M writes; cached = share of input read from cache)
+| cell | n | list USD | est. bill USD | list per question | cached | cap |
+|---|---|---|---|---|---|---|
+| S1 fresh / original | 136 / 143 | 4.24 / 4.33 | 1.53 / 1.60 | 0.031 / 0.030 | 93% | 10 |
+| S1E fresh / original | 136 / 143 | 6.15 / 6.52 | 1.97 / 2.08 | 0.045 / 0.046 | 93% | 15 |
+| S3 fresh / original | 136 / 143 | 4.80 / 5.16 | 1.26 / 1.40 | 0.035 / 0.036 | 95% | 12 |
+| dev (S1, S1E, S3 fresh) | 3 x 44 | 1.36 + 1.97 + 1.61 | 0.50 + 0.63 + 0.43 | | 92–94% | 3.0 / 3.5 / 3.0 |
+| **total** (with 2 preflights) | | **36.1** | **11.4** | | | |
+
+### Per cell (accuracy and verifiable share, mean [95% CI over templates]; verifiable = S3 declarative (registered classifier), S1/S1E self-contained SQL, Datalog declarative: different checks)
+| cell | n | correct | verifiable | model calls | no answer |
+|---|---|---|---|---|---|
+| **S3 fresh** | 136 | 0.971 [0.93, 1.00] | 0.912 [0.84, 0.97] | 2.4 | 0 |
+| **S1 fresh** | 136 | 0.963 [0.90, 1.00] | 0.081 [0.02, 0.15] | 2.2 | 0 |
+| **S1E fresh** | 136 | 0.963 [0.90, 1.00] | 0.904 [0.82, 0.97] | 3.2 | 0 |
+| S4 run B fresh | 136 | 0.934 [0.87, 0.99] | - | 2.2 | 0 |
+| **S3 original** | 143 | 0.972 [0.94, 0.99] | 0.930 [0.87, 0.98] | 2.5 | 1 |
+| **S1 / S1E original** | 143 | 0.965 / 0.944 | 0.077 / 0.867 | 2.1 / 3.2 | 0 / 0 |
+| S1 old (OpenRouter) original | 143 | 0.958 | 0.091 | 2.1 | 0 |
+| S2 / run A / run B original | 143 | 0.993 / 1.000 / 1.000 | 0.783 / 0.881 / 0.993 | 3.4 / 2.8 / 3.1 | 0 |
+| S4 run A / run B original | 143 | 0.874 / 0.902 | - | 2.5 / 2.2 | 0 |
+| S0 original | 143 | 0.042 | - | 1.0 | 0 |
+By level, fresh: S3 P1 18/18, P2 18/18, P3 15/18, P4 22/22, P5 23/24, P6 18/18, P7 18/18; S1 18, 14, 18, 21/22, 24, 18, 18; S1E 18, 14, 18, 22, 24, 18, 17/18.
+The new S1 matches the old OpenRouter S1 on the original set (accuracy +0.007 [-0.033, +0.041], self-contained share -0.014 [-0.068, +0.027]): the route change
+leaves the arm where it was.
+
+### Amendment 9's readings on Sonnet (S1E − S1, paired)
+- Self-contained share, fresh (primary): **+0.824 [+0.721, +0.913]** (113 better, 1 worse); original +0.790 [+0.685, +0.880]. On P4–P7: +0.768 fresh, +0.742 original.
+- Accuracy, fresh: **+0.000 [-0.022, +0.022]** (2 better, 2 worse); original -0.021 [-0.047, +0.000]. P4–P7: +0.000 [-0.037, +0.036] fresh, -0.034 [-0.070, +0.000] original.
+- Effort: +0.99 model calls per question (fresh), final queries +1.4 lines and +117 characters. Typed constants: S1E 8 fresh (4 non-integer) and 13 original
+  (3 non-integer), S1 9 and 6.
+- **Predictions:** 1 (self-contained share ≥ +0.30, interval above 0) **confirmed**; 2 (P4–P7 accuracy difference below the self-contained difference) **confirmed**,
+  accuracy does not fall on the fresh set; 3 (S1E lines P4–P7 at least twice P1–P2, rank correlation ≥ 0.7) **confirmed** (ratio 3.60, ρ 0.79); 4 (S1E below
+  Q0 and QG on P5–P7, fresh) **not testable**: Sonnet has no fresh Q0/QG cell. Substitute on the original set, not the prediction: S1E P5–P7 0.968 against
+  S2 0.984, run A 1.000, run B 1.000 (below all three, point estimates; differences -0.016 to -0.032, intervals touching 0).
+
+### Amendments 10 and 14's readings on Sonnet (S3)
+- **Accuracy:** S3 0.971 fresh, 0.972 original. Paired, fresh: S3 − S1 +0.007 [-0.053, +0.085], S3 − S1E +0.007 [-0.052, +0.082], S3 − S4 run B +0.037 [-0.029, +0.116].
+  Original: S3 − S1 +0.007 (P4–P7 -0.045 [-0.084, -0.011]), S3 − S1E +0.028, S3 − S2 -0.021 [-0.051, +0.007], S3 − run A -0.028 [-0.054, -0.007] and S3 − run B -0.028 [-0.055, -0.007],
+  S3 − S4 run A +0.098 [+0.000, +0.213], run B +0.070 [-0.007, +0.163], S3 − S0 +0.930.
+- **Verifiable share (registered classifier, primary):** S3 declarative 124/136 (91%) fresh (11 hybrid, 1 hand-coded), 133/143 (93%) original (9 hybrid, 1 none).
+  Paired: S3 − S1 +0.831 [+0.724, +0.926] fresh; **S3 − S1E +0.007 [-0.103, +0.123] fresh, +0.134 [+0.024, +0.262] on P4–P7**; original S3 − S1E +0.063
+  (P4–P7 +0.157 [+0.011, +0.333]), S3 − S2 +0.147 [-0.021, +0.331] (P4–P7 +0.303), S3 − run A +0.049 [-0.080, +0.200], **S3 − run B -0.063 [-0.128, -0.007]**.
+  *Alias-aware variant (post hoc, Amendment 14's):* no Sonnet S3 query uses the alias `AS prob`, so the variant equals the registered classifier (124 and 133).
+- **Shares and M1–M6:** S3 computed 100% fresh, 99% original (hidden 0 by construction); S1 computed 8%, hidden 85–88%; S1E computed 87–90%, hidden 4%,
+  plugged-in 6–9%. Final queries: S3 249 characters, 1.5 lines, 1.5 joins, 1.5 sub-SELECTs, 0.2 arithmetic operators (fresh); S1E 276 characters, 2.6 lines,
+  1.8 aggregates, 3.8 arithmetic operators; S1 159 characters, 1.2 lines.
+- **Time:** S3 5.7 s of model time per answer (wall 6.8 s, 2.4 calls), S1 7.6 s, S1E 9.6 s (fresh; original alike). No GPU cost (API).
+- **Refusals and timeouts:** one ProvSQL refusal per set (fresh P4a-4 `provenance()` on a table without provenance; original P6c-2 `uuid & uuid`), both final
+  answers correct; no timeout.
+- **Hand check** (20 S3 answers, seed 20261202, labelled before the script's classes were read): **18/20 agree**. The two others (fresh P3a-5, original P5a-0)
+  were labelled hand-coded by hand and hybrid by the script; both agree that they are not declarative (see below).
+- **Where S3 fails** (read after the analysis, descriptive): 4 fresh and 4 original wrong answers. **6 of the 8 computed the right probability** but returned it
+  with a trailing column (`*` over `SELECT DISTINCT 1`, `1 AS k`, `count(*)`), and the strict harness reads the row's *last* numeric value (Amendment 10's rule):
+  the answer became 1. The other two ended on an exploration query (`SELECT * FROM dataset_reliable ...`, `... drug_target ...`). The rule is the registered one
+  and is not changed; reading the probability column instead would give 135/136 and 142/143 (post hoc, not a reading).
+
+**Missing comparisons.** No Sonnet S0, S2, Q0 or QG cell on the fresh set: amendment 9's prediction 4 and every S3 − Datalog comparison on the fresh set are not
+available; they are read on the original set only (against S2, run A and run B, all OpenRouter, 27 Nov engine or master).
