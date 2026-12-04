@@ -1,0 +1,92 @@
+{
+ "estimate_usd_per_question_list": {
+  "s1": {
+   "orig": 0.031,
+   "fresh": 0.035
+  },
+  "s1e": {
+   "orig": 0.047,
+   "fresh": 0.051
+  },
+  "s3": {
+   "orig": 0.037,
+   "fresh": 0.036
+  }
+ },
+ "cached_share_of_list": 0.37,
+ "caps_usd_list": {
+  "s1": 10.0,
+  "s1e": 15.0,
+  "s3": 12.0,
+  "dev total": 10.0
+ },
+ "bill_usd_per_mtok": {
+  "input": 2.0,
+  "cache_read": 0.1,
+  "cache_write": 2.5,
+  "output": 10.0
+ },
+ "missing": "no Sonnet S0, S2, Q0 or QG cell on the fresh set: S3 - S0/S2/Q0/QG and S1E - Q0/QG are read on the original set only (against S2, run A and run B); amendment 9's prediction 4 (fresh, against Q0 and QG) cannot be tested on Sonnet",
+ "comparators": {
+  "S4 (run B) fresh": {
+   "n": 136,
+   "correct": 127,
+   "accuracy": 0.9338
+  },
+  "S1 (old) original": {
+   "n": 143,
+   "correct": 137,
+   "accuracy": 0.958
+  },
+  "S0 original": {
+   "n": 143,
+   "correct": 6,
+   "accuracy": 0.042
+  },
+  "S2 original": {
+   "n": 143,
+   "correct": 142,
+   "accuracy": 0.993
+  },
+  "S2 run A original": {
+   "n": 143,
+   "correct": 143,
+   "accuracy": 1.0
+  },
+  "S2 run B original": {
+   "n": 143,
+   "correct": 143,
+   "accuracy": 1.0
+  },
+  "S4 (run A) original": {
+   "n": 143,
+   "correct": 125,
+   "accuracy": 0.8741
+  },
+  "S4 (run B) original": {
+   "n": 143,
+   "correct": 129,
+   "accuracy": 0.9021
+  }
+ },
+ "sha256": {
+  "sql_agent.py": "41421edba17d4b2c6d00bb36354b100e08142c1bb774b722ef52e51c624c4977",
+  "provsql_agent.py": "fa88f2800c6fa5e69d2666ee8d9d030bc5f8a55e54bacee43a6f8c8ae342e871",
+  "run.py": "d6d35e6789878021d992ee30fd3d57869fb0a896a8975d5d8ffa7ce41eac8bb2",
+  "arms.py": "b614ffa1c3de738d9e4183d41798555ec250f504c769e47b5623e115ec54df1b",
+  "classify_sql.py": "6b2526e53b26928ea237adbd91256dc915e641128e18f7bc7c85148623ded621",
+  "classify_provsql.py": "3d7754d0455de8fbcad14538fd235c9931e978d85695f3e7678072da4aaf6f46",
+  "classify_queries.py": "d15f851639fed3e3aa67574b3ac0ebfc5d318754ad9ebd66dde955f358688ad4",
+  "s10_devcheck.py": "12dd75948aa6d7678cc038793805dc06560ca52c6260d8e6c5d1d2ae9caa9faa",
+  "score.py": "7dc913653846b9f3b932de0d14e7895bd2796e218a7646d8350eba7b1ac8f4c0",
+  "questions.json": "0e73b5e286cc744734f0fc4bacee9483ae666b787631f324295e4d97ce5d96a1",
+  "questions_fresh.json": "58fe07bff260217e42faa6a006dda760384ae32f68129cc2da6a7a67e7fcf4f3",
+  "gold.json": "a2fb9a28c6da2c84c7e48e8207c30475a330cef55d398df104b31238671c2fe9",
+  "gold_fresh.json": "cfe244888ab95cb50f886313d7e6f608817181a291a8acae7d4a6cb6418383ab",
+  "results/prompts/s1_system_prompt.txt": "e1dbc10f87c1e4fa964ed1d0bd7ef18c6473b7c90c796f1baa4b5859fcfb6115",
+  "results/prompts/s1e_system_prompt.txt": "d5f8c281a7c38973280988ceacc23af1e52d357163f0e613166824b86e4caefb",
+  "results/prompts/s1e_rule.txt": "0e54afdd3d622a005a3f8204084f9a8a72f59c6b0eb6b322ca375a6c564cdec9",
+  "results/prompts/s3_system_prompt.txt": "55463814e2c13191daeb728d7f287754a3e6a7a733fc7a1f8e5752df4790b59e",
+  "../scaling/provsql_server.py": "e8950dc06e2db25eb86d0e9c7948d58dbdd281a7d76e9ea5f67901d7f937003a"
+ }
+}

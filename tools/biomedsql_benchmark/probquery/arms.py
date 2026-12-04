@@ -16,6 +16,13 @@ Another model (PROTOCOL.md, amendment 3) is chosen by the environment:
 vLLM), ``PQ_API_KEY_ENV`` (the variable holding its key) and
 ``PQ_RESULTS_TAG`` (results go to ``results/<tag>/``). Unset, every arm uses
 Sonnet through OpenRouter as above.
+
+``PQ_PROVIDER=anthropic`` (amendment 15) speaks the Anthropic messages API
+instead, at ``PQ_BASE_URL`` (``https://api.anthropic.com/v1/``) with the key
+in ``PQ_API_KEY_ENV``, through the assistant's ``AnthropicChatClient``: no
+temperature (Sonnet 5.5 rejects sampling parameters), the reply's blocks
+(thinking included) sent back with its tool calls, 529 (overloaded) retried
+as 429, and the cost of a call its list price (the API reports none).
 """
 
 import os
@@ -43,6 +50,7 @@ def qfile(stem):
     """The path of questions.json or gold.json of the chosen set."""
     return HERE / (f"{stem}_{SET}.json" if SET else f"{stem}.json")
 OPENROUTER = "openrouter.ai" in BASE_URL
+ANTHROPIC = os.environ.get("PQ_PROVIDER") == "anthropic"
 MAX_TOKENS = 8000
 MAX_STEPS = 25
 TEMPERATURE = 0.0
@@ -209,13 +217,26 @@ def openrouter_client():
     OpenRouter, recording the host and cost of each call in ``calls``."""
     from neurolang_apps.utils.llm.config import ProviderConfig
     from neurolang_apps.utils.llm.providers import (
-        RETRY_STATUSES, OpenAIChatClient,
+        RETRY_STATUSES, AnthropicChatClient, OpenAIChatClient,
     )
 
-    class OpenRouterClient(OpenAIChatClient):
+    class OpenRouterClient(
+        AnthropicChatClient if ANTHROPIC else OpenAIChatClient
+    ):
         calls = None
 
         def _payload(self, messages, tools, temperature):
+            if ANTHROPIC:
+                # A reply's blocks (thinking, text, tool use) go back as
+                # they came: the k-th assistant message of the conversation
+                # is the k-th reply of this client (one client per question).
+                replies = iter(self.blocks)
+                messages = [
+                    {**m, "blocks": blocks}
+                    if m["role"] == "assistant"
+                    and (blocks := next(replies, None)) else m
+                    for m in messages
+                ]
             payload = super()._payload(messages, tools, temperature)
             if OPENROUTER:
                 payload["provider"] = {"order": ["Anthropic"]}
@@ -233,9 +254,28 @@ def openrouter_client():
         def _reply(self, data):
             reply = super()._reply(data)
             usage = data.get("usage") or {}
-            details = usage.get("completion_tokens_details") or {}
             n_in = reply.usage.get("input", 0)
             n_out = reply.usage.get("output", 0)
+            list_cost = (n_in * PRICE["input"] + n_out * PRICE["output"]) / 1e6
+            if ANTHROPIC:
+                self.blocks.append(reply.blocks)
+                stop = data.get("stop_reason")
+                self.calls.append({
+                    "host": "Anthropic API",
+                    "input": n_in,
+                    "cached": reply.usage.get("cached", 0),
+                    # Of the input, the tokens written to the cache.
+                    "cache_write": usage.get("cache_creation_input_tokens")
+                    or 0,
+                    "output": n_out,
+                    # Not reported apart from the output by this API.
+                    "reasoning": 0,
+                    "cost": list_cost,
+                    "list_cost": list_cost,
+                    "finish": "length" if stop == "max_tokens" else stop,
+                })
+                return reply
+            details = usage.get("completion_tokens_details") or {}
             self.calls.append({
                 "host": data.get("provider"),
                 "input": n_in,
@@ -243,20 +283,22 @@ def openrouter_client():
                 "output": n_out,
                 "reasoning": details.get("reasoning_tokens") or 0,
                 "cost": usage.get("cost"),
-                "list_cost": (n_in * PRICE["input"] + n_out * PRICE["output"])
-                / 1e6,
+                "list_cost": list_cost,
                 "finish": data["choices"][0].get("finish_reason"),
             })
             return reply
 
     provider = ProviderConfig(
-        name="openrouter" if OPENROUTER else "openai-compatible", api="openai",
+        name="anthropic" if ANTHROPIC
+        else "openrouter" if OPENROUTER else "openai-compatible",
+        api="anthropic" if ANTHROPIC else "openai",
         model=MODEL, base_url=BASE_URL,
         api_key_env=API_KEY_ENV, tool_calling="native",
         max_tokens=MAX_TOKENS, headers={"X-Title": "NeuroLang"},
     )
     client = OpenRouterClient(provider, REQUEST_TIMEOUT)
     client.calls = []
+    client.blocks = []
     client.model_seconds = 0.0
     # The client retries 429 and 5xx answers by itself (providers.py, at
     # most 6 attempts, waiting as asked or longer and longer); each such
@@ -266,7 +308,11 @@ def openrouter_client():
 
     def logged_post(*args, **kwargs):
         response = post(*args, **kwargs)
-        if response.status_code in RETRY_STATUSES:
+        if ANTHROPIC and response.status_code == 529:
+            # Anthropic's "overloaded": retried as a 429.
+            response.status_code = 429
+            client.retries.append(529)
+        elif response.status_code in RETRY_STATUSES:
             client.retries.append(response.status_code)
         return response
 
@@ -290,6 +336,8 @@ def usage_of(client):
     # Replies cut at max_tokens (reasoning counts against it).
     out["truncated"] = sum(c["finish"] == "length" for c in calls)
     out["retries"] = list(getattr(client, "retries", []))
+    if ANTHROPIC:
+        out["cache_write"] = sum(c["cache_write"] for c in calls)
     return out
 
 

@@ -897,3 +897,92 @@ S3 call; S3 itself has no record. Amendment 13 is still running (S2-orig and S0 
 `amend14.py`), the classifier's output and the hand check; a section "Amendment 14" in `RESULTS.md`, and a subsection in `../ARTICLE.md` and
 `../SUMMARY.md`. **Fixed now:** the harness, prompt, classifier, scoring, step cap, temperature, `max_tokens`, model, comparators and readings. Engine
 bugs found in NeuroLang (none is used here) or in ProvSQL would be reported, a NeuroLang fix going into a separate pull request.
+
+## Amendment 15, before any scored model call (2026-12-04): Sonnet 5.5 on the SQL (S1, S1E) and ProvSQL (S3) arms, through the Anthropic API
+**Why.** The paper's SQL, explicit-SQL and ProvSQL arms exist on qwen-3.8-27b (Amendments 12 to 14); on Sonnet 5.5 only S1 (original set) and the
+code arm S4 (Amendment 11) exist. The same arms are run on Sonnet 5.5 so that both models are reported. *Already there, not rerun:* S4
+(`sonnet-s4a-original` 143, `sonnet-s4b-original` 143, `sonnet-s4b-fresh` 136), S0, S1, S2 (`results/S{0,1,2}.jsonl`, 143 each, the 27 Nov
+engine), S2 run A (`sonnet-master`, 143) and run B (`sonnet-guidance`, 143), all through OpenRouter. *Run here:* S1 (fresh and original; the old S1
+stays a replicate, the new one is S1E's same-run control), S1E (fresh, original) and S3 (fresh, original; Amendment 10 deferred Sonnet).
+
+**Model and route.** Sonnet 5.5, `claude-sonnet-5-5`, on the **Anthropic API** (`https://api.anthropic.com/v1/messages`) with the Inria
+organisation's key (`ANTHROPIC_API_INRIA_KEY`), instead of OpenRouter (`anthropic/claude-sonnet-5.5`, Anthropic as host). **The harness change**
+is one switch in `arms.py`, `PQ_PROVIDER=anthropic`: `openrouter_client()` then subclasses the NeuroLang assistant's `AnthropicChatClient` (the
+messages API) instead of its `OpenAIChatClient`; every other line of the request loop, the agents and the records is shared. Unset, the OpenRouter
+and the OpenAI-compatible (ILAAS, vLLM) routes are unchanged: a dry run on a mock transport (no network, a fake key; a tool call then an answer)
+gives byte-identical requests and records before and after the change on both routes. Environment: `PQ_PROVIDER=anthropic
+PQ_MODEL=claude-sonnet-5-5 PQ_BASE_URL=https://api.anthropic.com/v1/ PQ_API_KEY_ENV=ANTHROPIC_API_INRIA_KEY`. **Differences from the OpenRouter
+route, all recorded here:**
+- *Temperature is not sent.* Sonnet 5.5 rejects non-default sampling parameters on the messages API, and the assistant's Anthropic client never
+  sends them; the OpenRouter cells sent `temperature: 0`, which OpenRouter accepted (no request failed); whether it reached the model is not known. No seed
+  either way. `max_tokens` 8,000, as before.
+- *Thinking and effort:* no parameter sent, on either route: the model's defaults (adaptive thinking, effort `high`). The OpenRouter records show
+  reasoning tokens (52,072 output tokens of reasoning over S1's 143 questions), so thinking ran there too. Here the API does not report reasoning
+  tokens apart from the output: `reasoning` is recorded as 0, inside `output`.
+- *Thinking blocks go back:* each reply's content blocks (thinking with its signature, text, tool use) are sent back unchanged as the assistant
+  turn, the k-th assistant message being the client's k-th reply (one client per question), as the messages API asks for tool use with thinking.
+  Through OpenRouter's chat API the client sent back text and tool calls only.
+- *Prompt caching, as on OpenRouter:* the OpenRouter route marked the system message and the end of the conversation (`cache_control`
+  ephemeral); the Anthropic client marks the system block and the last user block, so the same prefix (tools, system prompt, conversation so far)
+  is cached. It changes no output. Checked on the first dev records: their cached input tokens are reported.
+- *Cost:* the API reports no price, so a call's `cost` (which `run.py`'s `--max-usd` sums) is its tokens at the list price, `arms.PRICE` (2 USD
+  per million input tokens, cache reads and writes included at that price, 10 per million output), as `list_cost`. The cap is therefore
+  conservative (the bill with cache prices is lower). Cache writes are recorded (`cache_write`) so that the bill can be estimated (`amend15.bill`:
+  0.10 USD per million cache reads, 2.50 per million cache writes).
+- *Retries:* the client retries 429 and 5xx answers (6 attempts); Anthropic's 529 (overloaded) is retried as a 429 and logged as 529 in
+  `retries`. Rate limits are those of the Inria organisation (unknown before the run; reported). Host recorded as `Anthropic API`.
+- The `X-Title: NeuroLang` header is sent as before (ignored by the API).
+**Preflight:** one tiny request per route (`amend15_preflight.py`; locally, and from a Margaret compute node) before any dev run; if the key is
+rejected the amendment stops. Margaret's compute nodes reach `api.anthropic.com` (unauthenticated request answered 401 from a `normal` node,
+with `SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt`). The key is never printed, logged, stored or put on a command line: local clients source
+`~/.secrets_env` in a subshell; Margaret jobs get it over ssh stdin, exported for `sbatch --export=ALL`.
+
+**Cells, prompts and harness: unchanged from the amendments they repeat.** S1 and S1E: `sql_agent.py` (S1E with `PQ_SQL_RULES=explicit`,
+Amendment 9's rule), DuckDB over the parquet tables, local Mac clients. S3: `provsql_agent.py`, strict harness, 300 s per query, Margaret `normal`
+CPU nodes, one PostgreSQL + ProvSQL server per client from the read-only template `/scratch/dwasserm/nl_provsql/agentdb`
+(`margaret/a15_client.sbatch`, a copy of `a14_client.sbatch` with the route changed; code a `git archive` of this commit in
+`/scratch/dwasserm/nl_provsql/a15/code`). `git diff fcef41c96` (Amendment 10's last change, as Amendment 14 checked) is empty for
+`provsql_agent.py`, `classify_provsql.py`, `s10_devcheck.py`, `sql_agent.py`, `run.py`, `score.py`, `classify_sql.py`, `classify_queries.py`,
+`heavy.py`, the question and gold files, `results/prompts/{s1,s1e,s3}_system_prompt.txt`, `s1e_rule.txt` and `../scaling/provsql_server.py`; only
+`arms.py` differs (the switch above). The prompts generated now equal the frozen files (up to the final newline). Their SHA-256 are in
+`results/amend15_numbers.json`. Step cap 25, one run per question. Question sets: fresh (136 scored, primary) and original (143, secondary).
+Cells `results/sonnet55-anthropic-{s1,s1e,s3}-{fresh,original}/` (`S1.jsonl` for s1 and s1e, `S3.jsonl` for s3).
+
+**Dev, then scored.** Dev on the 44 fresh dev questions of each arm (S1, S1E locally, S3 on Margaret with Amendment 10's gate `s10_devcheck.py`),
+only to see the harness runs on this route; not on the 46 original dev questions (the dev budget below does not cover both, and Amendments 9, 12
+and 14 also ran dev on the fresh set only). Nothing is changed after the dev run. **Cost check** (`amend15.py --dev`): if a dev cell's estimated
+bill per question is above twice the estimate below (after caching), the scored cells do not start and the coordinator is told. The scored cells
+are started by hand after that check (no `afterok` chain).
+
+**Spend, estimated before running** (at list price, from the existing Sonnet S1 and S4 records and qwen-3.8-27b's ratios between arms): per
+question S1 0.031 USD original / 0.035 fresh, S1E 0.047 / 0.051, S3 0.037 / 0.036; the scored cells about 33 USD, dev 5 to 11, reruns 4 to 5:
+**about 42 to 50 USD without prompt caching, about 16 to 20 with it** (in the OpenRouter runs 94% of the input came from the cache and the bill was
+37% of list: 0.0114 USD per question for S1 against 0.0305). **Caps** (`--max-usd`, tokens at list price): S1 10 USD per set, S1E 15, S3 12, dev
+10 in all (S1 3.0, S1E 3.5, S3 3.0); worst case about 84 USD. A cell that reaches its cap stops and is reported; a cap is not raised without
+reporting first. Actual spend per cell (tokens at list, estimated bill, cached share) is reported.
+
+**Order, concurrency, failures.** At most 4 clients on the API at once: S1 and S1E on this Mac in one turn of the heavy-job lock
+(`amend15_runs.py`, two lanes: S1 fresh then original, S1E fresh then original) and the two S3 cells on Margaret. A cell stops after 5 LLM errors in
+a row (`run.py`) and resumes at its first question without a record. Infrastructure failures (the model never saw the question: an `LLMError`, a
+database server down) are rerun once in a `-rerun` folder whose records replace the failed ones, and listed.
+
+**Readings and predictions: carried over unchanged, on Sonnet** (`amend15.py`, a copy of `amend14.py`'s readings with Sonnet's cells;
+`amend14.py` is not changed):
+- *Amendment 9* (S1E − S1, paired; fresh primary, original secondary): the self-contained share, accuracy, both on P4–P7, per level, model calls,
+  final-query length (lines, characters), the typed constants; the new S1 against the old S1 (original set). Its four predictions with their
+  criteria: 1. self-contained share S1E − S1 ≥ +0.30 with the interval above 0 (fresh); 2. on P4–P7 the accuracy difference below the
+  self-contained difference; 3. S1E's lines on P4–P7 at least twice those on P1–P2 and rank correlation ≥ 0.7; 4. S1E below Q0 and QG on P5–P7
+  (fresh). **Prediction 4 cannot be tested on Sonnet**: there is no Sonnet Q0 or QG on the fresh set. It is reported as not testable; S1E against
+  Sonnet's original-set Datalog cells (S2, run A, run B) is printed as a substitute, not as the prediction.
+- *Amendment 10* (S3): accuracy by level; the classes of `classify_provsql.py` as registered; M1–M6 and the computed / plugged-in / hidden shares
+  (`amend10.py`'s functions), S3 against S1 and S1E; time per answer and model calls; every ProvSQL refusal or timeout and whether the answer was
+  affected; 20 S3 answers (seed 20261202) classified by hand before the script's classes for them are read.
+- *Amendment 14* (paired comparisons of S3 with the same-model arms): S3 − X accuracy (all levels, P4–P7, P5–P7, each level) and the verifiable
+  share (S3 declarative; S1, S1E self-contained; S2, run A, run B declarative; the checks differ), **with the registered classifier primary and
+  Amendment 14's alias-aware variant (`AS prob` not read as the column `prob`) post hoc**, beside it. Same-model comparators: *fresh* S1, S1E (this
+  amendment), S4 run B; *original* S1, S1E (this amendment), the old S1 (replicate), S0, S2, S2 run A, S2 run B, S4 run A, S4 run B.
+  **Missing comparisons:** no Sonnet S0, S2, Q0 or QG cell exists on the fresh set, so S3 − S0/S2/Q0/QG and S1E − Q0/QG are read on the original
+  set only. The comparators' accuracies were printed once (`amend15.py --pre`) and written to `results/amend15_numbers.json` before any model call.
+
+**Fixed now.** No new questions, gold, schema, prompts, rules or guidance; the harness, classifiers, scoring, caps and readings above; every reading
+reported whichever way it comes out. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
