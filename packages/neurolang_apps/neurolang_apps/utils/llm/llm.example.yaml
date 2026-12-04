@@ -101,6 +101,7 @@ providers:
   claude-agent:
     api: claude-code
     model: sonnet               # an alias of the CLI, or a model name
+    effort: high                # low, medium, high, xhigh or max: optional
 
   # Any server with an OpenAI-compatible API, here Ollama.
   local:

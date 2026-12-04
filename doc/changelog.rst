@@ -19,6 +19,16 @@ Unreleased
 
 **New features:**
 
+- The REPL server: the default assistant of the users of a group is chosen
+  by an admin (``llm_default``: the console's *Default assistant* field, or
+  ``--default-llm``), where it was the first by name; a user chooses
+  among their assistants in a menu beside the *Ask* button of the REPL page,
+  not only on their account page.  An assistant may have an ``effort`` (``low``
+  to ``max``: how hard the model thinks), as a provider of ``llm.yaml`` may
+  (``.llm effort LEVEL`` in the REPL), and Claude Code is an assistant that
+  an admin gives to a user or a group, which it was not once they had
+  assistants of their own.
+
 - The REPL server: a user or a group may have several AI assistants, by
   name (``llms`` in the users file, besides ``llm``), each a provider,
   model and key of its own, with a price; a user chooses among theirs and

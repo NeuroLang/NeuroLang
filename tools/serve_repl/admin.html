@@ -190,7 +190,9 @@
   <label>Provider <select name="provider" class="providers"></select></label>
   <label>Model <input name="model" placeholder="the provider's"></label>
   <label>Address <input name="base_url" placeholder="custom: https://…/v1"></label>
-  <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged"></label>
+  <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged; none for Claude Code"></label>
+  <label>Effort <select name="effort"><option value="">unchanged</option><option value="none">the model's</option>
+    <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label><span><input name="drop" type="checkbox"> remove</span></label>
@@ -212,7 +214,10 @@
   <label>Provider <select name="provider" class="providers"></select></label>
   <label>Model <input name="model" placeholder="the provider's"></label>
   <label>Address <input name="base_url" placeholder="custom: https://…/v1"></label>
-  <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged"></label>
+  <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged; none for Claude Code"></label>
+  <label>Effort <select name="effort"><option value="">unchanged</option><option value="none">the model's</option>
+    <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+  <label><span><input name="make_default" type="checkbox"> its users' default</span></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label><span><input name="drop" type="checkbox"> remove the assistant</span></label>
@@ -220,6 +225,7 @@
     <option value="">unchanged</option><option value="yes">allowed</option><option value="no">not allowed</option></select></label>
   <label>Its users' Claude Code (the server's sign-in) <select name="claude_code">
     <option value="">unchanged</option><option value="yes">allowed</option><option value="no">not allowed</option></select></label>
+  <label>Default assistant <input name="llm_default" size="10" placeholder="unchanged; none: the first"></label>
   <button class="primary">Set the group</button>
 </form>
 <p class="note">The users of a group may choose its assistants; unless they chose, theirs answers first, then those of their groups, by name. A group may forbid its users their own key (a user's own setting wins).</p>
@@ -637,7 +643,8 @@ function llmOf(form) {
   if (form.get("drop")) return { name, remove: true };
   const price = form.get("price_in").trim() || form.get("price_out").trim()
     ? { input: Number(form.get("price_in")), output: Number(form.get("price_out")) } : undefined;
-  return { name, provider: form.get("provider"), model: form.get("model").trim(), base_url: form.get("base_url").trim(), key: form.get("key"), price };
+  return { name, provider: form.get("provider"), model: form.get("model").trim(), base_url: form.get("base_url").trim(), key: form.get("key"), price,
+    effort: form.get("effort") || undefined, default: form.get("make_default") === "on" };
 }
 
 $("user-llm").addEventListener("submit", (event) => {
@@ -653,11 +660,12 @@ $("group").addEventListener("submit", (event) => {
   const form = new FormData(event.target);
   const name = form.get("name").trim();
   const body = { name };
-  if (["drop", "key", "model", "base_url", "price_in", "price_out"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
+  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort", "make_default"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
   const own = form.get("own_key");
   if (own) body.own_key = own === "yes";
   const claude = form.get("claude_code");
   if (claude) body.claude_code = claude === "yes";
+  if (form.get("llm_default").trim()) body.llm_default = form.get("llm_default").trim();
   change("/admin/api/group", body, `The group ${name} is changed.`)
     .then(() => { event.target.key.value = ""; });
 });

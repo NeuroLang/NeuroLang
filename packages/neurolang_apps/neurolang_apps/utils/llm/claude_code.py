@@ -91,7 +91,7 @@ def options_for(provider: ProviderConfig, cli_path: str, system: str,
     off."""
     return sdk.ClaudeAgentOptions(
         system_prompt=system, tools=[], setting_sources=[],
-        model=provider.model, cli_path=cli_path,
+        model=provider.model, effort=provider.effort, cli_path=cli_path,
         extra_args={"no-session-persistence": None}, **options,
     )
 

@@ -182,3 +182,25 @@ def test_the_prices_of_the_environment_win_over_the_defaults(monkeypatch):
     assert cost("mine", 1_000_000, 0, provider="albert") == 3  # any
     assert cost("claude-haiku-5-5", 1_000_000, 0, provider="anthropic") \
         == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("entry, ok", [
+    ({"api": "anthropic", "base_url": "https://x", "model": "m",
+      "effort": "xhigh"}, True),
+    ({"api": "claude-code", "model": "sonnet", "effort": "max"}, True),
+    ({"api": "openai", "base_url": "https://x", "model": "m",
+      "effort": "high"}, True),
+    ({"api": "openai", "base_url": "https://x", "model": "m",
+      "effort": "xhigh"}, True),  # the server says if it takes it
+    ({"api": "openai", "base_url": "https://x", "model": "m",
+      "effort": "enormous"}, False),
+    ({"api": "claude-code", "model": "sonnet", "effort": "fast"}, False),
+    ({"api": "command", "command": ["c"], "effort": "low"}, False),
+])
+def test_the_effort_of_a_provider_is_checked(entry, ok):
+    config = {"providers": {"p": entry}}
+    if ok:
+        assert parse_config(config).provider("p").effort == entry["effort"]
+    else:
+        with pytest.raises(LLMConfigError, match="effort"):
+            parse_config(config)

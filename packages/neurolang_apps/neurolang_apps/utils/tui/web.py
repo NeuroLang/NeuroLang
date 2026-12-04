@@ -489,6 +489,7 @@ class WebRepl:
     def set_llm(
         self, provider: str, api_key: str, model: str = "",
         base_url: str = "", price: Optional[dict] = None,
+        effort: str = "",
     ) -> None:
         """
         Make the assistant (``.ask``, ``.llm``) use *provider* with *api_key*.
@@ -502,7 +503,7 @@ class WebRepl:
 
         state = self.app.assistant
         state._config = browser_config(
-            provider, api_key, model, base_url, price)
+            provider, api_key, model, base_url, price, effort)
         state.provider = provider
 
     def clear_llm(self) -> None:

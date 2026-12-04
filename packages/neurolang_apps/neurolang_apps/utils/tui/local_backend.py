@@ -48,6 +48,8 @@ def reply_payload(reply: web.Reply) -> dict:
 # its user's assistant, as JSON (provider, model, base_url, key), and, "0",
 # that they may not give their own key (tools/serve_repl has them too).
 ASSISTANT_ENV = "NEUROLANG_REPL_LLM"
+# The assistants of the user (id and label, no key) and the chosen one.
+ASSISTANTS_ENV = "NEUROLANG_REPL_LLMS"
 OWN_KEY_ENV = "NEUROLANG_REPL_OWN_KEY"
 # "1": the user brings their own key (a guest): the server's is not theirs.
 BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
@@ -79,6 +81,18 @@ def apply_env(env: dict) -> None:
             os.environ.pop(name, None)
         else:
             os.environ[name] = value
+
+
+
+def _assistant_choices() -> dict:
+    """Return the assistants the user may choose among, ``assistants`` (id
+    and label) and the ``chosen`` one, for the page's menu; none if they
+    have one or none."""
+    choices = json.loads(os.environ.get(ASSISTANTS_ENV) or "{}")
+    if len(choices.get("assistants", [])) < 2:
+        return {"assistants": [], "chosen": ""}
+    return {"assistants": choices["assistants"],
+            "chosen": choices.get("chosen", "")}
 
 
 class LocalBackend:
@@ -302,6 +316,7 @@ class LocalBackend:
             # page to suggest a question (a version of the page that
             # predates it leaves it out)
             "assistant": getattr(repl, "assistant_ready", lambda: False)(),
+            **_assistant_choices(),
         }
 
     def mcp(self, verb: str, path: str, headers: dict, body: bytes,
@@ -392,6 +407,9 @@ class LocalBackend:
             self._use_machine_llm(repl)
         elif os.environ.get(OWN_KEY_ENV) == "0":
             raise ValueError(OWN_KEY_REFUSED)
+        elif provider == "claude-code":
+            raise ValueError("Claude Code takes no key: it uses the "
+                             "sign-in of the server, which an admin gives")
         else:
             repl.set_llm(provider, key, model, baseUrl)
             self._page_key = True
@@ -431,6 +449,7 @@ class LocalBackend:
             "type": "assistant",
             "ready": bool(self.repl and self.repl.assistant_ready()),
             "ownKey": os.environ.get(OWN_KEY_ENV) != "0",
+            **_assistant_choices(),
         }
         self.emit(state)
         return state
@@ -452,7 +471,7 @@ class LocalBackend:
             repl.set_llm(settings["provider"], settings.get("key", ""),
                          settings.get("model", ""),
                          settings.get("base_url", ""),
-                         settings.get("price"))
+                         settings.get("price"), settings.get("effort", ""))
             return
         state = repl.app.assistant
         state.provider = None
