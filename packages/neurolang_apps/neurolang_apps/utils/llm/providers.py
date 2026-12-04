@@ -208,6 +208,8 @@ class OpenAIChatClient(ChatClient):
             "temperature": temperature,
             "max_tokens": self.provider.max_tokens,
         }
+        if self.provider.effort:  # look-alikes may reject it: only if asked
+            payload["reasoning_effort"] = self.provider.effort
         if tools:
             payload["tools"] = [
                 {"type": "function", "function": tool} for tool in tools
@@ -356,6 +358,8 @@ class AnthropicChatClient(ChatClient):
             "messages": _cached(self._messages(messages)),
             "max_tokens": self.provider.max_tokens,
         }
+        if self.provider.effort:  # the models without it reject it
+            payload["output_config"] = {"effort": self.provider.effort}
         if system:
             payload["system"] = [
                 {"type": "text", "text": text, "cache_control": CACHED}

@@ -443,11 +443,32 @@ function suggestQuestion() {
 let pageKey = false;
 let ownKeyAllowed = true;
 
+// The menu of the assistants the user may choose among (theirs and their
+// groups'), when they have more than one: the choice is the account page's,
+// and it answers in every open page at once.
+function chooseAssistant(assistants, chosen) {
+  const menu = $("assistant-choice");
+  menu.hidden = assistants.length < 2 || !bundle.users;
+  menu.replaceChildren(...assistants.map((a) => Object.assign(new Option(a.label, a.id), { selected: a.id === chosen })));
+}
+
+$("assistant-choice").addEventListener("change", async (event) => {
+  const menu = event.target;
+  menu.disabled = true;
+  try {
+    const response = await fetch("/account/api/llm-choice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: menu.value }) });
+    if (!response.ok) fail((await response.json()).error ?? "The assistant could not be chosen.");
+  } finally {
+    menu.disabled = false;
+  }
+});
+
 // What the server's assistant is: *ready* to answer (the key of the user's
 // account, their group or the server), and whether the user may give their
 // own key; a key the page gives stays in use.
-function serverAssistant(ready, ownKey) {
+function serverAssistant(ready, ownKey, assistants = [], chosen = "") {
   ownKeyAllowed = ownKey;
+  chooseAssistant(assistants, chosen);
   $("key").hidden = $("llm-details").hidden = !ownKey;
   if (!ownKey) {
     pageKey = $("llm-details").open = false;
@@ -583,7 +604,7 @@ function start({ restore = null } = {}) {
 // What the page does with each kind of message of the worker; *restore* is what a stop gave to give back.
 const workerMessages = {
   // The assistant of the user changed on the server (their account page, an admin).
-  assistant: (data) => serverAssistant(data.ready, data.ownKey !== false),
+  assistant: (data) => serverAssistant(data.ready, data.ownKey !== false, data.assistants, data.chosen),
   // The login expired: the login page, then back here.
   login: () => location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`),
   status: (data) => setStatus(data.message, "busy"),
@@ -597,7 +618,7 @@ const workerMessages = {
     $("banner").replaceChildren(html(data.banner));
     ownKeyAllowed = data.ownKey !== false; // before a saved key is sent
     setProviders(data.providers ?? []);
-    if ("assistant" in data) serverAssistant(data.assistant, ownKeyAllowed);
+    if ("assistant" in data) serverAssistant(data.assistant, ownKeyAllowed, data.assistants, data.chosen);
     canRate = Boolean(data.canRate);
     if (data.ratingNote) $("rate-disclosure").textContent = data.ratingNote;
     // This server logs what the user runs (--activity-db).

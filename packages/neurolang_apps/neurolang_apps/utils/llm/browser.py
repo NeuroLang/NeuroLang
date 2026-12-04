@@ -101,9 +101,14 @@ class BrowserProvider(ProviderConfig):
         return self.key
 
 
+# Not a provider of the page: Claude Code, which the REPL server offers to
+# those an admin allows (it needs the claude CLI on the server).
+CLAUDE_CODE = "claude-code"
+
+
 def browser_config(
     provider_id: str, api_key: str = "", model: str = "", base_url: str = "",
-    price: Optional[dict] = None,
+    price: Optional[dict] = None, effort: str = "",
 ) -> LLMConfig:
     """
     Return the configuration of the assistant using *provider_id* with
@@ -112,6 +117,17 @@ def browser_config(
     Raise ValueError for an unknown provider, or a custom one without
     the address of its API.
     """
+    from .config import check_effort
+
+    if provider_id == CLAUDE_CODE:  # the sign-in of the server: no key
+        provider = ProviderConfig(
+            name=CLAUDE_CODE, api=CLAUDE_CODE, model=model or "sonnet",
+            tool_calling="native",
+            effort=check_effort(CLAUDE_CODE, effort or None, "the assistant"),
+        )
+        return LLMConfig(
+            {CLAUDE_CODE: provider}, CLAUDE_CODE, AssistantConfig()
+        )
     if provider_id not in PROVIDERS:
         raise ValueError(f"Unknown provider {provider_id!r}.")
     entry = PROVIDERS[provider_id]
@@ -124,6 +140,7 @@ def browser_config(
         headers=dict(entry["headers"]), tool_calling=entry["tool_calling"],
         max_tokens=entry.get("max_tokens", ProviderConfig.max_tokens),
         key=api_key.strip(), price=price,
+        effort=check_effort(entry["api"], effort or None, "the assistant"),
     )
     return LLMConfig({provider_id: provider}, provider_id, AssistantConfig())
 

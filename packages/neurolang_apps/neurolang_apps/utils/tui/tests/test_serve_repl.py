@@ -1977,6 +1977,7 @@ def test_the_server_and_the_sessions_name_the_same_variables(serve):
 
     assert serve.ASSISTANT_ENV == local_backend.ASSISTANT_ENV
     assert serve.OWN_KEY_ENV == local_backend.OWN_KEY_ENV
+    assert serve.ASSISTANTS_ENV == local_backend.ASSISTANTS_ENV
 
 
 def _http(port, method, path, headers=None, body=None):
@@ -3695,3 +3696,115 @@ def test_an_admin_sets_prices_and_chooses_a_users_assistant(
     assert _status(port, "/admin/api/price", _basic("ann-pw", "ann"), "POST", {
         "model": "x", "input": "cheap", "output": 1}) == 400
 
+
+def _two_assistants(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("a", ["lab"]), bob=("b", ["lab"]))
+    for name in ("a", "z"):
+        users.change_group("lab", llm={"name": name, "provider": "openrouter",
+                                       "model": name, "key": "k"})
+    return users
+
+
+def test_a_group_has_a_default_assistant(serve, tmp_path):
+    users = _two_assistants(serve, tmp_path)
+    # Without a default, the first, by name.
+    assert users.assistant("ann")["id"] == "group:lab/a"
+    users.change_group("lab", llm_default="z")
+    assert users.assistant("ann")["id"] == "group:lab/z"
+    assert users.group_status("lab")["default"] == "z"
+    # What a user chose wins over it; their own default over their groups'.
+    users.choose("bob", "group:lab/a")
+    assert users.assistant("bob")["id"] == "group:lab/a"
+    users.change("ann", llm={"name": "mine", "provider": "openai",
+                             "key": "k", "default": True})
+    assert users.assistant("ann")["id"] == "own/mine"
+    # It is kept, and forgotten with its assistant.
+    again = serve.Users(users.path)
+    assert again.assistant("ann")["id"] == "own/mine"
+    assert again.group_status("lab")["default"] == "z"
+    users.change_group("lab", llm={"name": "z", "remove": True})
+    assert users.group_status("lab")["default"] == ""
+    assert users.assistant("bob")["id"] == "group:lab/a"
+    with pytest.raises(ValueError, match="No assistant named"):
+        users.change_group("lab", llm_default="nope")
+    users.change_group("lab", llm_default="")  # the first again
+    assert users.group_status("lab")["default"] == ""
+
+
+def test_the_page_may_choose_among_the_assistants(serve, tmp_path):
+    users = _two_assistants(serve, tmp_path)
+    env, _ = users.identity("ann")
+    choices = json.loads(env[serve.ASSISTANTS_ENV])
+    assert choices["chosen"] == "group:lab/a"
+    assert [a["id"] for a in choices["assistants"]] == \
+        ["group:lab/a", "group:lab/z"]
+    assert "k" not in json.dumps(choices).replace("openrouter", "")
+
+
+def test_the_effort_of_an_assistant(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("a", ["lab"]))
+    users.change("ann", llm={"provider": "anthropic", "key": "k",
+                             "effort": "xhigh"})
+    assert users.assistant("ann")["effort"] == "xhigh"
+    assert "xhigh effort" in users.status("ann")["provider"]
+    # Not given again, it stays; none takes it away.
+    users.change("ann", llm={"provider": "anthropic", "model": "m"})
+    assert users.assistant("ann")["effort"] == "xhigh"
+    users.change("ann", llm={"provider": "anthropic", "effort": "none"})
+    assert "effort" not in users.assistant("ann")
+    for provider, effort in (("openrouter", "max"), ("anthropic", "fast")):
+        with pytest.raises(ValueError, match="effort"):
+            users.change("ann", llm={"provider": provider, "key": "k",
+                                     "effort": effort})
+
+
+def test_claude_code_is_an_assistant_of_those_allowed(
+    serve, tmp_path, monkeypatch
+):
+    users = _users(serve, tmp_path, ann=("a", ["lab"]), bob=("b", ["lab"]))
+    users.change_group("lab", llm={"name": "cc", "provider": "claude-code",
+                                   "effort": "high", "default": True})
+    assert users.group_status("lab")["llm"].startswith("cc (default): claude-code")
+    # Off unless an admin allows it: no assistant, the key of the page.
+    assert users.assistants("ann") == [] and users.assistant("ann") is None
+    users.change("ann", claude_code=True)
+    assistant = users.assistant("ann")
+    assert assistant["provider"] == "claude-code"
+    assert assistant["model"] == "sonnet" and "key" not in assistant
+    assert users.assistant("bob") is None
+    env, _ = serve.session_identity(users, "ann")
+    assert serve.MULTI_USER_ENV not in env
+    # A user cannot give themselves Claude Code from their account page.
+    from neurolang_apps.utils.tui import local_backend
+    backend = local_backend.LocalBackend.__new__(local_backend.LocalBackend)
+    monkeypatch.delenv(local_backend.OWN_KEY_ENV, raising=False)
+    backend._repl = lambda: None
+    with pytest.raises(ValueError, match="takes no key"):
+        backend.set_llm("claude-code", "k")
+
+
+def test_the_command_line_sets_the_default_and_the_effort(
+    serve, tmp_path, monkeypatch, capsys
+):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]), bob=("b", ["lab"]))
+    monkeypatch.setattr(serve.getpass, "getpass", lambda prompt: "k-1")
+    path = str(users.path)
+    serve.main(["--users", path, "--set-group-llm", "lab", "anthropic",
+                "--llm-name", "deep", "--llm-effort", "max"])
+    serve.main(["--users", path, "--set-group-llm", "lab", "openrouter", "m",
+                "--llm-name", "cheap"])
+    serve.main(["--users", path, "--set-group-llm", "lab", "claude-code",
+                "--llm-name", "cc", "--make-default"])
+    users = serve.Users(users.path)
+    # bob is not allowed Claude Code, the default (cc) is not his: the first
+    # by name.
+    assert users.assistant("bob")["id"] == "group:lab/cheap"
+    serve.main(["--users", path, "--default-llm", "group:lab", "deep"])
+    users = serve.Users(users.path)
+    assert users.assistant("bob")["id"] == "group:lab/deep"
+    assert users.assistant("bob")["effort"] == "max"
+    capsys.readouterr()
+    serve.main(["--users", path, "--list-users"])
+    assert "(default: deep)" in capsys.readouterr().out
+    serve.main(["--users", path, "--default-llm", "group:lab", "none"])
+    assert serve.Users(users.path).group_status("lab")["default"] == ""

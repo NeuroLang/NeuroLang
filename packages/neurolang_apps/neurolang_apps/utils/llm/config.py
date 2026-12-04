@@ -73,6 +73,10 @@ MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
 TOOL_CALLING = ("text", "native")
 STRATEGIES = ("react", "icl")
 LANGUAGES = ("auto", "squall", "datalog")
+# How hard the model thinks (``effort`` of a provider): the levels of the
+# Anthropic API and of Claude Code; the OpenAI API has the first three.
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+OPENAI_EFFORTS = EFFORTS[:3]
 
 
 class LLMConfigError(ValueError):
@@ -94,7 +98,9 @@ class ProviderConfig:
     whether the ReAct agent uses the provider's ``native`` tool calls or
     the ``text`` Thought/Action/Observation protocol, which any chat
     model can follow. *requests_per_minute* spaces the requests to the
-    provider's rate limit, if any.
+    provider's rate limit, if any. *effort* (``low``, ``medium``, ``high``,
+    ``xhigh`` or ``max``) is how hard the model thinks, none leaving it to
+    the model's default (see :func:`check_effort`).
     """
 
     name: str
@@ -110,6 +116,7 @@ class ProviderConfig:
     # defaults.yaml's ``prices``
     price: Optional[dict] = None
     requests_per_minute: Optional[float] = None
+    effort: Optional[str] = None
 
     def api_key(self) -> Optional[str]:
         """Return the API key of the provider, read from the environment."""
@@ -269,9 +276,26 @@ def _provider(name: str, entry) -> ProviderConfig:
             f"Provider {name!r} is a command: it supports only "
             "tool_calling: text."
         )
+    check_effort(provider.api, provider.effort, f"provider {name!r}")
     if provider.api == "claude-code":
         _check_claude_code(provider)
     return provider
+
+
+def check_effort(api: str, effort, what: str = "the provider"):
+    """Return *effort*, raising LLMConfigError unless it is none or a level
+    *api* knows: the five of ``anthropic`` and ``claude-code``, the first
+    three of ``openai``, none for a ``command``."""
+    if effort is None:
+        return None
+    levels = {"openai": OPENAI_EFFORTS, "command": ()}.get(api, EFFORTS)
+    if effort not in levels:
+        raise LLMConfigError(
+            f"Invalid effort {effort!r} of {what}: "
+            + (f"expected one of {', '.join(levels)}." if levels
+               else "a command has none.")
+        )
+    return effort
 
 
 def _check_claude_code(provider: ProviderConfig) -> None:

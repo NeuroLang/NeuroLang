@@ -248,6 +248,17 @@ def test_llm_steps_setting(app):
     assert app.assistant.steps == 12
 
 
+def test_llm_effort_setting(app):
+    app._run_line(".llm effort high")
+    assert app.assistant.effort == "high" and "effort high" in output(app)
+    assert app.assistant.provider_config().effort == "high"
+    app.failed = False
+    app._run_line(".llm effort enormous")  # refused: the setting is kept
+    assert app.failed and app.assistant.effort == "high"
+    app._run_line(".llm effort default")
+    assert app.assistant.effort is None
+
+
 def test_llm_puts_the_commented_query_in_the_prompt(app):
     app.assistant.config().assistant.comment_rules = True
     script(app, *REACT_PAIN, '["The studies mentioning pain"]')

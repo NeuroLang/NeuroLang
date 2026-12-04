@@ -327,6 +327,15 @@ The ``api`` of a provider is one of:
     configuration. The ``icl`` strategy, the comments on the rules and the
     check of the answers make one request of the same provider each.
 
+Any provider may set ``effort``, how hard the model thinks: ``low``,
+``medium``, ``high``, ``xhigh`` or ``max`` (``low``, ``medium`` or ``high``
+for ``api: openai``, none for ``api: command``). Left out, the model's own
+default applies and nothing is sent. For ``api: anthropic`` it is
+``output_config.effort``, which only some models accept (a model without it
+answers with an error); for ``api: openai``, ``reasoning_effort``, which
+other servers speaking the API may refuse; for ``api: claude-code``, Claude
+Code's own effort. ``.llm effort LEVEL`` changes it for the session.
+
 API keys are only read from the environment variable that
 ``api_key_env`` names: the file rejects an inline key.
 
@@ -337,9 +346,10 @@ quotas). DeepSeek writes longer replies: its entries set
 ``max_tokens: 4096``.
 
 In the REPL, ``.llm`` shows the configuration. ``.llm provider NAME``,
-``.llm strategy icl|react`` and ``.llm steps N`` switch the provider, the
-strategy and the most steps of the ReAct agent (``max_steps``), and
-``.llm reload`` reads the file again. ``.ask --squall``, ``--datalog``,
+``.llm strategy icl|react``, ``.llm steps N`` and ``.llm effort LEVEL``
+switch the provider, the strategy, the most steps of the ReAct agent
+(``max_steps``) and how hard the model thinks (``.llm effort default``
+gives the provider's back), and ``.llm reload`` reads the file again. ``.ask --squall``, ``--datalog``,
 ``--icl``, ``--react`` and ``--steps N`` choose the language, the
 strategy and the most steps for one question, as ``--steps N`` does on
 the command line. Out of steps, the agent answers with the most detailed

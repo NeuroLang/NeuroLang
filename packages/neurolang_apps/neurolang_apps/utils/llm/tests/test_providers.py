@@ -428,3 +428,26 @@ def test_openai_reply_tells_the_cost_the_provider_tells(monkeypatch):
     reply = client("openai", handler, monkeypatch).complete(
         CONVERSATION, TOOLS, 0.2)
     assert reply.usage["cost"] == 0.0021
+
+
+@pytest.mark.parametrize("api, field, body_of", [
+    ("openai", "reasoning_effort", lambda b: b.get("reasoning_effort")),
+    ("anthropic", "output_config", lambda b: b.get("output_config")),
+])
+def test_effort_is_sent_only_when_set(monkeypatch, api, field, body_of):
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        if api == "anthropic":
+            return httpx.Response(200, json={
+                "content": [{"type": "text", "text": "ok"}], "usage": {}})
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "ok"}}], "usage": {}})
+
+    for effort in (None, "high"):
+        client(api, handler, monkeypatch, effort=effort).complete(
+            CONVERSATION, TOOLS, 0.0)
+    assert field not in bodies[0]
+    assert body_of(bodies[1]) == ("high" if api == "openai"
+                                  else {"effort": "high"})

@@ -38,14 +38,14 @@ ASK_USAGE = (
     "QUESTION"
 )
 LLM_SETTINGS_USAGE = (
-    ".llm [provider NAME|strategy icl|react|steps N|reload]"
+    ".llm [provider NAME|strategy icl|react|steps N|effort LEVEL|reload]"
 )
 LLM_USAGE = (
     ".llm [--steps N] [--refine] QUESTION | .llm [provider NAME|strategy "
-    "icl|react|steps N|reload]"
+    "icl|react|steps N|effort LEVEL|reload]"
 )
 # The first words of .llm that change the settings rather than ask.
-LLM_SETTINGS = ("provider", "strategy", "steps", "reload")
+LLM_SETTINGS = ("provider", "strategy", "steps", "effort", "reload")
 
 
 @dataclass
@@ -55,7 +55,8 @@ class AssistantState:
 
     *config_path* and *provider* are those requested on the command line
     (``--llm-config``, ``--llm-provider``); *strategy* and *steps* (the
-    most steps of the ReAct agent) override the configuration's.
+    most steps of the ReAct agent) and *effort* (``low`` to ``max``, how
+    hard the model thinks) override the configuration's.
     *client* replaces the provider's chat client (in tests). The
     configuration is read when first needed.
     """
@@ -64,6 +65,7 @@ class AssistantState:
     provider: Optional[str] = None
     strategy: Optional[str] = None
     steps: Optional[int] = None
+    effort: Optional[str] = None
     client: object = None
     _config: object = None
     _feedback: object = None
@@ -93,6 +95,16 @@ class AssistantState:
             from neurolang_apps.utils.llm.feedback import feedback_client
             self._feedback = feedback_client(self.config(), say)
         return self._feedback
+
+    def provider_config(self):
+        """Return the provider in use, with the session's *effort* if it
+        set one."""
+        provider = self.config().provider(self.provider)
+        if self.effort:
+            from neurolang_apps.utils.llm.config import check_effort
+            provider = replace(provider, effort=check_effort(
+                provider.api, self.effort, f"provider {provider.name!r}"))
+        return provider
 
     def reload(self):
         """Read the configuration again and return it."""
@@ -535,7 +547,7 @@ def _run_assistant(
     state = app.assistant
     try:
         config = state.config()
-        provider = config.provider(state.provider)
+        provider = state.provider_config()
         language = _target_language(app, language, config)
         assistant = config.assistant
         steps = steps or state.steps
@@ -623,7 +635,7 @@ def cmd_explain(app, arg: str) -> None:
     state = app.assistant
     try:
         config = state.config()
-        provider = config.provider(state.provider)
+        provider = state.provider_config()
         agent = _make_agent(
             app, provider, config.assistant,
             "squall" if squall else "datalog", state.strategy,
@@ -654,14 +666,15 @@ def _llm_status(app) -> None:
     """Print the configuration of the assistant."""
     state = app.assistant
     config = state.config()
-    provider = config.provider(state.provider)
+    provider = state.provider_config()
     strategy = state.strategy or config.assistant.strategy
     steps = state.steps or config.assistant.max_steps
     details = provider.base_url or " ".join(provider.command[:1])
     app.console.print(
         f"Provider: [bold]{provider.name}[/bold] — {provider.api} "
         f"{escape(details)}, model {escape(provider.model or '-')}, "
-        f"tool calling {provider.tool_calling}\n"
+        f"tool calling {provider.tool_calling}, "
+        f"effort {provider.effort or 'the model\'s'}\n"
         f"Strategy: {strategy} · steps: {steps} · language: "
         f"{config.assistant.language}\n"
         f"Providers: {', '.join(sorted(config.providers))}\n"
@@ -710,6 +723,14 @@ def cmd_llm(app, arg: str) -> None:
             state.strategy = value
         elif action == "steps" and value:
             state.steps = parse_steps(value)
+        elif action == "effort" and value:
+            before, state.effort = state.effort, \
+                None if value == "default" else value
+            try:
+                state.provider_config()  # checked now, as it will be used
+            except LLMConfigError:
+                state.effort = before
+                raise
         elif action == "reload":
             state.reload()
         elif action:

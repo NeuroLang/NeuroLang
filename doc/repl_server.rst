@@ -382,7 +382,9 @@ A user has:
    Their own assistant: a ``provider`` of the page's form (``anthropic``,
    ``openai``, ``openrouter``, or ``custom``, an OpenAI-compatible API at
    ``base_url``, which it needs), its ``model`` (the provider's by default)
-   and its ``key``, and its ``price``, if given: its ``input`` and
+   and its ``key``, its ``effort`` (``low``, ``medium``, ``high``,
+   ``xhigh`` or ``max``: how hard the model thinks; the provider's default
+   if left out), and its ``price``, if given: its ``input`` and
    ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
@@ -394,8 +396,11 @@ A user has:
    and received), either or both; theirs, else that of the first of their
    groups, by name, that has one (see `Spend`_).
 ``llm_choice``
-   The assistant they chose on their account page (see `The AI assistant's
-   keys`_).
+   The assistant they chose, on their account page or in the menu of the
+   REPL page (see `The AI assistant's keys`_).
+``llm_default``
+   The name of the assistant of theirs that answers unless they choose
+   another (see `The AI assistant's keys`_).
 ``own_key``
    Whether they may give their own key, in the page and on their account
    page.
@@ -403,7 +408,7 @@ A user has:
    Variables of their sessions: a key for the server's AI configuration
    (see `The AI assistant's keys`_).
 
-A group has ``llm``, ``llms``, ``own_key``, ``budget`` and ``env`` too,
+A group has ``llm``, ``llms``, ``llm_default``, ``own_key``, ``budget`` and ``env`` too,
 which its users have.
 
 The server reads the file again when it changes: an edit by hand, or by the
@@ -424,15 +429,16 @@ The assistant of a session answers with, in order:
 
 1. the key the user gives in the page (the *API key* button), if they may
    give their own;
-2. the assistant they chose on their account page, among their own and
-   those of their groups, if they still have it; else the first of them:
-   their own ``llm``, their own ``llms``, then those of their groups, by
-   name;
-4. the server's AI configuration, :file:`~/.config/neurolang/llm.yaml`
+2. the assistant they chose, among their own and those of their groups, if
+   they still have it; else the default: their own ``llm_default``, else
+   that of their groups (the first, by name, that has one); else the first
+   of them: their own ``llm``, their own ``llms``, then those of their
+   groups, by name;
+3. the server's AI configuration, :file:`~/.config/neurolang/llm.yaml`
    (see :doc:`query_assistant`), with the key in the variable its provider
    names (``api_key_env``, e.g. ``ALBERT_API_KEY``), taken from the user's
    ``env``, else their groups', else the server's ``--env-file``;
-5. none: the page asks the user for a key.
+4. none: the page asks the user for a key.
 
 A user may give their own key (1, and saving their ``llm`` on their account
 page) as their ``own_key`` says, else not if one of their groups says
@@ -446,10 +452,24 @@ console's *AI assistant* column: theirs, their group's (which group), the
 server's, or none, and the assistants they may choose among.
 
 Each assistant has an id, ``own/NAME`` (the user's) or ``group:GROUP/NAME``
-(a group's); the user chooses by it on their account page, and the
+(a group's); the user chooses by it on their account page, or in the menu
+beside the *Ask* button of the REPL page, which shows when they may choose
+among several and takes effect at once in every page they have open, and the
 activity log records it with each answer (see `Spend`_).  A choice that is
 no longer theirs (they left the group, the assistant was removed) falls
-back to the first.
+back to the default.
+
+An admin sets the default of a user or of a group in the console (the
+*Default assistant* field of the user's and the group's forms, or *its
+users' default* when setting an assistant; ``none``: the first again), or
+from the command line::
+
+   neurolang-repl-serve --users users.yaml --default-llm group:lab deep   # or NAME ASSISTANT|none
+   neurolang-repl-serve --users users.yaml --set-group-llm lab anthropic claude-opus-5-5 \
+       --llm-name deep --llm-effort xhigh --make-default
+
+A default that is not an assistant of the owner any more (it was removed,
+or it is Claude Code and the user is no longer allowed it) is ignored.
 
 
 Spend
@@ -556,8 +576,18 @@ or in the admin console: the *Claude Code* menu of the user's and of the
 group's form, and the column showing the result.  A user's own setting wins
 over their groups'; one allowing group is enough; guests never have it.
 Then the server's configuration has the provider as above and the users
-allowed have it as their assistant (step 4 of `The AI assistant's keys`_);
+allowed have it as their assistant (step 3 of `The AI assistant's keys`_);
 the others have their key, or are asked for one.
+
+A user or a group that has assistants of its own (see `Users and groups`_)
+never reaches the server's configuration, so Claude Code is one of those
+assistants for them: in the console, the *Claude Code* provider of the
+user's or the group's assistant form (it takes no key, a model such as
+``haiku`` or ``sonnet`` and an *effort*), or ``--set-group-llm lab
+claude-code haiku --llm-name claude --llm-effort low``.  It appears among
+the assistants only of those whom the server allows Claude Code, may be the
+default of a group, and is chosen in the REPL page's menu like the others.
+A user cannot give themselves one: only an admin sets it.
 
 Where it runs as a service (see `Running as a service`_), the sign-in is
 that of the service's user: sign in as that user (``sudo -u SERVICE_USER

@@ -430,3 +430,19 @@ def test_the_real_cli_answers():
         {"role": "user", "content": "Reply with the single word: pong"}
     ])
     assert "pong" in reply.text.lower()
+
+
+def test_the_effort_goes_to_claude_code(nl, no_cli, monkeypatch):
+    react = agent(nl)
+    react.provider = ProviderConfig(
+        "claude-agent", "claude-code", "sonnet", tool_calling="native",
+        effort="xhigh",
+    )
+    seen = scripted(monkeypatch, tool_calls(react, [
+        ("final_answer", {"query": PAIN})
+    ]))
+    react.run("Which studies mention pain?")
+    assert seen["options"].effort == "xhigh"
+    seen = scripted(monkeypatch, text_reply("pong"))
+    make_client(provider()).complete([{"role": "user", "content": "ping"}])
+    assert seen["options"].effort is None
