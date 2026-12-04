@@ -505,14 +505,80 @@ runs agree within sampling, although ILAAS returns different tokens for identica
 - Engine errors seen (Q0: 2 internal errors and 7 "translation to Datalog" failures over 136 questions; QG: none of the first, 4 of the second) were **not triaged for root causes here**; none changed a final answer
   (each question went on to a program that ran). They are listed in `results/calls_taxonomy_a12.txt` for a separate engine session.
 
-## Amendment 10: the ProvSQL arm S3 (Qwen3.6-27B) — queued, not run yet
-Protocol written and committed before any model call (`PROTOCOL10.at`, 2026-12-02); harness `provsql_agent.py`, classifier
-`classify_provsql.py`, analysis `amend10.py`, dev gate `s10_devcheck.py`, prompt `results/prompts/s3_system_prompt.txt` (3,884 tokens).
-The database (PostgreSQL 18.7 + ProvSQL 1.14.0, the twelve tables, the uncertain ones with provenance and `set_prob`) is built
-(`/scratch/dwasserm/nl_provsql/agentdb`, 6.8 GB) and checked: read-only role, the mutating ProvSQL functions refused, probabilities
-unchanged after a question, `probability_evaluate(a | b)` and `expected(COUNT(*))` answer, the loop tested end to end with a scripted client.
-**No model answer exists**: the two vLLM servers (Slurm 1003962 hopper, 1003963 ampere) are queued, with a Slurm start estimate of
-4 December; the dev run, then the two scored cells and the server's cancellation are chained on them. Sonnet 5.5 is deferred (not run).
+## Amendment 10: the ProvSQL arm S3 (Qwen3.6-27B), run unattended on Margaret
+Protocol `PROTOCOL.md` Amendment 10 (`PROTOCOL10.at`, 2026-12-02); harness `provsql_agent.py`, classifier `classify_provsql.py`, analysis `amend10.py` -> `results/amend10_analysis.txt`, dev gate
+`s10_devcheck.py`, prompt `results/prompts/s3_system_prompt.txt`; post hoc readings `amend10_alias.py` -> `results/amend10_alias_analysis.txt`. Cells
+`results/qwen36-27b-s10-s3-{fresh,original}` (+ `fresh/dev`). No prediction is registered (Amendment 10: "the arm is descriptive"), so none is confirmed or refuted; every reading is reported.
+
+### Run facts (Slurm logs `/scratch/dwasserm/nl_provsql/logs/s10_*`, `sacct`)
+- Server: vLLM Qwen3.6-27B-FP8 on ampere, job 1003963 (`margpu010`), started 2026-12-03 23:02:50, cancelled by the cleanup job 1004234 at 2026-12-04 09:09:25 (10 h 06 min 35 s); the hopper job was cancelled by the select job 1004102 (done 23:07:27).
+- Dev: job 1004231, 23:07:27 to 00:49:27 (1 h 42 min), one client; 44 of 44 records, 38 answered (gate OK, the scored cells then started), 34 correct. Scored: fresh 1004232 (00:49:27 to 08:24:10, 7 h 35 min) and original 1004233
+  (00:49:27 to 09:09:24, 8 h 20 min), **one client each, two at once**, on `marg002`, code commit `cc7ce584f` (the amendment's harness; `arms.py` and `provsql_agent.py` changed later, for other amendments). The original cell ended one second before the cleanup cancelled the server: all 143 records are there.
+- Records: 136 fresh, 143 original, 44 dev, as the question sets. **No `-rerun` folder, no retry (`usage.retries` empty everywhere), no `LLMError`, no harness exception, no query timeout (300 s), probabilities unchanged after every question (323 of 323).**
+- **Truncated replies (`max_tokens` 8,000, as registered): 12 fresh, 14 original, 3 dev records hold at least one reply cut at 8,000 tokens**, the model still reasoning (mean output 7.8 k tokens per question, maximum 45 k). 19 of the 26 scored ones end at step 1 with no query run ("no query ran without error": 9 fresh, 10 original); 5 more end with several rows, and 2 original ones recovered and answered.
+- Steps: 6.4 model calls per answer fresh, 6.6 original (Datalog Q0/QG 4.3 to 5.0). 4 fresh and 3 original questions reached the 25-step cap. Failed queries: 41 fresh, 47 original (syntax or name errors included).
+
+### Accuracy by level (correct / n) and per cell (mean [95% CI over templates])
+| cell | P1 | P2 | P3 | P4 | P5 | P6 | P7 | all |
+|---|---|---|---|---|---|---|---|---|
+| **S3 fresh** | 18/18 | 16/18 | 15/18 | 14/22 | 22/24 | 11/18 | 11/18 | **107/136 = 0.787 [0.69, 0.87]** |
+| **S3 original** | 18/18 | 18/18 | 17/18 | 19/26 | 19/24 | 15/21 | 14/18 | **120/143 = 0.839 [0.78, 0.90]** |
+| Q0 / QG fresh | | | | 22/22, 22/22 | 24, 22 /24 | 12, 14 /18 | 18, 18 /18 | 0.956 [0.87, 1.00] / 0.956 [0.88, 1.00] |
+| Q0 / QG original | | | | 26/26, 26/26 | 23, 22 /24 | 15, 19 /21 | 18, 18 /18 | 0.951 [0.86, 1.00] / 0.972 [0.93, 1.00] |
+| S1 original run | 18/18 | 13/18 | 18/18 | 23/26 | 20/24 | 17/21 | 15/18 | 124/143 |
+| S2 original run | 18/18 | 17/18 | 16/18 | 23/26 | 20/24 | 13/21 | 17/18 | 124/143 (0.867 [0.78, 0.94]) |
+Of S3's 29 wrong answers fresh, **24 are no answer** (12 with a truncated reply, 3 at the 25-step cap, 9 with several rows or no number) and 5 are wrong numbers; original: 23 wrong, **18 no answer** (12 with a truncated reply, 1 at the cap, 5 with several or no rows), 5 wrong numbers. S3 accuracy on answered questions: 107/112 = 0.955 fresh, 120/125 = 0.960 original.
+
+### Paired accuracy, S3 - X (questions both have; 95% interval over templates, 10,000 draws, seed 5)
+| X | fresh, all | fresh, P4-P7 | original, all | original, P4-P7 |
+|---|---|---|---|---|
+| QG (Amendment 8) | **-0.169 [-0.284, -0.051]** | **-0.220 [-0.397, -0.036]** | **-0.133 [-0.206, -0.063]** | **-0.202 [-0.301, -0.101]** |
+| Q0 (Amendment 8) | **-0.169 [-0.284, -0.051]** | **-0.220 [-0.395, -0.024]** | **-0.112 [-0.206, -0.007]** | -0.169 [-0.302, +0.000] |
+| original S2 (Datalog) | | | -0.028 [-0.112, +0.065] | -0.067 [-0.188, +0.081] |
+| original S1 (SQL) | | | -0.028 [-0.127, +0.077] | -0.090 [-0.214, +0.043] |
+Per level (QG, fresh): P4 -0.364 [-0.611, -0.125], P7 -0.389 [-0.667, -0.167], P1 0, P2 -0.111, P3 -0.167, P5 0.000, P6 -0.167 [-0.667, +0.500]; (QG, original): P4 -0.269 [-0.364, -0.192], P5 -0.125, P6 -0.190, P7 -0.222 [-0.500, 0.000]. Against S2 and S1, only
+P4 (S2 -0.154 [-0.278, -0.067]) and P2 vs S1 (+0.278 [0.000, +0.667]) leave 0.
+Reading: on Qwen3.6 with this harness the probabilistic SQL is **below the Datalog arms of Amendment 8** (significantly, both sets, QG; Q0 too except original P4-P7), and **not distinguishable from the original S1 and S2 runs**. The gap is the no-answers (truncated replies, several-row finals),
+not wrong numbers; against the same model's S3 answers where one was produced (95.5% correct) it is small. The same arm on qwen-3.8-27b (Amendment 14) scored 0.941 and 0.895 (a different model and server, unpaired, with `max_tokens` 8,000 as here: there the model did not run out of tokens).
+
+### Declarative share (registered classifier `classify_provsql.py`, primary)
+S3 fresh: declarative 102 (75%), hand-grounded 5, hand-coded 4, **hybrid 1**, none 24. Original: declarative 113 (79%), hand-grounded 4, hand-coded 5, **hybrid 3**, none 18. Paired, fresh: S3 - QG -0.221 [-0.331, -0.116], S3 - Q0 -0.184 [-0.288, -0.080]; original: S3 - QG -0.189 [-0.281, -0.105],
+S3 - Q0 -0.154 [-0.243, -0.070], **S3 - original S2 +0.161 [+0.029, +0.298]** (38 better, 15 worse). The shortfall against Datalog is again largely the no-answers (18% and 13%): among answered S3 queries, 102/112 (91%) and 113/125 (90%) are declarative.
+Computed / plugged-in / hidden: S3 computed 112 (82%) fresh and 125 (87%) original, none 24 and 18, **hidden 0 by construction**; S1 (original run) computed 52 (36%), plugged-in 25 (17%), hidden 65 (45%), none 1.
+
+### M1-M6 of the final query (ours, Amendment 10), mean over answers with a final query
+| cell | M1 chars | M2 lines | M3 joins | M4 sub-SELECTs | M5 aggregates | M6 arithmetic |
+|---|---|---|---|---|---|---|
+| S3 fresh | 261.0 | 6.3 | 1.3 | 1.2 | 0.1 | 0.1 |
+| S3 original | 265.2 | 6.6 | 1.3 | 1.2 | 0.1 | 0.1 |
+| S1 original run | 262.2 | 7.1 | 0.4 | 1.3 | 0.5 | 3.6 |
+Datalog (M1, M2 only): QG 143 and 145 characters, 1.1 lines; Q0 152 characters, 1.4 lines. S3 holds the probability logic in ProvSQL (arithmetic operators 0.1 against S1's 3.6; the 0.6 to 0.7 in P7 are the `expected(...)` queries), but its queries are longer than the Datalog ones and carry the joins.
+
+### Time and GPU cost
+Per answer: S3 model 199.2 s (fresh) and 208.6 s (original), tool 0.3 s and 0.2 s, wall 200.5 s and 209.7 s; QG model 560 s and 476 s, tool 49 to 54 s, wall 664 s and 587 s; Q0 model 293 s and 343 s, wall 421 s and 459 s. Client-side GPU (model) seconds per correct
+answer: S3 253 and 249; QG 586 and 490; Q0 307 and 361. Server job: 10 h 06 min 35 s = 36,395 GPU-seconds (one GPU) over 261 correct answers (dev 34, fresh 107, original 120) = **139 s per correct answer**, 160 s counting the scored cells only (227); includes the vLLM start and idle time. The 25-step dev and scored questions are slow here
+(about 200 s per answer against 14 s for Qwen3.8 on ILAAS) because of the long reasoning on one shared GPU server with two clients.
+
+### Refusals and timeouts
+ProvSQL refused a query on 3 fresh and 3 original questions (mechanical list in `amend10_analysis.txt`, section 6): `AND`/`OR`/`NOT` on `uuid` instead of `&`, `|`, `cond` (5 of the 6 questions) and "subquery over a provenance-tracked relation not supported here" (1, original P5a-3). Final answers: correct on 5 of the 6; fresh P4a-1 (refused twice, no final reply after 25 steps): no answer. **No query ran out of time.**
+
+### Hand check of 20 answers (seed 20261202, the amendment's)
+Drawn with `np.random.default_rng(20261202).choice` over the 237 answered records of both cells, sorted by (cell, id) (the recorded draw is in `amend10_alias.py`); each final SQL read against the question and classified by hand before the script's classes for them were printed.
+Hand: all 20 declarative. **Agreement with `classify_provsql.py`: 19 of 20.** The one disagreement, **fresh P3a-3**, is the script's *hybrid* for `SELECT probability_evaluate(provenance()) AS prob FROM (SELECT DISTINCT 1 ...)`: the alias `AS prob` (below). One remark on an agreement: original P5d-3 ("brain QTL dataset, or at least two QTL datasets")
+runs only the brain disjunct and still matches the gold (0.23995), so the question's second disjunct was dropped and the answer is right on this gene's data; the classifier's label (declarative) concerns the form, not this.
+
+### Alias-aware variant (POST HOC, flagged; the registered classifier above is primary)
+Defect found by claude-72 in Amendment 14: `classify_provsql.py` reads the word `prob` as a read of the column `prob`, so `AS prob` makes a declarative query hybrid. `amend10_alias.py` (the approach of `amend14.py`: `AS prob` renamed `AS p` before the registered classifier is called; nothing else changes) counts the alias in
+**1 of 136 fresh and 3 of 143 original** Qwen3.6 S3 records (all four classed hybrid by the registered rule, all four correct; there are no other hybrids). Variant declarative: **103 (76%) fresh, 116 (81%) original** against 102 (75%) and 113 (79%) registered. Paired declarative share with the variant: S3 - QG -0.213 [-0.319, -0.109] fresh,
+-0.168 [-0.246, -0.093] original; S3 - Q0 -0.176 [-0.279, -0.072], -0.133 [-0.207, -0.062]; S3 - original S2 +0.182 [+0.062, +0.313] (P4-P7 +0.202 [+0.023, +0.396]). The alias is almost absent in Qwen3.6's S3 (against 25 and 30 on qwen-3.8-27b), so the variant changes no reading's sign or significance.
+
+### Deviations and disclosures
+- **The runs finished unattended, and the dated pre-run note about the alias that was promised before any run was not added before the runs.** The alias-aware variant is therefore post hoc; the registered classifier is the primary reading, and the variant changes four records.
+- The registered readings and the classifier were not edited; `amend10.py` was run as it stood.
+- The accuracy shortfall is a property of the registered setting (`max_tokens` 8,000 with a reasoning model, 25 steps): 26 scored records have a truncated reply, 19 of them end without a query. The amendment did not predict this and did not register a rerun for truncation (only for infrastructure failures); none was done. A larger token cap or a non-thinking mode would be a new amendment.
+- Two clients at once, as registered; dev with one. No rerun, no retry, no `LLMError`, no timeout; no key involved (Qwen needs none; records checked for key patterns: none).
+- Hand-check draw: the amendment states seed 20261202 but not the population; the one of `amend14.py` is used (answered records of both cells, sorted by (cell, id)); the population differs from Amendment 14's, so the 20 answers do too.
+- Margaret: `/scratch/dwasserm/nl_provsql/` (22 GB: `agentdb` template 6.8 GB, `agentdb_mesh_C` and `_E` 6.8 GB each, `venv` 579 MB, `code` 36 MB, `a14`, `a16`, `logs`, `results`, ...) is kept: Amendment 16 needs its `agentdb` and Amendment 17 may use the venv.
 
 ## Amendment 14: the ProvSQL arm S3 on qwen-3.8-27b (ILAAS), run from Margaret CPU nodes
 Protocol `PROTOCOL.md` amendment 14 (`PROTOCOL14.at`, commit f536ff228; dev commit 5b050f75c), analysis `amend14.py` -> `results/amend14_analysis.txt`, dev

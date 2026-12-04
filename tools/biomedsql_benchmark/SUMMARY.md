@@ -193,6 +193,23 @@ Arm S3 = SQL on PostgreSQL + ProvSQL 1.14.0, read like the Datalog arm; run from
 - Errors are in P6-P7; P1-P5 are 99 of 100 correct (fresh). Model time per answer 14.3 s (S1 36, QG 49).
 - Classifier defect (alias `AS prob` counted as a read of `prob`): the hand check agrees on 17/20; registered numbers kept, a post hoc variant beside them.
 
+### 2.5d Amendment 10: the same ProvSQL arm on Qwen3.6-27B (vLLM on Margaret), run unattended
+
+Arm S3 with Amendment 10's harness, prompt and classifier, on Qwen3.6-27B-FP8 served by vLLM on one Margaret GPU (job 1003963, 10 h); results in `probquery/results/amend10_analysis.txt`, `RESULTS.md` Amendment 10, cells `qwen36-27b-s10-s3-*`. No prediction registered. No LLM error, rerun or timeout;
+probabilities unchanged after every question. **But 12 fresh and 14 original replies were truncated at `max_tokens` 8,000** (reasoning model), so most wrong answers are no answers.
+
+| arm (Qwen3.6-27B) | fresh: correct | fresh: declarative | original: correct | original: declarative |
+|---|---|---|---|---|
+| S3 (ProvSQL) | 0.787 [0.69, 0.87] (107/136) | 0.750 (0.757 alias-aware, post hoc) | 0.839 [0.78, 0.90] (120/143) | 0.790 (0.811) |
+| Q0 / QG (Amendment 8) | 0.956 / 0.956 | 0.934 / 0.971 | 0.951 / 0.972 | 0.944 / 0.979 |
+| S1 / S2 original run | | | 0.867 / 0.867 | S2: 0.629 |
+
+- S3 - QG: -0.169 [-0.284, -0.051] fresh, -0.133 [-0.206, -0.063] original; S3 - Q0: -0.169 [-0.284, -0.051], -0.112 [-0.206, -0.007]; S3 - original S2 -0.028 [-0.112, +0.065]; S3 - original S1 -0.028 [-0.127, +0.077]. Declarative: S3 - original S2 +0.161 [+0.029, +0.298].
+- Of S3's wrong answers 24 (fresh) and 18 (original) are no answer; among answered questions S3 is 0.955 and 0.960 correct. Model time per answer about 200 s (long reasoning, one shared GPU), against 14 s on qwen-3.8-27b.
+- Hand check (seed 20261202): 19/20 agree with the registered classifier; the disagreement is the alias `AS prob` (1 fresh and 3 original records carry it, against 25 and 30 on qwen-3.8-27b).
+- The pre-run note about that alias was not added before the runs: the alias-aware variant is post hoc, the registered classifier primary.
+- Same arm elsewhere: qwen-3.8-27b is Amendment 14 (section 2.5c: 0.941 / 0.895), Sonnet 5.5 is Amendment 15 (`RESULTS.md`: 0.971 fresh, 0.972 original; declarative 91% and 93%; no alias).
+
 ## 3. Scaling: NeuroLang's lifted inference against ProbLog and Scallop (`scaling/`)
 
 - **Queries:**
@@ -302,7 +319,7 @@ Arm S3 = SQL on PostgreSQL + ProvSQL 1.14.0, read like the Datalog arm; run from
 
 ## 6. Open items
 
-0. Amendment 10 (ProvSQL agent arm S3, Qwen3.6-27B): queued on the GPU servers (estimated 4 December); its readings come from `amend10.py`. Amendment 14 ran the same arm on qwen-3.8-27b (section 2.5c).
+0. Amendment 10 (ProvSQL agent arm S3, Qwen3.6-27B) ran unattended on 3-4 December (section 2.5d); Amendment 14 (qwen-3.8-27b, section 2.5c) and Amendment 15 (Sonnet 5.5) ran the same arm. Open: the Qwen3.6 truncations (a larger token cap would be a new amendment).
 
 1. P5d: the lifted solvers refuse the single `PROB[...]` the guided agent insists on (2 questions per set unanswered);
    check whether it can lift, as an engine improvement.

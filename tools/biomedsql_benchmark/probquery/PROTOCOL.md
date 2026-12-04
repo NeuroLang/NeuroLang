@@ -484,6 +484,11 @@ prompt and the classifier are unchanged.
 **Fixed now.** No new questions or gold; no change of the prompt, the harness or the classifier after this commit; Amendments 8 and 9 are not
 modified and their runs are only read. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
 
+**Run-time note (2026-12-04, after the runs finished unattended; nothing above is changed).** The dev run and the two scored cells ran as fixed (jobs 1004231, 1004232, 1004233; two clients at once; no rerun, no retry, no `LLMError`, no timeout; probabilities unchanged
+after every question). Differences from what the amendment anticipated: (i) 12 fresh, 14 original and 3 dev records hold replies truncated at `max_tokens` 8,000 (the reasoning model still thinking), 19 of the scored ones ending with no query, which the amendment did not foresee and
+does not rerun (it reruns infrastructure failures only); (ii) the dated pre-run note about the classifier's `AS prob` defect, which had been promised before any run, **was not added before the runs**, so the alias-aware reading (`amend10_alias.py`) is post hoc and the registered classifier stays the
+primary reading; (iii) the hand check's seed is the one stated here (20261202); the population (answered records of both cells, sorted by cell and id) follows `amend14.py`. The results are in `RESULTS.md`, Amendment 10.
+
 ## Amendment 11, before any scored model call (2026-12-02): a code-interpreter arm (S4), Sonnet 5.5 and qwen-3.8-27b
 **Why.** The paper compares an agent that writes SQL (S1) with one that writes probabilistic Datalog (S2). The natural competitor is a model that
 offloads the arithmetic to a program it writes (Program-of-Thoughts, Chen et al., TMLR 2023; PAL, Gao et al., ICML 2023). Without it, the Datalog
