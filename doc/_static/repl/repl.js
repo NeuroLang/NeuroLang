@@ -13,7 +13,7 @@ import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
 import { keepHistory } from "./undo.js";
 import { layoutQuery } from "./layout.js";
-import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, startingQuery, suggestedQuestion } from "./guide.js";
+import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, startingQuery, suggestedQuestion } from "./guide.js";
 import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
@@ -187,6 +187,39 @@ function showHint() {
   );
 }
 ["keyup", "click", "focus"].forEach((type) => input.addEventListener(type, showHint));
+
+// A balloon with the documentation of the predicate the pointer rests on, as the guide gives it.
+const balloon = Object.assign(document.createElement("div"), { className: "balloon", hidden: true });
+balloon.setAttribute("role", "tooltip");
+document.body.append(balloon);
+let balloonOf = null; // the name of the predicate shown or about to be
+let balloonTimer = 0;
+
+function hideBalloon() {
+  clearTimeout(balloonTimer);
+  balloonOf = null;
+  balloon.hidden = true;
+}
+
+function showBalloon(predicate, rect) {
+  balloon.replaceChildren(...predicateSummary(predicate));
+  balloon.hidden = false;
+  const room = 8;
+  const left = Math.max(room, Math.min(rect.left, innerWidth - balloon.offsetWidth - room));
+  const below = rect.bottom + 4;
+  const top = below + balloon.offsetHeight + room > innerHeight && rect.top > balloon.offsetHeight + room ? rect.top - balloon.offsetHeight - 4 : below;
+  Object.assign(balloon.style, { left: `${left}px`, top: `${top}px` });
+}
+
+editor.hover = (found) => {
+  if (found?.name === balloonOf) return;
+  hideBalloon();
+  const predicate = found && guide.predicates.find((candidate) => candidate.name === found.name);
+  if (!predicate) return;
+  balloonOf = found.name;
+  balloonTimer = setTimeout(() => showBalloon(predicate, found.rect), SETTINGS.editor.hover_delay_ms);
+};
+["input", "keydown", "scroll", "blur"].forEach((type) => input.addEventListener(type, hideBalloon));
 
 // Both boxes get an example: the question in English, and its query in the
 // language chosen, when the bank of the assistant has one.

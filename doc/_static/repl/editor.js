@@ -15,6 +15,21 @@ export class Editor {
     textarea.addEventListener("input", () => this.refresh());
     textarea.addEventListener("scroll", () => this.follow());
     new ResizeObserver(() => this.fit()).observe(textarea);
+    // The pointer is over the textarea, which is over the coloured text: the
+    // predicate it is on is found by the boxes of the coloured text.
+    this.hover = () => {};
+    textarea.addEventListener("mousemove", (event) => this.hover(this.predicateAt(event.clientX, event.clientY)));
+    textarea.addEventListener("mouseleave", () => this.hover(null));
+  }
+
+  // The {name, rect} of the predicate under the point (x, y) of the window, or null.
+  predicateAt(x, y) {
+    for (const span of this.mirror.querySelectorAll(".tk-predicate")) {
+      for (const rect of span.getClientRects()) {
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { name: span.textContent, rect };
+      }
+    }
+    return null;
   }
 
   get value() {
