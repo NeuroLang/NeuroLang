@@ -210,6 +210,21 @@ probabilities unchanged after every question. **But 12 fresh and 14 original rep
 - The pre-run note about that alias was not added before the runs: the alias-aware variant is post hoc, the registered classifier primary.
 - Same arm elsewhere: qwen-3.8-27b is Amendment 14 (section 2.5c: 0.941 / 0.895), Sonnet 5.5 is Amendment 15 (`RESULTS.md`: 0.971 fresh, 0.972 original; declarative 91% and 93%; no alias).
 
+### 2.5e Amendment 17: Sonnet 5.5 on the NeuroLang arms Q0 and QG (Anthropic API, Margaret, 16 shards)
+
+Q0 (no benchmark guidance) and QG (guidance v3 plus inspection) on NeuroLang `e3ff28833`, fresh (136) and original (143) sets; `probquery/RESULTS.md` Amendment 17, `probquery/results/amend17_analysis.txt`, cells `sonnet55-anthropic-a17-*`. The run was moved from the Mac to Margaret and sharded (PROTOCOL note of 4 December); rate limits 10,000 requests, 5 M input and 1 M output tokens per minute, 16 clients used at most 6% of them.
+
+| cell | correct | declarative | hybrid | calls/question |
+|---|---|---|---|---|
+| Q0 fresh / original | 136/136, 143/143 | 0.993, 0.986 | 1, 2 (P5d) | 2.8, 2.9 |
+| QG fresh / original | 136/136, 143/143 | 1.000, 1.000 | 0, 0 | 2.7, 2.9 |
+
+- Amendment 8's carried predictions on Sonnet (fresh): 1 (QG - Q0 declarative share >= +0.10) **not shown** (+0.007 [+0.000, +0.022]); 2 (accuracy) **confirmed as a tie** (+0.000, ceiling). Amendment 9's prediction 4: **confirmed** (S1E 0.983 against 1.000 and 1.000 on P5-P7, one question).
+- Both arms use `EXPECT[COUNT]` on all 18 P7 questions per cell (no per-element sums); only Q0 writes the union arithmetic over two `PROB` results (P5d); QG removes it.
+- S1E - Q0 -0.037 [-0.103, +0.000], S3 - Q0 -0.029 [-0.066, +0.000] fresh accuracy (all worse or equal); verifiable share S1E -0.088, S3 -0.081 below Q0 (S3's gap at P1, equal to Q0 on P4-P7).
+- Sonnet - qwen-3.8-27b (exploratory): Q0 +0.059 [+0.000, +0.154] (8 better, 0 worse), QG +0.029; 1.4 to 2.0 fewer model calls per question.
+- Spend 34.04 USD at list for the scored cells (estimate 34.93), 5.7 USD billed (estimated, 7.5 expected); dev 5.7 and 1.0. Three questions failed on `Network is unreachable` from a node and were rerun once; no 400, 429, truncation or cap.
+
 ## 3. Scaling: NeuroLang's lifted inference against ProbLog and Scallop (`scaling/`)
 
 - **Queries:**
