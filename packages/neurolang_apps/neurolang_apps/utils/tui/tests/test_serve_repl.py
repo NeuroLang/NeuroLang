@@ -3752,7 +3752,8 @@ def test_the_effort_of_an_assistant(serve, tmp_path):
     assert users.assistant("ann")["effort"] == "xhigh"
     users.change("ann", llm={"provider": "anthropic", "effort": "none"})
     assert "effort" not in users.assistant("ann")
-    for provider, effort in (("openrouter", "max"), ("anthropic", "fast")):
+    for provider, effort in (("openrouter", "enormous"),
+                             ("anthropic", "fast")):
         with pytest.raises(ValueError, match="effort"):
             users.change("ann", llm={"provider": provider, "key": "k",
                                      "effort": effort})

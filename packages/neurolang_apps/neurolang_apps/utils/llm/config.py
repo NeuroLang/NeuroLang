@@ -74,9 +74,10 @@ TOOL_CALLING = ("text", "native")
 STRATEGIES = ("react", "icl")
 LANGUAGES = ("auto", "squall", "datalog")
 # How hard the model thinks (``effort`` of a provider): the levels of the
-# Anthropic API and of Claude Code; the OpenAI API has the first three.
+# Anthropic API and of Claude Code. The servers speaking the OpenAI API
+# differ in which they take (OpenAI's first three; a Qwen behind a LiteLLM
+# proxy takes ``xhigh``): they say when they refuse one.
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-OPENAI_EFFORTS = EFFORTS[:3]
 
 
 class LLMConfigError(ValueError):
@@ -284,11 +285,11 @@ def _provider(name: str, entry) -> ProviderConfig:
 
 def check_effort(api: str, effort, what: str = "the provider"):
     """Return *effort*, raising LLMConfigError unless it is none or a level
-    *api* knows: the five of ``anthropic`` and ``claude-code``, the first
-    three of ``openai``, none for a ``command``."""
+    of the five, none for a ``command``; whether *api*'s server takes it is
+    for that server to say."""
     if effort is None:
         return None
-    levels = {"openai": OPENAI_EFFORTS, "command": ()}.get(api, EFFORTS)
+    levels = () if api == "command" else EFFORTS
     if effort not in levels:
         raise LLMConfigError(
             f"Invalid effort {effort!r} of {what}: "

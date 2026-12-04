@@ -328,13 +328,15 @@ The ``api`` of a provider is one of:
     check of the answers make one request of the same provider each.
 
 Any provider may set ``effort``, how hard the model thinks: ``low``,
-``medium``, ``high``, ``xhigh`` or ``max`` (``low``, ``medium`` or ``high``
-for ``api: openai``, none for ``api: command``). Left out, the model's own
-default applies and nothing is sent. For ``api: anthropic`` it is
-``output_config.effort``, which only some models accept (a model without it
-answers with an error); for ``api: openai``, ``reasoning_effort``, which
-other servers speaking the API may refuse; for ``api: claude-code``, Claude
-Code's own effort. ``.llm effort LEVEL`` changes it for the session.
+``medium``, ``high``, ``xhigh`` or ``max`` (none for ``api: command``). Left
+out, the model's own default applies and nothing is sent. For ``api:
+anthropic`` it is ``output_config.effort``, which only some models accept
+(a model without it answers with an error); for ``api: openai``,
+``reasoning_effort``, whose levels depend on the server and the model
+(OpenAI's are ``low``, ``medium`` and ``high``; a Qwen behind a LiteLLM
+proxy took ``xhigh``, a Mistral only ``high``) and which a server may
+refuse: it says so in its error; for ``api: claude-code``, Claude Code's
+own effort. ``.llm effort LEVEL`` changes it for the session.
 
 API keys are only read from the environment variable that
 ``api_key_env`` names: the file rejects an inline key.

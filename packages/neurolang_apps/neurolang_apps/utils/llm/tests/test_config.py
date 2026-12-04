@@ -191,7 +191,9 @@ def test_the_prices_of_the_environment_win_over_the_defaults(monkeypatch):
     ({"api": "openai", "base_url": "https://x", "model": "m",
       "effort": "high"}, True),
     ({"api": "openai", "base_url": "https://x", "model": "m",
-      "effort": "max"}, False),
+      "effort": "xhigh"}, True),  # the server says if it takes it
+    ({"api": "openai", "base_url": "https://x", "model": "m",
+      "effort": "enormous"}, False),
     ({"api": "claude-code", "model": "sonnet", "effort": "fast"}, False),
     ({"api": "command", "command": ["c"], "effort": "low"}, False),
 ])
