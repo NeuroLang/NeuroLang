@@ -3606,3 +3606,92 @@ def test_a_user_chooses_and_sees_their_spend_in_their_account(console):
                    {"id": "group:admin/default"}) == 400
     assert _json_of(port, "/account/api/spend", "bob", "bob-pw") == []
     assert _json_of(port, "/admin/api/spend", "ann", "ann-pw") == []
+
+
+def test_a_user_has_a_monthly_budget_of_their_own_or_their_groups(
+    serve, tmp_path
+):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]),
+                   bob=("b", ["lab", "zoo"]), eve=("e", []))
+    assert users.budget("bob") == {}
+    users.change_group("zoo", budget={"dollars": "2.5"})
+    users.change_group("lab", budget={"tokens": 1000})
+    assert users.budget("bob") == {"tokens": 1000}  # lab, first by name
+    users.change("bob", budget={"dollars": 1, "tokens": ""})
+    assert users.budget("bob") == {"dollars": 1.0}  # his own wins
+    assert users.status("bob")["own_budget"] == {"dollars": 1.0}
+    assert users.group_status("zoo")["budget"] == {"dollars": 2.5}
+    users.change("bob", budget=False)  # removed: his groups' again
+    assert users.budget("bob") == {"tokens": 1000}
+    assert users.budget("eve") == {}
+    with pytest.raises(ValueError, match="negative"):
+        users.change("eve", budget={"dollars": -1})
+    with pytest.raises(ValueError, match="numbers"):
+        users.change("eve", budget={"tokens": "many"})
+    assert serve.Users(users.path).budget("bob") == {"tokens": 1000}
+
+
+def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
+    serve, tmp_path
+):
+    from neurolang_apps.utils.tui.activity import ActivityLog
+
+    log = ActivityLog(tmp_path / "a.sqlite")
+    for key, cost in (("group:lab/sonnet", 0.75), ("page", 9.0)):
+        log.add("bob", "submit", tokens_in=600, tokens_out=40,
+                llm="openrouter/m", llm_key=key, cost=cost)
+    used = serve._used(log, "bob")  # his own key in the page is not counted
+    assert used == {"tokens": 640, "dollars": 0.75}
+    assert serve._over_budget({"dollars": 1}, used) == ""
+    assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
+    assert "640 tokens of 600 tokens" in serve._over_budget(
+        {"tokens": 600}, used)
+    assert serve._over_budget({}, used) == ""
+    assert serve._used(None, "bob") == {"tokens": 0, "dollars": 0}
+    for text in (".ask who?", ".llm who?", ".llm --steps 3 who?"):
+        assert serve._asks(text)
+    for text in (".llm", ".llm provider x", ".llm steps 4", "ans(x) :- p(x)",
+                 ".asked"):
+        assert not serve._asks(text)
+
+
+def test_an_admin_sets_prices_and_chooses_a_users_assistant(
+    console, serve
+):
+    port, users = console
+    _json_of(port, "/admin/api/group", "ann", "ann-pw", {
+        "name": "lab", "llm": {"name": "fast", "provider": "openai",
+                               "key": "lab-key"}})
+    assert _json_of(port, "/admin/api/user", "ann", "ann-pw", {
+        "name": "bob", "llm_choice": "group:lab/fast"}) == {"ok": True}
+    assert users.assistant("bob")["id"] == "group:lab/fast"
+    _json_of(port, "/admin/api/user", "ann", "ann-pw", {
+        "name": "bob", "llm_choice": "-"})
+    assert users.assistant("bob")["id"] == "group:lab/fast"  # his first
+    assert _status(port, "/admin/api/user", _basic("ann-pw", "ann"), "POST", {
+        "name": "bob", "llm_choice": "group:nope/x"}) == 400
+    # a price over the defaults' and one of a model of the admin's own
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "provider": "anthropic", "model": "claude-opus-5-5",
+        "input": "1", "output": "2"})
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "provider": "openrouter", "model": "claude-opus-5-5",
+        "input": "4.5", "output": "22"})
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "my-model", "input": 0, "output": 0})  # any provider
+    prices = {(p["provider"], p["model"]): p for p in _json_of(
+        port, "/admin/api/state", "ann", "ann-pw")["prices"]}
+    assert prices["anthropic", "claude-opus-5-5"] == {
+        "provider": "anthropic", "model": "claude-opus-5-5",
+        "input": 1.0, "output": 2.0, "own": True}
+    assert prices["openrouter", "claude-opus-5-5"]["output"] == 22.0
+    assert prices["anthropic", "claude-sonnet-5-5"]["own"] is False
+    assert prices["*", "my-model"]["own"] is True
+    env = json.loads(users.identity("bob")[0][serve.PRICES_ENV])
+    assert env["*"]["my-model"] == {"input": 0.0, "output": 0.0}
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "my-model", "remove": True})
+    assert "*" not in users.prices()
+    assert _status(port, "/admin/api/price", _basic("ann-pw", "ann"), "POST", {
+        "model": "x", "input": "cheap", "output": 1}) == 400
+

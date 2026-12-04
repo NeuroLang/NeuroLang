@@ -291,7 +291,11 @@ The ``api`` of a provider is one of:
     the API then reads from its cache, for five minutes, at a tenth of the
     price of input tokens or less. The line after the query counts the
     tokens read from the cache (``5 LLM calls, 40213 tokens, 31876 read
-    from the cache``).
+    from the cache``).  It ends with the answer's dollars, ``$0.0412``:
+    those the provider tells (OpenRouter), else its tokens at the
+    provider's ``price`` or at the model's at its provider in ``prices`` of
+    :file:`defaults.yaml`, which are Anthropic's list prices; a cache read
+    is counted at the full price, so it is an estimate.
 ``command``
     A local command that reads the conversation on its standard input
     and writes the reply on its standard output. ``{system}`` in its

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 import re
@@ -155,3 +157,28 @@ def test_unreadable_and_invalid_files(tmp_path):
     bad.write_text("providers: [")
     with pytest.raises(LLMConfigError, match="Invalid YAML"):
         load_config(bad)
+
+
+def test_the_dollars_of_an_anthropic_model_are_its_list_price():
+    from ..config import cost
+
+    assert cost("claude-opus-5-5", 1_000_000, 100_000, provider="anthropic") \
+        == pytest.approx(6.0)
+    assert cost("claude-opus-5-5", 1_000_000, 100_000) is None  # no provider
+    assert cost("claude-haiku-5-5", 1000, 100, {"input": 0, "output": 0}) == 0
+    assert cost("a-model-without-a-price", 1000, 100) is None
+
+
+def test_the_prices_of_the_environment_win_over_the_defaults(monkeypatch):
+    from ..config import PRICES_ENV, cost
+
+    monkeypatch.setenv(PRICES_ENV, json.dumps({
+        "anthropic": {"claude-opus-5-5": {"input": 1, "output": 2}},
+        "openrouter": {"claude-opus-5-5": {"input": 5, "output": 5}},
+        "*": {"mine": {"input": 3, "output": 3}}}))
+    both = (1_000_000, 1_000_000)
+    assert cost("claude-opus-5-5", *both, provider="anthropic") == 3
+    assert cost("claude-opus-5-5", *both, provider="openrouter") == 10
+    assert cost("mine", 1_000_000, 0, provider="albert") == 3  # any
+    assert cost("claude-haiku-5-5", 1_000_000, 0, provider="anthropic") \
+        == pytest.approx(0.1)

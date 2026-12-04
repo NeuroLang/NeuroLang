@@ -374,7 +374,8 @@ class LocalBackend:
             chosen.get("id", "server")
         dollars = tokens.get("cost", cost(
             tokens.get("model", ""), tokens.get("input", 0),
-            tokens.get("output", 0), chosen.get("price")))
+            tokens.get("output", 0), chosen.get("price"),
+            tokens.get("provider", "")))
         if dollars is not None:
             tokens["cost"] = dollars
 
@@ -450,7 +451,8 @@ class LocalBackend:
             settings = json.loads(assistant)
             repl.set_llm(settings["provider"], settings.get("key", ""),
                          settings.get("model", ""),
-                         settings.get("base_url", ""))
+                         settings.get("base_url", ""),
+                         settings.get("price"))
             return
         state = repl.app.assistant
         state.provider = None

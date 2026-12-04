@@ -120,7 +120,15 @@
   @media (max-width: 40rem) { main > form label { flex-basis: 100%; } main > form > button { flex: 1 1 8rem; } }
   .own { color: var(--ok); } .none { color: var(--bad); }
   /* The uploads: the message line, the erase buttons, a row per session. */
-  #message { min-height: 1.2rem; } #message.error { color: var(--bad); }
+  #message { min-height: 1.2rem; position: sticky; top: 0; z-index: 2; }
+  #message:not(:empty) { padding: .6rem 1rem; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  #message.error { color: var(--bad); }
+  #message:empty { display: none; }
+  nav.jump { margin-top: .75rem; align-items: baseline; padding: .5rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  nav.jump span { font: 600 .75rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  nav.jump span:not(:first-child) { margin-left: .75rem; }
+  h2[id] { scroll-margin-top: 4rem; }
+  h3 { margin: 1.5rem 0 0; font-size: .95rem; }
   button.danger { color: var(--bad); background: transparent; border: 1px solid currentColor; }
   tr.session-row th { font: 600 .9rem/1.4 var(--sans); text-transform: none; letter-spacing: 0; color: var(--text); padding-top: .6rem; }
   .actions-line { margin-top: .4rem; text-align: right; }
@@ -135,6 +143,12 @@
 </header>
 <nav aria-label="Elsewhere"><a href="/">The REPL</a><a href="/account">Your account</a><span id="activity-link" hidden><a href="/admin/activity">Activity</a></span><span id="dashboard-link" hidden><a href="/admin/logs/">Raw data and SQL</a></span><a href="/logout">Log out</a></nav>
 <p class="note">Signed in as <strong id="me"></strong>. A change of a user's or a group's assistant, key or groups reaches the open pages of the users it changes at once; keys are never shown.</p>
+<nav class="jump" aria-label="On this page">
+  <span>People</span><a href="#users-h">Users</a><a href="#groups-h">Groups</a><a href="#budgets-h">Budgets</a>
+  <span>Assistants</span><a href="#prices-h">Model prices</a>
+  <span>Running</span><a href="#sessions-h">Sessions</a><a href="#uploads-h">Uploads</a>
+  <span>Monitoring</span><a href="#usage-h">Usage</a><a href="#spend-h">Spend</a><a href="#feedback-h">Feedback</a>
+</nav>
 <p id="message" role="status"></p>
 
 <section id="requests-box" hidden>
@@ -146,14 +160,14 @@
 </table></div>
 </section>
 
-<h2>Users</h2>
+<h2 id="users-h">Users</h2>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">User</th><th scope="col">Groups</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th scope="col">User</th><th scope="col">Groups</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col">Budget a month</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody id="users"></tbody>
 </table></div>
 
-<h2>Add a user, or change one</h2>
-<form id="change">
+<h3>Add a user, or change one</h3>
+<form id="change" aria-label="Add a user, or change one">
   <label>User <input name="name" required autocomplete="off" list="names"></label>
   <datalist id="names"></datalist>
   <label>Password <input name="password" type="password" autocomplete="new-password" placeholder="unchanged; none for an ORCID iD"></label>
@@ -164,10 +178,13 @@
   <label>Claude Code (the server's sign-in) <select name="claude_code">
     <option value="">unchanged</option><option value="inherit">as their groups say</option>
     <option value="yes">allowed</option><option value="no">not allowed</option></select></label>
+  <label>Answers with <input name="llm_choice" list="assistant-ids" placeholder="unchanged; - for the first" size="22"></label>
+  <datalist id="assistant-ids"></datalist>
   <button class="primary" name="create" value="1">Add</button>
   <button>Change</button>
 </form>
-<form id="user-llm">
+<h3>Set a user's assistant</h3>
+<form id="user-llm" aria-label="Set a user's assistant">
   <label>User <input name="name" required autocomplete="off" list="names"></label>
   <label>Assistant <input name="llm_name" placeholder="default" size="10"></label>
   <label>Provider <select name="provider" class="providers"></select></label>
@@ -182,12 +199,13 @@
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
 <p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does).</p>
 
-<h2>Groups</h2>
+<h2 id="groups-h">Groups</h2>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">Group</th><th scope="col">Members</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th></tr></thead>
+  <thead><tr><th scope="col">Group</th><th scope="col">Members</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col">Budget a month</th></tr></thead>
   <tbody id="groups"></tbody>
 </table></div>
-<form id="group">
+<h3>Set a group's assistant and policies</h3>
+<form id="group" aria-label="Set a group">
   <label>Group <input name="name" required autocomplete="off" list="group-names"></label>
   <datalist id="group-names"></datalist>
   <label>Assistant <input name="llm_name" placeholder="default" size="10"></label>
@@ -207,6 +225,32 @@
 <p class="note">The users of a group may choose its assistants; unless they chose, theirs answers first, then those of their groups, by name. A group may forbid its users their own key (a user's own setting wins).</p>
 <p class="note">Claude Code is the provider that runs on the sign-in to <code>claude</code> of whoever runs the server, not of the user. It is off for everyone unless you allow it, to a user or a group (a user's own setting wins); guests never have it. Allow it only where Anthropic's terms let you.</p>
 
+<h2 id="budgets-h">Budgets</h2>
+<form id="budget" aria-label="Set a budget">
+  <label>User or group <input name="name" required autocomplete="off" list="names"></label>
+  <label><span class="sr-only">For</span><select name="kind" aria-label="For a user or a group"><option value="user">a user</option><option value="group">a group</option></select></label>
+  <label>Dollars a month <input name="dollars" inputmode="decimal" size="8" placeholder="no limit"></label>
+  <label>Tokens a month <input name="tokens" inputmode="numeric" size="10" placeholder="no limit"></label>
+  <button class="primary">Set the budget</button>
+</form>
+<p class="note">The most a user may spend a month, on the assistants of the server and of their groups (the key they give in the page is theirs): the dollars as the log counts them, and the tokens sent and received. Once it is spent, their <code>.ask</code> is refused until next month. A user's own budget wins over their groups'; a group's is for each of its users. Leave both empty to remove it. The users table says how much is spent.</p>
+
+<h2 id="prices-h">Model prices</h2>
+<div class="scroll"><table>
+  <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">$ / M tokens in</th><th scope="col">out</th><th scope="col">Set by</th></tr></thead>
+  <tbody id="prices"></tbody>
+</table></div>
+<form id="price" aria-label="Set the price of a model">
+  <label>Provider <select name="provider" id="price-provider"></select></label>
+  <label>Model <input name="model" required autocomplete="off" list="price-models" placeholder="claude-opus-5-5"></label>
+  <datalist id="price-models"></datalist>
+  <label>$ / M tokens in <input name="input" inputmode="decimal" size="8"></label>
+  <label>out <input name="output" inputmode="decimal" size="8"></label>
+  <label><span><input name="drop" type="checkbox"> remove mine</span></label>
+  <button class="primary">Set the price</button>
+</form>
+<p class="note">What an answer costs when its provider does not tell it (OpenRouter does) and its assistant has no price of its own: the price of its model at its provider here (<em>any provider</em> is for all those without one of their own), else that of the defaults. The same model costs differently by provider. Anthropic tells tokens, not dollars, so its models need one. A price set here wins over the default, for every user, at once.</p>
+
 <section id="engines-box" hidden>
 <h2>Engines</h2>
 <form id="engines-form">
@@ -219,7 +263,7 @@
 <p class="note" id="engines-note"></p>
 </section>
 
-<h2>Sessions</h2>
+<h2 id="sessions-h">Sessions</h2>
 <p class="note" id="builder-note"></p>
 <div class="scroll"><table>
   <thead><tr><th scope="col">User</th><th scope="col">Tab</th><th scope="col">Engine</th><th scope="col">Unused for</th><th scope="col">State</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -227,7 +271,7 @@
 </table></div>
 <p class="note">Memory is that of a session's own (MB, its most in parentheses), beyond what it shares with the engines' builder; CPU, the seconds of its process. Linux only.</p>
 
-<h2>Uploads</h2>
+<h2 id="uploads-h">Uploads</h2>
 <p class="note" id="uploads-note"></p>
 <div class="scroll"><table>
   <thead><tr><th scope="col">User</th><th scope="col">Tab</th><th scope="col">Session</th><th scope="col">File</th><th scope="col">Size</th><th scope="col">Uploaded</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -240,21 +284,21 @@
 <p class="note">Asks whether the upstream of the server's checkout (origin/master) moved; if it did, brings the checkout there, its environment to the lock, and restarts the server: the sessions end, and the server prepares its engines again (a few minutes).</p>
 </section>
 
-<h2>Usage by user</h2>
+<h2 id="usage-h">Usage by user</h2>
 <p class="note" id="usage-note"></p>
 <div class="scroll"><table>
   <thead><tr><th scope="col">User</th><th scope="col">Inputs</th><th scope="col">Failed</th><th scope="col">Time</th><th scope="col">CPU</th><th scope="col">Most memory</th><th scope="col">Tokens (in / out)</th><th scope="col">Last</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody id="usage"></tbody>
 </table></div>
 
-<h2>Spend this month</h2>
+<h2 id="spend-h">Spend this month</h2>
 <p class="note">The assistant's tokens and dollars by key (<em>page</em>: the user's own, given in the page; <em>server</em>: the server's configuration; else the id of a user's or a group's assistant), model and user, from the log: as the provider told them (OpenRouter), else by the price set, else none.</p>
 <div class="scroll"><table>
   <thead><tr><th scope="col">Key</th><th scope="col">Model</th><th scope="col">User</th><th scope="col">Answers</th><th scope="col">Tokens (in / out)</th><th scope="col">Dollars</th></tr></thead>
   <tbody id="spend"></tbody>
 </table></div>
 
-<h2>Feedback</h2>
+<h2 id="feedback-h">Feedback</h2>
 <p class="note" id="feedback-note"></p>
 <div class="scroll"><table>
   <thead><tr><th scope="col">When</th><th scope="col">User</th><th scope="col">Groups</th><th scope="col">Engine</th><th scope="col">Question</th><th scope="col">Query</th><th scope="col">Ratings</th></tr></thead>
@@ -434,6 +478,14 @@ function showUploads(uploads) {
   $("uploads").replaceChildren(...(rows.length ? rows : [row(["No uploads."])]));
 }
 
+// "$1.20 of $5, 4000 of 200000 tokens", or "none".
+function budgetText(budget, used) {
+  const parts = [];
+  if (budget?.dollars != null) parts.push((used ? "$" + used.dollars.toFixed(2) + " of " : "") + "$" + budget.dollars);
+  if (budget?.tokens != null) parts.push((used ? used.tokens + " of " : "") + budget.tokens + " tokens");
+  return parts.join(", ") || "none";
+}
+
 async function show() {
   const state = await call("/admin/api/state");
   $("me").textContent = state.me;
@@ -443,6 +495,7 @@ async function show() {
     who(user), user.groups.join(", "), assistant(user), user.variables.join(", "),
     (user.own_key ? "allowed" : "not allowed") + (user.own_key_set === undefined || user.own_key_set === null ? "" : " (theirs)"),
     (user.claude_code ? "allowed" : "not allowed") + (user.claude_code_set === undefined || user.claude_code_set === null ? "" : " (theirs)"),
+    budgetText(user.budget, user.used) + (Object.keys(user.budget ?? {}).length && !Object.keys(user.own_budget ?? {}).length ? " (their group's)" : ""),
     actions(user, named),
   ])));
   $("orcid-note").hidden = $("requests-box").hidden = !state.orcid;
@@ -461,11 +514,16 @@ async function show() {
     );
     return row([link, asked.name, new Date(asked.when * 1000).toISOString().replace("T", " ").slice(0, 16), asked.message, groups, actions]);
   }) : [row(["No requests."])]));
+  $("assistant-ids").replaceChildren(...[...new Set(state.users.flatMap((u) => (u.assistants ?? []).map((a) => a.id)))].map((id) => Object.assign(document.createElement("option"), { value: id })));
+  $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.provider === "*" ? "any" : p.provider, p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));
+  $("price-models").replaceChildren(...[...new Set(state.prices.map((p) => p.model))].map((model) => Object.assign(document.createElement("option"), { value: model })));
+  if (!$("price-provider").options.length) $("price-provider").replaceChildren(new Option("any provider", "*"), ...state.providers.map((p) => new Option(p.label, p.id)));
   $("group-names").replaceChildren(...state.groups.map((g) => Object.assign(document.createElement("option"), { value: g.name })));
   $("groups").replaceChildren(...(state.groups.length ? state.groups.map((group) => row([
     group.name, group.members.join(", "), group.llm || "-", group.variables.join(", "),
     group.own_key ? "allowed" : "not allowed",
     group.claude_code ? "allowed" : "not allowed",
+    budgetText(group.budget),
   ])) : [row(["No groups."])]));
   for (const select of document.querySelectorAll("select.providers")) {
     if (!select.options.length) select.replaceChildren(...state.providers.map((p) => new Option(p.label, p.id)));
@@ -566,6 +624,7 @@ $("change").addEventListener("submit", (event) => {
   if (own) body.own_key = own === "inherit" ? "inherit" : own === "yes";
   const claude = form.get("claude_code");
   if (claude) body.claude_code = claude === "inherit" ? "inherit" : claude === "yes";
+  if (form.get("llm_choice").trim()) body.llm_choice = form.get("llm_choice").trim();
   change("/admin/api/user", body, body.create ? `${name} is added.` : `${name} is changed.`)
     .then(() => { event.target.password.value = ""; });
 });
@@ -601,6 +660,22 @@ $("group").addEventListener("submit", (event) => {
   if (claude) body.claude_code = claude === "yes";
   change("/admin/api/group", body, `The group ${name} is changed.`)
     .then(() => { event.target.key.value = ""; });
+});
+
+$("price").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const model = form.get("model").trim();
+  change("/admin/api/price", { provider: form.get("provider"), model, input: form.get("input"), output: form.get("output"), remove: !!form.get("drop") },
+    "The price of " + model + " is " + (form.get("drop") ? "removed" : "set") + ".");
+});
+
+$("budget").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const name = form.get("name").trim();
+  const budget = { dollars: form.get("dollars").trim(), tokens: form.get("tokens").trim() };
+  change("/admin/api/" + form.get("kind"), { name, budget }, "The budget of " + name + " is " + (budget.dollars || budget.tokens ? "set" : "removed") + ".");
 });
 
 // Update and restart, if master moved; then wait for the server to be back.

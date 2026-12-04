@@ -33,7 +33,7 @@ from neurolang_apps.utils import engine_registry
 
 from . import prompts
 from .comments import comment_rules, commented_query
-from .config import AssistantConfig, ProviderConfig
+from .config import AssistantConfig, ProviderConfig, cost
 from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
@@ -554,7 +554,14 @@ class Agent:
                 if temperature is None else temperature,
             )
             result.calls += 1
-            result.usage.update(reply.usage)
+            usage = dict(reply.usage)
+            if "cost" not in usage:  # the provider does not tell it
+                dollars = cost(self.provider.model, usage.get("input", 0),
+                               usage.get("output", 0), self.provider.price,
+                               self.provider.name)
+                if dollars is not None:
+                    usage["cost"] = dollars
+            result.usage.update(usage)
             if reply.text.strip() or reply.tool_calls:
                 break
         return reply

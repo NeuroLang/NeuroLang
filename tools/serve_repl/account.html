@@ -123,6 +123,7 @@
 <form id="choice" hidden>
   <label>Answer with <select name="assistant"></select></label>
   <div class="actions"><button class="primary">Use it</button></div>
+  <p id="choice-note" class="note" hidden>This is the only assistant you have: with another, of your own (below) or of a group, you could choose between them here.</p>
 </form>
 <h3>Your own keys</h3>
 <form id="llm">
@@ -139,6 +140,7 @@
 <p class="note">Your keys are kept on this server, for your sessions only, and never shown again. You may keep several, each by its name; with your groups', you choose which one answers. The key a page gives replaces it for that tab. The price reckons the spend of a provider that does not tell it (OpenRouter does).</p>
 <p id="llm-message" role="status"></p>
 <h3>Your spend this month</h3>
+<p id="budget" class="note" hidden></p>
 <ul id="spend"></ul>
 </section>
 
@@ -228,7 +230,10 @@ function showMe() {
     for (const field of $("llm").elements) field.disabled = !a.own_key;
     // several assistants (theirs and their groups'): which one answers
     const choices = a.assistants ?? [];
-    $("choice").hidden = choices.length < 2;
+    // shown with one too, then fixed: there is nothing else to choose
+    $("choice").hidden = !choices.length;
+    $("choice").assistant.disabled = $("choice").querySelector("button").disabled = choices.length < 2;
+    $("choice-note").hidden = choices.length > 1;
     $("choice").assistant.replaceChildren(...choices.map((c) => new Option(`${c.id}: ${c.label}`, c.id, false, c.id === a.chosen)));
   });
 }
@@ -240,7 +245,17 @@ function showSpend() {
     })) : [Object.assign(document.createElement("li"), { textContent: "Nothing yet." })]));
   }).catch(() => {});
 }
+function showBudget() {
+  return fetch("/account/api/budget").then((response) => response.json()).then(({ limit, used }) => {
+    const parts = [];
+    if (limit.dollars != null) parts.push("$" + used.dollars.toFixed(2) + " of $" + limit.dollars);
+    if (limit.tokens != null) parts.push(used.tokens + " of " + limit.tokens + " tokens");
+    $("budget").hidden = !parts.length;
+    $("budget").textContent = "Your budget this month: " + parts.join(", ") + ". Once it is spent, the assistants of the server answer no more (a key you give in the page is not counted).";
+  }).catch(() => {});
+}
 showSpend();
+showBudget();
 showMe();
 // Back from ORCID, linking: how it went.
 const LINKED = {

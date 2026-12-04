@@ -236,6 +236,7 @@ BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
 # provider, model, base_url, key) and that they may not give their own key.
 ASSISTANT_ENV = "NEUROLANG_REPL_LLM"
 OWN_KEY_ENV = "NEUROLANG_REPL_OWN_KEY"
+PRICES_ENV = "NEUROLANG_LLM_PRICES"  # that of llm.config
 # "1" in the sessions of the users: the sign-in to Claude of whoever runs the
 # server is not theirs (neurolang_apps.utils.llm.config.MULTI_USER_ENV).
 MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
@@ -947,6 +948,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.users.choose(self.user, str(self._body().get("id", "")))
             self._refresh_sessions([self.user])
             return self._reply_json({"ok": True})
+        if path == "/account/api/budget" and self.command == "GET":
+            return self._reply_json({
+                "limit": self.users.budget(self.user),
+                "used": _used(getattr(self.sessions, "activity", None),
+                              self.user)})
         if path == "/account/api/spend" and self.command == "GET":
             activity = getattr(self.sessions, "activity", None)
             return self._reply_json(activity.spend(
@@ -1141,11 +1147,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._reply_json({"error": "no such input"}, 404)
         return self._reply_json(entry)
 
+    def _prices(self) -> list:
+        """The prices of the models by provider, those of the defaults and
+        those the admin set (``own``)."""
+        try:
+            from neurolang_apps.utils.llm.config import DEFAULTS
+        except ImportError:  # without the extra llm
+            DEFAULTS = {}
+        mine = self.users.prices()
+        rows = {}
+        for own, prices in ((False, DEFAULTS.get("prices") or {}),
+                            (True, mine)):
+            for provider, named in prices.items():
+                for model, price in named.items():
+                    rows[provider, model] = {
+                        "provider": provider, "model": model, **price,
+                        "own": own}
+        return [rows[key] for key in sorted(rows)]
+
     def _admin_state(self) -> dict:
         users = self.users.current()
         groups = self.users.group_envs()
         named = sorted(set(groups) | {g for e in users.values()
                                       for g in e["groups"]})
+        activity = getattr(self.sessions, "activity", None)
         return {
             "me": self.user,
             "users": [{"name": name, "groups": entry["groups"],
@@ -1154,8 +1179,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                        "orcid_name": entry.get("orcid_name", ""),
                        "orcid": entry.get("orcid", ""),
                        "orcid_only": "password" not in entry,
-                       **self.users.status(name)}
+                       **self.users.status(name),
+                       **({"used": _used(activity, name)}
+                          if self.users.budget(name) else {})}
                       for name, entry in sorted(users.items())],
+            "prices": self._prices(),
             "orcid": self.orcid is not None,
             "requests": self.account_requests.list()
             if self.account_requests else [],
@@ -1219,6 +1247,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._refresh_sessions([name])
         elif path == "/admin/api/merge-orcid":
             self._refresh_sessions([str(body.get("into", ""))])
+        elif path == "/admin/api/price":  # for all
+            self._refresh_sessions(list(self.users.current()))
         elif path == "/admin/api/group":  # its members
             self._refresh_sessions([n for n, e in self.users.current().items()
                                     if name in e["groups"]])
@@ -1233,12 +1263,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 create=bool(body.get("create")), llm=body.get("llm"),
                 own_key=body.get("own_key"),
                 claude_code=body.get("claude_code"),
+                budget=body.get("budget"),
             )
+            choice = body.get("llm_choice")
+            if choice == "-":  # the first of theirs answers
+                self.users.change(name, llm_choice="")
+            elif choice:
+                self.users.choose(name, str(choice))
+            return {"ok": True}
+        if path == "/admin/api/price":
+            model = str(body.get("model", ""))
+            self.users.set_price(
+                str(body.get("provider", "")),
+                model, None if body.get("remove") else {
+                    "input": body.get("input"),
+                    "output": body.get("output")})
             return {"ok": True}
         if path == "/admin/api/group":
             self.users.change_group(name, body.get("env"), body.get("llm"),
                                     body.get("own_key"),
-                                    body.get("claude_code"))
+                                    body.get("claude_code"),
+                                    body.get("budget"))
             return {"ok": True}
         if path == "/admin/api/merge-orcid":
             into = str(body.get("into", ""))
@@ -1785,6 +1830,13 @@ class LocalHandler(Handler):
                                    "is not offered: reload the page"}, 403)
             return self._json(backend.start(body["engine"]))
         if action == "submit":
+            if self.users and _asks(body["text"]):
+                over = _over_budget(self.users.budget(self.user), _used(
+                    getattr(self.sessions, "activity", None), self.user))
+                if over:
+                    return self._json({
+                        "html": f"<pre>{over}</pre>", "failed": True,
+                        "viewers": [], "tables": []})
             return self._json(backend.submit(body["text"]))
         if action == "llm":
             backend.set_llm(**body)
@@ -2110,7 +2162,8 @@ def read_users_file(path: Path, new: bool = False) -> tuple:
         group = {"env": _env(path, f"the group {name}", entry.get("env"))}
         _read_assistant(path, f"the group {name}", entry)
         group.update({k: entry[k] for k in ("llm", "llms", "own_key",
-                                            "claude_code") if k in entry})
+                                            "claude_code", "budget")
+                      if k in entry})
         kept[str(name)] = group
     return {str(name): entry for name, entry in users.items()}, kept
 
@@ -2147,6 +2200,26 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
     for policy in ("own_key", "claude_code"):
         if policy in entry and not isinstance(entry[policy], bool):
             sys.exit(f"{path}: {policy} of {owner} is true or false")
+    if entry.get("budget") is not None:
+        try:
+            entry["budget"] = _budget_of(entry["budget"])
+        except ValueError as error:
+            sys.exit(f"{path}: the budget of {owner}: {error}")
+
+
+def _budget_of(budget) -> dict:
+    """Return the monthly *budget* a user or group may spend, its
+    ``dollars`` and its ``tokens`` (sent and received), each if given."""
+    if not isinstance(budget, dict) or set(budget) - {"dollars", "tokens"}:
+        raise ValueError("is its dollars and its tokens a month")
+    try:
+        kept = {k: (float if k == "dollars" else int)(budget[k])
+                for k in ("dollars", "tokens") if budget.get(k) is not None}
+    except (TypeError, ValueError):
+        raise ValueError("is numbers: dollars and tokens") from None
+    if any(v < 0 for v in kept.values()):
+        raise ValueError("is not negative")
+    return kept
 
 
 def read_users(path: Path) -> dict:
@@ -2286,6 +2359,52 @@ class Users:
         return all(self._groups.get(g, {}).get("own_key", True)
                    for g in entry.get("groups", []))
 
+    def prices(self) -> dict:
+        """The prices an admin set, by provider (``"*"``: any) and model:
+        ``input`` and ``output``, dollars a million tokens, over those of
+        the assistant's defaults (file ``prices.json``, next to the users
+        file)."""
+        try:
+            return json.loads(self.path.with_name("prices.json").read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def set_price(self, provider: str, model: str, price=None) -> None:
+        """Set the *price* of *model* at *provider* (``"*"``: any;
+        ``input`` and ``output``), or remove what an admin set of it
+        (None)."""
+        model = (model or "").strip()
+        provider = (provider or "*").strip()
+        if not model:
+            raise ValueError("A price is of a model")
+        prices = self.prices()
+        named = prices.setdefault(provider, {})
+        if price is None:
+            named.pop(model, None)
+        else:
+            try:
+                named[model] = {k: float(price[k])
+                                for k in ("input", "output")}
+            except (TypeError, KeyError, ValueError):
+                raise ValueError("A price is its input and output, in "
+                                 "dollars a million tokens") from None
+            if any(v < 0 for v in named[model].values()):
+                raise ValueError("A price is not negative")
+        prices = {name: named for name, named in prices.items() if named}
+        with self._changing():
+            write_json(self.path.with_name("prices.json"), prices)
+
+    def budget(self, name: str) -> dict:
+        """The most *name* may spend a month (``dollars``, ``tokens``): as
+        they say, else as the first of their groups, by name, that says;
+        none (``{}``) if no one does."""
+        entry = self.current().get(name, {})
+        if entry.get("budget"):
+            return entry["budget"]
+        return next((self._groups[g]["budget"]
+                     for g in sorted(entry.get("groups", []))
+                     if self._groups.get(g, {}).get("budget")), {})
+
     def claude_code(self, name: str) -> bool:
         """Whether the sessions of *name* may use the Claude Code provider,
         which runs on the sign-in of the user running the server: as they
@@ -2309,6 +2428,8 @@ class Users:
                 {k: v for k, v in assistant.items() if k != "source"})
         if not self.own_key(name):
             env[OWN_KEY_ENV] = "0"
+        if self.prices():
+            env[PRICES_ENV] = json.dumps(self.prices())
         return env, ",".join(entry.get("groups", []))
 
     def status(self, name: str) -> dict:
@@ -2318,6 +2439,8 @@ class Users:
         entry = self.current()[name]
         allowed = {"own_key": self.own_key(name),
                    "claude_code": self.claude_code(name),
+                   "budget": self.budget(name),
+                   "own_budget": entry.get("budget", {}),
                    "variables": sorted(entry["env"])}
         assistant = self.assistant(name)
         if not assistant:
@@ -2339,15 +2462,16 @@ class Users:
                     ("" if name == "default" else f"{name}: ") + _label(llm)
                     for name, llm in _assistants(entry).items()),
                 "own_key": entry.get("own_key", True),
-                "claude_code": entry.get("claude_code", False)}
+                "claude_code": entry.get("claude_code", False),
+                "budget": entry.get("budget", {})}
 
     def change_group(self, group: str, env=None, llm=None,
-                     own_key=None, claude_code=None) -> None:
+                     own_key=None, claude_code=None, budget=None) -> None:
         """Change the variables *env* of *group* (a None value removes
         one), its assistant *llm* and whether its users may give their own
         key, *own_key* (see :meth:`change`), and whether they may use the
-        Claude Code provider, *claude_code*; a group left with nothing is
-        forgotten."""
+        Claude Code provider, *claude_code*, and the most its users may
+        spend a month, *budget*; a group left with nothing is forgotten."""
         with self._changing():
             if not group or not group.strip():
                 raise ValueError("A group's name is not empty")
@@ -2356,21 +2480,24 @@ class Users:
             entry = groups.setdefault(group, {"env": {}})
             _change_env(entry["env"], env)
             _change_assistant(entry, llm, own_key, claude_code)
+            _change_budget(entry, budget)
             if not entry["env"] and set(entry) == {"env"}:
                 del groups[group]
             self._write(self._users, groups)
 
     def change(self, name: str, password=None, groups=None, env=None,
                create: bool = False, llm=None, own_key=None,
-               orcid_name=None, claude_code=None, llm_choice=None) -> None:
+               orcid_name=None, claude_code=None, llm_choice=None,
+               budget=None) -> None:
         """Add the user *name* (*create*) or change theirs: the *password*,
         the *groups*, the variables *env* (a None value removes one), their
         assistant *llm* (see :func:`_change_assistant`), whether they may
         give their own key, *own_key* (``"inherit"``: as their groups say),
         whether they may use the Claude Code provider, *claude_code* (the
         same), the assistant they chose, *llm_choice* (see
-        :meth:`choose`), and the name ORCID gives a user named by their iD,
-        *orcid_name*.
+        :meth:`choose`), the most they may spend a month, *budget* (see
+        :func:`_change_budget`), and the name ORCID gives a user named by
+        their iD, *orcid_name*.
         A new user has a password, or an ORCID iD as their name.
         """
         if password and len(password) < SHORTEST_PASSWORD:
@@ -2401,6 +2528,7 @@ class Users:
                                           if str(g).strip()})
             _change_env(entry["env"], env)
             _change_assistant(entry, llm, own_key, claude_code)
+            _change_budget(entry, budget)
             self._keep_an_admin(users)
             self._write(users)
 
@@ -2481,7 +2609,8 @@ class Users:
                 target["orcid_name"] = source["orcid_name"]
             target["groups"] = sorted(set(target["groups"])
                                       | set(source["groups"]))
-            for key in ("llm", "own_key", "claude_code", "llm_choice"):
+            for key in ("llm", "own_key", "claude_code", "llm_choice",
+                        "budget"):
                 if key in source and key not in target:
                     target[key] = source[key]
             if source.get("llms"):
@@ -2612,6 +2741,38 @@ def _mcp_digest(token: str) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
 
+def _used(activity, user: str) -> dict:
+    """What *user* spent this month on a key but their own in the page:
+    ``tokens`` and ``dollars`` (those of the answers that have them)."""
+    rows = [r for r in (activity.spend(_month_start(), user=user)
+                        if activity else []) if r["key"] != "page"]
+    return {"tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
+                          for r in rows),
+            "dollars": round(sum(r["cost"] or 0 for r in rows), 4)}
+
+
+def _over_budget(budget: dict, used: dict) -> str:
+    """Say what is over of the monthly *budget* by what is *used*, or
+    nothing."""
+    for key, unit in (("dollars", "$"), ("tokens", " tokens")):
+        if key in budget and used[key] >= budget[key]:
+            return (f"Your budget of the month is spent: {used[key]:g}"
+                    f"{unit} of {budget[key]:g}{unit}. Ask an admin for "
+                    "more, or give your own key in the AI assistant panel.")
+    return ""
+
+
+def _asks(text: str) -> bool:
+    """Whether the input *text* asks the AI assistant (``.ask``, ``.llm``
+    and a question), which costs."""
+    from neurolang_apps.utils.tui.assistant import LLM_SETTINGS
+
+    words = text.split()
+    return words[:1] == [".ask"] or (
+        words[:1] == [".llm"] and len(words) > 1
+        and words[1] not in LLM_SETTINGS)
+
+
 def _month_start():
     """The start of this month, UTC: from when the spend is shown."""
     from datetime import datetime, timezone
@@ -2659,6 +2820,20 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None) -> None:
             entry.pop(policy, None)
         elif choice is not None:
             entry[policy] = bool(choice)
+
+
+def _change_budget(entry: dict, budget) -> None:
+    """Change the monthly budget of a user's or group's *entry*:
+    *budget*'s ``dollars`` and ``tokens`` (one left out or empty is
+    removed), or False to remove it, None to leave it."""
+    if budget is None:
+        return
+    entry.pop("budget", None)
+    if budget:
+        kept = _budget_of({k: (v if v != "" else None)
+                           for k, v in budget.items()})
+        if kept:
+            entry["budget"] = kept
 
 
 def _assistant_of(llm: dict, old: dict) -> dict:
