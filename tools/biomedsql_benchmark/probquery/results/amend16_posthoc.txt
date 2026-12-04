@@ -1,0 +1,5 @@
+Installed 6 packages in 49ms
+S1E E, recursive walk: 41 answers, 34 correct
+S1E E, no recursion: 7 answers, 1 correct
+S3 E, recursive walk: 33 answers, 30 correct
+S3 E, no recursion: 15 answers, 5 correct

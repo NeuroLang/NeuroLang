@@ -1,0 +1,8 @@
+Tokens with the tokenizer of Qwen/Qwen3.6-27B-FP8 (transformers, vllm-venv on Margaret), NeuroLang e3ff28833.
+file                       characters  tokens
+q0_guidance.txt                  1306     317
+qg_guidance.txt                  2365     565
+(both arms) syntax_reference     6236    1918
+q0_system_prompt.txt            16033    5486
+qg_system_prompt.txt            17092    5731
+The system prompts exclude the listing of the engine's predicates (the same in both arms) and the tool definitions.

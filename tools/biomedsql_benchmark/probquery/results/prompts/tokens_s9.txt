@@ -1,0 +1,6 @@
+Tokens with the tokenizer of Qwen/Qwen3.6-27B-FP8 (transformers, vllm-venv on Margaret).
+file                       characters  tokens
+s1_system_prompt.txt             8657    3374
+s1e_system_prompt.txt            9125    3466
+s1e_rule.txt (heading+rule)       466      91
+The system prompts exclude the tool definition. S1E's prompt is S1's plus the "# Final query" section, placed before the answer-format line.
