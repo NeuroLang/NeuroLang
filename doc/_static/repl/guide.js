@@ -142,20 +142,25 @@ function disclosure(label, panel, key) {
   return button;
 }
 
-// What is known of *predicate*: what it holds, its columns, where it comes from, and ways to use it.
-function predicateDoc(predicate, squall, { put, replace }) {
+// What is known of *predicate*: what it holds, its columns and where it comes from.
+export function predicateSummary(predicate) {
   const columns = columnDocs(predicate);
+  return [
+    element("p", { textContent: predicate.description || "No description yet." }),
+    ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
+      element("code", { textContent: column.name }), ` · ${column.sort}, ${column.type}`)))] : []),
+    element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
+  ];
+}
+
+// Its summary and ways to use it.
+function predicateDoc(predicate, squall, { put, replace }) {
   const all = squall ? null : showAllQuery(predicate);
   const actions = [
     element("button", { type: "button", className: "ghost", textContent: "Put in the box", onclick: () => put(predicateText(predicate, squall)) }),
     ...(all ? [element("button", { type: "button", className: "ghost", textContent: "Show all its rows", onclick: () => replace(all) })] : []),
   ];
-  return element("div", { className: "guide-doc" },
-    element("p", { textContent: predicate.description || "No description yet." }),
-    ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
-      element("code", { textContent: column.name }), ` · ${column.sort}, ${column.type}`)))] : []),
-    element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
-    element("div", { className: "row" }, ...actions));
+  return element("div", { className: "guide-doc" }, ...predicateSummary(predicate), element("div", { className: "row" }, ...actions));
 }
 
 // Fill *list* with the predicates that match *filter*, each with its documentation under a button; a

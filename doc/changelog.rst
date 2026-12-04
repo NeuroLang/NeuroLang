@@ -19,6 +19,11 @@ Unreleased
 
 **New features:**
 
+- The REPL page: a predicate of the query box under the pointer shows its
+  documentation in a balloon (what it holds, its columns, where it comes
+  from), as the guide lists it; the delay is ``editor.hover_delay_ms`` of
+  ``settings.yaml``.
+
 - The REPL server: the default assistant of the users of a group is chosen
   by an admin (``llm_default``: the console's *Default assistant* field, or
   ``--default-llm``), where it was the first by name; a user chooses
