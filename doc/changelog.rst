@@ -19,9 +19,9 @@ Unreleased
 
 **New features:**
 
-- The REPL server: the default assistant of a user or a group is chosen
+- The REPL server: the default assistant of the users of a group is chosen
   by an admin (``llm_default``: the console's *Default assistant* field, or
-  ``--default-llm``), where it was the first by name; a user also chooses
+  ``--default-llm``), where it was the first by name; a user chooses
   among their assistants in a menu beside the *Ask* button of the REPL page,
   not only on their account page.  An assistant may have an ``effort`` (``low``
   to ``max``: how hard the model thinks), as a provider of ``llm.yaml`` may

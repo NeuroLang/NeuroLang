@@ -3712,11 +3712,15 @@ def test_a_group_has_a_default_assistant(serve, tmp_path):
     users.change_group("lab", llm_default="z")
     assert users.assistant("ann")["id"] == "group:lab/z"
     assert users.group_status("lab")["default"] == "z"
-    # What a user chose wins over it; their own default over their groups'.
+    # What a user chose (the console's Answers with, or their page) wins over
+    # it; a user has no default of their own, only the choice.
     users.choose("bob", "group:lab/a")
     assert users.assistant("bob")["id"] == "group:lab/a"
     users.change("ann", llm={"name": "mine", "provider": "openai",
-                             "key": "k", "default": True})
+                             "key": "k", "default": True})  # not a default
+    assert users.assistant("ann")["id"] == "group:lab/z"
+    assert "llm_default" not in users.current()["ann"]
+    users.change("ann", llm_choice="own/mine")
     assert users.assistant("ann")["id"] == "own/mine"
     # It is kept, and forgotten with its assistant.
     again = serve.Users(users.path)
@@ -3809,3 +3813,12 @@ def test_the_command_line_sets_the_default_and_the_effort(
     assert "(default: deep)" in capsys.readouterr().out
     serve.main(["--users", path, "--default-llm", "group:lab", "none"])
     assert serve.Users(users.path).group_status("lab")["default"] == ""
+
+
+def test_a_user_has_no_default_in_the_users_file(serve, tmp_path):
+    path = tmp_path / "users.yaml"
+    path.write_text(
+        "users:\n  ann:\n    password: scrypt$x\n    llm_default: a\n"
+        "    llms: {a: {provider: openai, key: k}}\n")
+    with pytest.raises(SystemExit):
+        serve.Users(path)

@@ -180,7 +180,6 @@
     <option value="yes">allowed</option><option value="no">not allowed</option></select></label>
   <label>Answers with <input name="llm_choice" list="assistant-ids" placeholder="unchanged; - for the first" size="22"></label>
   <datalist id="assistant-ids"></datalist>
-  <label>Default assistant <input name="llm_default" size="10" placeholder="unchanged; none: the first"></label>
   <button class="primary" name="create" value="1">Add</button>
   <button>Change</button>
 </form>
@@ -194,7 +193,6 @@
   <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged; none for Claude Code"></label>
   <label>Effort <select name="effort"><option value="">unchanged</option><option value="none">the model's</option>
     <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
-  <label><span><input name="make_default" type="checkbox"> its users' default</span></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label><span><input name="drop" type="checkbox"> remove</span></label>
@@ -633,7 +631,6 @@ $("change").addEventListener("submit", (event) => {
   const claude = form.get("claude_code");
   if (claude) body.claude_code = claude === "inherit" ? "inherit" : claude === "yes";
   if (form.get("llm_choice").trim()) body.llm_choice = form.get("llm_choice").trim();
-  if (form.get("llm_default").trim()) body.llm_default = form.get("llm_default").trim();
   change("/admin/api/user", body, body.create ? `${name} is added.` : `${name} is changed.`)
     .then(() => { event.target.password.value = ""; });
 });

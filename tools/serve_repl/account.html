@@ -134,7 +134,6 @@
   <label>API key <input name="key" type="password" autocomplete="off" placeholder="unchanged"></label>
   <label>Effort <select name="effort"><option value="">unchanged</option><option value="none">the model's</option>
     <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
-  <label><span><input name="make_default" type="checkbox"> use it unless I choose another</span></label>
   <label>Price, $ a million tokens in <input name="price_in" inputmode="decimal" placeholder="unchanged"></label>
   <label>and out <input name="price_out" inputmode="decimal" placeholder="unchanged"></label>
   <div class="actions"><button class="primary">Save my assistant</button>
@@ -329,7 +328,7 @@ $("llm").addEventListener("submit", (event) => {
   const price = form.get("price_in").trim() || form.get("price_out").trim()
     ? { input: Number(form.get("price_in")), output: Number(form.get("price_out")) } : undefined;
   saveLlm({ name: form.get("llm_name").trim(), provider: form.get("provider"), model: form.get("model").trim(), base_url: form.get("base_url").trim(), key: form.get("key"), price,
-      effort: form.get("effort") || undefined, default: form.get("make_default") === "on" },
+      effort: form.get("effort") || undefined },
     "Your assistant is saved.");
 });
 $("llm-remove").addEventListener("click", () => saveLlm({ name: $("llm").llm_name.value.trim(), remove: true }, "Your assistant is removed."));

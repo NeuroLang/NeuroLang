@@ -951,7 +951,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                          "it"}, 403)
             self.users.change(self.user, llm={k: body.get(k) for k in (
                 "name", "remove", "provider", "model", "base_url", "key",
-                "price", "effort", "default")})
+                "price", "effort")})
             self._refresh_sessions([self.user])
             return self._reply_json({"ok": True})
         if path == "/account/api/llm-choice" and self.command == "POST":
@@ -1279,7 +1279,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 own_key=body.get("own_key"),
                 claude_code=body.get("claude_code"),
                 budget=body.get("budget"),
-                llm_default=_default_name(body.get("llm_default")),
             )
             choice = body.get("llm_choice")
             if choice == "-":  # the first of theirs answers
@@ -2225,6 +2224,9 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
     for policy in ("own_key", "claude_code"):
         if policy in entry and not isinstance(entry[policy], bool):
             sys.exit(f"{path}: {policy} of {owner} is true or false")
+    if "llm_default" in entry and owner.startswith("the user"):
+        sys.exit(f"{path}: {owner} has no llm_default: a user's is the "
+                 "assistant they chose (llm_choice)")
     if "llm_default" in entry and str(entry["llm_default"]) not in \
             _assistants(entry):
         sys.exit(f"{path}: the llm_default of {owner} is not one of its "
@@ -2376,10 +2378,9 @@ class Users:
         owners = [("own", entry)] + [
             (f"group:{group}", self._groups.get(group, {}))
             for group in entry.get("groups", [])]
-        # Their choice, else the default of them, of their groups, else
-        # the first.
+        # Their choice, else the default of their groups, else the first.
         wanted = [entry.get("llm_choice")] + [
-            f"{source}/{owner['llm_default']}" for source, owner in owners
+            f"{source}/{owner['llm_default']}" for source, owner in owners[1:]
             if owner.get("llm_default")]
         return next((a for want in wanted for a in assistants
                      if a["id"] == want),
@@ -2541,7 +2542,7 @@ class Users:
     def change(self, name: str, password=None, groups=None, env=None,
                create: bool = False, llm=None, own_key=None,
                orcid_name=None, claude_code=None, llm_choice=None,
-               budget=None, llm_default=None) -> None:
+               budget=None) -> None:
         """Add the user *name* (*create*) or change theirs: the *password*,
         the *groups*, the variables *env* (a None value removes one), their
         assistant *llm* (see :func:`_change_assistant`), whether they may
@@ -2580,7 +2581,8 @@ class Users:
                 entry["groups"] = sorted({str(g).strip() for g in groups
                                           if str(g).strip()})
             _change_env(entry["env"], env)
-            _change_assistant(entry, llm, own_key, claude_code, llm_default)
+            _change_assistant(entry, llm, own_key, claude_code,
+                              users_assistant=True)
             _change_budget(entry, budget)
             self._keep_an_admin(users)
             self._write(users)
@@ -2663,7 +2665,7 @@ class Users:
             target["groups"] = sorted(set(target["groups"])
                                       | set(source["groups"]))
             for key in ("llm", "own_key", "claude_code", "llm_choice",
-                        "budget", "llm_default"):
+                        "budget"):
                 if key in source and key not in target:
                     target[key] = source[key]
             if source.get("llms"):
@@ -2847,7 +2849,7 @@ def _label(llm: dict) -> str:
 
 
 def _change_assistant(entry: dict, llm, own_key, claude_code=None,
-                      llm_default=None) -> None:
+                      llm_default=None, users_assistant=False) -> None:
     """Change an assistant of a user's or group's *entry*: *llm*, a
     provider of the page's form with its ``model``, ``base_url`` (that of
     ``custom``), ``key`` (the key it had kept if none is given, for the
@@ -2858,7 +2860,9 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
     leave it; *own_key* and *claude_code* (whether the sessions may use the
     Claude Code provider) True, False, ``"inherit"`` or None; *llm_default*,
     the name of the assistant its users have unless they choose (``""``:
-    the first), or ``default`` true in *llm*, which makes *llm* it."""
+    the first), or ``default`` true in *llm*, which makes *llm* it; not for
+    a user's (*users_assistant*), who has the assistant they chose
+    (``llm_choice``)."""
     if llm is not None:
         name = str((llm or {}).get("name") or "default").strip()
         named = _assistants(entry)
@@ -2872,7 +2876,8 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
             entry["llm"] = named.pop("default")
         if named:
             entry["llms"] = named
-        if llm and not llm.get("remove") and llm.get("default"):
+        if llm and not llm.get("remove") and llm.get("default") \
+                and not users_assistant:
             llm_default = name
     if llm_default is not None:
         if llm_default and llm_default not in _assistants(entry):
@@ -3957,18 +3962,17 @@ def parse_args(argv=None):
                         help="with --set-llm or --set-group-llm: how hard "
                         "the model thinks (low, medium, high, xhigh, max)")
     parser.add_argument("--make-default", action="store_true",
-                        help="with --set-llm or --set-group-llm: the "
-                        "assistant its users have unless they choose")
+                        help="with --set-group-llm: the assistant the users "
+                        "of the group have unless they choose")
     manage.add_argument("--own-key", nargs=2,
                         metavar=("NAME|group:GROUP", "yes|no|inherit"),
                         help="let a user, or the users of a group, give "
                         "their own key in the page, or not (a user's "
                         "inherit: as their groups say)")
     manage.add_argument("--default-llm", nargs=2,
-                        metavar=("NAME|group:GROUP", "ASSISTANT"),
-                        help="the assistant of a user, or of a group, that "
-                        "its users have unless they choose (none: the "
-                        "first)")
+                        metavar=("group:GROUP", "ASSISTANT"),
+                        help="the assistant the users of a group have "
+                        "unless they choose (none: the first)")
     manage.add_argument("--claude-code", nargs=2,
                         metavar=("NAME|group:GROUP", "yes|no|inherit"),
                         help="let a user, or the users of a group, use the "
@@ -4247,13 +4251,17 @@ def manage_users(args) -> None:
             if len(words) not in (2, 3):
                 sys.exit("Give the name, the provider and, if you like, "
                          "the model")
+            if args.make_default and args.set_llm:
+                sys.exit("--make-default is for --set-group-llm: a user "
+                         "has the assistant they chose")
             target, provider, model = (words + [""])[:3]
             # Claude Code has no key: the server's sign-in.
             key = "" if provider == CLAUDE_CODE else getpass.getpass(
                 f"The key of {provider} for {target} (empty: none): ")
             name = args.llm_name or "default"
             llm = {"name": name, "provider": provider, "model": model,
-                   "key": key, "default": args.make_default,
+                   "key": key,
+                   "default": args.make_default and bool(args.set_group_llm),
                    "effort": args.llm_effort or None,
                    "base_url": input("The address of its API (base_url): ")
                    if key and provider == "custom" else ""} \
@@ -4270,10 +4278,11 @@ def manage_users(args) -> None:
         elif args.default_llm:
             target, chosen = args.default_llm
             chosen = "" if chosen == "none" else chosen
-            if target.startswith("group:"):
-                users.change_group(target[6:], llm_default=chosen)
-            else:
-                users.change(target, llm_default=chosen)
+            if not target.startswith("group:"):
+                sys.exit("--default-llm is for a group (group:NAME): a "
+                         "user's is the assistant they chose, which the "
+                         "console's Answers with sets")
+            users.change_group(target[6:], llm_default=chosen)
             done = f"The default assistant of {target} is {chosen or 'the first'}"
         elif args.own_key:
             target, choice = args.own_key

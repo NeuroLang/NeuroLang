@@ -396,11 +396,9 @@ A user has:
    and received), either or both; theirs, else that of the first of their
    groups, by name, that has one (see `Spend`_).
 ``llm_choice``
-   The assistant they chose, on their account page or in the menu of the
-   REPL page (see `The AI assistant's keys`_).
-``llm_default``
-   The name of the assistant of theirs that answers unless they choose
-   another (see `The AI assistant's keys`_).
+   The assistant they answer with: the one they chose, on their account
+   page or in the menu of the REPL page, or the admin console's *Answers
+   with* (see `The AI assistant's keys`_).
 ``own_key``
    Whether they may give their own key, in the page and on their account
    page.
@@ -430,10 +428,9 @@ The assistant of a session answers with, in order:
 1. the key the user gives in the page (the *API key* button), if they may
    give their own;
 2. the assistant they chose, among their own and those of their groups, if
-   they still have it; else the default: their own ``llm_default``, else
-   that of their groups (the first, by name, that has one); else the first
-   of them: their own ``llm``, their own ``llms``, then those of their
-   groups, by name;
+   they still have it; else the default of their groups (the first, by
+   name, that has one: ``llm_default``); else the first of them: their own
+   ``llm``, their own ``llms``, then those of their groups, by name;
 3. the server's AI configuration, :file:`~/.config/neurolang/llm.yaml`
    (see :doc:`query_assistant`), with the key in the variable its provider
    names (``api_key_env``, e.g. ``ALBERT_API_KEY``), taken from the user's
@@ -459,17 +456,19 @@ activity log records it with each answer (see `Spend`_).  A choice that is
 no longer theirs (they left the group, the assistant was removed) falls
 back to the default.
 
-An admin sets the default of a user or of a group in the console (the
-*Default assistant* field of the user's and the group's forms, or *its
-users' default* when setting an assistant; ``none``: the first again), or
-from the command line::
+An admin puts a user on an assistant with *Answers with* in the console's
+user form (it is their ``llm_choice``, which the user may change), and sets
+the default of the users of a group, ``llm_default``, in the group's form
+(the *Default assistant* field, or *its users' default* when setting an
+assistant; ``none``: the first again), or from the command line::
 
-   neurolang-repl-serve --users users.yaml --default-llm group:lab deep   # or NAME ASSISTANT|none
+   neurolang-repl-serve --users users.yaml --default-llm group:lab deep   # or ASSISTANT|none
    neurolang-repl-serve --users users.yaml --set-group-llm lab anthropic claude-opus-5-5 \
        --llm-name deep --llm-effort xhigh --make-default
 
-A default that is not an assistant of the owner any more (it was removed,
-or it is Claude Code and the user is no longer allowed it) is ignored.
+A default or a choice that is not an assistant of the user any more (it was
+removed, or it is Claude Code and the user is no longer allowed it) is
+ignored.
 
 
 Spend
