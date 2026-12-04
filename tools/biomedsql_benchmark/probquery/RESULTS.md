@@ -856,3 +856,130 @@ split equally over the shards) were not approached: the highest cell used 0.72 o
 **Deviations from the registered run (all in the PROTOCOL note or here).** Host and sharding as the note says; 16 clients rather than 4; the dev set sharded in 4 and the scored cells submitted without an `afterok` dependency (the dev result was read first, by hand);
 the dev cap split over the shards (1.0 and 1.125 USD each); `duckdb` and `psutil` installed into the environment rather than added by `uv run --with`; `amend17_runs.py` unused. The key was passed in the environment of the submitting shell only; for the final check a 12-character prefix of it was
 written for a moment to a temporary file on each side to grep the logs and records (no hit), then deleted.
+
+## Amendment 16: a MeSH hierarchy mixed with the probabilistic tables (S1E, S3, Q0, QG on qwen-3.8-27b, ILAAS)
+Protocol: `PROTOCOL.md`, Amendment 16 (commit `c8631dd66`, `PROTOCOL16.at`). Questions: `questions_mesh.json` (48 scored, 8 dev), gold `gold_mesh.json`.
+Cells: `results/qwen38-27b-ilaas-a16-{s1e,s3,q0,qg}-{E,C}`; all 384 scored calls ran, no LLM error, no rerun. The numbers below are the output of
+`amend16.py` (`results/amend16_analysis.txt`; the paper's macros are in `results/amend16_macros.tex`).
+
+**Verdicts.** HM1 (Datalog and ProvSQL tie in E): **failed**, QG is ahead of S3. HM2 (S1E loses 10 points to both): **partly**, it does against QG and
+not against S3 (S3 and S1E are level). HM3 (every arm ties in C): **failed**, the Datalog arms are ahead of the SQL arms. Duplicate-derivation errors, the
+mechanism HM2 predicted: **none** in any cell. **What the errors are instead (post hoc, below):** answers that read only part of the hierarchy (the
+direct children, or a hand-typed list of headings), which are wrong; walks of the hierarchy with `WITH RECURSIVE` and `UNION` mostly deduplicate by
+construction and are mostly right. So the registered reason for HM2 is not what happened; the cost of deriving the closure is real (reading 3) and falls
+on the SQL arms most.
+
+```
+Amendment 16 readings; scored questions 48
+
+1. Accuracy per arm and condition (95% intervals: question | template)
+  S1E E: 0.729 [0.625, 0.833] | [0.500, 0.958] on 48
+      M1: 1.000 (12)
+      M2: 0.500 (12)
+      M3: 0.917 (12)
+      M4: 0.500 (12)
+  S3 E: 0.729 [0.604, 0.854] | [0.604, 0.917] on 48
+      M1: 1.000 (12)
+      M2: 0.667 (12)
+      M3: 0.583 (12)
+      M4: 0.667 (12)
+  Q0 E: 0.875 [0.771, 0.958] | [0.792, 0.958] on 48
+      M1: 1.000 (12)
+      M2: 0.917 (12)
+      M3: 0.833 (12)
+      M4: 0.750 (12)
+  QG E: 0.917 [0.833, 0.979] | [0.854, 0.979] on 48
+      M1: 1.000 (12)
+      M2: 0.917 (12)
+      M3: 0.917 (12)
+      M4: 0.833 (12)
+  S1E C: 0.896 [0.812, 0.979] | [0.792, 1.000] on 48
+      M1: 1.000 (12)
+      M2: 0.750 (12)
+      M3: 1.000 (12)
+      M4: 0.833 (12)
+  S3 C: 0.875 [0.792, 0.958] | [0.729, 0.979] on 48
+      M1: 0.917 (12)
+      M2: 0.667 (12)
+      M3: 1.000 (12)
+      M4: 0.917 (12)
+  Q0 C: 1.000 [1.000, 1.000] | [1.000, 1.000] on 48
+      M1: 1.000 (12)
+      M2: 1.000 (12)
+      M3: 1.000 (12)
+      M4: 1.000 (12)
+  QG C: 0.979 [0.938, 1.000] | [0.938, 1.000] on 48
+      M1: 1.000 (12)
+      M2: 1.000 (12)
+      M3: 1.000 (12)
+      M4: 0.917 (12)
+
+2. Hypotheses (verdicts on the question bootstrap; margin 0.05)
+HM1  Datalog (QG) - ProvSQL (S3) in E; prediction: a tie
+  QG - S3: +0.188 [95% question +0.062, +0.312] [95% template +0.062, +0.292] McNemar p=0.022 (11:2) n=48
+  verdict: failed (equivalent: 90% interval +0.083, +0.292 inside +-0.05)
+  secondary, Q0 - S3: +0.146 [95% question +0.000, +0.292] [95% template +0.042, +0.250] McNemar p=0.118 (11:4) n=48
+HM2  S1E loses at least 10 points against both S3 and QG in E
+  S3 - S1E: +0.000 [95% question -0.167, +0.167] [95% template -0.208, +0.167] McNemar p=1.000 (10:10) n=48
+  QG - S1E: +0.188 [95% question +0.083, +0.292] [95% template +0.000, +0.375] McNemar p=0.012 (10:1) n=48
+  verdict: partly (open for S3, yes for QG)
+  secondary, Q0 - S1E: +0.146 [95% question +0.021, +0.271] [95% template -0.042, +0.333] McNemar p=0.092 (10:3) n=48
+HM3  every arm equivalent in C (all six pairs)
+  S1E - S3: +0.021 [95% question -0.104, +0.146] [95% template -0.042, +0.083] McNemar p=1.000 (6:5) n=48
+  S1E - QG: -0.083 [95% question -0.167, +0.000] [95% template -0.188, +0.000] McNemar p=0.219 (1:5) n=48
+  S1E - Q0: -0.104 [95% question -0.188, -0.021] [95% template -0.208, +0.000] McNemar p=0.062 (0:5) n=48
+  S3 - QG: -0.104 [95% question -0.208, -0.021] [95% template -0.250, +0.000] McNemar p=0.125 (1:6) n=48
+  S3 - Q0: -0.125 [95% question -0.208, -0.042] [95% template -0.271, -0.021] McNemar p=0.031 (0:6) n=48
+  QG - Q0: -0.021 [95% question -0.062, +0.000] [95% template -0.062, +0.000] McNemar p=1.000 (0:1) n=48
+  verdict: failed
+
+3. Closure derived (E) against closure given (C), paired, per arm
+  S1E E - C: -0.167 [95% question -0.312, -0.021] [95% template -0.292, -0.042] McNemar p=0.057 (3:11) n=48
+  S3 E - C: -0.146 [95% question -0.292, +0.000] [95% template -0.333, +0.042] McNemar p=0.143 (5:12) n=48
+  Q0 E - C: -0.125 [95% question -0.229, -0.042] [95% template -0.208, -0.042] McNemar p=0.031 (0:6) n=48
+  QG E - C: -0.062 [95% question -0.146, +0.021] [95% template -0.083, -0.021] McNemar p=0.375 (1:4) n=48
+
+4. Duplicate-derivation errors (classify_dup.py), wrong answers within tolerance of the double-counted value
+  S1E E: 0 of 48 answers (13 wrong)
+  S3 E: 0 of 48 answers (13 wrong)
+  Q0 E: 0 of 48 answers (6 wrong)
+  QG E: 0 of 48 answers (4 wrong)
+  S1E C: 0 of 48 answers (5 wrong)
+  S3 C: 0 of 48 answers (6 wrong)
+  Q0 C: 0 of 48 answers (0 wrong)
+  QG C: 0 of 48 answers (1 wrong)
+
+5. Final programs: M5 (probability rules applied by hand) > 0 share, Halstead difficulty (median), seconds
+  S1E E: M5>0 0.894, Halstead D 23.3, wall 39.0 s, final query nan s (n=47)
+  S3 E: M5>0 0.000, Halstead D 17.0, wall 38.8 s, final query 0.01 s (n=46)
+  Q0 E: M5>0 0.705, Halstead D 19.4, wall 196.8 s, final query 0.55 s (n=44)
+  QG E: M5>0 0.523, Halstead D 18.9, wall 173.2 s, final query 0.50 s (n=44)
+  S1E C: M5>0 0.917, Halstead D 16.9, wall 20.6 s, final query nan s (n=48)
+  S3 C: M5>0 0.000, Halstead D 10.3, wall 15.4 s, final query 0.01 s (n=44)
+  Q0 C: M5>0 0.021, Halstead D 10.2, wall 169.4 s, final query 0.20 s (n=48)
+  QG C: M5>0 0.000, Halstead D 9.4, wall 152.7 s, final query 0.29 s (n=48)
+
+6. Records with an error text or no answer
+  S1E E: 1 without an answer of 48
+  S3 E: 2 without an answer of 48
+  Q0 E: 4 without an answer of 48
+  QG E: 4 without an answer of 48
+  S1E C: 0 without an answer of 48
+  S3 C: 4 without an answer of 48
+  Q0 C: 0 without an answer of 48
+  QG C: 0 without an answer of 48
+```
+
+Post hoc (`amend16_posthoc.py`, written after the analysis was read; not a registered reading):
+```
+Installed 6 packages in 49ms
+S1E E, recursive walk: 41 answers, 34 correct
+S1E E, no recursion: 7 answers, 1 correct
+S3 E, recursive walk: 33 answers, 30 correct
+S3 E, no recursion: 15 answers, 5 correct
+```
+
+**Caveats.** One model, one run per question, 48 questions per cell: most intervals are wide and the template bootstrap, with 4 templates, is coarse
+(both are printed; the verdicts use the question bootstrap, as registered). In E the Datalog arms carry the `rdfs:label` join and the SQL arms do not
+(registered asymmetry). The Datalog arms are slow (minutes per question) against SQL (tens of seconds). This is not a NeuroLang-over-ProvSQL result: the
+questions are within ProvSQL's reach (the check queries exist and equal gold). The final-query time of S1E is not recorded in its records (the `nan` above).
