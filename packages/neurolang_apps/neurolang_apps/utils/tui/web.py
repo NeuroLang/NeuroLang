@@ -29,7 +29,7 @@ import shlex
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, NamedTuple
+from typing import List, NamedTuple, Optional
 from unittest import mock
 
 import pandas as pd
@@ -488,7 +488,7 @@ class WebRepl:
 
     def set_llm(
         self, provider: str, api_key: str, model: str = "",
-        base_url: str = "",
+        base_url: str = "", price: Optional[dict] = None,
     ) -> None:
         """
         Make the assistant (``.ask``, ``.llm``) use *provider* with *api_key*.
@@ -501,7 +501,8 @@ class WebRepl:
         from neurolang_apps.utils.llm.browser import browser_config
 
         state = self.app.assistant
-        state._config = browser_config(provider, api_key, model, base_url)
+        state._config = browser_config(
+            provider, api_key, model, base_url, price)
         state.provider = provider
 
     def clear_llm(self) -> None:

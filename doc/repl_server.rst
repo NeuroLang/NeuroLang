@@ -389,6 +389,10 @@ A user has:
 ``llms``
    More of their assistants, by name, each as ``llm`` (which is the one
    named ``default``).
+``budget``
+   The most they may spend a month, in ``dollars`` and in ``tokens`` (sent
+   and received), either or both; theirs, else that of the first of their
+   groups, by name, that has one (see `Spend`_).
 ``llm_choice``
    The assistant they chose on their account page (see `The AI assistant's
    keys`_).
@@ -399,8 +403,8 @@ A user has:
    Variables of their sessions: a key for the server's AI configuration
    (see `The AI assistant's keys`_).
 
-A group has ``llm``, ``llms``, ``own_key`` and ``env`` too, which its
-users have.
+A group has ``llm``, ``llms``, ``own_key``, ``budget`` and ``env`` too,
+which its users have.
 
 The server reads the file again when it changes: an edit by hand, or by the
 command line, reaches it without a restart, and the open pages of a user
@@ -462,7 +466,42 @@ an estimate: tokens read from a provider's cache are counted at the full
 price, and an answer stopped before its end is not logged.  The admin
 console shows the spend of this month by key, model and user; a user sees
 their own on their account page; the activity page and the dashboard's
-*tokens* table show it too.  It is monitored, not capped.
+*tokens* table show it too.  Each answer of the REPL ends with its LLM
+calls, tokens and dollars (``3 LLM calls, 9120 tokens, $0.0412``).
+
+Anthropic tells the tokens of an answer, not its dollars: they are
+reckoned at the list price of the model, in ``prices``, which is the one
+to keep up to date.  The invoice of the organization is the Usage and Cost
+Analytics API's (an admin key of Anthropic's); it is not read here.
+
+A user's or group's ``budget`` caps it: once a user has spent their
+dollars or their tokens of the month on the assistants of the server and
+of their groups (the key they give in the page is theirs, and not
+counted), their ``.ask`` and ``.llm QUESTION`` are refused until the next
+month, UTC, or until an admin raises it; the account page says how much
+is left, the console how much each user spent.  An answer in progress
+is not stopped, so a user may pass their budget by one answer; answers
+without a price count their tokens only.
+
+.. figure:: _static/repl_server/account_assistant_spend.png
+   :width: 70%
+
+   The account page of a user of the group *lab*: the assistant that
+   answers, chosen among theirs and the group's; their own keys, with
+   their prices; their budget and spend this month.
+
+.. figure:: _static/repl_server/admin_users_budget.png
+
+   The console's users: whose key answers, the assistants each may choose,
+   and the budget, with how much is spent.
+
+.. figure:: _static/repl_server/admin_set_budget.png
+
+   Setting a budget, for a user or a group.
+
+.. figure:: _static/repl_server/admin_spend.png
+
+   The spend of the month by key, model and user.
 
 
 Claude Code as the assistant
@@ -540,6 +579,9 @@ refusal (403).  It shows:
   removes them (ending their sessions).  The last admin cannot be removed.
 - **Groups**: their members, assistants, variables and own key; it sets or
   removes a group's assistant, by name, with its price, and own key.
+- **Budgets**: the most a user or a group's users may spend a month,
+  in dollars and in tokens, and the *Budget a month* column, with how much
+  each user has spent.
 - **Spend this month**: see `Spend`_.
 - **Engines**: with ``--local``, the engines the server prepared
   (``--engine``), whether its page offers each, and the one it starts with

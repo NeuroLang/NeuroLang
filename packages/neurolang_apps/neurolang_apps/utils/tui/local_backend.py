@@ -450,7 +450,8 @@ class LocalBackend:
             settings = json.loads(assistant)
             repl.set_llm(settings["provider"], settings.get("key", ""),
                          settings.get("model", ""),
-                         settings.get("base_url", ""))
+                         settings.get("base_url", ""),
+                         settings.get("price"))
             return
         state = repl.app.assistant
         state.provider = None

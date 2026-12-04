@@ -11,7 +11,7 @@ assistant for one of them and the key of the visitor.
 """
 
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 import httpx
 
@@ -102,7 +102,8 @@ class BrowserProvider(ProviderConfig):
 
 
 def browser_config(
-    provider_id: str, api_key: str = "", model: str = "", base_url: str = ""
+    provider_id: str, api_key: str = "", model: str = "", base_url: str = "",
+    price: Optional[dict] = None,
 ) -> LLMConfig:
     """
     Return the configuration of the assistant using *provider_id* with
@@ -122,7 +123,7 @@ def browser_config(
         model=(model or entry["model"]).strip(), base_url=base_url,
         headers=dict(entry["headers"]), tool_calling=entry["tool_calling"],
         max_tokens=entry.get("max_tokens", ProviderConfig.max_tokens),
-        key=api_key.strip(),
+        key=api_key.strip(), price=price,
     )
     return LLMConfig({provider_id: provider}, provider_id, AssistantConfig())
 

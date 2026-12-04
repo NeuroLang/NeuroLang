@@ -733,3 +733,12 @@ def test_the_refinement_leaves_out_what_is_not_known(nl):
     assert "# Previous question" not in message
     assert "# What happened when it ran" not in message
     assert f"# Previous Datalog query\n{PAIN_DATALOG}" in message
+
+
+def test_an_answer_tells_its_dollars_unless_the_provider_did(nl):
+    from dataclasses import replace
+
+    icl, _ = agent(nl, IclAgent, [fenced(PAIN_SQUALL)])
+    icl.provider = replace(icl.provider, price={"input": 2.0, "output": 10.0})
+    result = icl.run("Which studies mention pain?")
+    assert result.usage["cost"] == pytest.approx((10 * 2 + 5 * 10) / 1e6)

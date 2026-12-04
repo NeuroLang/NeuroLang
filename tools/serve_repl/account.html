@@ -139,6 +139,7 @@
 <p class="note">Your keys are kept on this server, for your sessions only, and never shown again. You may keep several, each by its name; with your groups', you choose which one answers. The key a page gives replaces it for that tab. The price reckons the spend of a provider that does not tell it (OpenRouter does).</p>
 <p id="llm-message" role="status"></p>
 <h3>Your spend this month</h3>
+<p id="budget" class="note" hidden></p>
 <ul id="spend"></ul>
 </section>
 
@@ -240,7 +241,17 @@ function showSpend() {
     })) : [Object.assign(document.createElement("li"), { textContent: "Nothing yet." })]));
   }).catch(() => {});
 }
+function showBudget() {
+  return fetch("/account/api/budget").then((response) => response.json()).then(({ limit, used }) => {
+    const parts = [];
+    if (limit.dollars != null) parts.push("$" + used.dollars.toFixed(2) + " of $" + limit.dollars);
+    if (limit.tokens != null) parts.push(used.tokens + " of " + limit.tokens + " tokens");
+    $("budget").hidden = !parts.length;
+    $("budget").textContent = "Your budget this month: " + parts.join(", ") + ". Once it is spent, the assistants of the server answer no more (a key you give in the page is not counted).";
+  }).catch(() => {});
+}
 showSpend();
+showBudget();
 showMe();
 // Back from ORCID, linking: how it went.
 const LINKED = {

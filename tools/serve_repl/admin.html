@@ -148,7 +148,7 @@
 
 <h2>Users</h2>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">User</th><th scope="col">Groups</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th scope="col">User</th><th scope="col">Groups</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col">Budget a month</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody id="users"></tbody>
 </table></div>
 
@@ -182,9 +182,19 @@
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
 <p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does).</p>
 
+<h2>Budgets</h2>
+<form id="budget">
+  <label>User or group <input name="name" required autocomplete="off" list="names"></label>
+  <label><select name="kind"><option value="user">a user</option><option value="group">a group</option></select></label>
+  <label>Dollars a month <input name="dollars" inputmode="decimal" size="8" placeholder="no limit"></label>
+  <label>Tokens a month <input name="tokens" inputmode="numeric" size="10" placeholder="no limit"></label>
+  <button class="primary">Set the budget</button>
+</form>
+<p class="note">The most a user may spend a month, on the assistants of the server and of their groups (the key they give in the page is theirs): the dollars as the log counts them, and the tokens sent and received. Once it is spent, their <code>.ask</code> is refused until next month. A user's own budget wins over their groups'; a group's is for each of its users. Leave both empty to remove it. The users table says how much is spent.</p>
+
 <h2>Groups</h2>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">Group</th><th scope="col">Members</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th></tr></thead>
+  <thead><tr><th scope="col">Group</th><th scope="col">Members</th><th scope="col">AI assistant</th><th scope="col">Variables</th><th scope="col">Own key</th><th scope="col">Claude Code</th><th scope="col">Budget a month</th></tr></thead>
   <tbody id="groups"></tbody>
 </table></div>
 <form id="group">
@@ -434,6 +444,14 @@ function showUploads(uploads) {
   $("uploads").replaceChildren(...(rows.length ? rows : [row(["No uploads."])]));
 }
 
+// "$1.20 of $5, 4000 of 200000 tokens", or "none".
+function budgetText(budget, used) {
+  const parts = [];
+  if (budget?.dollars != null) parts.push((used ? "$" + used.dollars.toFixed(2) + " of " : "") + "$" + budget.dollars);
+  if (budget?.tokens != null) parts.push((used ? used.tokens + " of " : "") + budget.tokens + " tokens");
+  return parts.join(", ") || "none";
+}
+
 async function show() {
   const state = await call("/admin/api/state");
   $("me").textContent = state.me;
@@ -443,6 +461,7 @@ async function show() {
     who(user), user.groups.join(", "), assistant(user), user.variables.join(", "),
     (user.own_key ? "allowed" : "not allowed") + (user.own_key_set === undefined || user.own_key_set === null ? "" : " (theirs)"),
     (user.claude_code ? "allowed" : "not allowed") + (user.claude_code_set === undefined || user.claude_code_set === null ? "" : " (theirs)"),
+    budgetText(user.budget, user.used) + (Object.keys(user.budget ?? {}).length && !Object.keys(user.own_budget ?? {}).length ? " (their group's)" : ""),
     actions(user, named),
   ])));
   $("orcid-note").hidden = $("requests-box").hidden = !state.orcid;
@@ -466,6 +485,7 @@ async function show() {
     group.name, group.members.join(", "), group.llm || "-", group.variables.join(", "),
     group.own_key ? "allowed" : "not allowed",
     group.claude_code ? "allowed" : "not allowed",
+    budgetText(group.budget),
   ])) : [row(["No groups."])]));
   for (const select of document.querySelectorAll("select.providers")) {
     if (!select.options.length) select.replaceChildren(...state.providers.map((p) => new Option(p.label, p.id)));
@@ -601,6 +621,14 @@ $("group").addEventListener("submit", (event) => {
   if (claude) body.claude_code = claude === "yes";
   change("/admin/api/group", body, `The group ${name} is changed.`)
     .then(() => { event.target.key.value = ""; });
+});
+
+$("budget").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const name = form.get("name").trim();
+  const budget = { dollars: form.get("dollars").trim(), tokens: form.get("tokens").trim() };
+  change("/admin/api/" + form.get("kind"), { name, budget }, "The budget of " + name + " is " + (budget.dollars || budget.tokens ? "set" : "removed") + ".");
 });
 
 // Update and restart, if master moved; then wait for the server to be back.

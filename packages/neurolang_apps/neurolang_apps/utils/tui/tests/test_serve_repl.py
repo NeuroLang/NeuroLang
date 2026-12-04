@@ -3606,3 +3606,50 @@ def test_a_user_chooses_and_sees_their_spend_in_their_account(console):
                    {"id": "group:admin/default"}) == 400
     assert _json_of(port, "/account/api/spend", "bob", "bob-pw") == []
     assert _json_of(port, "/admin/api/spend", "ann", "ann-pw") == []
+
+
+def test_a_user_has_a_monthly_budget_of_their_own_or_their_groups(
+    serve, tmp_path
+):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]),
+                   bob=("b", ["lab", "zoo"]), eve=("e", []))
+    assert users.budget("bob") == {}
+    users.change_group("zoo", budget={"dollars": "2.5"})
+    users.change_group("lab", budget={"tokens": 1000})
+    assert users.budget("bob") == {"tokens": 1000}  # lab, first by name
+    users.change("bob", budget={"dollars": 1, "tokens": ""})
+    assert users.budget("bob") == {"dollars": 1.0}  # his own wins
+    assert users.status("bob")["own_budget"] == {"dollars": 1.0}
+    assert users.group_status("zoo")["budget"] == {"dollars": 2.5}
+    users.change("bob", budget=False)  # removed: his groups' again
+    assert users.budget("bob") == {"tokens": 1000}
+    assert users.budget("eve") == {}
+    with pytest.raises(ValueError, match="negative"):
+        users.change("eve", budget={"dollars": -1})
+    with pytest.raises(ValueError, match="numbers"):
+        users.change("eve", budget={"tokens": "many"})
+    assert serve.Users(users.path).budget("bob") == {"tokens": 1000}
+
+
+def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
+    serve, tmp_path
+):
+    from neurolang_apps.utils.tui.activity import ActivityLog
+
+    log = ActivityLog(tmp_path / "a.sqlite")
+    for key, cost in (("group:lab/sonnet", 0.75), ("page", 9.0)):
+        log.add("bob", "submit", tokens_in=600, tokens_out=40,
+                llm="openrouter/m", llm_key=key, cost=cost)
+    used = serve._used(log, "bob")  # his own key in the page is not counted
+    assert used == {"tokens": 640, "dollars": 0.75}
+    assert serve._over_budget({"dollars": 1}, used) == ""
+    assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
+    assert "640 tokens of 600 tokens" in serve._over_budget(
+        {"tokens": 600}, used)
+    assert serve._over_budget({}, used) == ""
+    assert serve._used(None, "bob") == {"tokens": 0, "dollars": 0}
+    for text in (".ask who?", ".llm who?", ".llm --steps 3 who?"):
+        assert serve._asks(text)
+    for text in (".llm", ".llm provider x", ".llm steps 4", "ans(x) :- p(x)",
+                 ".asked"):
+        assert not serve._asks(text)

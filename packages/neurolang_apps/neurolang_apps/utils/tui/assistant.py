@@ -360,6 +360,8 @@ def _show_result(app, result) -> None:
         usage += f", {tokens} tokens"
     if result.usage.get("cached"):
         usage += f", {result.usage['cached']} read from the cache"
+    if result.usage.get("cost") is not None:
+        usage += f", ${result.usage['cost']:.4f}"
     app.err_console.print(f"[dim]{usage}[/dim]")
     if result.query:
         _switch_language(app, result.language)

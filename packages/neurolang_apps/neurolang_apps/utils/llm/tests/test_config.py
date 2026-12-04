@@ -155,3 +155,11 @@ def test_unreadable_and_invalid_files(tmp_path):
     bad.write_text("providers: [")
     with pytest.raises(LLMConfigError, match="Invalid YAML"):
         load_config(bad)
+
+
+def test_the_dollars_of_an_anthropic_model_are_its_list_price():
+    from ..config import cost
+
+    assert cost("claude-opus-5-5", 1_000_000, 100_000) == pytest.approx(6.0)
+    assert cost("claude-haiku-5-5", 1000, 100, {"input": 0, "output": 0}) == 0
+    assert cost("a-model-without-a-price", 1000, 100) is None

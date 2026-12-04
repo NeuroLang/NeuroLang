@@ -87,6 +87,9 @@ class ProviderConfig:
     tool_calling: str = _PROVIDER["tool_calling"]
     max_tokens: int = _PROVIDER["max_tokens"]
     command: tuple = ()
+    # dollars a million tokens, ``input`` and ``output``, if not those of
+    # defaults.yaml's ``prices``
+    price: Optional[dict] = None
     requests_per_minute: Optional[float] = None
 
     def api_key(self) -> Optional[str]:

@@ -26,7 +26,10 @@ Unreleased
   once.  The activity log records the dollars of each answer (as the
   provider tells them, else by the price) and the assistant that paid;
   the admin console shows the spend of the month by key, model and user,
-  the account page a user's own.
+  the account page a user's own.  An admin may set a monthly budget, in
+  dollars and tokens, for a user or a group: once spent, their ``.ask`` is
+  refused.  The REPL tells the tokens and dollars of each answer; the
+  Anthropic models have their list prices in the assistant's defaults.
 
 - ``REL_RISK[a // b] = r``, the relative risk :math:`P(a \mid b) / P(a \mid
   \lnot b)` of an event given another, per group; the rule is rewritten
