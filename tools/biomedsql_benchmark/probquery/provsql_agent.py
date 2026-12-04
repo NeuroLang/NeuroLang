@@ -34,7 +34,8 @@ import time
 from pathlib import Path
 
 from arms import (
-    MAX_STEPS, QUERY_TIMEOUT, TEMPERATURE, UNCERTAINTY, biomedsql_tables,
+    MAX_STEPS, MESH, MESH_TABLE, QUERY_TIMEOUT, TEMPERATURE, UNCERTAINTY,
+    biomedsql_tables,
     openrouter_client, query_size, schema, table_files, usage_of,
 )
 from build_tables import UNCERTAIN
@@ -194,6 +195,29 @@ def build_template(directory=TEMPLATE):
         server.proc.send_signal(2)
         server.proc.wait()
         if directory.exists():
+            shutil.rmtree(directory)
+        shutil.copytree(server.data, directory, symlinks=True)
+    finally:
+        server.stop()
+
+
+def build_mesh_template(base, directory=TEMPLATE):
+    """Amendment 16: the MeSH table of ``PQ_MESH`` (``mesh_parent`` for E,
+    ``mesh_ancestor`` for C) added, as an untracked deterministic table loaded
+    like the other seven, to a copy of the finished template *base*, written
+    to *directory*; *base* is not modified."""
+    assert MESH and Path(base) != Path(directory)
+    name = MESH_TABLE[MESH]
+    server = provsql_server.Server.from_data(base)
+    try:
+        with server.connect() as conn:
+            _copy_table(conn, name, table_files()[name], biomedsql_tables())
+            conn.execute(f"ANALYZE {name}")
+            conn.execute(f"GRANT SELECT ON {name} TO agent")
+            print(name, flush=True)
+        server.proc.send_signal(2)
+        server.proc.wait()
+        if Path(directory).exists():
             shutil.rmtree(directory)
         shutil.copytree(server.data, directory, symlinks=True)
     finally:
@@ -409,4 +433,8 @@ def _provsql_refusal(result):
 
 
 if __name__ == "__main__":
-    build_template()
+    if MESH:
+        build_mesh_template(os.environ.get(
+            "PQ_PROVSQL_BASE", "/scratch/dwasserm/nl_provsql/agentdb"))
+    else:
+        build_template()

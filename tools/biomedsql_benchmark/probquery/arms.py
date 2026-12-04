@@ -58,8 +58,17 @@ TEMPERATURE = 0.0
 PRICE = {"input": 2.0, "output": 10.0}
 QUERY_TIMEOUT = 300           # seconds, a query of S1 or S2
 REQUEST_TIMEOUT = 600.0       # seconds, an LLM request
-SCHEMA_FILE = HERE / "schema.txt"
-SCHEMA_DATALOG_FILE = HERE / "schema_datalog.txt"
+# Amendment 16: PQ_MESH=E gives the arms the MeSH parent edges (mesh_parent; for
+# S2 the ontology file), PQ_MESH=C the closure (mesh_ancestor, all arms); unset,
+# nothing is added and every file below is the one of the earlier amendments.
+MESH = os.environ.get("PQ_MESH", "")
+assert MESH in ("", "E", "C"), MESH
+MESH_TABLE = {"E": "mesh_parent", "C": "mesh_ancestor"}
+MESH_COLUMNS = {"mesh_parent": ["child", "parent"],
+                "mesh_ancestor": ["descendant", "ancestor"]}
+SUFFIX = f"_mesh_{MESH}" if MESH else ""
+SCHEMA_FILE = HERE / f"schema{SUFFIX}.txt"
+SCHEMA_DATALOG_FILE = HERE / f"schema_datalog{SUFFIX}.txt"
 
 DESCRIPTIONS = {
     "test_evidence": "uncertain: the QTL dataset's SMR test is evidence that "
@@ -75,7 +84,25 @@ DESCRIPTIONS = {
     "dataset_organ": "the organ of the QTL dataset's tissue: brain, blood, "
                      "spinal cord, cerebrospinal fluid, liver, muscle or "
                      "nerve",
+    "mesh_parent": "certain: the MeSH heading child is directly under the "
+                   "heading parent in the MeSH disease hierarchy (headings "
+                   "as in indication_success.mesh_heading; a heading can "
+                   "have several parents)",
+    "mesh_ancestor": "certain: the MeSH heading ancestor is the heading "
+                     "descendant or one of its ancestors in the MeSH disease hierarchy "
+                     "(the reflexive and transitive closure of the parent "
+                     "relation; headings as in "
+                     "indication_success.mesh_heading)",
 }
+
+# Amendment 16, S2 with PQ_MESH=E: the hierarchy comes as an ontology file.
+MESH_ONTOLOGY_TEXT = (
+    "- rdfs:subClassOf(c, p) and rdfs:label(c, heading): the MeSH disease "
+    "hierarchy, loaded from an ontology file. The classes c and p are MeSH "
+    "headings named by IRIs, c is directly under p, and a class can have "
+    "several parents; rdfs:label gives a class's heading, spelt as in "
+    "indication_success's second column."
+)
 
 UNCERTAINTY = """\
 Four tables are uncertain: each of their rows is an independent random event \
@@ -126,6 +153,8 @@ def table_files():
     files = dict(biomedsql_tables())
     for name in {**UNCERTAIN, **DETERMINISTIC}:
         files[name] = DATA / f"{name}.parquet"
+    if MESH:
+        files[MESH_TABLE[MESH]] = DATA / f"{MESH_TABLE[MESH]}.parquet"
     return files
 
 
@@ -157,8 +186,11 @@ def write_schema():
 def _schema_text(datalog):
     cfg = yaml.safe_load(open(ENGINES / "engines.yaml"))
     preds = cfg["engines"]["biomedsql"]["predicates"]
-    lines = ["The database has twelve tables (columns in order):"]
+    n = "thirteen" if MESH and not (datalog and MESH == "E") else "twelve"
+    lines = [f"The database has {n} tables (columns in order):"]
     for name, path in table_files().items():
+        if datalog and MESH == "E" and name == "mesh_parent":
+            continue
         cols = pq.read_schema(path).names
         drop = ("prob",) if datalog and name in UNCERTAIN else ()
         cols = [c for c in cols if c not in drop]
@@ -167,6 +199,8 @@ def _schema_text(datalog):
             desc = desc.replace("uncertain:", "probabilistic facts:")
         lines.append(f"- {name}({', '.join(cols)}): {desc}.")
         lines += [f"    e.g. {s}" for s in _sample(path, drop=drop)]
+    if datalog and MESH == "E":
+        lines.append(MESH_ONTOLOGY_TEXT)
     lines.append(
         "In the five BiomedSQL tables (pd_gwas, ad_gwas, smr, drug, "
         "drug_indication) missing text is the empty string and the booleans "

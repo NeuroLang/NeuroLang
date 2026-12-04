@@ -30,7 +30,7 @@ import time
 import yaml
 
 from arms import (
-    ANSWER_DATALOG, MAX_STEPS, QUERY_TIMEOUT, REQUEST_TIMEOUT, TEMPERATURE,
+    ANSWER_DATALOG, MAX_STEPS, MESH, QUERY_TIMEOUT, REQUEST_TIMEOUT, TEMPERATURE,
     UNCERTAINTY_DATALOG, openrouter_client, query_size, schema, usage_of,
 )
 from build_tables import ENGINES
@@ -142,8 +142,8 @@ class DatalogArm:
 
         from engine import build, columns
 
-        self.nl = build()
-        self.columns = columns()
+        self.nl = build(mesh=MESH or None)
+        self.columns = columns(mesh=MESH or None)
         self.config = AssistantConfig(
             strategy="react", language="datalog", max_steps=MAX_STEPS,
             verify_rounds=0, comment_rules=False, temperature=TEMPERATURE,

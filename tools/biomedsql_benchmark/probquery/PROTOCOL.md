@@ -986,3 +986,114 @@ database server down) are rerun once in a `-rerun` folder whose records replace 
 
 **Fixed now.** No new questions, gold, schema, prompts, rules or guidance; the harness, classifiers, scoring, caps and readings above; every reading
 reported whichever way it comes out. Engine bugs found in NeuroLang (none is used here) would be fixed at the root in a separate pull request.
+
+## Amendment 16, before any scored model call (2026-12-04): a MeSH hierarchy mixed with the probabilistic tables (S1E, S3, Q0, QG on qwen-3.8-27b, ILAAS)
+**Why.** The paper's thesis is that an agent should write its analysis as one probabilistic logic program, so that the engine, not the model, computes
+the probability; ProvSQL (S3) and NeuroLang (Q0, QG) are two instances of it. This amendment asks whether the effect survives a **hierarchical
+vocabulary**: indications are MeSH headings, and questions ask about a heading "and everything under it". *Numbering:* the request called this
+"amendment 15"; amendment 15 (Sonnet 5.5 on S1, S1E, S3 through the Anthropic API) exists, so this is amendment 16. **ILAAS only:** no Sonnet cell is run.
+**MeSH is not claimed as a NeuroLang-over-ProvSQL result.** ProvSQL supports `WITH RECURSIVE` over tracked relations and a closure table is a fair
+baseline; NLM's MeSH RDF is not OWL (descriptors are individuals with `broaderDescriptor`), so NeuroLang's ontology rewriting does not fire here: its
+closure is a recursive deterministic rule over the `rdfs:subClassOf` facts the ontology loader makes (`doc/ontologies.rst`, `individuals=True`).
+
+**What already exists, said before the runs.** No model call of this amendment has been made. Before it, with no model: the data and tables
+(`build_mesh.py`), the 56 instances and their gold (`gold_mesh.py`), and four build checks written in this commit, all clean (outputs in `results/`):
+`check_mesh_ontology.py` (NeuroLang derives from the Turtle file exactly networkx's closure), `check_lifted_mesh.py E|C` (a hand-written Datalog query per
+question on the S2 build, lifted solvers only, equals gold, 0 refusals), `check_provsql_mesh.py` (a hand-written ProvSQL query per question on each
+template database equals gold) and `check_gold_mesh.py` (an independent possible-worlds enumeration in plain Python, for the questions of at most 16
+lineage rows). The hand-written queries are never shown to an agent. **Findings of the build, recorded because they shaped the design:**
+- **MeSH 2024 has a cycle** (Ocular Motility Disorders and Strabismus, each under the other, in trees C10 and C11). The closure must be a DAG, so
+  `build_mesh.py` drops, from each cycle, the edge of the deepest tree number (one edge; named in `results/amend16_stop1.txt`).
+- **Two templates were reworded before registration** because the lifted solvers refuse them (the protocol allows replacing a refused template): the
+  first M2 (some approved drug succeeding under X targets *a* gene with AD evidence in a reliable dataset) chains through `drug_target` and has only 4
+  instances with a lineage of at most 20 rows; M2 now **fixes the gene**. The first M4 (conditioned on the drug *failing* for every indication under Y)
+  conditions on a negation, which is not liftable; M4 now conditions on the drug **succeeding** under Y.
+- A rule head with a repeated variable (`res(l1, l1) :- ...`) silently derived nothing in the engine; the checks write the reflexive case with two
+  variables. Reported, not fixed here (an engine matter for a separate pull request).
+
+**Data (`build_mesh.py`).** MeSH 2024 descriptor records (`desc2024.xml`, URL and SHA-256 pinned in the script and asserted, downloaded 2026-12-04).
+`drug_indication.mesh_id` (D-numbers) is mapped to descriptors by id, never by heading string; the IDs that are unmapped or outside the Diseases (C) and
+F03 trees, and the rows they affect, are in `results/amend16_stop1.txt`. `mesh_parent(child, parent)`: a descriptor's parents are the descriptors of its
+tree numbers with the last segment removed (a descriptor with several tree numbers has several parents: the polyhierarchy), restricted to the ancestors
+of the headings of `indication_success`. `mesh_ancestor(descendant, ancestor)`: the reflexive transitive closure, computed with networkx independently of
+every engine, the graph asserted acyclic. Both are keyed by heading, as `indication_success.mesh_heading` is (1 D-number to 1 heading, asserted). A third
+file, `mesh_ontology.ttl`, holds the same edges as `rdfs:subClassOf` between class IRIs, each class with its heading as `rdfs:label`. (The column is
+`descendant`, not `desc`, a reserved word.)
+
+**Questions** (`gold_mesh.py`, `questions_mesh.json`, `gold_mesh.json`; `PQ_SET=mesh`). "Under X in MeSH" means X or a heading below it. Four templates, 14
+instances each (12 scored, 2 dev; 48 scored, 8 dev), drawn by `questions.py`'s rules (candidates listed and sorted, one permutation of
+`default_rng(5)`, a lineage of 2 to 20 uncertain rows, answer strictly between 0 and 1) with one addition, **polyhierarchy**: some indication row the
+question reads sits under X by two or more distinct paths of parent edges, so that a hand-written noisy-or over a walk of the parent edges that does not
+remove duplicates counts it twice (the instances where the answer is 1 because of phase-4 rows of probability 1.0 are excluded by the non-triviality
+rule). M1: the drug D succeeds for at least one indication under X. M2: some approved drug that succeeds for an indication under X targets the gene G,
+and G has evidence for AD in a reliable QTL dataset. M3: the expected number of drugs that succeed for at least one indication under X (a unit per drug,
+at most 20 rows per drug, 2 rows or more in all). M4: given that D succeeds for at least one indication under Y, the probability that D succeeds for at
+least one indication under X (X and Y overlap and neither is above the other). Gold: networkx's closure, then `gold.py`'s exact possible-worlds
+computation; 200,000-sample Monte Carlo on every question within 3 standard errors (0 failures); an independent enumeration where the lineage allows.
+**Convention, stated to every arm in the question text:** a drug with rows for both "Neoplasms" and "Breast Neoplasms" has two independent success events,
+one per row.
+
+**Arms and conditions**, all on `qwen-3.8-27b`, ILAAS, `max_tokens` 8,000, temperature 0, step limit 25, one run per question and cell, no seed (as
+amendments 12 to 14): **S1E** (`PQ_SQL_RULES=explicit`), **S3** (ProvSQL, the strict harness of amendment 10), **Q0** and **QG** (`PQ_GUIDANCE=v3
+PQ_INSPECT=1`; NeuroLang `e3ff28833`, the build of amendments 11 to 13). Each in two conditions (`PQ_MESH`):
+- **E (the edges):** SQL arms get the table `mesh_parent(child, parent)`; Q0 and QG get the ontology file, i.e. the relations `rdfs:subClassOf(c, p)` and
+  `rdfs:label(c, heading)`. **A registered asymmetry:** in E the Datalog arms must join a class to its heading through `rdfs:label` before the
+  indication tables apply; the SQL arms need no such join. The control C removes it.
+- **C (the closure given, the control):** every arm gets `mesh_ancestor(descendant, ancestor)`, a certain table (a relation for Q0 and QG).
+Cells: 4 arms x 2 conditions x 48 = **384 scored calls** (and 64 dev calls). **The only change to the prompts is the schema lines** of the new table
+(or, for Q0 and QG in E, the one line describing the two ontology relations), frozen in `results/prompts/a16/` (one file per arm and condition, from
+`prompts_a16.py`); `schema_mesh_{E,C}.txt` and `schema_datalog_mesh_{E,C}.txt` are the schema files. **Checked, and kept in the repository:** with
+`PQ_MESH` unset every prompt is byte-identical to the frozen one of earlier amendments (`check_prompts_default.py`, `results/amend16_default_prompts_check.txt`);
+the harness diff against the commit before this one is `arms.py` (the `PQ_MESH` switch, off by default), `engine.py` (the `mesh` argument, off by default),
+`datalog_agent.py` (passes it), `provsql_agent.py` (`build_mesh_template`, off by default); `sql_agent.py`, `run.py`, `score.py`, the classifiers and every
+question and gold file of earlier amendments are untouched. The description of the parent edges (the table `mesh_parent`, the ontology line) says that a heading can have several parents;
+none says how to deduplicate.
+
+**Where it runs.** S1E, Q0, QG on this Mac, three lanes at once under one turn of the shared heavy-job lock (`amend16_runs.py`, the helpers of
+amendment 11; E then C in each lane), against the S2 build `/private/tmp/nl-a16-engine` (`e3ff28833`, built by `amend11_engine.sh`). S3 on Margaret CPU
+nodes, **one client at a time** (`margaret/a16_client.sbatch`; the C job depends on the E job), so four clients use ILAAS in all. The two ProvSQL
+templates are copies of amendment 10's finished template with one more deterministic, untracked table (`margaret/a16_agentdb.sbatch`,
+`provsql_agent.build_mesh_template`): `/scratch/dwasserm/nl_provsql/agentdb_mesh_E` and `agentdb_mesh_C`; the original template is not modified. (The
+request named one directory `agentdb_mesh`; two are needed because an agent that could see both tables would have the control in condition E.) The code
+on Margaret is a `git archive` of this amendment's commit under `/scratch/dwasserm/nl_provsql/a16/code` (SHA in `a16/code/SHA`). The key reaches only the
+clients' environment, never a command line, file or log.
+
+**Dev first, then scored.** The 8 dev questions in each of the 8 cells (`.../dev/`), only to see that the harness runs; the gate is `a16_devcheck.py`
+(a record missing, a harness or model exception, probabilities changed for S3, or fewer than half answered fails it; accuracy is not read). **No prompt,
+rule, classifier or reading changes after the dev run.** Results: `results/qwen38-27b-ilaas-a16-{s1e,s3,q0,qg}-{E,C}` (no tag ends in `orig`).
+**Reruns:** only a question lost to an infrastructure failure (an `LLMError`, a database server down) is rerun, **once**, in a `-rerun` folder whose record
+replaces the failed one; the list is reported. Nothing else is rerun.
+
+**Hypotheses, registered now** (`amend16.py`, frozen at this commit; correct = within 1e-3 of gold, M3 within 1% relative, no answer is wrong; paired by
+question; 10,000 draws, seed 5). **Two interval estimates are printed for every difference**: the *template bootstrap* of earlier amendments (the 4
+templates drawn with replacement; with 4 templates it is coarse, and said to be) and a *question bootstrap* (questions drawn with replacement inside each
+template); **the verdicts use the question bootstrap**, chosen before any run because 4 templates cannot give an interval. Exact McNemar tests beside both.
+Equivalence is TOST at 0.05: the 90% interval of the paired difference lies inside (-0.05, +0.05).
+- **HM1: Datalog and ProvSQL tie in E.** The Datalog arm is **QG** (its guidance is what S3's prompt translates; Q0 is the secondary reading). Confirmed if
+  the QG - S3 difference is equivalent; **failed** if its point estimate is outside +-0.05 and its 95% interval excludes 0; otherwise not shown.
+- **HM2: S1E loses at least 10 points against both S3 and QG in E**, because a heading reached by several paths is counted twice in a hand-written
+  noisy-or, while Boolean lineage deduplicates it. Confirmed if both differences are at least +0.10 with 95% interval above 0; partly if only one is;
+  failed if either difference has a 95% upper bound below +0.10; otherwise not shown.
+- **HM3: every arm ties in C** (all six pairs, equivalent). Failed if any pair's point estimate is outside +-0.05 with the 95% interval excluding 0;
+  otherwise not shown. **Power, said before the runs:** with 48 questions per cell an interval half-width under 0.05 needs both arms near ceiling, so
+  "not shown" is a likely verdict for HM1 and HM3 and is reported as such, not as a tie.
+
+**Readings, all reported whichever way they come out, including those that can go against the paper:** (1) accuracy per arm, condition and template, with
+both intervals; (2) HM1 to HM3 with their verdicts, and the secondary Q0 readings; (3) E against C within each arm, paired (what deriving the closure
+costs); (4) **duplicate-derivation errors**: `classify_dup.py` (written and frozen in this commit) takes the answer the question would get if each row
+entered the noisy-or once per path from its heading up to X (the "double-counted value") and calls an answer a duplicate-derivation error if it is
+wrong, lies within the tolerance of that value, and that value itself differs from gold by more than the tolerance; counts per arm and condition; (5) the
+share of final programs with M5 > 0 (probability rules applied by hand, `measures_code.py`), the median Halstead difficulty (a language-neutral token
+count, `amend16.py`), wall time, and the time of the final query; (6) records without an answer. **Not claimed whatever comes out:** that a result here
+shows NeuroLang over ProvSQL (the questions are within ProvSQL's reach: the check queries exist); that E measures the language alone (E's Datalog arms
+carry the label join and the SQL arms do not); that a result on this model holds for another (one model, one run per question).
+
+**Outputs.** `results/amend16_analysis.txt` and `results/amend16_macros.tex` (every number the paper may cite: accuracy per arm and condition with
+intervals, HM1 to HM3 and their verdicts, M5 rates, Halstead medians, times, duplicate-derivation counts), `results/amend16_dev.txt`, a section
+"Amendment 16" in `RESULTS.md`. **Fixed now:** questions, gold, tables, prompts (schema lines only), harness, classifiers (including `classify_dup.py`),
+scoring, caps, model, concurrency, comparators and readings. An engine bug found on the way is fixed at the root in a separate NeuroLang pull request with
+a brute-force test, never worked around in a prompt.
+
+## Part B (no model call): the EFO pilot, feasibility only
+Decided separately from this amendment (`EFO_PILOT.md`, written after Amendment 16's runs are under way); no amendment 17 is written before its
+recommendation is read.

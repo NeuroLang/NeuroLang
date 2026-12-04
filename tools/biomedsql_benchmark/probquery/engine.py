@@ -7,6 +7,11 @@ of ``data/`` as tuple-independent probabilistic facts (probability first).
 Nothing else: not the derived relations of the ``biomedsql`` engine
 (qtl_tested, unit_evidence, ...), which the SQL arm does not see.
 
+``mesh`` (amendment 16): "C" adds the relation ``mesh_ancestor(desc, anc)``;
+"E" loads ``data/mesh_ontology.ttl``, whose ``rdfs:subClassOf`` and
+``rdfs:label`` triples are the facts ``rdfs:subClassOf(c, p)`` and
+``rdfs:label(c, heading)``. The default adds nothing.
+
 Probabilistic queries are solved by the lifted solvers only
 (small dichotomy theorem, then Dalvi-Suciu lifting), as in
 ``../replication``; a query they refuse fails.
@@ -21,10 +26,12 @@ from build_tables import DATA, DB, DETERMINISTIC, UNCERTAIN
 BUILTINS = ["lcase", "str_contains"]
 
 
-def columns(with_biomedsql=True):
+def columns(with_biomedsql=True, mesh=None):
     """The columns of every relation of the engine, by name."""
     cols = {n: [c for c in cs if c != "prob"] for n, cs in UNCERTAIN.items()}
     cols.update(DETERMINISTIC)
+    if mesh == "C":
+        cols["mesh_ancestor"] = ["descendant", "ancestor"]
     if with_biomedsql:
         for name, frame in biomedsql_frames(only_columns=True).items():
             cols[name] = list(frame.columns)
@@ -46,7 +53,7 @@ def biomedsql_frames(only_columns=False):
     return {name: _table(DB, src) for name, src in TABLES.items()}
 
 
-def build(with_biomedsql=True):
+def build(with_biomedsql=True, mesh=None):
     from neurolang.frontend import NeurolangPDL
     from neurolang.probabilistic import (
         dalvi_suciu_lift,
@@ -77,4 +84,11 @@ def build(with_biomedsql=True):
         nl.add_probabilistic_facts_from_tuples(
             df.itertuples(index=False, name=None), name=name
         )
+    if mesh == "C":     # amendment 16: the closure, as a relation
+        df = pd.read_parquet(DATA / "mesh_ancestor.parquet")
+        nl.add_tuple_set(df.itertuples(index=False, name=None),
+                         name="mesh_ancestor")
+    elif mesh == "E":   # amendment 16: parent edges, as an ontology file
+        nl.load_ontology(str(DATA / "mesh_ontology.ttl"), individuals=True,
+                         names="prefixed")
     return nl
