@@ -163,3 +163,13 @@ def test_the_dollars_of_an_anthropic_model_are_its_list_price():
     assert cost("claude-opus-5-5", 1_000_000, 100_000) == pytest.approx(6.0)
     assert cost("claude-haiku-5-5", 1000, 100, {"input": 0, "output": 0}) == 0
     assert cost("a-model-without-a-price", 1000, 100) is None
+
+
+def test_the_prices_of_the_environment_win_over_the_defaults(monkeypatch):
+    from ..config import PRICES_ENV, cost
+
+    monkeypatch.setenv(PRICES_ENV, '{"claude-opus-5-5": {"input": 1, '
+                       '"output": 2}, "mine": {"input": 3, "output": 3}}')
+    assert cost("claude-opus-5-5", 1_000_000, 1_000_000) == pytest.approx(3)
+    assert cost("mine", 1_000_000, 0) == pytest.approx(3)
+    assert cost("claude-haiku-5-5", 1_000_000, 0) == pytest.approx(0.1)

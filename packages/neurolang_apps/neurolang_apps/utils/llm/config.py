@@ -18,6 +18,7 @@ environment variable named by ``api_key_env``: keys are never written in
 the file.
 """
 
+import json
 import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -34,13 +35,20 @@ DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
 _PROVIDER = DEFAULTS["provider"]
 _ASSISTANT = DEFAULTS["assistant"]
 
+# The prices of the models of the REPL server (JSON, by model, in its
+# sessions' environment), over defaults.yaml's.
+PRICES_ENV = "NEUROLANG_LLM_PRICES"
+
 
 def cost(model: str, tokens_in: int, tokens_out: int,
          price: Optional[dict] = None) -> Optional[float]:
     """Return the dollars of *tokens_in* and *tokens_out* at *price*
     (``input`` and ``output``, dollars a million tokens), else at that of
     *model* in defaults.yaml (``prices``); None if it has none."""
-    price = price or (DEFAULTS.get("prices") or {}).get(model)
+    price = price or {
+        **(DEFAULTS.get("prices") or {}),
+        **json.loads(os.environ.get(PRICES_ENV) or "{}"),
+    }.get(model)
     if not price:
         return None
     return (tokens_in * price["input"] + tokens_out * price["output"]) / 1e6

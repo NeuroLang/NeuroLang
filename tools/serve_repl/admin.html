@@ -164,6 +164,8 @@
   <label>Claude Code (the server's sign-in) <select name="claude_code">
     <option value="">unchanged</option><option value="inherit">as their groups say</option>
     <option value="yes">allowed</option><option value="no">not allowed</option></select></label>
+  <label>Answers with <input name="llm_choice" list="assistant-ids" placeholder="unchanged; - for the first" size="22"></label>
+  <datalist id="assistant-ids"></datalist>
   <button class="primary" name="create" value="1">Add</button>
   <button>Change</button>
 </form>
@@ -181,6 +183,21 @@
 </form>
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
 <p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does).</p>
+
+<h2>Model prices</h2>
+<div class="scroll"><table>
+  <thead><tr><th scope="col">Model</th><th scope="col">$ / M tokens in</th><th scope="col">out</th><th scope="col">Set by</th></tr></thead>
+  <tbody id="prices"></tbody>
+</table></div>
+<form id="price">
+  <label>Model <input name="model" required autocomplete="off" list="price-models" placeholder="claude-opus-5-5"></label>
+  <datalist id="price-models"></datalist>
+  <label>$ / M tokens in <input name="input" inputmode="decimal" size="8"></label>
+  <label>out <input name="output" inputmode="decimal" size="8"></label>
+  <label><span><input name="drop" type="checkbox"> remove mine</span></label>
+  <button class="primary">Set the price</button>
+</form>
+<p class="note">What an answer costs when its provider does not tell it (OpenRouter does) and its assistant has no price of its own: the model's price here, else the one of the defaults. Anthropic tells tokens, not dollars, so its models need one. A price set here wins over the default, for every user, at once.</p>
 
 <h2>Budgets</h2>
 <form id="budget">
@@ -480,6 +497,9 @@ async function show() {
     );
     return row([link, asked.name, new Date(asked.when * 1000).toISOString().replace("T", " ").slice(0, 16), asked.message, groups, actions]);
   }) : [row(["No requests."])]));
+  $("assistant-ids").replaceChildren(...[...new Set(state.users.flatMap((u) => (u.assistants ?? []).map((a) => a.id)))].map((id) => Object.assign(document.createElement("option"), { value: id })));
+  $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));
+  $("price-models").replaceChildren(...state.prices.map((p) => Object.assign(document.createElement("option"), { value: p.model })));
   $("group-names").replaceChildren(...state.groups.map((g) => Object.assign(document.createElement("option"), { value: g.name })));
   $("groups").replaceChildren(...(state.groups.length ? state.groups.map((group) => row([
     group.name, group.members.join(", "), group.llm || "-", group.variables.join(", "),
@@ -586,6 +606,7 @@ $("change").addEventListener("submit", (event) => {
   if (own) body.own_key = own === "inherit" ? "inherit" : own === "yes";
   const claude = form.get("claude_code");
   if (claude) body.claude_code = claude === "inherit" ? "inherit" : claude === "yes";
+  if (form.get("llm_choice").trim()) body.llm_choice = form.get("llm_choice").trim();
   change("/admin/api/user", body, body.create ? `${name} is added.` : `${name} is changed.`)
     .then(() => { event.target.password.value = ""; });
 });
@@ -621,6 +642,14 @@ $("group").addEventListener("submit", (event) => {
   if (claude) body.claude_code = claude === "yes";
   change("/admin/api/group", body, `The group ${name} is changed.`)
     .then(() => { event.target.key.value = ""; });
+});
+
+$("price").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const model = form.get("model").trim();
+  change("/admin/api/price", { model, input: form.get("input"), output: form.get("output"), remove: !!form.get("drop") },
+    "The price of " + model + " is " + (form.get("drop") ? "removed" : "set") + ".");
 });
 
 $("budget").addEventListener("submit", (event) => {

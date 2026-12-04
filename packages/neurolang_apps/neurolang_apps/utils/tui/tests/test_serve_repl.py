@@ -3653,3 +3653,38 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
     for text in (".llm", ".llm provider x", ".llm steps 4", "ans(x) :- p(x)",
                  ".asked"):
         assert not serve._asks(text)
+
+
+def test_an_admin_sets_prices_and_chooses_a_users_assistant(
+    console, serve
+):
+    port, users = console
+    _json_of(port, "/admin/api/group", "ann", "ann-pw", {
+        "name": "lab", "llm": {"name": "fast", "provider": "openai",
+                               "key": "lab-key"}})
+    assert _json_of(port, "/admin/api/user", "ann", "ann-pw", {
+        "name": "bob", "llm_choice": "group:lab/fast"}) == {"ok": True}
+    assert users.assistant("bob")["id"] == "group:lab/fast"
+    _json_of(port, "/admin/api/user", "ann", "ann-pw", {
+        "name": "bob", "llm_choice": "-"})
+    assert users.assistant("bob")["id"] == "group:lab/fast"  # his first
+    assert _status(port, "/admin/api/user", _basic("ann-pw", "ann"), "POST", {
+        "name": "bob", "llm_choice": "group:nope/x"}) == 400
+    # a price over the defaults' and one of a model of the admin's own
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "claude-opus-5-5", "input": "1", "output": "2"})
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "my-model", "input": 0, "output": 0})
+    prices = {p["model"]: p for p in _json_of(
+        port, "/admin/api/state", "ann", "ann-pw")["prices"]}
+    assert prices["claude-opus-5-5"] == {
+        "model": "claude-opus-5-5", "input": 1.0, "output": 2.0, "own": True}
+    assert prices["claude-sonnet-5-5"]["own"] is False
+    env = json.loads(users.identity("bob")[0][serve.PRICES_ENV])
+    assert env["my-model"] == {"input": 0.0, "output": 0.0}
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "my-model", "remove": True})
+    assert "my-model" not in users.prices()
+    assert _status(port, "/admin/api/price", _basic("ann-pw", "ann"), "POST", {
+        "model": "x", "input": "cheap", "output": 1}) == 400
+

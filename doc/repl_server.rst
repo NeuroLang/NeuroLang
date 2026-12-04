@@ -495,6 +495,10 @@ without a price count their tokens only.
    The console's users: whose key answers, the assistants each may choose,
    and the budget, with how much is spent.
 
+.. figure:: _static/repl_server/admin_prices.png
+
+   The prices of the models, those of the defaults and those an admin sets.
+
 .. figure:: _static/repl_server/admin_set_budget.png
 
    Setting a budget, for a user or a group.
@@ -575,10 +579,14 @@ refusal (403).  It shows:
   group's, the server's or none; its provider and model, and the others
   they may choose), their variables' names, whether they may give their
   own key.  It adds a user, changes their password, groups or own key,
-  sets or removes an assistant of theirs, by name, with its price, and
+  sets or removes an assistant of theirs, by name, with its price, chooses
+  which of the assistants they may use answers, and
   removes them (ending their sessions).  The last admin cannot be removed.
 - **Groups**: their members, assistants, variables and own key; it sets or
   removes a group's assistant, by name, with its price, and own key.
+- **Model prices**: what a model costs, in dollars a million tokens, for
+  the answers whose provider does not tell it (the defaults', Anthropic's
+  among them, and those an admin sets or removes, at once for all).
 - **Budgets**: the most a user or a group's users may spend a month,
   in dollars and in tokens, and the *Budget a month* column, with how much
   each user has spent.

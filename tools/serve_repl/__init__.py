@@ -236,6 +236,7 @@ BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
 # provider, model, base_url, key) and that they may not give their own key.
 ASSISTANT_ENV = "NEUROLANG_REPL_LLM"
 OWN_KEY_ENV = "NEUROLANG_REPL_OWN_KEY"
+PRICES_ENV = "NEUROLANG_LLM_PRICES"  # that of llm.config
 # "1" in the sessions of the users: the sign-in to Claude of whoever runs the
 # server is not theirs (neurolang_apps.utils.llm.config.MULTI_USER_ENV).
 MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
@@ -1146,6 +1147,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._reply_json({"error": "no such input"}, 404)
         return self._reply_json(entry)
 
+    def _prices(self) -> list:
+        """The prices of the models, those of the defaults and those the
+        admin set (``own``)."""
+        try:
+            from neurolang_apps.utils.llm.config import DEFAULTS
+        except ImportError:  # without the extra llm
+            DEFAULTS = {}
+        mine = self.users.prices()
+        return [{"model": model, **price, "own": model in mine}
+                for model, price in sorted({**(DEFAULTS.get("prices") or {}),
+                                            **mine}.items())]
+
     def _admin_state(self) -> dict:
         users = self.users.current()
         groups = self.users.group_envs()
@@ -1164,6 +1177,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                        **({"used": _used(activity, name)}
                           if self.users.budget(name) else {})}
                       for name, entry in sorted(users.items())],
+            "prices": self._prices(),
             "orcid": self.orcid is not None,
             "requests": self.account_requests.list()
             if self.account_requests else [],
@@ -1227,6 +1241,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._refresh_sessions([name])
         elif path == "/admin/api/merge-orcid":
             self._refresh_sessions([str(body.get("into", ""))])
+        elif path == "/admin/api/price":  # for all
+            self._refresh_sessions(list(self.users.current()))
         elif path == "/admin/api/group":  # its members
             self._refresh_sessions([n for n, e in self.users.current().items()
                                     if name in e["groups"]])
@@ -1243,6 +1259,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 claude_code=body.get("claude_code"),
                 budget=body.get("budget"),
             )
+            choice = body.get("llm_choice")
+            if choice == "-":  # the first of theirs answers
+                self.users.change(name, llm_choice="")
+            elif choice:
+                self.users.choose(name, str(choice))
+            return {"ok": True}
+        if path == "/admin/api/price":
+            model = str(body.get("model", ""))
+            self.users.set_price(
+                model, None if body.get("remove") else {
+                    "input": body.get("input"),
+                    "output": body.get("output")})
             return {"ok": True}
         if path == "/admin/api/group":
             self.users.change_group(name, body.get("env"), body.get("llm"),
@@ -2324,6 +2352,36 @@ class Users:
         return all(self._groups.get(g, {}).get("own_key", True)
                    for g in entry.get("groups", []))
 
+    def prices(self) -> dict:
+        """The prices an admin set, by model: ``input`` and ``output``,
+        dollars a million tokens, over those of the assistant's defaults
+        (file ``prices.json``, next to the users file)."""
+        try:
+            return json.loads(self.path.with_name("prices.json").read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def set_price(self, model: str, price=None) -> None:
+        """Set the *price* of *model* (``input`` and ``output``), or remove
+        what an admin set of it (None)."""
+        model = (model or "").strip()
+        if not model:
+            raise ValueError("A price is of a model")
+        prices = self.prices()
+        if price is None:
+            prices.pop(model, None)
+        else:
+            try:
+                prices[model] = {k: float(price[k])
+                                 for k in ("input", "output")}
+            except (TypeError, KeyError, ValueError):
+                raise ValueError("A price is its input and output, in "
+                                 "dollars a million tokens") from None
+            if any(v < 0 for v in prices[model].values()):
+                raise ValueError("A price is not negative")
+        with self._changing():
+            write_json(self.path.with_name("prices.json"), prices)
+
     def budget(self, name: str) -> dict:
         """The most *name* may spend a month (``dollars``, ``tokens``): as
         they say, else as the first of their groups, by name, that says;
@@ -2358,6 +2416,8 @@ class Users:
                 {k: v for k, v in assistant.items() if k != "source"})
         if not self.own_key(name):
             env[OWN_KEY_ENV] = "0"
+        if self.prices():
+            env[PRICES_ENV] = json.dumps(self.prices())
         return env, ",".join(entry.get("groups", []))
 
     def status(self, name: str) -> dict:
