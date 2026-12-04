@@ -144,14 +144,14 @@ def amend9_predictions(pf, s1e_fresh):
     print("\n" + "=" * 60 + "\nAMENDMENT 9's PREDICTIONS on Sonnet 5.5 "
           "(criteria in PROTOCOL.md, amendment 9)")
     m, lo, hi = pf["selfc"]
-    print(f"1. self-contained share S1E - S1 (fresh) = {m:+.3f} [{lo:+.3f}, {hi:+.3f}]: "
-          + ("CONFIRMED" if m >= 0.30 and lo > 0 else
-             "FAILED" if m <= 0 else "NOT SHOWN"))
+    v1 = ("CONFIRMED" if m >= 0.30 and lo > 0 else
+          "FAILED" if m <= 0 else "NOT SHOWN")
+    print(f"1. self-contained share S1E - S1 (fresh) = {m:+.3f} [{lo:+.3f}, {hi:+.3f}]: {v1}")
     ma, loa, hia = pf["correct47"]
     ms = pf["selfc47"][0]
+    v2 = "CONFIRMED" if ma < ms else "FAILED"
     print(f"2. P4-P7: accuracy diff {ma:+.3f} [{loa:+.3f}, {hia:+.3f}], "
-          f"self-contained diff {ms:+.3f}: "
-          + ("CONFIRMED" if ma < ms else "FAILED")
+          f"self-contained diff {ms:+.3f}: " + v2
           + (" (accuracy falls)" if ma < 0 else " (accuracy does not fall)"))
     lines = {}
     for lv in LEVELS:
@@ -165,12 +165,14 @@ def amend9_predictions(pf, s1e_fresh):
     hard = np.nanmean([r["qlines"] for r in s1e_fresh.values() if r["level"] in HARD])
     easy = np.nanmean([r["qlines"] for r in s1e_fresh.values()
                        if r["level"] in ("P1", "P2")])
+    v3 = ("CONFIRMED" if hard / easy >= 2 and rho >= 0.7 else
+          "FAILED" if hard / easy < 1.5 or rho < 0.3 else "NOT SHOWN")
     print(f"3. S1E lines (fresh) P4-P7 / P1-P2 = {hard / easy:.2f}, Spearman "
-          f"with level {rho:.2f}: "
-          + ("CONFIRMED" if hard / easy >= 2 and rho >= 0.7 else
-             "FAILED" if hard / easy < 1.5 or rho < 0.3 else "NOT SHOWN"))
+          f"with level {rho:.2f}: " + v3)
     print(f"4. S1E below Q0 and QG on P5-P7 (fresh): NOT TESTABLE ({MISSING}); "
           "the original-set substitute is printed in section B.")
+    return {"1": [v1, m, lo, hi], "2": [v2, ma, loa, hia, ms],
+            "3": [v3, hard / easy, rho], "4": ["NOT TESTABLE"]}
 
 
 def numbers(db):
@@ -260,6 +262,17 @@ def main():
     for st in ("fresh", "orig"):
         for recs in (s1[st], s1e[st], s3[st], *cmp_[st].values()):
             mark(recs)
+    found = {"cells": {}, "s3_minus": {}}
+    crng = np.random.default_rng(5)     # its own draws: the readings' are unchanged
+    for st in ("fresh", "orig"):
+        for name, recs in (("S1", s1[st]), ("S1E", s1e[st]), ("S3", s3[st])):
+            ids = sorted(recs)
+            found["cells"][f"{name} {SETN[st]}"] = {
+                "n": len(ids), "correct": int(sum(recs[i]["correct"] for i in ids)),
+                "accuracy": mean_ci({i: float(recs[i]["correct"]) for i in ids}, ids, recs, crng),
+                "verifiable": mean_ci({i: float(recs[i]["verif"]) for i in ids}, ids, recs, crng),
+                "list_usd": sum(recs[i]["usage"]["list_cost"] for i in ids),
+                "bill_usd": sum(bill(recs[i]["usage"]) for i in ids)}
     print("records: " + "; ".join(
         f"{st}: S1 {len(s1[st])}, S1E {len(s1e[st])}, S3 {len(s3[st])}"
         for st in ("fresh", "orig")))
@@ -304,11 +317,12 @@ def main():
     print("\nPRIMARY (fresh)")
     pf = amend9.readings("fresh", s1["fresh"], s1e["fresh"], rng)
     print("\nSECONDARY (original)")
-    amend9.readings("original", s1["orig"], s1e["orig"], rng)
+    po = amend9.readings("original", s1["orig"], s1e["orig"], rng)
+    found["s1e_minus_s1"] = {"fresh": pf, "original": po}
     print("\nS1 (this run) - S1 old run (OpenRouter), original set")
     paired(s1["orig"], cmp_["orig"]["S1 (old)"], "correct", rng, "accuracy")
     paired(s1["orig"], cmp_["orig"]["S1 (old)"], "selfc", rng, "self-contained share")
-    amend9_predictions(pf, s1e["fresh"])
+    found["amend9_predictions"] = amend9_predictions(pf, s1e["fresh"])
 
     # B. S1E against the Datalog arms: original set only (run A, run B, S2).
     print("\n" + "=" * 60 + "\nB. S1E against Sonnet's Datalog cells, original set "
@@ -337,7 +351,8 @@ def main():
     for st in ("fresh", "orig"):
         for k, other in {"S1": s1[st], "S1E": s1e[st], **cmp_[st]}.items():
             print(f"\n S3 - {k}, {SETN[st]} set")
-            paired(s3[st], other, "correct", rng, "all levels")
+            found["s3_minus"][f"{k} {SETN[st]} accuracy"] = paired(
+                s3[st], other, "correct", rng, "all levels")
             pair_levels(s3[st], other, "correct", rng, HARD, "P4-P7")
             pair_levels(s3[st], other, "correct", rng, P567, "P5-P7")
             for lv in LEVELS:
@@ -350,7 +365,8 @@ def main():
             if not other or not all("verif" in r for r in other.values()):
                 continue
             print(f"  S3 - {k} {SETN[st]}:", end="")
-            paired(s3[st], other, "verif", rng, "verifiable share")
+            found["s3_minus"][f"{k} {SETN[st]} verifiable"] = paired(
+                s3[st], other, "verif", rng, "verifiable share")
             print(f"  S3 - {k} {SETN[st]} P4-P7:", end="")
             pair_levels(s3[st], other, "verif", rng, HARD, "verifiable share")
     print("\n4. Computed / plugged-in / hidden shares; M1-M6 (ours, amendment 10)")
@@ -390,6 +406,11 @@ def main():
                                             if x in cmp_[st]}}.items():
             print(f"  S3(variant) - {k} {SETN[st]}:", end="")
             paired(v, other, "verif", rng, "verifiable share")
+    # The readings, beside the pre-run numbers (output only).
+    path = RES / "amend15_numbers.json"
+    numbers_ = json.loads(path.read_text())
+    numbers_["results"] = found
+    path.write_text(json.dumps(numbers_, indent=1, default=float) + "\n")
 
 
 HAND_SEED = 20261202

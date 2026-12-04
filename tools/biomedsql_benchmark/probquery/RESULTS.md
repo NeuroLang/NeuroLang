@@ -667,7 +667,10 @@ prompt caching on the same prefix, cost = tokens at list price.
 44/44 answered); cached input 92–94%; estimated bill per question 0.74–0.87 of the registered estimate, under the 2x stop. Scored: S1 and S1E on this Mac (two lanes,
 one heavy-lock turn), S3 on Margaret `normal` (jobs 1010084 fresh, 1010085 original, marg001); at most 4 clients. **No LLM error, no retry (429/529), no truncated reply,
 no cap reached, no rerun**; S3's probabilities unchanged after every question (279/279). One S3 original record has no answer (P7b-1: the last successful query
-explored `drug_target` after the answer; not an infrastructure failure, so not rerun).
+explored `drug_target` after the answer; not an infrastructure failure, so not rerun). Another session edited `arms.py` (Amendment 16, `PQ_MESH`) in the shared
+checkout during the runs, uncommitted; with `PQ_MESH` unset it adds nothing, the S1/S1E processes had imported `arms.py` before the edit, and the prompt prefix is
+the same in every local cell (smallest input per call 4,885 tokens for S1 and 5,085 for S1E, fresh and original alike); S3 ran from the archived commit. The dry
+checks of the route are `amend15_dry_route.py` and `amend15_dry_loop.py`; the readings are also in `results/amend15_numbers.json` (`results`).
 
 **Spend** (tokens at list price, 2/10 USD per M; bill estimated with the cache prices, 0.10 per M cache reads, 2.50 per M writes; cached = share of input read from cache)
 | cell | n | list USD | est. bill USD | list per question | cached | cap |
