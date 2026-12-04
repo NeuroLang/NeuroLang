@@ -797,3 +797,62 @@ leaves the arm where it was.
 
 **Missing comparisons.** No Sonnet S0, S2, Q0 or QG cell on the fresh set: amendment 9's prediction 4 and every S3 − Datalog comparison on the fresh set are not
 available; they are read on the original set only (against S2, run A and run B, all OpenRouter, 27 Nov engine or master).
+
+## Amendment 17: Sonnet 5.5 on the NeuroLang arms Q0 and QG, through the Anthropic API (run on Margaret, sharded)
+Protocol: `PROTOCOL.md`, Amendment 17 and its note of 2026-12-04 (the run moved to Margaret and was sharded; the arms, prompts, caps, readings, predictions, build `e3ff28833`, route and frozen harness
+are unchanged). Numbers: `results/amend17_analysis.txt`, `results/amend17_numbers.json`, `results/amend17_extra.txt` (non-declarative programs, P7 sums, the refused shapes),
+`results/amend17_dev.txt`; run logs in `results/amend17_margaret/`. Cells: `results/sonnet55-anthropic-a17-{q0,qg}-{fresh,original}` (shards 1 to 4 in the folder and `-r`, `-r2`, `-r3`; `-rerun`
+for three infrastructure failures); dev in `.../dev/`. Every id appears once per cell (`amend17_margaret.py coverage`: 136, 143, 136, 143 of 136, 143, 136, 143; dev 44 and 44).
+
+**How it ran.** NeuroLang `e3ff28833` built from a `git archive` on Margaret (uv environment from the Mac build's lock file, `pandas` 3.1.2; `duckdb` 2.0.1 and `psutil` 7.2.2 installed into it),
+the harness from `d8fee1808`; the frozen files and the two system prompts equal this folder's byte for byte (`results/amend17_margaret/check_build.log`). Compute nodes reach the API (preflight:
+895 input tokens, reply OK, no retry). **Rate limits** read from the `anthropic-ratelimit-*` headers of tiny requests (bursts of 1, 4 and 8 in parallel, all 200, no 429): **10,000 requests,
+5,000,000 input tokens and 1,000,000 output tokens per minute** (6,000,000 in all). Used: 16 clients (4 shards per cell, the number of continuation folder names `amend8.load_cell` reads), about 20 to 30 calls
+and 0.2 to 0.3 million input tokens per minute over the scored run (1,571 calls, 15.4 M input tokens, 0.31 M output tokens), i.e. at most about 0.3% of the request limit and 6% of the input limit: more than
+15 times headroom. Retries recorded by the client: none; no 429 or 529. Dev: 8 clients (4 shards per cell), 55 minutes; scored: 16 clients, 37 to 84 minutes per shard (one shard of Q0 fresh took 84 minutes,
+the rest 36 to 52); about 1.5 hours from the first scored submission to the last record. The engine, not the API, bounds the speed: agent time per question was 200 s in dev (8 clients on one node) and 70 to 90 s in the scored run, of which about 5 s is the model.
+
+**Dev gate (44 fresh dev questions, run before the scored cells).** Q0 44/44 correct (43 declarative, 1 hand-grounded), QG 44/44 (44 declarative); no LLM error, no 400 (the empty-reply retry risk of the protocol did not
+occur: 0 of 88 questions lost; in the scored run the only LLM errors were three `Network is unreachable` from the node, none a 400); cost 0.0611 and 0.0686 USD per question at list (1.06 times the estimate), estimated bill 0.84 and 0.93 of the estimate: under the 2x stop rule.
+
+**Accuracy and form (scored).**
+| cell | n | correct | declarative (verifiable) | hybrid | model calls | final lines |
+|---|---|---|---|---|---|---|
+| Q0 fresh | 136 | 1.000 [1.00, 1.00] | 135 (0.993) | 1 | 2.8 | 2.4 |
+| QG fresh | 136 | 1.000 [1.00, 1.00] | 136 (1.000) | 0 | 2.7 | 2.5 |
+| Q0 original | 143 | 1.000 [1.00, 1.00] | 141 (0.986) | 2 | 2.9 | 2.5 |
+| QG original | 143 | 1.000 [1.00, 1.00] | 143 (1.000) | 0 | 2.9 | 2.5 |
+
+All 558 questions answered correctly, none without an answer. **Ceiling:** every accuracy comparison within Sonnet's Datalog arms is a tie, as the protocol said it might be.
+
+**Readings against the registered predictions.**
+- **Amendment 8's prediction 1 (QG - Q0 declarative share >= +0.10, interval above 0), fresh primary: NOT SHOWN** (+0.007 [+0.000, +0.022], 1 question better, 0 worse; original +0.014 [+0.000, +0.043], 2 and 0). Q0 is already 99% declarative.
+- **Prediction 2 (QG - Q0 accuracy), fresh: CONFIRMED as a tie** (+0.000 [+0.000, +0.000], 0 better, 0 worse; original the same). The interval includes 0, so no gain is shown.
+- **Amendment 9's prediction 4 (S1E below Q0 and QG on P5-P7, fresh, point estimates): CONFIRMED** (S1E 0.983 against 1.000 and 1.000, 60 questions); original also below both (0.968 against 1.000, 63 questions).
+  On the fresh set the difference rests on one P7 question (17/18 against 18/18).
+- **Paired within Sonnet (no prediction), fresh:** S1E - Q0 and S1E - QG accuracy -0.037 [-0.103, +0.000] (0 better, 5 worse, McNemar p=0.0625), verifiable share -0.088 [-0.167, -0.022] (Q0) and -0.096 [-0.172, -0.030] (QG), P4-P7 -0.134 and -0.146;
+  S1 - Q0 accuracy -0.037 (P2 -0.222), verifiable share -0.912 [-0.971, -0.838]; **S3 - Q0 -0.029 [-0.066, +0.000] (0 better, 4 worse, p=0.125) and S3 - QG -0.029, verifiable share -0.081 [-0.154, -0.015] and -0.088 [-0.159, -0.029]** (P4-P7: +0.000 and -0.012). Original: S1E - Q0 -0.056 [-0.137, -0.007]
+  (8 worse, p=0.0078), S3 - Q0 and S3 - QG accuracy -0.028 [-0.055, -0.007] (4 worse, p=0.125; P4-P7 -0.045 [-0.086, -0.011]), verifiable share S3 - Q0 -0.056 [-0.129, +0.007], S3 - QG -0.070 [-0.136, -0.020].
+  **How S3 compares:** S3 is slightly less accurate than both Datalog arms (0.971 and 0.972 against 1.000), which are at the ceiling, and its declarative share is 0.912 fresh (0.930 original) against 0.993 and 1.000 (0.986 and 1.000), but on P4-P7 its share equals Q0's on the fresh set (22/22, 23/24, 18/18, 18/18 against 22/22, 23/24, 18/18, 18/18).
+  So the Datalog arms are above S3 on Sonnet in accuracy and in share overall; the share gap sits at P1 (S3 declarative 10/18 fresh, 12/18 original), not at P4-P7 on the fresh set; the accuracy gap is 4 questions per set (fresh P3 and P5, original P4, P5 and P7).
+- **Replicates, original set (no prediction; engines, guidance and route differ):** Q0 - original S2 accuracy +0.007 [+0.000, +0.022], declarative share +0.203 [+0.060, +0.371] (29 better, 0 worse), model calls -0.48; Q0 - run A accuracy +0.000, declarative +0.105 [-0.014, +0.252], final lines -0.33;
+  QG - run B accuracy +0.000, declarative +0.007 [+0.000, +0.022], model calls -0.18 [-0.381, -0.029]; QG - run D (15 questions) declarative +0.067 [+0.000, +0.176]; QG - run A declarative +0.119 [+0.000, +0.264].
+- **Sonnet 5.5 against qwen-3.8-27b (exploratory), same arm and questions, fresh:** Q0 accuracy +0.059 [+0.000, +0.154] (8 better, 0 worse, p=0.0078), QG +0.029 [+0.000, +0.066] (4, 0, p=0.125), S1 +0.088 [+0.015, +0.167], S1E +0.074 [-0.007, +0.147], S3 +0.029 [-0.030, +0.097]; Sonnet needs
+  1.4 to 2.0 fewer model calls per question on every arm. The gap to Qwen is smaller with QG than with Q0: Qwen's accuracy rises from Q0 to QG (Amendment 12), Sonnet's is already at the ceiling.
+
+**P7, the sums and the workarounds** (`results/amend17_extra.txt`). **Sonnet's QG removes the P7 per-element sums: so does its Q0**: all 18 P7 questions in each of the four cells use `EXPECT[COUNT]`, 0 per-element `PROB` sums
+(Sonnet's old cells: original S2 0/18 verifiable on P7, run A 1/18, run B 18/18 with guidance). **The P5d workaround (probability arithmetic over two `PROB` results) appears only in Q0**: fresh P5d-1, original P5d-1 and P5d-2 are `hybrid`
+(correct, but `pa + pb - pa*pb`-style arithmetic written by the model); **QG has none** (0 non-declarative in 279 questions); the P4d questions are declarative and correct in all four cells (6/6 each).
+Tool failures per question 0.11 (Q0 fresh), 0.08 (QG fresh), 0.21 (Q0 original), 0.12 (QG original), the failures concentrating on P5d in Q0 (5 on the 6 fresh questions, 12 on the original).
+Truncations 0, retries 0, errors 0 after the reruns.
+
+**Failures and reruns.** Three questions (Q0 original P4d-5, QG fresh P6b-0, QG original P6a-2) returned `LLMError: cannot reach the API (Errno 101 Network is unreachable)` from the compute node (about 190 s in each; no model call); each was rerun once into `-rerun`, answered and correct. One shard job
+(qg original shard 3) was killed by the node's memory limit at start (no record) and resubmitted with 32 GB; no other shard was affected. No cell stopped on the 5-errors rule and no cap was reached.
+
+**Spend** (tokens at list price, `arms.PRICE`; estimated bill with Amendment 15's cache prices; not read from the console). Scored: Q0 fresh 8.03 USD list (estimate 7.84), 1.43 billed (1.77); Q0 original 8.99 (8.24), 1.55 (1.86);
+QG fresh 8.09 (9.19), 1.28 (1.89); QG original 8.93 (9.66), 1.42 (1.98): **34.04 USD at list against 34.93 estimated, about 5.68 USD billed against 7.51**; dev 5.71 list (5.51), 1.05 billed (1.18). Caps (12.0, 12.5, 14.0, 14.5 per cell;
+split equally over the shards) were not approached: the highest cell used 0.72 of its cap. The three reruns cost 0.16 USD at list.
+
+**Deviations from the registered run (all in the PROTOCOL note or here).** Host and sharding as the note says; 16 clients rather than 4; the dev set sharded in 4 and the scored cells submitted without an `afterok` dependency (the dev result was read first, by hand);
+the dev cap split over the shards (1.0 and 1.125 USD each); `duckdb` and `psutil` installed into the environment rather than added by `uv run --with`; `amend17_runs.py` unused. The key was passed in the environment of the submitting shell only; for the final check a 12-character prefix of it was
+written for a moment to a temporary file on each side to grep the logs and records (no hit), then deleted.
