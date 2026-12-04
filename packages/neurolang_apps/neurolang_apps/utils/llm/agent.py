@@ -557,7 +557,8 @@ class Agent:
             usage = dict(reply.usage)
             if "cost" not in usage:  # the provider does not tell it
                 dollars = cost(self.provider.model, usage.get("input", 0),
-                               usage.get("output", 0), self.provider.price)
+                               usage.get("output", 0), self.provider.price,
+                               self.provider.name)
                 if dollars is not None:
                     usage["cost"] = dollars
             result.usage.update(usage)

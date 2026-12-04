@@ -237,10 +237,11 @@
 
 <h2 id="prices-h">Model prices</h2>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">Model</th><th scope="col">$ / M tokens in</th><th scope="col">out</th><th scope="col">Set by</th></tr></thead>
+  <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">$ / M tokens in</th><th scope="col">out</th><th scope="col">Set by</th></tr></thead>
   <tbody id="prices"></tbody>
 </table></div>
 <form id="price" aria-label="Set the price of a model">
+  <label>Provider <select name="provider" id="price-provider"></select></label>
   <label>Model <input name="model" required autocomplete="off" list="price-models" placeholder="claude-opus-5-5"></label>
   <datalist id="price-models"></datalist>
   <label>$ / M tokens in <input name="input" inputmode="decimal" size="8"></label>
@@ -248,7 +249,7 @@
   <label><span><input name="drop" type="checkbox"> remove mine</span></label>
   <button class="primary">Set the price</button>
 </form>
-<p class="note">What an answer costs when its provider does not tell it (OpenRouter does) and its assistant has no price of its own: the model's price here, else the one of the defaults. Anthropic tells tokens, not dollars, so its models need one. A price set here wins over the default, for every user, at once.</p>
+<p class="note">What an answer costs when its provider does not tell it (OpenRouter does) and its assistant has no price of its own: the price of its model at its provider here (<em>any provider</em> is for all those without one of their own), else that of the defaults. The same model costs differently by provider. Anthropic tells tokens, not dollars, so its models need one. A price set here wins over the default, for every user, at once.</p>
 
 <section id="engines-box" hidden>
 <h2>Engines</h2>
@@ -514,8 +515,9 @@ async function show() {
     return row([link, asked.name, new Date(asked.when * 1000).toISOString().replace("T", " ").slice(0, 16), asked.message, groups, actions]);
   }) : [row(["No requests."])]));
   $("assistant-ids").replaceChildren(...[...new Set(state.users.flatMap((u) => (u.assistants ?? []).map((a) => a.id)))].map((id) => Object.assign(document.createElement("option"), { value: id })));
-  $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));
-  $("price-models").replaceChildren(...state.prices.map((p) => Object.assign(document.createElement("option"), { value: p.model })));
+  $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.provider === "*" ? "any" : p.provider, p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));
+  $("price-models").replaceChildren(...[...new Set(state.prices.map((p) => p.model))].map((model) => Object.assign(document.createElement("option"), { value: model })));
+  if (!$("price-provider").options.length) $("price-provider").replaceChildren(new Option("any provider", "*"), ...state.providers.map((p) => new Option(p.label, p.id)));
   $("group-names").replaceChildren(...state.groups.map((g) => Object.assign(document.createElement("option"), { value: g.name })));
   $("groups").replaceChildren(...(state.groups.length ? state.groups.map((group) => row([
     group.name, group.members.join(", "), group.llm || "-", group.variables.join(", "),
@@ -664,7 +666,7 @@ $("price").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   const model = form.get("model").trim();
-  change("/admin/api/price", { model, input: form.get("input"), output: form.get("output"), remove: !!form.get("drop") },
+  change("/admin/api/price", { provider: form.get("provider"), model, input: form.get("input"), output: form.get("output"), remove: !!form.get("drop") },
     "The price of " + model + " is " + (form.get("drop") ? "removed" : "set") + ".");
 });
 

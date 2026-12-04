@@ -374,7 +374,8 @@ class LocalBackend:
             chosen.get("id", "server")
         dollars = tokens.get("cost", cost(
             tokens.get("model", ""), tokens.get("input", 0),
-            tokens.get("output", 0), chosen.get("price")))
+            tokens.get("output", 0), chosen.get("price"),
+            tokens.get("provider", "")))
         if dollars is not None:
             tokens["cost"] = dollars
 

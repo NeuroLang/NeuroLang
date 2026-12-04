@@ -1148,16 +1148,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._reply_json(entry)
 
     def _prices(self) -> list:
-        """The prices of the models, those of the defaults and those the
-        admin set (``own``)."""
+        """The prices of the models by provider, those of the defaults and
+        those the admin set (``own``)."""
         try:
             from neurolang_apps.utils.llm.config import DEFAULTS
         except ImportError:  # without the extra llm
             DEFAULTS = {}
         mine = self.users.prices()
-        return [{"model": model, **price, "own": model in mine}
-                for model, price in sorted({**(DEFAULTS.get("prices") or {}),
-                                            **mine}.items())]
+        rows = {}
+        for own, prices in ((False, DEFAULTS.get("prices") or {}),
+                            (True, mine)):
+            for provider, named in prices.items():
+                for model, price in named.items():
+                    rows[provider, model] = {
+                        "provider": provider, "model": model, **price,
+                        "own": own}
+        return [rows[key] for key in sorted(rows)]
 
     def _admin_state(self) -> dict:
         users = self.users.current()
@@ -1268,6 +1274,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/admin/api/price":
             model = str(body.get("model", ""))
             self.users.set_price(
+                str(body.get("provider", "")),
                 model, None if body.get("remove") else {
                     "input": body.get("input"),
                     "output": body.get("output")})
@@ -2353,32 +2360,37 @@ class Users:
                    for g in entry.get("groups", []))
 
     def prices(self) -> dict:
-        """The prices an admin set, by model: ``input`` and ``output``,
-        dollars a million tokens, over those of the assistant's defaults
-        (file ``prices.json``, next to the users file)."""
+        """The prices an admin set, by provider (``"*"``: any) and model:
+        ``input`` and ``output``, dollars a million tokens, over those of
+        the assistant's defaults (file ``prices.json``, next to the users
+        file)."""
         try:
             return json.loads(self.path.with_name("prices.json").read_text())
         except (OSError, ValueError):
             return {}
 
-    def set_price(self, model: str, price=None) -> None:
-        """Set the *price* of *model* (``input`` and ``output``), or remove
-        what an admin set of it (None)."""
+    def set_price(self, provider: str, model: str, price=None) -> None:
+        """Set the *price* of *model* at *provider* (``"*"``: any;
+        ``input`` and ``output``), or remove what an admin set of it
+        (None)."""
         model = (model or "").strip()
+        provider = (provider or "*").strip()
         if not model:
             raise ValueError("A price is of a model")
         prices = self.prices()
+        named = prices.setdefault(provider, {})
         if price is None:
-            prices.pop(model, None)
+            named.pop(model, None)
         else:
             try:
-                prices[model] = {k: float(price[k])
-                                 for k in ("input", "output")}
+                named[model] = {k: float(price[k])
+                                for k in ("input", "output")}
             except (TypeError, KeyError, ValueError):
                 raise ValueError("A price is its input and output, in "
                                  "dollars a million tokens") from None
-            if any(v < 0 for v in prices[model].values()):
+            if any(v < 0 for v in named[model].values()):
                 raise ValueError("A price is not negative")
+        prices = {name: named for name, named in prices.items() if named}
         with self._changing():
             write_json(self.path.with_name("prices.json"), prices)
 

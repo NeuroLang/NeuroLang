@@ -470,8 +470,8 @@ their own on their account page; the activity page and the dashboard's
 calls, tokens and dollars (``3 LLM calls, 9120 tokens, $0.0412``).
 
 Anthropic tells the tokens of an answer, not its dollars: they are
-reckoned at the list price of the model, in ``prices``, which is the one
-to keep up to date.  The invoice of the organization is the Usage and Cost
+reckoned at the list price of the model at its provider, in ``prices`` (by
+provider, then model), which is the one to keep up to date.  The invoice of the organization is the Usage and Cost
 Analytics API's (an admin key of Anthropic's); it is not read here.
 
 A user's or group's ``budget`` caps it: once a user has spent their
@@ -584,9 +584,10 @@ refusal (403).  It shows:
   removes them (ending their sessions).  The last admin cannot be removed.
 - **Groups**: their members, assistants, variables and own key; it sets or
   removes a group's assistant, by name, with its price, and own key.
-- **Model prices**: what a model costs, in dollars a million tokens, for
-  the answers whose provider does not tell it (the defaults', Anthropic's
-  among them, and those an admin sets or removes, at once for all).
+- **Model prices**: what a model costs at a provider (or at any), in
+  dollars a million tokens, for the answers whose provider does not tell it
+  (the defaults', Anthropic's among them, and those an admin sets or
+  removes, at once for all): the same model costs differently by provider.
 - **Budgets**: the most a user or a group's users may spend a month,
   in dollars and in tokens, and the *Budget a month* column, with how much
   each user has spent.

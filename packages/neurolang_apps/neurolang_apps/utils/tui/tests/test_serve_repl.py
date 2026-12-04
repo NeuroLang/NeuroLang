@@ -3672,19 +3672,26 @@ def test_an_admin_sets_prices_and_chooses_a_users_assistant(
         "name": "bob", "llm_choice": "group:nope/x"}) == 400
     # a price over the defaults' and one of a model of the admin's own
     _json_of(port, "/admin/api/price", "ann", "ann-pw", {
-        "model": "claude-opus-5-5", "input": "1", "output": "2"})
+        "provider": "anthropic", "model": "claude-opus-5-5",
+        "input": "1", "output": "2"})
     _json_of(port, "/admin/api/price", "ann", "ann-pw", {
-        "model": "my-model", "input": 0, "output": 0})
-    prices = {p["model"]: p for p in _json_of(
+        "provider": "openrouter", "model": "claude-opus-5-5",
+        "input": "4.5", "output": "22"})
+    _json_of(port, "/admin/api/price", "ann", "ann-pw", {
+        "model": "my-model", "input": 0, "output": 0})  # any provider
+    prices = {(p["provider"], p["model"]): p for p in _json_of(
         port, "/admin/api/state", "ann", "ann-pw")["prices"]}
-    assert prices["claude-opus-5-5"] == {
-        "model": "claude-opus-5-5", "input": 1.0, "output": 2.0, "own": True}
-    assert prices["claude-sonnet-5-5"]["own"] is False
+    assert prices["anthropic", "claude-opus-5-5"] == {
+        "provider": "anthropic", "model": "claude-opus-5-5",
+        "input": 1.0, "output": 2.0, "own": True}
+    assert prices["openrouter", "claude-opus-5-5"]["output"] == 22.0
+    assert prices["anthropic", "claude-sonnet-5-5"]["own"] is False
+    assert prices["*", "my-model"]["own"] is True
     env = json.loads(users.identity("bob")[0][serve.PRICES_ENV])
-    assert env["my-model"] == {"input": 0.0, "output": 0.0}
+    assert env["*"]["my-model"] == {"input": 0.0, "output": 0.0}
     _json_of(port, "/admin/api/price", "ann", "ann-pw", {
         "model": "my-model", "remove": True})
-    assert "my-model" not in users.prices()
+    assert "*" not in users.prices()
     assert _status(port, "/admin/api/price", _basic("ann-pw", "ann"), "POST", {
         "model": "x", "input": "cheap", "output": 1}) == 400
 

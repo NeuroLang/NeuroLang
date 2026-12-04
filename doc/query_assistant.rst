@@ -293,7 +293,7 @@ The ``api`` of a provider is one of:
     tokens read from the cache (``5 LLM calls, 40213 tokens, 31876 read
     from the cache``).  It ends with the answer's dollars, ``$0.0412``:
     those the provider tells (OpenRouter), else its tokens at the
-    provider's ``price`` or at the model's in ``prices`` of
+    provider's ``price`` or at the model's at its provider in ``prices`` of
     :file:`defaults.yaml`, which are Anthropic's list prices; a cache read
     is counted at the full price, so it is an estimate.
 ``command``

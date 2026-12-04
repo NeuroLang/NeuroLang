@@ -35,20 +35,31 @@ DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
 _PROVIDER = DEFAULTS["provider"]
 _ASSISTANT = DEFAULTS["assistant"]
 
-# The prices of the models of the REPL server (JSON, by model, in its
-# sessions' environment), over defaults.yaml's.
+# The prices of the models of the REPL server (JSON, by provider and
+# model, in its sessions' environment), over defaults.yaml's.
 PRICES_ENV = "NEUROLANG_LLM_PRICES"
 
 
+def price_of(provider: str, model: str) -> Optional[dict]:
+    """Return the price of *model* at *provider*, ``input`` and ``output``
+    (dollars a million tokens): the one set for the provider, else for any
+    (``"*"``); that of the environment before that of defaults.yaml
+    (``prices``); None if it has none."""
+    for prices in (json.loads(os.environ.get(PRICES_ENV) or "{}"),
+                   DEFAULTS.get("prices") or {}):
+        for name in (provider, "*"):
+            if model in (prices.get(name) or {}):
+                return prices[name][model]
+    return None
+
+
 def cost(model: str, tokens_in: int, tokens_out: int,
-         price: Optional[dict] = None) -> Optional[float]:
+         price: Optional[dict] = None, provider: str = ""
+         ) -> Optional[float]:
     """Return the dollars of *tokens_in* and *tokens_out* at *price*
     (``input`` and ``output``, dollars a million tokens), else at that of
-    *model* in defaults.yaml (``prices``); None if it has none."""
-    price = price or {
-        **(DEFAULTS.get("prices") or {}),
-        **json.loads(os.environ.get(PRICES_ENV) or "{}"),
-    }.get(model)
+    *model* at *provider* (see :func:`price_of`); None if it has none."""
+    price = price or price_of(provider, model)
     if not price:
         return None
     return (tokens_in * price["input"] + tokens_out * price["output"]) / 1e6
