@@ -13,7 +13,7 @@ import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
 import { keepHistory } from "./undo.js";
 import { layoutQuery } from "./layout.js";
-import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, openPredicate, matches, startingQuery, suggestedQuestion } from "./guide.js";
+import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, openPredicate, matches, Trail, startingQuery, suggestedQuestion } from "./guide.js";
 import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
@@ -195,11 +195,12 @@ document.body.append(balloon);
 let balloonOf = null; // the name of the predicate shown or about to be
 let balloonTimer = 0;
 let balloonLeaving = 0; // the pointer left the predicate: the balloon goes unless it comes to it
-const balloonFrom = new Map(); // the predicate whose rule led to the one shown, by name
+const balloonTrail = new Trail(); // the predicates the balloon went through by links of rules
 const balloonLinks = {
   known: (name) => guide.predicates.some((p) => p.name === name),
-  open: (name, from) => showBalloonOf(name, from),
-  from: (name) => balloonFrom.get(name),
+  open: (name, from) => { balloonTrail.follow(name, from); showBalloonOf(name); },
+  around: (name) => balloonTrail.around(name),
+  step: (direction) => { const name = balloonTrail.step(direction); if (name) showBalloonOf(name); },
 };
 
 function hideBalloon() {
@@ -210,11 +211,9 @@ function hideBalloon() {
 }
 
 // The balloon follows a link of a rule: the predicate *name*'s documentation, in the same place.
-function showBalloonOf(name, from) {
+function showBalloonOf(name) {
   const predicate = guide.predicates.find((candidate) => candidate.name === name);
   if (!predicate || !balloonRect) return;
-  if (from) balloonFrom.set(name, from);
-  else balloonFrom.delete(name);
   balloonOf = name;
   showBalloon(predicate, balloonRect);
 }
@@ -245,7 +244,7 @@ editor.hover = (found) => {
   hideBalloon();
   const predicate = found && guide.predicates.find((candidate) => candidate.name === found.name);
   if (!predicate) return;
-  balloonFrom.clear();  // a new trail
+  balloonTrail.start(found.name);  // a new trail
   balloonOf = found.name;
   balloonTimer = setTimeout(() => showBalloon(predicate, found.rect), SETTINGS.editor.hover_delay_ms);
 };
@@ -271,12 +270,12 @@ function pickQuestion(text) {
 
 // The questions and examples of the engine and its predicates, which put their text in a box.
 let guide = { examples: {}, questions: [], moreQuestions: [], questionQueries: {}, questionTopics: {}, predicates: [], commands: [] };
-// The documentation of the predicate *name* in the guide, open and in view: where a link of the
-// rule of the predicate *from* leads. The filter is cleared if it hides it.
-function showPredicateDoc(name, from) {
+// The documentation of the predicate *name* in the guide, open and in view: where a link of a
+// rule, or the buttons back and forward, lead. The filter is cleared if it hides it.
+function showPredicateDoc(name) {
   const target = guide.predicates.find((predicate) => predicate.name === name);
   if (!target) return;
-  openPredicate(name, from);
+  openPredicate(name);
   $("guide").open = true;
   const filter = $("guide-filter");
   if (filter.value && !matches(target, filter.value)) filter.value = "";

@@ -145,14 +145,44 @@ function disclosure(label, panel, key) {
   return button;
 }
 
-// The predicate whose rule led to the documentation of a predicate, by name, for a way back.
-const cameFrom = new Map();
-
-// Open the documentation of the predicate *name* in the lists, as the one that *from*'s rule led to.
-export function openPredicate(name, from) {
+// Open the documentation of the predicate *name* in the lists.
+export function openPredicate(name) {
   opened.add(`relation:${name}`);
-  if (from) cameFrom.set(name, from);
-  else cameFrom.delete(name);
+}
+
+// The way through the documentations by the links of their rules, as a browser's history: *follow* a
+// link from a predicate adds the one it leads to after it (the ones forward are forgotten), *step*
+// goes back (-1) or forward (1), *around* says which are on each side of a predicate, if it is
+// where the trail is.
+export class Trail {
+  constructor() {
+    this.names = [];
+    this.at = -1;
+  }
+
+  start(name) {
+    this.names = [name];
+    this.at = 0;
+  }
+
+  follow(name, from) {
+    if (this.names[this.at] !== from) this.start(from);
+    this.names.splice(this.at + 1, Infinity, name);
+    this.at += 1;
+  }
+
+  // The name now at the trail's place, or null at its end.
+  step(direction) {
+    const next = this.at + direction;
+    if (next < 0 || next >= this.names.length) return null;
+    this.at = next;
+    return this.names[next];
+  }
+
+  around(name) {
+    if (this.names[this.at] !== name) return null;
+    return { back: this.names[this.at - 1] ?? null, forward: this.names[this.at + 1] ?? null };
+  }
 }
 
 // The nodes of the Datalog text of a rule, coloured as the box colours it, its predicates that
@@ -176,11 +206,11 @@ function ruleNodes(text, links, from) {
 }
 
 // What is known of *predicate*: what it holds, its columns and where it comes from; with *links*
-// ({known(name), open(name, from), from(name)}), the predicates its rules use lead to their
-// documentation, and a button goes back to the one whose rule led here, from(name).
+// ({known(name), open(name, from), around(name), step(direction)}), the predicates its rules use
+// lead to their documentation, and buttons go back and forward along the trail (see Trail).
 export function predicateSummary(predicate, links = null) {
   const columns = columnDocs(predicate);
-  const from = links?.from(predicate.name);
+  const around = links?.around(predicate.name);
   return [
     element("p", { textContent: predicate.description || "No description yet." }),
     ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
@@ -189,7 +219,9 @@ export function predicateSummary(predicate, links = null) {
       ...ruleNodes(predicate.rules.slice(0, MAX_RULES).join("\n\n"), links, predicate.name),
       ...(predicate.rules.length > MAX_RULES ? [`\n\n… ${predicate.rules.length - MAX_RULES} more rules`] : []))] : []),
     element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
-    ...(from && links?.known(from) ? [element("button", { type: "button", className: "ghost", textContent: `↩ Back to ${from}`, onclick: () => links.open(from) })] : []),
+    ...(around && (around.back || around.forward) ? [element("div", { className: "row" },
+      ...(around.back ? [element("button", { type: "button", className: "ghost", textContent: `← Back to ${around.back}`, onclick: () => links.step(-1) })] : []),
+      ...(around.forward ? [element("button", { type: "button", className: "ghost", textContent: `Forward to ${around.forward} →`, onclick: () => links.step(1) })] : []))] : []),
   ];
 }
 
@@ -203,14 +235,21 @@ function predicateDoc(predicate, squall, { put, replace, links }) {
   return element("div", { className: "guide-doc" }, ...predicateSummary(predicate, links), element("div", { className: "row" }, ...actions));
 }
 
+const guideTrail = new Trail(); // the documentations of the guide gone through by links
+
 // Fill *list* with the predicates that match *filter*, each with its documentation under a button; a
 // click on the predicate gives its text to *pick*, and the buttons of its documentation use *replace* to
 // put a whole query in the box. The predicates of a rule in a documentation are links that call
-// *navigate*(name, from), if given.
+// *navigate*(name), if given, with buttons back and forward along the links followed.
 export function renderPredicates(list, predicates, filter, pick, squall = false, limit = 200, replace = pick, navigate = null) {
   const shown = predicates.filter((predicate) => matches(predicate, filter));
   const names = new Set(predicates.map((predicate) => predicate.name));
-  const links = navigate && { known: (name) => names.has(name), open: navigate, from: (name) => cameFrom.get(name) };
+  const links = navigate && {
+    known: (name) => names.has(name),
+    open: (name, from) => { guideTrail.follow(name, from); navigate(name); },
+    around: (name) => guideTrail.around(name),
+    step: (direction) => { const name = guideTrail.step(direction); if (name) navigate(name); },
+  };
   list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
     const button = element("button", {
       type: "button", className: "guide-item", title: predicate.description || "Put this predicate in the box",
