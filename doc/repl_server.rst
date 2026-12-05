@@ -761,14 +761,37 @@ With ``--guests``, the login page offers *Continue as a guest*: a visitor
 comes in without an account, as a guest of a name of its own (``guest:``
 and a random id, shown as *guest*), with sessions of their own, in the group
 ``guest``.  A guest's AI assistant answers only with a key they give in the
-page: their sessions have no key of the server, of a group or of a user
-(the server's keys are not even in their processes' environment).  A guest
+page, unless an admin gave the group ``guest`` an assistant (below): their
+sessions have no key of the server or of a user (the server's keys are not
+even in their processes' environment).  A guest
 has no account page, no console, and their ratings are signed by their
 guest's name and the group ``guest``.  The guests have at most
 ``--max-guest-sessions`` sessions at once (2), so that they cannot take
 those of the users.  A guest's login ends when they log out, after 7
 days, and when the server restarts; a guest who logs in again is another
 guest, with sessions of their own.
+
+The console's *Guests* section (or ``groups: guest:`` in the users file) sets
+what a guest finds:
+
+``llm``, ``llms``, ``llm_default``, ``env``
+   The assistant every guest answers with, as the one of any group (see
+   `The AI assistant's keys`_): they need no key, and may still give their
+   own in the page, if the group's ``own_key`` allows it (it does).  The key
+   is the server's, in the group's file, and stays on the server.  The
+   sign-in to Claude (``claude_code``) is never a guest's.
+``budget``
+   The most each guest may spend a month, set in the console's *Budgets* for
+   the group ``guest``.  It is a cap for each guest, and a guest who logs in
+   again is a new one: the ``--max-guest-sessions`` limit and a small budget
+   keep the cost of a shared key down.
+``welcome``
+   A message, plain text of at most 2000 characters, that the login page
+   shows above its form, to every visitor: who the server is for, what it is
+   fit for.  It is edited in the console's *Guests* section.
+
+An assistant set for the guests reaches the sessions guests start from then
+on, not those already open.
 
 MCP clients
 -----------
