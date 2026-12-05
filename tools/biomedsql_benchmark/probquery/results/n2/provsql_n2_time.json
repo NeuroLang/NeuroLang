@@ -1,0 +1,39 @@
+{
+ "concept_sizes": {
+  "smallest": 80,
+  "median": 407,
+  "largest": 10772
+ },
+ "queries": [
+  {
+   "size": "smallest",
+   "concept": "CAO_00420",
+   "region": 151,
+   "provsql": 1.0,
+   "closed_form": 0.009481789939850618,
+   "error": null,
+   "seconds": 0.2,
+   "abs_diff": 0.9905182100601494
+  },
+  {
+   "size": "median",
+   "concept": "CAO_00375",
+   "region": 317,
+   "provsql": 9.721092579046268e-11,
+   "closed_form": 0.008558014506854483,
+   "error": null,
+   "seconds": 2.0,
+   "abs_diff": 0.008558014409643558
+  },
+  {
+   "size": "largest",
+   "concept": "CAO_00144",
+   "region": 377,
+   "provsql": 5.9531395658191977e-05,
+   "closed_form": 0.008605671423148184,
+   "error": null,
+   "seconds": 290.1,
+   "abs_diff": 0.008546140027489992
+  }
+ ]
+}

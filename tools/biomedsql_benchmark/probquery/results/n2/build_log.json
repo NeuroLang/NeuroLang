@@ -1,0 +1,99 @@
+{
+ "cutoff_year": 2022,
+ "n_concepts": 113,
+ "ambiguous_labels_among_kept": {
+  "task switching": [
+   "CAO_00595",
+   "CAO_00877"
+  ]
+ },
+ "region_label_sets": 62,
+ "regions_named": 370,
+ "regions_total": 432,
+ "tian_labels": [
+  "aHIP-rh",
+  "pHIP-rh",
+  "lAMY-rh",
+  "mAMY-rh",
+  "THA-DP-rh",
+  "THA-VP-rh",
+  "THA-VA-rh",
+  "THA-DA-rh",
+  "NAc-shell-rh",
+  "NAc-core-rh",
+  "pGP-rh",
+  "aGP-rh",
+  "aPUT-rh",
+  "pPUT-rh",
+  "aCAU-rh",
+  "pCAU-rh",
+  "aHIP-lh",
+  "pHIP-lh",
+  "lAMY-lh",
+  "mAMY-lh",
+  "THA-DP-lh",
+  "THA-VP-lh",
+  "THA-VA-lh",
+  "THA-DA-lh",
+  "NAc-shell-lh",
+  "NAc-core-lh",
+  "pGP-lh",
+  "aGP-lh",
+  "aPUT-lh",
+  "pPUT-lh",
+  "aCAU-lh",
+  "pCAU-lh"
+ ],
+ "mesh": {
+  "descriptors": 842,
+  "edges": 1181,
+  "cycle_edges_dropped": [
+   [
+    "Ocular Motility Disorders",
+    "Strabismus"
+   ]
+  ],
+  "studies_with_disease_heading": 4360,
+  "training_studies": 14353,
+  "study_mesh_rows": 6523
+ },
+ "rows": {
+  "analysis_study": 71933,
+  "concept_isa": 149,
+  "concept_label": 1799,
+  "concept_of": 110325,
+  "concept_partof": 408,
+  "heldout_analysis_study": 6967,
+  "heldout_concept_of": 10738,
+  "heldout_region_in": 117788,
+  "mesh_label": 842,
+  "mesh_parent": 1181,
+  "region_in": 1355757,
+  "region_label": 370,
+  "region_network": 432,
+  "selected_analysis": 71933,
+  "study_mesh": 6523
+ },
+ "n_train_analyses": 71933,
+ "n_heldout_analyses": 6967,
+ "n_isa_edges": 149,
+ "n_partof_edges": 408,
+ "sha256": {
+  "analysis_study.parquet": "6772c1b96fb5919738e50e6734bc2bb1bbb2a0c0a34c77a2ddad0f4c996d2d7e",
+  "concept_isa.parquet": "e47f7434461355c3af041e464435696cd09e190e7c5dccbd693be83b7fed019f",
+  "concept_label.parquet": "813e0983aa3665af18471b3bd03ad3e24698e34e4c72e4f6784e3d294de3070c",
+  "concept_of.parquet": "078d0f2702d0b9890acf21ab8c8caef47fb38be8f888978e2a72b33f001f2c7b",
+  "concept_partof.parquet": "8b71a1777e2417a956fed942d088aaa589b2fd4dd4f3b182e45cb136b697038a",
+  "heldout_analysis_study.parquet": "b1462d805a63b14a03b6cc43074e26ddec728d978e71b3ccb7700a74913f8401",
+  "heldout_concept_of.parquet": "5d3ce216ac1129eefca45c509105479ab85f074d70b9033f27478ab3ea3805d6",
+  "heldout_region_in.parquet": "06683bfbe95eaf43b7bd682a48ec5162f8959f1197d2afdd13f78e2d50c3a927",
+  "mesh_label.parquet": "6a163bf87e55ae95afdcabba9b93d017aca416bc18c7352bc9ecbdf5a0278af7",
+  "mesh_parent.parquet": "5f57cc2f6322fac7040fb44371c1aff6f88d17e1a810d80d5c2fe69fbb083d20",
+  "region_in.parquet": "7a60a0137a159367f97e55d58e49319c41b176e2c480b2cb19931444815c478e",
+  "region_label.parquet": "669333d4a7bb8473d15cf757ed0ace347dd6dc82e0cafa8fef2de153228a6c5a",
+  "region_network.parquet": "e938df9966aa7308f6e76957fa4b1a6f8e2214c63b221b49b6ebc98b4e261ccb",
+  "selected_analysis.parquet": "26ad310a1f7806b4f4d5754987074a61fd93ad8831c33eb0e8006ff3276e6470",
+  "study_mesh.parquet": "dbcf3fef89fd5f2445f264205af18d27dabc15ea358c0bfac10a0c42774ad1c7"
+ },
+ "seconds": 46.3
+}

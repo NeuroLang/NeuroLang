@@ -1,3 +1,8 @@
+"""Reproducer: ProvSQL 1.14.0 default evaluation (d4 compilation) of a conditional over a repair_key block.
+Support of one concept-region pair with growing blocks and each method of probability_evaluate: the default and
+compilation answers are wrong from 200 rows up, tree-decomposition is exact to 1e-15.
+Output of the run: ../results/n2/provsql_repair_key_repro.txt.
+"""
 import sys, time, numpy as np, pandas as pd
 sys.path.insert(0,"/scratch/dwasserm/nl_n2/code_n2"); sys.path.insert(0,"/scratch/dwasserm/nl_provsql/code/tools/biomedsql_benchmark/scaling")
 import provsql_server, provsql_n2 as P
