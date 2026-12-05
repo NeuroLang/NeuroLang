@@ -9,11 +9,11 @@ import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
-import { DOCS_URL, PAGES, topicAt } from "./docs.js";
+import { DOCS_URL, PAGES, boxPredicate, predicateNameAt, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
 import { keepHistory } from "./undo.js";
 import { layoutQuery } from "./layout.js";
-import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, openPredicate, matches, Trail, startingQuery, suggestedQuestion } from "./guide.js";
+import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, openPredicate, matches, predicateText, Trail, guideTrail, usedByIndex, startingQuery, suggestedQuestion } from "./guide.js";
 import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
@@ -180,27 +180,49 @@ function saveFile({ name, mime, bytes }) {
 const link = (href, text) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: text });
 $("docs-links").replaceChildren(...PAGES.map(([label, page]) => link(DOCS_URL + page, label)));
 
+// The predicate *name*: the engine's or the session's, else one the rules of the box define.
+const predicateNamed = (name, inBox = true) =>
+  guide.predicates.find((predicate) => predicate.name === name) ?? (inBox ? boxPredicate(input.value, name) : null);
+
+const firstSentence = (text) => (text ?? "").split(/(?<=\.)\s/)[0];
+
 function showHint() {
-  const topic = topicAt(input.value, input.selectionStart, $("mode").value === "squall");
-  $("hint").replaceChildren(
-    ...(topic ? [Object.assign(document.createElement("code"), { textContent: topic.word }), ` ${topic.text} · `, link(topic.url, "documentation ↗")] : []),
-  );
+  const squall = $("mode").value === "squall";
+  const topic = topicAt(input.value, input.selectionStart, squall);
+  const code = (text) => Object.assign(document.createElement("code"), { textContent: text });
+  const name = topic ? null : predicateNameAt(input.value, input.selectionStart, squall);
+  const predicate = name && predicateNamed(name);
+  $("hint").replaceChildren(...(topic
+    ? [code(topic.word), ` ${topic.text} · `, link(topic.url, "documentation ↗")]
+    : predicate
+      ? [code(predicate.signature), ` ${firstSentence(predicate.description) || predicate.kind} · `,
+        ...(predicate.kind === "in the box" ? [] : [Object.assign(document.createElement("button"), {
+          type: "button", className: "ghost", textContent: "documentation ↓", onclick: () => showPredicateDoc(predicate.name),
+        })])]
+      : []));
 }
 ["keyup", "click", "focus"].forEach((type) => input.addEventListener(type, showHint));
 
-// A balloon with the documentation of the predicate the pointer rests on, as the guide gives it.
+// A balloon with the documentation of the predicate the pointer rests on, as the guide gives it: in
+// the code box, in a query shown on the page (the assistant's, the history's), where the pointer may
+// reach it to follow the links of the rules.
 const balloon = Object.assign(document.createElement("div"), { className: "balloon", hidden: true });
-balloon.setAttribute("role", "tooltip");
+balloon.setAttribute("role", "region");
 document.body.append(balloon);
 let balloonOf = null; // the name of the predicate shown or about to be
 let balloonTimer = 0;
 let balloonLeaving = 0; // the pointer left the predicate: the balloon goes unless it comes to it
 const balloonTrail = new Trail(); // the predicates the balloon went through by links of rules
+let usedBy = { of: null, index: new Map() }; // who uses whom, for the predicates of the guide
 const balloonLinks = {
   known: (name) => guide.predicates.some((p) => p.name === name),
   open: (name, from) => { balloonTrail.follow(name, from); showBalloonOf(name); },
   around: (name) => balloonTrail.around(name),
   step: (direction) => { const name = balloonTrail.step(direction); if (name) showBalloonOf(name); },
+  usedBy: (name) => {
+    if (usedBy.of !== guide.predicates) usedBy = { of: guide.predicates, index: usedByIndex(guide.predicates) };
+    return usedBy.index.get(name) ?? [];
+  },
 };
 
 function hideBalloon() {
@@ -212,26 +234,47 @@ function hideBalloon() {
 
 // The balloon follows a link of a rule: the predicate *name*'s documentation, in the same place.
 function showBalloonOf(name) {
-  const predicate = guide.predicates.find((candidate) => candidate.name === name);
+  const predicate = predicateNamed(name, false) ?? balloonBox.get(name);
   if (!predicate || !balloonRect) return;
   balloonOf = name;
   showBalloon(predicate, balloonRect);
 }
 
 let balloonRect = null; // where the balloon is anchored: the box of the predicate it began on
+// While links change the balloon it keeps its place and does not shrink, so that the pointer, on the
+// link just followed, is still on it.
+let trailBox = { width: 0, height: 0, above: null };
+const balloonBox = new Map(); // the predicate the balloon began on, if only the rules of the box define it
 
 function showBalloon(predicate, rect) {
   balloonRect = rect;
-  balloon.replaceChildren(...predicateSummary(predicate, balloonLinks));
+  const actions = [
+    ...(predicate.kind === "in the box" ? [] : [Object.assign(document.createElement("button"), {
+      type: "button", className: "ghost", textContent: "Show in the guide", onclick: () => { hideBalloon(); showPredicateDoc(predicate.name); },
+    })]),
+    Object.assign(document.createElement("button"), {
+      type: "button", className: "ghost", textContent: "Put in the box",
+      onclick: () => { hideBalloon(); editor.insert(predicateText(predicate, $("mode").value === "squall")); },
+    }),
+  ];
+  balloon.style.minWidth = trailBox.width ? `${trailBox.width}px` : "";
+  balloon.style.minHeight = trailBox.height ? `${trailBox.height}px` : "";
+  balloon.setAttribute("aria-label", `Documentation of ${predicate.name}`);
+  balloon.replaceChildren(...predicateSummary(predicate, balloonLinks), Object.assign(document.createElement("div"), { className: "row" }));
+  balloon.lastChild.append(...actions);
   balloon.hidden = false;
+  balloon.scrollTop = 0;
   const room = 8;
   const left = Math.max(room, Math.min(rect.left, innerWidth - balloon.offsetWidth - room));
   const below = rect.bottom + 4;
-  const top = below + balloon.offsetHeight + room > innerHeight && rect.top > balloon.offsetHeight + room ? rect.top - balloon.offsetHeight - 4 : below;
+  trailBox.above ??= below + balloon.offsetHeight + room > innerHeight && rect.top > balloon.offsetHeight + room;
+  const top = trailBox.above ? rect.top - balloon.offsetHeight - 4 : below;
+  trailBox = { width: Math.max(trailBox.width, balloon.offsetWidth), height: Math.max(trailBox.height, balloon.offsetHeight), above: trailBox.above };
   Object.assign(balloon.style, { left: `${left}px`, top: `${top}px` });
 }
 
-editor.hover = (found) => {
+// The pointer is on the predicate *found* ({name, rect}), or left it (null).
+function hoverPredicate(found) {
   if (!found && !balloon.hidden) {  // left the predicate: the balloon may be reached
     clearTimeout(balloonLeaving);
     balloonLeaving = setTimeout(hideBalloon, SETTINGS.editor.hover_leave_ms);
@@ -242,19 +285,47 @@ editor.hover = (found) => {
     return;
   }
   hideBalloon();
-  const predicate = found && guide.predicates.find((candidate) => candidate.name === found.name);
+  const predicate = found && predicateNamed(found.name, found.inBox);
   if (!predicate) return;
   balloonTrail.start(found.name);  // a new trail
+  trailBox = { width: 0, height: 0, above: null };
+  balloonBox.clear();
+  if (predicate.kind === "in the box") balloonBox.set(found.name, predicate);
   balloonOf = found.name;
   balloonTimer = setTimeout(() => showBalloon(predicate, found.rect), SETTINGS.editor.hover_delay_ms);
-};
-balloon.addEventListener("mousedown", (event) => event.preventDefault()); // the box keeps its focus, which a blur would end the balloon with
+}
+editor.hover = (found) => hoverPredicate(found && { ...found, inBox: true });
+
+// A predicate of a query shown on the page, in the colours of the box.
+const SHOWN = ".tk-predicate";
+const inDocumentation = (span) => span.closest("#mirror, .balloon, .guide-doc");
+document.addEventListener("mouseover", (event) => {
+  const span = event.target.closest?.(SHOWN);
+  if (span && !inDocumentation(span)) hoverPredicate({ name: span.textContent, rect: span.getBoundingClientRect(), inBox: false });
+});
+document.addEventListener("mouseout", (event) => {
+  const span = event.target.closest?.(SHOWN);
+  // (not a span the page took away, as the balloon does when a link changes it)
+  if (span?.isConnected && !inDocumentation(span)) hoverPredicate(null);
+});
+
 balloon.addEventListener("mouseenter", () => clearTimeout(balloonLeaving));
 balloon.addEventListener("mouseleave", () => {
   clearTimeout(balloonLeaving);
   balloonLeaving = setTimeout(hideBalloon, SETTINGS.editor.hover_leave_ms);
 });
-["input", "keydown", "scroll", "blur"].forEach((type) => input.addEventListener(type, hideBalloon));
+// What ends the balloon: typing in the box (not a modifier, not a copy), Escape, the box losing
+// the focus or any scroll, unless the pointer is on the balloon, which the visitor reads or copies from.
+const onBalloon = () => balloon.matches(":hover");
+input.addEventListener("keydown", (event) => {
+  const typing = !event.ctrlKey && !event.metaKey && !event.altKey &&
+    (event.key.length === 1 || ["Backspace", "Delete", "Enter", "Tab"].includes(event.key));
+  if (typing) hideBalloon();
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideBalloon(); });
+input.addEventListener("input", hideBalloon);
+input.addEventListener("blur", () => { if (!onBalloon()) hideBalloon(); });
+window.addEventListener("scroll", () => { if (!onBalloon()) hideBalloon(); }, true);
 
 // Both boxes get an example: the question in English, and its query in the
 // language chosen, when the bank of the assistant has one.
@@ -272,13 +343,21 @@ function pickQuestion(text) {
 let guide = { examples: {}, questions: [], moreQuestions: [], questionQueries: {}, questionTopics: {}, predicates: [], commands: [] };
 // The documentation of the predicate *name* in the guide, open and in view: where a link of a
 // rule, or the buttons back and forward, lead. The filter is cleared if it hides it.
+let savedFilter = null; // the filter of the guide when a link cleared it
+
 function showPredicateDoc(name) {
   const target = guide.predicates.find((predicate) => predicate.name === name);
   if (!target) return;
   openPredicate(name);
   $("guide").open = true;
   const filter = $("guide-filter");
-  if (filter.value && !matches(target, filter.value)) filter.value = "";
+  if (filter.value && !matches(target, filter.value)) {
+    savedFilter ??= filter.value;  // back to where the links began puts it back
+    filter.value = "";
+  } else if (guideTrail.at === 0 && savedFilter !== null) {
+    filter.value = savedFilter;
+    savedFilter = null;
+  }
   const find = () => [...$("guide-relations").children].find((item) => item.dataset.predicate === name);
   showGuide();
   if (!find()) {  // beyond the predicates listed: the filter keeps it alone
@@ -357,7 +436,7 @@ builder.addEventListener("submit", (event) => {
 });
 $("guide").addEventListener("toggle", showGuide);
 $("guide-queries").addEventListener("toggle", showGuide); // the examples are laid out for the width of their list
-$("guide-filter").addEventListener("input", showGuide);
+$("guide-filter").addEventListener("input", () => { savedFilter = null; showGuide(); });
 $("guide-more-filter").addEventListener("input", showGuide);
 // Another example question in the box of the assistant, whatever it holds.
 $("guide-shuffle").addEventListener("click", () => {

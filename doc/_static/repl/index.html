@@ -239,8 +239,11 @@
   .menu-items button, .rt-menu-items button { justify-content: flex-start; background: none; border: 0; border-radius: 6px; padding: .4rem .65rem; font-weight: 400; text-align: left; }
   .menu-items button:hover:not(:disabled), .rt-menu-items button:hover:not(:disabled) { background: var(--hover); }
   .menu-items hr { border: 0; border-top: 1px solid var(--border); margin: .25rem .2rem; width: auto; }
-  .balloon { position: fixed; z-index: 40; max-width: 26rem; padding: .35rem .7rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); font-size: .8125rem; }
+  .balloon { position: fixed; z-index: 40; max-width: 26rem; max-height: min(26rem, calc(100vh - 1rem)); overflow: auto; padding: .35rem .7rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); font-size: .8125rem; }
   .balloon p { margin: .25rem 0; }
+  .balloon .description:not(.open) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .signature code { font-weight: 600; color: var(--text); }
+  .used-by { margin: .25rem 0; }
   .balloon ul { margin: .25rem 0; padding-left: 1.2rem; }
   .balloon .note { white-space: pre-wrap; }
   .rule-link { text-decoration: underline dotted; cursor: pointer; }

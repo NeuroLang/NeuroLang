@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TOPICS, topicAt } from "../../../../../../../doc/_static/repl/docs.js";
+import { TOPICS, boxPredicate, predicateNameAt, topicAt } from "../../../../../../../doc/_static/repl/docs.js";
 import { setWords } from "../../../../../../../doc/_static/repl/highlight.js";
-import { Trail, matches, predicateText } from "../../../../../../../doc/_static/repl/guide.js";
+import { Trail, matches, predicateText, usedByIndex } from "../../../../../../../doc/_static/repl/guide.js";
 import { decodeShare, encodeShare } from "../../../../../../../doc/_static/repl/share.js";
 
 test("a shared query comes back as it was, accents, newlines and all", () => {
@@ -73,4 +73,37 @@ test("the links of the rules go back and forward as a history does", () => {
   assert.equal(trail.step(1), null);
   trail.follow("z", "x"); // from a documentation the trail was not at: it starts again
   assert.deepEqual(trail.around("z"), { back: "x", forward: null });
+});
+
+test("the predicate under the caret is the word applied there", () => {
+  const text = "ans(l) :- labels(l, n), (n > 1)\nlimb(x) :- labels(x, y)";
+  assert.equal(predicateNameAt(text, text.indexOf("labels") + 2), "labels");
+  assert.equal(predicateNameAt(text, text.indexOf("labels") + 6), "labels"); // at its end
+  assert.equal(predicateNameAt(text, text.lastIndexOf("labels") + 1), "labels"); // on the next line
+  assert.equal(predicateNameAt(text, 1), null); // a keyword
+  assert.equal(predicateNameAt(text, text.indexOf("n >") + 1), null);
+  assert.equal(predicateNameAt(text, 3, true), null); // SQUALL has none
+});
+
+test("the rules of the box define a predicate that is not run yet", () => {
+  const text = "% rules\nlimb(l) :-\n    schaefer(l, r),\n    (l > 3)\n\nlimb(l) :- tian(l, r)\nans(l) :- limb(l)";
+  const limb = boxPredicate(text, "limb");
+  assert.equal(limb.kind, "in the box");
+  assert.equal(limb.signature, "limb(l)");
+  assert.equal(limb.rules.length, 2);
+  assert.match(limb.rules[0], /^limb\(l\) :-\n {4}schaefer/);
+  assert.equal(boxPredicate(text, "schaefer"), null); // used, not defined
+  assert.equal(boxPredicate(text, "li.b"), null); // a name is not a pattern
+});
+
+test("who uses a predicate is read from the rules of the others", () => {
+  const index = usedByIndex([
+    { name: "a", rules: ["a(x) :- b(x), ~c(x)", "a(x) :- b(x)"] },
+    { name: "b", rules: ["b(x) :- c(x), a(x)"] },
+    { name: "c", rules: [] },
+  ]);
+  assert.deepEqual(index.get("b"), ["a"]);
+  assert.deepEqual(index.get("c"), ["a", "b"]);
+  assert.deepEqual(index.get("a"), ["b"]);
+  assert.equal(index.get("zzz"), undefined);
 });
