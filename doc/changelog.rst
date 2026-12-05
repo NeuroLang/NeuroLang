@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL page: the documentation of a derived or session predicate, in
+  the guide and in the balloon of the query box, shows its rules in Datalog
+  (the ones ``.datalog PREDICATE`` prints), eight at most.
+
 - The REPL page: a predicate of the query box under the pointer shows its
   documentation in a balloon (what it holds, its columns, where it comes
   from), as the guide lists it; the delay is ``editor.hover_delay_ms`` of

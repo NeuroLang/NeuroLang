@@ -1010,9 +1010,9 @@ def record_squall_rules(app, program: str) -> None:
         app.squall_rules.setdefault(name, []).append(rule)
 
 
-def _print_datalog_of(app, name: str) -> None:
+def idb_rules(app, name: str):
     """
-    Print the Datalog rules of the predicate *name*.
+    Return the rules of the predicate *name*, or None if it has none.
 
     A predicate defined in SQUALL during the session has its rules as
     SQUALL translated them; any other has its rules as the engine holds
@@ -1020,12 +1020,26 @@ def _print_datalog_of(app, name: str) -> None:
     """
     rules = app.squall_rules.get(name)
     if rules is None:
-        symbol_table = app._nl.program_ir.symbol_table
-        value = symbol_table.get(Symbol(name))
+        value = app._nl.program_ir.symbol_table.get(Symbol(name))
         if not isinstance(value, DatalogUnion):
-            _warn(app, f"{name!r} is not an IDB predicate.")
-            return
+            return None
         rules = value.formulas
+    return rules
+
+
+def predicate_rules(app, name: str) -> list:
+    """Return the Datalog text of each rule of *name*, none if it has no
+    rules (a relation, a function)."""
+    printer = DatalogPrettyPrinter()
+    return [printer.walk(rule) for rule in idb_rules(app, name) or ()]
+
+
+def _print_datalog_of(app, name: str) -> None:
+    """Print the Datalog rules of the predicate *name*."""
+    rules = idb_rules(app, name)
+    if rules is None:
+        _warn(app, f"{name!r} is not an IDB predicate.")
+        return
     printer = DatalogPrettyPrinter()
     documentation = program_documentation(app._nl.program_ir).get(name)
     doc = () if documentation is None else (printer.walk(

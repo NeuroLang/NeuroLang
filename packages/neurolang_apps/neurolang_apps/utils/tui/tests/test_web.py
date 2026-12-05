@@ -809,6 +809,18 @@ class TestRatingAQuery:
         assert reply.failed and not reply.ratable
 
 
+def test_the_predicates_of_rules_come_with_their_rules(repl):
+    """The page shows the rule of an IDB predicate beside its documentation."""
+    repl.submit("greeted(p) :- person(p)")
+    repl.submit("greeted(p) :- person(p), (p == 'a')")
+    named = {p["name"]: p for p in repl.predicates()}
+    assert named["greeted"]["kind"] == "session"
+    assert len(named["greeted"]["rules"]) == 2
+    assert all(rule.startswith("greeted(") and ":-" in rule
+               for rule in named["greeted"]["rules"])
+    assert named["person"]["rules"] == []  # a relation has none
+
+
 def test_the_iris_of_an_ontology_are_not_listed(repl):
     nl = repl.app._nl
     nl.add_tuple_set([("a", "b")], name="rdfs:label")

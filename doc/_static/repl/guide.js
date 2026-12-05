@@ -96,6 +96,7 @@ export function renderExamples(list, queries, pick, title = "Put this query in t
   }));
 }
 
+const MAX_RULES = 8; // the rules of a predicate shown, the rest counted
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const KIND_TEXT = {
   stored: "a table of the engine's data",
@@ -149,6 +150,8 @@ export function predicateSummary(predicate) {
     element("p", { textContent: predicate.description || "No description yet." }),
     ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
       element("code", { textContent: column.name }), ` · ${column.sort}, ${column.type}`)))] : []),
+    ...(predicate.rules?.length ? [element("pre", { className: "rules", textContent: predicate.rules.slice(0, MAX_RULES).join("\n\n") +
+      (predicate.rules.length > MAX_RULES ? `\n\n… ${predicate.rules.length - MAX_RULES} more rules` : "") })] : []),
     element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
   ];
 }
