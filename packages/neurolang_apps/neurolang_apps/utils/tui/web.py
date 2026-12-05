@@ -809,7 +809,8 @@ class WebRepl:
         ``signature`` as ``.predicates`` shows it, and its
         ``description``, if any, with its ``arguments``: the ``columns``,
         ``sort`` and ``type`` of each. Those of the ``%%`` documentation
-        of the predicate in the program win over the engine's.
+        of the predicate in the program win over the engine's. The
+        ``rules`` of a derived or session predicate are its Datalog text.
         """
         engine = self.app.settings.engine_name
         signatures = engine_registry.get_signatures(engine) if engine else {}
@@ -828,7 +829,10 @@ class WebRepl:
              "description": info.description or described.get(
                  info.name, {}
              ).get("description", ""),
-             "arguments": _arguments(info, described)}
+             "arguments": _arguments(info, described),
+             # the rules of an IDB predicate, in Datalog
+             "rules": session.predicate_rules(self.app, info.name)
+             if info.kind in ("derived", "session") else []}
             for info in infos
         ]
 
