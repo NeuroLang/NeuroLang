@@ -19,6 +19,18 @@ Unreleased
 
 **New features:**
 
+- The REPL page, the balloon of a predicate: it opens on a predicate of a
+  query shown on the page (the assistant's, the examples') as well as of the
+  box, and on one whose rules the box defines before they are run; it keeps
+  its size and place along the links, scrolls when long, gives the signature
+  first and the description clamped (a click reads it all), lists the
+  predicates that use the predicate, and has *Show in the guide* and *Put in
+  the box*; Escape closes it, a modifier or a copy does not, a page scroll
+  does (not with the pointer on it). A predicate under the caret says what it
+  is in the hint line, with a button to its documentation in the guide.
+  The guide closes the documentation a link opened when the next link is
+  followed, and puts the filter back when the links are gone back through.
+
 - The REPL page: in the rules of a predicate's documentation, the predicates
   the page knows are links. In the guide, a link opens that predicate's
   documentation (the filter cleared if it hides it); in the balloon of the

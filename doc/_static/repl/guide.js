@@ -98,9 +98,9 @@ export function renderExamples(list, queries, pick, title = "Put this query in t
   }));
 }
 
-const MAX_RULES = 8; // the rules of a predicate shown, the rest counted
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const KIND_TEXT = {
+  "in the box": "defined in the code box, not run yet",
   stored: "a table of the engine's data",
   derived: "defined by rules of the engine",
   session: "defined in this session",
@@ -149,6 +149,33 @@ function disclosure(label, panel, key) {
 export function openPredicate(name) {
   opened.add(`relation:${name}`);
 }
+
+const isOpen = (name) => opened.has(`relation:${name}`);
+// The documentations a link opened (not the visitor's button): the next link closes them, so that
+// following links does not leave every documentation seen open.
+const linkOpened = new Set();
+const leave = (name) => { if (name && linkOpened.delete(name)) opened.delete(`relation:${name}`); };
+const arrive = (name, wasOpen) => { if (!wasOpen) linkOpened.add(name); };
+
+// The predicates whose rules use each predicate, by name: ``{name: [user, ...]}`` as a Map, sorted.
+export function usedByIndex(predicates) {
+  const index = new Map();
+  for (const predicate of predicates) {
+    for (const rule of predicate.rules ?? []) {
+      for (const line of rule.split("\n")) {
+        for (const [kind, word] of tokens(line)) {
+          if (kind === "predicate" && word !== predicate.name) {
+            if (!index.has(word)) index.set(word, new Set());
+            index.get(word).add(predicate.name);
+          }
+        }
+      }
+    }
+  }
+  return new Map([...index].map(([name, users]) => [name, [...users].sort()]));
+}
+
+const MAX_USERS = 12; // the predicates listed as using one, the rest counted
 
 // The way through the documentations by the links of their rules, as a browser's history: *follow* a
 // link from a predicate adds the one it leads to after it (the ones forward are forgotten), *step*
@@ -206,19 +233,29 @@ function ruleNodes(text, links, from) {
 }
 
 // What is known of *predicate*: what it holds, its columns and where it comes from; with *links*
-// ({known(name), open(name, from), around(name), step(direction)}), the predicates its rules use
-// lead to their documentation, and buttons go back and forward along the trail (see Trail).
+// ({known(name), open(name, from), around(name), step(direction), usedBy(name)}), the predicates its
+// rules use lead to their documentation, so do those whose rules use it, and buttons go back and
+// forward along the trail (see Trail). Its signature comes first, its description (read in full by a
+// click, where the page clamps it) after its columns.
 export function predicateSummary(predicate, links = null) {
   const columns = columnDocs(predicate);
   const around = links?.around(predicate.name);
+  const users = (links?.usedBy(predicate.name) ?? []).filter((name) => links.known(name));
+  const description = element("p", {
+    className: "description", textContent: predicate.description || "No description yet.", title: "Click to read it all",
+  });
+  description.addEventListener("click", () => description.classList.toggle("open"));
   return [
-    element("p", { textContent: predicate.description || "No description yet." }),
+    element("p", { className: "note signature" }, element("code", { textContent: predicate.signature }), ` — ${KIND_TEXT[predicate.kind] ?? predicate.kind}`),
     ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
       element("code", { textContent: column.name }), ` · ${column.sort}, ${column.type}`)))] : []),
-    ...(predicate.rules?.length ? [element("pre", { className: "rules" },
-      ...ruleNodes(predicate.rules.slice(0, MAX_RULES).join("\n\n"), links, predicate.name),
-      ...(predicate.rules.length > MAX_RULES ? [`\n\n… ${predicate.rules.length - MAX_RULES} more rules`] : []))] : []),
-    element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
+    description,
+    ...(predicate.rules?.length ? [element("pre", { className: "rules" }, ...ruleNodes(predicate.rules.join("\n\n"), links, predicate.name))] : []),
+    ...(users.length ? [element("p", { className: "note used-by" }, "Used by ", ...users.slice(0, MAX_USERS).flatMap((name, index) => [
+      ...(index ? [", "] : []),
+      element("a", { href: "#", className: "rule-link", textContent: name, title: `Documentation of ${name}`,
+        onclick: (event) => { event.preventDefault(); links.open(name, predicate.name); } })]),
+      ...(users.length > MAX_USERS ? [` and ${users.length - MAX_USERS} more`] : []))] : []),
     ...(around && (around.back || around.forward) ? [element("div", { className: "row" },
       ...(around.back ? [element("button", { type: "button", className: "ghost", textContent: `← Back to ${around.back}`, onclick: () => links.step(-1) })] : []),
       ...(around.forward ? [element("button", { type: "button", className: "ghost", textContent: `Forward to ${around.forward} →`, onclick: () => links.step(1) })] : []))] : []),
@@ -235,7 +272,7 @@ function predicateDoc(predicate, squall, { put, replace, links }) {
   return element("div", { className: "guide-doc" }, ...predicateSummary(predicate, links), element("div", { className: "row" }, ...actions));
 }
 
-const guideTrail = new Trail(); // the documentations of the guide gone through by links
+export const guideTrail = new Trail(); // the documentations of the guide gone through by links
 
 // Fill *list* with the predicates that match *filter*, each with its documentation under a button; a
 // click on the predicate gives its text to *pick*, and the buttons of its documentation use *replace* to
@@ -244,11 +281,27 @@ const guideTrail = new Trail(); // the documentations of the guide gone through 
 export function renderPredicates(list, predicates, filter, pick, squall = false, limit = 200, replace = pick, navigate = null) {
   const shown = predicates.filter((predicate) => matches(predicate, filter));
   const names = new Set(predicates.map((predicate) => predicate.name));
+  const used = usedByIndex(predicates);
   const links = navigate && {
     known: (name) => names.has(name),
-    open: (name, from) => { guideTrail.follow(name, from); navigate(name); },
+    open: (name, from) => {
+      const was = isOpen(name);
+      leave(from);
+      guideTrail.follow(name, from);
+      navigate(name);
+      arrive(name, was);
+    },
     around: (name) => guideTrail.around(name),
-    step: (direction) => { const name = guideTrail.step(direction); if (name) navigate(name); },
+    step: (direction) => {
+      const left = guideTrail.names[guideTrail.at];
+      const name = guideTrail.step(direction);
+      if (!name) return;
+      const was = isOpen(name);
+      leave(left);
+      navigate(name);
+      arrive(name, was);
+    },
+    usedBy: (name) => used.get(name) ?? [],
   };
   list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
     const button = element("button", {

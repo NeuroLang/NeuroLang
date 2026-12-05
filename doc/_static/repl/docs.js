@@ -55,3 +55,36 @@ export function topicAt(text, position, squall = false) {
   }
   return null;
 }
+
+// The name of the predicate (a word applied: ``name(``) at *position* of *text*, or null.
+export function predicateNameAt(text, position, squall = false) {
+  if (squall) return null;
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    if (position <= offset + line.length) {
+      const column = position - offset;
+      let start = 0;
+      for (const [kind, fragment] of tokens(line, squall)) {
+        const end = start + fragment.length;
+        if (start <= column && column <= end && kind === "predicate") return fragment;
+        start = end;
+      }
+      return null;
+    }
+    offset += line.length + 1;
+  }
+  return null;
+}
+
+// What the rules of *text*, the code box, say of the predicate *name* that is not run yet: a predicate
+// as the engine lists them, of the kind "in the box", or null if no rule of the box defines it.
+export function boxPredicate(text, name) {
+  const head = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(([^)]*)\\)\\s*(:-|←)`);
+  const rules = text.split(/\n(?=\S)/).map((statement) => statement.trim()).filter((statement) => head.test(statement));
+  if (!rules.length) return null;
+  const [, columns] = head.exec(rules[0]);
+  return {
+    name, kind: "in the box", signature: `${name}(${columns.trim()})`, arguments: [], rules,
+    description: "Defined by the rules of the code box, which have not been run yet.",
+  };
+}
