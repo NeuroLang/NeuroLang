@@ -1,6 +1,8 @@
 // The lists of the page that put text in the code box: the examples of the
 // engine and its predicates. The page gives the box; these only draw the lists.
 
+import { tokens } from "./highlight.js";
+
 function element(tag, properties = {}, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
   node.append(...children);
@@ -143,41 +145,81 @@ function disclosure(label, panel, key) {
   return button;
 }
 
-// What is known of *predicate*: what it holds, its columns and where it comes from.
-export function predicateSummary(predicate) {
+// The predicate whose rule led to the documentation of a predicate, by name, for a way back.
+const cameFrom = new Map();
+
+// Open the documentation of the predicate *name* in the lists, as the one that *from*'s rule led to.
+export function openPredicate(name, from) {
+  opened.add(`relation:${name}`);
+  if (from) cameFrom.set(name, from);
+  else cameFrom.delete(name);
+}
+
+// The nodes of the Datalog text of a rule, coloured as the box colours it, its predicates that
+// *links*.known knows being links that call *links*.open(name, from).
+function ruleNodes(text, links, from) {
+  const nodes = [];
+  text.split("\n").forEach((line, index) => {
+    if (index) nodes.push("\n");
+    for (const [kind, fragment] of tokens(line)) {
+      if (kind === "predicate" && fragment !== from && links?.known(fragment)) {
+        nodes.push(element("a", {
+          href: "#", className: "tk-predicate rule-link", textContent: fragment, title: `Documentation of ${fragment}`,
+          onclick: (event) => { event.preventDefault(); links.open(fragment, from); },
+        }));
+      } else {
+        nodes.push(kind ? element("span", { className: `tk-${kind}`, textContent: fragment }) : fragment);
+      }
+    }
+  });
+  return nodes;
+}
+
+// What is known of *predicate*: what it holds, its columns and where it comes from; with *links*
+// ({known(name), open(name, from), from(name)}), the predicates its rules use lead to their
+// documentation, and a button goes back to the one whose rule led here, from(name).
+export function predicateSummary(predicate, links = null) {
   const columns = columnDocs(predicate);
+  const from = links?.from(predicate.name);
   return [
     element("p", { textContent: predicate.description || "No description yet." }),
     ...(columns.length ? [element("ul", {}, ...columns.map((column) => element("li", {},
       element("code", { textContent: column.name }), ` · ${column.sort}, ${column.type}`)))] : []),
-    ...(predicate.rules?.length ? [element("pre", { className: "rules", textContent: predicate.rules.slice(0, MAX_RULES).join("\n\n") +
-      (predicate.rules.length > MAX_RULES ? `\n\n… ${predicate.rules.length - MAX_RULES} more rules` : "") })] : []),
+    ...(predicate.rules?.length ? [element("pre", { className: "rules" },
+      ...ruleNodes(predicate.rules.slice(0, MAX_RULES).join("\n\n"), links, predicate.name),
+      ...(predicate.rules.length > MAX_RULES ? [`\n\n… ${predicate.rules.length - MAX_RULES} more rules`] : []))] : []),
     element("p", { className: "note", textContent: `${predicate.signature} — ${KIND_TEXT[predicate.kind] ?? predicate.kind}` }),
+    ...(from && links?.known(from) ? [element("button", { type: "button", className: "ghost", textContent: `↩ Back to ${from}`, onclick: () => links.open(from) })] : []),
   ];
 }
 
 // Its summary and ways to use it.
-function predicateDoc(predicate, squall, { put, replace }) {
+function predicateDoc(predicate, squall, { put, replace, links }) {
   const all = squall ? null : showAllQuery(predicate);
   const actions = [
     element("button", { type: "button", className: "ghost", textContent: "Put in the box", onclick: () => put(predicateText(predicate, squall)) }),
     ...(all ? [element("button", { type: "button", className: "ghost", textContent: "Show all its rows", onclick: () => replace(all) })] : []),
   ];
-  return element("div", { className: "guide-doc" }, ...predicateSummary(predicate), element("div", { className: "row" }, ...actions));
+  return element("div", { className: "guide-doc" }, ...predicateSummary(predicate, links), element("div", { className: "row" }, ...actions));
 }
 
 // Fill *list* with the predicates that match *filter*, each with its documentation under a button; a
 // click on the predicate gives its text to *pick*, and the buttons of its documentation use *replace* to
-// put a whole query in the box.
-export function renderPredicates(list, predicates, filter, pick, squall = false, limit = 200, replace = pick) {
+// put a whole query in the box. The predicates of a rule in a documentation are links that call
+// *navigate*(name, from), if given.
+export function renderPredicates(list, predicates, filter, pick, squall = false, limit = 200, replace = pick, navigate = null) {
   const shown = predicates.filter((predicate) => matches(predicate, filter));
+  const names = new Set(predicates.map((predicate) => predicate.name));
+  const links = navigate && { known: (name) => names.has(name), open: navigate, from: (name) => cameFrom.get(name) };
   list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
     const button = element("button", {
       type: "button", className: "guide-item", title: predicate.description || "Put this predicate in the box",
     }, element("code", { textContent: predicate.signature }), element("span", { className: "guide-kind", textContent: predicate.kind }));
     button.addEventListener("click", () => pick(predicateText(predicate, squall)));
-    const doc = predicateDoc(predicate, squall, { put: pick, replace });
-    return element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
+    const doc = predicateDoc(predicate, squall, { put: pick, replace, links });
+    const item = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
+    item.dataset.predicate = predicate.name;
+    return item;
   }));
   if (shown.length > limit) list.append(element("li", { className: "note", textContent: `…and ${shown.length - limit} more: filter them.` }));
   return shown.length;

@@ -239,10 +239,12 @@
   .menu-items button, .rt-menu-items button { justify-content: flex-start; background: none; border: 0; border-radius: 6px; padding: .4rem .65rem; font-weight: 400; text-align: left; }
   .menu-items button:hover:not(:disabled), .rt-menu-items button:hover:not(:disabled) { background: var(--hover); }
   .menu-items hr { border: 0; border-top: 1px solid var(--border); margin: .25rem .2rem; width: auto; }
-  .balloon { position: fixed; z-index: 40; max-width: 26rem; padding: .35rem .7rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); font-size: .8125rem; pointer-events: none; }
+  .balloon { position: fixed; z-index: 40; max-width: 26rem; padding: .35rem .7rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); font-size: .8125rem; }
   .balloon p { margin: .25rem 0; }
   .balloon ul { margin: .25rem 0; padding-left: 1.2rem; }
   .balloon .note { white-space: pre-wrap; }
+  .rule-link { text-decoration: underline dotted; cursor: pointer; }
+  .guide-list > li.flash { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); transition: outline-color 1.2s; }
   .rules { margin: .25rem 0; padding: .4rem .6rem; background: var(--sunken); border-radius: 4px; font: .75rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   #hint { margin: -.15rem 0 0; }
   #hint:empty { display: none; }

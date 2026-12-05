@@ -13,7 +13,7 @@ import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
 import { keepHistory } from "./undo.js";
 import { layoutQuery } from "./layout.js";
-import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, startingQuery, suggestedQuestion } from "./guide.js";
+import { exampleQuestion, renderGroupedQuestions, queryOf, questionOf, filterQuestions, renderCommands, renderExamples, renderPredicates, predicateSummary, openPredicate, matches, startingQuery, suggestedQuestion } from "./guide.js";
 import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
@@ -194,15 +194,36 @@ balloon.setAttribute("role", "tooltip");
 document.body.append(balloon);
 let balloonOf = null; // the name of the predicate shown or about to be
 let balloonTimer = 0;
+let balloonLeaving = 0; // the pointer left the predicate: the balloon goes unless it comes to it
+const balloonFrom = new Map(); // the predicate whose rule led to the one shown, by name
+const balloonLinks = {
+  known: (name) => guide.predicates.some((p) => p.name === name),
+  open: (name, from) => showBalloonOf(name, from),
+  from: (name) => balloonFrom.get(name),
+};
 
 function hideBalloon() {
   clearTimeout(balloonTimer);
+  clearTimeout(balloonLeaving);
   balloonOf = null;
   balloon.hidden = true;
 }
 
+// The balloon follows a link of a rule: the predicate *name*'s documentation, in the same place.
+function showBalloonOf(name, from) {
+  const predicate = guide.predicates.find((candidate) => candidate.name === name);
+  if (!predicate || !balloonRect) return;
+  if (from) balloonFrom.set(name, from);
+  else balloonFrom.delete(name);
+  balloonOf = name;
+  showBalloon(predicate, balloonRect);
+}
+
+let balloonRect = null; // where the balloon is anchored: the box of the predicate it began on
+
 function showBalloon(predicate, rect) {
-  balloon.replaceChildren(...predicateSummary(predicate));
+  balloonRect = rect;
+  balloon.replaceChildren(...predicateSummary(predicate, balloonLinks));
   balloon.hidden = false;
   const room = 8;
   const left = Math.max(room, Math.min(rect.left, innerWidth - balloon.offsetWidth - room));
@@ -212,13 +233,28 @@ function showBalloon(predicate, rect) {
 }
 
 editor.hover = (found) => {
-  if (found?.name === balloonOf) return;
+  if (!found && !balloon.hidden) {  // left the predicate: the balloon may be reached
+    clearTimeout(balloonLeaving);
+    balloonLeaving = setTimeout(hideBalloon, SETTINGS.editor.hover_leave_ms);
+    return;
+  }
+  if (found?.name === balloonOf) {
+    clearTimeout(balloonLeaving);
+    return;
+  }
   hideBalloon();
   const predicate = found && guide.predicates.find((candidate) => candidate.name === found.name);
   if (!predicate) return;
+  balloonFrom.clear();  // a new trail
   balloonOf = found.name;
   balloonTimer = setTimeout(() => showBalloon(predicate, found.rect), SETTINGS.editor.hover_delay_ms);
 };
+balloon.addEventListener("mousedown", (event) => event.preventDefault()); // the box keeps its focus, which a blur would end the balloon with
+balloon.addEventListener("mouseenter", () => clearTimeout(balloonLeaving));
+balloon.addEventListener("mouseleave", () => {
+  clearTimeout(balloonLeaving);
+  balloonLeaving = setTimeout(hideBalloon, SETTINGS.editor.hover_leave_ms);
+});
 ["input", "keydown", "scroll", "blur"].forEach((type) => input.addEventListener(type, hideBalloon));
 
 // Both boxes get an example: the question in English, and its query in the
@@ -235,6 +271,27 @@ function pickQuestion(text) {
 
 // The questions and examples of the engine and its predicates, which put their text in a box.
 let guide = { examples: {}, questions: [], moreQuestions: [], questionQueries: {}, questionTopics: {}, predicates: [], commands: [] };
+// The documentation of the predicate *name* in the guide, open and in view: where a link of the
+// rule of the predicate *from* leads. The filter is cleared if it hides it.
+function showPredicateDoc(name, from) {
+  const target = guide.predicates.find((predicate) => predicate.name === name);
+  if (!target) return;
+  openPredicate(name, from);
+  $("guide").open = true;
+  const filter = $("guide-filter");
+  if (filter.value && !matches(target, filter.value)) filter.value = "";
+  const find = () => [...$("guide-relations").children].find((item) => item.dataset.predicate === name);
+  showGuide();
+  if (!find()) {  // beyond the predicates listed: the filter keeps it alone
+    filter.value = name;
+    showGuide();
+  }
+  const item = find();
+  item?.scrollIntoView({ block: "center", behavior: "smooth" });
+  item?.classList.add("flash");
+  setTimeout(() => item?.classList.remove("flash"), 1500);
+}
+
 function showGuide() {
   if (!$("guide").open) return;
   const squall = $("mode").value === "squall";
@@ -260,7 +317,7 @@ function showGuide() {
     putQuery(query);
     hideSummary();
     input.focus();
-  });
+  }, showPredicateDoc);
   renderCommands($("guide-commands"), guide.commands, $("guide-filter").value, (name) => editor.insert(name), (topic) => run(`.help ${topic}`));
   showBuilder();
 }

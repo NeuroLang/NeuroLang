@@ -19,6 +19,13 @@ Unreleased
 
 **New features:**
 
+- The REPL page: in the rules of a predicate's documentation, the predicates
+  the page knows are links. In the guide, a link opens that predicate's
+  documentation (the filter cleared if it hides it) with a button back; in
+  the balloon of the query box, which the pointer may now reach, it shows
+  that predicate's documentation in its place, with a button back
+  (``editor.hover_leave_ms`` of ``settings.yaml``).
+
 - The REPL page: the documentation of a derived or session predicate, in
   the guide and in the balloon of the query box, shows its rules in Datalog
   (the ones ``.datalog PREDICATE`` prints), eight at most.
