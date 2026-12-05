@@ -2195,6 +2195,80 @@ def test_a_guests_sessions_have_no_key_of_the_server(serve):
     assert serve.BRING_KEY_ENV == local_backend.BRING_KEY_ENV
 
 
+def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
+    """An admin gives the group guest an assistant: every guest has it, with
+    its key and not those of the server; Claude Code is never theirs."""
+    from neurolang_apps.utils.llm.config import MULTI_USER_ENV
+
+    users = _users(serve, tmp_path, ann=("a", ["admin"]))
+    # without one, they bring their key
+    assert serve.session_identity(users, "guest:abc", ["SERVER_KEY"])[0] == {
+        "SERVER_KEY": None, serve.BRING_KEY_ENV: "1", MULTI_USER_ENV: "1"}
+    users.change_group("guest", llm={
+        "provider": "openrouter", "model": "m", "key": "guest-key"})
+    env, group = serve.session_identity(users, "guest:abc", ["SERVER_KEY"])
+    assert group == "guest" and env["SERVER_KEY"] is None
+    assert serve.BRING_KEY_ENV not in env and env[MULTI_USER_ENV] == "1"
+    assert json.loads(env[serve.ASSISTANT_ENV])["key"] == "guest-key"
+    assert users.status("guest:abc")["assistant"] == "group"
+    assert users.own_key("guest:abc")  # they may still give theirs
+    # The sign-in of whoever runs the server is not for guests.
+    users.change_group("guest", claude_code=True)
+    assert not users.claude_code("guest:abc")
+    users.change_group("guest", budget={"dollars": 1})
+    assert users.budget("guest:abc") == {"dollars": 1.0}
+    users.change_group("guest", llm={"remove": True})
+    assert serve.BRING_KEY_ENV in serve.session_identity(
+        users, "guest:abc", [])[0]
+
+
+def test_the_welcome_message_is_the_guest_groups(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]))
+    assert users.welcome() == ""
+    users.change_group("guest", welcome="  Welcome!\nAsk away.  ")
+    assert users.welcome() == "Welcome!\nAsk away."
+    assert users.group_status("guest")["welcome"] == "Welcome!\nAsk away."
+    assert serve.Users(users.path).welcome() == "Welcome!\nAsk away."  # kept
+    with pytest.raises(ValueError, match="at most"):
+        users.change_group("guest", welcome="x" * (serve.WELCOME_MAX + 1))
+    users.change_group("guest", welcome="")
+    assert users.welcome() == ""
+    assert "guest" not in users.group_envs()  # nothing left: forgotten
+    users.path.write_text(users.path.read_text() + "groups:\n  guest:\n"
+                          "    welcome: [1]\n")
+    with pytest.raises(SystemExit):
+        serve.read_users_file(users.path)
+
+
+def test_the_console_sets_the_guests_and_the_login_page_shows_it(
+    serve, tmp_path
+):
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               guests=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    try:
+        assert _json_at(port, "GET", "/login/options")[1]["welcome"] == ""
+        _json_of(port, "/admin/api/group", "ann", "ann-pw", {
+            "name": "guest", "welcome": "Hello, visitor.",
+            "llm": {"provider": "openrouter", "model": "m", "key": "k-g"}})
+        options = _json_at(port, "GET", "/login/options")[1]
+        assert options["welcome"] == "Hello, visitor."
+        assert options["guest_assistant"] is True and "k-g" not in str(options)
+        state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
+        assert state["guests"]["enabled"] is True
+        assert state["guests"]["welcome"] == "Hello, visitor."
+        assert "k-g" not in json.dumps(state)
+        # only an admin sets them
+        assert _status(port, "/admin/api/group", _basic("x", "bob"), "POST",
+                       {"name": "guest", "welcome": "x"}) in (401, 403)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_writers_of_the_users_file_in_two_processes_lose_nothing(
     serve, tmp_path
 ):
@@ -2580,7 +2654,8 @@ def _json_at(port, method, path, headers=None, body=None):
 def test_a_user_signs_in_with_orcid(orcid_server):
     port, users = orcid_server
     assert _json_at(port, "GET", "/login/options")[1] == {
-        "guests": False, "orcid": True, "mcp": False}
+        "guests": False, "orcid": True, "mcp": False, "welcome": "",
+        "guest_assistant": False}
     status, headers = _http(port, "GET", "/login/orcid?next=/admin")
     location = headers["Location"]
     assert location.startswith("https://orcid.example/authorize?")

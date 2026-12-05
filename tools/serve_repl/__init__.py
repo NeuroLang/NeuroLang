@@ -228,9 +228,12 @@ DASHBOARD_PREFIX = "/admin/logs/"
 LOGIN_COOKIE = "neurolang_login"
 LOGIN_DAYS = 7
 # A guest (--guests): a name of its own, which no user has (theirs have no
-# ':'), in the group guest; they bring their own key.
+# ':'), in the group guest; they bring their own key, unless an admin gave
+# that group an assistant, which they answer with.
 GUEST_PREFIX = "guest:"
 GUEST_GROUP = "guest"
+#: The characters of the welcome message of the login page, at most.
+WELCOME_MAX = 2000
 BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
 # The variables of a session's process telling its user's assistant (JSON:
 # provider, model, base_url, key) and that they may not give their own key.
@@ -910,7 +913,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._reply_json({
                     "name": "guest", "guest": True, "groups": [GUEST_GROUP],
                     "admin": False, "providers": _providers(),
-                    "assistant": {"assistant": "none", "own_key": True},
+                    "assistant": self.users.status(self.user),
                 })
             return self._reply_json(
                 {"error": "A guest has no account: bring your key in the "
@@ -1202,6 +1205,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                           if group in e["groups"]),
                         **self.users.group_status(group)}
                        for group in named],
+            # the guests: whether they come in, the assistant they answer
+            # with (their group's) and the message of the login page
+            "guests": {"enabled": self.guests,
+                       **self.users.group_status(GUEST_GROUP)},
             # the admin's also have Claude Code (no key; the server's sign-in)
             "providers": [*_providers(), {
                 "id": CLAUDE_CODE, "model": "sonnet", "base_url": "",
@@ -1299,7 +1306,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                     body.get("own_key"),
                                     body.get("claude_code"),
                                     body.get("budget"),
-                                    _default_name(body.get("llm_default")))
+                                    _default_name(body.get("llm_default")),
+                                    body.get("welcome"))
             return {"ok": True}
         if path == "/admin/api/merge-orcid":
             into = str(body.get("into", ""))
@@ -1383,9 +1391,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/login/guest":
             return self._guest()
         if path == "/login/options" and self.command == "GET":
-            return self._reply_json({"guests": self.guests,
-                                     "orcid": self.orcid is not None,
-                                     "mcp": bool(self.mcp)})
+            return self._reply_json({
+                "guests": self.guests, "orcid": self.orcid is not None,
+                "mcp": bool(self.mcp), "welcome": self.users.welcome(),
+                "guest_assistant": bool(self.users.assistant(GUEST_PREFIX))})
         if path.startswith(("/login/orcid", "/login/request")):
             if self.orcid is None:
                 return self._reply_json({"error": "no ORCID here"}, 404)
@@ -2177,8 +2186,13 @@ def read_users_file(path: Path, new: bool = False) -> tuple:
         entry = dict(entry or {})
         group = {"env": _env(path, f"the group {name}", entry.get("env"))}
         _read_assistant(path, f"the group {name}", entry)
+        if not isinstance(entry.get("welcome", ""), str) or \
+                len(entry.get("welcome", "")) > WELCOME_MAX:
+            sys.exit(f"{path}: the welcome message of the group {name} is "
+                     f"a text of at most {WELCOME_MAX} characters")
         group.update({k: entry[k] for k in ("llm", "llms", "own_key",
-                                            "claude_code", "budget", "llm_default")
+                                            "claude_code", "budget", "llm_default",
+                                            "welcome")
                       if k in entry})
         kept[str(name)] = group
     return {str(name): entry for name, entry in users.items()}, kept
@@ -2331,8 +2345,16 @@ class Users:
     def check(self, name: str, password: bytes) -> bool:
         return check_password(self.current(), name, password)
 
+    def _entry(self, name: str) -> dict:
+        """Return the entry of *name*: a user's, or a guest's, who has no
+        account, is of the group ``guest`` and has nothing else."""
+        users = self.current()
+        if name.startswith(GUEST_PREFIX):
+            return {"groups": [GUEST_GROUP], "env": {}}
+        return users.get(name, {})
+
     def groups(self, name: str) -> list:
-        return list(self.current().get(name, {}).get("groups", []))
+        return list(self._entry(name).get("groups", []))
 
     def is_admin(self, name: str) -> bool:
         return self.ADMIN in self.groups(name)
@@ -2346,7 +2368,7 @@ class Users:
         """Return the variables of the sessions of *name*: those of their
         groups (of the first, by name, that has one), and their own over
         them."""
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         env = {}
         groups = self.group_envs()
         for group in entry.get("groups", []):
@@ -2359,7 +2381,7 @@ class Users:
         theirs then those of their groups, by name, each with whose it is,
         ``source`` (``own`` or ``group:NAME``), and its ``id``
         (``SOURCE/NAME``)."""
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         owners = [("own", entry)] + [
             (f"group:{group}", self._groups.get(group, {}))
             for group in entry.get("groups", [])]
@@ -2374,7 +2396,7 @@ class Users:
         (``llm_choice``, an id of :meth:`assistants`) if they still may,
         else their first; or None."""
         assistants = self.assistants(name)
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         owners = [("own", entry)] + [
             (f"group:{group}", self._groups.get(group, {}))
             for group in entry.get("groups", [])]
@@ -2396,7 +2418,7 @@ class Users:
     def own_key(self, name: str) -> bool:
         """Whether *name* may give their own key: as they say, else not if
         one of their groups says not, else they may."""
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         if "own_key" in entry:
             return entry["own_key"]
         return all(self._groups.get(g, {}).get("own_key", True)
@@ -2441,7 +2463,7 @@ class Users:
         """The most *name* may spend a month (``dollars``, ``tokens``): as
         they say, else as the first of their groups, by name, that says;
         none (``{}``) if no one does."""
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         if entry.get("budget"):
             return entry["budget"]
         return next((self._groups[g]["budget"]
@@ -2453,7 +2475,9 @@ class Users:
         which runs on the sign-in of the user running the server: as they
         say, else if one of their groups says so; never unless an admin said
         so."""
-        entry = self.current().get(name, {})
+        if name.startswith(GUEST_PREFIX):  # the sign-in of whoever runs it
+            return False
+        entry = self._entry(name)
         if "claude_code" in entry:
             return entry["claude_code"]
         return any(self._groups.get(g, {}).get("claude_code", False)
@@ -2463,7 +2487,7 @@ class Users:
         """Return the variables of the sessions of *name* and their groups,
         as :class:`~neurolang_apps.utils.tui.sessions.Sessions` asks: their
         assistant and whether they may give their own key go there too."""
-        entry = self.current().get(name, {})
+        entry = self._entry(name)
         env = self.env(name)
         assistant = self.assistant(name)
         if assistant:
@@ -2483,7 +2507,7 @@ class Users:
         """Return, for the console and the account page, whose assistant
         *name* has (see :func:`key_status`) and whether they may give
         their own key; never a key."""
-        entry = self.current()[name]
+        entry = self._entry(name)
         allowed = {"own_key": self.own_key(name),
                    "claude_code": self.claude_code(name),
                    "budget": self.budget(name),
@@ -2501,6 +2525,11 @@ class Users:
                                for a in self.assistants(name)],
                 "variable": ""}
 
+    def welcome(self) -> str:
+        """The message the login page shows (the group ``guest``'s)."""
+        self.current()
+        return self._groups.get(GUEST_GROUP, {}).get("welcome", "")
+
     def group_status(self, group: str) -> dict:
         """Return a group's assistant and settings, for the console."""
         entry = self._groups.get(group, {})
@@ -2514,18 +2543,20 @@ class Users:
                 "own_key": entry.get("own_key", True),
                 "claude_code": entry.get("claude_code", False),
                 "budget": entry.get("budget", {}),
-                "default": entry.get("llm_default", "")}
+                "default": entry.get("llm_default", ""),
+                "welcome": entry.get("welcome", "")}
 
     def change_group(self, group: str, env=None, llm=None,
                      own_key=None, claude_code=None, budget=None,
-                     llm_default=None) -> None:
+                     llm_default=None, welcome=None) -> None:
         """Change the variables *env* of *group* (a None value removes
         one), its assistant *llm* and whether its users may give their own
         key, *own_key* (see :meth:`change`), whether they may use the
         Claude Code provider, *claude_code*, the most its users may spend
-        a month, *budget*, and its default assistant, *llm_default* (see
-        :func:`_change_assistant`); a group left with nothing is
-        forgotten."""
+        a month, *budget*, its default assistant, *llm_default* (see
+        :func:`_change_assistant`), and the message of the login page,
+        *welcome* (the group ``guest``'s; empty removes it); a group left
+        with nothing is forgotten."""
         with self._changing():
             if not group or not group.strip():
                 raise ValueError("A group's name is not empty")
@@ -2535,6 +2566,15 @@ class Users:
             _change_env(entry["env"], env)
             _change_assistant(entry, llm, own_key, claude_code, llm_default)
             _change_budget(entry, budget)
+            if welcome is not None:
+                text = str(welcome).strip()
+                if len(text) > WELCOME_MAX:
+                    raise ValueError(f"The welcome message has at most "
+                                     f"{WELCOME_MAX} characters")
+                if text:
+                    entry["welcome"] = text
+                else:
+                    entry.pop("welcome", None)
             if not entry["env"] and set(entry) == {"env"}:
                 del groups[group]
             self._write(self._users, groups)
@@ -2988,6 +3028,10 @@ def session_identity(users: "Users", name: str, strip=()) -> tuple:
     runs it, unless an admin allows it to a user or a group (``claude_code``)."""
     if name.startswith(GUEST_PREFIX):
         env, groups = guest_identity(strip)
+        if users.assistant(name):  # the guests' own, set by an admin
+            env, groups = users.identity(name)
+            # not the server's keys: those of the group ``guest`` only
+            env = {**{n: None for n in strip}, **env}
     else:
         env, groups = users.identity(name)
         # The server's keys, under the user's and their groups'.
