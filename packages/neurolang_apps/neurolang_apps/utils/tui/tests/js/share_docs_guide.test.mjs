@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { TOPICS, topicAt } from "../../../../../../../doc/_static/repl/docs.js";
 import { setWords } from "../../../../../../../doc/_static/repl/highlight.js";
-import { matches, predicateText } from "../../../../../../../doc/_static/repl/guide.js";
+import { Trail, matches, predicateText } from "../../../../../../../doc/_static/repl/guide.js";
 import { decodeShare, encodeShare } from "../../../../../../../doc/_static/repl/share.js";
 
 test("a shared query comes back as it was, accents, newlines and all", () => {
@@ -55,4 +55,22 @@ test("predicates match by the words of their name, signature, kind or descriptio
   assert.equal(predicateText(p, false), "mentions(");
   assert.equal(predicateText(p, true), "mentions");
   assert.ok(Object.keys(TOPICS).includes("PROB"));
+});
+
+test("the links of the rules go back and forward as a history does", () => {
+  const trail = new Trail();
+  trail.follow("b", "a"); // from a to b
+  trail.follow("c", "b");
+  assert.deepEqual(trail.around("c"), { back: "b", forward: null });
+  assert.equal(trail.around("a"), null); // only where the trail is
+  assert.equal(trail.step(-1), "b");
+  assert.deepEqual(trail.around("b"), { back: "a", forward: "c" });
+  assert.equal(trail.step(-1), "a");
+  assert.equal(trail.step(-1), null); // the start
+  assert.equal(trail.step(1), "b");
+  trail.follow("d", "b"); // another way from b: c is forgotten
+  assert.deepEqual(trail.around("d"), { back: "b", forward: null });
+  assert.equal(trail.step(1), null);
+  trail.follow("z", "x"); // from a documentation the trail was not at: it starts again
+  assert.deepEqual(trail.around("z"), { back: "x", forward: null });
 });
