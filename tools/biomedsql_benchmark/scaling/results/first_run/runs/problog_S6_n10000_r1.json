@@ -1,0 +1,1 @@
+{"system": "problog", "query": "S6", "wall": 520.5191819821484, "max_rss_mb": 32455.390625, "status": "error", "stderr_tail": "\ncalloc failed in new_element_array\n", "size": 10000, "repeat": 1}

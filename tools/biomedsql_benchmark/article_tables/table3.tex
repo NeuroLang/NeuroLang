@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Queries of the scaling study (\texttt{scaling/PROTOCOL.md}; \texttt{te} = \texttt{test\_evidence}, \texttt{R} = \texttt{dataset\_reliable}, \texttt{O} = \texttt{dataset\_organ}, \texttt{T} = \texttt{drug\_target}, \texttt{C} = \texttt{snp\_causal}).}
+\label{tab:3}
+\begin{tabular}{lll}
+\toprule
+Id & Shape (level) & Query \\
+\midrule
+S1 & existence over rows (P2), 6 answers & \texttt{ans(s) :- te(d, g, s)} \\
+S2 & existence through a join (P3) & \texttt{ans :- T(x, g), te(d, g, 'AD')} \\
+S3 & shared variable (P4) & \texttt{ans :- R(d), te(d, g1, 'AD'), te(d, g2, 'PD')} \\
+S4 & union sharing tuples (P5) & \texttt{ans :- te(d, g, 'AD'), O(d, 'brain')} $\vee$ \texttt{ans :- te(d, g, 'AD'), R(d)} \\
+S5 & conditional (P6) & P($\exists$ te(d, g, 'AD') $\wedge$ R(d) $\mid$ $\exists$ te(d2, g2, 'AD') $\wedge$ O(d2, 'brain')) \\
+S6 & expected count (P7) & $\Sigma$ over genes g of P($\exists$d te(d, g, 'AD') $\wedge$ R(d)) \\
+U1 & unsafe, R(x) S(x, y) T(y) & \texttt{ans :- snp\_flag(s), C(s, g, 'AD'), gene\_marker(g)} \\
+U2 & unsafe, non-hierarchical & \texttt{ans :- R(d), te(d, g, 'AD'), C(s, g, 'AD')} \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,4312 @@
+[
+ {
+  "data": "micro1",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.3063795998416621
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 1.0871053671970217e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 1.0871053671970217e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 1.4494738229293616e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.3063795998416621
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 1.4494738229293616e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 1.4494738229293616e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 1.4494738229293616e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.13605305979636287
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.608224830031759e-16,
+    "rel": 2.652071798629411e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.608224830031759e-16,
+    "rel": 2.652071798629411e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.163336342344337e-16,
+    "rel": 3.0600828445723965e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.27278376240845104
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.0699747478472387e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.0699747478472387e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.0699747478472387e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9162733702076715
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.887379141862766e-15,
+    "rel": 2.0598428408270684e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.887379141862766e-15,
+    "rel": 2.0598428408270684e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.4432899320127035e-15,
+    "rel": 1.575173937103053e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2587879151513446
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.2900883682140835e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.2900883682140835e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.341796875
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.24261367045439658
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1157741397482823e-14,
+    "rel": 4.598974730725288e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1157741397482823e-14,
+    "rel": 4.598974730725288e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1157741397482823e-14,
+    "rel": 4.598974730725288e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.8732061908510554
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.2399513476240001
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.357164185603723e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.357164185603723e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.357164185603723e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.8610631063456667
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.446815665677039e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.446815665677039e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.446815665677039e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [],
+  "nondegenerate": false,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.6632285311063458
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.440092820663267e-15,
+    "rel": 8.202440886534973e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.440092820663267e-15,
+    "rel": 8.202440886534973e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.440092820663267e-15,
+    "rel": 8.202440886534973e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    NaN
+   ]
+  ],
+  "nondegenerate": false,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8387022943999994
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.618695525445057e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.618695525445057e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.618695525445057e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "U1",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.16156250000000127
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.304512053934559e-15,
+    "rel": 8.074349270001075e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.304512053934559e-15,
+    "rel": 8.074349270001075e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.304512053934559e-15,
+    "rel": 8.074349270001075e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.041602399999998936
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.0685896612017132e-15,
+    "rel": 2.5685769599871955e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.0685896612017132e-15,
+    "rel": 2.5685769599871955e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.0685896612017132e-15,
+    "rel": 2.5685769599871955e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.9999999999999999
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.30637959984166246
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.8118422786617025e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.8118422786617025e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.811842278661702e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.9999999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1102230246251565e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1102230246251565e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1102230246251565e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.06991999999999987
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.3877787807814457e-16,
+    "rel": 1.9848094690810146e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.3877787807814457e-16,
+    "rel": 1.9848094690810146e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.5878475752648123e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9656767408000012
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.2646523163392637e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.2646523163392637e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.2646523163392637e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9812235999999998
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.525871675427115e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.525871675427115e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.525871675427115e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    2.250419999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.9467229214996545e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.9467229214996545e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.9467229214996545e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "U1",
+  "lineage": 9,
+  "truth": [
+   [
+    [],
+    0.16156250000000003
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-17,
+    "rel": 3.4358933063834624e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-17,
+    "rel": 3.4358933063834624e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-17,
+    "rel": 3.4358933063834624e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [
+   [
+    [],
+    0.036402100000000354
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.5388358909926865e-16,
+    "rel": 9.721515766927325e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.5388358909926865e-16,
+    "rel": 9.721515766927325e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 3.5388358909926865e-16,
+    "rel": 9.721515766927325e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.9695047044160002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2902890920862953e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2902890920862953e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2902890920862953e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.6733320681882448
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 3.297698348490864e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 3.297698348490864e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.6488491742454322e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.0000000000000004
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.440892098500624e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.440892098500624e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.440892098500624e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.982700551623999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 1.129767377041169e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 1.129767377041169e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 1.129767377041169e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.7700511949714677
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 6.272265049616557e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 6.272265049616557e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 6.272265049616557e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "U1",
+  "lineage": 13,
+  "truth": [
+   [
+    [],
+    0.2646093749999978
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.1649348980190553e-15,
+    "rel": 8.181625832490082e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.1649348980190553e-15,
+    "rel": 8.181625832490082e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.1649348980190553e-15,
+    "rel": 8.181625832490082e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.7353545876217082
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 9.658940314238862e-15,
+    "rel": 1.3135078609460928e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 9.658940314238862e-15,
+    "rel": 1.3135078609460928e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 9.658940314238862e-15,
+    "rel": 1.3135078609460928e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    0.9746023358399895
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8477570746720016
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.833440593906674e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.833440593906674e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.833440593906674e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.16716123999999943
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 3.984977706405465e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 3.984977706405465e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 3.984977706405465e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.097492397558033
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.3877787807814457e-17,
+    "rel": 1.4234738456969027e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.3877787807814457e-17,
+    "rel": 1.4234738456969027e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.938893903907228e-17,
+    "rel": 7.117369228484509e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.69427453541632
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.5991124086949464e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.5991124086949464e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.5991124086949464e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    NaN
+   ]
+  ],
+  "nondegenerate": false,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.7761199999999997
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.721914263903295e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.721914263903295e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.721914263903295e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "U1",
+  "lineage": 10,
+  "truth": [
+   [
+    [],
+    0.17848437500000072
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 7.494005416219807e-16,
+    "rel": 4.198689894406598e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 7.494005416219807e-16,
+    "rel": 4.198689894406598e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 7.494005416219807e-16,
+    "rel": 4.198689894406598e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.03887988999999811
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.880440247958859e-15,
+    "rel": 4.836536955117052e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.880440247958859e-15,
+    "rel": 4.836536955117052e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.880440247958859e-15,
+    "rel": 4.836536955117052e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.8477570746720003
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 3.928801272657164e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 3.928801272657164e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 3.928801272657164e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.12970642783615977
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.7119013192276735e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.7119013192276735e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.7755575615628914e-16,
+    "rel": 2.139876649034591e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.817479999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 9.992007221626409e-16,
+    "rel": 1.2222937835331028e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 9.992007221626409e-16,
+    "rel": 1.2222937835331028e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 9.992007221626409e-16,
+    "rel": 1.2222937835331028e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9799999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 7.771561172376096e-16,
+    "rel": 7.930164461608256e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 7.771561172376096e-16,
+    "rel": 7.930164461608256e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.531522549490433e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.0884199999999982
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.9984014443252818e-15,
+    "rel": 1.836057261282668e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.9984014443252818e-15,
+    "rel": 1.836057261282668e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.6320508989179274e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "U1",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.23281249999999992
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.768743193020806e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.768743193020806e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 4.768743193020806e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [
+   [
+    [],
+    0.05418799999999832
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.6861512186494565e-15,
+    "rel": 3.111669038623784e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.6861512186494565e-15,
+    "rel": 3.111669038623784e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.6861512186494565e-15,
+    "rel": 3.111669038623784e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8610631063456674
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2204460492503126e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.08739999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.163336342344337e-17,
+    "rel": 4.763542725794434e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.163336342344337e-17,
+    "rel": 4.763542725794434e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.163336342344337e-17,
+    "rel": 4.763542725794434e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.024683133791428478
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.85722573273506e-17,
+    "rel": 1.967831870044715e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.85722573273506e-17,
+    "rel": 1.967831870044715e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.42861286636753e-17,
+    "rel": 9.839159350223565e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.855485829076534
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.595538083485502e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.595538083485502e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.595538083485502e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9200563222659042
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9307044540767416e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9307044540767416e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9307044540767416e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8432475461474566
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.583019599033702e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.583019599033702e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.583019599033702e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.1784843750000007
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 6.938893903907228e-16,
+    "rel": 3.887675828154258e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 6.938893903907228e-16,
+    "rel": 3.887675828154258e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.938893903907228e-16,
+    "rel": 3.887675828154258e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.04443415999999535
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.6629367034256575e-15,
+    "rel": 1.0494035902615591e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.6629367034256575e-15,
+    "rel": 1.0494035902615591e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.6629367034256575e-15,
+    "rel": 1.0494035902615591e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8477570746720002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.8477570746720002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.6192008484381097e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.07497197595416319
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.923402767476342e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.923402767476342e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.273559366969494e-16,
+    "rel": 7.034040786378148e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8403831154163203
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.642183081165688e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.642183081165688e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.642183081165688e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9126822294399981
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9463037430784435e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9463037430784435e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 1.9463037430784435e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.7690270333146871
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 1.1549378386243025e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 1.1549378386243025e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 1.1549378386243025e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "U1",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.1437499999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.326672684688674e-17,
+    "rel": 5.792467954566034e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.326672684688674e-17,
+    "rel": 5.792467954566034e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.326672684688674e-17,
+    "rel": 5.792467954566034e-16,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [],
+  "nondegenerate": false,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    0.8610631063456666
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.3063795998416618
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 1.993026506527873e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 1.993026506527873e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 7.216449660063518e-16,
+    "rel": 2.355394962260213e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.23995134762400008
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.7755575615628914e-17,
+    "rel": 1.1567168049050282e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.7755575615628914e-17,
+    "rel": 1.1567168049050282e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.7755575615628914e-17,
+    "rel": 1.1567168049050282e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.09430672761388033
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.885780586188048e-16,
+    "rel": 4.1203641399769146e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.885780586188048e-16,
+    "rel": 4.1203641399769146e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 3.7470027081099033e-16,
+    "rel": 3.973208277834883e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.26258367987333164
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.6653345369377348e-15,
+    "rel": 6.342109828535724e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.6653345369377348e-15,
+    "rel": 6.342109828535724e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.6653345369377348e-15,
+    "rel": 6.342109828535724e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9191961078099191
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.690947362884867e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.690947362884867e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.3322676295501878e-15,
+    "rel": 1.4493834539013148e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2829200928000018
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 6.278652116291965e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 6.278652116291965e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.8318679906315083e-15,
+    "rel": 6.474859994926089e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "U1",
+  "lineage": 14,
+  "truth": [
+   [
+    [],
+    0.3567612304687684
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.84297022087776e-14,
+    "rel": 5.1658365973684384e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.84297022087776e-14,
+    "rel": 5.1658365973684384e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.84297022087776e-14,
+    "rel": 5.1658365973684384e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.1473570476958009
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.335420911161236e-14,
+    "rel": 2.942119823213249e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.335420911161236e-14,
+    "rel": 2.942119823213249e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.335420911161236e-14,
+    "rel": 2.942119823213249e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.36700202281550004
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.23995134762399928
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.0547118733938987e-15,
+    "rel": 3.0074636927530748e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.0547118733938987e-15,
+    "rel": 3.0074636927530748e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1657341758564144e-15,
+    "rel": 3.23880705373408e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.36700202281550004
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.1657341758564144e-15,
+    "rel": 3.176369892768822e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.1657341758564144e-15,
+    "rel": 3.176369892768822e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1657341758564144e-15,
+    "rel": 3.176369892768822e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.02852035094067234
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.3877787807814457e-17,
+    "rel": 4.865924629287642e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.3877787807814457e-17,
+    "rel": 4.865924629287642e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.245004513516506e-17,
+    "rel": 2.189666083179435e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.30194664487379774
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 1.0295277399918431e-14,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 1.0295277399918431e-14,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 1.0295277399918431e-14,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9235093847111343
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.322396228241543e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.322396228241543e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 1.6830497450346912e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.32660645272249583
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.6653345369377348e-16,
+    "rel": 5.098902740763364e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.6653345369377348e-16,
+    "rel": 5.098902740763364e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.7755575615628914e-16,
+    "rel": 8.498171234605603e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "U1",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2034742187500044
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 4.385380947269368e-15,
+    "rel": 2.1552513995187774e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 4.385380947269368e-15,
+    "rel": 2.1552513995187774e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.385380947269368e-15,
+    "rel": 2.1552513995187774e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.05389993652205651
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.3488155864725968e-14,
+    "rel": 4.357733492896433e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.3488155864725968e-14,
+    "rel": 4.357733492896433e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.3488155864725968e-14,
+    "rel": 4.357733492896433e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.30637959984166097
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.8610631063456666
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.4432899320127035e-15,
+    "rel": 4.710789924520427e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.4432899320127035e-15,
+    "rel": 4.710789924520427e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 5.073158380252766e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.30637959984166097
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 5.073158380252766e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 5.073158380252766e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 5.073158380252766e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.07451152957538558
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 1.6653345369377348e-16,
+    "rel": 2.2350024840824958e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 1.6653345369377348e-16,
+    "rel": 2.2350024840824958e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.8041124150158794e-16,
+    "rel": 2.42125269108937e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2727837624084519
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.2559797982777803e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.2559797982777803e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 3.2559797982777803e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9126822294400002
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 3.649319518272079e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 3.649319518272079e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.2164398394240267e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2741664527224968
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 7.216449660063518e-16,
+    "rel": 2.6321417476148312e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 7.216449660063518e-16,
+    "rel": 2.6321417476148312e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 7.216449660063518e-16,
+    "rel": 2.6321417476148312e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "U1",
+  "lineage": 10,
+  "truth": [
+   [
+    [],
+    0.17848437500000056
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 3.1101406625234086e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 3.1101406625234086e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 3.1101406625234086e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.1242443507051394
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 6.813993813636898e-15,
+    "rel": 5.484349006585989e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 6.813993813636898e-15,
+    "rel": 5.484349006585989e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.813993813636898e-15,
+    "rel": 5.484349006585989e-14,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000007
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.9695047044160009
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 9.161156368345175e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 9.161156368345175e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 9.161156368345175e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000007
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 6.661338147750935e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 6.661338147750935e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 6.661338147750935e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9119880953412822
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.6645352591003757e-15,
+    "rel": 2.9216776761798095e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.6645352591003757e-15,
+    "rel": 2.9216776761798095e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.6645352591003757e-15,
+    "rel": 2.9216776761798095e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9999999999999976
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.4424906541753444e-15,
+    "rel": 2.4424906541753444e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.4424906541753444e-15,
+    "rel": 2.4424906541753444e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.4424906541753444e-15,
+    "rel": 2.4424906541753444e-15,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9912316673984292
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2400878848817045e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2400878848817045e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2400878848817045e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    2.292702312959998
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-15,
+    "rel": 9.684842365704248e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 2.220446049250313e-15,
+    "rel": 9.684842365704248e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.220446049250313e-15,
+    "rel": 9.684842365704248e-16,
+    "info": {
+     "solver": [
+      "dalvi_suciu_lift"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.23828124999999917
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 8.049116928532385e-16,
+    "rel": 3.3779900552529355e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 8.049116928532385e-16,
+    "rel": 3.3779900552529355e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 8.049116928532385e-16,
+    "rel": 3.3779900552529355e-15,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.5156270496000709
+   ]
+  ],
+  "nondegenerate": true,
+  "runs": {
+   "neurolang:default": {
+    "ok": true,
+    "abs": 7.072120666862247e-14,
+    "rel": 1.3715573440818328e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:backend=polars": {
+    "ok": true,
+    "abs": 7.072120666862247e-14,
+    "rel": 1.3715573440818328e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   },
+   "neurolang:contractions=False": {
+    "ok": true,
+    "abs": 7.072120666862247e-14,
+    "rel": 1.3715573440818328e-13,
+    "info": {
+     "solver": [
+      "weighted_model_counting"
+     ]
+    }
+   }
+  }
+ }
+]

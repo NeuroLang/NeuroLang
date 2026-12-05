@@ -1,0 +1,103 @@
+NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
+per line; the query is the rule whose head is `ans(...)`.
+- The variables of `ans` name the columns of the answer: name them after
+  what they hold, `ans(region, probability)`, not `ans(l, p)`. A
+  column computed in a head (an aggregation, a percentile) has no name:
+  compute it in a rule of its own, which `ans` reads with named
+  variables.
+- Several answers are named queries, `ans[name](...)`, one per kind of
+  rows: `ans[parcels](parcel) :- ...` and
+  `ans[concepts](concept, probability) :- ...`.
+- Variables are lower-case identifiers; numbers are written as is.
+- Strings are in single quotes ('pain') and hold any character but
+  the quote. An IRI is written <http://example.org/a>, and a
+  predicate named prefix:local is written as is: pv:name(e, n).
+- The body is a conjunction separated by `,`: `ans(study) :-
+  study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
+  than `,`: `ans(study) :- (mentions(study, 'pain') |
+  mentions(study, 'ache')), study(study)`.
+- Negation: `~mentions(s, 'pain')`; its variables must be bound by a
+  positive atom of the body.
+- Comparisons and arithmetic in parentheses: `(w > 0.1)`, `(c != 0)`,
+  `(bf == (a / b))` binds bf.
+- Functions are called as predicates: `startswith('lh', n)`.
+- `.import('dir/module.dl')`, a line of its own, adds the rules of a
+  Datalog module; `'package:module.dl'` is one of a Python package.
+- A yes/no question is a query without variables: `ans() :- body`.
+- When the question names the kind of its answers (a country, a book),
+  restrict them with their class:
+  `ans(country) :- located(x, country), Country(country)`.
+- The largest (or smallest) by a value: compare with the max (min),
+  `top(m) :- AGGREGATE[](value(x, v) @ max(v)) = m` and
+  `ans(item) :- value(item, m), top(m)`.
+- Only for the k largest with k > 1, rank by counting the larger values
+  among the candidates of the question (never a whole large relation):
+  `larger(x, y) :- value(x, v), value(y, w), (w > v)`,
+  `rank(x, r) :- AGGREGATE[x](larger(x, y) @ count(y)) = r`, keep
+  `(r < k)`, and add the largest, which no value beats.
+- Aggregation, in a rule of its own that the query then reads, over a
+  single atom (define a conjunction in a rule first), grouped by the
+  variables other than the aggregated one:
+  `term_count(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n` and
+  `ans(term, studies) :- term_count(term, studies)`; without group
+  `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
+- Probabilities over probabilistic relations (e.g. a probabilistic
+  choice). A probabilistic relation cannot be queried as plain data: to
+  see its rows, query them with their probabilities,
+  `ans(term, probability) :-
+  PROB[mentioned_term(term)] = probability`, conditional
+  `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
+  `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
+  (bayes_factor > 3.16)`.
+- An expected number or value over a probabilistic relation:
+  `ans(n) :- EXPECT[1 | term_association(s, t)] = n` sums the value
+  before the bar over the answers of the event, each weighted by its
+  probability: the sum is over ALL the named variables of the event that
+  are not in the answer, so project the ones that must not be summed with
+  `exists(d; ...)` or write them `_` (`EXPECT[1 | a(x, _)]` counts x).
+  To count the distinct values of x (the expected
+  number of x), write `EXPECT[COUNT(x) | a(x, y)] = n`: the other
+  variables are projected, as `EXPECT[1 | exists(y; a(x, y))]`, whereas
+  `EXPECT[1 | a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
+  only variables the event binds: write `EXPECT[v | a(x), score(x, v)]`,
+  never `EXPECT[score(x) | a(x)]`. A conditional is
+  `EXPECT[f(x) | a(x) // b(y)] = e`, and
+  `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
+  sum of the probabilities). Over a plain relation every tuple has
+  probability 1, so it is the plain sum; it replaces a sum over a PROB
+  rule.
+  It must be a plain conjunct of a rule body: not under `~`, `|` or
+  `exists`, not inside PROB, MARG, AGGREGATE or another EXPECT; put it
+  in a rule of its own and use that rule's result.
+- The probability of a count of uncertain tuples (probabilistic facts,
+  not the choice of a study, whose count you take before the
+  probability): `ans(label, p) :- PROB[COUNT(s) >= 3 |
+  schaefer400_covered(label, s)] = p` is the probability that at least 3
+  studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
+  the number an integer (at most about 19), and the counted variable
+  occurs nowhere else in the rule.
+- How much more likely a is given b than given not b:
+  `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
+  per `r`; use it instead of dividing two PROB results or writing
+  `PROB[a // ~b]`. The events share no variable that is projected: write
+  `exists(x; ...)` with different names for each.
+- What these constructs compute, in probabilities only: `PROB[a // b] = p`
+  is P(a and b) / P(b), `MARG[a] = p` is the same probability, written
+  with a conjunction in the brackets; `EXPECT[f | a(x)]` is
+  sum_x f(x) P[a(x)], the variables that occur elsewhere being groups and
+  `_` projected; `EXPECT_NORM` is sum_x f(x) P[a(x)] / sum_x P[a(x)];
+  `EXPECT[COUNT(x) | a(x, y)]` is sum_x P[exists y a(x, y)];
+  `PROB[COUNT(x) θ k | a(x)]` is the probability that the number of
+  distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
+  P[exists x a(x)]); `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
+  P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
+  construct, never this arithmetic over PROB results: the engine lifts the
+  construct exactly.
+- Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
+  within 6 of a point; between the points of two relations it is fast
+  only when both are stored relations, not rules.
+- A Bayes factor of a term T for a region R, over the choice of a study,
+  is `REL_RISK[T(s) // R(s2)] = bf`, each event with its own study
+  variable: P(T | R) / P(T | not R).
+

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Levels of probabilistic structure (\texttt{probquery/PROTOCOL.md}).}
+\label{tab:1}
+\begin{tabular}{lll}
+\toprule
+Level & Structure & Example template \\
+\midrule
+P1 & one uncertain row & probability that dataset D's test of gene G is evidence for PD \\
+P2 & $\exists$ over independent rows & probability that G is evidence for PD in at least one brain dataset \\
+P3 & $\exists$ through a join & probability that drug X targets at least one gene with evidence for PD \\
+P4 & conjunction of subqueries sharing a variable (hierarchical) & probability that some target of X has both evidence for PD and a causal PD SNP \\
+P5 & events sharing rows (inclusion--exclusion) & probability that G has evidence for PD in a brain dataset, or in at least two datasets \\
+P6 & conditioning and negation & probability that X targets a PD-evidence gene, given that target G has evidence in some blood dataset \\
+P7 & aggregation of probabilities & expected number of approved drugs, among those for indication M, that target a gene with evidence for PD \\
+\bottomrule
+\end{tabular}
+\end{table}

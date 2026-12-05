@@ -1,0 +1,4 @@
+S1 on micro12 (truth: AD 1.0, PD 0.9695047044), 60 runs per option, each with a fresh server (provsql/mobius_repro.py, 2026-12-02):
+60 default: AD 1.0, PD 0.969504704 (independent, possible-worlds)
+50 provenance=boolean: AD 1.0, PD 0.969504704 (mobius)
+10 provenance=boolean: AD 1.0, PD 0.0 (mobius)
