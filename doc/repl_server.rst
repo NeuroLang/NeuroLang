@@ -470,6 +470,20 @@ A default or a choice that is not an assistant of the user any more (it was
 removed, or it is Claude Code and the user is no longer allowed it) is
 ignored.
 
+The *effort* of an assistant (how hard the model thinks) is a select in the
+console's and the account page's forms, and beside the model in the REPL
+page's *API key* form (``low`` to ``max``; the model's own when left alone;
+the page remembers it with the other choices of the form).
+
+An assistant is copied to other users and groups with the console's *Copy
+assistants* form, or from the command line, all of a user's or group's, or
+the one named by ``--llm-name``, with its model, key, effort and price; the
+keys are not shown, each copy is the target's own, and one a target has by
+that name is kept unless ``--replace``::
+
+   neurolang-repl-serve --users users.yaml --copy-llm group:lab ann bob group:visitors
+   neurolang-repl-serve --users users.yaml --copy-llm ann group:lab --llm-name deep --replace
+
 
 Spend
 -----

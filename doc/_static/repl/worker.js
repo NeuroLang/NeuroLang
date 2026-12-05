@@ -326,11 +326,11 @@ let uploadFile = null; // keeps a file of the visitor's for .load, in this worke
 
 // The visitor's key is given to the REPL, in this worker's memory: from
 // here it goes to the provider, and to no one else.
-function useKey({ provider, key, model, baseUrl }) {
+function useKey({ provider, key, model, baseUrl, effort }) {
   if (!key) {
     repl.clear_llm();
   } else {
-    repl.set_llm(provider, key, model ?? "", baseUrl ?? "");
+    repl.set_llm(provider, key, model ?? "", baseUrl ?? "", undefined, effort ?? "");
   }
 }
 

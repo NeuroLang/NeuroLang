@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- The REPL server: the effort of the assistant is a select in the REPL
+  page's own-key form (it was only in the console and the account page), and
+  the console's *Copy assistants* form, and ``--copy-llm FROM TO...`` (with
+  ``--llm-name`` and ``--replace``), copy the assistants, keys included, of a
+  user or a group to other users and groups.
+
 - The REPL page: in the rules of a predicate's documentation, the predicates
   the page knows are links. In the guide, a link opens that predicate's
   documentation (the filter cleared if it hides it); in the balloon of the

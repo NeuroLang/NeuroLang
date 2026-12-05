@@ -228,6 +228,16 @@
   <label>Default assistant <input name="llm_default" size="10" placeholder="unchanged; none: the first"></label>
   <button class="primary">Set the group</button>
 </form>
+<h3>Copy assistants</h3>
+<form id="copy-llm" aria-label="Copy assistants">
+  <label>From <input name="from" required autocomplete="off" list="owners" placeholder="a user, or group:NAME"></label>
+  <label>To <input name="to" required autocomplete="off" list="owners" size="30" placeholder="users or group:NAME, separated by commas"></label>
+  <label>Assistant <input name="name" size="10" placeholder="all of them"></label>
+  <label><span><input name="replace" type="checkbox"> replace one of the same name</span></label>
+  <datalist id="owners"></datalist>
+  <button class="primary">Copy</button>
+</form>
+<p class="note">Copies the model, key, effort and price: the keys are not shown, and each copy is the target's own (changing one leaves the other). An assistant a target has by that name is kept unless you replace it.</p>
 <p class="note">The users of a group may choose its assistants; unless they chose, theirs answers first, then those of their groups, by name. A group may forbid its users their own key (a user's own setting wins).</p>
 <p class="note">Claude Code is the provider that runs on the sign-in to <code>claude</code> of whoever runs the server, not of the user. It is off for everyone unless you allow it, to a user or a group (a user's own setting wins); guests never have it. Allow it only where Anthropic's terms let you.</p>
 
@@ -524,6 +534,7 @@ async function show() {
   $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.provider === "*" ? "any" : p.provider, p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));
   $("price-models").replaceChildren(...[...new Set(state.prices.map((p) => p.model))].map((model) => Object.assign(document.createElement("option"), { value: model })));
   if (!$("price-provider").options.length) $("price-provider").replaceChildren(new Option("any provider", "*"), ...state.providers.map((p) => new Option(p.label, p.id)));
+  $("owners").replaceChildren(...[...state.users.map((u) => u.name), ...state.groups.map((g) => `group:${g.name}`)].map((value) => Object.assign(document.createElement("option"), { value })));
   $("group-names").replaceChildren(...state.groups.map((g) => Object.assign(document.createElement("option"), { value: g.name })));
   $("groups").replaceChildren(...(state.groups.length ? state.groups.map((group) => row([
     group.name, group.members.join(", "), group.llm || "-", group.variables.join(", "),
@@ -668,6 +679,19 @@ $("group").addEventListener("submit", (event) => {
   if (form.get("llm_default").trim()) body.llm_default = form.get("llm_default").trim();
   change("/admin/api/group", body, `The group ${name} is changed.`)
     .then(() => { event.target.key.value = ""; });
+});
+
+$("copy-llm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const to = form.get("to").split(",").map((t) => t.trim()).filter(Boolean);
+  try {
+    const answer = await call("/admin/api/copy-llm", { from: form.get("from").trim(), to, name: form.get("name").trim(), replace: form.get("replace") === "on" });
+    say(answer.changed.length ? `Copied to ${answer.changed.join(", ")}.` : "Nothing copied: the targets have them already (tick replace to overwrite).");
+    await show();
+  } catch (error) {
+    say(error.message, true);
+  }
 });
 
 $("price").addEventListener("submit", (event) => {

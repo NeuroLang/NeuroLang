@@ -1267,6 +1267,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif path == "/admin/api/group":  # its members
             self._refresh_sessions([n for n, e in self.users.current().items()
                                     if name in e["groups"]])
+        elif path == "/admin/api/copy-llm":  # the targets, and their members
+            targets = {t[6:] for t in answer["changed"]
+                       if t.startswith("group:")}
+            self._refresh_sessions([
+                n for n, e in self.users.current().items()
+                if n in answer["changed"] or targets & set(e["groups"])])
         return answer
 
     def _admin_changed(self, path: str, body: dict) -> dict:
@@ -1294,6 +1300,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     "input": body.get("input"),
                     "output": body.get("output")})
             return {"ok": True}
+        if path == "/admin/api/copy-llm":
+            to = body.get("to") or []
+            return {"ok": True, "changed": self.users.copy_assistants(
+                str(body.get("from", "")), [to] if isinstance(to, str)
+                else [str(t) for t in to], str(body.get("name") or ""),
+                bool(body.get("replace")))}
         if path == "/admin/api/group":
             self.users.change_group(name, body.get("env"), body.get("llm"),
                                     body.get("own_key"),
@@ -2539,6 +2551,54 @@ class Users:
                 del groups[group]
             self._write(self._users, groups)
 
+    def copy_assistants(self, source: str, targets, name: str = "",
+                        replace: bool = False) -> list:
+        """Copy the assistant *name* (all, if none) of *source* to each of
+        *targets*, with its model, key, effort and price; each one is a
+        user's name or ``group:NAME`` (a new group is made, as
+        :meth:`change_group` does). One that a target has already by that
+        name is kept, unless *replace*. Return the targets that changed."""
+        targets = [targets] if isinstance(targets, str) else list(targets)
+        if not targets:
+            raise ValueError("Copy to whom? Give a user or a group")
+        with self._changing():
+            users = {n: dict(e, env=dict(e["env"]))
+                     for n, e in self._users.items()}
+            groups = {n: {**g, "env": dict(g["env"])}
+                      for n, g in self._groups.items()}
+
+            def owner(who: str) -> dict:
+                kind, _, label = who.rpartition(":") if ":" in who \
+                    else ("", "", who)
+                if kind == "group":  # as change_group, a new one is made
+                    return groups.setdefault(label, {"env": {}})
+                if kind or label not in users:
+                    raise ValueError(f"No user {who!r} (a group is "
+                                     "group:NAME)")
+                return users[label]
+
+            given = _assistants(owner(source))
+            if name:
+                if name not in given:
+                    raise ValueError(f"{source} has no assistant {name!r}")
+                given = {name: given[name]}
+            if not given:
+                raise ValueError(f"{source} has no assistant to copy")
+            changed = []
+            for target in dict.fromkeys(targets):
+                if target == source:
+                    continue
+                entry = owner(target)
+                have = _assistants(entry)
+                put = {n: dict(a) for n, a in given.items()
+                       if replace or n not in have}
+                if put:
+                    _store_assistants(entry, {**have, **put})
+                    changed.append(target)
+            if changed:
+                self._write(users, groups)
+            return changed
+
     def change(self, name: str, password=None, groups=None, env=None,
                create: bool = False, llm=None, own_key=None,
                orcid_name=None, claude_code=None, llm_choice=None,
@@ -2843,6 +2903,18 @@ def _assistants(entry: dict) -> dict:
             **entry.get("llms", {})}
 
 
+def _store_assistants(entry: dict, named: dict) -> None:
+    """Keep the assistants *named* in a user's or group's *entry* (see
+    :func:`_assistants`)."""
+    entry.pop("llm", None)
+    entry.pop("llms", None)
+    named = dict(named)
+    if "default" in named:
+        entry["llm"] = named.pop("default")
+    if named:
+        entry["llms"] = named
+
+
 def _label(llm: dict) -> str:
     effort = f", {llm['effort']} effort" if llm.get("effort") else ""
     return f"{llm['provider']} ({llm.get('model') or 'its model'}{effort})"
@@ -2870,12 +2942,7 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
             named.pop(name, None)
         else:
             named[name] = _assistant_of(llm, named.get(name) or {})
-        entry.pop("llm", None)
-        entry.pop("llms", None)
-        if "default" in named:
-            entry["llm"] = named.pop("default")
-        if named:
-            entry["llms"] = named
+        _store_assistants(entry, named)
         if llm and not llm.get("remove") and llm.get("default") \
                 and not users_assistant:
             llm_default = name
@@ -3324,7 +3391,8 @@ def read_password(path: Path) -> str:
 NOT_CONFIGURED = {"help", "config", "daemon", "hash_password", "list_users",
                   "add_user", "set_password", "set_groups", "set_key",
                   "set_group_key", "set_llm", "set_group_llm", "own_key",
-                  "claude_code", "default_llm", "llm_name", "llm_effort",
+                  "claude_code", "default_llm", "copy_llm", "replace", "llm_name",
+                  "llm_effort",
                   "make_default", "remove_user", "list_requests",
                   "approve_request", "decline_request", "merge_orcid",
                   "separate_orcid", "groups"}
@@ -3964,6 +4032,15 @@ def parse_args(argv=None):
     parser.add_argument("--make-default", action="store_true",
                         help="with --set-group-llm: the assistant the users "
                         "of the group have unless they choose")
+    manage.add_argument("--copy-llm", nargs="+",
+                        metavar=("FROM", "TO"),
+                        help="copy the assistants of FROM (a user or "
+                        "group:GROUP; only --llm-name's if given) to each "
+                        "TO, with their keys, which are not shown; one a "
+                        "TO has by that name is kept, unless --replace")
+    parser.add_argument("--replace", action="store_true",
+                        help="with --copy-llm: replace an assistant of the "
+                        "same name")
     manage.add_argument("--own-key", nargs=2,
                         metavar=("NAME|group:GROUP", "yes|no|inherit"),
                         help="let a user, or the users of a group, give "
@@ -4275,6 +4352,15 @@ def manage_users(args) -> None:
             done = (f"{'Removed' if removed else 'Set'} the assistant "
                     f"{name} of {'the group ' if args.set_group_llm else ''}"
                     f"{target}")
+        elif args.copy_llm:
+            if len(args.copy_llm) < 2:
+                sys.exit("--copy-llm FROM TO [TO...]")
+            source, *targets = args.copy_llm
+            changed = users.copy_assistants(
+                source, targets, args.llm_name, args.replace)
+            done = (f"Copied the assistants of {source} to "
+                    f"{', '.join(changed)}" if changed else
+                    "Nothing to copy: they have them (--replace)")
         elif args.default_llm:
             target, chosen = args.default_llm
             chosen = "" if chosen == "none" else chosen
@@ -4339,7 +4425,7 @@ def main(argv=None) -> None:
     if (args.list_users or args.add_user or args.set_password
             or args.set_groups or args.set_key or args.set_group_key
             or args.set_llm or args.set_group_llm or args.own_key
-            or args.claude_code or args.default_llm
+            or args.claude_code or args.default_llm or args.copy_llm
             or args.remove_user or args.list_requests
             or args.approve_request or args.decline_request
             or args.merge_orcid or args.separate_orcid):

@@ -396,7 +396,7 @@ class LocalBackend:
 
     def set_llm(
         self, provider: str = "", key: str = "", model: str = "",
-        baseUrl: str = "",
+        baseUrl: str = "", effort: str = "",
     ) -> None:
         """Use the AI assistant of *provider* with *key*, or that of this
         machine without a key; a user who may not give their own key
@@ -411,7 +411,7 @@ class LocalBackend:
             raise ValueError("Claude Code takes no key: it uses the "
                              "sign-in of the server, which an admin gives")
         else:
-            repl.set_llm(provider, key, model, baseUrl)
+            repl.set_llm(provider, key, model, baseUrl, None, effort)
             self._page_key = True
         self._tell_assistant()
 

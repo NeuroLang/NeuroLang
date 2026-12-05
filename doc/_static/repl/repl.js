@@ -496,7 +496,7 @@ function fail(message) {
 // The AI assistant: the form, and the key given to the worker.
 const choices = () => {
   const data = Object.fromEntries(new FormData(llmForm));
-  return { provider: data.provider, model: data.model.trim(), baseUrl: (data.baseUrl ?? "").trim(), key: data.key.trim(), remember: llmForm.elements.remember.checked };
+  return { provider: data.provider, model: data.model.trim(), baseUrl: (data.baseUrl ?? "").trim(), effort: data.effort ?? "", key: data.key.trim(), remember: llmForm.elements.remember.checked };
 };
 
 function showProvider() {
@@ -603,6 +603,7 @@ function setProviders(list) {
   if (list.some((p) => p.id === saved.provider)) elements.provider.value = saved.provider;
   Object.assign(elements.model, { value: saved.model });
   Object.assign(elements.baseUrl, { value: saved.baseUrl });
+  elements.effort.value = saved.effort;
   Object.assign(elements.key, { value: saved.key });
   elements.remember.checked = saved.remember;
   elements.provider.disabled = !list.length;
