@@ -3,7 +3,7 @@
 // the visitor asks to remember it on this device (localStorage); it is
 // never in the page's address, nor sent anywhere but to the provider.
 
-const EMPTY = { provider: "", model: "", baseUrl: "", key: "", remember: false };
+const EMPTY = { provider: "", model: "", baseUrl: "", effort: "", key: "", remember: false };
 
 export class LlmSettings {
   // *durable* keeps the choices between visits, *session* the key of a tab.
@@ -29,13 +29,14 @@ export class LlmSettings {
       provider: text(saved.provider),
       model: text(saved.model),
       baseUrl: text(saved.baseUrl),
+      effort: text(saved.effort),
       remember,
       key: text(store?.getItem(this.keyName)),
     };
   }
 
-  save({ provider, model, baseUrl, key, remember }) {
-    this.durable?.setItem(this.name, JSON.stringify({ provider, model, baseUrl, remember }));
+  save({ provider, model, baseUrl, effort, key, remember }) {
+    this.durable?.setItem(this.name, JSON.stringify({ provider, model, baseUrl, effort, remember }));
     this.forget();
     (remember ? this.durable : this.session)?.setItem(this.keyName, key);
   }

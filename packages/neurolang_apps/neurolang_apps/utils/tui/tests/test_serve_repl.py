@@ -3822,3 +3822,59 @@ def test_a_user_has_no_default_in_the_users_file(serve, tmp_path):
         "    llms: {a: {provider: openai, key: k}}\n")
     with pytest.raises(SystemExit):
         serve.Users(path)
+
+
+def test_assistants_are_copied_across_users_and_groups(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("passw0rd-ann", ["lab"]),
+                   bob=("passw0rd-bob", ["lab"]), cy=("passw0rd-cy", []))
+    users.change_group("lab", llm={"name": "deep", "provider": "anthropic",
+                                   "key": "k-1", "effort": "xhigh",
+                                   "price": {"input": 1, "output": 2}})
+    users.change_group("lab", llm={"name": "cheap", "provider": "openrouter",
+                                   "model": "m", "key": "k-2"})
+    # one assistant, with its key, effort and price, to a user and a group
+    assert users.copy_assistants("group:lab", ["cy", "group:new"], "deep") \
+        == ["cy", "group:new"]
+    users = serve.Users(users.path)
+    copied = users.assistants("cy")[0]
+    assert (copied["id"], copied["key"], copied["effort"], copied["price"]) \
+        == ("own/deep", "k-1", "xhigh", {"input": 1.0, "output": 2.0})
+    assert users.group_status("new")["llm"].startswith("deep:")
+    # a copy is its own: changing one leaves the other
+    users.change("cy", llm={"name": "deep", "provider": "anthropic",
+                            "effort": "low"})
+    assert serve.Users(users.path).assistants("cy")[0]["effort"] == "low"
+    assert users.group_status("lab")["llm"].count("xhigh") == 1
+    # kept, not replaced, unless asked; all of them without a name
+    assert users.copy_assistants("group:lab", "cy", "deep") == []
+    assert users.copy_assistants("group:lab", "cy") == ["cy"]
+    assert [a["id"] for a in users.assistants("cy")] \
+        == ["own/cheap", "own/deep"] and \
+        users.assistants("cy")[1]["effort"] == "low"
+    assert users.copy_assistants("group:lab", "cy", "deep", replace=True)
+    assert users.assistants("cy")[1]["effort"] == "xhigh"
+    # a user's assistant to a group
+    users.copy_assistants("cy", "group:lab", "cheap", replace=True)
+    for source, targets, name, why in (
+            ("cy", [], "", "whom"), ("nobody", "cy", "", "No user"),
+            ("cy", "ann", "nope", "no assistant"),
+            ("ann", "cy", "", "no assistant"), ("cy", "ghost", "", "No user")):
+        with pytest.raises(ValueError, match=why):
+            users.copy_assistants(source, targets, name)
+
+
+def test_assistants_are_copied_by_the_command_line(serve, tmp_path,
+                                                   monkeypatch, capsys):
+    users = _users(serve, tmp_path, ann=("passw0rd-ann", []),
+                   bob=("passw0rd-bob", []))
+    monkeypatch.setattr(serve.getpass, "getpass", lambda prompt: "k-1")
+    path = str(users.path)
+    serve.main(["--users", path, "--set-llm", "ann", "anthropic",
+                "--llm-name", "deep", "--llm-effort", "high"])
+    serve.main(["--users", path, "--copy-llm", "ann", "bob", "group:lab"])
+    assert "Copied the assistants of ann to bob, group:lab" \
+        in capsys.readouterr().out
+    users = serve.Users(users.path)
+    assert users.assistants("bob")[0]["effort"] == "high"
+    serve.main(["--users", path, "--copy-llm", "ann", "bob"])
+    assert "Nothing to copy" in capsys.readouterr().out

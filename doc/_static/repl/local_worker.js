@@ -58,9 +58,9 @@ const handlers = {
     started = true;
     postMessage({ type: "ready", ...ready });
   },
-  async llm({ provider, key, model, baseUrl }) {
+  async llm({ provider, key, model, baseUrl, effort }) {
     try {
-      await ask("llm", { provider, key, model, baseUrl });
+      await ask("llm", { provider, key, model, baseUrl, effort });
       postMessage({ type: "llm", ok: true });
     } catch (error) {
       postMessage({ type: "llm", ok: false, message: lastLine(error) });

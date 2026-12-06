@@ -15,7 +15,7 @@ const given = { provider: "anthropic", model: "m", baseUrl: "", key: "sk-secret"
 
 test("nothing is known before a key is given", () => {
   const settings = new LlmSettings(memory(), memory());
-  assert.deepEqual(settings.load(), { provider: "", model: "", baseUrl: "", key: "", remember: false });
+  assert.deepEqual(settings.load(), { provider: "", model: "", baseUrl: "", effort: "", key: "", remember: false });
 });
 
 test("the key stays in the tab's session unless the visitor asks to remember it", () => {
@@ -63,4 +63,11 @@ test("broken or missing storage is ignored", () => {
   const settings = new LlmSettings(null, null);
   settings.save(given);
   assert.equal(settings.load().key, "");
+});
+
+test("the effort is remembered with the other choices, and is not a secret", () => {
+  const durable = memory();
+  new LlmSettings(durable, memory()).save({ ...given, effort: "high" });
+  assert.equal(new LlmSettings(durable, memory()).load().effort, "high");
+  assert.equal(new LlmSettings(memory(), memory()).load().effort, "");
 });

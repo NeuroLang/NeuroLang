@@ -151,6 +151,15 @@ def test_without_a_key_the_assistant_is_that_of_the_machine(backend):
     assert state.provider is None
 
 
+def test_the_effort_of_the_page_reaches_the_assistant(backend):
+    pytest.importorskip("httpx")
+    backend.start("neurostore")
+    backend.set_llm("anthropic", "a-key", effort="high")
+    assert backend.repl.app.assistant.config().provider().effort == "high"
+    with pytest.raises(ValueError, match="effort"):
+        backend.set_llm("anthropic", "a-key", effort="enormous")
+
+
 def test_a_request_before_the_start_says_so(backend):
     with pytest.raises(RuntimeError, match="not started"):
         backend.submit("ans(x) :- person(x, a)")
