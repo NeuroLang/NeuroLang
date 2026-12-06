@@ -1,6 +1,7 @@
 """The ProvSQL template of the N2 arms (S3) and the timing of one support query.
 
     python provsql_n2.py build  --tables n2_tables --template /scratch/dwasserm/nl_provsql/agentdb_n2
+    python provsql_n2.py shim   --tables n2_tables --template ...     # the evaluation shim, below
     python provsql_n2.py time   --tables n2_tables --template ... --out provsql_n2_time.json
 
 The tables of build_n2.py as ``provsql_agent.build_template`` loads the benchmark's: lower-case
@@ -91,6 +92,50 @@ def build(tables, template):
         server.stop()
 
 
+SHIM = """
+CREATE SCHEMA n2_shim;
+CREATE FUNCTION n2_shim.probability_evaluate(token uuid, method text DEFAULT NULL,
+                                             arguments text DEFAULT NULL)
+RETURNS double precision LANGUAGE plpgsql AS $f$
+BEGIN
+  IF method IS NULL THEN
+    -- ProvSQL 1.14.0's default (d4 compilation) is wrong on the repair_key block
+    -- of selected_analysis (results/n2/provsql_repair_key_repro.txt): use the
+    -- tree decomposition, which is exact there; fall back to the default if it fails.
+    BEGIN
+      RETURN provsql.probability_evaluate(token, 'tree-decomposition', NULL);
+    EXCEPTION WHEN OTHERS THEN
+      RETURN provsql.probability_evaluate(token, NULL, NULL);
+    END;
+  END IF;
+  RETURN provsql.probability_evaluate(token, method, arguments);
+END $f$;
+GRANT USAGE ON SCHEMA n2_shim TO agent;
+GRANT EXECUTE ON FUNCTION n2_shim.probability_evaluate(uuid, text, text) TO agent;
+ALTER ROLE agent SET search_path = n2_shim, "$user", public, provsql;
+"""
+
+
+def add_shim(template):
+    """Amendment note: the template gets the shim of SHIM (the agent's prompt is unchanged);
+    written to a new directory, then moved over *template*."""
+    template = Path(template)
+    new = template.with_name(template.name + "_shim")
+    server = provsql_server.Server.from_data(template)
+    try:
+        with server.connect() as conn:
+            conn.execute(SHIM)
+        server.proc.send_signal(2)
+        server.proc.wait()
+        if new.exists():
+            shutil.rmtree(new)
+        shutil.copytree(server.data, new, symlinks=True)
+    finally:
+        server.stop()
+    shutil.rmtree(template)
+    new.rename(template)
+
+
 SUPPORT = """SELECT probability_evaluate(n | d) FROM
  (SELECT (SELECT provenance() FROM (SELECT DISTINCT 1 FROM region_in
      JOIN selected_analysis USING (analysis) JOIN concept_of USING (analysis)
@@ -109,7 +154,8 @@ def timing(tables, template, out):
     res = {"concept_sizes": {k_: int(n[v]) for k_, v in pick.items()}, "queries": []}
     server = provsql_server.Server.from_data(Path(template))
     try:
-        with server.connect() as conn:
+        with psycopg.connect(server.conninfo.replace("user=postgres", "user=agent"),
+                             autocommit=True) as conn:     # as the agent: the shim applies
             for label, c in pick.items():
                 rs = k[c].sort_values()
                 r = int(rs.index[len(rs) // 2])             # a region with median expected count
@@ -133,9 +179,14 @@ def timing(tables, template, out):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["build", "time"])
+    ap.add_argument("what", choices=["build", "shim", "time"])
     ap.add_argument("--tables", type=Path, required=True)
     ap.add_argument("--template", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("provsql_n2_time.json"))
     a = ap.parse_args()
-    build(a.tables, a.template) if a.what == "build" else timing(a.tables, a.template, a.out)
+    if a.what == "build":
+        build(a.tables, a.template)
+    elif a.what == "shim":
+        add_shim(a.template)
+    else:
+        timing(a.tables, a.template, a.out)
