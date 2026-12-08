@@ -255,6 +255,10 @@ Results
      - sorts the results, e.g. ``.sort n:desc``
    * - ``.head [N]``, ``.more``, ``.all``
      - sets the page size, shows the next page, or every row
+   * - ``.browse [N]``
+     - opens the last result (or the Nth answer of a program with several)
+       in a full-screen table viewer: scroll, sort with ``s``, search with
+       ``/``; without a terminal it prints every row
    * - ``.format [table|csv|json]``
      - prints the results as a table, CSV or JSON
    * - ``.save PATH``
@@ -351,6 +355,9 @@ Every command
    * - ``.sort``, ``.more``, ``.head``, ``.all``, ``.format``
      - how the results are shown (see `Results`_)
      - both
+   * - ``.browse [N]``
+     - the last result in a full-screen table viewer (see `Results`_)
+     - terminal
    * - ``.save PATH``
      - the last result in a file (see `Results`_)
      - terminal; the browser has its download menu
