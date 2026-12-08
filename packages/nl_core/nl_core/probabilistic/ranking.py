@@ -43,7 +43,6 @@ from .probabilistic_ra_utils import (
     is_atom_a_probabilistic_choice_relation
 )
 from .transforms import add_existentials_except
-from ..datalog.wrapped_collections import unwrapped_rows
 from ..relational_algebra import (
     Projection,
     Selection,
@@ -445,14 +444,8 @@ def _check_no_nan(relation, symbol, ranked, symbol_table):
     offset = int(
         isinstance(symbol_table.get(symbol), ProbabilisticFactSet)
     )
-    columns = relation.value.columns
-    ranked_values = relation.value.projection(
-        *(columns[i + offset] for i in ranked)
-    )
-    if any(
-        value is None or value != value
-        for row in unwrapped_rows(ranked_values) for value in row
-    ):
+    data = relation.value.as_pandas_dataframe()
+    if data.iloc[:, [i + offset for i in ranked]].isna().any(axis=None):
         raise NotRankedException(
             f"The relation {symbol} has NaN in a column to rank"
         )

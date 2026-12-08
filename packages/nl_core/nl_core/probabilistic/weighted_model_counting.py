@@ -15,7 +15,6 @@ from ..datalog.expression_processing import (
     extract_logic_predicates,
     flatten_query
 )
-from ..datalog.wrapped_collections import unwrapped_rows
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import (
@@ -240,13 +239,13 @@ class WMCSemiRingSolver(
             LOG, f"Build deterministic fact set {relation_symbol}"
         ):
             relation = self.walk(relation_symbol)
-            rows = unwrapped_rows(relation.value)
-            tags = [Symbol.fresh() for _ in rows]
-            probs = [1.0 for _ in rows]
+            df = relation.value.as_pandas_dataframe()
+            tags = [Symbol.fresh() for _ in range(len(df))]
+            probs = [1.0 for _ in range(len(df))]
             tag_set = list(zip(tags, probs))
             prob_column = Symbol.fresh().name
             return self._build_tag_and_prov_sets(
-                relation, relation_symbol, rows, prob_column, tag_set, tags
+                relation, relation_symbol, df, prob_column, tag_set, tags
             )
 
     @add_match(ProbabilisticFactSet(Symbol, Constant))
@@ -260,11 +259,12 @@ class WMCSemiRingSolver(
             LOG, f"Build probabilistic fact set {relation_symbol}"
         ):
             relation = self.walk(relation_symbol)
-            rows, probs = _rows_and_column(relation.value, prob_column)
-            tags = [Symbol.fresh() for _ in rows]
+            df = relation.value.as_pandas_dataframe()
+            tags = [Symbol.fresh() for _ in range(len(df))]
+            probs = df[prob_column]
             tag_set = list(zip(tags, probs))
             return self._build_tag_and_prov_sets(
-                relation, relation_symbol, rows, prob_column, tag_set, tags
+                relation, relation_symbol, df, prob_column, tag_set, tags
             )
 
     @add_match(ProbabilisticChoiceSet(Symbol, Constant))
@@ -278,13 +278,13 @@ class WMCSemiRingSolver(
             LOG, f"Build Probabilistic choice set {relation_symbol}"
         ):
             relation = self.walk(relation_symbol)
-            rows, probs = _rows_and_column(relation.value, prob_column)
+            df = relation.value.as_pandas_dataframe()
             previous = tuple()
             previous_probability = 0
             prov_column = []
             tag_set = []
             with sure_is_not_pattern():
-                for probability in probs:
+                for probability in df[prob_column]:
                     adjusted_probability = (
                         probability / (1 - previous_probability)
                     )
@@ -296,26 +296,26 @@ class WMCSemiRingSolver(
             return self._build_tag_and_prov_sets(
                 relation,
                 relation_symbol,
-                rows,
+                df,
                 prob_column,
                 tag_set,
                 prov_column,
             )
 
     def _build_tag_and_prov_sets(
-        self, relation, relation_symbol, rows, prob_column, tag_set, prov_column
+        self, relation, relation_symbol, df, prob_column, tag_set, prov_column
     ):
         tag_set = self._build_relation_constant(
             NamedRelationalAlgebraFrozenSet(("id", "prob"), tag_set)
         )
         self.tagged_sets.append(tag_set)
-        columns = tuple(relation.value.columns)
-        new_columns = tuple(f"col_{c}" for c in columns)
-        if prob_column not in columns:
+        tagged_df = df.copy()
+        new_columns = tuple(f"col_{c}" for c in relation.value.columns)
+        if prob_column not in df.columns:
             new_columns = new_columns + (f"col_{prob_column}",)
+        tagged_df[prob_column] = prov_column
         tagged_ras_set = NamedRelationalAlgebraFrozenSet(
-            new_columns,
-            _rows_with_column(rows, columns, prob_column, prov_column),
+            new_columns, tagged_df
         )
         prov_set = ProvenanceAlgebraSet(
             Constant[AbstractSet](tagged_ras_set),
@@ -597,22 +597,22 @@ class SDDWMCSemiRingSolver(
             LOG, f"Build Probabilistic choice set {relation_symbol}"
         ):
             relation = self.walk(relation_symbol)
-            rows, probs = _rows_and_column(relation.value, prob_column)
+            df = relation.value.as_pandas_dataframe()
             previous_probability = 0
             previous_expression = self.manager.true()
             tag_expressions = []
-            for probability in probs:
+            for probability in df[prob_column]:
                 adjusted_probability = probability / (1 - previous_probability)
                 previous_probability += probability
                 previous_expression = self.generate_sdd_expression(
                     adjusted_probability, tag_expressions, previous_expression
                 )
 
-            columns = tuple(relation.value.columns)
-            new_columns = tuple(f'col_{c}' for c in columns)
+            tagged_df = df.copy()
+            tagged_df[prob_column] = tag_expressions
+            new_columns = tuple(f'col_{c}' for c in relation.value.columns)
             tagged_ras_set = NamedRelationalAlgebraFrozenSet(
-                new_columns,
-                _rows_with_column(rows, columns, prob_column, tag_expressions),
+                new_columns, tagged_df
             )
         # A choice is a single random variable: its other occurrences use
         # the same Boolean variables.
@@ -641,25 +641,6 @@ class SDDWMCSemiRingSolver(
     @add_match(ProbabilisticFactSet)
     def probabilistic_fact_set_invalid(self, prob_fact_set):
         raise NotImplementedError()
-
-
-def _rows_and_column(relation, column):
-    """The rows of *relation*, as tuples, and the values of its *column*."""
-    position = tuple(relation.columns).index(column)
-    rows = unwrapped_rows(relation)
-    return rows, [row[position] for row in rows]
-
-
-def _rows_with_column(rows, columns, column, values):
-    """*rows* of the *columns*, with *values* in place of the *column*, or
-    after the rows if it is not one of the columns."""
-    if column not in columns:
-        return [row + (value,) for row, value in zip(rows, values)]
-    position = columns.index(column)
-    return [
-        row[:position] + (value,) + row[position + 1:]
-        for row, value in zip(rows, values)
-    ]
 
 
 def generate_weights(symbol_probs, literals_to_symbols, extras=0):
@@ -768,17 +749,21 @@ def solve_succ_query_sdd_direct(
         solver = SDDWMCSemiRingSolver(symbol_table)
         prob_set_result = solver.walk(ra_query)
 
-    relation = prob_set_result.relation.value
-    columns = tuple(relation.columns)
-    column = prob_set_result.provenance_column.value
-    rows, formulas = _rows_and_column(relation, column)
+    df = prob_set_result.relation.value.as_pandas_dataframe()
     if per_row_model:
-        probabilities = sdd_solver_per_individual_row(solver, formulas)
+        probabilities = sdd_solver_per_individual_row(
+            solver, df[prob_set_result.provenance_column.value]
+        )
     else:
-        probabilities = sdd_solver_global_model(solver, formulas)
+        probabilities = sdd_solver_global_model(
+            solver, df[prob_set_result.provenance_column.value]
+        )
 
-    new_ras = type(relation)(
-        columns, _rows_with_column(rows, columns, column, probabilities)
+    df[prob_set_result.provenance_column.value] = probabilities
+
+    new_ras = type(prob_set_result.relation.value)(
+        prob_set_result.relation.value.columns,
+        df
     )
 
     return ProvenanceAlgebraSet(
@@ -896,7 +881,7 @@ def sdd_solver_global_model(solver, set_probabilities):
 
 
 def sdd_solver_per_individual_row(solver, set_probabilities):
-    probabilities = np.empty(len(set_probabilities))
+    probabilities = np.empty(set_probabilities.shape[0])
     new_rows = []
     with log_performance(LOG, "Minimize manager"):
         new_rows = set_probabilities
@@ -989,7 +974,11 @@ def sdd_compilation(prob_set_result):
     if result_symbols.is_empty():
         result_symbols = tuple()
     else:
-        result_symbols = tuple(row[0] for row in unwrapped_rows(result_symbols))
+        result_symbols = tuple(
+            result_symbols.
+            as_pandas_dataframe()
+            .iloc[:, 0]
+        )
 
     prob_set_program = ExpressionBlock(result_symbols)
     if len(prob_set_program._symbols) > 0:

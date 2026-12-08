@@ -333,10 +333,3 @@ class WrappedNamedRelationalAlgebraFrozenSet(
 ):
     def unwrap(self):
         return NamedRelationalAlgebraFrozenSet.create_view_from(self)
-
-
-def unwrapped_rows(relation):
-    """The rows of *relation*, wrapped or not, as tuples of plain values."""
-    if hasattr(relation, "unwrap"):
-        relation = relation.unwrap()
-    return [tuple(row) for row in relation]

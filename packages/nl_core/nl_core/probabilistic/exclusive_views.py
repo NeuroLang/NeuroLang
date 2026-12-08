@@ -14,7 +14,6 @@ from nl_expr.logic import TRUE, Implication, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
 
 from .expression_processing import are_exclusive
-from ..datalog.wrapped_collections import unwrapped_rows
 from ..datalog.expression_processing import (
     extract_logic_atoms,
     extract_logic_predicates,
@@ -200,7 +199,7 @@ def given_an_asserted_choice(query, program):
         tuple_ = tuple(arg.value for arg in atom.args)
         rows = {
             tuple(row[1:]): row[0]
-            for row in unwrapped_rows(choices[symbol].value)
+            for row in _rows(choices[symbol].value)
         }
         if len(rows) < 2 or tuple_ not in rows:
             continue
@@ -217,6 +216,12 @@ def given_an_asserted_choice(query, program):
             query
         ), conditioned
     return None
+
+
+def _rows(relation):
+    if hasattr(relation, "unwrap"):
+        relation = relation.unwrap()
+    return [tuple(row) for row in relation]
 
 
 def _relation(program, rows):
