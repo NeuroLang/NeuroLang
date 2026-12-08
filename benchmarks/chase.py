@@ -28,7 +28,7 @@ def _datalog_namespace():
         C_=expressions.Constant,
         Imp_=Implication,
         Eb_=expressions.ExpressionBlock,
-        **{name: S_(name) for name in ('Q', 'T', 'w', 'x', 'y', 'z')}
+        **{name: S_(name) for name in ('Q', 'T', 'v', 'w', 'x', 'y', 'z')}
     )
 
 
@@ -63,7 +63,7 @@ class TimeChase:
 
         rstate = random.RandomState(0)
         t = rstate.randint(
-            0, max(n // 100, 2), size=(3, n)
+            0, max(n // 100, 2), size=(n, 3)
         )
 
         dl = ns.Datalog()
@@ -95,8 +95,8 @@ class TimeChase:
 
     def time_join(self, n, chase_strategy, cq_compilation, backend):
         ns = self.ns
-        Q, T, x, y, z = ns.Q, ns.T, ns.x, ns.y, ns.z
-        self._solve(ns.Imp_(Q(x, y), T(x, z) & T(z, y)))
+        Q, T, v, w, x, y, z = ns.Q, ns.T, ns.v, ns.w, ns.x, ns.y, ns.z
+        self._solve(ns.Imp_(Q(x, y), T(x, w, z) & T(z, v, y)))
 
     def time_project(self, n, chase_strategy, cq_compilation, backend):
         ns = self.ns
