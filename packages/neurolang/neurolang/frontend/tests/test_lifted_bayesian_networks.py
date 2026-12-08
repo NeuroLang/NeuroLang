@@ -5,12 +5,10 @@ enumeration of the possible worlds, and decline the others in a bounded
 time, which weighted model counting then answers (see "Bound of the
 expansions" in doc/probabilistic_lifting.rst)."""
 import itertools
-import time
 from pathlib import Path
 
 import pytest
 from nl_expr.config import config
-from nl_expr.exceptions import UnsupportedSolverError
 
 from .. import NeurolangPDL
 from ..probabilistic_frontend import (
@@ -77,11 +75,11 @@ def lifted_engine():
     )
 
 
-NOT_LIFTED = [
+# The two first were declined (in a bounded time) before the lifted solvers
+# knew that the tuples of a choice exclude each other.
+LIFTED = [
     (CHAIN, [("orange", "F"), ("yellow", "F")], ()),
     (STAR, [("orange", "T"), ("cyan", "F")], [("yellow", "T")]),
-]
-LIFTED = [
     (CHAIN, [("grey", "T")], ()),
     (CHAIN, [("yellow", "T")], [("grey", "F")]),
     (CHAIN, [("grey", "F"), ("yellow", "T")], ()),
@@ -90,18 +88,7 @@ LIFTED = [
 ]
 
 
-@pytest.mark.parametrize("network, event, evidence", NOT_LIFTED)
-def test_the_lifted_solvers_decline_in_a_bounded_time(
-    network, event, evidence
-):
-    """They took 3 and more than 5 minutes to decline these queries."""
-    start = time.perf_counter()
-    with pytest.raises(UnsupportedSolverError):
-        answer(lifted_engine(), program(network, event, evidence))
-    assert time.perf_counter() - start < 20
-
-
-@pytest.mark.parametrize("network, event, evidence", NOT_LIFTED + LIFTED)
+@pytest.mark.parametrize("network, event, evidence", LIFTED)
 def test_the_solvers_answer_the_enumeration(network, event, evidence):
     assert answer(
         NeurolangPDL(), program(network, event, evidence)
