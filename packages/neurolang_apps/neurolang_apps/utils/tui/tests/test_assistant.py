@@ -406,15 +406,43 @@ def test_rate_and_refine_on_grist(app, monkeypatch):
     ]
 
 
-def test_rating_needs_sharing_on(app):
+def test_rating_by_id_needs_sharing_on(app):
     script(app, ASKED)
     app._run_line(".ask Which studies mention pain?")
-    app._run_line(".rate good")
+    app._run_line(f".rate {'f' * 32} good")
     assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
-    assert app.assistant.last_answer is None
+    assert app.assistant.last_answer["id"] is None
     assert ".rate" in help_text() and ".refine" in help_text()
     app._run_line(".help feedback")
     assert "[COMMENT]" in output(app) and ".rate ID" in output(app)
+
+
+def test_without_sharing_rate_is_kept_and_refine_fills_the_prompt(
+    app, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from neurolang_apps.utils.llm.config import ratings_path
+
+    app._run_line(".rate good")
+    assert app.failed and "No answer to rate" in output(app)
+    script(app, ASKED)
+    app._run_line(".ask Which studies mention pain?")
+    app.failed = False
+    app._run_line(".refine")
+    assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
+    app._run_line(".rate bad misses chronic pain")
+    assert not app.failed and "rated incorrect" in output(app)
+    (rating,) = [
+        json.loads(line) for line in ratings_path().read_text().splitlines()
+    ]
+    assert rating["id"] is None
+    assert rating["question"] == "Which studies mention pain?"
+    assert rating["query"] == "ans(s) :- mentions(s, 'pain')"
+    assert rating["verdict"] == "incorrect"
+    assert rating["comment"] == "misses chronic pain"
+    assert rating["time"]
+    app._run_line(".refine submit")
+    assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
 
 
 def test_rate_the_last_answer_or_an_id(app, shared):

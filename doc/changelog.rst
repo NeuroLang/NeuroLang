@@ -622,6 +622,11 @@ Unreleased
 
 **Bug fixes:**
 
+- In the terminal REPL, ``.refine`` puts the last answer's query in the
+  prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
+  user's ``llm.yaml``, even when the answers are not shared with a
+  feedback server (#1065).
+
 - The viewer finds the region labels and voxels of a result again when a
   rule computes it with ``PROB``, ``EXPECT`` or ``REL_RISK``: the sorts of
   the columns are read inside those constructs, which are expression nodes
