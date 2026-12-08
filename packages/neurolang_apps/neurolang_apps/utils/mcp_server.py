@@ -247,6 +247,7 @@ class McpSession:
         #: What status tells of the server besides (its grid, its data).
         self.about: dict = {}
         self._pending = None  # the build not started yet
+        self._source = (build, initial_program)  # to build again if it failed
         if repl is not None:
             self._repl.set_result(repl)
         elif lazy:
@@ -286,6 +287,12 @@ class McpSession:
         if self._pending is not None:  # lazy: built at the first call
             pending, self._pending = self._pending, None
             self._begin(*pending)
+        elif (
+            self._repl.done() and self._repl.exception()
+            and self._source[0] is not None
+        ):  # a build that failed, a download cut short, is tried again
+            self._repl = Future()
+            self._begin(*self._source)
         try:
             return self._repl.result()
         except Exception as error:
@@ -415,7 +422,10 @@ class McpSession:
         from neurolang.confine import confined_roots
 
         if self._repl.done():
-            built = "failed" if self._repl.exception() else "built"
+            built = (
+                "failed, to be tried again at the next call"
+                if self._repl.exception() else "built"
+            )
         elif self._pending is not None:
             built = "built at the first tool call"
         else:

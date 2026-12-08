@@ -22,7 +22,9 @@ Unreleased
 - ``neurolang-query --mcp`` and the REPL server's ``/mcp``: an answer gives
   one link, to a page with its results, viewer, commented query and files.
   New tools: ``get_answer`` (an answer's commented query, to discuss) and
-  ``run_analysis`` (run Datalog code, as a new answer).
+  ``run_analysis`` (run Datalog code, as a new answer). An engine whose build
+  failed (a download cut short) is built again at the next call, not kept
+  failed until the client reconnects.
 
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than

@@ -94,6 +94,22 @@ class TestRepl:
                 "in ~/neurolang_data"
             )
 
+    def test_a_failed_build_is_tried_again_at_the_next_call(self):
+        builds = []
+
+        def build():
+            builds.append(1)
+            if len(builds) == 1:
+                raise FileNotFoundError("a download cut short")
+            return _engine()
+
+        session = McpSession("", build, lazy=True)  # built at the first call
+        with pytest.raises(Exception, match="a download cut short"):
+            session.repl("ans(n) :- person(n, 5)")
+        assert "failed, to be tried again" in session.status()
+        assert "bob" in session.repl("ans(n) :- person(n, 5)")
+        assert len(builds) == 2
+
 
 class TestAssistantTools:
     def test_check_query_tells_the_error(self, session):
