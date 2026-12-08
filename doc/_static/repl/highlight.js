@@ -10,7 +10,7 @@ export const DATALOG_DEFAULTS = {
   datalog_keywords: ["AGGREGATE", "COUNT", "EXISTS", "EXPECT", "EXPECT_NORM", "MARG", "PROB", "REL_RISK", "RESAMPLE", "SUCC", "ans", "exists", "False", "True", "lambda", "st"],
   datalog_operators: [
     ":-", "←", "-:", "→", "~", "¬", "//", "|", "::", ":~:", "^", ":=", "==", "!=", "<",
-    "<=", ">", ">=", "=", "&", "∧", "∃",
+    "<=", ">", ">=", "=", "&", "∧", "∃", "∨", "∀", "≠", "≤", "≥",
   ],
 };
 

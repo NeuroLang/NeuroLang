@@ -164,6 +164,52 @@ def test_idb_numbers_the_rules(two_rules):
     ]
 
 
+def test_idb_in_logic_notation(two_rules):
+    assert "Logic notation: on" in _command(two_rules, ".logic on")
+    out = _command(two_rules, ".idb both")
+    assert out.splitlines() == [
+        "1  both(x) ← person(x)",
+        "           ∧ plays(x)",
+        "2  both(x) ← person(x)",
+        "           ∧ sings(x)",
+    ]
+    assert "both(x) ← person(x)\n        ∧ plays(x)" in _command(
+        two_rules, ".datalog both"
+    )
+    assert "Logic notation: off" in _command(two_rules, ".logic off")
+    assert ":-" in _command(two_rules, ".idb both")
+
+
+def test_logic_shows_the_last_query(app):
+    assert "No query has been run yet." in _command(app, ".logic")
+    app._execute_and_display("ans(x) :- active(x), ~sings(x)")
+    assert _command(app, ".logic").splitlines() == [
+        "ans(x) ← active(x)",
+        "       ∧ ¬sings(x)",
+    ]
+    assert not app.settings.logic_notation
+
+
+def test_datalog_folds_the_rules_of_a_probability(conditional):
+    conditional._execute_and_display(
+        "ans(t, p) :- PROB[mentions(s, t), selected_study(s) // "
+        "mentions(s, 'pain'), selected_study(s)] = p, (p > 0.6)"
+    )
+    assert _command(conditional, ".datalog").splitlines() == [
+        "── query ──",
+        "ans(t, p) :-",
+        "    PROB[(mentions(s, t) ∧ selected_study(s)) // (mentions(s, 'pain') "
+        "∧ selected_study(s))] = p,",
+        "    p > 0.6",
+        "",
+    ]
+    assert _command(conditional, ".logic").splitlines() == [
+        "ans(t, p) ← p = P[mentions(s, t) ∧ selected_study(s)",
+        "                 | mentions(s, 'pain') ∧ selected_study(s)]",
+        "          ∧ p > 0.6",
+    ]
+
+
 def test_idb_of_unknown_predicate(app):
     assert "'nope' is not an IDB predicate" in _command(app, ".idb nope")
 
@@ -193,6 +239,42 @@ def test_idb_lists_a_conditional_predicate_once(conditional):
     output = _command(conditional, ".idb")
     assert output.count("marg") == 1
     assert "Total session IDB predicates: 2" in output
+
+
+def test_listings_colour_the_probabilistic_choices(conditional):
+    conditional._execute_and_display(
+        "picked(s) :- selected_study(s), mentions(s, 'pain')"
+    )
+    conditional.console = Console(
+        file=io.StringIO(), force_terminal=True, color_system="standard"
+    )
+    output = _command(conditional, ".datalog picked")
+    assert "\x1b[1;31mselected_study\x1b[0m" in output
+    _command(conditional, ".logic on")
+    output = re.sub(r"\x1b\[[0-9;]*m", "", _command(
+        conditional, ".datalog picked"
+    ))
+    assert output.splitlines() == [
+        "picked(s) ← selected_study(s)",
+        "          ∧ mentions(s, 'pain')",
+    ]
+
+
+def test_logic_notation_shows_a_conditional_as_written(conditional):
+    """The engine compiles ``marg`` into a division of two probabilities:
+    the listings in logic notation show it as the user wrote it."""
+    _command(conditional, ".logic on")
+    plain = lambda text: re.sub(r"\x1b\[[0-9;]*m", "", text)  # noqa: E731
+    assert plain(_command(conditional, ".datalog marg")).splitlines() == [
+        "marg(t, P[selected_study(s) ∧ mentions(s, t)",
+        "         | selected_study(s) ∧ mentions(s, 'pain')])",
+    ]
+    assert plain(_command(conditional, ".idb marg")).splitlines() == [
+        "1  marg(t, P[selected_study(s) ∧ mentions(s, t)",
+        "            | selected_study(s) ∧ mentions(s, 'pain')])",
+    ]
+    _command(conditional, ".logic off")
+    assert "cond_num" in _command(conditional, ".datalog marg")
 
 
 def test_drop_removes_the_helpers_of_a_conditional(conditional):

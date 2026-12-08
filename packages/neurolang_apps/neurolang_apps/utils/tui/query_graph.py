@@ -166,6 +166,40 @@ def _conjuncts(formula) -> tuple:
     return (formula,)
 
 
+def conditional_rule(table, rule):
+    """
+    Return the rule ``P(…, PROB) :- A // C`` the engine compiled into
+    *rule*, ``P(…, p) :- P^cond_num(…, p1), P^cond_den(…, p2), p == p1 / p2``,
+    where ``P^cond_num`` is the probability of ``A, C`` and ``P^cond_den``
+    that of ``C`` (rules of the symbol table *table*); or *rule* if it is not
+    such.
+    """
+    parts = {}
+    for formula in _conjuncts(rule.antecedent):
+        functor = getattr(formula, "functor", None)
+        if isinstance(functor, AdornedSymbol) and functor.adornment in (
+            "cond_num", "cond_den"
+        ):
+            value = table.get(functor)
+            if isinstance(value, Union) and len(value.formulas) == 1:
+                parts[functor.adornment] = value.formulas[0]
+    if len(parts) != 2:
+        return rule
+    numerator, denominator = parts["cond_num"], parts["cond_den"]
+    given = _conjuncts(denominator.antecedent)
+    both = _conjuncts(numerator.antecedent)
+    if both[len(both) - len(given):] != given:
+        return rule  # not as the sugar compiles it: shown as it is
+    head = numerator.consequent
+    return Implication(
+        head.functor.expression(*head.args),
+        Condition(
+            Conjunction(both[:len(both) - len(given)]),
+            Conjunction(given),
+        ),
+    )
+
+
 def _names(variables) -> str:
     return ", ".join(variables)
 
@@ -206,40 +240,10 @@ class _Builder:
             return self.program_rules[name]
         value = self.table.get(Symbol(name))
         if isinstance(value, Union):
-            return [self._conditional(rule) for rule in value.formulas]
+            return [
+                conditional_rule(self.table, rule) for rule in value.formulas
+            ]
         return value
-
-    def _conditional(self, rule):
-        """
-        Return the rule ``P(…, PROB) :- A // C`` the engine compiled into
-        *rule*, ``P(…, p) :- P^cond_num(…, p1), P^cond_den(…, p2),
-        p == p1 / p2``, where ``P^cond_num`` is the probability of ``A, C``
-        and ``P^cond_den`` that of ``C``; or *rule* if it is not such.
-        """
-        parts = {}
-        for formula in _conjuncts(rule.antecedent):
-            functor = getattr(formula, "functor", None)
-            if isinstance(functor, AdornedSymbol) and functor.adornment in (
-                "cond_num", "cond_den"
-            ):
-                value = self.table.get(functor)
-                if isinstance(value, Union) and len(value.formulas) == 1:
-                    parts[functor.adornment] = value.formulas[0]
-        if len(parts) != 2:
-            return rule
-        numerator, denominator = parts["cond_num"], parts["cond_den"]
-        given = _conjuncts(denominator.antecedent)
-        both = _conjuncts(numerator.antecedent)
-        if both[len(both) - len(given):] != given:
-            return rule  # not as the sugar compiles it: shown as it is
-        head = numerator.consequent
-        return Implication(
-            head.functor.expression(*head.args),
-            Condition(
-                Conjunction(both[:len(both) - len(given)]),
-                Conjunction(given),
-            ),
-        )
 
     def _stored_copy(self, rules: list):
         """Return the relation *rules* copy, when they are one rule whose
