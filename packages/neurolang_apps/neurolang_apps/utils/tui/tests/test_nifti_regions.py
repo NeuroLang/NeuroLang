@@ -191,6 +191,10 @@ class TestSaveRegions:
         tiny._handle_dot_command(f".save {tmp_path / 'r.nii.gz'}")
         img = nifti.read_nifti(tmp_path / "r.nii.gz")
         np.testing.assert_allclose(img.affine, CORTEX_AFFINE)
+        assert img.header.get_xyzt_units()[0] == nifti.SPACE["units"]
+        assert img.header["sform_code"] == nib.nifti1.xform_codes[
+            nifti.SPACE["code"]
+        ]
         data = _data(img)
         assert np.all(data[:2] == 0.25) and np.all(data[2:] == 0.75)
         out = _output(tiny)

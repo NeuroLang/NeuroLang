@@ -1009,6 +1009,11 @@ Unreleased
   (``ev() :- det(5)``, ``q(x) :- det(x), ~ev()``) failed with a
   ``ValueError``.
 
+- ``.save`` writes the NIfTI images with the units of their grid in
+  millimetres and the MNI code (4) as the qform and the sform code, where
+  they had unknown units, qform code 0 and sform code 2 (aligned), and
+  ``viewer.yaml`` names them (``nifti_space``).
+
 
 v0.1a23 (2026-11-15)
 --------------------
