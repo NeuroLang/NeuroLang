@@ -16,6 +16,7 @@ import inspect
 from operator import contains, eq
 
 from nl_expr.exceptions import (
+    NeuroLangException,
     UnboundVariablesError,
     PredicateArityError,
     WrongArgumentsInPredicateError,
@@ -26,7 +27,12 @@ from nl_expr.expression_walker import (
     expression_iterator,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Lambda, Symbol
-from nl_expr.logic import Conjunction, ExistentialPredicate, Negation
+from nl_expr.logic import (
+    Conjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
@@ -230,7 +236,59 @@ def check_predicate_arity(predicate, columns, used):
     A relation with no columns, which is empty or has none, is not checked.
     """
     if columns and columns != used:
-        raise PredicateArityError(predicate, columns, used, squall=False)
+        raise PredicateArityError(predicate, columns, used)
+
+
+def predicate_arity(program, symbol):
+    """
+    Return the number of arguments *symbol* takes in *program*, or None.
+
+    None stands for an unknown arity: a symbol that is not a relation of
+    *program*, such as a function or a predicate not defined yet. The
+    probability column of stored probabilistic facts and choices is not an
+    argument of their atoms, so it is not counted.
+    """
+    try:
+        arity = len(program.predicate_terms(symbol))
+    except (NeuroLangException, AttributeError):
+        return None
+    probabilistic = (
+        getattr(program, "pfact_pred_symbs", set())
+        | getattr(program, "pchoice_pred_symbs", set())
+    )
+    if symbol in probabilistic and isinstance(
+        program.symbol_table[symbol], Constant
+    ):
+        arity -= 1
+    return arity or None
+
+
+class CheckPredicateArities(ExpressionWalker):
+    """
+    Raise `PredicateArityError` for an atom whose arity is not its
+    predicate's.
+
+    The atoms of a query body or of a rule body are checked against the
+    relations of *program*; rule heads and predicates of unknown arity
+    (see `predicate_arity`) are not checked.
+    """
+
+    def __init__(self, program):
+        self.program = program
+
+    @add_match(Implication)
+    def check_rule_body(self, rule):
+        self.walk(rule.antecedent)
+        return rule
+
+    @add_match(FunctionApplication(Symbol, ...))
+    def check_atom(self, atom):
+        arity = predicate_arity(self.program, atom.functor)
+        if arity is not None and arity != len(atom.args):
+            raise PredicateArityError(
+                atom.functor.name, arity, len(atom.args)
+            )
+        return atom
 
 
 def _check_function_arguments(application, symbol_table):

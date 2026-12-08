@@ -256,7 +256,7 @@ def submit(text):
     return json.dumps(
         {"html": reply.html, "viewers": reply.viewers,
          "failed": reply.failed, "tables": reply.tables,
-         "prompt": reply.prompt, "mode": getattr(reply, "mode", ""),
+         "prompt": reply.prompt,
          "predicates": getattr(reply, "predicates", []),
          "ratable": getattr(reply, "ratable", False),
          "graph": getattr(reply, "graph", ""),

@@ -72,7 +72,7 @@ APIS = ("openai", "anthropic", "command", "claude-code")
 MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
 TOOL_CALLING = ("text", "native")
 STRATEGIES = ("react", "icl")
-LANGUAGES = ("auto", "squall", "datalog")
+LANGUAGES = ("auto", "datalog")
 # How hard the model thinks (``effort`` of a provider): the levels of the
 # Anthropic API and of Claude Code. The servers speaking the OpenAI API
 # differ in which they take (OpenAI's first three; a Qwen behind a LiteLLM
@@ -145,10 +145,9 @@ class AssistantConfig:
 
     *strategy* is ``react`` (an agent exploring the engine with tools)
     or ``icl`` (a few-shot prompt, then validation and repair).
-    *language* is ``auto`` (the language of the REPL), ``squall`` or
-    ``datalog``. *samples* above 1 generate several candidates and
-    keep the one most of them agree on (self-consistency); without a
-    majority, more than half of them giving the same rows, or when none
+    *language* is ``auto`` or ``datalog``. *samples* above 1 generate
+    several candidates and keep the one most of them agree on
+    (self-consistency); without a majority, more than half of them giving the same rows, or when none
     is valid, the provider *fallback_provider* (a name in the file),
     if any, answers instead.
     *query_timeout* and *query_memory_mb* stop a query the agent runs

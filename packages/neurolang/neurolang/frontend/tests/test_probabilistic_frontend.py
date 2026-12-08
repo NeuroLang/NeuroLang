@@ -9,7 +9,6 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
-    SymbolNotFoundError,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
@@ -193,10 +192,10 @@ def test_show_ra_probabilistic_with_det_idb():
         e.mentions[e.s, e.t] = (
             e.term_in_study_tfidf[e.s, e.t, e.v] & (e.v > 0.03)
         )
-        nl.execute_squall_program(
-            "define as Label_reports with inferred probability every "
-            "Schaefer_label that labels a Voxel in 3D that a Selected_study "
-            "reports given the Selected_study mentions 'memory'."
+        nl.execute_datalog_program(
+            "label_reports(l, PROB) :- (schaefer_label(l) & "
+            "labels(l, x, y, z) & reports(s, x, y, z) & selected_study(s)) "
+            "// (selected_study(s) & mentions(s, 'memory'))"
         )
         # Direct query on the WLQ predicate (no ans(...) wrapper) hits the
         # probabilistic IDB path, which falls back to _solve after magic
@@ -224,21 +223,6 @@ def test_show_ra_reports_wrong_arity_error(show_ra):
             "label(l) :- schaefer(l, r).\nans(l) :- label(l).",
             show_ra=show_ra,
         )
-
-
-@pytest.mark.parametrize("show_ra", [False, True])
-def test_show_ra_reports_unsolvable_query_error(show_ra, capsys):
-    """
-    Check that show-ra reports why a query without magic sets fails.
-
-    SQUALL turns the noun ``P`` into the predicate ``p``, which does not
-    exist. Show-ra used to hide the error and print a deterministic plan.
-    """
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1,), (2,)], name="P")
-    with pytest.raises(SymbolNotFoundError, match="Symbol not found p"):
-        nl.execute_squall_program("obtain every P.", show_ra=show_ra)
-    assert "── deterministic stratum ──" not in capsys.readouterr().out
 
 
 def test_disjunction_in_deterministic_rule_of_probabilistic_program():
@@ -379,8 +363,8 @@ def test_dry_run_prints_magic_rules_of_a_bound_query(capsys):
     nl.add_tuple_set([(1, "pain", 0.5), (2, "fear", 0.5)], name="tfidf")
     nl.execute_datalog_program("mentions(s, t) :- tfidf(s, t, v), (v > 0.03)")
     with nl.scope:
-        nl.execute_squall_program(
-            "obtain every Study that mentions 'pain'.", dry_run=True
+        nl.execute_datalog_program(
+            "ans(s) :- study(s), mentions(s, 'pain')", dry_run=True
         )
     out = capsys.readouterr().out
     assert "magic_mentions" in out

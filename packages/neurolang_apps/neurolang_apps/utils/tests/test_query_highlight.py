@@ -1,14 +1,13 @@
 """Tests of the syntax highlighting of queries."""
 
 import io
-import pytest
 
 from neurolang_apps.utils import query_highlight
 from neurolang_apps.utils.query_highlight import ansi, highlight, tokens
 
 
-def kinds(line, squall=False):
-    return [(kind, text) for kind, text in tokens(line, squall) if kind]
+def kinds(line):
+    return [(kind, text) for kind, text in tokens(line) if kind]
 
 
 def test_datalog_tokens():
@@ -26,14 +25,6 @@ def test_comments():
     ]
     assert kinds("a(s, '50%') % note") == [
         ("predicate", "a"), ("string", "'50%'"), ("comment", "% note"),
-    ]
-
-
-@pytest.mark.squall
-def test_squall_tokens():
-    assert kinds("obtain every Study that mentions 'pain'.", True) == [
-        ("keyword", "obtain"), ("keyword", "every"), ("keyword", "that"),
-        ("string", "'pain'"),
     ]
 
 

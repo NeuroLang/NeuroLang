@@ -16,15 +16,13 @@ JS_TESTS = sorted((Path(__file__).parent / "js").glob("*.test.mjs"))
 # Lines of queries whose fragments the page's highlighting must give as the
 # terminal's does.
 HIGHLIGHTED = [
-    ("ans(s, p) :- PROB[a(s)] = p, (p > 0.5), ~b(s, 'x')", False),
-    ("% the studies (all) of 'pain'", False),
-    ("a(s, '50%') % note", False),
-    ("q(x) \u2190 r(x) \u2227 \u00acs(x)", False),
-    ("naïve(é) :- x == 1.5e-3, 'open", False),
-    ("p(x) :- AGGREGATE[x](q(x, y) @ count(y)) = n // r(n)", False),
-    ("obtain every Study that mentions 'pain'.", True),
-    ("define as Popular every Study that mentions pain.", True),
-    ("", False),
+    "ans(s, p) :- PROB[a(s)] = p, (p > 0.5), ~b(s, 'x')",
+    "% the studies (all) of 'pain'",
+    "a(s, '50%') % note",
+    "q(x) \u2190 r(x) \u2227 \u00acs(x)",
+    "naïve(é) :- x == 1.5e-3, 'open",
+    "p(x) :- AGGREGATE[x](q(x, y) @ count(y)) = n // r(n)",
+    "",
 ]
 
 
@@ -34,9 +32,9 @@ def test_the_table_and_history_models_of_the_page_pass_their_tests(tmp_path):
     fixtures.write_text(json.dumps({
         "words": query_highlight.word_sets(),
         "lines": [
-            {"line": line, "squall": squall,
-             "tokens": [list(t) for t in query_highlight.tokens(line, squall)]}
-            for line, squall in HIGHLIGHTED
+            {"line": line,
+             "tokens": [list(t) for t in query_highlight.tokens(line)]}
+            for line in HIGHLIGHTED
         ],
     }))
     result = subprocess.run(

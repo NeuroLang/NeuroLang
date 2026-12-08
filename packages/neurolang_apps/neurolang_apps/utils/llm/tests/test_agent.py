@@ -14,11 +14,10 @@ from ..context import EngineContext
 from ..providers import LLMError, Reply
 from .fakes import ScriptedClient, assistant_config, provider
 
-PAIN_SQUALL = "obtain every Study that mentions 'pain'."
 PAIN_DATALOG = "ans(s) :- mentions(s, 'pain')"
 
 
-def agent(nl, cls, replies, language="squall", tool_calling="text",
+def agent(nl, cls, replies, language="datalog", tool_calling="text",
           **options):
     """Return an agent of *cls* answered by the scripted *replies*."""
     steps = []
@@ -29,17 +28,17 @@ def agent(nl, cls, replies, language="squall", tool_calling="text",
     return instance, steps
 
 
-def fenced(query, language="squall"):
+def fenced(query, language="datalog"):
     return f"```{language}\n{query}\n```\nStudies about pain."
 
 
 def test_extract_query():
-    assert extract_query(fenced(PAIN_SQUALL), "squall") == PAIN_SQUALL
+    assert extract_query(fenced(PAIN_DATALOG), "datalog") == PAIN_DATALOG
     text = f"```\n{PAIN_DATALOG}\n```"
     assert extract_query(text, "datalog") == PAIN_DATALOG
     both = f"```python\nx = 1\n```\n```datalog\n{PAIN_DATALOG}\n```"
     assert extract_query(both, "datalog") == PAIN_DATALOG
-    assert extract_query("I cannot answer that.", "squall") is None
+    assert extract_query("I cannot answer that.", "datalog") is None
 
 
 @pytest.mark.parametrize("text, name, arguments", [
@@ -54,13 +53,13 @@ def test_extract_query():
         "list_predicates", {},
     ),
     (
-        'Thought: done\nFinal Answer: {"query": "obtain every Study.", '
+        'Thought: done\nFinal Answer: {"query": "ans(s) :- study(s)", '
         '"explanation": "all"}',
-        "final_answer", {"query": "obtain every Study.", "explanation": "all"},
+        "final_answer", {"query": "ans(s) :- study(s)", "explanation": "all"},
     ),
     (
-        fenced(PAIN_SQUALL), "final_answer",
-        {"query": PAIN_SQUALL, "explanation": ""},
+        fenced(PAIN_DATALOG), "final_answer",
+        {"query": PAIN_DATALOG, "explanation": ""},
     ),
     (
         'Action: check_query\nAction Input: {"query": "a\\nb"}',
@@ -72,15 +71,15 @@ def test_extract_query():
     ),
 ])
 def test_parse_text_action(text, name, arguments):
-    action = parse_text_action(text, "squall")
+    action = parse_text_action(text, "datalog")
     assert not action.error
     assert (action.name, action.arguments) == (name, arguments)
 
 
 def test_parse_text_action_errors():
-    assert "no action" in parse_text_action("Hmm.", "squall").error
+    assert "no action" in parse_text_action("Hmm.", "datalog").error
     action = parse_text_action(
-        "Action: check_query\nAction Input: query=x", "squall"
+        "Action: check_query\nAction Input: query=x", "datalog"
     )
     assert "not a JSON object" in action.error
     action = parse_text_action(
@@ -118,22 +117,22 @@ def test_react_empty_reply_is_asked_again(nl):
 
 
 def test_icl_first_answer(nl):
-    icl, steps = agent(nl, IclAgent, [fenced(PAIN_SQUALL)])
+    icl, steps = agent(nl, IclAgent, [fenced(PAIN_DATALOG)])
     result = icl.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert result.explanation == "Studies about pain."
     assert result.calls == 1 and result.usage == {"input": 10, "output": 5}
     assert [s.observation for s in steps] == ["valid"]
     system = icl.client.requests[0]["messages"][0]["content"]
-    assert "SQUALL syntax" in system and "mentions(c0, c1)" in system
+    assert "NeuroLang Datalog" in system
     assert "fenced code block" in system
 
 
 def test_icl_repairs_the_query(nl):
-    wrong = "obtain every Study that mention 'pain'."
-    icl, steps = agent(nl, IclAgent, [fenced(wrong), fenced(PAIN_SQUALL)])
+    wrong = "ans(s) :- mention(s, 'pain')"
+    icl, steps = agent(nl, IclAgent, [fenced(wrong), fenced(PAIN_DATALOG)])
     result = icl.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert "did you mean mentions" in steps[0].observation
     repair = icl.client.requests[1]["messages"][-1]["content"]
     assert wrong in repair and "did you mean mentions" in repair
@@ -228,18 +227,18 @@ def test_react_text_protocol(nl):
         'Thought: find the term\nAction: search_values\nAction Input: '
         '{"predicate": "mentions", "column": "c1", "pattern": "pain"}',
         "Thought: try\nAction: final_answer\nAction Input: "
-        '{"query": "obtain every Study that mention \'pain\'.", '
+        '{"query": "ans(s) :- mention(s, \'pain\')", '
         '"explanation": "x"}',
         "I should give an action.",
         "Thought: run it\nAction: run_query\nAction Input: "
-        '{"query": "obtain every Study that mentions \'pain\'."}',
+        '{"query": "ans(s) :- mentions(s, \'pain\')"}',
         'Action: final_answer\nAction Input: {"query": '
-        '"obtain every Study that mentions \'pain\'.", '
+        '"ans(s) :- mentions(s, \'pain\')", '
         '"explanation": "Studies mentioning pain."}',
     ]
     react, steps = agent(nl, ReactAgent, replies, max_steps=6)
     result = react.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert result.explanation == "Studies mentioning pain."
     assert [s.action for s in steps] == [
         "search_values", "final_answer", "", "run_query", "final_answer",
@@ -328,10 +327,10 @@ def test_make_agent(nl):
     config = assistant_config(strategy="icl")
     client = ScriptedClient([])
     assert isinstance(
-        make_agent(nl, provider(), config, "squall", client=client), IclAgent
+        make_agent(nl, provider(), config, "datalog", client=client), IclAgent
     )
     assert isinstance(
-        make_agent(nl, provider(), config, "squall", "react", client=client),
+        make_agent(nl, provider(), config, "datalog", "react", client=client),
         ReactAgent,
     )
 
@@ -738,7 +737,7 @@ def test_the_refinement_leaves_out_what_is_not_known(nl):
 def test_an_answer_tells_its_dollars_unless_the_provider_did(nl):
     from dataclasses import replace
 
-    icl, _ = agent(nl, IclAgent, [fenced(PAIN_SQUALL)])
+    icl, _ = agent(nl, IclAgent, [fenced(PAIN_DATALOG)])
     icl.provider = replace(icl.provider, price={"input": 2.0, "output": 10.0})
     result = icl.run("Which studies mention pain?")
     assert result.usage["cost"] == pytest.approx((10 * 2 + 5 * 10) / 1e6)

@@ -21,28 +21,20 @@ def symbols(nl):
     ("ans(s) :- mentions(s, 'pain')", "datalog"),
     ("ans[pain](s) :- mentions(s, 'pain')", "datalog"),
     ("ans() :- mentions(1, 'pain')", "datalog"),
-    ("obtain every Study that mentions 'pain'.", "squall"),
 ])
 def test_valid_queries(nl, query, language):
     result = check_query(nl, query, language)
     assert result.ok, result.message
-    if language == "squall":
-        assert "mentions(s₀, 'pain')" in result.datalog
 
 
 @pytest.mark.parametrize("query, language, message", [
     ("", "datalog", "empty"),
     ("ans(s) :- mentions(s, 'pain'", "datalog", "parse error"),
-    ("obtain every Study that mentions 'pain'", "squall", "parse error"),
     ("q(s) :- study(s)", "datalog", "add a rule whose head is ans"),
-    ("define as Q every Study.", "squall", "starting with 'obtain'"),
     ("ans(s) :- mention(s, 'pain')", "datalog",
      "predicate mention has no facts or rules — did you mean mentions?"),
-    ("obtain every Study that mention 'pain'.", "squall",
-     "did you mean mentions?"),
     ("ans(s) :- mentions(s)", "datalog",
      "mentions has 2 columns, not 1"),
-    ("obtain every Mentions (?s).", "squall", "mentions has 2 columns"),
     # a head variable missing from the body, over a rule (the dry run
     # once passed it, and the run failed with a KeyError) or a relation
     ("p(s) :- mentions(s, 'pain')\nans(study) :- p(s)", "datalog",
@@ -59,7 +51,7 @@ def test_invalid_queries(nl, query, language, message):
 def test_predicates_generated_by_the_rewriting_are_not_undefined():
     """
     The warnings of a dry run name the predicates the rewriting of the
-    query generates (magic sets, numbered SQUALL rules): only those the
+    query generates (magic sets): only those the
     query writes are undefined.
     """
     def warning(name):
@@ -72,7 +64,7 @@ def test_predicates_generated_by_the_rewriting_are_not_undefined():
     caught = [warning(name) for name in (
         "magic_cooccurrence^fb_0", "roi_study_0", "mention",
     )]
-    query = "define as Roi_study every Study that mention 'pain'."
+    query = "roi_study(s) :- mention(s, 'pain')"
     assert _undefined_predicates(caught, ["mentions"], query) == [
         "predicate mention has no facts or rules — did you mean mentions?"
     ]
@@ -81,7 +73,7 @@ def test_predicates_generated_by_the_rewriting_are_not_undefined():
 def test_checks_leave_the_engine_unchanged(nl):
     before = symbols(nl)
     check_query(nl, "q(s) :- study(s)\nans(s) :- q(s)", "datalog")
-    run_preview(nl, "define as Q every Study.\nobtain every Q.", "squall")
+    run_preview(nl, "q(s) :- study(s)\nans(s) :- q(s)", "datalog")
     assert symbols(nl) == before
 
 
@@ -94,16 +86,14 @@ def test_run_preview(nl):
     assert preview.ok and preview.rows == 4
     assert preview.text.startswith("4 rows; columns s, t")
     assert len(preview.text.splitlines()) == 4
-    squall = run_preview(
-        nl, "obtain every Study that mentions 'pain'.", "squall"
-    )
-    assert squall.rows == 1 and "columns study" in squall.text
+    pain = run_preview(nl, "ans(study) :- mentions(study, 'pain')", "datalog")
+    assert pain.rows == 1 and "columns study" in pain.text
 
 
 def test_run_preview_of_several_results(nl):
     preview = run_preview(
-        nl, "obtain every Study as A. obtain every Study that mentions "
-        "'fear' as B.", "squall",
+        nl, "ans[a](s) :- study(s)\n"
+        "ans[b](s) :- mentions(s, 'fear')", "datalog",
     )
     assert preview.rows == 4
     assert "a: 3 rows" in preview.text and "b: 1 rows" in preview.text
@@ -114,8 +104,8 @@ def test_a_preview_keeps_the_whole_result(nl):
     [(title, frame)] = preview.frames
     assert title == "" and len(frame) == 4  # the text shows 2 rows only
     several = run_preview(
-        nl, "obtain every Study as A. obtain every Study that mentions "
-        "'fear' as B.", "squall",
+        nl, "ans[a](s) :- study(s)\n"
+        "ans[b](s) :- mentions(s, 'fear')", "datalog",
     )
     assert [(t, len(f)) for t, f in several.frames] == [("a", 3), ("b", 1)]
 

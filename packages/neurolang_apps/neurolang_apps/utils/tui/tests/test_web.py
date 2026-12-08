@@ -277,9 +277,9 @@ class TestDownloads:
         assert len(web.download(0, "csv").data.decode().splitlines()) == 4
 
     def test_a_block_of_a_program_with_several_is_named_by_its_title(self, web):
-        web.submit(".mode squall")
         reply = web.submit(
-            "obtain every voxel as First. obtain every voxel as Second."
+            "ans[first](i, j, k) :- voxel(i, j, k)\n"
+            "ans[second](i, j, k) :- voxel(i, j, k)"
         )
         assert [t["block"] for t in reply.tables] == [0, 1]
         assert web.download(1, "csv").name == "second.csv"
@@ -338,14 +338,8 @@ def test_the_predicates_of_the_session_come_with_each_reply(repl):
 
 def test_the_examples_of_the_engine_are_by_language(repl):
     examples = repl.examples()
-    assert examples["datalog"] and examples["squall"]
+    assert examples["datalog"]
     assert all(isinstance(query, str) for query in examples["datalog"])
-
-
-def test_the_reply_tells_the_mode_of_the_repl(repl):
-    assert repl.submit("1").mode == "datalog"
-    assert repl.submit(".mode squall").mode == "squall"
-    assert repl.submit(".mode datalog").mode == "datalog"
 
 
 def test_ask_with_a_key_puts_the_query_in_the_input(repl):
@@ -584,8 +578,8 @@ def test_the_full_engine_leaves_out_nothing():
 
 def test_the_examples_leave_out_the_missing_predicates(repl):
     examples = repl.examples()
-    assert examples["datalog"] and examples["squall"]
-    for query in examples["datalog"] + examples["squall"]:
+    assert examples["datalog"]
+    for query in examples["datalog"]:
         assert "uniformity" not in query and "activated(" not in query
     assert (
         "ans(study, year, title) :- mentions(study, 'pain'), "
@@ -849,7 +843,7 @@ def test_the_commands_come_with_what_they_do(repl):
     assert view["description"]
     assert view["topic"] == "view"  # .help view tells more
     assert commands[".mode"]["topic"] == ""
-    assert "Switch the query language" in commands[".mode"]["description"]
+    assert "Switch the editing mode" in commands[".mode"]["description"]
     assert commands[".mode"]["details"].startswith("Switch between")
 
 

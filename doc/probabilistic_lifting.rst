@@ -3475,4 +3475,4 @@ References
    programming*. Theory and Practice of Logic Programming, 9(3), 245–308,
    2009.
 
-[Zanitti2023]_ is listed in :doc:`tutorial_squall`.
+[Zanitti2023]_ is listed in :doc:`ontologies`.

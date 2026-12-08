@@ -108,20 +108,8 @@ def small_app(engine):
 class TestInteractiveTuiApp:
     def test_datalog_prompt(self, engine):
         app = InteractiveTuiApp(engine, TuiSettings(engine_name="neurosynth"))
-        assert app._get_prompt() == "nl(neurosynth:DL)> "
+        assert app._get_prompt() == "nl(neurosynth)> "
 
-    @pytest.mark.squall
-    def test_squall_prompt(self, engine):
-        app = InteractiveTuiApp(
-            engine, TuiSettings(engine_name="destrieux", squall=True)
-        )
-        assert app._get_prompt() == "nl(destrieux:SQ)> "
-
-    def test_mode_switch(self, small_app):
-        small_app._handle_dot_command(".mode squall")
-        assert small_app.settings.squall
-        small_app._handle_dot_command(".mode datalog")
-        assert not small_app.settings.squall
 
 
 def test_query_result_sorted_with_cli_helpers(engine):
@@ -198,16 +186,6 @@ def test_parse_error_is_formatted(small_app):
     assert "^" in out
     assert "Location: line 1, column 14" in out
     assert "Traceback" not in out
-
-
-@pytest.mark.squall
-def test_squall_error_is_formatted(engine):
-    engine.add_tuple_set([(1,)], name="person")
-    app = _app(engine, squall=True)
-    app._execute_and_display("obtain every persn.")
-    out = _output(app)
-    assert "Undefined symbol" in out
-    assert "Did you mean: person" in out
 
 
 def test_debug_shows_traceback(engine):
@@ -460,8 +438,7 @@ def test_banner_lists_relations_and_example(vocabulary_engine):
     out = _output(app)
     assert "Engine: neurosynth" in out
     assert (
-        "Mode: Datalog · .help for help · Tab completes · "
-        "Ctrl+D or .quit to exit"
+        ".help for help · Tab completes · Ctrl+D or .quit to exit"
     ) in out
     assert "term_in_study_tfidf(study_id, term, tfidf)" in out
     assert "weighted_mention(study_id, term, tfidf)" in out
@@ -475,33 +452,21 @@ def test_banner_lists_relations_and_example(vocabulary_engine):
     ]
 
 
-@pytest.mark.squall
-def test_banner_squall_example(vocabulary_engine):
-    app = _app(vocabulary_engine, engine_name="neurosynth", squall=True)
-    app._print_banner()
-    assert "Try: obtain every Study that mentions 'pain'." in _output(app)
-
-
 def test_engine_examples_run_on_the_vocabulary(vocabulary_engine):
     from neurolang_apps.utils.tui.commands import engine_examples
 
     examples = engine_examples("neurosynth")
-    for language in ("datalog", "squall"):
-        app = _app(
-            vocabulary_engine, engine_name="neurosynth",
-            squall=language == "squall",
-        )
-        for query in examples[language]:
-            app._execute_and_display(query)
-            assert not app.failed, query
-            assert len(app.results[-1].frame) > 0, query
+    app = _app(vocabulary_engine, engine_name="neurosynth")
+    for query in examples["datalog"]:
+        app._execute_and_display(query)
+        assert not app.failed, query
+        assert len(app.results[-1].frame) > 0, query
 
 
 def test_engine_examples_default_to_the_first_relation():
     from neurolang_apps.utils.tui.commands import engine_examples
 
     examples = engine_examples("destrieux")
-    assert examples["squall"] == ["obtain every destrieux."]
     assert examples["datalog"] == [
         "ans(name, region) :- destrieux(name, region)"
     ]
@@ -512,94 +477,31 @@ def test_help_examples_match_engine_columns(small_app):
     small_app._handle_dot_command(".help")
     out = _output(small_app)
     assert "term_in_study_tfidf(t, w, s)" not in out
-    assert "obtain every Study that mentions 'pain'." in out
-    assert "every Weighted_mention (?s; ?t; ?w)" in out
+    assert "mentions(study, 'pain')" in out
     assert ".more" in out
 
-
-
-def _primer_lines(out):
-    """Return the lines of the SQUALL primer panel in *out*."""
-    lines = out.splitlines()
-    start = next(
-        n for n, line in enumerate(lines) if "SQUALL primer" in line
-    )
-    end = next(
-        n for n in range(start, len(lines)) if lines[n].startswith("╰")
-    )
-    return lines[start:end]
-
-
-@pytest.mark.squall
-def test_help_squall_is_a_primer(small_app):
-    small_app.settings.engine_name = "neurosynth"
-    small_app._handle_dot_command(".help squall")
-    out = _output(small_app)
-    assert "Dot commands" not in out
-    lines = _primer_lines(out)
-    assert len(lines) <= 30
-    primer = "\n".join(lines)
-    for text in (
-        "obtain every", "define as", "lowercase", "a Study mentions a Term",
-        "?s", "(?i; ?j; ?k)", "'pain'", '"working memory"', "in 3D",
-        "with inferred probability", "conditioned to",
-        "every Weighted_mention (?s; ?t; ?w) such that",
-    ):
-        assert text in primer, text
-
-
-def test_primer_shows_the_declared_sorts_of_several_columns(small_app):
-    small_app.settings.engine_name = "neurosynth"
-    small_app._handle_dot_command(".help squall")
-    primer = "\n".join(_primer_lines(_output(small_app)))
-    assert "voxel(i, j, k)" in primer
-    assert "atlas_voxel(i, j, k)" in primer
-    assert "a voxel of the MNI template grid" in primer
-    assert "study(study_id)" not in primer
-
-
-@pytest.mark.squall
-def test_help_in_squall_mode_adds_the_primer(small_app):
-    small_app._handle_dot_command(".help")
-    assert "SQUALL primer" not in _output(small_app)
-    small_app.settings.squall = True
-    small_app._handle_dot_command(".help")
-    out = _output(small_app)
-    assert "Dot commands" in out and "SQUALL primer" in out
-
-
-def test_primer_without_engine(small_app):
-    small_app._handle_dot_command(".help squall")
-    primer = "\n".join(_primer_lines(_output(small_app)))
-    assert "obtain every" in primer and "Examples" not in primer
 
 
 def test_help_of_an_unknown_topic(small_app):
     small_app._handle_dot_command(".help sql")
     out = _output(small_app)
-    assert "No help on 'sql'" in out and ".help squall" in out
-
-@pytest.mark.squall
-def test_squall_obtain_shows_declared_column_names(peaks_engine):
-    app = _app(peaks_engine, engine_name="neurosynth", squall=True)
-    app._execute_and_display("obtain every peak_reported.")
-    assert list(app.results[0].frame.columns) == ["i", "j", "k", "study_id"]
-    assert "study_id" in _output(app)
+    assert "No help on 'sql'" in out and ".help feedback" in out
 
 
 def test_several_obtain_blocks_are_all_kept(peaks_engine):
     peaks_engine.add_tuple_set([(i,) for i in range(30)], name="many")
-    app = _app(peaks_engine, engine_name="neurosynth", squall=True)
+    app = _app(peaks_engine, engine_name="neurosynth")
     app._execute_and_display(
-        "obtain every peak_reported as Peaks. obtain every many."
+        "ans[peaks](i, j, k, study_id) :- peak_reported(i, j, k, study_id)\n"
+        "ans[many](x) :- many(x)"
     )
     titles = [block.title for block in app.results]
-    assert titles == ["peaks", "obtain_1"]
+    assert titles == ["peaks", "many"]
     assert list(app.results[0].frame.columns) == [
         "i", "j", "k", "study_id"
     ]
     out = _output(app)
-    assert "── peaks ──" in out and "── obtain_1 ──" in out
+    assert "── peaks ──" in out and "── many ──" in out
     assert "30 rows · showing 1–20 · .more for next" in out
     app._handle_dot_command(".more")
     assert "30 rows · showing 21–30 · end" in _output(app)
@@ -676,9 +578,8 @@ def test_no_sort_warning_on_empty_result(engine, capsys):
     [
         (
             ".mode prolog",
-            "Unknown mode 'prolog'. Use one of: datalog, squall, vi, emacs.",
+            "Unknown mode 'prolog'. Use one of: vi, emacs.",
         ),
-        (".mode squall", "Mode: SQUALL"),
         (".format", "Format: table"),
         (".format json", "Format: json"),
         (".ra maybe", "Use 'on' or 'off', not 'maybe'."),
@@ -746,14 +647,6 @@ def test_comment_line_alone_runs_nothing(small_app):
     small_app._run_line("% nothing to run")
     assert calls == []
     assert _output(small_app) == ""
-
-def test_pasted_mode_applies_to_what_follows(small_app, pipe_session):
-    pasted = ".mode squall\nobtain every P."
-    small_app.run(pipe_session(PASTE.format(pasted) + "\r\x04"))
-    assert small_app.settings.squall
-    out = _output(small_app)
-    assert out.index("Mode: SQUALL") < out.index("Running query")
-
 
 def test_a_pasted_statement_on_several_lines_is_one(small_app, pipe_session):
     calls = _recording_execute(small_app)
@@ -858,11 +751,10 @@ def test_a_dot_line_without_brackets_is_still_a_repl_command(engine):
     assert "Unknown command .nope" in _output(app)
 
 
-def test_a_command_of_the_engine_runs_in_squall_mode(greeting_engine):
-    app = _app(greeting_engine, squall=True)
+def test_a_command_of_the_engine_runs(greeting_engine):
+    app = _app(greeting_engine)
     app._run_line('.greet("ada")')
-    assert app.settings.squall and not app.failed
-    app.settings.squall = False
+    assert not app.failed
     app._execute_and_display("ans(x) :- greeted(x)")
     assert list(app.results[-1].frame.iloc[:, 0]) == ["ada"]
 

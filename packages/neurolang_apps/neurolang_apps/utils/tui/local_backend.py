@@ -35,7 +35,7 @@ def reply_payload(reply: web.Reply) -> dict:
     return {
         "html": reply.html, "viewers": reply.viewers,
         "failed": reply.failed, "tables": reply.tables,
-        "prompt": reply.prompt, "mode": reply.mode,
+        "prompt": reply.prompt,
         "predicates": reply.predicates,
         "ratable": getattr(reply, "ratable", False),
         "graph": getattr(reply, "graph", ""),

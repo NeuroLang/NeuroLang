@@ -12,8 +12,7 @@ from these sorts (see :func:`~.nifti.point_columns`).
 The sorts of the predicates follow from the engine's declarations (see
 :func:`~neurolang_apps.utils.engine_registry.get_signatures`) and the
 ``%%`` documentation of the predicates of the program, which wins, then
-from the rules defining the others, as
-:func:`~neurolang_apps.utils.cli.squall_column_names` follows their names.
+from the rules defining the others.
 """
 
 import operator
@@ -22,15 +21,9 @@ from typing import NamedTuple, Optional
 from nl_core.datalog import Implication
 from nl_expr.expressions import Constant, FunctionApplication, Query, Symbol
 from neurolang.frontend.datalog.standard_syntax import query_name
-from neurolang.frontend.datalog.squall_syntax_lark import (
-    SquallProgram,
-    parser as squall_parser,
-)
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.predicate_catalog import program_documentation
-from neurolang_apps.utils.cli import (
-    _body_atoms, _subformulas, _whole_relation,
-)
+from neurolang_apps.utils.cli import _body_atoms, _subformulas
 
 # The comparisons of a query thresholding its result, ``(lift > 2)``.
 _COMPARISONS = (operator.gt, operator.ge, operator.lt, operator.le)
@@ -152,17 +145,12 @@ def _query_sorts(head, body, known: dict) -> tuple:
     """
     Return the sorts of the columns of the result of a query.
 
-    *head* is the head of a Datalog query, ``ans(x, y)``, or of a SQUALL
-    ``obtain``, a term or a tuple of terms; ``obtain every R`` gives the
-    columns of ``R``.
+    *head* is the head of a Datalog query, ``ans(x, y)``.
     """
     named = isinstance(getattr(head, "functor", None), Symbol)
     terms = head.args if named else head
     terms = terms if isinstance(terms, tuple) else (terms,)
-    whole = _whole_relation(body, terms, known)
-    return tuple(whole) if whole is not None else head_sorts(
-        terms, body, known
-    )
+    return head_sorts(terms, body, known)
 
 
 def _datalog_queries(nl, program: str) -> tuple:
@@ -184,47 +172,25 @@ def _datalog_queries(nl, program: str) -> tuple:
     return rules, queries
 
 
-def _squall_queries(program: str) -> tuple:
-    """
-    Return the rules of the SQUALL *program* and its queries, by key.
-
-    The key of a query is that of its result (see
-    :func:`~neurolang_apps.utils.cli.squall_column_names`).
-    """
-    parsed = squall_parser(program)
-    if not isinstance(parsed, SquallProgram):
-        return [], {}
-    queries = {
-        parsed.query_names.get(i, f"obtain_{i}"): (query.head, query.body)
-        for i, query in enumerate(parsed.queries)
-    }
-    return list(parsed.rules), queries
-
-
-def column_sorts(
-    nl, engine_name: str, program: str, squall: bool, rules=()
-) -> dict:
+def column_sorts(nl, engine_name: str, program: str, rules=()) -> dict:
     """
     Return the sorts of the columns of the results of *program*'s queries.
 
-    The result is a dict from the key of each result, ``""`` for a
-    Datalog query and that of an ``obtain`` in SQUALL, to a tuple of the
-    :class:`ColumnSort` of each column, None where unknown. The sorts
+    The result is a dict from the key of each result (see
+    :func:`_datalog_queries`) to a tuple of the :class:`ColumnSort` of each column, None where unknown. The sorts
     follow from those the engine *engine_name* declares, then from the
     *rules* defined before and those of the *program*. A program that
     does not parse has none, nor one whose sorts cannot be told.
     """
     try:
-        return _column_sorts(nl, engine_name, program, squall, rules)
+        return _column_sorts(nl, engine_name, program, rules)
     except Exception:
         return {}
 
 
-def _column_sorts(nl, engine_name, program, squall, rules) -> dict:
+def _column_sorts(nl, engine_name, program, rules) -> dict:
     """Return the column sorts of :func:`column_sorts`, or raise."""
-    program_rules, queries = (
-        _squall_queries(program) if squall else _datalog_queries(nl, program)
-    )
+    program_rules, queries = _datalog_queries(nl, program)
     known = {
         **declared_column_sorts(engine_name), **documented_column_sorts(nl)
     }
@@ -259,7 +225,7 @@ def _compared_terms(formula) -> set:
     return compared
 
 
-def thresholded_columns(nl, program: str, squall: bool) -> dict:
+def thresholded_columns(nl, program: str) -> dict:
     """
     Return the columns of the results of *program*'s queries that the
     query itself compares with a constant, ``ans(i, j, k, lift) :- ...,
@@ -268,10 +234,7 @@ def thresholded_columns(nl, program: str, squall: bool) -> dict:
     none.
     """
     try:
-        _, queries = (
-            _squall_queries(program) if squall
-            else _datalog_queries(nl, program)
-        )
+        _, queries = _datalog_queries(nl, program)
     except Exception:
         return {}
     found = {}

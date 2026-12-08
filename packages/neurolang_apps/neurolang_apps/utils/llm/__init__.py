@@ -1,7 +1,7 @@
 """
 LLM query assistant: natural-language questions to NeuroLang queries.
 
-The assistant turns a question into a SQUALL or Datalog query on an
+The assistant turns a question into a Datalog query on an
 engine, with an LLM reached through the providers of a YAML
 configuration (:mod:`.config`): OpenRouter, Albert, Anthropic, any
 OpenAI-compatible server, or a local command such as ``claude -p``. Two

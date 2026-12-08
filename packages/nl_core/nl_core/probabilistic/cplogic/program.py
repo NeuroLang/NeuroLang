@@ -374,7 +374,7 @@ class CPLogicMixin(PatternWalker):
             UnionOfConjunctiveQueries
         )
         # Check only the *local* scope for duplicates so that scoped re-walks
-        # (e.g. push_scope() in execute_squall_program) do not falsely report a
+        # (e.g. push_scope() around a query) do not falsely report a
         # disjunction when the rule was already stored in an enclosing scope.
         local_table = getattr(self.symbol_table, '_symbols', self.symbol_table)
         if pred_symb in local_table:

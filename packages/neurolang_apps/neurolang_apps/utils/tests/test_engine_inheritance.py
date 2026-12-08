@@ -198,17 +198,6 @@ def test_a_base_reached_twice_is_merged_once():
     assert cfg["atlases"] == {"a": {"n": 2}}
 
 
-def test_hidden_predicates_are_concatenated():
-    engines = {
-        "a": {"hidden_predicates": ["p", "q"]},
-        "b": {"hidden_predicates": ["q", "r"]},
-        "both": {"extends": ["a", "b"]},
-    }
-    assert resolve_engine_config(engines, "both")["hidden_predicates"] == [
-        "p", "q", "r"
-    ]
-
-
 def test_acknowledgements_are_concatenated():
     engines = {
         "atlas": {"acknowledgements": ["Atlas: Someone (2010)."]},
@@ -621,7 +610,7 @@ def test_view_draws_the_regions_of_a_connectivity_result(
         f"atlas_abbreviation(a, b, name), (streamlines == s), "
         f"(ratio == s / 2)"
     )
-    provenance = column_sorts(nl, "structural_connectivity", program, False)
+    provenance = column_sorts(nl, "structural_connectivity", program)
     frame = pd.DataFrame({
         "region": [cortex, "THA DA lh"], "name": ["a", "b"],
         "streamlines": [10.0, 20.0], "ratio": [5.0, 10.0],

@@ -16,7 +16,6 @@ from nl_core.datalog.horn_clauses import Fol2DatalogMixin
 from ..region_solver import RegionSolver
 from ..regions import ExplicitVBR, ExplicitVBROverlay
 from ..utils.data_manipulation import parse_region_label_map
-from .datalog.squall import StripDimensionTypePredicatesMixin
 from .datalog.sugar import (
     RefuseExpectationMixin,
     TranslateSSugarToSelectByColumn,
@@ -81,7 +80,6 @@ class NeurolangDL(QueryBuilderDatalog):
 class RegionFrontendDatalogSolver(
     RefuseExpectationMixin,
     TranslateToLogicWithAggregation,
-    StripDimensionTypePredicatesMixin,
     TranslateSSugarToSelectByColumn,
     TranslateSelectByFirstColumn,
     TranslateHeadConstantsToEqualities,

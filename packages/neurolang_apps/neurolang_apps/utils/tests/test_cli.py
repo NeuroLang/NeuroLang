@@ -7,13 +7,12 @@ import pytest
 from nl_expr.exceptions import NeuroLangException, SymbolNotFoundError
 from nl_expr.expressions import Constant, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
-from neurolang.frontend.datalog.squall_syntax_lark import parser as squall_parser
+from neurolang.frontend.datalog.standard_syntax import parser
 from nl_expr.logic import Conjunction, ExistentialPredicate
 from neurolang.frontend.show_ra import ShowRAOptions
 from neurolang_apps.utils.cli import (
     _build_parser,
     _execute_program,
-    _execute_squall_program,
     _format_result,
     main,
 )
@@ -21,6 +20,7 @@ from neurolang_apps.utils.cli import (
 from neurolang.frontend.tests.test_probabilistic_frontend import (
     build_neurosynth_like_engine,
 )
+from neurolang.frontend.tests.test_show_ra import FORWARD_INFERENCE
 from neurolang_apps.utils import engine_registry
 
 # ---------------------------------------------------------------------------
@@ -107,23 +107,6 @@ class TestBuildParser:
         parser = _build_parser()
         args = parser.parse_args(["--list-engines"])
         assert args.list_engines is True
-
-    def test_grammar_json_flag(self):
-        parser = _build_parser()
-        args = parser.parse_args(["--grammar-json"])
-        assert args.grammar_json is True
-
-    @pytest.mark.squall
-    def test_grammar_json_output(self, capsys):
-        """main(["--grammar-json"]) prints the SQUALL grammar as JSON."""
-        main(["--grammar-json"])
-        captured = capsys.readouterr()
-        info = json.loads(captured.out)
-        assert info["name"] == "neurolang_natural.lark"
-        assert "squall" in info["grammar"]
-        assert info["parser"]["library"] == "lark"
-        assert info["parser"]["version"]
-        assert info["parser"]["mode"] == "earley"
 
     def test_engine_not_rejected_by_parser_anymore(self):
         """The parser no longer validates engine names; main() does."""
@@ -343,7 +326,7 @@ engines:
             nl, "ans(x, y) :- csv_rel(x, y)"
         )
         assert result is not None
-        output = _format_result(result, column_names=list(result.columns))
+        output = _format_result(result)
         assert "a" in output
         assert "b" in output
         assert "c" in output
@@ -353,7 +336,7 @@ engines:
             nl, "ans(x, y) :- tsv_rel(x, y)"
         )
         assert result is not None
-        output = _format_result(result, column_names=list(result.columns))
+        output = _format_result(result)
         assert "d" in output
         assert "e" in output
 
@@ -393,19 +376,6 @@ class TestFormatResult:
         assert "1" in result
         assert "a" in result
 
-    def test_unnamed_set_with_column_names(self):
-        from nl_core.utils.relational_algebra_set.pandas import (
-            RelationalAlgebraSet,
-        )
-
-        ras = RelationalAlgebraSet()
-        ras.add((1,))
-        ras.add((2,))
-        result = _format_result(ras, column_names=["x"])
-        assert "x" in result
-        assert "1" in result
-        assert "2" in result
-
     def test_named_set_preserves_columns(self):
         from nl_core.utils.relational_algebra_set.pandas import (
             NamedRelationalAlgebraFrozenSet,
@@ -434,8 +404,7 @@ class TestFormatResult:
         wrapped = WrappedRelationalAlgebraSet(inner)
         result = ir.Constant(wrapped)
 
-        output = _format_result(result, column_names=["val"])
-        assert "val" in output
+        output = _format_result(result)
         assert "42" in output
         assert "99" in output
 
@@ -446,8 +415,8 @@ class TestFormatResult:
 
         ras = RelationalAlgebraSet()
         ras.add((1, "a"))
-        result = _format_result(ras, fmt="csv", column_names=["x", "y"])
-        assert "x,y" in result.split("\n")[0]
+        result = _format_result(ras, fmt="csv")
+        assert "0,1" in result.split("\n")[0]
         assert "1,a" in result.split("\n")[1]
 
     def test_json_format(self):
@@ -457,36 +426,11 @@ class TestFormatResult:
 
         ras = RelationalAlgebraSet()
         ras.add((1, "a"))
-        result = _format_result(ras, fmt="json", column_names=["x", "y"])
-        assert '"x"' in result
-        assert '"y"' in result
+        result = _format_result(ras, fmt="json")
+        assert '"0"' in result
+        assert '"1"' in result
         assert '"a"' in result
         assert "1" in result  # numbers are unquoted in JSON
-
-    def test_column_names_mismatch_arity(self):
-        """When column_names length doesn't match, they are ignored."""
-        from nl_core.utils.relational_algebra_set.pandas import (
-            RelationalAlgebraSet,
-        )
-
-        ras = RelationalAlgebraSet()
-        ras.add((1,))
-        # 2 column names for 1-column data — no renaming
-        result = _format_result(ras, column_names=["a", "b"])
-        # Default integer column name stays
-        assert "0" in result
-
-    def test_column_names_not_applied_to_named_sets(self):
-        """column_names is only applied when existing columns are unnamed."""
-        from nl_core.utils.relational_algebra_set.pandas import (
-            NamedRelationalAlgebraFrozenSet,
-        )
-
-        nras = NamedRelationalAlgebraFrozenSet(columns=("x",), iterable=[(1,)])
-        result = _format_result(nras, column_names=["y"])
-        # Existing name 'x' is preserved
-        assert "x" in result
-        assert "y" not in result
 
     # -- Sort tests --------------------------------------------------------
 
@@ -685,7 +629,7 @@ class TestExecuteProgram:
         result = _execute_program(
             nl, "ans(val) :- R(x, y) & S(x, val)"
         )
-        output = _format_result(result, column_names=list(result.columns))
+        output = _format_result(result)
         assert "val" in output
         assert "10.0" in output
         assert "20.0" in output
@@ -693,7 +637,7 @@ class TestExecuteProgram:
 
     def test_csv_output_has_header(self, nl):
         result = _execute_program(nl, "ans(v) :- R(x, y) & S(x, v)")
-        output = _format_result(result, fmt="csv", column_names=list(result.columns))
+        output = _format_result(result, fmt="csv")
         lines = output.strip().split("\n")
         assert lines[0] == "v"
 
@@ -879,43 +823,6 @@ class TestMiscGrammar:
 
 
 # ---------------------------------------------------------------------------
-# --squall flag
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# --squall flag
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.squall
-class TestSquallFlag:
-    def test_squall_defaults_to_false(self):
-        parser = _build_parser()
-        args = parser.parse_args([])
-        assert args.squall is False
-
-    def test_squall_flag_long(self):
-        parser = _build_parser()
-        args = parser.parse_args(["--squall", "obtain every Person."])
-        assert args.squall is True
-        assert args.query == "obtain every Person."
-
-    def test_squall_flag_short(self):
-        parser = _build_parser()
-        args = parser.parse_args(["-s", "obtain every Person."])
-        assert args.squall is True
-        assert args.query == "obtain every Person."
-
-    def test_squall_with_file(self, tmp_path):
-        parser = _build_parser()
-        fp = tmp_path / "q.squall"
-        args = parser.parse_args(["-s", "-f", str(fp)])
-        assert args.squall is True
-        assert args.file == str(fp)
-
-
-# ---------------------------------------------------------------------------
 # --show-rewritten flag
 # ---------------------------------------------------------------------------
 
@@ -939,15 +846,6 @@ class TestShowRewrittenFlag:
             ["-R", "ans(x) :- R(x)"]
         )
         assert args.show_rewritten is True
-
-    def test_show_rewritten_works_without_squall(self):
-        """Unlike --show-datalog, --show-rewritten does NOT require --squall."""
-        parser = _build_parser()
-        args = parser.parse_args(
-            ["--show-rewritten", "ans(x) :- R(x)"]
-        )
-        assert args.show_rewritten is True
-        assert args.squall is False
 
     def test_show_rewritten_prints_for_datalog(self, capsys):
         from neurolang.frontend import NeurolangDL
@@ -974,22 +872,6 @@ class TestShowRewrittenFlag:
         captured = capsys.readouterr()
         assert "rewritten program" in captured.out
         assert "magic" in captured.out
-        assert result is not None
-
-    @pytest.mark.squall
-    def test_show_rewritten_prints_for_squall(self, capsys):
-        from neurolang.frontend import NeurolangDL
-
-        nl = NeurolangDL()
-        nl.add_tuple_set([("alice",), ("bob",)], name="person")
-        nl.add_tuple_set([("alice",)], name="plays")
-
-        result = nl.execute_squall_program(
-            "obtain every Person that plays.",
-            show_rewritten=True
-        )
-        # SQUALL queries that don't trigger magic sets won't print
-        # the rewritten header; that's expected behavior
         assert result is not None
 
     def test_show_rewritten_no_output_when_false(self, capsys):
@@ -1039,8 +921,7 @@ class TestShowRewrittenFlag:
         main([
             "--engine", "neurosynth",
             "--show-rewritten",
-            "--squall",
-            "obtain every Person that plays.",
+            "ans(x) :- person(x), plays(x)",
         ])
 
         captured = capsys.readouterr()
@@ -1151,17 +1032,11 @@ class TestShowRAFlag:
         assert "── deterministic stratum ──" in out
         assert "rewritten program" not in out
 
-    @pytest.mark.parametrize("squall", [False, True])
     def test_show_ra_with_show_rewritten_prints_both(
-        self, squall, engine_with_p, capsys
+        self, engine_with_p, capsys
     ):
         """Check that --show-ra --show-rewritten prints program and plans."""
-        if squall:
-            engine_with_p.add_tuple_set([(1,), (2,)], name="p")
-            query = ["--squall", "obtain every P."]
-        else:
-            query = ["ans(x) :- P(x)"]
-        main(["--show-ra", "--show-rewritten"] + query)
+        main(["--show-ra", "--show-rewritten", "ans(x) :- P(x)"])
         out = capsys.readouterr().out
         assert "── rewritten program ──" in out
         assert "── deterministic stratum ──" in out
@@ -1216,27 +1091,11 @@ class TestShowRAFlag:
         main(["--show-ra"] + flags + ["ans(x) :- P(x)"])
         assert calls[0]["show_ra"] == options
 
-    @pytest.mark.squall
-    def test_show_ra_squall_dry_run(self, engine_with_p, capsys):
-        """
-        Check that --show-ra with --squall prints the RA plan only.
-
-        --show-ra with --squall builds the engine, prints the RA plan,
-        and exits without printing 'Query completed'.
-        """
-        # SQUALL lower-cases the noun ``P`` into the predicate ``p``.
-        engine_with_p.add_tuple_set([(1,), (2,)], name="p")
-        main(["--squall", "--show-ra", "obtain every P."])
-
-        captured = capsys.readouterr()
-        assert "── deterministic stratum ──" in captured.out
-        assert "Query completed" not in captured.err
-
     def test_show_ra_neurosynth_prob_query(self, monkeypatch, capsys):
         """
-        Check --show-ra --squall on the Neurosynth conditional MARG query.
+        Check --show-ra on the Neurosynth conditional MARG query.
 
-        --show-ra --squall with the original Neurosynth conditional MARG
+        --show-ra with the original Neurosynth conditional MARG
         query crashes with IndexError at
         relational_algebra_provenance.py:423 before the fix.
         """
@@ -1260,61 +1119,9 @@ class TestShowRAFlag:
 
         # Before the fix this raises IndexError; after the fix it prints the
         # RA plan and exits cleanly.
-        main([
-            "--show-ra", "--squall",
-            "define as Label_reports with inferred probability every "
-            "Schaefer_label that labels a Voxel in 3D that a Selected_study "
-            "reports given the Selected_study mentions 'memory'. "
-            "obtain every Label_reports .",
-        ])
+        main(["--show-ra", FORWARD_INFERENCE])
         captured = capsys.readouterr()
         assert "── probabilistic stratum ──" in captured.out
-
-
-# ---------------------------------------------------------------------------
-# --show-datalog flag
-# ---------------------------------------------------------------------------
-
-
-class TestShowDatalogFlag:
-    def test_show_datalog_defaults_to_false(self):
-        parser = _build_parser()
-        args = parser.parse_args([])
-        assert args.show_datalog is False
-
-    @pytest.mark.squall
-    def test_show_datalog_flag_long(self):
-        parser = _build_parser()
-        args = parser.parse_args(
-            ["--squall", "--show-datalog", "obtain every Person."]
-        )
-        assert args.show_datalog is True
-        assert args.squall is True
-
-    @pytest.mark.squall
-    def test_show_datalog_flag_short(self):
-        parser = _build_parser()
-        args = parser.parse_args(
-            ["-s", "-D", "obtain every Person."]
-        )
-        assert args.show_datalog is True
-        assert args.squall is True
-
-    @pytest.mark.squall
-    def test_show_datalog_requires_squall(self):
-        from neurolang_apps.utils.cli import main
-
-        with pytest.raises(SystemExit):
-            main(["--show-datalog", "ans(x) :- R(x)"])
-
-    @pytest.mark.squall
-    def test_show_datalog_prints_ir(self, capsys):
-        from neurolang_apps.utils.cli import _show_squall_datalog
-
-        _show_squall_datalog("obtain every Person that plays.")
-        captured = capsys.readouterr()
-        assert "query" in captured.out
-        assert "person" in captured.out
 
 
 class TestFormatIR:
@@ -1365,88 +1172,22 @@ class TestFormatIR:
         assert "study(s\u2080)" in result
 
     def test_query_body_breaks_conjunction_into_lines(self):
-        parsed = squall_parser("obtain every Voxel (?x; ?y; ?z).")
+        parsed = parser("ans(x, y, z) :- voxel(x, y, z), study(s)")
         printer = DatalogPrettyPrinter()
-        result = printer.walk(parsed.queries[0])
+        result = printer.walk(parsed.formulas[0])
         lines = result.split("\n")
         assert ":-" in lines[0]
         assert "voxel(x, y, z)" in lines[1].strip()
 
-    def test_nd_annotation_uses_fresh_vars(self):
-        parsed = squall_parser(
-            "obtain every Voxel in 3D that a Study reported."
+    def test_anonymous_variables_are_fresh_vars(self):
+        parsed = parser(
+            "ans(i, j, k) :- voxel(i, j, k), reported(_, i, j, k)"
         )
         printer = DatalogPrettyPrinter()
-        result = printer.walk(parsed.queries[0])
+        result = printer.walk(parsed.formulas[0])
         assert "s\u2080" in result
-        assert "\u2203" in result
         assert "voxel" in result
-        assert "study" in result
         assert "reported" in result
-
-
-# ---------------------------------------------------------------------------
-# _execute_squall_program
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.squall
-class TestExecuteSquallProgram:
-
-    """Integration tests with a real NeurolangPDL engine and squall queries."""
-
-    @pytest.fixture
-    def nl(self):
-        from neurolang.frontend import NeurolangPDL
-
-        nl = NeurolangPDL()
-        nl.add_tuple_set([("alice",), ("bob",)], name="person")
-        nl.add_tuple_set([("alice",)], name="plays")
-        return nl
-
-    def test_single_obtain_returns_set(self, nl):
-        result = _execute_squall_program(
-            nl, "obtain every Person that plays."
-        )
-        df = result.as_pandas_dataframe()
-        assert len(df) == 1
-        assert df.iloc[0, 0] == "alice"
-
-    def test_rules_only_returns_none(self, nl):
-        result = _execute_squall_program(
-            nl, "define as Active every person that plays."
-        )
-        assert result is None
-
-    def test_multiple_obtains_returns_dict(self, nl):
-        result = _execute_squall_program(
-            nl,
-            "obtain every Person that plays.\n"
-            "obtain every Person.",
-        )
-        assert isinstance(result, dict)
-        assert "obtain_0" in result
-        assert "obtain_1" in result
-
-    def test_single_obtain_formatting_has_columns(self, nl):
-        result = _execute_squall_program(
-            nl, "obtain every Person that plays."
-        )
-        output = _format_result(result)
-        from nl_core.utils.relational_algebra_set.pandas import (
-            NamedRelationalAlgebraFrozenSet,
-        )
-        assert isinstance(result, NamedRelationalAlgebraFrozenSet)
-        # Named columns should appear in the table output
-        assert any(
-            c in output for c in result.columns
-        ), f"Column names {result.columns} not found in output:\n{output}"
-
-    def test_squall_format_result_none(self, nl):
-        result = _execute_squall_program(
-            nl, "define as Active every person that plays."
-        )
-        assert _format_result(result) == ""
 
 
 # ---------------------------------------------------------------------------
@@ -1562,21 +1303,6 @@ class TestErrorReporting:
         assert "a" in captured.out
         assert "error" not in captured.err.lower()
 
-    @pytest.mark.squall
-    def test_squall_flag_selects_squall_hints(self, capsys):
-        err = self.run_failing(capsys, "--squall", "get every item.")
-        assert err.startswith("SQUALL parse error")
-        assert "Use 'obtain' instead of 'get' in SQUALL." in err
-        assert "':-'" not in err
-
-    @pytest.mark.squall
-    def test_squall_unexpected_end_of_input(self, capsys):
-        err = self.run_failing(
-            capsys, "--squall", "obtain every item that plays and"
-        )
-        assert err.startswith("SQUALL parse error — unexpected end of input")
-        assert len(err.splitlines()) < 10
-
     def test_multiline_program_with_leading_blank_lines(self, capsys):
         program = (
             "\n\nA(x) :- item(x)\nB(x) :- A(x)\n"
@@ -1601,12 +1327,6 @@ class TestErrorReporting:
     def test_show_rewritten_reports_errors(self, capsys):
         err = self.run_failing(capsys, "--show-rewritten", "ans(x) <- item(x)")
         assert err.startswith("Datalog parse error")
-
-    def test_show_datalog_reports_errors(self, capsys):
-        err = self.run_failing(
-            capsys, "--squall", "--show-datalog", "get every item."
-        )
-        assert err.startswith("SQUALL parse error")
 
     def test_debug_flag_prints_traceback(self, capsys):
         err = self.run_failing(capsys, "--debug", "ans(x) <- item(x)")
@@ -1649,7 +1369,7 @@ class TestErrorReporting:
 
 class TestResultToDataFrame:
 
-    def test_wrapped_constant_renamed(self):
+    def test_wrapped_constant(self):
         from nl_expr import expressions as ir
         from nl_core.datalog import WrappedRelationalAlgebraSet
         from neurolang_apps.utils.cli import result_to_dataframe
@@ -1658,10 +1378,7 @@ class TestResultToDataFrame:
         )
 
         inner = RelationalAlgebraSet([(42,)])
-        df = result_to_dataframe(
-            ir.Constant(WrappedRelationalAlgebraSet(inner)), ["val"]
-        )
-        assert list(df.columns) == ["val"]
+        df = result_to_dataframe(ir.Constant(WrappedRelationalAlgebraSet(inner)))
         assert df.iloc[0, 0] == 42
 
     def test_named_set(self):
@@ -1676,28 +1393,6 @@ class TestResultToDataFrame:
         df = result_to_dataframe(nras)
         assert list(df.columns) == ["x", "y"]
 
-    @pytest.mark.parametrize(
-        "columns, renamed",
-        [
-            (("fresh_00000002",), ["term"]),
-            (("0", "1"), ["term", "weight"]),
-            (("fresh_00000002", "y"), ["term", "y"]),
-            (("fresh_00000002", "term"), ["fresh_00000002", "term"]),
-        ],
-    )
-    def test_generated_columns_renamed(self, columns, renamed):
-        from neurolang_apps.utils.cli import result_to_dataframe
-        from nl_core.utils.relational_algebra_set.pandas import (
-            NamedRelationalAlgebraFrozenSet,
-        )
-
-        nras = NamedRelationalAlgebraFrozenSet(
-            columns=columns, iterable=[tuple(range(len(columns)))]
-        )
-        names = ["term", "weight"][:len(columns)]
-        df = result_to_dataframe(nras, names)
-        assert list(df.columns) == renamed
-
     def test_sort_dataframe_warns_on_unknown_column(self, capsys):
         from neurolang_apps.utils.cli import sort_dataframe
 
@@ -1707,22 +1402,6 @@ class TestResultToDataFrame:
         out = sort_dataframe(df, [("y", True), ("x", False)])
         assert list(out["x"]) == [3, 2, 1]
         assert "sort column 'y' not found" in capsys.readouterr().err
-
-
-@pytest.mark.squall
-def test_squall_obtain_relation_uses_declared_column_names(
-    monkeypatch, capsys
-):
-    from neurolang.frontend import NeurolangPDL
-
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1, 2, 3, 10)], name="peak_reported")
-    monkeypatch.setattr(
-        engine_registry, "build_engine", lambda *args, **kwargs: nl
-    )
-    main(["--squall", "obtain every peak_reported."])
-    header = capsys.readouterr().out.splitlines()[0].split()
-    assert header == ["i", "j", "k", "study_id"]
 
 
 @pytest.mark.parametrize("missing", ["prompt_toolkit", "rich"])
@@ -1770,20 +1449,6 @@ class TestResultToDataFrameUsesBackendFrame:
         assert list(df.columns) == ["x", "y"]
         assert len(df) == 2
 
-    def test_renaming_does_not_change_the_set(self):
-        from nl_expr import expressions as ir
-        from nl_core.datalog import WrappedRelationalAlgebraSet
-        from neurolang_apps.utils.cli import result_to_dataframe
-        from nl_core.utils.relational_algebra_set.pandas import (
-            RelationalAlgebraSet,
-        )
-
-        inner = RelationalAlgebraSet([(1,)])
-        result_to_dataframe(
-            ir.Constant(WrappedRelationalAlgebraSet(inner)), ["val"]
-        )
-        assert list(inner.as_pandas_dataframe().columns) == [0]
-
     def test_polars_empty_named_set_keeps_columns(self):
         pytest.importorskip("polars")
         from neurolang_apps.utils.cli import result_to_dataframe
@@ -1799,112 +1464,6 @@ class TestResultToDataFrameUsesBackendFrame:
             columns=("x", "y"), iterable=[(1, "a")]
         )
         assert result_to_dataframe(full).values.tolist() == [[1, "a"]]
-
-
-@pytest.mark.squall
-@pytest.mark.parametrize(
-    "program, expected",
-    [
-        ("obtain every term.", {"obtain_0": ["term"]}),
-        ("obtain every Term that a Study mentions.", {"obtain_0": ["term"]}),
-        ("obtain every Study that mentions 'pain'.", {"obtain_0": ["study_id"]}),
-        ("obtain every item that plays.", {"obtain_0": ["item"]}),
-        ("obtain every mentions.", {"obtain_0": ["study_id", "term"]}),
-    ],
-)
-def test_squall_column_names_follow_the_obtained_noun(program, expected):
-    """Check results are named after the noun they obtain."""
-    from neurolang_apps.utils.cli import squall_column_names
-
-    names = squall_column_names("neurosynth", program)
-    assert {k: v for k, v in names.items()} == expected
-
-
-@pytest.mark.squall
-def test_squall_column_names_keep_user_variables():
-    """Check a user-named variable keeps its name in the result."""
-    import pandas as pd
-
-    from neurolang_apps.utils.cli import (
-        _rename_unnamed_columns,
-        squall_column_names,
-    )
-
-    names = squall_column_names(
-        "neurosynth", "obtain every Study ?s that mentions 'pain'."
-    )
-    df = pd.DataFrame({"s": [1]})
-    assert list(_rename_unnamed_columns(df, names.get("obtain_0")).columns) == ["s"]
-
-
-_PAIN_STUDY = "define as Pain_study every Study that mentions 'pain'.\n"
-_SELECTED = (
-    "define as Selected with inferred probability every Study that is a "
-    "Selected_study and that mentions 'pain'.\n"
-)
-
-
-@pytest.mark.squall
-@pytest.mark.parametrize(
-    "program, expected",
-    [
-        (_PAIN_STUDY + "obtain every Pain_study.", {"obtain_0": ["study_id"]}),
-        (
-            "obtain the Count of the Study that mentions 'pain'.",
-            {"obtain_0": ["count"]},
-        ),
-        (
-            "obtain the Count of the Study ?s that mentions 'pain'.",
-            {"obtain_0": ["count"]},
-        ),
-        (
-            "obtain every Study that mentions 'pain' as Pain.",
-            {"pain": ["pain"]},
-        ),
-        (
-            _SELECTED + "obtain every Selected.",
-            {"obtain_0": ["study_id", "probability"]},
-        ),
-        (
-            "obtain every Voxel in 3D that a Study reports.",
-            {"obtain_0": ["i", "j", "k"]},
-        ),
-        (
-            "obtain every Voxel (?x; ?y; ?z) that a Study reports.",
-            {"obtain_0": ["x", "y", "z"]},
-        ),
-        (
-            "define as Pain_voxel every Voxel in 3D that a Study reports.\n"
-            "obtain every Pain_voxel.",
-            {"obtain_0": ["i", "j", "k"]},
-        ),
-        (
-            "define as Activation with probability every Voxel in 3D that "
-            "a Selected_study reports conditioned to every Selected_study "
-            "that mentions 'pain'.\nobtain every Activation.",
-            {"obtain_0": ["i", "j", "k", "probability"]},
-        ),
-    ],
-)
-def test_squall_column_names_of_generated_columns(program, expected):
-    """Check no result keeps a generated column name."""
-    from neurolang_apps.utils.cli import squall_column_names
-
-    assert squall_column_names("neurosynth", program) == expected
-
-
-@pytest.mark.squall
-def test_squall_column_names_of_rules_defined_before():
-    """Check a rule defined by an earlier program names its columns."""
-    from neurolang_apps.utils.cli import squall_column_names
-
-    rules = squall_parser(_PAIN_STUDY + _SELECTED).formulas
-    assert squall_column_names(
-        "neurosynth", "obtain every Pain_study.", rules=rules
-    ) == {"obtain_0": ["study_id"]}
-    assert squall_column_names(
-        "neurosynth", "obtain every Selected.", rules=rules
-    ) == {"obtain_0": ["study_id", "probability"]}
 
 
 @pytest.mark.parametrize(
@@ -1932,12 +1491,11 @@ class PredicateArityError(NeuroLangException):
 
 
 _VOXEL_NOTE = (
-    'note: voxel is voxel(i, j, k), a 3-column entity: write '
-    '"every Voxel in 3D" or "every Voxel (?i; ?j; ?k)"'
+    "note: voxel is voxel(i, j, k), a 3-column entity: write voxel(i, j, k)"
 )
 _REPORTS_NOTE = (
-    'note: reports relates study(study_id) to voxel(i, j, k): write '
-    '"a Study reports a Voxel in 3D"'
+    "note: reports relates study(study_id) to voxel(i, j, k): "
+    "write reports(study_id, i, j, k)"
 )
 
 
@@ -1949,48 +1507,36 @@ class TestSortHints:
         [
             (
                 PredicateArityError(Symbol("voxel"), 3, 1),
-                "obtain every Voxel.", [_VOXEL_NOTE],
+                "ans(i) :- voxel(i)", [_VOXEL_NOTE],
             ),
             (
                 PredicateArityError("reports", 4, 2),
-                "obtain every Study that reports a Voxel.", [_REPORTS_NOTE],
+                "ans(s) :- reports(s, i)", [_REPORTS_NOTE],
             ),
             (
                 ValueError("Relations must have the same arity"),
-                "obtain every Study that reports a Voxel.",
+                "ans(s) :- reports(s, i), voxel(i)",
                 [_REPORTS_NOTE, _VOXEL_NOTE],
             ),
             (
                 SymbolNotFoundError("Symbol not found voxels"),
-                "obtain every Voxels.", [_VOXEL_NOTE],
+                "ans(i) :- voxels(i, j, k)", [_VOXEL_NOTE],
             ),
             (
                 SymbolNotFoundError("Symbol not found pain"),
-                "obtain every Pain.", [],
+                "ans(i) :- pain(i)", [],
             ),
             (
                 ValueError("Relations must have the same arity"),
-                "obtain every Study that mentions 'pain'.", [],
+                "ans(s) :- mentions(s, 'pain')", [],
             ),
-            (ValueError("bad value"), "obtain every Voxel.", []),
+            (ValueError("bad value"), "ans(i) :- voxel(i)", []),
         ],
     )
-    def test_squall_notes(self, exc, program, notes):
+    def test_notes(self, exc, program, notes):
         from neurolang_apps.utils.sort_hints import sort_notes
 
-        assert sort_notes(exc, program, "neurosynth", squall=True) == notes
-
-    def test_datalog_notes(self):
-        from neurolang_apps.utils.sort_hints import sort_notes
-
-        notes = sort_notes(
-            ValueError("Relations must have the same arity"),
-            "ans(s) :- reports(s, i)", "neurosynth", squall=False,
-        )
-        assert notes == [
-            "note: reports relates study(study_id) to voxel(i, j, k): "
-            "write reports(study_id, i, j, k)"
-        ]
+        assert sort_notes(exc, program, "neurosynth") == notes
 
     def test_datalog_notes_of_the_arity_error_of_the_chase(self):
         """The error of a Datalog rule names the predicate it is about."""
@@ -2001,18 +1547,15 @@ class TestSortHints:
             check_predicate_arity("reports", 4, 2)
         notes = sort_notes(
             error.value, "ans(s) :- reports(s, i), voxel(i, j, k)",
-            "neurosynth", squall=False,
+            "neurosynth",
         )
-        assert notes == [
-            "note: reports relates study(study_id) to voxel(i, j, k): "
-            "write reports(study_id, i, j, k)"
-        ]
+        assert notes == [_REPORTS_NOTE]
 
     def test_no_notes_without_engine(self):
         from neurolang_apps.utils.sort_hints import sort_notes
 
         exc = PredicateArityError("voxel", 3, 1)
-        assert sort_notes(exc, "obtain every Voxel.", "", squall=True) == []
+        assert sort_notes(exc, "ans(i) :- voxel(i)", "") == []
 
     def test_report_error_adds_the_notes(self):
         import io
@@ -2022,7 +1565,7 @@ class TestSortHints:
         stream = io.StringIO()
         report_error(
             ValueError("Relations must have the same arity"),
-            "obtain every Study that reports a Voxel.", squall=True,
+            "ans(s) :- reports(s, i)",
             debug=False, file=stream, engine_name="neurosynth",
         )
         assert _REPORTS_NOTE in stream.getvalue()

@@ -18,8 +18,8 @@ const fixtures = fixturesPath ? JSON.parse(readFileSync(fixturesPath, "utf8")) :
 
 test("the fragments are those of the terminal's highlighting", { skip: !fixtures && "run by pytest, which writes the fixtures" }, () => {
   setWords(fixtures.words);
-  for (const { line, squall, tokens: expected } of fixtures.lines) {
-    assert.deepEqual(merged(tokens(line, squall)), merged(expected), line);
+  for (const { line, tokens: expected } of fixtures.lines) {
+    assert.deepEqual(merged(tokens(line)), merged(expected), line);
   }
 });
 

@@ -1,4 +1,4 @@
-// The syntax highlighting of Datalog and SQUALL queries, as the terminal
+// The syntax highlighting of Datalog queries, as the terminal
 // does it: a port of neurolang_apps/utils/query_highlight.py, whose tests
 // are run against this one's (tui/tests/test_repl_page.py), so that the two
 // cannot drift. A line is split into fragments of the kinds comment, keyword,
@@ -12,7 +12,6 @@ export const DATALOG_DEFAULTS = {
     ":-", "←", "-:", "→", "~", "¬", "//", "|", "::", ":~:", "^", ":=", "==", "!=", "<",
     "<=", ">", ">=", "=", "&", "∧", "∃",
   ],
-  squall_keywords: [],
 };
 
 let words = toSets(DATALOG_DEFAULTS);
@@ -45,23 +44,22 @@ const TOKEN = new RegExp(
   "gu",
 );
 
-function wordKind(word, call, squall) {
-  if (squall) return words.squall_keywords.has(word) ? "keyword" : "";
+function wordKind(word, call) {
   if (words.datalog_keywords.has(word)) return "keyword";
   return call ? "predicate" : "";
 }
 
 // The [kind, text] fragments of a *line* of a query.
-export function* tokens(line, squall = false) {
+export function* tokens(line) {
   let end = 0;
   for (const match of line.matchAll(TOKEN)) {
     if (match.index > end) yield ["", line.slice(end, match.index)];
     const { string, comment, number, word, call, operator } = match.groups;
     if (word !== undefined) {
-      yield [wordKind(word, call !== undefined, squall), word];
+      yield [wordKind(word, call !== undefined), word];
       if (call !== undefined) yield ["", call];
     } else if (operator !== undefined) {
-      yield [!squall && words.datalog_operators.has(operator) ? "operator" : "", operator];
+      yield [words.datalog_operators.has(operator) ? "operator" : "", operator];
     } else {
       yield [string !== undefined ? "string" : comment !== undefined ? "comment" : "number", match[0]];
     }
@@ -72,11 +70,11 @@ export function* tokens(line, squall = false) {
 
 // The nodes showing *text*: its fragments, in a span of the class tk-KIND when
 // they have a kind. The lines are kept as they are.
-export function highlightNodes(text, squall = false) {
+export function highlightNodes(text) {
   const nodes = [];
   text.split("\n").forEach((line, index) => {
     if (index) nodes.push(document.createTextNode("\n"));
-    for (const [kind, fragment] of tokens(line, squall)) {
+    for (const [kind, fragment] of tokens(line)) {
       if (kind) {
         const span = document.createElement("span");
         span.className = `tk-${kind}`;

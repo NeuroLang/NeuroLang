@@ -43,14 +43,13 @@ test("an example question is suggested when the assistant can answer", () => {
   assert.equal(suggestedQuestion([], "", true), "");
 });
 
-test("a first visit starts with the first example of the language in the box", () => {
-  const examples = { datalog: ["ans(s) :- mentions(s, 'pain')", "ans(s) :- x(s)"], squall: ["define as ..."] };
-  assert.equal(startingQuery(examples, "datalog", { box: "", visited: false }), examples.datalog[0]);
-  assert.equal(startingQuery(examples, "squall", { box: "", visited: false }), examples.squall[0]);
+test("a first visit starts with the first example in the box", () => {
+  const examples = { datalog: ["ans(s) :- mentions(s, 'pain')", "ans(s) :- x(s)"] };
+  assert.equal(startingQuery(examples, { box: "", visited: false }), examples.datalog[0]);
   // Not over what is in the box, nor for someone who has run queries here before.
-  assert.equal(startingQuery(examples, "datalog", { box: "ans(x) :- y(x)", visited: false }), "");
-  assert.equal(startingQuery(examples, "datalog", { box: "", visited: true }), "");
-  assert.equal(startingQuery({}, "datalog", { box: "", visited: false }), "");
+  assert.equal(startingQuery(examples, { box: "ans(x) :- y(x)", visited: false }), "");
+  assert.equal(startingQuery(examples, { box: "", visited: true }), "");
+  assert.equal(startingQuery({}, { box: "", visited: false }), "");
 });
 
 test("the example of the box of the assistant is another question, at random", () => {
@@ -69,14 +68,13 @@ test("the questions are filtered by all the words typed, in any case", () => {
   assert.deepEqual(filterQuestions(questions, "fear"), []);
 });
 
-test("a question and its query find each other, in the language chosen", () => {
-  const queries = { "Which studies mention pain?": { datalog: "ans(s) :-\n  mentions(s, 'pain')", squall: "obtain every Study." }, "No query": {} };
-  assert.equal(queryOf(queries, "Which studies mention pain?", "datalog"), queries["Which studies mention pain?"].datalog);
-  assert.equal(queryOf(queries, "Which studies mention pain?", "squall"), "obtain every Study.");
-  assert.equal(queryOf(queries, "No query", "datalog"), "");
-  assert.equal(queryOf(queries, "unknown", "datalog"), "");
-  assert.equal(questionOf(queries, "ans(s) :-   mentions(s, 'pain')", "datalog"), "Which studies mention pain?");
-  assert.equal(questionOf(queries, "ans(s) :- other(s)", "datalog"), "");
+test("a question and its query find each other", () => {
+  const queries = { "Which studies mention pain?": { datalog: "ans(s) :-\n  mentions(s, 'pain')" }, "No query": {} };
+  assert.equal(queryOf(queries, "Which studies mention pain?"), queries["Which studies mention pain?"].datalog);
+  assert.equal(queryOf(queries, "No query"), "");
+  assert.equal(queryOf(queries, "unknown"), "");
+  assert.equal(questionOf(queries, "ans(s) :-   mentions(s, 'pain')"), "Which studies mention pain?");
+  assert.equal(questionOf(queries, "ans(s) :- other(s)"), "");
 });
 
 test("the questions are grouped in runs of a topic, in order", () => {

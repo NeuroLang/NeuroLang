@@ -124,15 +124,6 @@ def test_rewritten_without_query(capsys):
     assert "No query has been run yet." in _output(app)
 
 
-@pytest.mark.squall
-def test_datalog_shows_squall_translation(app, capsys):
-    app._handle_dot_command(".mode squall")
-    app._execute_and_display("obtain every person that plays.")
-    capsys.readouterr()
-    app._handle_dot_command(".datalog")
-    assert "── query (obtain_0) ──" in capsys.readouterr().out
-
-
 def test_datalog_prints_the_last_datalog_query(app, capsys):
     app._execute_and_display("fan(x) :- active(x)\nans(x) :- fan(x)")
     capsys.readouterr()
@@ -181,11 +172,7 @@ def test_idb_of_unknown_predicate(app):
 @pytest.fixture
 def conditional(app):
     """
-    Return the REPL *app* where SQUALL defined the conditional ``marg``.
-
-    NeuroLang compiles ``marg`` into three rules: one of ``marg`` and one
-    of each of its helpers ``marg^cond_num`` and ``marg^cond_den``,
-    whose symbols have the name ``marg`` too.
+    Return the REPL *app* where the conditional ``marg`` is defined.
     """
     nl = app._nl
     nl.add_tuple_set(
@@ -195,11 +182,9 @@ def conditional(app):
     nl.add_uniform_probabilistic_choice_over_set(
         [("s1",), ("s2",)], name="selected_study"
     )
-    app._handle_dot_command(".mode squall")
     app._execute_and_display(
-        "define as marg with inferred probability every Term where a "
-        "Selected_study mentions the Term conditioned to the "
-        "Selected_study that mentions 'pain'."
+        "marg(t, PROB) :- (selected_study(s) & mentions(s, t)) "
+        "// (selected_study(s) & mentions(s, 'pain'))"
     )
     return app
 
@@ -214,14 +199,6 @@ def test_drop_removes_the_helpers_of_a_conditional(conditional):
     _command(conditional, ".drop marg")
     assert "marg" not in _idb_names(conditional)
     assert "not an IDB predicate" in _command(conditional, ".datalog marg")
-
-
-@pytest.mark.squall
-def test_datalog_of_a_squall_predicate(conditional):
-    output = _command(conditional, ".datalog marg")
-    assert "marg(s₀, PROB(s₀)) :-" in output
-    assert ") // (" in output
-    assert "cond_num" not in output and "cond_den" not in output
 
 
 def test_datalog_of_a_datalog_predicate(app):
@@ -314,9 +291,6 @@ def test_load_and_query(app, tmp_path, file_name, text):
     assert _query(app, "ans(x, s) :- scores(x, s), person(x)") == {
         ("alice", 3)
     }
-    app._handle_dot_command(".mode squall")
-    app._execute_and_display("obtain every scores.")
-    assert list(app.results[0].frame.columns) == ["Name", "Score"]
 
 
 @pytest.mark.parametrize(
@@ -337,10 +311,7 @@ def test_loaded_relation_keeps_its_header(
     assert list(app.results[0].frame.columns) == columns
     app._handle_dot_command(".sets")
     assert str(columns) in capsys.readouterr().out
-    app._handle_dot_command(".mode squall")
-    app._execute_and_display("obtain every myterms.")
     frame = app.results[0].frame
-    assert list(frame.columns) == columns
     assert sorted(frame[columns[0]]) == ["memory", "pain"]
 
 
@@ -479,24 +450,13 @@ def _same_symbols(before, after):
 
 
 @pytest.mark.parametrize(
-    "squall, program",
+    "program",
     [
-        (False, "bar(x) :- person(x)\nans(x) :- bar(x, y)"),
-        (False, "bar(x) :- person(x)\nbaz(x) :- bar(x, y)\nans(x) :- baz(x)"),
-        (
-            True,
-            "define as Bar every person that plays. "
-            "obtain every Bar (?x; ?y).",
-        ),
-        (
-            True,
-            "define as Bar every person that plays. "
-            "obtain every Person that bars a person.",
-        ),
+        "bar(x) :- person(x)\nans(x) :- bar(x, y)",
+        "bar(x) :- person(x)\nbaz(x) :- bar(x, y)\nans(x) :- baz(x)",
     ],
 )
-def test_failed_submission_defines_nothing(app, squall, program):
-    app.settings.squall = squall
+def test_failed_submission_defines_nothing(app, program):
     session = app._nl.program_ir.symbol_table
     before = _session_symbols(app)
     out = _submit(app, program)
@@ -506,7 +466,6 @@ def test_failed_submission_defines_nothing(app, squall, program):
     assert _same_symbols(before, _session_symbols(app))
     assert sorted(_idb_names(app)) == ["active"]
     assert "'bar' is not an IDB predicate" in _command(app, ".datalog bar")
-    assert app.squall_rules == {}
 
 
 def test_failed_rule_of_a_predicate_is_not_added(app):
@@ -628,20 +587,15 @@ def test_definition_with_a_query_shows_both(app):
     assert _query(app, "ans(x) :- bar(x)") == {("alice",)}
 
 
-@pytest.mark.parametrize("squall, program, again", [
+@pytest.mark.parametrize("program, again", [
     (
-        False, "bar(x) :- plays(x)\nans(x) :- bar(x)",
+        "bar(x) :- plays(x)\nans(x) :- bar(x)",
         "bar(x) :- person(x)\nans(x) :- bar(x)",
     ),
-    (
-        True, "define as Bar every person that plays. obtain every Bar.",
-        "define as Bar every person. obtain every Bar.",
-    ),
 ])
-def test_the_rules_of_a_query_are_local_to_it(app, squall, program, again):
+def test_the_rules_of_a_query_are_local_to_it(app, program, again):
     """By default, the rules defined with a query do not stay in the
     session: the next query defines its own, of the same names."""
-    app.settings.squall = squall
     out = _submit(app, program)
     assert "defined bar/1" in out and "local to it" in out
     assert {r[0] for r in app.results[-1].frame.itertuples(index=False)} == {
@@ -673,17 +627,7 @@ def test_query_says_nothing_about_definitions(app):
     assert "defined" not in out
 
 
-@pytest.mark.squall
-def test_squall_definitions_say_what_they_defined(app):
-    app.settings.squall = True
-    out = _submit(app, "define as Bar every person that plays.")
-    assert _messages(out) == ["defined bar/1"]
-    out = _submit(app, "define as Bar every person that sings.")
-    assert _messages(out) == ["defined bar/1 (now 2 rules)"]
-
-
-@pytest.mark.squall
-def test_squall_conditional_is_defined_once(conditional):
+def test_conditional_is_defined_once(conditional):
     out = _output(conditional)
     assert "defined marg/2" in out
     assert out.count("defined marg") == 1
@@ -720,18 +664,8 @@ def likes(app):
     return app
 
 
-@pytest.mark.parametrize(
-    "squall, query",
-    [
-        (False, "ans(x) :- likes(x, 'alice')"),
-        (True, "obtain every Person that likes 'alice'."),
-    ],
-)
-def test_rewritten_shows_the_magic_sets_of_a_query(
-    likes, capsys, squall, query
-):
-    likes.settings.squall = squall
-    likes._execute_and_display(query)
+def test_rewritten_shows_the_magic_sets_of_a_query(likes, capsys):
+    likes._execute_and_display("ans(x) :- likes(x, 'alice')")
     capsys.readouterr()
     out = _command(likes, ".rewritten") + capsys.readouterr().out
     assert "── rewritten program ──" in out
@@ -739,35 +673,17 @@ def test_rewritten_shows_the_magic_sets_of_a_query(
     assert not likes.failed
 
 
-@pytest.mark.parametrize(
-    "squall, program",
-    [
-        (False, "fan(x) :- person(x), plays(x)\nans(x) :- fan(x)"),
-        (True, "define as Fan every person that plays. obtain every Fan."),
-    ],
-)
-def test_rewritten_has_the_rules_of_the_last_query_once(
-    app, capsys, squall, program
-):
-    app.settings.squall = squall
+def test_rewritten_has_the_rules_of_the_last_query_once(app, capsys):
     app.settings.scope_queries = False
-    app._execute_and_display(program)
+    app._execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
     capsys.readouterr()
     out = _command(app, ".rewritten") + capsys.readouterr().out
     assert len(re.findall(r"^fan\(", out, re.MULTILINE)) == 1
     assert _command(app, ".idb fan").count("fan(") == 1
 
 
-@pytest.mark.parametrize(
-    "squall, query",
-    [
-        (False, "ans(x) :- active(x)"),
-        (True, "obtain every Person that plays."),
-    ],
-)
-def test_ra_prints_the_plans_of_the_last_query(app, capsys, squall, query):
-    app.settings.squall = squall
-    app._execute_and_display(query)
+def test_ra_prints_the_plans_of_the_last_query(app, capsys):
+    app._execute_and_display("ans(x) :- active(x)")
     rows = list(app.results[0].frame.itertuples(index=False, name=None))
     capsys.readouterr()
     out = _command(app, ".ra") + capsys.readouterr().out
@@ -787,11 +703,8 @@ def test_ra_without_a_query(app):
 
 @pytest.mark.parametrize("scoped", [True, False])
 def test_ra_of_a_query_with_its_rules(app, capsys, scoped):
-    app.settings.squall = True
     app.settings.scope_queries = scoped
-    app._execute_and_display(
-        "define as Fan every person that plays. obtain every Fan."
-    )
+    app._execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
     capsys.readouterr()
     out = _command(app, ".ra") + capsys.readouterr().out
     assert "fan" in out
@@ -842,96 +755,6 @@ def test_rerun_warnings_are_short_notes(app, capsys, command):
     captured = capsys.readouterr()
     assert "note: predicate fan has no facts or rules" in out
     assert "warnings.warn" not in out + captured.out + captured.err
-
-
-@pytest.fixture
-def studies():
-    """Return a SQUALL REPL over a small neurosynth-like engine."""
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1,), (2,), (3,)], name="study")
-    nl.add_tuple_set([(1, "pain"), (2, "pain"), (2, "fear")], name="mentions")
-    nl.add_tuple_set([(0, 0, 0), (1, 1, 1)], name="voxel")
-    nl.add_tuple_set([(1, 0, 0, 0), (2, 1, 1, 1)], name="reports")
-    nl.add_uniform_probabilistic_choice_over_set(
-        [(1,), (2,), (3,)], name="selected_study"
-    )
-    console = Console(file=io.StringIO(), width=200)
-    app = InteractiveTuiApp(
-        nl, TuiSettings(engine_name="neurosynth", squall=True),
-        console=console, err_console=console,
-    )
-    return app
-
-
-def _headers(app, program):
-    """Run *program* and return the header rows of the tables it printed."""
-    app.console.file.seek(0)
-    app.console.file.truncate()
-    app._execute_and_display(program)
-    lines = _output(app).splitlines()
-    return [
-        " ".join(lines[n + 1].strip("│ ").split(" │ ")).split()
-        for n, line in enumerate(lines) if line.startswith("╭")
-    ]
-
-
-@pytest.mark.parametrize(
-    "definition, query, headers",
-    [
-        (
-            "define as Pain_study every Study that mentions 'pain'.",
-            "obtain every Pain_study.", [["study_id"]],
-        ),
-        (
-            "define as Selected with inferred probability every Study that "
-            "is a Selected_study and that mentions 'pain'.",
-            "obtain every Selected.", [["study_id", "probability"]],
-        ),
-        (
-            "define as Pain_voxel every Voxel in 3D that a Study reports.",
-            "obtain every Pain_voxel.", [["i", "j", "k"]],
-        ),
-        (
-            None, "obtain the Count of the Study that mentions 'pain'.",
-            [["count"]],
-        ),
-        (None, "obtain every Study that mentions 'pain' as Pain.", [["pain"]]),
-        (
-            "define as Activation with probability every Voxel (?i; ?j; ?k) "
-            "that a Selected_study reports conditioned to every "
-            "Selected_study that mentions 'pain'.",
-            "obtain every Activation.", [["i", "j", "k", "probability"]],
-        ),
-        (
-            None, "obtain every Voxel in 3D that a Study reports.",
-            [["i", "j", "k"]],
-        ),
-    ],
-)
-def test_results_have_no_generated_column_names(
-    studies, definition, query, headers
-):
-    if definition:
-        _headers(studies, definition)
-    assert _headers(studies, query) == headers
-    assert "fresh_" not in _output(studies)
-
-
-@pytest.mark.squall
-def test_rewritten_shows_a_squall_query_on_a_rule(studies, capsys):
-    """Check ``.rewritten`` prints the magic-sets rewriting of SQUALL."""
-    studies.settings.squall = False
-    studies._execute_and_display("ment(s, t) :- mentions(s, t)")
-    studies.settings.squall = True
-    studies._execute_and_display("obtain every Study that ment 'pain'.")
-    capsys.readouterr()
-    studies.console.file.seek(0)
-    studies.console.file.truncate()
-    studies._handle_dot_command(".rewritten")
-    out = capsys.readouterr().out + _output(studies)
-    assert "── rewritten program ──" in out
-    assert "ment^bf" in out or "ment^fb" in out
-    assert "error" not in out.lower()
 
 
 ONTOLOGY = """

@@ -37,9 +37,7 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.tui.brain_viewer import frame_hooks
 from neurolang_apps.utils.tui.commands import command
-from neurolang_apps.utils.tui.provenance import (
-    _datalog_queries, _squall_queries
-)
+from neurolang_apps.utils.tui.provenance import _datalog_queries
 
 
 class Row(NamedTuple):
@@ -406,8 +404,6 @@ class _Builder:
         """Add the answer *name* of the query ``head :- body``."""
         rows, positive = self.body_rows(name, body)
         notes = _combination(head, body, positive, False)
-        if not isinstance(head, FunctionApplication):
-            notes = notes[:-1]  # a SQUALL query: its columns have no names
         self.nodes[name] = Node(
             name, name, "answer", program.strip(), tuple(rows), tuple(notes),
             probabilities=self._probability_columns(head, positive),
@@ -643,17 +639,14 @@ def _probabilistic(nodes: dict, edges: list) -> dict:
 
 
 def query_graph(
-    nl, program: str, squall: bool = False, descriptions=None, columns=None
+    nl, program: str, descriptions=None, columns=None
 ) -> QueryGraph:
     """
-    Return the graph of the queries of *program*, in SQUALL if *squall*,
-    on the engine *nl*, whose predicates are described in *descriptions*
-    and whose relations have the *columns*, by name.
+    Return the graph of the queries of *program* on the engine *nl*,
+    whose predicates are described in *descriptions* and whose relations
+    have the *columns*, by name.
     """
-    if squall:
-        rules, queries = _squall_queries(program)
-    else:
-        rules, queries = _datalog_queries(nl, program)
+    rules, queries = _datalog_queries(nl, program)
     builder = _Builder(nl, rules, descriptions or {}, columns or {})
     for key, (head, body) in queries.items():
         name = head.functor.name if isinstance(
@@ -1503,10 +1496,10 @@ def last_query_page(app, title: str = "The last query") -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
     has one."""
-    program, squall = app.last_query
+    (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
-        app._nl, program, squall, engine_descriptions(engine),
+        app._nl, program, engine_descriptions(engine),
         engine_columns(engine),
     )
     results = app.results

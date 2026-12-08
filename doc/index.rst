@@ -93,7 +93,6 @@ See :doc:`repl` for the REPL, :doc:`tutorial` for a first walkthrough, and
    repl
    tutorial
    tutorial_datalog
-   tutorial_squall
    tutorial_text_embeddings
    similarity_calibration
    tutorial_neurosynth_tests

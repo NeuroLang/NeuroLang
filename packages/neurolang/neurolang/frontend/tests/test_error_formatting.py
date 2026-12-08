@@ -1,7 +1,7 @@
 """
 Tests for the error formatting module.
 
-Real Datalog and SQUALL errors are produced with the actual parsers and the
+Real Datalog errors are produced with the actual parser and the
 formatted output is checked for location, hints and suggestions.
 """
 
@@ -16,15 +16,13 @@ from nl_expr.exceptions import (
     CouldNotTranslateConjunctionException,
     NeuroLangException,
     ParserError,
-    SquallSemanticError,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
 )
-from ..datalog.squall_syntax_lark import parser as squall_parser
 from ..datalog.standard_syntax import parser as datalog_parser
 from ..error_formatting import format_error, print_formatted_error, use_color
 
-PARSERS = {"Datalog": datalog_parser, "SQUALL": squall_parser}
+PARSERS = {"Datalog": datalog_parser}
 
 
 def _format_parse_error(code, language):
@@ -53,18 +51,6 @@ def _format_parse_error(code, language):
             "Datalog", "ans(x) :- R(x), not S(x)", "Use '~'",
             "ans(x) :- R(x), ~S(x)",
         ),
-        (
-            "SQUALL", "select every item.", "instead of 'select'",
-            "obtain every item that plays.",
-        ),
-        (
-            "SQUALL", "get every item.", "instead of 'get'",
-            "obtain every item that plays.",
-        ),
-        (
-            "SQUALL", "find every item that plays.", "instead of 'find'",
-            "obtain every item that plays.",
-        ),
     ],
 )
 def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):
@@ -79,18 +65,10 @@ def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):
     "language, code",
     [
         ("Datalog", "ans(x) :- R(x)."),
-        ("SQUALL", "obtain every item which plays."),
-        (
-            "SQUALL",
-            "define as Voxel_reported with a probability of the "
-            "Proximity_indicator of the Peak_reported (?x2; ?y2; ?z2; ?s) "
-            "for each ?x, ?y, ?z and for each ?s "
-            "where (?x; ?y; ?z) is a Voxel.",
-        ),
     ],
 )
 def test_valid_syntax_formerly_flagged_by_hints(language, code):
-    """Trailing dots, 'which' and 'for each' are valid syntax."""
+    """Trailing dots are valid syntax."""
     PARSERS[language](code)
 
 
@@ -100,20 +78,6 @@ def test_hints_only_match_the_error_line():
     assert "instead of '<-'" in out
     assert "Use '~'" not in out
     assert "with WHERE" not in out
-
-
-@pytest.mark.squall
-def test_squall_errors_get_squall_hints_only():
-    out = _format_parse_error("get every item.", "SQUALL")
-    assert out.startswith("SQUALL parse error")
-    assert "Datalog" not in out
-    assert "':-'" not in out
-
-
-@pytest.mark.squall
-def test_datalog_identifiers_are_not_taken_for_squall():
-    out = _format_parse_error("ans(x) :- defined_region(x) <- R", "Datalog")
-    assert out.startswith("Datalog parse error")
 
 
 # ── Locations ──────────────────────────────────────────────────────────────
@@ -132,7 +96,6 @@ def test_caret_on_error_line_of_multiline_program():
     "language, code, location",
     [
         ("Datalog", "\n\nans(x) <- R(x)", "line 3, column 8"),
-        ("SQUALL", "\n\nget every item.", "line 3, column 5"),
     ],
 )
 def test_leading_blank_lines_keep_line_numbers(language, code, location):
@@ -141,28 +104,16 @@ def test_leading_blank_lines_keep_line_numbers(language, code, location):
     assert "    3 | " in out
 
 
-@pytest.mark.squall
-def test_squall_semantic_error_keeps_line_numbers():
-    code = "\n\ndefine as V for every Voxel ?v where a Study reports the Term"
-    with pytest.raises(SquallSemanticError) as exc_info:
-        squall_parser(code)
-    out = format_error(exc_info.value, code, language="SQUALL")
-    assert out.startswith("SQUALL semantic error")
-    assert "    3 | define as V" in out
-    assert "Location: line 3" in out
-
-
 def test_unexpected_end_of_input():
-    code = "obtain every item that plays and"
-    out = _format_parse_error(code, "SQUALL")
-    assert out.startswith("SQUALL parse error — unexpected end of input")
+    code = "ans(x) :- R(x) &"
+    out = _format_parse_error(code, "Datalog")
+    assert out.startswith("Datalog parse error — unexpected end of input")
     assert f"Location: line 1, column {len(code) + 1}" in out
     expected = next(
         line for line in out.splitlines() if "Expected:" in line
     )
     assert expected.endswith("…")
     assert len(expected.split(", ")) == 9
-    assert "_THAT" not in out
     assert len(out.splitlines()) < 10
 
 
@@ -248,23 +199,6 @@ def test_neurolang_exception_with_location():
     assert "    2 | second line\n      |   ^~~~" in out
     assert "Error: Parse failure" in out
     assert "Tip:" not in out
-
-
-@pytest.mark.squall
-def test_squall_semantic_error_from_source_line_only():
-    exc = SquallSemanticError(
-        "Unresolved anaphora", line=4, column=3,
-        source_line="where the Term",
-    )
-    out = format_error(exc)
-    assert "    4 | where the Term\n      |   ^~~~" in out
-    assert "Error: Unresolved anaphora" in out
-
-
-@pytest.mark.squall
-def test_squall_semantic_error_without_location():
-    out = format_error(SquallSemanticError("Some error"))
-    assert out == "SQUALL semantic error\n  Error: Some error"
 
 
 def test_non_neurolang_exception():

@@ -31,10 +31,10 @@ from .commands import HELP_TOPICS, command, uses_predicates
 from .interrupt import call_interruptibly
 
 LLM_DEPENDENCIES = ("httpx",)
-LANGUAGE_FLAGS = {"--squall": "squall", "--datalog": "datalog"}
+LANGUAGE_FLAGS = {"--datalog": "datalog"}
 STRATEGY_FLAGS = {"--icl": "icl", "--react": "react"}
 ASK_USAGE = (
-    ".ask [--squall|--datalog] [--icl|--react] [--steps N] [--refine] "
+    ".ask [--datalog] [--icl|--react] [--steps N] [--refine] "
     "QUESTION"
 )
 LLM_SETTINGS_USAGE = (
@@ -154,8 +154,7 @@ def parse_ask(arg: str, usage: str = ASK_USAGE) -> AskRequest:
     """
     Return the request of ``.ask`` *arg*: its options and its question.
 
-    The options come first: ``--squall``/``--datalog``,
-    ``--icl``/``--react``, ``--steps N`` and ``--refine``. The question is
+    The options come first: ``--datalog``, ``--icl``/``--react``, ``--steps N`` and ``--refine``. The question is
     the rest of the line, as typed.
     """
     language = strategy = steps = None
@@ -179,12 +178,12 @@ def parse_ask(arg: str, usage: str = ASK_USAGE) -> AskRequest:
 
 
 def _target_language(app, flag: Optional[str], config) -> str:
-    """Return the language of the query: flag, configuration or mode."""
+    """Return the language of the query: flag, configuration or Datalog."""
     if flag:
         return flag
     if config.assistant.language != "auto":
         return config.assistant.language
-    return "squall" if app.settings.squall else "datalog"
+    return "datalog"
 
 
 # The rich styles of the kinds of fragments of a query, as the prompt
@@ -206,9 +205,7 @@ def query_text(query: str, language: str, indent: str = "") -> Text:
         if n:
             text.append("\n")
         text.append(indent)
-        for kind, fragment in query_highlight.tokens(
-            line, language == "squall"
-        ):
+        for kind, fragment in query_highlight.tokens(line):
             text.append(fragment, style=QUERY_STYLES.get(kind, ""))
     return text
 
@@ -288,25 +285,12 @@ def _done_event(result) -> dict:
     }
 
 
-def _switch_language(app, language: str) -> None:
-    """Switch the REPL to *language*, if it is not its mode, and say so."""
-    squall = language == "squall"
-    if app.settings.squall != squall:
-        app.settings.squall = squall
-        app.console.print(
-            f"[yellow]Switched to {'SQUALL' if squall else 'Datalog'} "
-            "mode for the query.[/yellow]"
-        )
-
-
 def runnable_query(result) -> str:
     """
     Return the query of the agent's *result* to run: with its comment
-    lines in Datalog, which ignores them, without them in SQUALL.
+    lines, which Datalog ignores.
     """
-    if result.commented and result.language == "datalog":
-        return result.commented
-    return result.query
+    return result.commented or result.query
 
 
 def _show_summary(app, result) -> None:
@@ -376,7 +360,6 @@ def _show_result(app, result) -> None:
         usage += f", ${result.usage['cost']:.4f}"
     app.err_console.print(f"[dim]{usage}[/dim]")
     if result.query:
-        _switch_language(app, result.language)
         app.pending_input = runnable_query(result)
         shown = False
         if result.valid and result.frames is not None:
@@ -631,14 +614,13 @@ def cmd_explain(app, arg: str) -> None:
         return
     if not _llm_available(app):
         return
-    program, squall = app.last_query
+    (program,) = app.last_query
     state = app.assistant
     try:
         config = state.config()
         provider = state.provider_config()
         agent = _make_agent(
-            app, provider, config.assistant,
-            "squall" if squall else "datalog", state.strategy,
+            app, provider, config.assistant, "datalog", state.strategy,
             client=state.client,
         )
         english = call_interruptibly(
@@ -882,8 +864,8 @@ def cmd_refine(app, arg: str) -> None:
         )
         return
     from neurolang_apps.utils.llm.validation import check_query, run_preview
-    program, squall = app.last_query
-    language = "squall" if squall else "datalog"
+    (program,) = app.last_query
+    language = "datalog"
     check = check_query(app._nl, program, language)
     if not check.ok:
         app.failed = True

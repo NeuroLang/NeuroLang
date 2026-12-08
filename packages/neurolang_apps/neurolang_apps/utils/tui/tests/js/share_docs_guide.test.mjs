@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TOPICS, topicAt } from "../../../../../../../doc/_static/repl/docs.js";
-import { setWords } from "../../../../../../../doc/_static/repl/highlight.js";
 import { Trail, matches, predicateText } from "../../../../../../../doc/_static/repl/guide.js";
 import { decodeShare, encodeShare } from "../../../../../../../doc/_static/repl/share.js";
 
 test("a shared query comes back as it was, accents, newlines and all", () => {
   const code = "% étude\nans(s) :- mentions(s, 'douleur')\n";
-  assert.deepEqual(decodeShare(`#${encodeShare(code, "squall")}`), { code, mode: "squall" });
-  assert.deepEqual(decodeShare(encodeShare(code)), { code, mode: "datalog" });
+  assert.deepEqual(decodeShare(`#${encodeShare(code)}`), { code });
+  assert.deepEqual(decodeShare(encodeShare(code)), { code });
 });
 
 test("a long query is shared whole", () => {
@@ -37,13 +36,9 @@ test("the keyword under the cursor tells where it is documented", () => {
   assert.equal(topicAt("", 0), null);
 });
 
-test("it finds the cursor on a later line, and in SQUALL", () => {
+test("it finds the cursor on a later line", () => {
   const text = "q(x) :- r(x)\nans(x) :- ~q(x)";
   assert.equal(topicAt(text, text.indexOf("~") + 1).word, "~");
-  setWords({ squall_keywords: ["obtain", "every"] });
-  const squall = "obtain every Study";
-  assert.match(topicAt(squall, 3, true).url, /tutorial_squall\.html$/);
-  assert.equal(topicAt(squall, squall.indexOf("Study") + 2, true), null);
 });
 
 test("predicates match by the words of their name, signature, kind or description", () => {
@@ -52,8 +47,7 @@ test("predicates match by the words of their name, signature, kind or descriptio
   assert.ok(matches(p, "MENTION term"));
   assert.ok(matches(p, "derived studies"));
   assert.ok(!matches(p, "voxel"));
-  assert.equal(predicateText(p, false), "mentions(");
-  assert.equal(predicateText(p, true), "mentions");
+  assert.equal(predicateText(p), "mentions(");
   assert.ok(Object.keys(TOPICS).includes("PROB"));
 });
 

@@ -147,9 +147,7 @@ class TestServer:
         assert "bob" in result.content[0].text
 
 
-@pytest.mark.parametrize(
-    "flag", [["-i"], ["--ask", "which?"], ["--squall"]]
-)
+@pytest.mark.parametrize("flag", [["-i"], ["--ask", "which?"]])
 def test_mcp_cannot_be_used_with_another_mode(flag, capsys):
     with pytest.raises(SystemExit):
         main(["--mcp", *flag, "--engine", "neurosynth"])

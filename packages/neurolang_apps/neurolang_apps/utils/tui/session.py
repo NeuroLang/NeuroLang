@@ -11,8 +11,8 @@ to the session's only if the whole submission succeeds (see
 header of their file, are kept in the application's ``loaded_relations``
 to name the columns of the results and of ``.sets``. The other commands
 list the engines and the engine's sets and predicates, and show how the
-last query is rewritten (``.rewritten``) or translated from SQUALL to
-Datalog, and the Datalog rules of a predicate (``.datalog``).
+last query is rewritten (``.rewritten``), the program of the last query
+and the Datalog rules of a predicate (``.datalog``).
 """
 
 import io
@@ -37,22 +37,15 @@ from nl_core.datalog.expressions import AdornedSymbol
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
-from neurolang.frontend.datalog.squall_syntax_lark import (
-    SquallProgram,
-    parser as squall_parser,
-)
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     documentation_command,
 )
-from nl_expr.logic import Implication
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import (
     _execute_program,
     _declared_columns,
-    _execute_squall_program,
     _list_sets,
-    _show_squall_datalog,
 )
 
 from .commands import _switch, command
@@ -213,7 +206,6 @@ def _drop_all_rules(app, name: str, rules: tuple) -> None:
     """Remove the session's rules of the predicate *name*."""
     del app._nl.program_ir.symbol_table[Symbol(name)]
     _drop_helpers(app, name)
-    app.squall_rules.pop(name, None)
     kept = len(_engine_rules(app, name))
     app.console.print(
         _removal_message(name, "rule", len(rules), kept), style="green",
@@ -233,8 +225,6 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
         _warn(app, f"Rule {number} of {name} is part of the engine.")
         return
     remaining = rules[:number - 1] + rules[number:]
-    # its rules as compiled are not numbered as those SQUALL translated
-    app.squall_rules.pop(name, None)
     symbol_table = app._nl.program_ir.symbol_table
     if remaining:
         symbol = Symbol(name).cast(UnionOfConjunctiveQueries)
@@ -359,7 +349,6 @@ def cmd_clear(app, arg: str) -> None:
     open_session_scope(app._nl)
     app.loaded_relations.clear()
     app.loaded_ontologies.clear()
-    app.squall_rules.clear()
     for line in lines or ["nothing to clear"]:
         app.console.print(line, style="green", markup=False)
 
@@ -1027,8 +1016,8 @@ def last_query_scope(app):
     Open a scope of the program where the last query can run again.
 
     The rules that its submission added are taken out of the session
-    while the block runs: running the query again adds them again, and
-    SQUALL gives them new variables, so that they would be there twice.
+    while the block runs: running the query again adds them again, so
+    that they would be there twice.
     """
     session = app._nl.program_ir.symbol_table
     saved = {}
@@ -1056,14 +1045,13 @@ def rerun_last_query(app, **flags) -> None:
     """
     if _no_last_query(app):
         return
-    program, squall = app.last_query
-    execute = _execute_squall_program if squall else _execute_program
+    (program,) = app.last_query
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
                 with last_query_scope(app):
-                    execute(app._nl, program, **flags)
+                    _execute_program(app._nl, program, **flags)
             finally:
                 app._print_notes(caught)
     except Exception as exc:
@@ -1093,8 +1081,7 @@ def cmd_scope(app, arg: str) -> None:
     """
     Show, or set, whether the rules defined with a query are local to it.
 
-    On, a submission with a query (``ans`` in Datalog, ``obtain`` in
-    SQUALL) runs in a scope discarded after it: its rules do not stay in
+    On, a submission with a query (``ans``) runs in a scope discarded after it: its rules do not stay in
     the session, so that the next query can define rules of the same
     names. A submission without a query keeps its rules in any case.
     """
@@ -1113,46 +1100,16 @@ def cmd_ra(app, arg: str) -> None:
     rerun_last_query(app, show_ra=app.settings.ra_options)
 
 
-def _parsed_rules(parsed) -> tuple:
-    """Return the rules of the parsed SQUALL program *parsed*."""
-    if isinstance(parsed, SquallProgram):
-        formulas = parsed.rules
-    else:
-        formulas = getattr(parsed, "formulas", None) or (parsed,)
-    return tuple(f for f in formulas if isinstance(f, Implication))
-
-
-def record_squall_rules(app, program: str) -> None:
-    """
-    Keep the Datalog rules of the SQUALL *program*, which just ran.
-
-    They are kept by predicate name in the application's
-    ``squall_rules``, as SQUALL translated them, for ``.datalog
-    PREDICATE``: NeuroLang compiles some of them further, for instance a
-    conditional probability into the predicate and two helpers.
-    """
-    if "define" not in program.lower():
-        return
-    for rule in _parsed_rules(squall_parser(program)):
-        name = rule.consequent.functor.name
-        app.squall_rules.setdefault(name, []).append(rule)
-
-
 def idb_rules(app, name: str):
     """
     Return the rules of the predicate *name*, or None if it has none.
 
-    A predicate defined in SQUALL during the session has its rules as
-    SQUALL translated them; any other has its rules as the engine holds
-    them.
+    They are the rules as the engine holds them.
     """
-    rules = app.squall_rules.get(name)
-    if rules is None:
-        value = app._nl.program_ir.symbol_table.get(Symbol(name))
-        if not isinstance(value, DatalogUnion):
-            return None
-        rules = value.formulas
-    return rules
+    value = app._nl.program_ir.symbol_table.get(Symbol(name))
+    if not isinstance(value, DatalogUnion):
+        return None
+    return value.formulas
 
 
 def predicate_rules(app, name: str) -> list:
@@ -1197,27 +1154,23 @@ def _print_datalog_program(app, program: str) -> None:
 
 
 @command(
-    ".datalog", "Show the Datalog program of the last query, translated "
-    "from SQUALL, or the Datalog rules of a predicate",
+    ".datalog", "Show the Datalog program of the last query, or the Datalog "
+    "rules of a predicate",
     ".datalog [PREDICATE]",
 )
 def cmd_datalog(app, arg: str) -> None:
     """
     Print the Datalog rules of the predicate in *arg*.
 
-    Without a predicate, print the Datalog program of the last query,
-    as the SQUALL of a SQUALL query translates to.
+    Without a predicate, print the Datalog program of the last query.
     """
     if arg.strip():
         _print_datalog_of(app, arg.strip())
         return
     if _no_last_query(app):
         return
-    program, squall = app.last_query
+    (program,) = app.last_query
     try:
-        if squall:
-            _show_squall_datalog(program)
-        else:
-            _print_datalog_program(app, program)
+        _print_datalog_program(app, program)
     except Exception as exc:
         app._report_error(exc, program)

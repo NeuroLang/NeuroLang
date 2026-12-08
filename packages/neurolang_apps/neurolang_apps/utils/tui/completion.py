@@ -21,16 +21,9 @@ from neurolang.utils.interactive_parsing import LarkCompleter
 from neurolang_apps.utils.query_highlight import DATALOG_KEYWORDS
 
 from .commands import COMMANDS
-from neurolang_apps.utils import squall_sorts
-from neurolang_apps.utils.squall_completion import (
-    SquallGrammarOptions,
-    allowed_terminals,
-    current_sentence,
-)
+from neurolang_apps.utils.predicate_catalog import argument_text
 from .value_completion import (
     open_quote,
-    squall_quoted_column,
-    tuple_completions,
     value_completions,
     value_source,
 )
@@ -140,7 +133,7 @@ def _entity_candidates(info, position: int) -> list:
     start = 0
     for argument in getattr(info, "arguments", None) or ():
         if start == position and len(argument.columns) > 1:
-            meta = f"{squall_sorts.argument_text(argument)} of {info.name}"
+            meta = f"{argument_text(argument)} of {info.name}"
             return [(", ".join(argument.columns), meta)]
         start += len(argument.columns)
     return []
@@ -175,19 +168,13 @@ class NeuroLangReplCompleter(Completer):
 
     *predicates* returns the :class:`~neurolang.utils.predicate_catalog.PredicateInfo` of the
     engine's predicates, by name; it is called at each completion.
-    Datalog input is completed with the LALR grammar's *lark_completer*,
-    SQUALL input with the Earley grammar's *squall_grammar* (see
-    :mod:`~neurolang.utils.squall_completion`). Without them, or where the input is
-    invalid, the predicates and *squall_keywords* starting with the word
-    being typed are offered. *is_squall* tells whether the input is SQUALL.
-    The predicates named in *hidden* are not offered in SQUALL, and
-    their declared arguments choose the nouns and verbs offered (see
-    :mod:`~neurolang.utils.squall_sorts`).
+    Input is completed with the LALR grammar's *lark_completer*. Without
+    it, or where the input is invalid, the predicates starting with the
+    word being typed are offered.
 
     Inside a quoted string, the values of the column it fills are
     offered, as *column_values* gives them (see
-    :class:`~.value_completion.ColumnValues`); inside a SQUALL tuple, the
-    variables of the noun's next columns.
+    :class:`~.value_completion.ColumnValues`).
 
     While typing, completions are offered only for a word being typed;
     Tab also offers them after a space or an opening bracket.
@@ -197,20 +184,12 @@ class NeuroLangReplCompleter(Completer):
         self,
         lark_completer: Optional[LarkCompleter] = None,
         predicates: Optional[Callable[[], dict]] = None,
-        squall_keywords: Optional[list] = None,
-        is_squall: Optional[Callable[[], bool]] = None,
-        squall_grammar: Optional[SquallGrammarOptions] = None,
-        hidden: frozenset = frozenset(),
         column_values: Optional[Callable[[str, int], tuple]] = None,
     ):
         """Set up the completion sources."""
         self._column_values = column_values
-        self._hidden = hidden
         self._lark = lark_completer
         self._predicates = predicates or dict
-        self._squall_keywords = squall_keywords or []
-        self._is_squall = is_squall or (lambda: False)
-        self._squall_grammar = squall_grammar
 
     def get_completions(self, document, complete_event):
         """Yield the completions of the text before the cursor."""
@@ -228,15 +207,10 @@ class NeuroLangReplCompleter(Completer):
 
     def _completions(self, text: str, prefix: str, catalog: dict):
         """Yield the completions of *text*, outside of strings."""
-        variables = (
-            tuple_completions(text, self._lowered(catalog))
-            if self._is_squall() else None
-        )
         context = argument_context(text)
-        if variables is not None:
-            yield from variables
-        elif self._is_squall() or self._lark is None:
-            yield from self._squall_completions(text, prefix, catalog)
+        if self._lark is None:
+            if prefix:
+                yield from self._predicate_completions(catalog, prefix)
         elif context is not None:
             yield from self._argument_completions(
                 text, prefix, catalog, context
@@ -244,17 +218,8 @@ class NeuroLangReplCompleter(Completer):
         else:
             yield from self._datalog_completions(text, prefix, catalog)
 
-    def _lowered(self, catalog: dict) -> dict:
-        """Return the predicates of *catalog* SQUALL offers, lowercased."""
-        return {
-            name.lower(): info for name, info in catalog.items()
-            if name not in self._hidden
-        }
-
     def _quoted_column(self, before: str, catalog: dict):
         """Return the predicate and column a string after *before* fills."""
-        if self._is_squall():
-            return squall_quoted_column(before, self._lowered(catalog))
         context = argument_context(before)
         info = catalog.get(context[0]) if context else None
         return (info, context[1]) if info else None
@@ -299,42 +264,6 @@ class NeuroLangReplCompleter(Completer):
                 info.name, start_position=-len(prefix),
                 display_meta=info.meta(),
             )
-
-    def _squall_options(self, text: str, prefix: str):
-        """Return what SQUALL accepts before *prefix*, or None."""
-        if self._squall_grammar is None:
-            return None
-        try:
-            return self._squall_grammar.options(text[:len(text) - len(prefix)])
-        except Exception:
-            return None
-
-    def _squall_completions(self, text: str, prefix: str, catalog: dict):
-        """
-        Yield the predicates and keywords SQUALL accepts before *prefix*.
-
-        Where a name is allowed, the nouns or the verbs that fit (see
-        :func:`~neurolang.utils.squall_sorts.name_slot`) are offered; after a noun, the
-        phrases naming its columns. If the sentence is invalid, yield
-        the predicates and the *squall_keywords* starting with *prefix*.
-        """
-        catalog = self._lowered(catalog)
-        options = self._squall_options(text, prefix)
-        if options is None:
-            if prefix:
-                yield from _squall_names(catalog.values(), prefix, "")
-                yield from _keyword_completions(
-                    self._squall_keywords, prefix
-                )
-            return
-        before = text[:len(text) - len(prefix)]
-        slot = squall_sorts.name_slot(before, catalog)
-        yield from _phrase_completions(before, prefix, slot, catalog)
-        if options.names:
-            yield from _slot_completions(slot, catalog, prefix)
-        yield from _keyword_completions(options.keywords, prefix)
-        if options.end and not prefix:
-            yield Completion(".", display_meta="end of the sentence")
 
     @staticmethod
     def _argument_completions(text, prefix, catalog, context):
@@ -400,144 +329,3 @@ class NeuroLangReplCompleter(Completer):
                 value, start_position=-len(prefix), display_meta=meta
             )
 
-
-def _matches(word: str, prefix: str) -> bool:
-    """Return True if *word* starts with *prefix*, ignoring the case."""
-    return word.lower().startswith(prefix.lower())
-
-
-def _ranked(infos) -> list:
-    """Return the predicates *infos* sorted by name, functions left out."""
-    return sorted(
-        (info for info in infos if info.kind not in _LATE_KINDS),
-        key=lambda info: info.name,
-    )
-
-
-def _noun_meta(info) -> str:
-    """Return the meta of the noun *info*: its entities and its kind."""
-    if not info.arguments:
-        return info.meta()
-    meta = squall_sorts.entities_text(info.arguments)
-    phrases = squall_sorts.noun_phrases(info)
-    if len(info.arguments) == 1 and phrases:
-        meta += f" · {phrases[0]}"
-    return f"{meta} · {info.kind}"
-
-
-def _verb_meta(info) -> str:
-    """Return the meta of the verb *info*: ``study → voxel(i, j, k)``."""
-    if not info.arguments:
-        return info.meta()
-    entities = squall_sorts.entities_text(info.arguments, " → ")
-    return f"{entities} · {info.kind}"
-
-
-def _squall_names(infos, prefix: str, kind: str):
-    """
-    Yield the predicates *infos* starting with *prefix*, as a *kind*.
-
-    Nouns are capitalised; verbs, and the names of an unknown *kind*,
-    are offered as they are, the latter with the functions, last.
-    """
-    infos = list(infos)
-    late = [info for info in infos if info.kind in _LATE_KINDS]
-    for info in _ranked(infos) + (late if not kind else []):
-        if not _matches(info.name, prefix):
-            continue
-        if kind == "noun":
-            text = squall_sorts.capitalised(info.name, prefix)
-            meta = _noun_meta(info)
-        else:
-            text = info.name
-            meta = _verb_meta(info) if kind == "verb" else info.meta()
-        yield Completion(
-            text, start_position=-len(prefix), display_meta=meta
-        )
-
-
-def _sort(catalog: dict, noun: Optional[str]) -> Optional[str]:
-    """Return the sort of the entities of *noun*, if it is known."""
-    info = catalog.get(noun) if noun else None
-    return squall_sorts.sort_of(info) if info else None
-
-
-def _slot_completions(slot, catalog: dict, prefix: str):
-    """Yield the names fitting *slot* (see :func:`name_slot`)."""
-    if slot.kind == "noun":
-        yield from _squall_names(catalog.values(), prefix, "noun")
-    elif slot.kind == "verb":
-        subject = _sort(catalog, slot.subject)
-        object_ = _sort(catalog, slot.object)
-        verbs = [
-            info for info in catalog.values()
-            if squall_sorts.is_verb(info, subject, object_)
-        ]
-        yield from _squall_names(verbs, prefix, "verb")
-        if slot.noun is None:
-            yield from _object_clauses(catalog, subject, prefix)
-    elif slot.kind not in ("after_noun", "determiner"):
-        yield from _squall_names(catalog.values(), prefix, "")
-
-
-def _object_clause(info, sort: str, catalog: dict) -> Optional[str]:
-    """
-    Return the object clause of the verb *info*, if its object is *sort*.
-
-    ``a Study mentions``: the subject is the plainest noun of the verb's
-    first entity.
-    """
-    arguments = info.arguments or ()
-    if len(arguments) != 2 or arguments[1].sort != sort:
-        return None
-    noun = squall_sorts.plainest_noun(arguments[0].sort, catalog.values())
-    if noun is None:
-        return None
-    noun = squall_sorts.capitalised(noun)
-    return f"{squall_sorts.article(noun)} {noun} {info.name}"
-
-
-def _object_clauses(catalog: dict, sort: Optional[str], prefix: str):
-    """Yield the object clauses (``a Study mentions``) on a *sort*."""
-    if sort is None:
-        return
-    for info in _ranked(catalog.values()):
-        text = _object_clause(info, sort, catalog)
-        if text and _matches(text, prefix):
-            yield Completion(
-                text, start_position=-len(prefix),
-                display_meta=f"object clause · {_verb_meta(info)}",
-            )
-
-
-def _noun_phrase_texts(info) -> list:
-    """Return the phrases naming the columns of the noun *info*."""
-    phrases = squall_sorts.noun_phrases(info)
-    columns = info.columns or ()
-    if len(columns) > 1:
-        phrases.append(
-            "(" + "; ".join(f"?{column}" for column in columns) + ")"
-        )
-    return phrases
-
-
-def _phrase_completions(text: str, prefix: str, slot, catalog: dict):
-    """
-    Yield the phrases naming the columns of the noun ending *text*.
-
-    ``in 3D`` after ``every Voxel``, ``with Probability`` after a
-    probabilistic noun, and the tuple of its columns; only those the
-    grammar accepts there are offered.
-    """
-    if slot.kind != "after_noun" or slot.noun not in catalog:
-        return
-    sentence = current_sentence(text)
-    for phrase in _noun_phrase_texts(catalog[slot.noun]):
-        if not _matches(phrase, prefix):
-            continue
-        if allowed_terminals(f"{sentence}{phrase} ") is None:
-            continue
-        yield Completion(
-            phrase, start_position=-len(prefix),
-            display_meta=f"columns of {slot.noun}",
-        )

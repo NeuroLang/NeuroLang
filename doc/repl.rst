@@ -90,8 +90,7 @@ relation; a query, whose head is ``ans``, asks for one:
    ans(s) :- pain_study(s) & mentions(s, "memory")
 
 A ``%`` starts a comment, to the end of the line. :doc:`tutorial` introduces
-the rules, and :doc:`tutorial_datalog` the whole language; ``.mode squall``
-switches to SQUALL, controlled English (:doc:`tutorial_squall`).
+the rules, and :doc:`tutorial_datalog` the whole language.
 
 .. tab-set::
 
@@ -167,7 +166,7 @@ gzipped) into a relation whose columns are the file's header:
 
 .. code-block:: text
 
-   nl(neurosynth:DL)> .load my_terms.csv my_terms
+   nl(neurosynth)> .load my_terms.csv my_terms
    loaded my_terms(term, group): 2 rows from my_terms.csv
 
 On the page, **Upload data** sends a CSV or TSV file of yours (at most
@@ -334,7 +333,7 @@ Every command
 -------------
 
 ``.help`` lists them in the REPL, and ``.help TOPIC`` tells more about
-``save``, ``view``, ``feedback`` and ``squall``.
+``save``, ``view`` and ``feedback``.
 
 .. list-table::
    :header-rows: 1
@@ -343,11 +342,11 @@ Every command
    * - Command
      - What it does
      - Where
-   * - ``.help [squall|TOPIC]``
-     - this help, a primer on SQUALL, or help on a topic
+   * - ``.help [TOPIC]``
+     - this help, or help on a topic
      - both
-   * - ``.mode datalog|squall|vi|emacs``
-     - the query language, or the editing keys of the terminal
+   * - ``.mode vi|emacs``
+     - the editing keys of the terminal
      - both
    * - ``.sort``, ``.more``, ``.head``, ``.all``, ``.format``
      - how the results are shown (see `Results`_)
@@ -391,7 +390,7 @@ Every command
        the page, **Credits** lists them for each of its engines
      - both
    * - ``.datalog [PREDICATE]``
-     - the Datalog of the last SQUALL query, or the rules of a relation
+     - the Datalog of the last query, or the rules of a relation
      - both
    * - ``.rewritten [on|off]``, ``.ra [on|off]``
      - the program as rewritten for the solver, and its relational algebra

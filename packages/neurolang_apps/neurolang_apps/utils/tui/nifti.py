@@ -2075,10 +2075,10 @@ def _thresholded_by_query(app, block) -> bool:
     with a constant, ``ans(i, j, k, lift) :- ..., (lift > 2)``: the
     viewer then shows all of its voxels, not its top 5%.
     """
-    program, squall = app.results_query or (None, False)
-    if program is None:
+    if app.results_query is None:
         return False
-    compared = thresholded_columns(app._nl, program, squall).get(
+    (program,) = app.results_query
+    compared = thresholded_columns(app._nl, program).get(
         block.title, set()
     )
     try:

@@ -208,12 +208,6 @@ may specify the following keys, all of them optional:
 - ``predicates`` — schema metadata (arity, column names, description) used
   by ``--list-predicates``, the interactive REPL and the web UI; see
   :ref:`predicate-arguments` below
-- ``hidden_predicates`` — predicates the interactive REPL does not offer
-  in SQUALL, because their argument order breaks sentences (they remain
-  usable when typed)
-- ``dimension_type_predicates`` — list of predicate names that SQUALL
-  queries may use as dimension-type annotations; they are stripped from the
-  rules before solving (defaults to ``probability`` and ``value``)
 - ``assistant_guidance`` — how the LLM query assistant (``.ask``,
   ``neurolang-query --ask``) is to answer questions on the engine: added
   to its system prompt.  The coordinate meta-analysis engines ask for
@@ -221,16 +215,15 @@ may specify the following keys, all of them optional:
   many"), activation as a peak within ``kernel_radius_mm`` of a point in MNI
   millimetres, the Destrieux atlas for the classical anatomy of the
   cortex and the Schaefer and Tian atlases for the functional anatomy
-- ``examples`` — example queries, as lists under ``datalog`` and
-  ``squall``; the interactive REPL suggests the first one of its language
-  at startup and lists them all in ``.help`` (by default it suggests
-  obtaining the first declared predicate)
+- ``examples`` — example queries, as a list under ``datalog``; the
+  interactive REPL suggests the first one at startup and lists them all in
+  ``.help`` (by default it suggests obtaining the first declared predicate)
 - ``questions`` — questions in English that the REPL in the browser lists
   first, a click putting one in the box of the query assistant; each is
   one of the questions of ``assistant_examples``, of which the tests check
   the queries.  The query examples are folded under them
 - ``assistant_examples`` — the bank of questions with their ``datalog``
-  or ``squall`` queries from which the LLM query assistant takes its
+  queries from which the LLM query assistant takes its
   few-shot examples (see :doc:`query_assistant`)
 
 The long entries, ``examples``, ``assistant_examples`` and
@@ -281,16 +274,9 @@ Example — the ``neurosynth`` engine (abridged)::
 In this engine ``term_in_study_tfidf`` has columns ``(study_id, term,
 tfidf)``, and the derived ``mentions(s, t)`` relation keeps the same
 order: ``(study_id, term)``.  ``weighted_mention(study_id, term, tfidf)``
-holds the same rows as ``term_in_study_tfidf`` under a name that reads
-better in SQUALL, where an n-ary relation is a noun followed by a tuple of
-variables, in the order of its columns::
-
-    obtain every Weighted_mention (?s; ?t; ?w)
-        such that ?t is 'pain' and ?w is greater than 0.1.
-
-SQUALL verbs relate two arguments (``a Study mentions a Term``), so a
-relation of three columns cannot be a verb.  The ``selected_study`` uniform choice over studies is
-registered by the Python init module.
+holds the same rows as ``term_in_study_tfidf`` under a shorter name.  The
+``selected_study`` uniform choice over studies is registered by the Python
+init module.
 
 .. _predicate-arguments:
 
@@ -355,7 +341,7 @@ atlas is resampled to it (nearest neighbour) when it is loaded, so the
 voxel (i, j, k) of an atlas is that of ``voxel`` and of the peaks.  The
 sorts follow from
 the predicates declaring their ``arguments``, then from the rules defined
-from them, in Datalog as in SQUALL (``obtain every Voxel in 3D``).  The
+from them, in Datalog.  The
 columns of a ``space: voxel`` sort are written as they are on its grid,
 those of an ``mm`` sort converted to the nearest voxel of the template.
 A column of unknown sort, such as one of a relation loaded with
@@ -392,16 +378,8 @@ each region in the image of the atlas, by name, are those of the atlas
 the engine records under that key, ``nl.atlases`` (see
 :func:`~neurolang.utils.engine_registry.atlas_label_values`).
 
-The interactive REPL completes SQUALL from the sorts: after ``every`` it
-offers the nouns, capitalised; after ``every Study that`` the verbs whose
-first entity is a study (``mentions``, ``reports``); after ``every Term
-that`` the object clause ``a Study mentions``; after a noun of several
-columns ``in 3D`` and the tuple ``(?i; ?j; ?k)``, and ``with Probability``
-after a relation defined ``with inferred probability``.  In Datalog,
-the columns of an entity are completed together (``i, j, k``).  The
-inverse verb form ``~verb`` is not offered, as SQUALL does not invert
-its arguments in a relative clause; ``every Term that a Study mentions``
-reads the same.
+The interactive REPL completes the columns of an entity together
+(``i, j, k``).
 
 A note on the ``datalog_init`` syntax: the text Datalog parser does not
 distinguish variables from predicate names by case, so ``S`` and ``s`` are

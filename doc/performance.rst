@@ -114,9 +114,7 @@ Several modules decide which relation classes to use when they are
 imported; ``set_query_backend`` reloads them, but objects created before the
 switch keep the previous backend.  Therefore **call it before importing the
 rest of NeuroLang and before creating any engine**.  The setting is
-process-wide: it applies to every engine in the Python process.  The SQUALL
-directive ``#set_backend('polars').`` (see :doc:`tutorial_squall`) calls the
-same function and has the same process-wide effect.
+process-wide: it applies to every engine in the Python process.
 
 When does ``polars`` help?  It is most effective on large relations whose
 columns hold numbers or strings, such as peak coordinates, study
@@ -130,15 +128,13 @@ programs dominated by such relations ``pandas`` is usually as fast or faster.
 Ask only for what you need: ``query`` vs ``solve_all``
 ------------------------------------------------------
 
-``nl.query(...)`` (and the ``ans(...)`` rule of a Datalog program, or the
-``obtain`` clause in SQUALL) rewrites the program with the **magic sets**
+``nl.query(...)`` (and the ``ans(...)`` rule of a Datalog program) rewrites the program with the **magic sets**
 transformation before solving it.  Only the rules and tuples relevant to the
 query are computed, and constants in the query (for instance a region name)
 are propagated into the rules so that intermediate relations are filtered
 early.  ``nl.solve_all()``, on the other hand, computes every relation
 defined by the program.  On large data sets, prefer a query; see the
-magic-sets sections of :doc:`tutorial_datalog` and :doc:`tutorial_squall`
-for an example.  The rewritten program can be inspected with
+magic-sets section of :doc:`tutorial_datalog` for an example.  The rewritten program can be inspected with
 ``neurolang-query --show-rewritten``.
 
 

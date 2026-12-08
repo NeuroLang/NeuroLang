@@ -21,7 +21,6 @@ from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import (
     _emit,
     _execute_program,
-    _execute_squall_program,
     _known_symbol_names,
     left_out_symbol,
     not_available,
@@ -29,7 +28,6 @@ from neurolang_apps.utils.cli import (
     report_error,
     result_to_dataframe,
     sort_dataframe,
-    squall_column_names,
 )
 
 from .assistant import AssistantState
@@ -44,7 +42,7 @@ from .editing import session_options
 from .interrupt import call_interruptibly
 from .provenance import column_sorts
 from .results import DEFAULT_PAGE_SIZE, ResultBlock, print_next_page
-from .session import Uploads, open_session_scope, record_squall_rules
+from .session import Uploads, open_session_scope
 from .submission import Submission, submission_outline
 from .statements import (
     is_comment,
@@ -55,14 +53,13 @@ from .statements import (
 from .transcript import Transcript, is_transcript_command
 
 
-def _input_bindings(is_squall) -> KeyBindings:
+def _input_bindings() -> KeyBindings:
     """
     Return the key bindings of the prompt.
 
     Enter runs the input when it is a complete statement (see
-    :func:`~.statements.is_complete`, *is_squall* tells the current
-    language) or when the current line is empty, and otherwise starts a
-    new line; Alt+Enter and Ctrl+J always insert a newline.
+    :func:`~.statements.is_complete`) or when the current line is empty,
+    and otherwise starts a new line; Alt+Enter and Ctrl+J always insert a newline.
     """
     bindings = KeyBindings()
 
@@ -70,7 +67,7 @@ def _input_bindings(is_squall) -> KeyBindings:
     def _(event):
         buffer = event.current_buffer
         if (
-            is_complete(buffer.text, is_squall())
+            is_complete(buffer.text)
             or not buffer.document.current_line.strip()
         ):
             buffer.validate_and_handle()
@@ -105,7 +102,6 @@ class TuiSettings:
     """
 
     engine_name: str = ""
-    squall: bool = False
     output_format: str = "table"
     sort_by: list = field(default_factory=list)
     show_ra: bool = False
@@ -127,12 +123,11 @@ class TuiSettings:
 class AgentRun(NamedTuple):
     """
     A query the assistant ran and its *frames*, ``(title, frame)`` for each
-    relation of its result, in the *squall* mode or not: what Enter on the
-    query of the prompt shows, if it is not edited, without running it again.
+    relation of its result: what Enter on the query of the prompt shows, if
+    it is not edited, without running it again.
     """
 
     program: str
-    squall: bool
     frames: list
 
 
@@ -204,7 +199,6 @@ class InteractiveTuiApp:
         # Those of the engine, which the page lists with the uploads.
         self.engine_tractograms = list(
             tracts.tractograms if tracts is not None else ())
-        self.squall_rules: dict = {}
         open_session_scope(nl)
         if self.settings.history_path:
             self._history = FileHistory(self.settings.history_path)
@@ -247,12 +241,8 @@ class InteractiveTuiApp:
                 teed.append(console)
 
     def _execute(self, program: str):
-        """Run *program* in the current language and return its result."""
-        execute = (
-            _execute_squall_program if self.settings.squall
-            else _execute_program
-        )
-        return execute(
+        """Run *program* and return its result."""
+        return _execute_program(
             self._nl, program,
             show_rewritten=self.settings.show_rewritten,
             show_ra=self.settings.show_ra and self.settings.ra_options,
@@ -267,8 +257,7 @@ class InteractiveTuiApp:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             for note in constant_notes(
-                self._nl, self.settings.engine_name, program,
-                self.settings.squall,
+                self._nl, self.settings.engine_name, program
             ):
                 warnings.warn(note)
             try:
@@ -332,15 +321,12 @@ class InteractiveTuiApp:
                 self._print_not_available(missing)
             return
         report_error(
-            exc, program, squall=self.settings.squall,
-            debug=self.settings.debug, nl=self._nl,
+            exc, program, debug=self.settings.debug, nl=self._nl,
             file=self.err_console.file,
             engine_name=self.settings.engine_name,
         )
 
-    def _result_block(
-        self, result, title: str, column_names, sorts=None
-    ) -> ResultBlock:
+    def _result_block(self, result, title: str, sorts=None) -> ResultBlock:
         """
         Return the sorted rows of a query *result* as a block.
 
@@ -348,7 +334,7 @@ class InteractiveTuiApp:
         they are as many as its columns.
         """
         return self._block_of_frame(
-            result_to_dataframe(result, column_names), title, sorts
+            result_to_dataframe(result), title, sorts
         )
 
     def _block_of_frame(self, df, title: str, sorts=None) -> ResultBlock:
@@ -395,8 +381,8 @@ class InteractiveTuiApp:
         except Exception:  # the query is run again, as without this
             self.agent_run = None
             return
-        self.agent_run = AgentRun(program, self.settings.squall, frames)
-        self.last_query = (program, self.settings.squall)
+        self.agent_run = AgentRun(program, frames)
+        self.last_query = (program,)
         self.last_error = None
         self.last_added_rules = {}
         self.results_query = self.last_query
@@ -435,18 +421,13 @@ class InteractiveTuiApp:
             self.console.out(_emit(block.frame, fmt), highlight=False)
             block.shown = len(block.frame)
 
-    def _show_result(
-        self, result, column_names: dict, sorts: Optional[dict] = None
-    ) -> None:
+    def _show_result(self, result, sorts: Optional[dict] = None) -> None:
         """
         Print a query *result*, keeping its blocks for the commands.
 
-        A dict result, from a SQUALL program with several ``obtain``,
-        gives a block per ``obtain``. *column_names* maps result keys to
-        their column names, as
-        :func:`~neurolang_apps.utils.cli.squall_column_names` returns them,
-        and *sorts* to the sorts of their columns, as
-        :func:`~.provenance.column_sorts` returns them.
+        A dict result, from a program with several named queries, gives a
+        block per query. *sorts* maps result keys to the sorts of their
+        columns, as :func:`~.provenance.column_sorts` returns them.
         """
         sorts = sorts or {}
         self.results = []
@@ -458,32 +439,15 @@ class InteractiveTuiApp:
             )
         elif isinstance(result, dict):
             self.results = [
-                self._result_block(
-                    value, key, column_names.get(key), sorts.get(key)
-                )
+                self._result_block(value, key, sorts.get(key))
                 for key, value in result.items()
             ]
         else:
-            names = next(iter(column_names.values()), None)
             self.results = [self._result_block(
-                result, "", names, next(iter(sorts.values()), None)
+                result, "", next(iter(sorts.values()), None)
             )]
         for block in self.results:
             self.print_block(block)
-
-    def _column_names(self, program: str) -> dict:
-        """
-        Return the column names of the results of the SQUALL *program*.
-
-        They are those the engine declares, those of the header of the
-        files loaded with ``.load`` and those of the rules defined so far.
-        """
-        if not self.settings.squall:
-            return {}
-        return squall_column_names(
-            self.settings.engine_name, program, self.loaded_relations,
-            self._session_rules(),
-        )
 
     def _session_rules(self) -> list:
         """Return the rules of the engine's program, those defined so far."""
@@ -502,7 +466,7 @@ class InteractiveTuiApp:
         """
         return column_sorts(
             self._nl, self.settings.engine_name, program,
-            self.settings.squall, self._session_rules(),
+            self._session_rules(),
         )
 
     def _submit(self, program: str, submission: Submission):
@@ -513,10 +477,7 @@ class InteractiveTuiApp:
         :class:`~.submission.Submission`).
         """
         with submission:
-            result = self._execute_noting_warnings(program)
-            if self.settings.squall and submission.keep:
-                record_squall_rules(self, program)
-        return result
+            return self._execute_noting_warnings(program)
 
     def _note_discarded(self, submission: Submission) -> None:
         """Tell that the failed *submission* defined nothing, if it tried."""
@@ -561,10 +522,7 @@ class InteractiveTuiApp:
             result = self._submit(program, submission)
             self._print_definitions(submission, query)
             if query and not self.settings.show_ra:
-                self._show_result(
-                    result, self._column_names(program),
-                    self._column_sorts(program),
-                )
+                self._show_result(result, self._column_sorts(program))
         except KeyboardInterrupt:
             self.failed = True
             self.err_console.print("[yellow]Query interrupted[/yellow]")
@@ -578,19 +536,15 @@ class InteractiveTuiApp:
 
     def _execute_and_display(self, program: str) -> None:
         """
-        Run a Datalog or SQUALL submission and print what it gives.
+        Run a submission and print what it gives.
 
         A query is announced, then its result and time are printed; what
         the submission defined is printed in any case.
         """
-        query, facts = submission_outline(
-            self._nl, program, self.settings.squall
-        )
+        query, facts = submission_outline(self._nl, program)
         run = self.agent_run
-        if query and run and run.squall == self.settings.squall and (
-            program.strip() == run.program.strip()
-        ):
-            self.last_query = (program, self.settings.squall)
+        if query and run and program.strip() == run.program.strip():
+            self.last_query = (program,)
             self.last_added_rules = {}
             self.show_frames(run.frames, program)
             self.results_query = self.last_query
@@ -600,7 +554,7 @@ class InteractiveTuiApp:
             )
             return
         if query:
-            self.last_query = (program, self.settings.squall)
+            self.last_query = (program,)
             self.last_error = None
             self.last_added_rules = {}
             self.err_console.print("[dim]Running query...[/dim]")
@@ -617,14 +571,12 @@ class InteractiveTuiApp:
         run_command(self, line)
 
     def _get_prompt(self) -> str:
-        """Return the prompt showing the engine and the language."""
-        mode = "SQ" if self.settings.squall else "DL"
-        return f"nl({self.settings.engine_name}:{mode})> "
+        """Return the prompt showing the engine."""
+        return f"nl({self.settings.engine_name})> "
 
     def _print_banner(self) -> None:
-        """Print the engine, the mode, its relations and an example query."""
+        """Print the engine, its relations and an example query."""
         name = self.settings.engine_name
-        mode = "SQUALL" if self.settings.squall else "Datalog"
         self.console.print(
             "[bold yellow]NeuroLang interactive query REPL[/bold yellow]"
         )
@@ -638,7 +590,7 @@ class InteractiveTuiApp:
                     "Its data, and how to acknowledge them: "
                     "[green].credits[/green]")
         self.console.print(
-            f"Mode: {mode} · [green].help[/green] for help · "
+            "[green].help[/green] for help · "
             "[green]Tab[/green] completes · "
             "[green]Ctrl+D[/green] or [green].quit[/green] to exit"
         )
@@ -651,7 +603,7 @@ class InteractiveTuiApp:
             for relation in relations:
                 self.console.print(f"  {relation}", markup=False)
         examples = engine_examples(name, self.left_out_predicates).get(
-            mode.lower()
+            "datalog"
         )
         if examples:
             self.console.print(f"Try: {examples[0]}", markup=False)
@@ -683,7 +635,7 @@ class InteractiveTuiApp:
             **kwargs,
             **session_options(self),
             history=self._history,
-            key_bindings=_input_bindings(lambda: self.settings.squall),
+            key_bindings=_input_bindings(),
             multiline=True,
             prompt_continuation=lambda width, *_: "." * (width - 1) + " ",
         )
@@ -693,7 +645,7 @@ class InteractiveTuiApp:
         """Record the entry *text* of *kind* run in the block."""
         failed = self.failed
         self.failed = False
-        with self.transcript.record(text, kind, self.settings.squall) as entry:
+        with self.transcript.record(text, kind) as entry:
             try:
                 yield
             finally:
@@ -790,7 +742,7 @@ class InteractiveTuiApp:
         statement failed, 0 otherwise.
         """
         self._run_initial_program(initial_program)
-        for statement in split_statements(lines, lambda: self.settings.squall):
+        for statement in split_statements(lines):
             try:
                 self._run_line(statement)
             except QuitRepl:

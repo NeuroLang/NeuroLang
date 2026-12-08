@@ -22,7 +22,6 @@ from neurolang_apps.utils.cli import _body_atoms
 from .provenance import (
     _add_rule_sorts,
     _datalog_queries,
-    _squall_queries,
     declared_column_sorts,
 )
 from .submission import relation_rows
@@ -100,7 +99,7 @@ def _argument_note(atom, argument, sort, values, uses) -> str:
     return ""
 
 
-def constant_notes(nl, engine_name: str, program: str, squall: bool) -> list:
+def constant_notes(nl, engine_name: str, program: str) -> list:
     """
     Return the notes on the constants of *program* matching nothing.
 
@@ -109,12 +108,12 @@ def constant_notes(nl, engine_name: str, program: str, squall: bool) -> list:
     not parse has none.
     """
     try:
-        return _constant_notes(nl, engine_name, program, squall)
+        return _constant_notes(nl, engine_name, program)
     except Exception:
         return []
 
 
-def _constant_notes(nl, engine_name, program, squall) -> list:
+def _constant_notes(nl, engine_name, program) -> list:
     """Return the notes of :func:`constant_notes`, or raise."""
     declared = declared_column_sorts(engine_name)
     if not declared:
@@ -123,9 +122,7 @@ def _constant_notes(nl, engine_name, program, squall) -> list:
         sort.name for sort in engine_registry.get_sorts(engine_name).values()
         if sort.type == "str"
     }
-    program_rules, queries = (
-        _squall_queries(program) if squall else _datalog_queries(nl, program)
-    )
+    program_rules, queries = _datalog_queries(nl, program)
     known = dict(declared)
     rules = [
         rule for union in nl.program_ir.intensional_database().values()

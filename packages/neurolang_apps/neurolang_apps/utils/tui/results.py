@@ -18,7 +18,7 @@ class ResultBlock:
     """
     The rows of a query result and how many of them have been shown.
 
-    The title names the ``obtain`` of a SQUALL program with several.
+    The title names the query of a program with several named queries.
     *sorts* holds the sort of each column of the frame, as the query
     tells it (see :func:`~.provenance.column_sorts`), or None.
     """

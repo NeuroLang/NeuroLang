@@ -12,9 +12,6 @@ pytest.importorskip("prompt_toolkit")
 pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
-from neurolang.frontend.datalog.squall_syntax_lark import (  # noqa: E402
-    parser as squall_parser,
-)
 from neurolang_apps.utils.tui.commands import COMMANDS  # noqa: E402
 from neurolang_apps.utils.tui.statements import (  # noqa: E402
     split_statements,
@@ -61,16 +58,13 @@ def test_the_repl_page_names_every_command():
 def test_the_examples_of_the_documentation_parse(blocks):
     assert blocks
     nl = NeurolangPDL()
-    for page, (code, mode, _) in blocks:
+    for page, (code, _) in blocks:
         # the statements as the REPL splits them, dot-commands apart
-        for part in split_statements(code.splitlines(), lambda: mode == "squall"):
+        for part in split_statements(code.splitlines()):
             if part.startswith("."):
                 continue
             try:
-                if mode == "squall":
-                    squall_parser(part)
-                else:
-                    nl.datalog_parser(part)
+                nl.datalog_parser(part)
             except Exception as error:
                 pytest.fail(f"{page}: {part!r} does not parse: {error}")
 
@@ -85,14 +79,10 @@ def test_the_lexer_keeps_the_text():
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_a_link_opens_the_page_with_the_example(repl_links, tmp_path):
     examples = [
-        ("ans(s) :- mentions(s, \"pain\")", "datalog"),
-        ("q(x) :- r(x) % é, ∧\nans(x) :- q(x)", "datalog"),
-        ("obtain every Study that mentions 'pain'.", "squall"),
+        "ans(s) :- mentions(s, \"pain\")",
+        "q(x) :- r(x) % é, ∧\nans(x) :- q(x)",
     ]
-    links = [
-        repl_links.repl_link(code, mode, "neurosynth")
-        for code, mode in examples
-    ]
+    links = [repl_links.repl_link(code, "neurosynth") for code in examples]
     script = tmp_path / "decode.mjs"
     script.write_text(
         f"import {{ decodeShare }} from {json.dumps(SHARE_JS.as_uri())};\n"
@@ -102,7 +92,5 @@ def test_a_link_opens_the_page_with_the_example(repl_links, tmp_path):
     result = subprocess.run(
         ["node", str(script)], capture_output=True, text=True, check=True
     )
-    assert json.loads(result.stdout) == [
-        {"code": code, "mode": mode} for code, mode in examples
-    ]
+    assert json.loads(result.stdout) == [{"code": code} for code in examples]
     assert all("?engine=neurosynth#" in link for link in links)

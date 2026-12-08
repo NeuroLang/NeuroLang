@@ -622,6 +622,21 @@ Unreleased
   
 **Changes:**
 
+- **Breaking:** the SQUALL controlled English is deprecated and removed, with
+  its grammar and parser (``neurolang.frontend.datalog.squall``,
+  ``squall_syntax_lark``), ``execute_squall_program`` and the squall tests and
+  examples (``plot_squall_*.py``). The last ``master`` that has it is the tag
+  ``last-with-squall``; check it out to keep using it. Queries are written in
+  Datalog (see :doc:`tutorial_datalog`). In the apps, the options
+  ``--squall``, ``--show-datalog`` and ``--grammar-json`` of
+  ``neurolang-query``, the ``.mode squall`` command and the language select of
+  the REPL page, the ``--squall`` option of ``.ask`` and the ``squall`` value of
+  the assistant's ``language`` are gone, as are the ``squall`` entries of the
+  engines' ``examples`` and ``assistant_examples``, and the ``hidden_predicates``
+  and ``dimension_type_predicates`` keys of an engine's configuration. The
+  prompt of the REPL is ``nl(ENGINE)>``. A link shared from the REPL page no
+  longer carries a mode, and a saved session has no mode per statement.
+
 - ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` project the anonymous variables
   ``_`` of their event, as a negation and a disjunct do, instead of summing
   them: ``EXPECT[1 | a(x, _)]``, which was the expected number of pairs
@@ -3009,7 +3024,7 @@ v0.1a21 (2026-10-21)
   npm, ``hatch_build.py``; the wheel no longer ships it.
 * ``siibra`` and ``seaborn`` are no longer dependencies: NeuroLang never
   imports them.  The example
-  :ref:`sphx_glr_auto_examples_plot_squall_bayes_factor_decoding.py` needs
+  ``plot_squall_bayes_factor_decoding.py`` needs
   ``pip install siibra``.
 * Unreferenced files: ``unused/neurosynth/cogat.v2.owl`` (1.4 MB), the
   pictures of an old Datalog grammar in

@@ -57,9 +57,8 @@ define:
   solved once, when it is built, and stored as relations in place of
   their rules (see :func:`_phase_materialised`); inherited parent first;
 * ``solver_mixins`` — classes, as ``"module:Class"`` strings, put
-  before the solver of the engine's :class:`NeurolangPDL` (the classes of
-  ``dimension_type_predicates`` after them), e.g. pattern-matching mixins
-  adding Datalog commands ``.name(...)``; inherited parent first;
+  before the solver of the engine's :class:`NeurolangPDL`, e.g.
+  pattern-matching mixins adding Datalog commands ``.name(...)``; inherited parent first;
 * ``text_embeddings`` — semantic search over document texts (e.g. PubMed
   abstracts) with SPECTER2, registered as a function
   ``f(query, doc) -> similarity``, with ``f_cutoff(query)`` the 95th
@@ -341,8 +340,8 @@ def _resolve_relation_file(
 # duplicates dropped) when inherited; every other list is replaced.
 _CONCATENATED_KEYS = frozenset({
     "datalog_init", "builtins", "downloads", "ontologies",
-    "dimension_type_predicates", "assistant_examples", "solver_mixins",
-    "python_init", "hidden_predicates", "acknowledgements",
+    "assistant_examples", "solver_mixins",
+    "python_init", "acknowledgements",
     "assistant_guidance", "materialised",
 })
 # Keys whose value is a list, or a single item standing for a list of one.
@@ -687,7 +686,7 @@ class Sort(NamedTuple):
     A sort of entities an engine declares once, in its ``sorts`` section.
 
     Its entities span *columns*, whose values are of the *type*; a sort of
-    N > 1 columns reads ``in ND`` in SQUALL (``every Voxel in 3D``).
+    N > 1 columns spans N columns of its predicates' arguments.
 
     The *space* of a sort of points tells what its columns are: ``voxel``
     for the indices ``(i, j, k)`` of a grid, ``mm`` for coordinates
@@ -948,14 +947,6 @@ def get_acknowledgements(
     cfg = get_engine_config(name, yaml_path)
     return [" ".join(str(text).split())
             for text in cfg.get("acknowledgements") or ()]
-
-
-def get_hidden_predicates(
-    name: str, yaml_path: Optional[Path] = None
-) -> frozenset:
-    """Return the predicates of an engine its SQUALL completion withholds."""
-    cfg = get_engine_config(name, yaml_path)
-    return frozenset(cfg.get("hidden_predicates") or ())
 
 
 def get_probabilistic_predicates(
@@ -2384,15 +2375,9 @@ def build_engine(
         tell("Reading the MNI template")
     mask = _resolve_mask(cfg, data_dir, resolution, cache_dir)
 
-    # The solver mixins of the YAML, then the dimension-type stripper, come
-    # before the base solver, whose catch-all refuses unknown commands.
+    # The solver mixins of the YAML come before the base solver, whose
+    # catch-all refuses unknown commands.
     mixins = _solver_mixins(cfg, name)
-    dimension_predicates = cfg.get("dimension_type_predicates")
-    if dimension_predicates is not None:
-        from neurolang.frontend.datalog.squall import (
-            make_dimension_type_stripper,
-        )
-        mixins.append(make_dimension_type_stripper(dimension_predicates))
     if mixins:
         from neurolang.frontend.probabilistic_frontend import (
             RegionFrontendCPLogicSolver as _BaseSolver,
