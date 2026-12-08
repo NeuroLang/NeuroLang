@@ -148,6 +148,15 @@ def tiny(monkeypatch, tmp_path):
 class TestNiftiPaths:
     """Check the paths ending in .nii or .nii.gz are saved as NIfTI."""
 
+    def test_the_image_is_in_mni_space(self, tiny, tmp_path):
+        """Check a saved image says its grid is MNI, in millimetres."""
+        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny._handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
+        header = nifti.read_nifti(tmp_path / "out.nii.gz").header
+        assert header.get_xyzt_units()[0] == nifti.SPACE["units"]
+        code = nib.nifti1.xform_codes[nifti.SPACE["code"]]
+        assert header["qform_code"] == header["sform_code"] == code
+
     @pytest.mark.parametrize("name", [
         "out.nii", "out.nii.gz", "OUT.NII.GZ", "Out.Nii",
     ])

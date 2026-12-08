@@ -18,6 +18,11 @@ mask_colormaps: [Blues, Oranges, Greens, Purples, Reds]
 colormaps: [hot, inferno, viridis, plasma, magma, cividis, cold_hot, RdBu_r,
             bwr, coolwarm, gray]
 
+# .save (nifti.py): the units of the grid of the images it writes, and the
+# named code (nibabel's) of their sform and qform: the grids are those of
+# the MNI space, in millimetres.
+nifti_space: {units: mm, code: mni}
+
 # .image (nifti.py): the value from which the viewer shows a map of
 # values (3.1: p < 0.001, one-sided, for z-scores), and the most an image
 # may take uncompressed, in MB (a 1 mm MNI volume of floats takes 29).

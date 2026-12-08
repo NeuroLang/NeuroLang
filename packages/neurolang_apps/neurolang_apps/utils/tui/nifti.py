@@ -101,6 +101,7 @@ class SaveError(ValueError):
 
 # The space of the columns of region labels of an atlas.
 LABEL_SPACE = "label"
+SPACE = brain_viewer.DEFAULTS["nifti_space"]
 
 
 class PointColumns(NamedTuple):
@@ -583,6 +584,19 @@ def _volume(
     return data
 
 
+def space_image(data: np.ndarray, affine: np.ndarray) -> nib.Nifti1Image:
+    """
+    Return the image of *data* whose *affine* is that of a grid in the
+    millimetres of the MNI space, as its header says (units and the codes
+    of its sform and qform, :data:`SPACE`).
+    """
+    image = nib.Nifti1Image(data, affine)
+    image.header.set_xyzt_units(SPACE["units"])
+    image.set_sform(affine, code=SPACE["code"])
+    image.set_qform(affine, code=SPACE["code"])
+    return image
+
+
 def result_to_nifti(
     df: pd.DataFrame, template, sorts: dict,
     request: SaveRequest = SaveRequest(Path()),
@@ -610,9 +624,7 @@ def result_to_nifti(
     )
     per_voxel = _max_per_voxel(indices[inside], values)
     fill = request.fill if value is not None else 0
-    image = nib.Nifti1Image(
-        _volume(per_voxel, shape, fill), template.affine
-    )
+    image = space_image(_volume(per_voxel, shape, fill), template.affine)
     return SavedImage(
         image, value, len(per_voxel), int(len(df) - inside.sum()),
         points.grid,
@@ -726,7 +738,7 @@ def regions_to_nifti(
     if data.dtype.kind == "f":
         data[np.isnan(data)] = fill
     return SavedImage(
-        nib.Nifti1Image(data, template.affine), value, int(painted.sum()),
+        space_image(data, template.affine), value, int(painted.sum()),
         len(per_label) - len(found), grid, len(found),
     )
 
@@ -809,7 +821,7 @@ def regions_layer(
         colours.append(colour or REGION_PALETTE[n % len(REGION_PALETTE)])
     dtype = np.int16 if len(found) < np.iinfo(np.int16).max else np.int32
     return RegionLayer(
-        nib.Nifti1Image((index + 1).astype(dtype), template.affine),
+        space_image((index + 1).astype(dtype), template.affine),
         found, colours,
     )
 
@@ -1907,7 +1919,7 @@ def last_result_streamlines(app, block):
             style="yellow", markup=False,
         )
     path = _view_image_file(app, SavedImage(
-        nib.Nifti1Image(counts, background.affine), "streamlines",
+        space_image(counts, background.affine), "streamlines",
         int((counts > 0).sum()), 0, "background",
     ))
     return (
