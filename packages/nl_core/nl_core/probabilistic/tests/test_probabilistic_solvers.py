@@ -21,6 +21,7 @@ from .. import (
 from ..cplogic import testing
 from ..cplogic.program import CPLogicProgram
 from ..exceptions import NotHierarchicalQueryException
+from .test_lifting_limits import limit  # noqa: F401
 
 try:
     from contextlib import nullcontext
@@ -54,12 +55,18 @@ c = Constant("c")
 @pytest.fixture(
     params=((
         weighted_model_counting,
+        "provsql",
         small_dichotomy_theorem_based_solver,
         dalvi_suciu_lift,
     )),
-    ids=["SDD-WMC", "small-dichotomy", "dalvi-suciu"],
+    ids=["SDD-WMC", "ProvSQL-WMC", "small-dichotomy", "dalvi-suciu"],
 )
-def solver(request):
+def solver(request, limit):
+    """A solver; weighted model counting compiling as ProvSQL does for
+    ``provsql``."""
+    if request.param == "provsql":
+        limit("knowledge_compilation", "provsql")
+        return weighted_model_counting
     return request.param
 
 

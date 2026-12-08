@@ -45,3 +45,7 @@ class RepeatedTuplesInProbabilisticRelationError(
         self.n_tuples = n_tuples
         self.message = message
         super().__init__(self.message)
+
+
+class NotCompiledError(UnsupportedSolverError):
+    pass

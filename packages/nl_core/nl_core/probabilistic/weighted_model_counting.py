@@ -24,12 +24,15 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.expressions import (
     Constant,
+    Expression,
     ExpressionBlock,
     FunctionApplication,
     Symbol,
     sure_is_not_pattern,
 )
-from nl_expr.logic import FALSE, Conjunction, Disjunction, Implication
+from nl_expr.logic import (
+    FALSE, Conjunction, Disjunction, Implication, Negation
+)
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
     ColumnInt,
@@ -55,6 +58,8 @@ from ..relational_algebra_provenance import (
 )
 from nl_expr.utils.various import log_performance
 from ..utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
+from . import knowledge_compilation
+from .exceptions import NotCompiledError
 from .expression_processing import lift_optimization_for_choice_predicates
 from .transforms import add_existentials_except
 from .probabilistic_ra_utils import (
@@ -377,15 +382,16 @@ class SDDWMCSemiRingSolver(
             n = len(self.symbol_table[symbol].value)
             self.var_count += n
             symbols_seen.add(symbol)
-        self.manager = sdd.SddManager(
-            var_count=self.var_count,
-            auto_gc_and_minimize=False
-        )
+        self.manager = self._new_manager(self.var_count)
         self.symbols_to_literals = dict()
         self.literals_to_symbos = dict()
         self.var_count = self.manager.var_count()
         self.positive_weights = []
         self._current_var = 1
+
+    @staticmethod
+    def _new_manager(var_count):
+        return sdd.SddManager(var_count=var_count, auto_gc_and_minimize=False)
 
     @add_match(Constant[AbstractSet], lambda e: e.value.is_dee())
     def dee(self, relation):
@@ -643,6 +649,83 @@ class SDDWMCSemiRingSolver(
         raise NotImplementedError()
 
 
+class BooleanCircuitManager:
+    """The constants and variables of `SDDWMCSemiRingSolver` as those of a
+    Boolean circuit of logic expressions."""
+
+    def __init__(self, var_count):
+        self.variables = tuple(Symbol.fresh() for _ in range(var_count))
+
+    def var_count(self):
+        return len(self.variables)
+
+    def literal(self, number):
+        return self.variables[number - 1]
+
+    @staticmethod
+    def true():
+        return Conjunction(())
+
+    @staticmethod
+    def false():
+        return Disjunction(())
+
+
+class BooleanCircuitSemiRingSolver(SDDWMCSemiRingSolver):
+    """The provenance of `SDDWMCSemiRingSolver` as a Boolean circuit, as
+    ProvSQL's, rather than an SDD: see `knowledge_compilation`."""
+
+    _new_manager = BooleanCircuitManager
+
+    def variable_probabilities(self):
+        return dict(zip(self.manager.variables, self.positive_weights))
+
+    def _internal_sum(self, x):
+        return Disjunction(tuple(x))
+
+    @staticmethod
+    def _internal_mul(left, right):
+        return Conjunction((left, right))
+
+    @staticmethod
+    def _internal_monus(left, right):
+        if not isinstance(right, Expression):
+            return left
+        return Conjunction((left, Negation(right)))
+
+    def generate_sdd_expression(
+        self, adjusted_probability, tag_expressions, previous_expression
+    ):
+        """The tuple of a choice, true when its variable is and those of
+        the previous tuples are not; their negations are kept as the
+        conjunctions of 1, 2, 4... of them that a binary counter of their
+        number gives, for a circuit of logarithmic depth."""
+        if not isinstance(previous_expression, tuple):
+            previous_expression = ()
+        variable = self.get_new_bernoulli_variable(adjusted_probability)
+        tag_expressions.append(
+            Conjunction((variable,) + previous_expression)
+        )
+        previous_expression += (Negation(variable),)
+        while (
+            len(previous_expression) > 1 and
+            len(previous_expression[-1]._symbols) ==
+            len(previous_expression[-2]._symbols)
+        ):
+            previous_expression = previous_expression[:-2] + (
+                Conjunction(previous_expression[-2:]),
+            )
+        return previous_expression
+
+
+def circuit_probabilities(solver, circuits):
+    probabilities = solver.variable_probabilities()
+    return np.array([
+        knowledge_compilation.probability(circuit, probabilities)
+        for circuit in circuits
+    ])
+
+
 def generate_weights(symbol_probs, literals_to_symbols, extras=0):
     ixs = pd.Series(literals_to_symbols)
     probs = symbol_probs.loc[ixs, 'prob'].values
@@ -726,7 +809,8 @@ def sdd_compilation_and_wmc(prob_set_result, solver):
 
 def solve_succ_query_sdd_direct(
     query_predicate, cpl_program,
-    per_row_model=True, run_relational_algebra_solver=True
+    per_row_model=True, run_relational_algebra_solver=True,
+    solver_class=SDDWMCSemiRingSolver, probabilities_of=None,
 ):
     """
     Obtain the solution of a SUCC query on a CP-Logic program.
@@ -734,6 +818,10 @@ def solve_succ_query_sdd_direct(
     The SUCC query must take the form
 
         SUCC[ P(x) ]
+
+    The provenance of its answers is that of *solver_class*, of which
+    *probabilities_of* gives the probabilities (by default those of SDDs,
+    one per row or of a global model as *per_row_model*).
     """
     flat_query, ra_query = _prepare_and_translate_query(
         query_predicate, cpl_program
@@ -746,18 +834,18 @@ def solve_succ_query_sdd_direct(
         symbol_table = generate_probabilistic_symbol_table_for_query(
             cpl_program, flat_query
         )
-        solver = SDDWMCSemiRingSolver(symbol_table)
+        solver = solver_class(symbol_table)
         prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
-    if per_row_model:
-        probabilities = sdd_solver_per_individual_row(
-            solver, df[prob_set_result.provenance_column.value]
+    if probabilities_of is None:
+        probabilities_of = (
+            sdd_solver_per_individual_row if per_row_model
+            else sdd_solver_global_model
         )
-    else:
-        probabilities = sdd_solver_global_model(
-            solver, df[prob_set_result.provenance_column.value]
-        )
+    probabilities = probabilities_of(
+        solver, df[prob_set_result.provenance_column.value]
+    )
 
     df[prob_set_result.provenance_column.value] = probabilities
 
@@ -1041,7 +1129,27 @@ def generate_probability_table(solver):
     return ids_with_probs
 
 
-solve_succ_query = solve_succ_query_sdd_direct
+def solve_succ_query(query_predicate, cpl_program, **kwargs):
+    """
+    Solve a SUCC query on a CP-Logic program by compiling the provenance
+    of its answers to SDDs, or, if ``[PROBABILISTIC_SOLVER]
+    knowledge_compilation`` is ``provsql``, as ProvSQL does (see
+    `knowledge_compilation`), to SDDs if that fails.
+    """
+    if config.get(
+        "PROBABILISTIC_SOLVER", "knowledge_compilation"
+    ) == "provsql":
+        try:
+            return solve_succ_query_sdd_direct(
+                query_predicate, cpl_program,
+                solver_class=BooleanCircuitSemiRingSolver,
+                probabilities_of=circuit_probabilities, **kwargs
+            )
+        except NotCompiledError as error:
+            LOG.info("%s: compiling to SDDs", error)
+    return solve_succ_query_sdd_direct(
+        query_predicate, cpl_program, **kwargs
+    )
 
 
 def solve_marg_query(rule, cpl):
