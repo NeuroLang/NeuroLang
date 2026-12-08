@@ -897,6 +897,10 @@ Unreleased
   form, which shows a relation of more than 60 rows in part: two rules
   reading relations differing in their middle rows got the same rewriting,
   and the second query the first one's answers.
+- AI assistant: a query running longer than ``query_timeout`` in a thread
+  (where a child process would crash, numpy's BLAS being Accelerate) tells
+  the model it ran for more than that many seconds and was stopped, where
+  it read *Internal error — QueryTimeout*.
 
 - AI assistant: an answer given when the ReAct agent ran out of steps,
   the last query that gave rows, says so: its summary reads *Out of steps:
