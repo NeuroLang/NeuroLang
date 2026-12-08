@@ -108,6 +108,7 @@
   #request h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
   #request p { margin: 0 0 1rem; }
   #request a { color: var(--accent); }
+  #welcome { white-space: pre-line; margin: 0 0 1rem; }
   .note { margin: 1rem 0 0; font-size: .9rem; color: var(--muted); }
   .note:empty { display: none; }
   #mcp { margin-top: 1rem; font-size: .9rem; }
@@ -129,6 +130,7 @@
     <p>Log in to use this server's REPL.</p>
   </header>
   <div class="card">
+    <p id="welcome" hidden></p>
     <p id="message" role="alert"></p>
     <form id="login">
       <label>Name
@@ -157,7 +159,7 @@
         </div>
         <div id="guest" hidden>
           <button type="button" class="button" id="guest-in">Continue as a guest</button>
-          <p>A guest's AI assistant answers with an API key you give in the page.</p>
+          <p id="guest-note">A guest's AI assistant answers with an API key you give in the page.</p>
         </div>
       </div>
     </div>
@@ -198,7 +200,10 @@ const $ = (id) => document.getElementById(id);
 // Back from ORCID: ?orcid= says how it went.
 const back = new URLSearchParams(location.search).get("orcid");
 // Guests and ORCID, if the server lets them in (not when asking for an account).
-fetch("/login/options").then((response) => response.json()).then(({ guests, orcid, mcp }) => {
+fetch("/login/options").then((response) => response.json()).then(({ guests, orcid, mcp, welcome, guest_assistant }) => {
+  $("welcome").textContent = welcome || "";
+  $("welcome").hidden = !welcome;
+  $("guest-note").hidden = !!guest_assistant;
   $("mcp").hidden = !mcp;
   $("mcp-command").textContent = `claude mcp add --scope user --transport http neurolang ${location.origin}/mcp --header "Authorization: Bearer YOUR_TOKEN"`;
   $("guest").hidden = !guests || back === "request";

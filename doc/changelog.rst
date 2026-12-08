@@ -44,6 +44,12 @@ Unreleased
   the guide and in the balloon of the query box, shows its rules in Datalog
   (the ones ``.datalog PREDICATE`` prints), eight at most.
 
+- The REPL server: guests answer with an assistant of the group ``guest``
+  when an admin sets one (the console's *Guests* section), with no key to
+  bring and none of the server's but that one; its *Budgets* cap each
+  guest. The same section edits a welcome message that the login page
+  shows above its form (``welcome`` of the group ``guest``).
+
 - The REPL page: a predicate of the query box under the pointer shows its
   documentation in a balloon (what it holds, its columns, where it comes
   from), as the guide lists it; the delay is ``editor.hover_delay_ms`` of

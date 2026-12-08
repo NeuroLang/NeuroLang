@@ -132,6 +132,9 @@
   button.danger { color: var(--bad); background: transparent; border: 1px solid currentColor; }
   tr.session-row th { font: 600 .9rem/1.4 var(--sans); text-transform: none; letter-spacing: 0; color: var(--text); padding-top: .6rem; }
   .actions-line { margin-top: .4rem; text-align: right; }
+  main > #guests > label:first-child { flex-basis: 100%; }
+  #guests textarea { width: 100%; box-sizing: border-box; }
+  #guests .note { font-weight: 400; }
 </style>
 </head>
 <body>
@@ -144,7 +147,7 @@
 <nav aria-label="Elsewhere"><a href="/">The REPL</a><a href="/account">Your account</a><span id="activity-link" hidden><a href="/admin/activity">Activity</a></span><span id="dashboard-link" hidden><a href="/admin/logs/">Raw data and SQL</a></span><a href="/logout">Log out</a></nav>
 <p class="note">Signed in as <strong id="me"></strong>. A change of a user's or a group's assistant, key or groups reaches the open pages of the users it changes at once; keys are never shown.</p>
 <nav class="jump" aria-label="On this page">
-  <span>People</span><a href="#users-h">Users</a><a href="#groups-h">Groups</a><a href="#budgets-h">Budgets</a>
+  <span>People</span><a href="#users-h">Users</a><a href="#groups-h">Groups</a><a href="#guests-h">Guests</a><a href="#budgets-h">Budgets</a>
   <span>Assistants</span><a href="#prices-h">Model prices</a>
   <span>Running</span><a href="#sessions-h">Sessions</a><a href="#uploads-h">Uploads</a>
   <span>Monitoring</span><a href="#usage-h">Usage</a><a href="#spend-h">Spend</a><a href="#feedback-h">Feedback</a>
@@ -240,6 +243,25 @@
 <p class="note">Copies the model, key, effort and price: the keys are not shown, and each copy is the target's own (changing one leaves the other). An assistant a target has by that name is kept unless you replace it.</p>
 <p class="note">The users of a group may choose its assistants; unless they chose, theirs answers first, then those of their groups, by name. A group may forbid its users their own key (a user's own setting wins).</p>
 <p class="note">Claude Code is the provider that runs on the sign-in to <code>claude</code> of whoever runs the server, not of the user. It is off for everyone unless you allow it, to a user or a group (a user's own setting wins); guests never have it. Allow it only where Anthropic's terms let you.</p>
+
+<h2 id="guests-h">Guests</h2>
+<p class="note" id="guests-state"></p>
+<form id="guests" aria-label="Set the guests">
+  <label>Welcome message
+    <textarea name="welcome" rows="4" maxlength="2000" placeholder="Welcome to the NeuroLang REPL…"></textarea>
+    <span class="note">Shown on the login page, to everyone, above the form; plain text, empty for none.</span></label>
+  <label>Provider <select name="provider" class="providers"></select></label>
+  <label>Model <input name="model" placeholder="the provider's"></label>
+  <label>Address <input name="base_url" placeholder="custom: https://…/v1"></label>
+  <label>Key <input name="key" type="password" autocomplete="off" placeholder="unchanged"></label>
+  <label>Effort <select name="effort"><option value="">unchanged</option><option value="none">the model's</option>
+    <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+  <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
+  <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
+  <label><span><input name="drop" type="checkbox"> remove the guests' assistant</span></label>
+  <button class="primary">Set the guests</button>
+</form>
+<p class="note">A guest comes in without an account (the server's <code>--guests</code>). Without an assistant here, a guest answers only with a key they give in the page; with one, every guest answers with it and needs no key (they may still give their own). The key is the server's, so set a budget for the group <code>guest</code> in <em>Budgets</em>: it is the most each guest may spend a month, and a guest who logs in again is a new guest. The fields are those of a group's assistant; leave them empty to change the message alone.</p>
 
 <h2 id="budgets-h">Budgets</h2>
 <form id="budget" aria-label="Set a budget">
@@ -542,6 +564,10 @@ async function show() {
     group.claude_code ? "allowed" : "not allowed",
     budgetText(group.budget),
   ])) : [row(["No groups."])]));
+  const guests = state.guests;
+  $("guests-state").textContent = (guests.enabled ? "Guests come in." : "Guests are off: start the server with --guests.")
+    + (guests.llm ? ` Their assistant: ${guests.llm}.` : " They answer with the key they give in the page.");
+  if (document.activeElement?.form !== $("guests")) $("guests").welcome.value = guests.welcome;
   for (const select of document.querySelectorAll("select.providers")) {
     if (!select.options.length) select.replaceChildren(...state.providers.map((p) => new Option(p.label, p.id)));
   }
@@ -692,6 +718,14 @@ $("copy-llm").addEventListener("submit", async (event) => {
   } catch (error) {
     say(error.message, true);
   }
+});
+
+$("guests").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const body = { name: "guest", welcome: form.get("welcome") };
+  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
+  change("/admin/api/group", body, "The guests are set.").then(() => { event.target.key.value = ""; });
 });
 
 $("price").addEventListener("submit", (event) => {
