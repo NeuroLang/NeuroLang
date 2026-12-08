@@ -1,0 +1,880 @@
+"""The HTTP handler of the REPL server, and the server."""
+
+import base64
+import getpass
+import hashlib
+import hmac
+import http.server
+import json
+import os
+import queue
+import secrets
+import socketserver
+import ssl
+import sys
+import time
+import traceback
+import urllib.parse
+from pathlib import Path
+
+
+from . import orcid
+from .account import AccountMixin
+from .admin import AdminMixin
+from .config import (
+    GUEST_PREFIX,
+    HEALTH_PATH,
+    LOGIN_COOKIE,
+    LOGIN_DAYS,
+    LOGIN_PAGE,
+    LOGIN_PATHS,
+    MCP_FILES,
+    MCP_FILE_TYPES,
+    MCP_PATH,
+    MCP_TAB,
+    MOST_UPLOAD_BYTES,
+    ORCID_COOKIE,
+    ORCID_MINUTES,
+    REQUEST_COOKIE,
+    UPLOAD_TYPE,
+    read_password,
+)
+from .users import (
+    _asks,
+    _over_budget,
+    _used,
+    check_login,
+    sign_login,
+)
+
+
+class Handler(AdminMixin, AccountMixin, http.server.SimpleHTTPRequestHandler):
+    """Serves files uncached, the page's scripts as JavaScript modules."""
+
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".mjs": "text/javascript",
+        ".json": "application/json",
+        ".whl": "application/octet-stream",
+    }
+
+    #: The password every request must give (HTTP Basic, any user name),
+    #: as bytes; None: none.
+    password = None
+    #: Without a password, the names of the host a request may be sent to
+    #: (its ``Host``): another one may be a page of another site whose name
+    #: now leads here (DNS rebinding).
+    names = frozenset()
+    #: How long a connection may say nothing (its TLS handshake, its
+    #: request, its body), in seconds.
+    timeout = 60
+    #: The longest body of a request, in bytes.
+    MAX_BODY = 1 << 20
+    #: Or the users, each with the hash of their password (see
+    #: :func:`hash_password`); None: none.
+    users = None
+    #: The user of the request, once authorised ("" without users).
+    user = ""
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        pass  # the downloads of the page are many and of no interest
+
+    def parse_request(self):
+        """Read the request, and answer 401 to one without the password,
+        or, if there is none, 403 to one sent to a host not of
+        ``names``, and 403 to a POST not of this site's page: then it goes
+        no further, whatever its method."""
+        if not super().parse_request():
+            return False
+        path = urllib.parse.urlsplit(self.path).path
+        if path == HEALTH_PATH:
+            return True  # open to all, monitors: it tells nothing of users
+        if self.users is not None and path in LOGIN_PATHS:
+            return True  # open to all; a POST is checked there
+        if self.mcp and path == MCP_PATH:
+            # An MCP client: the user's token, no cookie (so no request of
+            # another site's page), whatever the method.
+            return self._mcp_authorised()
+        if self.password is None and self.users is None:
+            try:
+                host = urllib.parse.urlsplit(
+                    "//" + (self.headers.get("Host") or "")).hostname
+            except ValueError:  # an IPv6 address without its ]
+                host = None
+            if host not in self.names:
+                self.send_error(403, "Unknown host", (
+                    f"This server does not answer to {host}: if it is its "
+                    f"name, serve it with --server-name {host}, or with a "
+                    "password"
+                ))
+                return False
+        elif not self._authorised():
+            if self.users is not None:
+                # The login page for a page the browser opens; for the rest
+                # a 401 without a challenge, which would have the browser
+                # ask.
+                if self.command == "GET" and \
+                        "text/html" in self.headers.get("Accept", ""):
+                    target = urllib.parse.quote(self.path, safe="/?=&")
+                    self._reply(303, b"", "text/plain", [
+                        ("Location", f"/login?next={target}")])
+                else:
+                    self._reply_json({"error": "log in first: /login"}, 401)
+                return False
+            self.send_response(401)
+            self.send_header(
+                "WWW-Authenticate",
+                'Basic realm="NeuroLang REPL", charset="UTF-8"'
+            )
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        if self.command == "POST" and not self._same_site():
+            self.send_error(403, "A request of this site's page only")
+            return False
+        return True
+
+    def _mcp_authorised(self) -> bool:
+        """Whether the request has a user's MCP token (Authorization:
+        Bearer), who is then its user; else answer 401."""
+        given = self.headers.get("Authorization") or ""
+        scheme, _, token = given.partition(" ")
+        user = self.users.mcp_user(token.strip()) \
+            if scheme.lower() == "bearer" and token.strip() else None
+        if user is None:
+            self._reply_json(
+                {"error": "an MCP token is needed: create yours on your "
+                 "account page (/account)"}, 401,
+                [("WWW-Authenticate", 'Bearer realm="NeuroLang MCP"')])
+            return False
+        self.user = user
+        return True
+
+    def _same_site(self) -> bool:
+        """Whether a POST comes from this site's page: in JSON, which
+        another site's form cannot send without asking first, and from
+        this site, if the browser says where from. The browser would
+        otherwise add the login to a form another site sends here. A file
+        the page uploads comes as UPLOAD_TYPE, which no form sends either."""
+        if self.headers.get_content_type() not in ("application/json",
+                                                   UPLOAD_TYPE):
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or \
+            urllib.parse.urlsplit(origin).netloc == self.headers.get("Host")
+
+    #: The sessions of the users (--users --local), for the console.
+    sessions = None
+    #: The feedback database, for the console.
+    feedback_db = None
+    #: The dashboard (--dashboard), for the console.
+    dashboard = None
+    #: When the server started (time.monotonic), for /health.
+    started = 0.0
+    #: Whether MCP clients are answered (--mcp), and where the files of
+    #: their answers go.
+    mcp = False
+    mcp_results = None
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path == HEALTH_PATH:
+            return self._health()
+        if self.users is not None and path in LOGIN_PATHS:
+            return self._guarded(self._login, path)
+        if path == "/admin" or path.startswith("/admin/"):
+            return self._admin(path)
+        if path == "/account" or path.startswith("/account/"):
+            return self._account(path)
+        return super().do_GET()
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if self.users is not None and path in LOGIN_PATHS:
+            return self._guarded(self._login, path)
+        if path.startswith("/admin/"):
+            return self._admin(path)
+        if path.startswith("/account/"):
+            return self._account(path)
+        self.send_error(404)
+
+    def _guarded(self, answer, path: str):
+        """Answer the request to *path* with *answer*; a ValueError is told
+        (the request's, or the console's own messages), another error by
+        its kind only, its traceback in the log."""
+        try:
+            return answer(path)
+        except ValueError as error:
+            return self._reply_json(
+                {"error": str(error)},
+                413 if isinstance(error, TooLarge) else 400)
+        except Exception as error:
+            traceback.print_exc()
+            return self._reply_json({"error": type(error).__name__}, 500)
+
+    def _reply(self, status: int, body: bytes, mime: str, headers=()):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _reply_json(self, value, status: int = 200, headers=()):
+        self._reply(status, json.dumps(value).encode(), "application/json",
+                    headers)
+
+    def _health(self):
+        """Whether the server serves, for a monitor: 200, or 503 if its
+        sessions can no longer start (their builder ended); and for how
+        long it has."""
+        dead = getattr(self.sessions, "dead", None)
+        answer = {"ok": not dead,
+                  "uptime_seconds": round(time.monotonic() - self.started)}
+        if dead:
+            answer["error"] = dead
+        self._reply_json(answer, 503 if dead else 200)
+
+    #: The key that signs the login cookies (--users), and whether they
+    #: go over HTTPS only.
+    login_secret = None
+    secure = False
+    #: When each user (or guest) logged out last, by name: a login cookie
+    #: made before is out (make_server gives each server its own).
+    logged_out = {}
+    #: Whether a visitor may come in as a guest (--guests).
+    guests = False
+    #: The engines the page may start (--local), an EngineChoice.
+    engines = None
+
+    #: The client of the server at ORCID (--orcid), and the requests of an
+    #: account of those who sign in with it and are no user.
+    orcid = None
+    account_requests = None
+
+    def _login(self, path: str):
+        """``/login``: its page, and a user's name and password, which give
+        a login cookie; ``/logout``, which takes it back; signing in with
+        ORCID (``/login/orcid``) and asking for an account."""
+        if path == "/login/guest":
+            return self._guest()
+        if path == "/login/options" and self.command == "GET":
+            return self._reply_json({"guests": self.guests,
+                                     "orcid": self.orcid is not None,
+                                     "mcp": bool(self.mcp)})
+        if path.startswith(("/login/orcid", "/login/request")):
+            if self.orcid is None:
+                return self._reply_json({"error": "no ORCID here"}, 404)
+            if path == "/login/orcid":
+                return self._orcid_start()
+            if path == "/login/orcid/callback":
+                return self._orcid_callback()
+            return self._account_request()
+        if path == "/logout":
+            if self._authorised():
+                now = time.time()
+                for name, when in list(self.logged_out.items()):
+                    if when < now - LOGIN_DAYS * 86400:  # expired anyway
+                        del self.logged_out[name]
+                self.logged_out[self.user] = now
+            return self._reply(303, b"", "text/plain", [
+                ("Location", "/login"),
+                ("Set-Cookie", self._cookie("", 0))])
+        if self.command == "GET":
+            return self._reply(200, LOGIN_PAGE.read_bytes(),
+                               "text/html; charset=utf-8")
+        if not self._same_site():
+            return self._reply_json(
+                {"error": "A request of this site's page only"}, 403)
+        body = self._request_body()
+        if body is None:
+            return
+        name = str(body.get("name", ""))
+        password = str(body.get("password", "")).encode()
+        if not self.users.check(name, password):
+            return self._reply_json(
+                {"error": "That name and password are not a user's"}, 403)
+        return self._reply_json({"ok": True}, 200, [
+            ("Set-Cookie", self._cookie(name, LOGIN_DAYS * 86400))])
+
+    def _guest(self):
+        """``/login/guest``: whether guests come in, and a guest's login,
+        a name of its own, which brings its own key."""
+        if self.command == "GET":
+            return self._reply_json({"guests": self.guests})
+        if not self.guests:
+            return self._reply_json({"error": "no guests here"}, 404)
+        if not self._same_site():
+            return self._reply_json(
+                {"error": "A request of this site's page only"}, 403)
+        if self._request_body() is None:
+            return
+        name = GUEST_PREFIX + secrets.token_hex(6)
+        return self._reply_json({"ok": True}, 200, [
+            ("Set-Cookie", self._cookie(name, LOGIN_DAYS * 86400))])
+
+    def _signed(self, cookie: str, value: dict, seconds: int) -> str:
+        """The cookie *cookie* of *value*, signed, for *seconds* (0: none)."""
+        text = ""
+        if seconds:
+            payload = base64.urlsafe_b64encode(json.dumps(
+                {**value, "e": int(time.time()) + seconds}).encode()).decode()
+            text = payload + "." + hmac.new(
+                self.login_secret, payload.encode(), "sha256").hexdigest()
+        return (f"{cookie}={text}; Path=/login; Max-Age={seconds}; "
+                "HttpOnly; SameSite=Lax" + ("; Secure" if self.secure else ""))
+
+    def _read_signed(self, cookie: str):
+        """The value of the signed cookie *cookie* if it is good and not
+        expired, else None."""
+        for header in self.headers.get_all("Cookie") or ():
+            for part in header.split(";"):
+                key, _, text = part.strip().partition("=")
+                if key != cookie:
+                    continue
+                payload, _, signature = text.partition(".")
+                good = hmac.new(self.login_secret, payload.encode(),
+                                "sha256").hexdigest()
+                if not hmac.compare_digest(signature.encode(), good.encode()):
+                    continue
+                try:
+                    value = json.loads(base64.urlsafe_b64decode(payload))
+                except ValueError:
+                    continue
+                if isinstance(value, dict) and value.get("e", 0) > time.time():
+                    return value
+        return None
+
+    def _scheme(self) -> str:
+        """The scheme of the addresses of this server, as browsers see it."""
+        return "https" if self.secure else "http"
+
+    def _redirect_uri(self) -> str:
+        """Where ORCID sends the visitor back: the client's, else this
+        server's ``/login/orcid/callback`` at the address of the request."""
+        if self.orcid.redirect_uri:
+            return self.orcid.redirect_uri
+        return (f"{self._scheme()}://{self.headers.get('Host')}"
+                "/login/orcid/callback")
+
+    def _orcid_start(self):
+        """``/login/orcid?next=PAGE``: off to ORCID's page, with a state
+        that only this browser has, to come back to PAGE."""
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        target = query.get("next", ["/"])[0]
+        if not target.startswith("/") or target.startswith("//"):
+            target = "/"  # a page of this site only
+        started = {"s": secrets.token_urlsafe(24), "n": target}
+        if query.get("link"):  # a user's own iD, for them to sign in with
+            if not self._authorised() or self.user.startswith(GUEST_PREFIX):
+                return self._reply_json({"error": "log in first: /login"},
+                                        401)
+            started.update(l=self.user, n="/account")
+        return self._reply(303, b"", "text/plain", [
+            ("Location", self.orcid.authorize_url(self._redirect_uri(),
+                                                  started["s"])),
+            ("Set-Cookie", self._signed(ORCID_COOKIE, started,
+                                        ORCID_MINUTES * 60))])
+
+    def _orcid_callback(self):
+        """``/login/orcid/callback?code=&state=``: ORCID tells who signed
+        in. A user logs in; an iD of no user may ask for an account."""
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        started = self._read_signed(ORCID_COOKIE)
+        forget = ("Set-Cookie", self._signed(ORCID_COOKIE, {}, 0))
+        if query.get("error"):  # the visitor said no at ORCID
+            return self._reply(303, b"", "text/plain", [forget, (
+                "Location", "/login?orcid=cancelled")])
+        if started is None or not hmac.compare_digest(
+                str(query.get("state", [""])[0]), str(started.get("s"))):
+            return self._reply(303, b"", "text/plain", [forget, (
+                "Location", "/login?orcid=expired")])
+        try:
+            orcid_id, name = self.orcid.exchange(
+                str(query.get("code", [""])[0]), self._redirect_uri())
+        except orcid.OrcidError:
+            return self._reply(303, b"", "text/plain", [forget, (
+                "Location", "/login?orcid=failed")])
+        if started.get("l"):
+            return self._orcid_linked(started["l"], orcid_id, name, forget)
+        user = self.users.by_orcid(orcid_id)
+        if user is not None:
+            self.users.seen_orcid(user, name)
+            return self._reply(303, b"", "text/plain", [forget, (
+                "Set-Cookie", self._cookie(user, LOGIN_DAYS * 86400)), (
+                "Location", started.get("n") or "/")])
+        return self._reply(303, b"", "text/plain", [forget, (
+            "Set-Cookie", self._signed(REQUEST_COOKIE, {
+                "o": orcid_id, "m": name}, ORCID_MINUTES * 60)), (
+            "Location", "/login?orcid=request")])
+
+    def _orcid_linked(self, user: str, orcid_id: str, name: str, forget):
+        """The iD *orcid_id* proved by *user*, still logged in in this
+        browser, who asked to sign in with it too: linked to them, or
+        the ORCID user of it merged into them. Back to their account,
+        ``?orcid=`` telling how it went."""
+        if not self._authorised() or self.user != user:
+            outcome = "expired"
+        else:
+            try:
+                outcome = self.users.link_orcid(user, orcid_id, name)
+                if outcome == "merged" and self.sessions:
+                    self.sessions.end(orcid_id)  # that user is no more
+                self._refresh_sessions([user])
+            except ValueError as error:
+                outcome = "taken" if "signs in" in str(error) else "refused"
+        return self._reply(303, b"", "text/plain", [forget, (
+            "Location", f"/account?orcid={outcome}")])
+
+    def _request_body(self):
+        """Return the JSON object of the request's body, or None once told
+        why not (see :meth:`_body`)."""
+        try:
+            return self._body()
+        except ValueError as error:
+            self._reply_json({"error": str(error)},
+                             413 if isinstance(error, TooLarge) else 400)
+            return None
+
+    def _cookie(self, name: str, seconds: int) -> str:
+        """The login cookie of *name* for *seconds* (0: none)."""
+        value = sign_login(self.login_secret, name, self.users, seconds) \
+            if name else ""
+        return (f"{LOGIN_COOKIE}={value}; Path=/; Max-Age={seconds}; "
+                "HttpOnly; SameSite=Lax" + ("; Secure" if self.secure else ""))
+
+    def _authorised(self) -> bool:
+        if self.users is not None:
+            # Each login cookie, read by hand: another cookie of the host
+            # that the standard library cannot parse does not hide it.
+            for header in self.headers.get_all("Cookie") or ():
+                for cookie in header.split(";"):
+                    key, _, value = cookie.strip().partition("=")
+                    name = None if key != LOGIN_COOKIE else check_login(
+                        self.login_secret, value, self.users, self.guests,
+                        self.logged_out)
+                    if name is not None:
+                        self.user = name
+                        return True
+        scheme, _, encoded = (
+            self.headers.get("Authorization") or ""
+        ).partition(" ")
+        if scheme.lower() != "basic":
+            return False
+        try:
+            credentials = base64.b64decode(encoded.strip(), validate=True)
+        except ValueError:
+            return False
+        name, _, given = credentials.partition(b":")
+        if self.users is None:
+            return hmac.compare_digest(given, self.password)
+        try:
+            self.user = name.decode()
+        except UnicodeDecodeError:
+            return False
+        return self.users.check(self.user, given)
+
+    def _bytes(self, most: int) -> bytes:
+        """Return the bytes of the request's body, b"" if it has none;
+        raise ValueError, telling why, if it has none it tells (TooLarge
+        if over *most* bytes)."""
+        length = self.headers.get("Content-Length")
+        if length is None:
+            if self.headers.get("Transfer-Encoding"):
+                raise ValueError("a body needs a Content-Length")
+            return b""
+        size = int(length) if length.isascii() and length.isdigit() else -1
+        if size < 0:
+            raise ValueError(f"Content-Length {length!r} is not a length")
+        if size > most:
+            raise TooLarge(f"a body of {size} bytes is over {most} bytes")
+        try:
+            data = self.rfile.read(size)
+        except TimeoutError:
+            data = b""
+        if len(data) < size:
+            raise ValueError("the body is shorter than its Content-Length")
+        return data
+
+    def _body(self) -> dict:
+        """Return the JSON object of the request's body, {} if it has none;
+        raise ValueError, telling why, if it is not one (TooLarge if over
+        MAX_BODY)."""
+        data = self._bytes(self.MAX_BODY)
+        try:
+            body = json.loads(data or b"{}")  # a ValueError if not JSON
+        except RecursionError:
+            raise ValueError("the body nests too deep") from None
+        if not isinstance(body, dict):
+            raise ValueError("the body is not a JSON object")
+        return body
+
+
+class TooLarge(ValueError):
+    """The body of a request is over ``Handler.MAX_BODY``."""
+
+
+class LocalHandler(Handler):
+    """
+    Serves the page, and answers its worker (``local_worker.js``) with the
+    REPL of the server's *backend*, a
+    :class:`~neurolang_apps.utils.tui.local_backend.LocalBackend`:
+    ``POST /api/ACTION`` with a JSON body, and ``GET /api/events``, the
+    messages of the REPL while it works, as server-sent events.
+    """
+
+    backend = None
+    #: The sessions the guests have at most at once.
+    max_guest_sessions = 2
+    # How often an idle stream of events tells it is alive, in seconds.
+    KEEPALIVE_SECONDS = 15
+
+    def _send(self, status: int, body: bytes, mime: str, headers=()):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, value, status: int = 200):
+        self._send(status, json.dumps(value).encode(), "application/json")
+
+    def _backend(self):
+        """Return the backend of the request: with sessions (``--users``),
+        that of the user and of the tab (``?session=ID``) asking."""
+        if not hasattr(self.backend, "session"):
+            return self.backend
+        query = urllib.parse.urlsplit(self.path).query
+        tab = urllib.parse.parse_qs(query).get("session", ["default"])[0][:64]
+        if self.user.startswith(GUEST_PREFIX):
+            guests = {(i["user"], i["tab"]) for i in self.backend.info()
+                      if i["user"].startswith(GUEST_PREFIX)}
+            if (self.user, tab) not in guests and \
+                    len(guests) >= self.max_guest_sessions:
+                raise RuntimeError("The sessions of the guests are all at "
+                                   "work: come back later")
+        return self.backend.session(self.user, tab)
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if self.mcp and path.startswith(MCP_FILES):
+            return self._mcp_file(path[len(MCP_FILES):])
+        if self.mcp and path == MCP_PATH:  # JSON answers, no event stream
+            return self._send(405, b"", "text/plain", [("Allow", "POST")])
+        if path != "/api/events":
+            return super().do_GET()
+        try:
+            backend = self._backend()
+        except RuntimeError as error:  # too many sessions
+            return self._json({"error": str(error)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        listener = backend.listen()
+        try:
+            while True:
+                try:
+                    text = listener.get(timeout=self.KEEPALIVE_SECONDS)
+                    self.wfile.write(f"data: {text}\n\n".encode())
+                except queue.Empty:
+                    self.wfile.write(b": alive\n\n")
+                self.wfile.flush()
+        except OSError:  # gone, or reads nothing for Handler.timeout
+            pass
+        finally:
+            backend.forget(listener)
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path.startswith(("/admin/", "/account/")) or path in LOGIN_PATHS:
+            return super().do_POST()
+        if self.mcp and path == MCP_PATH:
+            return self._mcp_request()
+        if not path.startswith("/api/"):
+            return self._json({"error": "not found"}, 404)
+        action = path[len("/api/"):]
+        try:
+            # A file the page uploads comes as it is, named in the address
+            # (?name=), up to the size of one (--max-upload-mb).
+            most = (getattr(self.backend, "uploads", None) or {}).get(
+                "most_file", MOST_UPLOAD_BYTES)
+            body = {"data": self._bytes(most), "name":
+                    urllib.parse.parse_qs(urllib.parse.urlsplit(
+                        self.path).query).get("name", [""])[0]} \
+                if action == "upload" else self._body()
+        except ValueError as error:
+            return self._json({"error": str(error)},
+                              413 if isinstance(error, TooLarge) else 400)
+        try:
+            self._answer(action, body)
+        except Exception as error:  # told to the page, and in the log
+            if type(error).__name__ == "SessionEnded":
+                # The page brings the session back (sessions.py).
+                return self._json({"error": str(error), "ended": True}, 409)
+            traceback.print_exc()
+            self._json({"error": f"{type(error).__name__}: {error}"}, 500)
+
+    def _mcp_request(self):
+        """
+        Answer an MCP client's request with the MCP server of its user's
+        own session (MCP_TAB), on the engine of ``?engine=`` (the default
+        one by default), in plain text: started, or started again if it
+        ended (idle) or has another engine.
+        """
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        offered = self.engines.on() if self.engines else []
+        engine = query.get("engine", [""])[0] or (
+            self.engines.default if self.engines else "")
+        if offered and engine not in offered:
+            return self._json({"error": f"The engine {engine} is not "
+                               f"offered: one of {', '.join(offered)}"}, 404)
+        try:
+            body = self._bytes(self.MAX_BODY)
+        except ValueError as error:
+            return self._json({"error": str(error)},
+                              413 if isinstance(error, TooLarge) else 400)
+        # Neither the token nor a cookie goes to the session.
+        headers = {name: value for name, value in self.headers.items()
+                   if name.lower() not in ("authorization", "cookie")}
+        # The user's answers in a folder of their own, which their
+        # list_answers reads.
+        mine = hashlib.sha256(self.user.encode()).hexdigest()[:16]
+        request = {
+            "verb": "POST", "path": MCP_PATH, "headers": headers,
+            "body": body, "results_dir": str(Path(self.mcp_results) / mine),
+            "base_url": f"{self._scheme()}://{self.headers.get('Host')}"
+                        f"{MCP_FILES}{mine}/",
+        }
+        session = self.backend.session(self.user, MCP_TAB)
+        try:
+            for attempt in (1, 2):  # once more if it ended meanwhile
+                try:
+                    if attempt == 2 or session.pid is None or \
+                            session.engine != engine:
+                        session.start(engine, text=True)
+                    status, answer_headers, answer = session.mcp(**request)
+                    break
+                except Exception as error:
+                    if type(error).__name__ != "SessionEnded" or attempt == 2:
+                        raise
+        except Exception as error:  # told to the client, and in the log
+            traceback.print_exc()
+            return self._json({"error": f"{type(error).__name__}: {error}"},
+                              500)
+        kept = [(name, value) for name, value in answer_headers
+                if name.lower() not in ("content-length", "content-type")]
+        mime = dict((n.lower(), v) for n, v in answer_headers).get(
+            "content-type", "application/json")
+        self._send(status, answer, mime, kept)
+
+    def _mcp_file(self, relative: str):
+        """Serve a file of an MCP answer, to the users logged in: a page (the
+        viewer, the graph) sandboxed, away from this site's cookies, the
+        others to download."""
+        root = Path(self.mcp_results).resolve()
+        target = (root / urllib.parse.unquote(relative)).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return self._json({"error": "not found"}, 404)
+        mime = MCP_FILE_TYPES.get(
+            "".join(target.suffixes[-2:]) if target.name.endswith(".nii.gz")
+            else target.suffix, "application/octet-stream")
+        headers = [("X-Content-Type-Options", "nosniff")]
+        if mime.startswith("text/html"):
+            headers.append(
+                ("Content-Security-Policy", "sandbox allow-scripts"))
+        else:
+            headers.append(("Content-Disposition",
+                            f'attachment; filename="{target.name}"'))
+        self._send(200, target.read_bytes(), mime, headers)
+
+    def _answer(self, action: str, body: dict):
+        backend = self._backend()
+        if action == "stop":
+            return self._json({"stopped": backend.stop()})
+        if action == "start":
+            if self.engines and body["engine"] not in self.engines.on():
+                return self._json({"error": f"The engine {body['engine']} "
+                                   "is not offered: reload the page"}, 403)
+            return self._json(backend.start(body["engine"]))
+        if action == "submit":
+            if self.users and _asks(body["text"]):
+                over = _over_budget(self.users.budget(self.user), _used(
+                    getattr(self.sessions, "activity", None), self.user))
+                if over:
+                    return self._json({
+                        "html": f"<pre>{over}</pre>", "failed": True,
+                        "viewers": [], "tables": []})
+            return self._json(backend.submit(body["text"]))
+        if action == "llm":
+            backend.set_llm(**body)
+            return self._json({})
+        if action == "rate":
+            return self._json(backend.rate(**body))
+        if action == "upload":
+            try:
+                return self._json(backend.upload(**body))
+            except (ValueError, RuntimeError) as error:  # its name, size
+                return self._json({"error": str(error).splitlines()[-1]},
+                                  400)
+        if action == "download":
+            file = backend.download(**body)
+            return self._send(200, file.data, file.mime, [
+                ("X-File-Name", urllib.parse.quote(file.name)),
+            ])
+        return self._json({"error": f"no action {action}"}, 404)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    """An HTTP server that does not look up the host's name, which
+    ``HTTPServer`` does when it binds and may take half a minute."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request, client_address):
+        """Log a client that fails its handshake (plain HTTP on the HTTPS
+        port), goes or says nothing in one line, others with their
+        traceback."""
+        error = sys.exc_info()[1]
+        if isinstance(error, (ssl.SSLError, ConnectionError, TimeoutError)):
+            print(f"{client_address[0]}: {type(error).__name__}: {error}",
+                  file=sys.stderr, flush=True)
+        else:
+            super().handle_error(request, client_address)
+
+
+def tls_context(cert: Path, key=None, password_file=None,
+                ask: bool = True, key_password=None) -> ssl.SSLContext:
+    """
+    Return the TLS context of a server with the certificate *cert*, a PEM
+    file (its chain after it), and its private key, in *key* or else in
+    *cert*. A key with a passphrase is opened with *key_password* (that
+    of the secrets), or the first line of *password_file*, else the
+    passphrase asked in a terminal, if *ask*.
+    Stop, telling why, if they cannot serve.
+    """
+    asked = []  # whether the key asked its passphrase
+
+    def passphrase():
+        asked.append(True)
+        if key_password:
+            return key_password
+        if password_file:
+            return read_password(Path(password_file))
+        if ask and sys.stdin.isatty():
+            return getpass.getpass(f"The passphrase of the key of {cert}: ")
+        sys.exit(f"The key of {cert} has a passphrase: give it in a file, "
+                 "--key-password-file FILE")
+
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    try:
+        context.load_cert_chain(cert, key, password=passphrase)
+    except OSError as error:  # ssl.SSLError is one
+        sys.exit("HTTPS cannot be served: "
+                 + _tls_reason(cert, key, error, bool(asked)))
+    return context
+
+
+def _tls_reason(cert: Path, key, error: OSError, asked: bool) -> str:
+    """Say why the certificate *cert* and its *key* cannot serve, the key
+    having *asked* its passphrase or not (OpenSSL says "PEM lib" of most
+    of these)."""
+    text = str(error)
+    if not isinstance(error, ssl.SSLError):
+        return f"{error.strerror or text}: {error.filename or cert}"
+    if "KEY_VALUES_MISMATCH" in text or "key values mismatch" in text:
+        return f"the key {key or cert} is not that of the certificate {cert}"
+    if asked or "BAD_DECRYPT" in text or "bad decrypt" in text:
+        return f"the passphrase of the key {key or cert} is not that one"
+    try:
+        has_key = "PRIVATE KEY" in Path(cert).read_text(errors="replace")
+    except OSError:
+        has_key = False
+    if key is None and not has_key:
+        return (f"{cert} has no private key: give the certificate's key, "
+                "--key KEY.pem")
+    return (f"{cert}" + (f" or {key}" if key else "") + " is not a PEM "
+            f"certificate and its key ({text})")
+
+
+# The names of this machine, which a server answers to without a password.
+LOCAL_NAMES = ("localhost", "127.0.0.1", "::1")
+
+
+def make_server(site: Path, host: str, port: int, backend=None,
+                tls=None, password=None, names=(), users=None,
+                feedback_db=None, guests: bool = False,
+                max_guest_sessions: int = 2, secure_cookie: bool = False,
+                orcid_client=None, dashboard=None, engines=None,
+                mcp_results=None):
+    """Return the HTTP server of *site* on *host*:*port*, answering the
+    page with the REPL of *backend* if given, over HTTPS with the TLS
+    context *tls* if given, to the requests giving the *password* (a str)
+    only, if given, else to those sent to this machine's names, *host*
+    or one of *names*. The login cookie goes over HTTPS only with *tls*,
+    or *secure_cookie* (behind a proxy of HTTPS). With *orcid_client* (an
+    :class:`~serve_repl.orcid.OrcidClient`), the users sign in with ORCID
+    too, and an iD of no user may ask for an account, in a file next to the
+    users file (:func:`~serve_repl.orcid.requests_path`). *engines*, an
+    :class:`EngineChoice`, are those the page may start, which the admin
+    console chooses. With *mcp_results*, a folder, MCP clients are
+    answered (``/mcp``) with the sessions of *backend*, the files of their
+    answers kept there."""
+    base = Handler if backend is None else LocalHandler
+    names = {*LOCAL_NAMES, *names, host} - {"0.0.0.0", "::", ""}
+    handler = type("Handler", (base,), {
+        "backend": backend,
+        "password": None if password is None else password.encode(),
+        "names": frozenset(name.lower().strip("[]") for name in names),
+        "users": users,
+        "login_secret": os.urandom(32) if users is not None else None,
+        "secure": tls is not None or secure_cookie, "logged_out": {},
+        "guests": guests, "max_guest_sessions": max_guest_sessions,
+        "sessions": backend if hasattr(backend, "info") else None,
+        "feedback_db": feedback_db,
+        "orcid": orcid_client if users is not None else None,
+        "account_requests": orcid.AccountRequests(
+            orcid.requests_path(users.path))
+        if users is not None and orcid_client is not None else None,
+        "dashboard": dashboard, "started": time.monotonic(),
+        "engines": engines,
+        "mcp": mcp_results is not None and hasattr(backend, "session"),
+        "mcp_results": mcp_results,
+    })
+    server = Server(
+        (host, port),
+        lambda *args, **kwargs: handler(*args, directory=str(site), **kwargs),
+    )
+    if tls is not None:
+        # The handshake is done by the thread of the request, not by the
+        # loop accepting them, which a client that says nothing would stop.
+        server.socket = tls.wrap_socket(
+            server.socket, server_side=True, do_handshake_on_connect=False
+        )
+    return server
+
+
+def write_index(site: Path, page: Path) -> None:
+    """Write the main page of *site*, a link to the REPL's *page* that the
+    browser follows, unless the site has one (the documentation's)."""
+    index = site / "index.html"
+    if index.exists():
+        return
+    target = page.relative_to(site).as_posix()
+    index.write_text(
+        '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">\n'
+        "<title>NeuroLang REPL</title>\n"
+        f'<meta http-equiv="refresh" content="0; url={target}">\n'
+        f'</head><body><a href="{target}">The NeuroLang REPL</a></body>'
+        "</html>\n"
+    )

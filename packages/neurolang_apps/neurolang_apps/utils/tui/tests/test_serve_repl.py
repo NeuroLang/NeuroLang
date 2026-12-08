@@ -25,7 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[6]
-SCRIPT = ROOT / "tools" / "serve_repl" / "__init__.py"
+TOOLS = ROOT / "tools"
 
 
 @pytest.fixture(autouse=True)
@@ -40,11 +40,12 @@ def unconfined():
 
 
 @pytest.fixture
-def serve():
-    spec = importlib.util.spec_from_file_location("serve_repl", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def serve(monkeypatch):
+    """The package, imported anew: its modules keep state."""
+    for name in [n for n in sys.modules if n.split(".")[0] == "serve_repl"]:
+        del sys.modules[name]
+    monkeypatch.syspath_prepend(str(TOOLS))
+    return importlib.import_module("serve_repl")
 
 
 def test_the_site_has_the_page_and_the_logo(serve, monkeypatch, tmp_path):
