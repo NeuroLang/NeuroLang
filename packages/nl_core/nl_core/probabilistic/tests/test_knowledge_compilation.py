@@ -161,3 +161,29 @@ def test_an_uncompiled_query_is_solved_with_sdds(limit):  # noqa: F811
     limit("knowledge_compiler", "")
     result = weighted_model_counting.solve_succ_query(query, cpl)
     assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.mark.parametrize("limited, program", [
+    ("knowledge_compiler_timeout", "import time; time.sleep(3)"),
+    pytest.param(
+        "knowledge_compiler_max_memory", "x = bytearray(2 ** 30)",
+        marks=pytest.mark.skipif(
+            not sys.platform.startswith("linux"),
+            reason="only Linux enforces the limit of the address space"
+        )
+    ),
+])
+def test_a_compiler_over_its_limits_is_stopped(limited, program, limit):  # noqa: F811,E501
+    """A compiler of an empty d-DNNF, of probability 0, if not stopped."""
+    limit("max_compilation_treewidth", 0)
+    limit("knowledge_compiler_timeout", 1)
+    limit("knowledge_compiler_max_memory", 256)
+    program += "; import sys; open(sys.argv[1], 'w').close()"
+    limit(
+        "knowledge_compiler",
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(program)} {{nnf}}"
+    )
+    with pytest.raises(NotCompiledError):
+        probability(SHARED, PROBABILITIES)
+    limit(limited, 0)
+    assert probability(SHARED, PROBABILITIES) == 0

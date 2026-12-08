@@ -27,10 +27,12 @@ topological order, each once, rather than by recursion, as its depth can
 exceed Python's recursion limit.
 """
 import heapq
+import os
 import shlex
 import subprocess
 import tempfile
 from collections import defaultdict
+from functools import partial
 from math import prod
 from pathlib import Path
 
@@ -314,6 +316,12 @@ def _compiled_probability(nodes, inputs, probabilities):
     command = config.get("PROBABILISTIC_SOLVER", "knowledge_compiler")
     if not command.strip():
         raise NotCompiledError("No knowledge compiler is configured")
+    timeout = config.getfloat(
+        "PROBABILISTIC_SOLVER", "knowledge_compiler_timeout"
+    )
+    max_memory = config.getint(
+        "PROBABILISTIC_SOLVER", "knowledge_compiler_max_memory"
+    )
     clauses = [[len(nodes)]]
     for gate, (node, gate_inputs) in enumerate(zip(nodes, inputs), 1):
         literals = [i + 1 for i in gate_inputs]
@@ -337,10 +345,14 @@ def _compiled_probability(nodes, inputs, probabilities):
                     token.format(cnf=cnf, nnf=nnf)
                     for token in shlex.split(command)
                 ],
-                check=True, capture_output=True
+                check=True, capture_output=True, timeout=timeout or None,
+                preexec_fn=(
+                    partial(_limit_memory, max_memory * 2 ** 20)
+                    if max_memory and os.name == "posix" else None
+                ),
             )
             lines = nnf.read_text().split("\n")
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, subprocess.SubprocessError) as error:
             raise NotCompiledError(f"Knowledge compilation failed: {error}")
 
     def literal(lit):
@@ -354,6 +366,17 @@ def _compiled_probability(nodes, inputs, probabilities):
     return _nnf_probability(
         [line.split() for line in lines if line.strip()], literal
     )
+
+
+def _limit_memory(size):
+    """Limit the address space of the compiler's process to *size* bytes,
+    past which its allocations fail; macOS does not enforce it, but the
+    timeout still applies."""
+    import resource
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (size, size))
+    except (ValueError, OSError):
+        pass
 
 
 def _nnf_probability(lines, literal):

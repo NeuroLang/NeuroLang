@@ -26,8 +26,10 @@ Unreleased
   d-DNNF of its tree decomposition if of treewidth at most
   ``max_compilation_treewidth`` (Amarilli, Capelli, Monet and Senellart,
   2020), else the d-DNNF that ``knowledge_compiler`` (d4 by default) compiles
-  from its Tseitin CNF; else, as by default, SDDs. #P-hard ``R(x), S(x, y),
-  T(y)`` on 8 × 8 tuples takes 0.05 s rather than 16 s.
+  from its Tseitin CNF, stopped past ``knowledge_compiler_timeout`` seconds
+  or ``knowledge_compiler_max_memory`` megabytes; else, as by default, SDDs.
+  #P-hard ``R(x), S(x, y), T(y)`` on 8 × 8 tuples takes 0.05 s rather than
+  13 s.
 
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
