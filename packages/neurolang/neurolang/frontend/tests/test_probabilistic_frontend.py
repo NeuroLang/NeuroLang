@@ -3518,3 +3518,27 @@ def test_chain_given_its_root_is_lifted():
             _chain_program(7, cpts) + "\nans(p) :- PROB[x6('T') // x0('T')] = p"
         )
     assert [tuple(r) for r in result] == [pytest.approx((expected,))]
+
+
+def test_chain_given_its_root_by_conditioning():
+    """P[x7 = T // x0 = T] on a chain of 8 variables: the nodes between
+    use the table of x0, and are no views; conditioned on x0 = T, x0 is
+    the relation of T, and the parent of x7 is a view."""
+    rng = np.random.default_rng(2)
+    cpts = [((0.6,), None)] + [
+        ((0,), tuple(round(float(p), 2) for p in rng.uniform(.1, .9, 2)))
+        for _ in range(7)
+    ]
+    x = 0.6
+    for i in range(1, 8):
+        y_f, y_t = cpts[i][1]
+        x = y_t if i == 1 else x * y_t + (1 - x) * y_f
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    with nl.scope:
+        result = nl.execute_datalog_program(
+            _chain_program(8, cpts) + "\nans(p) :- PROB[x7('T') // x0('T')] = p"
+        )
+    assert [tuple(r) for r in result] == [pytest.approx((x,))]

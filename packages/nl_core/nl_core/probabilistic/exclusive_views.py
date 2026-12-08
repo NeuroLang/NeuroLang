@@ -9,6 +9,7 @@ import typing
 
 from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expressions import Constant, Symbol
+from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.logic import TRUE, Implication, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
 
@@ -16,14 +17,16 @@ from .expression_processing import are_exclusive
 from ..datalog.expression_processing import (
     extract_logic_atoms,
     extract_logic_predicates,
+    is_ground_predicate,
     reachable_code,
 )
 
 
-def _program_with(program, relations, choices=()):
+def _program_with(program, relations, choices=(), fixed=()):
     """A copy of `program`, whose symbol table holds the `relations` (a
     dictionary of symbols and constants) instead of those of the same
-    symbols, the `choices` of them being probabilistic choices."""
+    symbols: the `choices` of them are probabilistic choices, and the `fixed`
+    ones are not."""
     copy = type(program)()
     for symbol, value in program.symbol_table.items():
         if symbol not in relations:
@@ -34,6 +37,10 @@ def _program_with(program, relations, choices=()):
         copy._register_prob_pred_symb_set_symb(
             symbol, copy.pchoice_pred_symb_set_symb
         )
+    if fixed:
+        copy.symbol_table[copy.pchoice_pred_symb_set_symb] = Constant[
+            typing.AbstractSet
+        ](copy.pchoice_pred_symbs - set(fixed))
     return copy
 
 
@@ -57,9 +64,8 @@ def program_with_exclusive_views(query, program, solve):
             *(variable.name for variable in variables)
         )
         rows = [tuple(row) for row in relation.to_unnamed()]
-        if not rows:
-            continue
-        views[symbol] = _relation(program, rows)
+        if rows:
+            views[symbol] = _relation(program, rows)
     return _program_with(program, views, views) if views else program
 
 
@@ -117,7 +123,8 @@ def exclusive_views(query, program):
 
 def is_exclusive(symbol, program, known):
     """Whether at most one tuple of `symbol` is true in every world: it
-    is a probabilistic choice, or an intensional predicate each of whose
+    is a probabilistic choice, a relation of at most one tuple, or an
+    intensional predicate each of whose
     rules has every variable of its head in a positive conjunct of an
     exclusive relation, and any two of whose rules have positive
     conjuncts of the same exclusive relation with different constants at
@@ -126,7 +133,8 @@ def is_exclusive(symbol, program, known):
         return True
     idb = program.intensional_database()
     if symbol not in idb:
-        return False
+        relation = program.extensional_database().get(symbol)
+        return relation is not None and len(relation.value) <= 1
     if symbol not in known:
         known[symbol] = False  # a recursive rule is not looked into
         rules = idb[symbol].formulas
@@ -174,6 +182,46 @@ def _without(program, symbol):
 
 def _head_args(symbol, program):
     return program.intensional_database()[symbol].formulas[0].consequent.args
+
+
+def given_an_asserted_choice(query, program):
+    """`query` and `program` conditioned on a ground atom C(ā), a conjunct
+    of the body of `query`, of a choice C of `program` with more than one
+    tuple: C is the deterministic relation of ā, and the atom that of a
+    fresh choice of the single tuple ā, with the probability of C(ā), so
+    that P[C(ā) ∧ ψ] = P[C(ā)] P[ψ | C(ā)] is unchanged. None if there is
+    no such atom."""
+    choices = program.probabilistic_choices()
+    for atom in extract_conjuncts(query.antecedent):
+        symbol = getattr(atom, "functor", None)
+        if symbol not in choices or not is_ground_predicate(atom):
+            continue
+        tuple_ = tuple(arg.value for arg in atom.args)
+        rows = {
+            tuple(row[1:]): row[0]
+            for row in _rows(choices[symbol].value)
+        }
+        if len(rows) < 2 or tuple_ not in rows:
+            continue
+        fresh = Symbol.fresh()
+        conditioned = _program_with(
+            program,
+            {
+                fresh: _relation(program, [(rows[tuple_],) + tuple_]),
+                symbol: _relation(program, [tuple_]),
+            },
+            choices=(fresh,), fixed=(symbol,)
+        )
+        return ReplaceExpressionWalker({atom: fresh(*atom.args)}).walk(
+            query
+        ), conditioned
+    return None
+
+
+def _rows(relation):
+    if hasattr(relation, "unwrap"):
+        relation = relation.unwrap()
+    return [tuple(row) for row in relation]
 
 
 def _relation(program, rows):
