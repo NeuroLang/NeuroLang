@@ -651,13 +651,6 @@
           <span class="spacer"></span>
           <span id="run-help" class="note"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> runs</span>
         </div>
-        <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
-          <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
-          <label>CONSTRUCT query <textarea id="endpoint-query" required rows="4" spellcheck="false" placeholder="CONSTRUCT { ?c a owl:Class ; rdfs:subClassOf ?d } WHERE { ?c rdfs:subClassOf ?d }"></textarea></label>
-          <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
-          <button class="primary">Load</button>
-          <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates.</p>
-        </form>
         <section id="decode-offer" role="group" aria-labelledby="decode-offer-text" aria-live="polite" hidden>
           <p id="decode-offer-text"></p>
           <label id="decode-offer-cortex-label" hidden><input id="decode-offer-cortex" type="checkbox"> Only the cortex</label>
@@ -675,6 +668,13 @@
           <p id="uploads-status" class="note" role="status" hidden></p>
           <p id="uploaded-note" class="note">These files go with the session: Download saves one, Rename gives a relation loaded from it a new name (the assistant knows it by that name), Remove deletes it, and the relations loaded from it stay until <code>.drop</code>. <code>.load NAME</code> loads a table again, <code>.image NAME</code> an image or a tractogram. On an engine of tractography, Index puts a tractogram in place of the one the rules of the bundles select from; the engine's own, listed first, is not removed.</p>
         </details>
+      </form>
+      <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
+        <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
+        <label>CONSTRUCT query <textarea id="endpoint-query" required rows="4" spellcheck="false" placeholder="CONSTRUCT { ?c a owl:Class ; rdfs:subClassOf ?d } WHERE { ?c rdfs:subClassOf ?d }"></textarea></label>
+        <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
+        <button class="primary">Load</button>
+        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates.</p>
       </form>
     </section>
 
