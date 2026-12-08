@@ -12,9 +12,6 @@ Usage
     # List available engines
     neurolang-query --list-engines
 
-    # Print the SQUALL grammar and parser metadata as JSON
-    neurolang-query --grammar-json
-
     # List predicates for an engine
     neurolang-query --engine neurosynth --list-predicates
 
@@ -33,13 +30,6 @@ Usage
     # Destrieux atlas engine
     neurolang-query --engine destrieux "ans(name) :- destrieux(name, region)"
 
-    # Squall (controlled English) query
-    neurolang-query --squall "obtain every peak_reported."
-    neurolang-query --squall -f query.squall
-
-    # Show the Datalog IR for a SQUALL query (no execution)
-    neurolang-query --squall --show-datalog "obtain every Voxel in 3D that a Study reported."
-
     # Show the relational algebra plans of a query (no execution)
     neurolang-query --show-ra "ans(x) :- P(x)"
 
@@ -53,14 +43,13 @@ Usage
     echo 'ans(x) :- study(x)' | neurolang-query -i
 
     # Write a query with an LLM (needs ``pip install "neurolang[llm]"``)
-    neurolang-query --squall --ask "Which studies mention pain?" --run
+    neurolang-query --ask "Which studies mention pain?" --run
 """
 
 import argparse
 import contextlib
 import dataclasses
 import difflib
-import json
 import os
 import re
 import shlex
@@ -76,11 +65,8 @@ from lark.exceptions import LarkError
 
 from nl_core.datalog import WrappedRelationalAlgebraSet
 from nl_expr.exceptions import NeuroLangException
-from nl_expr.expressions import Command, Constant, Symbol
+from nl_expr.expressions import Command, Symbol
 from neurolang.frontend import NeurolangPDL
-from neurolang.frontend.datalog import (
-    squall_grammar_metadata,
-)
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     parser as datalog_parser,
@@ -90,7 +76,7 @@ from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
 from nl_expr.logic import ExistentialPredicate
-from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
+from nl_core.probabilistic.expressions import Condition, EventStatistic
 from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
 
@@ -152,33 +138,13 @@ def _is_generated_column(column) -> bool:
     Return whether *column* is an auto-generated column name.
 
     These are positions, ``c0``-like names, and the names of fresh
-    variables, such as the one SQUALL gives the column of
-    ``obtain every R.`` for a unary ``R``.
+    variables.
     """
     if isinstance(column, int):
         return True
     return isinstance(column, str) and (
         _GENERATED_COLUMN.fullmatch(column) is not None
     )
-
-
-def _rename_unnamed_columns(df, column_names):
-    """
-    Replace auto-generated column names with *column_names* when safe.
-
-    Only the generated columns are renamed, each after the name of
-    *column_names* at its position, unless that name is None or another
-    column's.
-    """
-    if column_names is None or len(column_names) != len(df.columns):
-        return df
-    taken = set(df.columns)
-    df.columns = [
-        new if _is_generated_column(old) and new not in taken | {None}
-        else old
-        for old, new in zip(df.columns, column_names)
-    ]
-    return df
 
 
 def sort_dataframe(df, sort_by):
@@ -214,117 +180,6 @@ def _declared_columns(engine_name: str) -> dict:
     }
 
 
-def squall_column_names(
-    engine_name: str, program: str, relations: Optional[dict] = None,
-    rules=(),
-) -> dict:
-    """
-    Return column names for the results of a SQUALL program's queries.
-
-    SQUALL names the columns of most results after fresh variables. The
-    result is a dict from the key of each ``obtain`` (as in the results
-    of
-    :meth:`~neurolang.frontend.QueryBuilderDatalog.execute_squall_program`)
-    to the names of its columns:
-
-    * ``obtain every R.`` takes the columns of ``R``: those the engine
-      configuration declares, those *relations* (a dict from relation
-      names to their columns) gives, or those of the rules defining
-      ``R``, in the program or among *rules*, the rules defined before;
-    * otherwise, a column is named after the user's variable (``?s``),
-      the aggregate (``count``), the ``as`` name of a single column, the
-      probability, or the column of the first relation of the body its
-      variable is in (``i, j, k`` for ``every Voxel in 3D``); an
-      undeclared unary relation names its column after itself.
-    """
-    from neurolang.frontend.datalog.squall_syntax_lark import (
-        SquallProgram,
-        parser as squall_parser,
-    )
-
-    try:
-        parsed = squall_parser(program)
-    except Exception:
-        return {}
-    if not isinstance(parsed, SquallProgram):
-        return {}
-    columns = {**_declared_columns(engine_name), **(relations or {})}
-    for rule in (*rules, *parsed.rules):
-        _add_rule_columns(rule, columns)
-    names = {}
-    for i, query in enumerate(parsed.queries):
-        query_columns = _query_columns(query, columns)
-        if query_columns and any(query_columns):
-            names[parsed.query_names.get(i, f"obtain_{i}")] = query_columns
-    return names
-
-
-def _add_rule_columns(rule, columns: dict) -> None:
-    """Add the columns of the head of *rule* to *columns*, if unknown."""
-    name = getattr(getattr(rule.consequent, "functor", None), "name", None)
-    if isinstance(name, str) and name not in columns:
-        names = _head_names(rule.consequent.args, rule.antecedent, columns)
-        if all(names):
-            columns[name] = names
-
-
-def _query_columns(query, columns: dict):
-    """Return the column names of *query*'s result, or None if unknown."""
-    head = query.head
-    named = isinstance(getattr(head, "functor", None), Symbol)
-    terms = head.args if named else head
-    terms = terms if isinstance(terms, tuple) else (terms,)
-    whole = _whole_relation(query.body, terms, columns)
-    if named and len(terms) == 1 and len(whole or ()) < 2:
-        return [head.functor.name]
-    if whole is not None:
-        return whole
-    return _head_names(terms, query.body, columns)
-
-
-def _whole_relation(body, terms: tuple, columns: dict):
-    """
-    Return the columns of ``R`` if *body* is ``R(x)`` and *terms* ``(x,)``.
-
-    That is the body of ``obtain every R.``, whatever the arity of R.
-    """
-    functor = getattr(body, "functor", None)
-    if isinstance(functor, Symbol) and body.args == terms == terms[:1]:
-        return list(columns[functor.name]) if functor.name in columns else None
-    return None
-
-
-def _head_names(head, body, columns: dict) -> list:
-    """Return the names of the *head* terms of a rule of *body*."""
-    atoms = list(_body_atoms(body))
-    names = [_term_name(term, atoms, columns) for term in head]
-    return _unique(names)
-
-
-def _term_name(term, atoms, columns: dict):
-    """Return the name of a column of the head *term*, or None."""
-    if isinstance(term, Symbol):
-        if not _is_generated_column(term.name):
-            return term.name
-        return _variable_column(term, atoms, columns)
-    functor = getattr(term, "functor", None)
-    if functor == PROB:
-        return "probability"
-    if isinstance(functor, Constant):
-        return _aggregate_name(functor.value)
-    return None
-
-
-def _aggregate_name(function) -> str:
-    """Return the SQUALL name of the aggregate *function*."""
-    from neurolang.frontend.datalog.squall_syntax_lark import AGG_FUNC_MAP
-
-    for name, constant in AGG_FUNC_MAP.items():
-        if constant.value is function:
-            return name
-    return getattr(function, "__name__", None)
-
-
 def _body_atoms(formula):
     """
     Yield the predicates of *formula*, in order, but negated ones.
@@ -358,31 +213,6 @@ def _subformulas(formula) -> tuple:
     return tuple(getattr(formula, "formulas", ()))
 
 
-def _variable_column(variable, atoms, columns: dict):
-    """
-    Return the column of the first of *atoms* that *variable* is in.
-
-    An atom of an undeclared unary relation names it after the relation.
-    """
-    for atom in atoms:
-        if variable not in atom.args:
-            continue
-        known = columns.get(atom.functor.name)
-        if known is not None and len(known) == len(atom.args):
-            return known[atom.args.index(variable)]
-        if known is None and len(atom.args) == 1:
-            return atom.functor.name
-    return None
-
-
-def _unique(names: list) -> list:
-    """Return *names*, suffixing the repeated ones with their position."""
-    return [
-        f"{name}_{n}" if name is not None and names.count(name) > 1 else name
-        for n, name in enumerate(names)
-    ]
-
-
 def _emit(df, fmt, sort_by=None):
     """Format a DataFrame in *fmt* mode (table, csv, or json)."""
     if df.empty:
@@ -409,20 +239,17 @@ def _set_frame(ra_set, columns: list) -> pd.DataFrame:
     return pd.DataFrame(iter(ra_set), columns=columns)
 
 
-def result_to_dataframe(result, column_names=None) -> pd.DataFrame:
+def result_to_dataframe(result) -> pd.DataFrame:
     """
     Return the rows of a query *result* as a DataFrame.
 
     *result* is a relational algebra set, possibly wrapped in a
-    ``Constant``. Auto-generated column names are replaced by
-    *column_names* when given.
+    ``Constant``.
     """
     if hasattr(result, "value") and hasattr(result.value, "unwrap"):
         result = result.value.unwrap()
         if hasattr(result, "as_pandas_dataframe"):
-            return _rename_unnamed_columns(
-                result.as_pandas_dataframe().copy(deep=False), column_names
-            )
+            return result.as_pandas_dataframe().copy(deep=False)
     columns = list(getattr(result, "columns", ()))
     if columns:
         df = _set_frame(result, columns)
@@ -430,11 +257,11 @@ def result_to_dataframe(result, column_names=None) -> pd.DataFrame:
         rows = list(iter(result))
         arity = getattr(result, "arity", len(rows[0]) if rows else 0)
         df = pd.DataFrame(rows, columns=[f"c{i}" for i in range(arity)])
-    return _rename_unnamed_columns(df, column_names)
+    return df
 
 
 def _format_result(
-    result, fmt: str = "table", column_names: Optional[list[str]] = None,
+    result, fmt: str = "table",
     sort_by: Optional[list[tuple[str, bool]]] = None,
 ) -> str:
     """Format a query result for display."""
@@ -443,7 +270,7 @@ def _format_result(
     if isinstance(result, bool):
         return "true" if result else "false"
     try:
-        df = result_to_dataframe(result, column_names)
+        df = result_to_dataframe(result)
         return _emit(df, fmt, sort_by=sort_by)
     except Exception as exc:
         print(f"Warning: result formatting failed: {exc}", file=sys.stderr)
@@ -544,34 +371,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="List available dataset engines and exit.",
     )
     parser.add_argument(
-        "--grammar-json",
-        action="store_true",
-        help="Print the SQUALL Lark grammar and parser metadata as JSON "
-        "and exit (no engine needed).",
-    )
-    parser.add_argument(
-        "--squall",
-        "-s",
-        action="store_true",
-        help="Interpret the input as a SQUALL (controlled English) program "
-        "instead of classical Datalog syntax.  Supports ``define as`` "
-        "rule definitions and ``obtain`` queries.",
-    )
-    parser.add_argument(
-        "--show-datalog",
-        "-D",
-        action="store_true",
-        help="When used with --squall, print the Datalog IR (rules and "
-        "queries) that the SQUALL program compiles to, then exit.  "
-        "Useful for debugging and understanding the translation.",
-    )
-    parser.add_argument(
         "--show-rewritten",
         "-R",
         action="store_true",
         help="Build the requested engine, print the Datalog program "
         "after magic-sets rewriting, then exit without running the "
-        "chase. Useful for inspecting how a SQUALL or Datalog query "
+        "chase. Useful for inspecting how a Datalog query "
         "is rewritten before execution.",
     )
     parser.add_argument(
@@ -686,8 +491,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="QUESTION",
         default=None,
         help="Write a query answering QUESTION with an LLM and print it "
-        "(SQUALL with --squall, else Datalog, unless the configuration "
-        "sets the language). Needs the llm extra: pip install "
+        "(Datalog). Needs the llm extra: pip install "
         "'neurolang[llm]'.",
     )
     parser.add_argument(
@@ -791,49 +595,6 @@ def _execute_program(
     )
 
 
-def _execute_squall_program(
-    nl: NeurolangPDL, program_text: str, show_rewritten: bool = False,
-    show_ra=False, dry_run: bool = False,
-):
-    """
-    Execute a SQUALL (controlled English) program.
-
-    Delegates to :meth:`NeurolangPDL.execute_squall_program`, which
-    handles ``define as …`` rules and ``obtain …`` queries.
-
-    Parameters
-    ----------
-    nl :
-        Initialised engine.
-    program_text :
-        SQUALL program text.
-    show_rewritten :
-        If True, print the Datalog program after magic-sets rewriting.
-    dry_run :
-        If True, print the rewritten program and return None without
-        running the chase.
-    show_ra :
-        If True, print the named relational algebra expression
-        of each rule instead of evaluating it. A
-        :class:`~neurolang.frontend.show_ra.ShowRAOptions` selects how
-        the plans are displayed.
-
-    Returns
-    -------
-    None
-        When there are no ``obtain`` queries or when *dry_run* is True.
-    NamedRelationalAlgebraFrozenSet
-        When there is exactly one ``obtain`` query.
-    Dict[str, NamedRelationalAlgebraFrozenSet]
-        When there are multiple ``obtain`` queries.
-
-    """
-    return nl.execute_squall_program(
-        program_text, show_rewritten=show_rewritten, dry_run=dry_run,
-        show_ra=show_ra,
-    )
-
-
 def _format_ir(expr, fresh_map=None, _counter=None):
     """Backward-compat wrapper around DatalogPrettyPrinter.
 
@@ -847,49 +608,6 @@ def _format_ir(expr, fresh_map=None, _counter=None):
         Mutable counter [int] for generating fresh-variable aliases.
     """
     return DatalogPrettyPrinter(fresh_map, _counter).walk(expr)
-
-
-def _show_squall_datalog(program_text: str) -> None:
-    """Parse a SQUALL program and print the Datalog IR to stdout.
-
-    This is the backend for ``neurolang-query --squall --show-datalog``.
-    It parses the SQUALL text, then prints every rule and query using
-    :class:`DatalogPrettyPrinter` — a PatternWalker-based formatter that
-    strips type annotations, uses ``:-`` notation for rules/queries, and
-    shortens fresh variables to ``s₀``, ``s₁``, etc.
-
-    Parameters
-    ----------
-    program_text :
-        SQUALL program text.
-    """
-    from nl_core.datalog import Union as DatalogUnion
-    from neurolang.frontend.datalog.squall_syntax_lark import (
-        parser as squall_parser,
-        SquallProgram,
-    )
-    from nl_expr.logic import Union as LogicUnion
-
-    parsed = squall_parser(program_text)
-    printer = DatalogPrettyPrinter()
-
-    if isinstance(parsed, SquallProgram):
-        if parsed.queries:
-            for i, q in enumerate(parsed.queries):
-                label = parsed.query_names.get(i, f"obtain_{i}")
-                print(f"\u2500\u2500 query ({label}) \u2500\u2500")
-                print(printer.walk(q))
-                print()
-        for rule in parsed.rules:
-            print("\u2500\u2500 rule \u2500\u2500")
-            print(printer.walk(rule))
-            print()
-    elif isinstance(parsed, (DatalogUnion, LogicUnion)):
-        for f in parsed.formulas:
-            print(printer.walk(f))
-            print()
-    else:
-        print(printer.walk(parsed))
 
 
 def _list_predicates(engine_name: str, program: str = "") -> None:
@@ -1071,7 +789,7 @@ def _debug_enabled(args) -> bool:
 
 
 def report_error(
-    exc: Exception, program: str, *, squall: bool, debug: bool, nl=None,
+    exc: Exception, program: str, *, debug: bool, nl=None,
     file=None, engine_name: str = "",
 ) -> None:
     """
@@ -1092,11 +810,10 @@ def report_error(
         )
     print_formatted_error(
         exc, program,
-        language="SQUALL" if squall else "Datalog",
         known_symbols=_known_symbol_names(nl),
         file=stream,
     )
-    for note in sort_notes(exc, program, engine_name, squall):
+    for note in sort_notes(exc, program, engine_name):
         print(note, file=stream)
     if not (debug or isinstance(exc, (NeuroLangException, LarkError))):
         for line in _origin_notes(exc):
@@ -1156,7 +873,7 @@ def _run_reporting_errors(action, program: str, args, nl=None):
             return action()
     except Exception as exc:
         report_error(
-            exc, program, squall=args.squall, debug=_debug_enabled(args),
+            exc, program, debug=_debug_enabled(args),
             nl=nl, engine_name=getattr(args, "engine", ""),
         )
         sys.exit(1)
@@ -1166,8 +883,7 @@ def _dry_run_with_engine(args, **flags) -> None:
     """
     Build the requested engine and dry-run the query on it.
 
-    The query is read from ``args`` and run as SQUALL or Datalog with
-    ``dry_run=True`` plus the extra keyword ``flags``.  Exits with status
+    The query is read from ``args`` and run with ``dry_run=True`` plus the extra keyword ``flags``.  Exits with status
     1 when no query is provided.
     """
     program = _read_query(args)
@@ -1178,9 +894,8 @@ def _dry_run_with_engine(args, **flags) -> None:
         args.engine, Path(args.data_dir), args.resolution,
         use_cache=not args.no_engine_cache,
     )
-    execute = _execute_squall_program if args.squall else _execute_program
     _run_reporting_errors(
-        lambda: execute(nl, program, dry_run=True, **flags),
+        lambda: _execute_program(nl, program, dry_run=True, **flags),
         program, args, nl,
     )
 
@@ -1196,12 +911,8 @@ def _check_flag_dependencies(args) -> None:
     """
     Exit with an error when a flag is used without the flag it needs.
 
-    ``--show-datalog`` needs ``--squall``, and ``--ra-verbose`` and
-    ``--ra-analyze`` need ``--show-ra``.
+    ``--ra-verbose`` and ``--ra-analyze`` need ``--show-ra``.
     """
-    if args.show_datalog and not args.squall:
-        print("Error: --show-datalog requires --squall.", file=sys.stderr)
-        sys.exit(1)
     for flag, used in (
         ("--ra-verbose", args.ra_verbose),
         ("--ra-analyze", args.ra_analyze),
@@ -1224,24 +935,11 @@ def _run_engineless_command(args) -> bool:
     """
     Run the commands that need no engine, returning whether one ran.
 
-    These are ``--list-engines``, ``--grammar-json`` and
-    ``--show-datalog``, which are handled before the (expensive) engine
-    build.
+    This is ``--list-engines``, which is handled before the (expensive)
+    engine build.
     """
     if args.list_engines:
         engine_registry.show_engines()
-        return True
-    # --grammar-json only needs the parser, not an engine.
-    if args.grammar_json:
-        print(json.dumps(squall_grammar_metadata(), indent=2))
-        return True
-    # --show-datalog only needs the parser, not an engine.
-    if args.show_datalog:
-        program = _read_query_or_exit(args)
-        _check_flag_dependencies(args)
-        _run_reporting_errors(
-            lambda: _show_squall_datalog(program), program, args
-        )
         return True
     return False
 
@@ -1262,7 +960,7 @@ def _run_dry_run_command(args) -> bool:
     """
     Run ``--show-rewritten`` or ``--show-ra``, returning whether one ran.
 
-    Both require the requested engine (probabilistic SQUALL programs
+    Both require the requested engine (probabilistic programs
     depend on engine data and the CP-Logic solver): the engine is built,
     the rewritten program or the RA plans are printed, and the CLI exits
     without running the query. With both flags, the rewritten program is
@@ -1280,41 +978,24 @@ def _run_dry_run_command(args) -> bool:
     return False
 
 
-def _result_column_names(args, program: str) -> dict:
-    """Return the column names of the results of ``program``, by key."""
-    if not args.squall:
-        return {}
-    return squall_column_names(args.engine, program)
-
-
-def _print_result(result, args, sort_by, column_names=None) -> None:
-    """
-    Print a query ``result``, one block per ``obtain`` when a dict.
-
-    ``column_names`` maps result keys to the names of their columns, as
-    returned by :func:`squall_column_names`.
-    """
-    column_names = column_names or {}
+def _print_result(result, args, sort_by) -> None:
+    """Print a query ``result``, one block per named query when a dict."""
     if isinstance(result, dict):
         for key, sub_result in result.items():
             output = _format_result(
-                sub_result, fmt=args.format,
-                column_names=column_names.get(key), sort_by=sort_by,
+                sub_result, fmt=args.format, sort_by=sort_by,
             )
             if output:
                 print(f"── {key} ──")
                 print(output)
                 print()
         return
-    names = next(iter(column_names.values()), None)
-    output = _format_result(
-        result, fmt=args.format, column_names=names, sort_by=sort_by,
-    )
+    output = _format_result(result, fmt=args.format, sort_by=sort_by)
     if output:
         print(output)
 
 
-def _export_session(args, nl, result, column_names, program):
+def _export_session(args, nl, result, program):
     """
     Return the headless session of the REPL's ``.save`` and ``.view``
     commands (:mod:`neurolang_apps.utils.tui.nifti`) holding the *result* of
@@ -1328,18 +1009,14 @@ def _export_session(args, nl, result, column_names, program):
     from neurolang_apps.utils.tui.provenance import column_sorts
     from neurolang_apps.utils.tui.results import ResultBlock
 
-    sorts = column_sorts(nl, args.engine, program, bool(args.squall))
+    sorts = column_sorts(nl, args.engine, program)
     sort_by = _parse_sort_spec(args.sort)
-    column_names = column_names or {}
     keyed = result if isinstance(result, dict) else {"": result}
     blocks = []
     for key, value in keyed.items():
         if value is None or isinstance(value, bool):
             continue
-        names = column_names.get(key) if isinstance(result, dict) else (
-            next(iter(column_names.values()), None)
-        )
-        df = result_to_dataframe(value, names)
+        df = result_to_dataframe(value)
         if not df.empty:
             df = sort_dataframe(df, sort_by)
         block_sorts = sorts.get(key) if isinstance(result, dict) else (
@@ -1351,12 +1028,12 @@ def _export_session(args, nl, result, column_names, program):
     return SimpleNamespace(
         settings=SimpleNamespace(engine_name=args.engine), _nl=nl,
         results=blocks, failed=False,
-        results_query=(program, bool(args.squall)),
+        results_query=(program,),
         console=Console(stderr=True), err_console=Console(stderr=True),
     )
 
 
-def _save_and_view(result, args, column_names, nl, program) -> None:
+def _save_and_view(result, args, nl, program) -> None:
     """
     Save the *result* of *program* in ``--save`` and show its image with
     ``--view``, as the REPL's ``.save`` and ``.view`` do for its last
@@ -1380,7 +1057,7 @@ def _save_and_view(result, args, column_names, nl, program) -> None:
             "--save and --view need the optional dependencies of the "
             "interactive mode", "tui",
         )
-    session = _export_session(args, nl, result, column_names, program)
+    session = _export_session(args, nl, result, program)
     if not session.results:
         print("Error: the query gave no result to save.", file=sys.stderr)
         sys.exit(1)
@@ -1417,13 +1094,11 @@ def _run_query(args) -> None:
 
     t0 = time.perf_counter()
     sort_by = _parse_sort_spec(args.sort)
-    execute = _execute_squall_program if args.squall else _execute_program
     result = _run_reporting_errors(
-        lambda: execute(nl, program), program, args, nl
+        lambda: _execute_program(nl, program), program, args, nl
     )
-    column_names = _result_column_names(args, program)
-    _print_result(result, args, sort_by, column_names)
-    _save_and_view(result, args, column_names, nl, program)
+    _print_result(result, args, sort_by)
+    _save_and_view(result, args, nl, program)
 
     elapsed = time.perf_counter() - t0
     print(f"Query completed in {elapsed:.2f} s", file=sys.stderr, flush=True)
@@ -1431,8 +1106,6 @@ def _run_query(args) -> None:
 
 _NOT_INTERACTIVE_FLAGS = (
     ("--list-engines", "list_engines"),
-    ("--grammar-json", "grammar_json"),
-    ("--show-datalog", "show_datalog"),
     ("--list-predicates", "list_predicates"),
     ("--list-sets", "list_sets"),
 )
@@ -1457,7 +1130,6 @@ def _tui_settings(args, tui, argv=()):
     """
     return tui.TuiSettings(
         engine_name=args.engine,
-        squall=args.squall,
         output_format=args.format,
         sort_by=_parse_sort_spec(args.sort),
         show_ra=args.show_ra,
@@ -1612,7 +1284,6 @@ def _run_mcp(args) -> None:
     """Build the engine and serve the REPL on it to an MCP client."""
     for flag, dest in (
         ("--interactive", "interactive"), ("--ask", "ask"),
-        ("--squall", "squall"),
     ):
         if getattr(args, dest):
             print(f"Error: --mcp cannot be used with {flag}.", file=sys.stderr)
@@ -1637,8 +1308,6 @@ def _run_mcp(args) -> None:
 
 def _ask_language(args, config) -> str:
     """Return the language of the query of ``--ask``."""
-    if args.squall:
-        return "squall"
     if config.assistant.language != "auto":
         return config.assistant.language
     return "datalog"
@@ -1796,11 +1465,6 @@ def _run_ask(args) -> None:
         result.commented if commented else result.query, language,
         sys.stdout,
     ))
-    if result.commented and not commented:
-        # SQUALL has no comments: its rules explained go to stderr.
-        print(query_highlight.highlight(
-            result.commented, language, sys.stderr
-        ), file=sys.stderr)
     if result.explanation:
         print(f"-- {result.explanation}", file=sys.stderr)
     if result.back_translation:
@@ -1811,15 +1475,12 @@ def _run_ask(args) -> None:
             f"question: {result.verification}", file=sys.stderr,
         )
     if args.run or args.save or args.view:
-        args.squall = language == "squall"
-        execute = _execute_squall_program if args.squall else _execute_program
         output = _run_reporting_errors(
-            lambda: execute(nl, result.query), result.query, args, nl
+            lambda: _execute_program(nl, result.query), result.query, args, nl
         )
         sort_by = _parse_sort_spec(args.sort)
-        column_names = _result_column_names(args, result.query)
-        _print_result(output, args, sort_by, column_names)
-        _save_and_view(output, args, column_names, nl, result.query)
+        _print_result(output, args, sort_by)
+        _save_and_view(output, args, nl, result.query)
 
 
 def main(argv: Optional[list] = None) -> None:

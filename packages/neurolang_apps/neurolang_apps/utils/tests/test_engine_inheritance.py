@@ -198,17 +198,6 @@ def test_a_base_reached_twice_is_merged_once():
     assert cfg["atlases"] == {"a": {"n": 2}}
 
 
-def test_hidden_predicates_are_concatenated():
-    engines = {
-        "a": {"hidden_predicates": ["p", "q"]},
-        "b": {"hidden_predicates": ["q", "r"]},
-        "both": {"extends": ["a", "b"]},
-    }
-    assert resolve_engine_config(engines, "both")["hidden_predicates"] == [
-        "p", "q", "r"
-    ]
-
-
 def test_acknowledgements_are_concatenated():
     engines = {
         "atlas": {"acknowledgements": ["Atlas: Someone (2010)."]},

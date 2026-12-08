@@ -7,7 +7,7 @@ engines:
   # concrete engines pull it in with ``extends`` (a name or a list of
   # names).  Mappings are merged key by key, ``datalog_init`` rules and
   # the ``builtins`` / ``downloads`` / ``ontologies`` /
-  # ``assistant_examples`` / ``hidden_predicates`` / ``python_init`` lists
+  # ``assistant_examples`` / ``python_init`` lists
   # are concatenated, parent first, and any other value is overridden by
   # the extending engine.  Set a mapping entry to ``null`` to drop it.  A
   # base reached twice is merged once.
@@ -69,7 +69,6 @@ engines:
       schaefer_voxels(i, j, k, l) :- schaefer(l, r), contains(r, (i, j, k)).
       schaefer_label(l) :- schaefer(l, r)
       labels(l, i, j, k) :- schaefer_voxels(i, j, k, l)
-    hidden_predicates: [schaefer_voxels]
     # The full names of the regions of the atlases, and the abbreviations
     # of their labels: files of this package, made by
     # tools/make_atlas_names.py of its sources (Destrieux et al. 2010,
@@ -756,11 +755,6 @@ engines:
       # selected_study:
       #  source: study
       #  description: "Uniform probabilistic choice over studies"
-    # Symbols withheld from the SQUALL completion: their argument order
-    # breaks sentences (``a Study peak_reported …`` binds the study to a
-    # voxel index).  They stay usable when typed; ``reports`` and
-    # ``labels`` are the forms that read as SQUALL verbs.
-    hidden_predicates: [peak_reported, schaefer_voxels]
     # The relations the probabilistic solver reads as sparse matrices when
     # it computes sums of products as contractions: ``activated`` as a
     # voxel x study matrix, the activations of the atlases as region x
@@ -784,7 +778,7 @@ engines:
     materialised: [mentions, term_in_study, term_studies]
     # The sorts of the entities the predicates relate, declared once: the
     # columns an entity spans and their type.  A sort of N > 1 columns
-    # reads ``in ND`` in SQUALL (``every Voxel in 3D``).
+    # spans N columns of its predicates' arguments.
     #
     # ``space`` tells what the columns of a sort of points are, for
     # ``.save out.nii.gz`` in the REPL, which writes a result on a grid:
@@ -991,9 +985,7 @@ engines:
           - voxel
       weighted_mention:
         description: >-
-          Every TF-IDF weight of a term in a study, as term_in_study_tfidf;
-          reads in SQUALL as
-          every Weighted_mention (?s; ?t; ?w) such that ?w is greater than 0.1
+          Every TF-IDF weight of a term in a study, as term_in_study_tfidf
         arguments:
           - study
           - term

@@ -38,8 +38,6 @@ def test_the_engine_is_neurosynth_and_tracts():
     # mni_atlases, a base of both, is merged once
     assert cfg["datalog_init"].count(
         "schaefer_label(l) :- schaefer(l, r)") == 1
-    assert {"peak_reported", "schaefer_voxels"} <= set(
-        cfg["hidden_predicates"])
     assert cfg["requires_mni_mask"]
     assert "study_abstracts" in cfg["text_embeddings"]
     predicates = engine_registry.get_predicates("neurosynth_tracts")
@@ -62,7 +60,7 @@ def test_the_streamlines_joining_regions_are_streamlines():
         "ans(s, l1, l2) :- connects(s, l1, l2)"
     )
     (sorts,) = column_sorts(
-        NeurolangPDL(), "neurosynth_tracts", program, squall=False
+        NeurolangPDL(), "neurosynth_tracts", program
     ).values()
     assert [sort.sort for sort in sorts] == [
         nifti.STREAMLINE_SORT, "label", "label"

@@ -18,10 +18,6 @@ examples:
     - "ans(i, j, k, uniformity) :- uniformity_llm('cortical response to noxious heat applied to the skin', i, j, k, uniformity)"
     - "ans(concept) :- cogat_term(c, 'attention'), cogat_subclass_of(x, c), cogat_term(x, concept)"
     - "ans(study) :- cogat_term(c, 'attention'), cogat_subclass_of(x, c), cogat_term(x, t), mentions(study, t)"
-  squall:
-    - "obtain every Study that mentions 'pain'."
-    - "obtain every Weighted_mention (?s; ?t; ?w) such that ?t is 'pain' and ?w is greater than 0.1."
-    - "obtain every Voxel (?i; ?j; ?k) that a Study that mentions 'pain' reports."
 
 # Questions on the coordinate-based meta-analysis engines (neurosynth,
 # neurostore) with their Datalog queries: the few-shot examples of the

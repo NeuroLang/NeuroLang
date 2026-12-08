@@ -2,8 +2,7 @@
 Submissions to the engine of the interactive REPL.
 
 A submission is one input of the REPL: a Datalog program of one or more
-rules, facts and possibly a query, or a SQUALL program of one or more
-sentences. It runs in a scope of its own (:class:`Submission`), whose
+rules, facts and possibly a query. It runs in a scope of its own (:class:`Submission`), whose
 symbols are committed to the session's scope only if the whole
 submission succeeds, and then tells what it defined, one line per
 predicate (:meth:`Submission.definitions`). The symbols of a submission
@@ -17,10 +16,6 @@ from nl_core.datalog import Fact, Union as DatalogUnion
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Constant, Query
 from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
-from neurolang.frontend.datalog.squall_syntax_lark import (
-    SquallProgram,
-    parser as squall_parser,
-)
 
 from neurolang_apps.utils.predicate_catalog import is_user_symbol
 
@@ -78,21 +73,17 @@ def _datalog_outline(nl, program: str) -> tuple:
     return has_query, facts
 
 
-def submission_outline(nl, program: str, squall: bool) -> tuple:
+def submission_outline(nl, program: str) -> tuple:
     """
     Return whether *program* has a query, and the predicates of its facts.
 
-    A query is an ``ans`` rule in Datalog and an ``obtain`` in SQUALL,
-    whose programs have no facts. A program that does not parse counts
-    as a query, without facts: running it reports the error.
+    A program that does not parse counts as a query, without facts:
+    running it reports the error.
     """
     try:
-        if not squall:
-            return _datalog_outline(nl, program)
-        parsed = squall_parser(program)
+        return _datalog_outline(nl, program)
     except Exception:
         return True, set()
-    return isinstance(parsed, SquallProgram) and bool(parsed.queries), set()
 
 
 def _commit(symbols, session) -> dict:

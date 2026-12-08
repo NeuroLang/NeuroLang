@@ -35,8 +35,7 @@ Registers the following predicates:
 The ``datalog_init`` of the engine (``engines.yaml``) also derives
 ``mentions(study_id, term)`` and ``reports(study_id, i, j, k)``.
 
-Predicate names are lowercase to match SQUALL's case-folding convention
-(see ``intransitive`` in ``squall_syntax_lark.py``).
+Predicate names are lowercase.
 """
 
 import json

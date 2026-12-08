@@ -66,16 +66,12 @@ def run_command(app, line: str) -> None:
     Run the dot-command on *line*, reporting unknown commands.
 
     A line ``.name(...)`` whose name is not a dot-command is a Datalog
-    command of the engine, run as a Datalog statement in either mode.
+    command of the engine, run as a Datalog statement.
     """
     name, _, arg = line.strip().partition(" ")
     cmd = COMMANDS.get(name.lower())
     if cmd is None and _ENGINE_COMMAND.match(line.strip()):
-        squall, app.settings.squall = app.settings.squall, False
-        try:
-            app._execute_and_display(line.strip())
-        finally:
-            app.settings.squall = squall
+        app._execute_and_display(line.strip())
         return
     if cmd is None:
         app.failed = True
@@ -102,13 +98,9 @@ def engine_relations(engine_name: str) -> list:
 
 
 def uses_predicates(query: str, names) -> bool:
-    """
-    Whether *query* uses one of the predicates *names*: as ``name(`` in
-    Datalog (a query with ``:-``), as the word, in any case, in SQUALL.
-    """
-    pattern = r"\b({})\s*\(" if ":-" in query else r"(?i)\b({})\b"
+    """Whether *query* uses one of the predicates *names*, as ``name(``."""
     return bool(names) and re.search(
-        pattern.format("|".join(map(re.escape, names))), query
+        r"\b({})\s*\(".format("|".join(map(re.escape, names))), query
     ) is not None
 
 
@@ -116,8 +108,8 @@ def engine_examples(engine_name: str, left_out=frozenset()) -> dict:
     """
     Return example queries on the engine for each language.
 
-    The result is a dict from ``"datalog"`` and ``"squall"`` to a list
-    of queries, the first being the one to try first. They are those of
+    The result is a dict from ``"datalog"`` to a list of queries, the
+    first being the one to try first. They are those of
     the engine's ``examples`` in its configuration, but for those using
     the predicates *left_out*, or else the query obtaining the first
     relation it declares. It is empty when the engine declares neither.
@@ -128,7 +120,7 @@ def engine_examples(engine_name: str, left_out=frozenset()) -> dict:
     declared = config.get("examples") or {}
     examples = {
         language: queries
-        for language in ("datalog", "squall")
+        for language in ("datalog",)
         if (queries := [
             query for query in declared.get(language) or ()
             if not uses_predicates(query, left_out)
@@ -143,22 +135,18 @@ def _relation_examples(engine_name: str) -> dict:
     for name, info in predicates.items():
         columns = ", ".join(info.get("columns", []))
         if columns:
-            return {
-                "datalog": [f"ans({columns}) :- {name}({columns})"],
-                "squall": [f"obtain every {name}."],
-            }
+            return {"datalog": [f"ans({columns}) :- {name}({columns})"]}
     return {}
 
 
 KEYS_HELP = """
 [bold cyan]Keys:[/bold cyan]
   Enter                run the statement; an unfinished one (open bracket,
-                       trailing ',' or ':-', SQUALL without its final '.')
-                       continues on a new line, an empty line runs it
+                       trailing ',' or ':-') continues on a new line, an
+                       empty line runs it
   Alt+Enter, Ctrl+J    insert a newline (write a multi-line statement)
   Tab                  complete commands, predicates, their columns and
-                       the syntax; in SQUALL, the nouns and the verbs
-                       that fit; Shift+Tab goes back
+                       the syntax; Shift+Tab goes back
   Right arrow          accept the suggestion from the history (grey text)
   Up/Down              previous/next line or history entry
   Ctrl+R               search the history backwards (Ctrl+S forwards)
@@ -174,7 +162,7 @@ def help_text(engine_name: str = "") -> str:
     lines = [
         "[bold yellow]Interactive NeuroLang Query REPL[/bold yellow]",
         "",
-        "Type a Datalog (or SQUALL) query and press Enter to run it.",
+        "Type a Datalog query and press Enter to run it.",
         "",
         "[bold cyan]Dot commands:[/bold cyan]",
     ]
@@ -201,73 +189,10 @@ def _example_lines(engine_name: str) -> list:
     examples = engine_examples(engine_name)
     if not examples:
         return []
-    datalog = examples.get("datalog", [])
-    squall = examples.get("squall", [])
     return [
         f"[bold cyan]Examples ({engine_name}):[/bold cyan]",
-        *(f"  {escape(query)}" for query in datalog),
-        "  .more", "  .mode squall",
-        *(f"  {escape(query)}" for query in squall),
+        *(f"  {escape(query)}" for query in examples.get("datalog", [])),
     ]
-
-
-SQUALL_PRIMER = """[bold yellow]SQUALL primer[/bold yellow]
-  obtain every Study that mentions 'pain'.     a query; a sentence ends with .
-  define as Pain_study every Study that mentions 'pain'.
-                         a rule, then: obtain every Pain_study.
-  [cyan]Nouns[/cyan]      capitalised predicates, folded to lowercase: Study is study
-  [cyan]Verbs[/cyan]      relate two things, subject first: a Study mentions a Term
-  [cyan]Variables[/cyan]  ?s names a column: every Study ?s that mentions 'pain';
-             a tuple names several: every Weighted_mention (?s; ?t; ?w)
-  [cyan]Strings[/cyan]    'pain' or "working memory"
-  [cyan]in ND[/cyan]      a noun of N columns: every Voxel in 3D, or (?i; ?j; ?k)
-  [cyan]Results[/cyan]    obtain the Count of the Study that mentions 'pain'.
-             obtain every Study that mentions 'pain' as Pain.
-  [cyan]Probability[/cyan]
-    define as Pain_selected with inferred probability every Study that is
-      a Selected_study and that mentions 'pain'.   adds a probability
-    define as Activation with probability every Voxel in 3D that a
-      Selected_study reports conditioned to every Selected_study that
-      mentions 'pain'."""
-
-
-def squall_primer(engine_name: str = "") -> str:
-    """
-    Return the SQUALL primer, with the engine's sorts and examples.
-
-    The sorts shown are those of several columns, which nouns read
-    ``in ND``; the examples are the engine's SQUALL examples.
-    """
-    lines = [SQUALL_PRIMER]
-    sorts = _sorts_in_nd(engine_name)
-    if sorts:
-        lines.append(f"[bold cyan]Entities in ND ({engine_name}):[/bold cyan]")
-        lines += [_sort_line(sort) for sort in sorts]
-    examples = engine_examples(engine_name).get("squall", [])
-    if examples:
-        lines.append(f"[bold cyan]Examples ({engine_name}):[/bold cyan]")
-        lines += [f"  {escape(query)}" for query in examples]
-    return "\n".join(lines)
-
-
-def _sorts_in_nd(engine_name: str) -> list:
-    """Return the sorts of several columns the engine declares."""
-    if not engine_name:
-        return []
-    return [
-        sort for sort in engine_registry.get_sorts(engine_name).values()
-        if len(sort.columns) > 1
-    ]
-
-
-def _sort_line(sort) -> str:
-    """Return the primer's line on the *sort* of several columns."""
-    signature = f"{sort.name}({', '.join(sort.columns)})"
-    dimension = f"in {len(sort.columns)}D"
-    description = sort.description or dimension
-    if dimension not in description:
-        description = f"{dimension} · {description}"
-    return escape(f"  {signature:<22} {description}")
 
 
 def _print_panel(app, text: str) -> None:
@@ -280,51 +205,35 @@ HELP_TOPICS = {}
 
 
 @command(
-    ".help", "Show this help, a primer on SQUALL, or help on a topic",
-    ".help [squall|TOPIC]",
+    ".help", "Show this help, or help on a topic", ".help [TOPIC]",
 )
 def cmd_help(app, arg: str) -> None:
     """
-    Print the help text, and the SQUALL primer in SQUALL mode.
-
-    ``.help squall`` prints the primer alone, and ``.help TOPIC`` the
-    help on a topic of :data:`HELP_TOPICS`.
+    Print the help text; ``.help TOPIC`` prints the help on a topic of
+    :data:`HELP_TOPICS`.
     """
     topic = arg.strip().lower()
-    engine = app.settings.engine_name
     if topic in HELP_TOPICS:
         _print_panel(app, HELP_TOPICS[topic])
-        return
-    if topic not in ("", "squall"):
-        topics = " or ".join(f".help {t}" for t in ("squall", *HELP_TOPICS))
+    elif topic:
+        topics = " or ".join(f".help {t}" for t in HELP_TOPICS)
         app.console.print(
             f"No help on {topic!r}: use .help, {topics}.",
             style="yellow", markup=False,
         )
-        return
-    if not topic:
-        _print_panel(app, help_text(engine))
-    if topic or app.settings.squall:
-        _print_panel(app, squall_primer(engine))
+    else:
+        _print_panel(app, help_text(app.settings.engine_name))
 
 
-def _language(squall: bool):
-    """Return the ``.mode`` setter of the SQUALL or Datalog language."""
-    def set_mode(app) -> str:
-        app.settings.squall = squall
-        return "SQUALL" if squall else "Datalog"
-    return set_mode
-
-
-MODES = {"datalog": _language(False), "squall": _language(True)}
+# The ``.mode`` setters, by name; the editing modes register theirs.
+MODES = {}
 
 
 @command(
-    ".mode", "Switch the query language or the editing mode",
-    ".mode datalog|squall|vi|emacs",
+    ".mode", "Switch the editing mode", ".mode vi|emacs",
 )
 def cmd_mode(app, arg: str) -> None:
-    """Switch between Datalog and SQUALL input, or vi and emacs editing."""
+    """Switch between vi and emacs editing."""
     mode = arg.strip().lower()
     set_mode = MODES.get(mode)
     if set_mode is None:

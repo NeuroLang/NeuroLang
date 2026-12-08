@@ -190,9 +190,8 @@ class Reply:
     the HTML pages of the brain viewer the submission made (``.view``),
     *tables* its results (see :func:`table_payload`), *failed* tells
     whether a statement of it failed, *prompt* is the query the assistant wrote, for the page
-    to put in its input, and *mode* the language of the REPL, ``datalog``
-    or ``squall``, which the assistant may have switched, *predicates*
-    those of the engine and the session (see :meth:`WebRepl.predicates`),
+    to put in its input, *predicates* those of the engine and the session
+    (see :meth:`WebRepl.predicates`),
     *ratable* whether it was a query or an answer of the assistant,
     which :meth:`WebRepl.rate_answer` can share, and *graph* the HTML page
     of the graph of the query it ran, or that ``.graph`` showed (see
@@ -209,7 +208,6 @@ class Reply:
     failed: bool = False
     tables: List[dict] = field(default_factory=list)
     prompt: str = ""
-    mode: str = "datalog"
     predicates: List[dict] = field(default_factory=list)
     ratable: bool = False
     graph: str = ""
@@ -648,7 +646,6 @@ class WebRepl:
             }
         return Reply(
             self._output(), viewers, self.app.failed, self._tables, prompt,
-            "squall" if self.app.settings.squall else "datalog",
             self.predicates(), self._rated is not None, self._graph, tokens,
             self.uploads(),
         )
@@ -770,7 +767,7 @@ class WebRepl:
                 continue
             queries = {
                 language: entry[language].strip()
-                for language in ("datalog", "squall") if entry.get(language)
+                for language in ("datalog",) if entry.get(language)
             }
             topic = entry.get("topic") or question_topic(
                 question, queries.get("datalog", "")

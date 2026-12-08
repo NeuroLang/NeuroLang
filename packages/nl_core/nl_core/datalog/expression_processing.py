@@ -1373,9 +1373,8 @@ class EqualitySymbolLeftHandSideNormaliseMixin(PatternWalker):
 def is_inlineable_equality(formula):
     """Check if *formula* is ``eq(Symbol, Constant)``.
 
-    This pattern appears in SQUALL queries such as
-    ``?x is 'value'`` which the frontend translates to
-    ``eq(x, Constant('value'))``.
+    This pattern appears in queries such as ``x == 'value'``, which the
+    frontend translates to ``eq(x, Constant('value'))``.
     """
     try:
         is_eq_functor = formula.functor == Constant(operator.eq)

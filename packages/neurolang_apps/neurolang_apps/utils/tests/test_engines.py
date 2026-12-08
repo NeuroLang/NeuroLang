@@ -472,36 +472,6 @@ class TestNeurosynthEngineVocabulary:
             "neurosynth"
         )
 
-    @pytest.mark.squall
-    def test_weighted_mention_reads_in_squall(self):
-        """Check a SQUALL sentence on ``weighted_mention`` gets its rows."""
-        from neurolang.frontend import NeurolangPDL
-        from neurolang_apps.utils import engine_registry
-
-        datalog_init = engine_registry.get_engine_config("neurosynth")[
-            "datalog_init"
-        ]
-        rule = next(
-            line.strip() for line in datalog_init.splitlines()
-            if line.strip().startswith("weighted_mention(")
-        )
-        nl = NeurolangPDL()
-        nl.add_tuple_set(
-            [(10, "pain", 0.5), (11, "pain", 0.05), (11, "fear", 0.4)],
-            name="term_in_study_tfidf",
-        )
-        nl.execute_datalog_program(rule)
-        result = nl.execute_squall_program(
-            "obtain every Weighted_mention (?s; ?t; ?w) "
-            "such that ?t is 'pain' and ?w is greater than 0.1."
-        )
-        rows = {
-            tuple(row)
-            for row in result.as_pandas_dataframe()[["s", "t", "w"]].values
-        }
-        assert rows == {(10, "pain", 0.5)}
-
-
 _FAKE_ATLASES = {
     "schaefer": "17Networks LH DefaultA PCC 1",
     "destrieux": "L G temporal middle",
@@ -752,14 +722,6 @@ class TestNeurosynthDeclarations:
                     small_neurosynth, solution, name, argument, start
                 )
                 start += len(argument.columns)
-
-    def test_hidden_predicates_are_declared(self):
-        """Check the hidden predicates are declared predicates."""
-        from neurolang_apps.utils import engine_registry
-
-        hidden = engine_registry.get_hidden_predicates("neurosynth")
-        assert hidden == {"peak_reported", "schaefer_voxels"}
-        assert hidden <= set(engine_registry.get_predicates("neurosynth"))
 
     def test_probability_declared_for_the_choice(self):
         """Check the choices over the studies and the voxels, and the

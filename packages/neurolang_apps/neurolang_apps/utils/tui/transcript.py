@@ -42,24 +42,17 @@ _STATE_COMMANDS = (".mode", ".load", ".image", ".drop", ".clear")
 _SETTERS = (".sort", ".format", ".ra", ".rewritten", ".head")
 
 
-def _mode_name(squall: bool) -> str:
-    """Return the name of the language: ``SQUALL`` or ``Datalog``."""
-    return "SQUALL" if squall else "Datalog"
-
-
 @dataclass
 class Entry:
     """
     A statement or a dot-command run in the session.
 
-    *kind* is ``statement`` or ``command`` and *squall* the mode it ran
-    in; *output* is the plain text it printed, cut after
+    *kind* is ``statement`` or ``command``; *output* is the plain text it printed, cut after
     :data:`MAX_OUTPUT_LINES` lines.
     """
 
     text: str
     kind: str
-    squall: bool
     started: datetime
     elapsed: float = 0.0
     failed: bool = False
@@ -142,7 +135,6 @@ class Transcript:
         self.engine_name = settings.engine_name
         self.data_dir = settings.data_dir
         self.command_line = settings.command_line
-        self.squall = settings.squall
         self.initial_commands = initial_commands(settings)
         self.max_lines = max_lines
         self.entries: list = []
@@ -153,13 +145,13 @@ class Transcript:
         return _Tee(stream, self)
 
     @contextmanager
-    def record(self, text: str, kind: str, squall: bool):
+    def record(self, text: str, kind: str):
         """
         Record the entry *text* of *kind* run in the block.
 
         The entry is yielded so that the block can mark it as failed.
         """
-        entry = Entry(text, kind, squall, datetime.now())
+        entry = Entry(text, kind, datetime.now())
         self.capture = _Capture(self.max_lines)
         t0 = time.perf_counter()
         try:
@@ -186,7 +178,6 @@ class Transcript:
         items = [
             ("Engine", self.engine_name or "(none)"),
             ("Data directory", self.data_dir),
-            ("Initial mode", _mode_name(self.squall)),
             ("Started", f"{self.started:%Y-%m-%d %H:%M:%S}"),
             ("NeuroLang version", neurolang.__version__),
             ("Command line", self.command_line and f"`{self.command_line}`"),
@@ -215,7 +206,7 @@ class Transcript:
 
 def initial_commands(settings) -> list:
     """Return the dot-commands setting the session's *settings*."""
-    commands = [f".mode {_mode_name(settings.squall).lower()}"]
+    commands = []
     if settings.output_format != "table":
         commands.append(f".format {settings.output_format}")
     if settings.sort_by:
@@ -243,8 +234,8 @@ def entry_markdown(number: int, entry: Entry) -> str:
     """Return the Markdown section of the *number*-th *entry*."""
     title = [str(number), f"{entry.started:%H:%M:%S}"]
     if entry.kind == "statement":
-        title += [_mode_name(entry.squall), f"{entry.elapsed:.2f} s"]
-        language = "squall" if entry.squall else "datalog"
+        title.append(f"{entry.elapsed:.2f} s")
+        language = "datalog"
     else:
         title.append("command")
         language = "text"
