@@ -593,6 +593,12 @@ Unreleased
   function or a constant of the engine (``count``, ``sum``, ``max``,
   ``log``...) is refused with "`count` is a function of the engine",
   instead of failing with ``AttributeError``.
+- The containment test of the lifted solvers (``is_contained``) froze a
+  variable into the constant of its name, so that :math:`R(a)`, with the
+  constant :math:`a`, was found to contain :math:`\exists a\, R(a)`: a
+  wrong containment could cancel a term of inclusion–exclusion or remove
+  a disjunct. Variables are frozen into values different from every
+  constant.
 
 - A query of the Python query builder whose body holds a formula under
   ``&``, ``nl.exists(...)`` or ``nl.expect(...)`` (``nl.query((e.x,), e.a[e.x]
