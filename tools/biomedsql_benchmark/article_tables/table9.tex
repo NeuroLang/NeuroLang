@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Summary of the scaling grid, median \texttt{load + infer} (\texttt{scaling/RESULTS.md}, \texttt{scaling/results/tables.md}; NeuroLang at \texttt{f212ec64b}, the others reused from amendment 1). T/O: timeout at 30 min; OOM: out of memory at 32 GiB.}
+\label{tab:9}
+\begin{tabular}{lllll}
+\toprule
+Query & NeuroLang at 10\textasciicircum{}6 & ProbLog & Scallop exact & Scallop top-3 at 10\textasciicircum{}6 (approx.) \\
+\midrule
+S1 & 6.08 s & 279 s at 10\textasciicircum{}6 & 46 s at 1000, OOM at 3162 & 12 s \\
+S2 & 6.66 s & 193 s at 10\textasciicircum{}5, T/O at 316228 & 153 s at 3162, OOM at 10\textasciicircum{}4 & 20 s \\
+S3 & 5.66 s & 699 s at 10\textasciicircum{}5, OOM at 316228 & OOM at 100 & 16 s \\
+S4 & 6.43 s (tuned) / 5.69 s & 23 s at 10\textasciicircum{}4, OOM at 31623 & OOM at 100 & 15 s \\
+S5 & 7.50 s (tuned) / 7.87 s & 0.35 s at 1000, OOM at 3162 & OOM at 100 & 16 s \\
+S6 & 5.57 s & per answer: 357 s at 10\textasciicircum{}5, T/O at 316228 & 8.26 s at 3162, OOM at 10\textasciicircum{}4 & 20 s \\
+U1 & OOM at 100 (647 tuples) & 0.39 s at 100, OOM at 316 & OOM at 100 & 118 s at 10\textasciicircum{}4, OOM at 31623 \\
+U2 & 2.13 s at 100, T/O at 316 & 2.5 s at 316, OOM at 1000 & OOM at 100 & 25 s at 10\textasciicircum{}5, OOM at 316228 \\
+\bottomrule
+\end{tabular}
+\end{table}
