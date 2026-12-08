@@ -928,6 +928,20 @@ def test_the_page_uploads_an_ontology_that_ontology_loads(repl):
     }
 
 
+def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
+    """The list of the uploads says the file is an ontology, not what
+    relations were loaded from it, which .rename and .drop work on."""
+    repl.upload("staff.ttl", b"""
+        @prefix ex: <http://example.org/> .
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        ex:Employee a owl:Class .""")
+    assert "ontology" not in repl.uploads()["files"][0]
+    reply = repl.submit(".ontology staff.ttl")
+    assert not reply.failed
+    file, = reply.uploads["files"]
+    assert file["loaded"] == [] and file["ontology"] == 1
+
+
 def test_the_page_uploads_an_image_that_image_loads(repl):
     """A NIfTI image the page uploads is loaded by .image, replacing the
     image of the session; an engine that cannot decode it gives no query."""

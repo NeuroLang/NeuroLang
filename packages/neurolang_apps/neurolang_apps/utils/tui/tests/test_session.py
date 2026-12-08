@@ -839,6 +839,25 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
+    """Not as a relation, which .rename and .drop would not find: the
+    uploads say it is an ontology, with its predicates, until .clear."""
+    from neurolang_apps.utils.tui.session import store_upload
+
+    store_upload(app, "staff.ttl", ontology.read_bytes())
+    assert "not loaded" in _command(app, ".uploads")
+    app._handle_dot_command(".ontology staff.ttl")
+    out = _command(app, ".uploads")
+    assert "ontology" in out and "ontology: 2 predicates" in out
+    assert app.uploads.listing()[0]["loaded"] == []
+    assert "stays in this session (.clear removes it)" in _command(
+        app, ".uploads remove staff.ttl"
+    )
+    store_upload(app, "staff.ttl", ontology.read_bytes())
+    _command(app, ".clear")
+    assert "not loaded" in _command(app, ".uploads")
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")

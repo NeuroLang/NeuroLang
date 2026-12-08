@@ -808,8 +808,7 @@ def cmd_ontology(app, arg: str) -> None:
                      + ("." if source in app.loaded_ontologies else
                         ", by the engine."))
         return
-    data = None if "endpoint" in entry else \
-        app._read_upload(source, "ontology")
+    data = None if "endpoint" in entry else app.uploads.get(source)
     if data is not None:
         from rdflib.util import guess_format
 
@@ -897,9 +896,10 @@ def cmd_uploads(app, arg: str) -> None:
         table.add_row(
             upload["name"],
             "tractogram" if is_tractogram(upload["name"])
-            else "image" if is_image(upload["name"]) else "table",
+            else "image" if is_image(upload["name"])
+            else "ontology" if is_ontology(upload["name"]) else "table",
             _megabytes(upload["size"]), _ago(upload["age"]),
-            ", ".join(upload["loaded"]) or "not loaded",
+            _loaded_as(app, upload),
         )
     app.console.print(table)
     app.console.print(
@@ -907,6 +907,15 @@ def cmd_uploads(app, arg: str) -> None:
         f"{app.uploads.most_all >> 20} MB used; a file takes at most "
         f"{app.uploads.most_file >> 20} MB.", markup=False,
     )
+
+
+def _loaded_as(app, upload: dict) -> str:
+    """Return what the file *upload* was loaded as: its relations, or the
+    predicates of the ontology it is (``.ontology``)."""
+    ontology = app.loaded_ontologies.get(upload["name"])
+    if ontology is not None:
+        return f"ontology: {_plural(len(ontology), 'predicate')}"
+    return ", ".join(upload["loaded"]) or "not loaded"
 
 
 def _remove_upload(app, name: str) -> None:
@@ -919,6 +928,9 @@ def _remove_upload(app, name: str) -> None:
         return
     loaded = listing.get(name, {}).get("loaded", [])
     message = f"removed {name}"
+    if name in app.loaded_ontologies:
+        message += ("; the ontology, loaded from it, stays in this "
+                    "session (.clear removes it)")
     if loaded:
         relations = ", ".join(loaded)
         message += (f"; {relations}, loaded from it, "
