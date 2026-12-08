@@ -231,13 +231,13 @@ def test_show_ra_reports_unsolvable_query_error(show_ra, capsys):
     """
     Check that show-ra reports why a query without magic sets fails.
 
-    The query uses the predicate ``q``, which does not exist. Show-ra
+    The query uses the predicate ``P`` with a wrong number of arguments. Show-ra
     used to hide the error and print a deterministic plan.
     """
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="P")
-    with pytest.raises(SymbolNotFoundError, match="Symbol not found q"):
-        nl.execute_datalog_program("ans(x) :- q(x)", show_ra=show_ra)
+    with pytest.raises(WrongArgumentsInPredicateError, match="`P` has 1 columns but is used with 2"):
+        nl.execute_datalog_program("ans(x) :- P(x, y)", show_ra=show_ra)
     assert "── deterministic stratum ──" not in capsys.readouterr().out
 
 

@@ -88,7 +88,7 @@ def test_transcript_records_every_entry(session, scores, tmp_path):
     assert re.search(r"- Started: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\n", text)
     assert "- NeuroLang version: " in text
     assert len(re.findall(r"^## \d+ · ", text, re.MULTILINE)) == 9
-    assert re.search(r"## 2 · \d\d:\d\d:\d\d · Datalog · \d+\.\d\d s\n", text)
+    assert re.search(r"## 2 · \d\d:\d\d:\d\d · \d+\.\d\d s\n", text)
     assert "```datalog\nans(x, s) :-\n  scores(x, s)\n```" in text
     assert f"```text\n.load {scores}\n```" in text
     assert f"loaded scores(name, score): 2 rows from {scores}" in text
