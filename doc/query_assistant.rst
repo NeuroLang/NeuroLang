@@ -470,17 +470,16 @@ given as argument or with ``--file`` runs first, in the session.
       voxels or of regions with a value, as an image and as a file
       (``glass-brain.png``), as a client may show its model the image but
       not its user;
-    - as structured content (``structuredContent``), its id, its link, the
-      same Markdown, which some clients, such as Claude Code, give their
-      model in place of the text, the query and the explanation alone, its
-      files and its numbers of rows;
+    - as structured content (``structuredContent``), its id, the same
+      Markdown, which some clients, such as Claude Code, give their model in
+      place of the text, its links and its numbers of rows;
     - one link, to the page of the answer (``answer.html``), in the text,
       in the structured content and as an MCP resource link, which clients
       may show as a link of its own; the instructions ask the client's
       model to always give it to the user. The page is one file with all
       the answer has: its question and explanation, its glass brain, its
       interactive viewer (that of ``.view``, in a frame), the query with
-      its comments, the first 100 rows of each result and the links to its
+      its comments, the first 20 rows of each result and the links to its
       files, so that a server may give it to a sandbox that reads nothing
       else. The files are kept in a folder of ``--results-dir``
       (``~/.cache/neurolang/mcp`` by default): the viewer on its own
@@ -496,14 +495,13 @@ given as argument or with ``--file`` runs first, in the session.
       are those of ``.credits``).
 ``run_analysis``
     runs the Datalog code the client gives (its own, the user's, or an
-    answer's changed), within the same limits of time and memory as the
-    queries of ``final_answer``, in the session, whose rules it keeps. Its
-    ``%`` comments are kept, none is demanded for each rule, and a result
-    of no row is an answer too. A result is returned as an accepted answer
-    of ``final_answer`` is, a new answer with its id, its page and its
-    files; code that gives none (rules alone) returns what it printed, and
-    one that fails, why. Dot-commands are for ``repl``. ``title`` is the
-    question it answers and ``explanation`` what it does, both optional.
+    answer's changed) in the session, whose rules it keeps, within the
+    limits of ``final_answer``'s queries. Its ``%`` comments are kept, none
+    is demanded for each rule. A result, even of no row, is returned as an
+    accepted answer is, with its id, page and files; code that gives none
+    returns what it printed, and code that fails, why. Dot-commands are for
+    ``repl``. ``title`` is the question it answers and ``explanation`` what
+    it does, both optional.
 ``get_answer``
     returns the question, the explanation, the commented query and what it
     gave of an answer (``a1``, or ``SESSION/a1`` of an earlier session),
