@@ -664,17 +664,15 @@ def relation_rows(relation):
     rows are counted with their possible duplicates: the count, an
     :class:`UpperBound`, is printed ``‹≤N rows›``.
     """
-    container = getattr(relation, "_container", None)
-    if (
-        getattr(relation, "_might_have_duplicates", False)
-        and container is not None
-        and len(container) > 0
-        and not all(
-            isinstance(value, _CHEAPLY_HASHED)
-            for value in container.iloc[0]
-        )
+    first_rows = (
+        relation.sample_rows(1, contiguous=True)
+        if relation.might_have_duplicates else None
+    )
+    first_row = None if first_rows is None else next(first_rows, None)
+    if first_row is not None and not all(
+        isinstance(value, _CHEAPLY_HASHED) for value in first_row
     ):
-        return UpperBound(len(container))
+        return UpperBound(relation.row_count_estimate())
     return len(relation)
 
 

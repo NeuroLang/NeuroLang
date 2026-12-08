@@ -161,6 +161,14 @@ class RelationalAlgebraFrozenSet(Set):
         """
         return None
 
+    @property
+    def might_have_duplicates(self):
+        """
+        Whether the set might hold rows that are duplicates of each other,
+        not removed yet. Backends that remove them as they go return False.
+        """
+        return False
+
     def row_count_estimate(self):
         """
         Return a cheap upper bound of the number of rows of the set.
