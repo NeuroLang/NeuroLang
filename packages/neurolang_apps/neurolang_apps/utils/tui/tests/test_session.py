@@ -798,6 +798,20 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
+    """The ontologies loaded with .ontology are listed in what the
+    assistant knows of the engine, by source."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    app._handle_dot_command(f".ontology {ontology}")
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    ).schema_summary()
+    assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
+        summary
+    )
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")

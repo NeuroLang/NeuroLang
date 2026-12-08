@@ -399,6 +399,7 @@ def _make_agent(app, provider, assistant, language, strategy, **options):
     return make_agent(
         app._nl, provider, assistant, language, strategy,
         engine_name=app.settings.engine_name, loaded=app.loaded_relations,
+        ontologies=app.loaded_ontologies,
         **_without_left_out(app), **options,
     )
 

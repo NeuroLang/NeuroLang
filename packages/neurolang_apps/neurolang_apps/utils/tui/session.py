@@ -798,11 +798,7 @@ def cmd_ontology(app, arg: str) -> None:
 
 def _engine_ontologies(app) -> list:
     """The addresses and paths of the ontologies the engine loads."""
-    try:
-        cfg = engine_registry.get_engine_config(app.settings.engine_name)
-    except ValueError:
-        return []
-    return engine_registry.ontology_sources(cfg.get("ontologies"))
+    return engine_registry.engine_ontology_sources(app.settings.engine_name)
 
 
 UPLOADS_USAGE = ".uploads [remove NAME | restore NAME]"
