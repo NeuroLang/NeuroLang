@@ -145,15 +145,16 @@ CUTOFFS = (0.02, 0.03, 0.05, 0.1, 0.15, 0.2, 0.3)
 
 
 def voxel_functional(work: Path, parts: Path, dataset: Path,
-                     threshold: float) -> None:
+                     threshold: float, atlas: str = "schaefer400") -> None:
     """The group partial connectivity of the voxels with the parcels
     (voxel_functional.py): the matrix, the subjects and the pairs whose |r|
     is above *threshold*, the anticorrelations too (see the module's
     docstring); the number of pairs above some cutoffs is printed, to
     choose the threshold."""
-    from .voxel_functional import KEY, GroupSums, centres, schaefer_volume
+    from .voxel_functional import GroupSums, centres, key, volume
 
-    labels, affine, names = schaefer_volume(work / "atlases")
+    KEY = key(atlas)
+    labels, affine, names = volume(atlas, work / "atlases")
     _, mm = centres(labels, affine)
     sums = GroupSums.of(parts)
     r = sums.adjusted()
