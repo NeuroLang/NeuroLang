@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL: ``.rename OLD NEW`` renames a relation loaded from a file
+  (``.load``, ``.image``), keeping its rows and its description; the query
+  assistant and the uploads list know it by the new name.
+
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show

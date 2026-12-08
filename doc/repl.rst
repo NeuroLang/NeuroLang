@@ -129,6 +129,9 @@ too.
        one
    * - ``.drop PREDICATE [N]``
      - removes rule ``N`` of a relation, all its rules, or a loaded relation
+   * - ``.rename OLD NEW``
+     - renames a relation loaded with ``.load`` or ``.image``, which the
+       query assistant and ``.uploads`` then know by its new name
    * - ``.clear [PREDICATE]``
      - clears what the session defined, or one relation
    * - ``.scope [on|off]``
@@ -180,7 +183,8 @@ again when it gives the session's rules back (after **Stop**, or when a
 saved session is opened), and forgets it on **Restart**.  A server loads
 the files you upload, and no path of its own.  ``.uploads`` lists the files
 of the session, what each was loaded as, and the room left; the page lists
-them under its toolbar, with a *Download* and a *Remove* for each: *Remove*
+them under its toolbar, with a *Download*, a *Rename* of each relation loaded
+from it (``.rename``) and a *Remove* for each: *Remove*
 (``.uploads remove NAME``) deletes one from the session, and from what the
 page uploads again, leaving the output as it was; its *Undo* (``.uploads
 restore NAME``) brings it back, until another file is uploaded or removed.
@@ -357,7 +361,7 @@ Every command
    * - ``.view``, ``.graph``
      - the last result in the brain viewer, or as a graph (see `Results`_)
      - both
-   * - ``.idb``, ``.drop``, ``.clear``, ``.scope``
+   * - ``.idb``, ``.drop``, ``.rename``, ``.clear``, ``.scope``
      - the session's rules (see `The session`_)
      - both
    * - ``.load PATH|UPLOADED [NAME]``

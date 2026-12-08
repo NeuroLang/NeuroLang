@@ -6,9 +6,9 @@ const MAX_ENTRIES = 500;
 const MAX_TEXT = 20000;
 
 // A statement that loads a file as a relation (an uploaded one, on the page),
-// a table (.load), an image (.image) or an ontology (.ontology), or describes
-// a relation for the query assistant (.document).
-const LOAD = /^\.(load\s|image\s|ontology\s|document\s*\()/;
+// a table (.load), an image (.image) or an ontology (.ontology), or names or
+// describes a relation for the query assistant (.rename, .document).
+const LOAD = /^\.(load\s|image\s|ontology\s|rename\s|document\s*\()/;
 
 // Whether *text* defines a rule, whose head is not the answer, or loads a
 // relation: the statements that leave something in the session. A query only asks.

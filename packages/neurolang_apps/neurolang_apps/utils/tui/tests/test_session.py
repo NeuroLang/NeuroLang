@@ -421,6 +421,47 @@ def test_drop_loaded_relation(app, tmp_path):
     assert "scores" not in app.loaded_relations
 
 
+def test_rename_loaded_relation(app):
+    """The renamed relation keeps its rows, its columns and its description,
+    and the assistant and the uploads list know it by the new name."""
+    pytest.importorskip("httpx")  # the llm package imports its providers
+    from neurolang_apps.utils.llm.context import EngineContext
+    from neurolang_apps.utils.tui.session import store_upload
+
+    store_upload(app, "uberon_0002616.csv", b"Name\nalice\n")
+    app._handle_dot_command(".load uberon_0002616.csv")
+    app._nl.document_predicate("uberon_0002616", "The brain regions.")
+    assert "renamed uberon_0002616 as regions" in _command(
+        app, ".rename uberon_0002616 regions"
+    )
+    assert _query(app, "ans(x) :- regions(x)") == {("alice",)}
+    assert "uberon_0002616" not in app.loaded_relations
+    assert app.loaded_relations == {"regions": ["Name"]}
+    assert app.uploads.listing()[0]["loaded"] == ["regions"]
+    catalog = EngineContext(app._nl, "", app.loaded_relations).catalog()
+    assert "regions" in catalog and "uberon_0002616" not in catalog
+    assert catalog["regions"].description == "The brain regions."
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        (".rename", "Usage: .rename OLD NEW"),
+        (".rename nope other", "'nope' is not defined"),
+        (".rename person other", "'person' is part of the engine"),
+        (".rename active other", "'active' is not a relation loaded"),
+        (".rename scores 1x", "Invalid relation name '1x'"),
+        (".rename scores person", "'person' is already defined"),
+    ],
+)
+def test_rename_refusals(app, tmp_path, line, message):
+    path = _write(tmp_path / "scores.csv", "Name\nalice\n")
+    app._handle_dot_command(f".load {path}")
+    assert message in _command(app, line)
+    assert app.failed  # a refused rename is not kept by the page's session
+    assert "scores" in app.loaded_relations
+
+
 def test_help_lists_new_commands(app):
     out = _command(app, ".help")
     for usage in (".idb [PREDICATE]", ".drop PREDICATE [N]",
