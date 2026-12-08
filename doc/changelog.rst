@@ -708,6 +708,8 @@ Unreleased
   (``RelationalAlgebraFrozenSet.unique_values``), without deduplicating
   the whole relation first: the values of a column do not depend on
   duplicate rows. Same notes.
+  preview of the identical (whitespace-normalised) query run before by
+  ``run_query`` or ``final_answer``, instead of running it again.
 
 **Bug fixes:**
 
