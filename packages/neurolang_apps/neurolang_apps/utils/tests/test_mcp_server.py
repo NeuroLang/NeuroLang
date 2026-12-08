@@ -14,7 +14,6 @@ from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.cli import main  # noqa: E402
 from neurolang_apps.utils.llm import AssistantConfig  # noqa: E402
 from neurolang_apps.utils.mcp_server import McpSession, server  # noqa: E402
-from neurolang_apps.utils.tui import nifti  # noqa: E402
 
 
 def _engine():
@@ -321,7 +320,7 @@ engines:
 """
 
 
-def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
+def test_an_answer_of_voxels_has_its_viewer(
     monkeypatch, tmp_path
 ):
     import nibabel as nib
@@ -349,12 +348,10 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
         "ans(i, j, k, v) :- weight(i, j, k, v)", "The weights.",
         ["the weight of each voxel"],
     )
-    images = [c for c in result.content if c.type == "image"]
-    assert len(images) == 1 and images[0].mime_type == "image/png"
+    assert not [c for c in result.content if c.type == "image"]
     links = result.structured_content["links"]
     assert list(links) == [
-        "answer", "viewer", "glass-brain", "result", "rows", "graph",
-        "query", "index",
+        "answer", "viewer", "result", "rows", "graph", "query", "index",
     ]
     link = links["answer"]
     assert f"]({link})" in result.content[0].text.split("\n\n")[1]
@@ -365,10 +362,9 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     ]
     folder = next((tmp_path / "results").glob("*/a1"))
     page = (folder / "answer.html").read_text()
-    assert 'srcdoc="' in page and "data:image/png;base64," in page
+    assert 'srcdoc="' in page and "<img" not in page
     assert (folder / "result.nii.gz").exists()
-    assert (folder / "glass-brain.png").read_bytes()[:4] == b"\x89PNG"
-    assert links["glass-brain"].endswith("a1/glass-brain.png")
+    assert not list(folder.glob("*.png"))
     assert "| 2 | 2 | 2 | 0.75 |" in result.content[0].text.split(
         "by v, highest first")[1].splitlines()[3]
     assert "<html" in (folder / "view.html").read_text().lower()
@@ -378,17 +374,6 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert (folder / "query.dl").read_text().startswith(
         f"% {heading}\n% The weights.\n% the weight of each voxel\n"
     )
-
-    def failing(*args, **kwargs):
-        raise ValueError("no glass brain")
-
-    monkeypatch.setattr(nifti, "render_png", failing)
-    result = session.final_answer(
-        "ans(i, j, k, v) :- weight(i, j, k, v), (v > 0.3)", "Above 0.3.",
-        ["the weights above 0.3"],
-    )
-    assert result.structured_content["id"] == "a2"
-    assert not [c for c in result.content if c.type == "image"]
 
 
 def test_the_assistant_settings_need_no_provider(tmp_path):
@@ -402,7 +387,7 @@ def test_the_assistant_settings_need_no_provider(tmp_path):
     )
 
 
-def test_the_client_gets_text_images_and_structured_content(session):
+def test_the_client_gets_text_and_structured_content(session):
     _, [result] = _client(session, ("final_answer", {
         "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
         "comments": ["the person of 5"],
@@ -450,22 +435,13 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
         for line in lines
     )
     assert any(
-        "final_answer" in line and "-> accepted a1 (ans: 1 rows; 0 images)"
+        "final_answer" in line and "-> accepted a1 (ans: 1 rows)"
         in line for line in lines
     )
     assert any(
         "-> The answer is rejected: the query has 1 rules and 0 comments"
         in line for line in lines
     )
-
-
-def test_a_glass_brain_is_entitled_with_the_question():
-    from neurolang_apps.utils.mcp_server import _image_title
-
-    assert _image_title("", "a1", "lift", False) == "a1: lift"
-    assert _image_title("a1: Where?", "a1", "lift", False) == "a1: Where?"
-    assert _image_title("a1: Where?", "a1", "p", True) == "a1: Where? (p)"
-    assert _image_title("a1: " + "x" * 90, "a1", "p", False).endswith("...")
 
 
 def test_an_answer_ends_with_the_references_of_neurolang(tmp_path):

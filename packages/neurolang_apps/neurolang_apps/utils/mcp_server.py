@@ -10,8 +10,8 @@ examples closest to it; the assistant's tools
 and run queries; ``final_answer`` checks the answer as the assistant's,
 then runs it in the session of the REPL (see
 :class:`~.tui.web.WebRepl`) and returns the explanation, the query with
-a comment on each rule, its first rows, glass brains of its images and
-the links to its files: the viewer, the images, the rows, the query and
+a comment on each rule, its first rows and the link to the page of its
+files: the viewer, the images, the rows, the query and
 its graph. ``ask`` with ``refine`` changes an answer, or the last query
 run, for a new question. ``repl`` runs what would be typed at the
 prompt, statements and dot-commands, whose rules stay in the session.
@@ -21,7 +21,6 @@ waits for it. The calls run one at a time, on the one session.
 """
 
 import asyncio
-import base64
 import html
 import json
 import logging
@@ -93,9 +92,8 @@ MAX_REPL_ROWS = 500
 # show it in the session without running it again (a whole-brain map at
 # 1 mm is 7 million): a larger one is refused, not run again unlimited.
 MAX_CELLS = 20_000_000
-# The rows of each result an answer returns, and its glass brains at most.
+# The rows of each result an answer returns.
 ANSWER_ROWS = 20
-ANSWER_IMAGES = 2
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
 KEEP_RESULTS_DAYS = 7
@@ -110,7 +108,7 @@ question; `list_predicates` gives the predicates. Then follow the
 instructions with the tools (`search_values`,
 `describe_predicate`, `run_query`, ...) and give the query with
 `final_answer`, with a comment on each rule: it returns the explanation,
-the commented query, its first rows and images in Markdown, and one link, to
+the commented query and its first rows in Markdown, and one link, to
 the page of the answer, which has its results, the interactive viewer and its
 files; show it to the user as it is: the query with its comments, and the
 link, with the references to cite NeuroLang. The query is the user's to
@@ -681,10 +679,8 @@ class McpSession:
         self._question = ""  # that of the next ask
         tables = [table for reply in replies for table in reply.tables]
         with lifted():  # the server writes the answer's files
-            images = self._files(repl, answer)
-            answer.links["answer"] = self._page(
-                answer, images, tables, orders
-            )
+            self._files(repl, answer)
+            answer.links["answer"] = self._page(answer, tables, orders)
             answer.links["index"] = self._index(answer)
             answer.links = dict(sorted(
                 answer.links.items(), key=lambda item: _link_rank(item[0])
@@ -713,7 +709,7 @@ class McpSession:
         ))
         markdown = "\n\n".join(part for part in text if part)
         return types.CallToolResult(
-            content=[_content(markdown)] + images + [
+            content=[_content(markdown)] + [
                 types.ResourceLink(
                     name=f"{answer.id} answer", uri=link,
                     title=f"{answer.id}: {LINKS['answer'][0]}",
@@ -732,21 +728,21 @@ class McpSession:
             },
         )
 
-    def _page(self, answer: Answer, images: list, tables: list, orders):
+    def _page(self, answer: Answer, tables: list, orders):
         """Write the page of *answer*, its link the one an answer gives."""
         folder = self.store.folder(answer.id)
         page = folder / "answer.html"
         page.write_text(
-            _answer_page(answer, folder, images, tables, orders),
+            _answer_page(answer, folder, tables, orders),
             encoding="utf-8",
         )
         return self.store.link(page)
 
-    def _files(self, repl, answer: Answer):
+    def _files(self, repl, answer: Answer) -> None:
         """
         Write the files of the result of *answer* in its folder and keep
         their links: the query, its rows, its images and their viewer, and
-        its graph; return the glass brains of its first images.
+        its graph.
         """
         app = repl.app
         folder = self.store.folder(answer.id)
@@ -766,7 +762,6 @@ class McpSession:
             path = folder / f"{name}.csv"
             block.frame.to_csv(path, index=False)
             links[name] = self.store.link(path)
-        images = []
         request = nifti.parse_view_args("")
         shown = app.results and nifti.last_results_layers(app, request)
         if shown:
@@ -790,23 +785,6 @@ class McpSession:
                 try:
                     shutil.move(path, image)
                     links[stem] = self.store.link(image)
-                    if n < ANSWER_IMAGES:
-                        png = nifti.render_png(
-                            nifti.read_nifti(image),
-                            _image_title(heading, answer.id, name,
-                                         len(layers) > 1),
-                            request.threshold,
-                        )
-                        images.append(types.ImageContent(
-                            type="image", mime_type="image/png",
-                            data=_base64(png),
-                        ))
-                        # a file too: a client may show its model the
-                        # image, not its user
-                        brain = folder / ("glass-brain.png" if not n else
-                                          f"glass-brain-{n + 1}.png")
-                        brain.write_bytes(png)
-                        links[brain.stem] = self.store.link(brain)
                 except Exception:  # the answer stands without its image
                     pass
         try:
@@ -819,7 +797,6 @@ class McpSession:
         except Exception:  # a query without a graph
             pass
         repl._output()  # what making them said, of files moved since
-        return images
 
 
 # The files of an answer, in the order they are given: their kind, title
@@ -827,22 +804,12 @@ class McpSession:
 LINKS = {
     "answer": ("answer page", "text/html"),
     "viewer": ("interactive viewer", "text/html"),
-    "glass": ("glass brain (PNG)", "image/png"),
     "result": ("NIfTI image", "application/gzip"),
     "rows": ("rows (CSV)", "text/csv"),
     "graph": ("graph of the query", "text/html"),
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
-
-
-def _image_title(heading: str, answer: str, layer: str, several: bool) -> str:
-    """The title of a glass brain of the image *layer* of an answer: its
-    *heading*, the question, short enough to fit, and the layer's name if
-    there are *several*; else the answer's id and the layer's name."""
-    if not heading:
-        return f"{answer}: {layer}"
-    return _one_line(heading, 85) + (f" ({layer})" if several else "")
 
 
 _PAGE_STYLE = (
@@ -899,12 +866,12 @@ def _html_table(table: dict, order: str = "") -> str:
 
 
 def _answer_page(
-    answer: Answer, folder: Path, images: list, tables: list, orders
+    answer: Answer, folder: Path, tables: list, orders
 ) -> str:
     """
     The page of an *answer*, one file for all it gives, to open with its
-    one link: its question and explanation, its glass *images* and its
-    interactive viewer (in a frame), the query with its comments, each
+    one link: its question and explanation, its interactive viewer (in a
+    frame), the query with its comments, each
     result of *tables*, and the links to its files in *folder*. It needs
     none of the folder's other files to show: a server may give it to a
     sandbox that reads nothing else.
@@ -915,8 +882,6 @@ def _answer_page(
         f"<h1>{html.escape(heading)}</h1>",
         f"<p>{html.escape(answer.explanation)}</p>"
         if answer.explanation else "",
-        *(f'<img alt="Glass brain" src="data:image/png;base64,{image.data}">'
-          for image in images),
         f'<h2>Interactive viewer</h2><iframe title="Interactive viewer" '
         f'srcdoc="{html.escape(viewer.read_text(encoding="utf-8"))}">'
         "</iframe>" if viewer.exists() else "",
@@ -941,19 +906,16 @@ def _answer_page(
 
 
 def _index_page(answers, store) -> str:
-    """The page of the answers of a session: each with its question, its
-    glass brain and the links to its files, relative to the page."""
+    """The page of the answers of a session: each with its question and the
+    links to its files, relative to the page."""
     items = []
     for answer in reversed(answers):
         folder = store.root / answer.id
-        brain = folder / "glass-brain.png"
         files = [("Answer", "answer.html"), *_answer_files(folder)]
         items.append(
             f"<section><h2>{html.escape(answer.id)}: "
             f"{html.escape(answer.question or '(no question)')}</h2>"
             f"<p>{html.escape(answer.explanation)}</p>"
-            + (f'<img src="{answer.id}/glass-brain.png" alt="">'
-               if brain.exists() else "")
             + "<p>" + " · ".join(
                 f'<a href="{answer.id}/{file}">{html.escape(name)}</a>'
                 for name, file in files
@@ -1051,10 +1013,6 @@ def _content(text: str) -> types.TextContent:
     return types.TextContent(type="text", text=text)
 
 
-def _base64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
-
-
 def _file_name(title: str) -> str:
     """The *title* of a result, as a part of a file's name."""
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in title)
@@ -1117,7 +1075,7 @@ def _brief(arguments: dict) -> str:
 
 def _outcome(result) -> str:
     """What a tool returned, on one line of the log: an accepted answer's
-    id, rows, images and folder, else the first line of its text."""
+    id, rows and folder, else the first line of its text."""
     if isinstance(result, types.CallToolResult):
         answer = result.structured_content
         if answer:
@@ -1125,12 +1083,8 @@ def _outcome(result) -> str:
                 f"{title}: {total} rows"
                 for title, total in answer["rows"].items()
             )
-            images = sum(c.type == "image" for c in result.content)
             folder = answer["links"]["query"].rsplit("/", 1)[0]
-            return (
-                f"accepted {answer['id']} ({rows}; {images} images) "
-                f"in {folder}"
-            )
+            return f"accepted {answer['id']} ({rows}) in {folder}"
         result = result.content[0].text
     return _one_line(result.strip().split("\n", 1)[0], 200)
 
@@ -1319,7 +1273,7 @@ def server(session: McpSession):
     @mcp.tool(
         description=described["final_answer"] + " With a comment, one "
         "short line, for each rule of the query, in order. Once accepted, "
-        "returns the commented query, its rows and images and one link, to "
+        "returns the commented query and its rows and one link, to "
         "the page of the answer (its results, interactive viewer and "
         "files): show them to the user, and always end your reply with the "
         "link and the references to cite NeuroLang."

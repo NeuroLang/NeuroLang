@@ -466,10 +466,6 @@ given as argument or with ``--file`` runs first, in the session.
     - the first 20 rows of each result, by its value (its last column of
       decimal numbers, a probability or a lift), highest first, as the
       table's heading says;
-    - a glass brain (PNG) of each of its first two images, for a result of
-      voxels or of regions with a value, as an image and as a file
-      (``glass-brain.png``), as a client may show its model the image but
-      not its user;
     - as structured content (``structuredContent``), its id, the same
       Markdown, which some clients, such as Claude Code, give their model in
       place of the text, its links and its numbers of rows;
@@ -477,7 +473,7 @@ given as argument or with ``--file`` runs first, in the session.
       in the structured content and as an MCP resource link, which clients
       may show as a link of its own; the instructions ask the client's
       model to always give it to the user. The page is one file with all
-      the answer has: its question and explanation, its glass brain, its
+      the answer has: its question and explanation, its
       interactive viewer (that of ``.view``, in a frame), the query with
       its comments, the first 20 rows of each result and the links to its
       files, so that a server may give it to a sandbox that reads nothing

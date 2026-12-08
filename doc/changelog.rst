@@ -21,6 +21,7 @@ Unreleased
 
 - ``neurolang-query --mcp`` and the REPL server's ``/mcp``: an answer gives
   one link, to a page with its results, viewer, commented query and files.
+  The static glass-brain image is gone: the interactive viewer replaces it.
   New tools: ``get_answer`` (an answer's commented query, to discuss) and
   ``run_analysis`` (run Datalog code, as a new answer). An engine whose build
   failed (a download cut short) is built again at the next call, not kept
