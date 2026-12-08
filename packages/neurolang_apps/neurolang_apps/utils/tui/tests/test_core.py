@@ -16,21 +16,25 @@ from neurolang_apps.utils.tui import (  # noqa: E402
 from neurolang_apps.utils.tui.results import rows_table  # noqa: E402
 
 
+def _headers(table):
+    return [str(c.header) for c in table.columns]
+
+
 class TestDfToRichTable:
     def test_basic_table(self):
         df = pd.DataFrame({"x": [1, 2], "y": ["a", "b"]})
         table = rows_table(df)
-        assert [c.header for c in table.columns] == ["x", "y"]
+        assert _headers(table) == ["x\nint", "y\nstr"]
 
     def test_empty_dataframe(self):
         df = pd.DataFrame({"x": pd.Series([], dtype=int)})
         table = rows_table(df)
-        assert [c.header for c in table.columns] == ["x"]
+        assert _headers(table) == ["x\nint"]
 
     def test_multiple_columns(self):
         df = pd.DataFrame({"a": [1], "b": [2.5], "c": ["x"]})
         table = rows_table(df)
-        assert [c.header for c in table.columns] == ["a", "b", "c"]
+        assert _headers(table) == ["a\nint", "b\nfloat", "c\nstr"]
 
 
 class TestRegionCells:
@@ -52,7 +56,9 @@ class TestRegionCells:
             np.array([[1, 1, 1], [1, 2, 1]]), affine, image_dim=(4, 4, 4)
         )
         out = self._rendered(pd.DataFrame({"label": ["a"], "r": [region]}))
-        assert "VBR(n_voxels=2, centroid=(-8.0, 3.0, 6.0) mm)" in out
+        # the column is cut to its width, with an ellipsis (.format csv
+        # gives the whole text)
+        assert "VBR(n_voxels=2, centroid=(-8.0, 3.0, 6.…" in out
         assert "affine" not in out
 
     def test_region_cell(self):
