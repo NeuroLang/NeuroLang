@@ -8,6 +8,7 @@ downloaded or resampled keeps ``import neurolang`` and the
 """
 
 
+import functools
 import time
 from pathlib import Path
 
@@ -89,6 +90,39 @@ def fetch_files(*args, **kwargs):
                 raise
             time.sleep(wait)
     return fetcher(*args, **kwargs)
+
+
+@functools.cache
+def _data_sources():
+    from omegaconf import OmegaConf
+
+    return OmegaConf.to_container(
+        OmegaConf.load(Path(__file__).with_name("data_sources.yaml"))
+    )
+
+
+def pinned_file(source, name):
+    """
+    Return the ``(name, url, options)`` of file *name* of the *source* of
+    ``data_sources.yaml``, to pass to :func:`fetch_files`: the URL is at a
+    commit of the repository and the download is checked against the md5
+    checksum of the file.
+
+    Parameters
+    ----------
+    source : str
+        key of ``data_sources.yaml``.
+    name : str
+        file name, a key of the ``md5`` of the source.
+
+    Returns
+    -------
+    tuple
+        file name, URL and options of the file.
+
+    """
+    entry = _data_sources()[source]
+    return name, entry["url"] + name, {"md5sum": entry["md5"][name]}
 
 
 # The seconds waited before each new try of a download that failed for a

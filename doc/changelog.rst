@@ -562,6 +562,13 @@ Unreleased
   
 **Changes:**
 
+- The Neurosynth data, the Tian atlas (``fetch_tian``) and the Cognitive
+  Atlas ontology of the ``coordinate_meta_analysis`` engine are downloaded
+  from a commit of their repositories, not from their ``master`` branch,
+  which moves; the data are those of ``master`` of 2026-12-08. The
+  Neurosynth and Tian files are checked against the md5 checksum of each,
+  declared with the commit in ``neurolang/utils/data_sources.yaml``.
+
 - ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` project the anonymous variables
   ``_`` of their event, as a negation and a disjunct do, instead of summing
   them: ``EXPECT[1 | a(x, _)]``, which was the expected number of pairs

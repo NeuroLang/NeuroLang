@@ -1,0 +1,55 @@
+# The files downloaded from a repository of a third party, each at a commit
+# of it (not at a branch, which moves) and with the md5 checksum of the file,
+# which the download is checked against (``pinned_file`` in
+# ``neurolang.utils.nilearn_compat``). To take newer data, change the commit
+# in the URL and the checksums of the files.
+
+neurosynth:
+  # github.com/neurosynth/neurosynth-data (commit ebf6d73). The host of its
+  # raw files, not github.com/neurosynth/neurosynth-data/raw/, which sends
+  # there, and may answer 504 for this repository.
+  url: https://raw.githubusercontent.com/neurosynth/neurosynth-data/ebf6d73172d664bcfbf419c9ae6aaede8d9a1cfe/
+  md5:
+    data-neurosynth_version-3_coordinates.tsv.gz: 8c16d51619f0807edd042099c9441a02
+    data-neurosynth_version-3_metadata.tsv.gz: 40a33574bad87125a3e06225409e3972
+    data-neurosynth_version-3_vocab-terms_source-abstract_type-tfidf_features.npz: 625ba97838bf9aff8e6f59b28bf6b4d2
+    data-neurosynth_version-3_vocab-terms_vocabulary.txt: 5970691a9a03e7791dd7bd9f9ce0e6ff
+    data-neurosynth_version-4_coordinates.tsv.gz: 25dc9e34fc68fe68aa5af19d808de7ac
+    data-neurosynth_version-4_metadata.tsv.gz: 48890119ca4fa2ef4b666a004463406f
+    data-neurosynth_version-4_vocab-terms_source-abstract_type-tfidf_features.npz: 5c906612c7d4be077dc5b4edbd23f4be
+    data-neurosynth_version-4_vocab-terms_vocabulary.txt: fba0ac2860114cdcca26b1c83eee4eef
+    data-neurosynth_version-5_coordinates.tsv.gz: 0245dad8749780bc625650f912e1f1cf
+    data-neurosynth_version-5_metadata.tsv.gz: 40c9a67eb98c1827754beaecb933313f
+    data-neurosynth_version-5_vocab-terms_source-abstract_type-tfidf_features.npz: 30894fa2887b0c04fd37d37a725d1686
+    data-neurosynth_version-5_vocab-terms_vocabulary.txt: 8cc521ef509d11531870dfe723f1a9dc
+    data-neurosynth_version-6_coordinates.tsv.gz: c2c711837a7c3278fdd385f1e950eb88
+    data-neurosynth_version-6_metadata.tsv.gz: d9d2338938abfd9d0ad7a25bedddb533
+    data-neurosynth_version-6_vocab-terms_source-abstract_type-tfidf_features.npz: 1fd9996b4929e98a1abb76fabf12012c
+    data-neurosynth_version-6_vocab-terms_vocabulary.txt: 78cb2adf4f5116bd11d114c06325ab42
+    data-neurosynth_version-7_coordinates.tsv.gz: a965fec396af09d7749b86fcc949d568
+    data-neurosynth_version-7_metadata.tsv.gz: da6334f7ac28f20cd020b5960a37520c
+    data-neurosynth_version-7_vocab-terms_source-abstract_type-tfidf_features.npz: d6b0483f82ef1fbe238aa0c71c4f61c4
+    data-neurosynth_version-7_vocab-terms_vocabulary.txt: 65e5f88043062f01453632e7243dbd66
+
+tian:
+  # github.com/yetianmed/subcortex (commit dcad934): the atlas
+  # of the subcortex
+  url: https://raw.githubusercontent.com/yetianmed/subcortex/dcad93421ea8021d6c5738df0a915a2223cd82aa/Group-Parcellation/3T/Subcortex-Only/
+  md5:
+    Tian_Subcortex_S1_3T_2009cAsym.nii.gz: b82010bec150c344afb24cabcd5eff83
+    Tian_Subcortex_S1_3T_label.txt: e3f1911162f447c418345d4c37d8fd70
+    Tian_Subcortex_S2_3T_2009cAsym.nii.gz: 39be40b36c83b1146df32b3a9b4f3d43
+    Tian_Subcortex_S2_3T_label.txt: 84401e27f1139e56470941a026885f2d
+    Tian_Subcortex_S3_3T_2009cAsym.nii.gz: f999afba4379203f9ded0195faa059b8
+    Tian_Subcortex_S3_3T_label.txt: 72e108c30f9744aa257719b784513a62
+    Tian_Subcortex_S4_3T_2009cAsym.nii.gz: 53fca1dd316573567b62c69b9ab7df1f
+    Tian_Subcortex_S4_3T_label.txt: 99abb0a34c68ca8041c6dbede1487995
+
+tian_colours:
+  # the same commit: the labels of the cortex and the subcortex, with the colours
+  url: https://raw.githubusercontent.com/yetianmed/subcortex/dcad93421ea8021d6c5738df0a915a2223cd82aa/Group-Parcellation/3T/Cortex-Subcortex/
+  md5:
+    Schaefer2018_100Parcels_7Networks_order_Tian_Subcortex_S1_label.txt: b99800778cf1d843f58087f3c1a4aef4
+    Schaefer2018_100Parcels_7Networks_order_Tian_Subcortex_S2_label.txt: b8362448759fda13092c17ecd26f7356
+    Schaefer2018_100Parcels_7Networks_order_Tian_Subcortex_S3_label.txt: d3623763f007dd524e465dd845bbae5f
+    Schaefer2018_100Parcels_7Networks_order_Tian_Subcortex_S4_label.txt: d2b1997827c19ae99b8d5a0a5dcf3a13
