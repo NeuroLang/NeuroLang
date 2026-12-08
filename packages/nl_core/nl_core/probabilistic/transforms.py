@@ -3,7 +3,7 @@ from math import prod
 import logging
 
 from nl_expr.config import config
-from nl_expr.exceptions import NonLiftableException
+from nl_expr.exceptions import NonLiftableException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ChainedWalker,
     PatternWalker,
@@ -510,3 +510,14 @@ def unify_existential_variables(query):
     query = ReplaceExpressionWalker(substitution).walk(query)
     query = add_existentials_except(query, variables_to_project)
     return query
+
+
+def check_lifting_budget(formula):
+    """Refuse (the next solver of the stack answers) a query whose CNF and
+    DNF both have more than ``[PROBABILISTIC_SOLVER] max_normal_form_clauses``
+    clauses."""
+    limit = config.getint("PROBABILISTIC_SOLVER", "max_normal_form_clauses")
+    if min(CNF_SIZE.walk(formula), DNF_SIZE.walk(formula)) > limit:
+        raise UnsupportedSolverError(
+            "Normal form of more than %d clauses" % limit
+        )

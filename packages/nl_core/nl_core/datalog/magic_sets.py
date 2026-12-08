@@ -913,6 +913,9 @@ class _Restrictions:
     def intensional_database(self):
         return self._idb
 
+    def extensional_database(self):
+        return {}
+
 
 def _restriction(rule, rules_of, edb, probabilistic, goal):
     """Whether *rule* is a restriction of a stored relation: the only rule
