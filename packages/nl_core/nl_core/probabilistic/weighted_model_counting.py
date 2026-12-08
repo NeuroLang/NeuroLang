@@ -922,6 +922,7 @@ def model_count_and_per_row_probability(model, solver, initial_var_count, n):
         extra_ones
     ]
     wmc.set_literal_weights_from_array(weights)
+    wmc.propagate()
     for i in range(len(probabilities)):
         lit = solver.manager.literal(
             initial_var_count + i + 1
