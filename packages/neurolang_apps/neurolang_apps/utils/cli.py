@@ -1754,26 +1754,26 @@ def _run_ask(args) -> None:
     try:
         config = load_config(args.llm_config)
         provider = config.provider(args.llm_provider)
+        language = _ask_language(args, config)
+        nl = engine_registry.build_engine(
+            args.engine, Path(args.data_dir), args.resolution,
+            use_cache=not args.no_engine_cache,
+        )
+        client, on_step = _ask_reporting(args, provider, config, language)
+        assistant = config.assistant
+        if args.steps:
+            assistant = dataclasses.replace(assistant, max_steps=args.steps)
+        agent = make_agent(
+            nl, provider, assistant, language, args.strategy,
+            engine_name=args.engine, client=client, on_step=on_step,
+        )
+        try:
+            result = agent.run(args.ask)
+        except LLMError as exc:  # a failure, shared too
+            result = AgentResult(language=language, error=str(exc))
     except LLMConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
-    language = _ask_language(args, config)
-    nl = engine_registry.build_engine(
-        args.engine, Path(args.data_dir), args.resolution,
-        use_cache=not args.no_engine_cache,
-    )
-    client, on_step = _ask_reporting(args, provider, config, language)
-    assistant = config.assistant
-    if args.steps:
-        assistant = dataclasses.replace(assistant, max_steps=args.steps)
-    agent = make_agent(
-        nl, provider, assistant, language, args.strategy,
-        engine_name=args.engine, client=client, on_step=on_step,
-    )
-    try:
-        result = agent.run(args.ask)
-    except LLMError as exc:  # a failure, shared too
-        result = AgentResult(language=language, error=str(exc))
     feedback = feedback_client(
         config, lambda text: print(text, file=sys.stderr)
     )
