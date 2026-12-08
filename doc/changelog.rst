@@ -58,6 +58,13 @@ Unreleased
   internal form, and the negation of an atom as ``¬S(y)``, which the
   Datalog parser reads, rather than ``¬(S(y))``.
 
+- Free-text meta-analytic queries: the gallery example
+  ``plot_cognitive_atlas_uniformity.py`` selects the studies close to the
+  Cognitive Atlas definition of a term with SPECTER2 and computes their
+  uniformity map, and :file:`evaluation/text_meta_analysis` evaluates
+  SPECTER2 queries without the vocabulary term against the maps of the
+  Neurosynth terms.
+
 - Query assistant: an engine may set the time limits of the queries the
   assistant runs (``assistant_query_timeout``) and of their check
   (``assistant_check_timeout``, new: the dry run of ``check_query``, which
