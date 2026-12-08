@@ -145,6 +145,10 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
             return FALSE
         return self.walk(Disjunction(formulas))
 
+    @add_match(Disjunction, lambda disjunction: TRUE in disjunction.formulas)
+    def true_disjunct(self, disjunction):
+        return TRUE
+
     @add_match(ExistentialPredicate)
     def existential(self, existential):
         """∃x ⊥ ≡ ⊥: the quantifier of a constant is not built by

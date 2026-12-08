@@ -59,7 +59,10 @@ from ..relational_algebra_provenance import ProvenanceAlgebraSet
 from nl_expr.utils.various import log_performance
 from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import NotHierarchicalQueryException
-from .expression_processing import lift_optimization_for_choice_predicates
+from .expression_processing import (
+    ChoicesGivenAsserted,
+    lift_optimization_for_choice_predicates
+)
 from .probabilistic_ra_utils import (
     generate_probabilistic_symbol_table_for_query,
     is_atom_a_probabilistic_choice_relation,
@@ -159,7 +162,9 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         "Preparing query %s",
         init_args=(query.consequent.functor.name,),
     ):
-        flat_query_body = flatten_query(query.antecedent, cpl_program)
+        flat_query_body = ChoicesGivenAsserted(
+            cpl_program.pchoice_pred_symbs
+        ).walk(flatten_query(query.antecedent, cpl_program))
         check_lifting_budget(flat_query_body)
 
     if FALSE in (

@@ -94,6 +94,7 @@ from .deterministic_subqueries import (
 )
 from .expression_processing import (
     STRICT_COMPARISONS,
+    ChoicesGivenAsserted,
     NegatedChoicesAsOtherTuples,
     UnifyChoicesInNegations,
     are_exclusive,
@@ -256,7 +257,9 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         "Preparing query %s",
         init_args=(query.consequent.functor.name,),
     ):
-        flat_query_body = flatten_query(query.antecedent, cpl_program)
+        flat_query_body = ChoicesGivenAsserted(
+            cpl_program.pchoice_pred_symbs
+        ).walk(flatten_query(query.antecedent, cpl_program))
         check_lifting_budget(flat_query_body)
 
     if FALSE in (
