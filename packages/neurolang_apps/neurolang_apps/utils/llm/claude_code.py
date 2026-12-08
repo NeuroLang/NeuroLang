@@ -88,11 +88,13 @@ def options_for(provider: ProviderConfig, cli_path: str, system: str,
                 **options) -> "sdk.ClaudeAgentOptions":
     """Return the SDK options running the CLI at *cli_path* for *provider*
     with the system prompt *system*, Claude Code's own tools and settings
-    off."""
+    off, and only the MCP servers given in *options* (not those of the
+    user's own configuration)."""
     return sdk.ClaudeAgentOptions(
         system_prompt=system, tools=[], setting_sources=[],
         model=provider.model, effort=provider.effort, cli_path=cli_path,
-        extra_args={"no-session-persistence": None}, **options,
+        extra_args={"no-session-persistence": None, "strict-mcp-config": None},
+        **options,
     )
 
 
