@@ -141,7 +141,8 @@ class TestServer:
         assert {tool.name for tool in tools} == {
             "ask", "repl", "list_predicates", "describe_predicate",
             "search_values", "check_query", "run_query", "final_answer",
-            "list_answers", "status", "examples",
+            "list_answers", "status", "examples", "run_analysis",
+            "get_answer",
         }
         assert not result.is_error
         assert "bob" in result.content[0].text
@@ -176,23 +177,63 @@ class TestFinalAnswer:
         result = _answer(session)
         text = result.content[0].text
         assert text.startswith(
-            "## Answer a1: who is over 4?\n\nWho is over 4."
+            "## Answer a1: who is over 4?\n\n**[Open the answer"
         )
+        assert ")**\n\nWho is over 4.\n\n### Query" in text
         assert "### Query\n```datalog\n% over 4\nolder(n) :- person(n, a), " \
             "(a > 4)\n% the older\nans(n) :- older(n)\n```" in text
         assert "### Result (2 rows)\n| n |\n|---|\n| bob |\n| carol |" in text
-        assert "### Files\n- [Rows (CSV)](file://" in text
+        assert "### Files" not in text
         assert result.structured_content["markdown"] == text
         assert set(result.structured_content) == {
-            "id", "markdown", "links", "rows",
+            "id", "link", "markdown", "query", "explanation", "files",
+            "rows",
         }
         assert result.structured_content["rows"] == {"ans": 2}
-        links = result.structured_content["links"]
-        assert {"query", "rows", "graph"} <= set(links)
+        assert result.structured_content["query"] == \
+            "% over 4\nolder(n) :- person(n, a), (a > 4)\n% the older\n" \
+            "ans(n) :- older(n)"
+        assert result.structured_content["explanation"] == "Who is over 4."
+        files = result.structured_content["files"]
+        assert {"query", "rows", "graph"} <= set(files)
         folder = next(tmp_path.glob("*/a1"))
         assert "% over 4" in (folder / "query.dl").read_text()
         assert "bob" in (folder / "rows.csv").read_text()
-        assert links["rows"] == (folder / "rows.csv").resolve().as_uri()
+        assert files["rows"] == (folder / "rows.csv").resolve().as_uri()
+
+    def test_an_answer_has_one_link_to_one_page(self, session, tmp_path):
+        session.ask("who is over 4?")
+        result = _answer(session)
+        link = result.structured_content["link"]
+        folder = next(tmp_path.glob("*/a1"))
+        assert link == (folder / "answer.html").resolve().as_uri()
+        text = result.content[0].text
+        assert text.count("](file://") == 1 and f"]({link})" in text
+        resources = [c for c in result.content if c.type == "resource_link"]
+        assert [(str(c.uri), c.mime_type) for c in resources] == [
+            (link, "text/html")
+        ]
+        page = (folder / "answer.html").read_text()
+        assert "<h1>who is over 4?</h1>" in page
+        assert "% over 4\nolder(n) :- person(n, a), (a &gt; 4)" in page
+        assert "<td>bob</td>" in page and "<td>carol</td>" in page
+        assert 'href="rows.csv"' in page and 'href="query.dl"' in page
+        assert "Iovene" in page
+
+    def test_the_page_needs_no_other_file(self, tmp_path):
+        folder = tmp_path / "a1"
+        folder.mkdir()
+        (folder / "glass-brain.png").write_bytes(b"\x89PNG")
+        (folder / "view.html").write_text("<p>the viewer & more</p>")
+        from neurolang_apps.utils.mcp_server import Answer, _answer_page
+
+        page = _answer_page(
+            Answer("a1", "q?", "ans(x) :- p(x)", "ans(x) :- p(x)", "Why."),
+            folder, [],
+        )
+        assert 'src="data:image/png;base64,' in page
+        assert 'srcdoc="&lt;p&gt;the viewer &amp; more&lt;/p&gt;"' in page
+        assert 'src="glass-brain' not in page
 
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
@@ -314,21 +355,23 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     )
     images = [c for c in result.content if c.type == "image"]
     assert len(images) == 1 and images[0].mime_type == "image/png"
-    links = result.structured_content["links"]
+    links = result.structured_content["files"]
     assert list(links) == [
         "viewer", "glass-brain", "result", "rows", "graph", "query", "index",
     ]
+    link = result.structured_content["link"]
     assert result.content[0].text.split("\n\n")[1] == (
-        f"**[Open the interactive viewer]({links['viewer']})**"
+        "**[Open the answer: its results, the interactive viewer and its "
+        f"files]({link})**"
     )
     assert "| 0 | 0 | 0 | 0.5 |" in result.content[0].text
     resources = [c for c in result.content if c.type == "resource_link"]
-    assert [(c.uri, c.title, c.mime_type) for c in resources[:3]] == [
-        (links["viewer"], "a1: interactive viewer", "text/html"),
-        (links["glass-brain"], "a1: glass brain (PNG)", "image/png"),
-        (links["result"], "a1: NIfTI image", "application/gzip"),
+    assert [(str(c.uri), c.mime_type) for c in resources] == [
+        (link, "text/html")
     ]
     folder = next((tmp_path / "results").glob("*/a1"))
+    page = (folder / "answer.html").read_text()
+    assert 'srcdoc="' in page and "data:image/png;base64," in page
     assert (folder / "result.nii.gz").exists()
     assert (folder / "glass-brain.png").read_bytes()[:4] == b"\x89PNG"
     assert links["glass-brain"].endswith("a1/glass-brain.png")
@@ -766,11 +809,12 @@ class TestUsability:
     def test_the_answers_have_an_index_and_records(self, session, tmp_path):
         session.ask("who is over 4?")
         result = _answer(session)
-        index = result.structured_content["links"]["index"]
+        index = result.structured_content["files"]["index"]
         page = next(tmp_path.glob("*/index.html"))
         assert index == page.resolve().as_uri()
         assert "who is over 4?" in page.read_text()
         assert 'href="a1/rows.csv"' in page.read_text()
+        assert 'href="a1/answer.html"' in page.read_text()
         record = json.loads(next(tmp_path.glob("*/a1/answer.json"))
                             .read_text())
         assert record["question"] == "who is over 4?"
@@ -840,3 +884,64 @@ def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
     )
     text = session.repl(f".load {tmp_path / 'outside.csv'} x")
     assert text.startswith("FAILED") and "--allow-dir" in text
+
+
+class TestRunAndDiscuss:
+    def test_the_code_of_an_answer_comes_back(self, session):
+        session.ask("who is over 4?")
+        _answer(session)
+        text = session.get_answer("a1")
+        assert text.startswith("## Answer a1: who is over 4?")
+        assert "[Open the answer](file://" in text and "Who is over 4." in text
+        assert "```datalog\n% over 4\nolder(n) :- person(n, a), (a > 4)\n" \
+            "% the older\nans(n) :- older(n)\n```" in text
+        with pytest.raises(Exception, match="No answer 'a9'"):
+            session.get_answer("a9")
+
+    def test_changed_code_runs_as_a_new_answer(self, session, tmp_path):
+        result = session.run(
+            "% the oldest\nans(n) :- person(n, a), (a > 6)",
+            "Who is over 6?", "Only carol.",
+        )
+        assert result.content[0].text.startswith(
+            "## Answer a1: Who is over 6?"
+        )
+        assert "% the oldest\nans(n) :- person(n, a), (a > 6)" in \
+            result.content[0].text
+        assert result.structured_content["rows"] == {"ans": 1}
+        folder = next(tmp_path.glob("*/a1"))
+        assert "carol" in (folder / "rows.csv").read_text()
+        assert "% the oldest" in (folder / "answer.html").read_text()
+        # the next one is the next answer, and can be refined and got
+        assert session.run("ans(n) :- person(n, 3)").structured_content[
+            "id"] == "a2"
+        assert "% the oldest" in session.get_answer("a1")
+        assert "# Previous question\nWho is over 6?" in session.ask(
+            "and over 4?", refine="a1"
+        )
+
+    def test_rules_alone_stay_and_make_no_answer(self, session):
+        text = session.run("older(n) :- person(n, a), (a > 4)").content[0].text
+        assert "defined older/1" in text and not session.answers
+        result = session.run("ans(n) :- older(n)")
+        assert result.structured_content["rows"] == {"ans": 2}
+
+    def test_no_rows_is_still_an_answer(self, session):
+        result = session.run("ans(n) :- person(n, 99)")
+        assert result.structured_content["rows"] == {"ans": 0}
+
+    def test_a_failure_says_so_and_a_command_is_refused(self, session):
+        failed = session.run("ans(n) :- person(n, a), (a >)").content[0].text
+        assert failed.startswith("FAILED") and not session.answers
+        refused = session.run(".help").content[0].text
+        assert refused.startswith("FAILED") and "repl tool" in refused
+
+    def test_it_is_a_tool_of_the_server(self, session, tmp_path):
+        _, [ran, got] = _client(
+            session,
+            ("run_analysis", {"code": "ans(n) :- person(n, 5)",
+                              "title": "Who is 5?"}),
+            ("get_answer", {"id": "a1"}),
+        )
+        assert ran.structured_content["id"] == "a1"
+        assert "ans(n) :- person(n, 5)" in got.content[0].text

@@ -217,6 +217,12 @@ HEALTH_PATH = "/health"
 MCP_PATH = "/mcp"
 MCP_FILES = "/mcp/files/"
 MCP_TAB = "mcp"
+# What a page of an answer may do, besides running its scripts: have the
+# files linked from it downloaded, and open them (the viewer on its own) in
+# a window, which has no sandbox of the page's but that of the header the
+# server sends with it.
+MCP_PAGE_SANDBOX = ("sandbox allow-scripts allow-downloads allow-popups "
+                    "allow-popups-to-escape-sandbox")
 MCP_FILE_TYPES = {
     ".html": "text/html; charset=utf-8", ".csv": "text/csv; charset=utf-8",
     ".dl": "text/plain; charset=utf-8", ".nii.gz": "application/gzip",
@@ -1841,8 +1847,7 @@ class LocalHandler(Handler):
             else target.suffix, "application/octet-stream")
         headers = [("X-Content-Type-Options", "nosniff")]
         if mime.startswith("text/html"):
-            headers.append(
-                ("Content-Security-Policy", "sandbox allow-scripts"))
+            headers.append(("Content-Security-Policy", MCP_PAGE_SANDBOX))
         else:
             headers.append(("Content-Disposition",
                             f'attachment; filename="{target.name}"'))

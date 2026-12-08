@@ -807,13 +807,16 @@ Claude Code::
   default engine, or another of the page's with ``/mcp?engine=NAME``; its
   REPL answers in plain text. A session that ended starts again at the
   next request, and its first ``ask`` gives the whole prompt again.
-- **The files** of the answers (the viewer, the images, the rows, the query
-  and its graph) are kept in ``--mcp-results-dir``, in a folder per user
+- **The files** of the answers (the page of the answer, which an answer
+  gives as its one link, the viewer, the images, the rows, the query and its
+  graph) are kept in ``--mcp-results-dir``, in a folder per user
   (the ``list_answers`` of an MCP client lists theirs only), a folder per
   session with a random name, removed after 7 days, and linked as
   ``https://HOST/mcp/files/...``: they open for the users logged in. The
-  pages (the viewer, the graph) are sandboxed, away from the site's cookies;
-  the other files are downloaded.
+  pages (the answer's, the viewer, the graph) are sandboxed, away from the
+  site's cookies, and may download the files they link and open the viewer
+  or the graph in a window, which has the sandbox of its own; the other
+  files are downloaded.
 - **Limits**: a session's statements are confined as a tab's, and its
   queries run within the assistant's time and memory limits
   (``llm.yaml``) and the server's ``--query-minutes``. The answers are
