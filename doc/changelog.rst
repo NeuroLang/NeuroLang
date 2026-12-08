@@ -19,6 +19,13 @@ Unreleased
 
 **New features:**
 
+- The REPL page: a result with regions, voxels or a network of regions opens
+  in the brain viewer by itself, unless it is empty or has more than
+  ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
+  such results in the brain* turns it off, and the Brain tab still views any
+  result. Each table of a reply says whether the brain can show it
+  (``viewable``).
+
 - The REPL server: the effort of the assistant is a select in the REPL
   page's own-key form (it was only in the console and the account page), and
   the console's *Copy assistants* form, and ``--copy-llm FROM TO...`` (with

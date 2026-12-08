@@ -229,6 +229,15 @@ class TestDownloads:
         assert table["nifti"] is None
         assert "no voxel columns" in table["nifti_reason"]
 
+    def test_a_table_says_whether_the_brain_can_show_it(self, web):
+        """The page opens such a result in the brain viewer by itself."""
+        [voxels] = web.submit("ans(i, j, k, w) :- weight(i, j, k, w)").tables
+        [mask] = web.submit("ans(i, j, k) :- voxel(i, j, k)").tables
+        web.app._nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
+        [other] = web.submit("ans(s, a, b, c) :- seen(s, a, b, c)").tables
+        assert voxels["viewable"] and mask["viewable"]
+        assert not other["viewable"]
+
     def test_the_image_is_the_one_save_writes(self, web, tmp_path):
         web.submit("ans(i, j, k, w) :- weight(i, j, k, w)")
         name, mime, data = web.download(0, "nifti", "w")
