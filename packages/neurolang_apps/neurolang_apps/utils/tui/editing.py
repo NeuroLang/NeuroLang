@@ -33,24 +33,34 @@ class NeuroLangLexer(Lexer):
 
     The grammar's keywords (``PROB``, ``EXISTS``…), its operators (``:-``,
     ``~``, ``//``, comparisons…), the predicates applied to arguments,
-    strings and numbers are highlighted. The fragments are styled with
-    the classes ``comment``, ``keyword``, ``operator``,
-    ``predicate``, ``string`` and ``number`` of :data:`STYLE`.
+    strings and numbers are highlighted. *kinds* returns the kinds of the
+    probabilistic predicates
+    (:func:`~neurolang_apps.utils.query_highlight.probabilistic_kinds`).
+    The fragments are styled with the classes ``comment``, ``keyword``,
+    ``operator``, ``predicate``, ``fact``, ``choice``, ``string`` and
+    ``number`` of :data:`STYLE`.
     """
+
+    def __init__(self, kinds: Optional[Callable[[], dict]] = None):
+        """Set up the lexer, whose probabilistic predicates *kinds* tells."""
+        self._kinds = kinds or dict
 
     def lex_document(self, document: Document):
         """Return the function giving the styled fragments of a line."""
+        kinds = self._kinds()
 
         def get_line(lineno: int):
             if lineno >= len(document.lines):
                 return []
-            return list(self.tokens(document.lines[lineno]))
+            return list(self.tokens(document.lines[lineno], kinds))
 
         return get_line
 
-    def tokens(self, line: str):
+    def tokens(self, line: str, kinds=None):
         """Yield the ``(style, text)`` fragments of *line*."""
-        for kind, text in query_highlight.tokens(line):
+        if kinds is None:
+            kinds = self._kinds()
+        for kind, text in query_highlight.tokens(line, kinds):
             yield (f"class:{kind}" if kind else ""), text
 
 
@@ -63,6 +73,8 @@ STYLE = Style.from_dict({
     "predicate": "ansiblue",
     "string": "ansigreen",
     "number": "ansicyan",
+    "fact": "ansiyellow",
+    "choice": "bold ansired",
 })
 
 
@@ -160,7 +172,9 @@ def session_options(app) -> dict:
         completer=app.completer,
         complete_while_typing=True,
         complete_in_thread=True,
-        lexer=NeuroLangLexer(),
+        lexer=NeuroLangLexer(
+            lambda: query_highlight.probabilistic_kinds(app._nl.program_ir),
+        ),
         auto_suggest=AutoSuggestFromHistory(),
         bottom_toolbar=lambda: toolbar(app),
         style=STYLE,
