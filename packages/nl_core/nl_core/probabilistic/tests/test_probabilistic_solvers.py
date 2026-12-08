@@ -1937,3 +1937,28 @@ def test_choice_atoms_with_constants(solver):
         result = solver.solve_succ_query(Implication(ans(), body), cpl)
         expected = testing.make_prov_set(probabilities, ("_p_",))
         assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.mark.parametrize("body, head_args", [
+    (Conjunction((R(x), Q(x, y), P(y))), ()),
+    (Conjunction((R(x), Q(x, y), P(y))), (x,)),
+])
+def test_wmc_global_model_matches_per_row_model(body, head_args):
+    """Counting all the rows in one global model gives the same
+    probabilities as counting each row on its own."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(
+        R, [(0.2, "a"), (0.6, "b"), (0.9, "c")]
+    )
+    cpl.add_probabilistic_facts_from_tuples(
+        Q, [(0.3, "a", 1), (0.5, "a", 2), (0.7, "b", 2), (0.4, "c", 1)]
+    )
+    cpl.add_probabilistic_facts_from_tuples(P, [(0.8, 1), (0.1, 2)])
+    query = Implication(ans(*head_args), body)
+    per_row = weighted_model_counting.solve_succ_query_sdd_direct(
+        query, cpl, per_row_model=True
+    )
+    global_model = weighted_model_counting.solve_succ_query_sdd_direct(
+        query, cpl, per_row_model=False
+    )
+    assert testing.eq_prov_relations(global_model, per_row)
