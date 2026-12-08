@@ -1,0 +1,33 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Double-cap runs, one at the failing size of each chain (\texttt{scaling/results/tables.md}).}
+\label{tab:11}
+\begin{tabular}{lllllll}
+\toprule
+Query & System / options & failing size & standard caps (3 repeats) & double cap & wall (s) & peak memory (MB) \\
+\midrule
+S1 & Scallop exact \texttt{default} & 3162 & oom (oom,oom,oom) & oom & 660 & 64300 \\
+S1 & Scallop exact \texttt{k=1000} & 3162 & oom (oom,oom,oom) & oom & 733 & 64046 \\
+S2 & ProbLog \texttt{default} & 316228 & timeout (timeout,timeout,timeout) & ok, 2933 s & 2938 & 1913 \\
+S2 & Scallop exact \texttt{default} & 10000 & oom (oom,oom,oom) & oom & 642 & 64299 \\
+S3 & ProbLog \texttt{default} & 316228 & oom (oom,oom,oom) & oom & 2246 & 64859 \\
+S3 & Scallop exact \texttt{default} & 100 & oom (oom,oom,oom) & oom & 470 & 64245 \\
+S4 & ProbLog \texttt{default} & 31623 & oom (oom,oom,oom) & oom & 690 & 65328 \\
+S4 & Scallop exact \texttt{default} & 100 & oom (oom,oom,oom) & oom & 529 & 63760 \\
+S5 & ProbLog \texttt{default} & 3162 & oom (oom,oom,oom) & oom & 2590 & 65326 \\
+S5 & Scallop exact \texttt{default} & 100 & oom (oom,oom,oom) & oom & 610 & 63932 \\
+S6 & ProbLog \texttt{default} & 10000 & oom (oom,oom,oom) & oom & 1110 & 64689 \\
+S6 & ProbLog \texttt{per\_answer=True} & 316228 & timeout (timeout,timeout,timeout) & ok, 3862 s & 3866 & 1211 \\
+S6 & Scallop exact \texttt{default} & 10000 & oom (oom,oom,oom) & oom & 577 & 64185 \\
+U1 & NeuroLang \texttt{default} & 100 & oom (oom,oom,oom) & oom & 1643 & 59772 \\
+U1 & ProbLog \texttt{default} & 316 & oom (oom,oom,oom) & oom & 1429 & 65265 \\
+U1 & Scallop exact \texttt{default} & 100 & oom (oom,oom,oom) & oom & 593 & 60184 \\
+U1 & Scallop top-3 (approx.) \texttt{default} & 31623 & oom (oom,oom,oom) & oom & 169 & 54089 \\
+U2 & NeuroLang \texttt{default} & 316 & timeout (timeout,timeout,timeout) & oom & 3720 & 64232 \\
+U2 & ProbLog \texttt{default} & 1000 & oom (oom,oom,oom) & oom & 1119 & 65327 \\
+U2 & Scallop exact \texttt{default} & 100 & oom (oom,oom,oom) & oom & 470 & 57853 \\
+U2 & Scallop top-3 (approx.) \texttt{default} & 316228 & oom (oom,oom,oom) & ok, 237 s & 292 & 34915 \\
+\bottomrule
+\end{tabular}
+\end{table}

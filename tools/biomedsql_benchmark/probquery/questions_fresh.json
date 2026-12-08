@@ -1,0 +1,2370 @@
+[
+ {
+  "id": "P1a-0",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "multiancestry",
+   "g": "RNF40",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene RNF40 in the QTL dataset multiancestry is evidence that RNF40 mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-1",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "blood_mcrae",
+   "g": "IFNAR2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene IFNAR2 in the QTL dataset blood_mcrae is evidence that IFNAR2 mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-2",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "Brain_Cortex",
+   "g": "AL022393.7",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene AL022393.7 in the QTL dataset Brain_Cortex is evidence that AL022393.7 mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-3",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "blood_eQTLgen",
+   "g": "ITGAL",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene ITGAL in the QTL dataset blood_eQTLgen is evidence that ITGAL mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-4",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "blood_mcrae",
+   "g": "RXRB",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene RXRB in the QTL dataset blood_mcrae is evidence that RXRB mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-5",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "Brain_Cerebellar_Hemisphere",
+   "g": "ZSCAN21",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene ZSCAN21 in the QTL dataset Brain_Cerebellar_Hemisphere is evidence that ZSCAN21 mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-6",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "blood_eQTLgen",
+   "g": "CPSF3",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene CPSF3 in the QTL dataset blood_eQTLgen is evidence that CPSF3 mediates Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1a-7",
+  "level": "P1",
+  "template": "P1a",
+  "params": {
+   "d": "psychEncode_prefrontal_cortex",
+   "g": "PPP4C",
+   "dis": "LBD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the SMR test of gene PPP4C in the QTL dataset psychEncode_prefrontal_cortex is evidence that PPP4C mediates Lewy body dementia (LBD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-0",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Irinotecan Hydrochloride",
+   "m": "Sarcoma"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Irinotecan Hydrochloride succeeds for the indication 'Sarcoma'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-1",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Celecoxib",
+   "m": "Facial Pain"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Celecoxib succeeds for the indication 'Facial Pain'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-2",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Cannabidiol",
+   "m": "Migraine Disorders"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Cannabidiol succeeds for the indication 'Migraine Disorders'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-3",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Fluorouracil",
+   "m": "Glioma"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Fluorouracil succeeds for the indication 'Glioma'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-4",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Obeticholic Acid",
+   "m": "Non-alcoholic Fatty Liver Disease"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Obeticholic Acid succeeds for the indication 'Non-alcoholic Fatty Liver Disease'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-5",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Lisdexamfetamine Dimesylate",
+   "m": "Schizophrenia"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Lisdexamfetamine Dimesylate succeeds for the indication 'Schizophrenia'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-6",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Ranolazine",
+   "m": "Kidney Diseases"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Ranolazine succeeds for the indication 'Kidney Diseases'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1b-7",
+  "level": "P1",
+  "template": "P1b",
+  "params": {
+   "x": "Vemurafenib",
+   "m": "Histiocytosis"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Vemurafenib succeeds for the indication 'Histiocytosis'? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-0",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs35358918",
+   "g": "CASTOR3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs35358918 is a causal SNP of gene CASTOR3 for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-1",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs9275327",
+   "g": "HLA-DQA2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs9275327 is a causal SNP of gene HLA-DQA2 for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-2",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs997250",
+   "g": "CD38",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs997250 is a causal SNP of gene CD38 for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-3",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs55768605",
+   "g": "MAPT-AS1",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs55768605 is a causal SNP of gene MAPT-AS1 for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-4",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs62060767",
+   "g": "KANSL1",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs62060767 is a causal SNP of gene KANSL1 for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-5",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs4559148",
+   "g": "KLHL7",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs4559148 is a causal SNP of gene KLHL7 for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-6",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs62065399",
+   "g": "PLEKHM1",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs62065399 is a causal SNP of gene PLEKHM1 for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P1c-7",
+  "level": "P1",
+  "template": "P1c",
+  "params": {
+   "s": "rs34286926",
+   "g": "ARHGAP27",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the GWAS variant rs34286926 is a causal SNP of gene ARHGAP27 for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-0",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "KAT8",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene KAT8 has evidence for Parkinson's disease (PD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-1",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "MAEL",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene MAEL has evidence for Parkinson's disease (PD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-2",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "OSGIN2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene OSGIN2 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-3",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "ZNF45",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ZNF45 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-4",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "ADCY10P1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ADCY10P1 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-5",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "SLC26A1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene SLC26A1 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-6",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "ZNF594",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ZNF594 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2a-7",
+  "level": "P2",
+  "template": "P2a",
+  "params": {
+   "g": "AC074117.10",
+   "dis": "PD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene AC074117.10 has evidence for Parkinson's disease (PD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-0",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Ulipristal Acetate"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Ulipristal Acetate succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-1",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Treprostinil Diolamine"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Treprostinil Diolamine succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-2",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Pilocarpine Hydrochloride"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Pilocarpine Hydrochloride succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-3",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Dabigatran"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Dabigatran succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-4",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Remimazolam"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Remimazolam succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-5",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Etonogestrel"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Etonogestrel succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-6",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Levalbuterol Tartrate"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Levalbuterol Tartrate succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2b-7",
+  "level": "P2",
+  "template": "P2b",
+  "params": {
+   "x": "Pitolisant"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Pitolisant succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-0",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "UFC1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene UFC1 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-1",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "CYB561",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene CYB561 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-2",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "FBXL19",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene FBXL19 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-3",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "VWA7",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene VWA7 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-4",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "ARL17A",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ARL17A has at least one causal SNP for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-5",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "RNF212",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene RNF212 has at least one causal SNP for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-6",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "TPM1",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene TPM1 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P2c-7",
+  "level": "P2",
+  "template": "P2c",
+  "params": {
+   "g": "JAZF1-AS1",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene JAZF1-AS1 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-0",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Solifenacin Succinate",
+   "dis": "FTD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Solifenacin Succinate targets at least one gene that has evidence for frontotemporal dementia (FTD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-1",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Amantadine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Amantadine Hydrochloride targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-2",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Lifitegrast",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Lifitegrast targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-3",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Upadacitinib",
+   "dis": "LBD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Upadacitinib targets at least one gene that has evidence for Lewy body dementia (LBD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-4",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Ixazomib Citrate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Ixazomib Citrate targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-5",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Memantine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Memantine Hydrochloride targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-6",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Esketamine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Esketamine Hydrochloride targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3a-7",
+  "level": "P3",
+  "template": "P3a",
+  "params": {
+   "x": "Sodium Oxybate",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Sodium Oxybate targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-0",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Lapatinib Ditosylate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Lapatinib Ditosylate targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-1",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Midostaurin",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Midostaurin targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-2",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Selpercatinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Selpercatinib targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-3",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Panobinostat",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Panobinostat targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-4",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Bortezomib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Bortezomib targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-5",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Neratinib Maleate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Neratinib Maleate targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-6",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Pregabalin",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Pregabalin targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3b-7",
+  "level": "P3",
+  "template": "P3b",
+  "params": {
+   "x": "Gabapentin",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Gabapentin targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-0",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "KIF5B",
+   "dis": "PSP"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene KIF5B has evidence for progressive supranuclear palsy (PSP) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-1",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "TM6SF1",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene TM6SF1 has evidence for amyotrophic lateral sclerosis (ALS) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-2",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "ALDH1A2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ALDH1A2 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-3",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "PCBP4",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene PCBP4 has evidence for amyotrophic lateral sclerosis (ALS) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-4",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "ZNF165",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ZNF165 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-5",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "PSMG3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene PSMG3 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-6",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "RP4-561L24.3",
+   "dis": "ALS"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene RP4-561L24.3 has evidence for amyotrophic lateral sclerosis (ALS) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P3c-7",
+  "level": "P3",
+  "template": "P3c",
+  "params": {
+   "g": "ABCF3",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene ABCF3 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-0",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Mobocertinib Succinate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Mobocertinib Succinate has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-1",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Brigatinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Brigatinib has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-2",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Ticagrelor",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Ticagrelor has both evidence for Parkinson's disease (PD) in some QTL dataset and a causal SNP for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-3",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Tirofiban Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Tirofiban Hydrochloride has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-4",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Gabapentin Enacarbil",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Gabapentin Enacarbil has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-5",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Esketamine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Esketamine Hydrochloride has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-6",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Osimertinib",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Osimertinib has both evidence for Alzheimer's disease (AD) in some QTL dataset and a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4a-7",
+  "level": "P4",
+  "template": "P4a",
+  "params": {
+   "x": "Cangrelor Tetrasodium",
+   "dis": "PD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that some target gene of the drug Cangrelor Tetrasodium has both evidence for Parkinson's disease (PD) in some QTL dataset and a causal SNP for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-0",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Selumetinib Sulfate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Selumetinib Sulfate has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-1",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Dacomitinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Dacomitinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-2",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Tucatinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Tucatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-3",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Topotecan Hydrochloride",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Topotecan Hydrochloride has evidence for amyotrophic lateral sclerosis (ALS)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-4",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Lisinopril",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Lisinopril has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-5",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Regorafenib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Regorafenib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-6",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Neratinib Maleate",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Neratinib Maleate has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4b-7",
+  "level": "P4",
+  "template": "P4b",
+  "params": {
+   "x": "Oxybutynin Chloride",
+   "dis": "FTD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Oxybutynin Chloride has evidence for frontotemporal dementia (FTD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4c-0",
+  "level": "P4",
+  "template": "P4c",
+  "params": {
+   "g1": "PSMB9",
+   "g2": "PSMC3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which both gene PSMB9 and gene PSMC3 have evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4c-1",
+  "level": "P4",
+  "template": "P4c",
+  "params": {
+   "g1": "EPHA1",
+   "g2": "ERBB2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which both gene EPHA1 and gene ERBB2 have evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4c-2",
+  "level": "P4",
+  "template": "P4c",
+  "params": {
+   "g1": "PSMB8",
+   "g2": "PSMC3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which both gene PSMB8 and gene PSMC3 have evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4c-3",
+  "level": "P4",
+  "template": "P4c",
+  "params": {
+   "g1": "PSMB8",
+   "g2": "PSMB9",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that there is a reliable QTL dataset in which both gene PSMB8 and gene PSMB9 have evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-0",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "KCNN4",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene KCNN4 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-1",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "LIPC",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene LIPC has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-2",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "POGK",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene POGK has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-3",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "HCG4P7",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene HCG4P7 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-4",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "SYNGR3",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene SYNGR3 has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-5",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "MAP3K14",
+   "dis": "PSP"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene MAP3K14 has evidence for progressive supranuclear palsy (PSP) in a brain QTL dataset, or has evidence for progressive supranuclear palsy (PSP) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-6",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "MS4A14",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene MS4A14 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5a-7",
+  "level": "P5",
+  "template": "P5a",
+  "params": {
+   "g": "TAS2R16",
+   "dis": "PSP"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene TAS2R16 has evidence for progressive supranuclear palsy (PSP) in a brain QTL dataset, or has evidence for progressive supranuclear palsy (PSP) in a reliable QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-0",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "NDUFAB1",
+   "g2": "NDUFS2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene NDUFAB1 or gene NDUFS2 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-1",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "PSMB8",
+   "g2": "PSMC3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene PSMB8 or gene PSMC3 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-2",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "PSMB9",
+   "g2": "PSMC3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene PSMB9 or gene PSMC3 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-3",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "EGFR",
+   "g2": "EPHA1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene EGFR or gene EPHA1 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-4",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "EGFR",
+   "g2": "EPHB4",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene EGFR or gene EPHB4 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-5",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "PSMB8",
+   "g2": "PSMC6",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene PSMB8 or gene PSMC6 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-6",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "EGFR",
+   "g2": "ERBB2",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene EGFR or gene ERBB2 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5b-7",
+  "level": "P5",
+  "template": "P5b",
+  "params": {
+   "g1": "EPHA1",
+   "g2": "EPHB4",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that gene EPHA1 or gene EPHB4 (or both) has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-0",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Ixazomib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Ixazomib targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset, or targets a gene with evidence for Alzheimer's disease (AD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-1",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Topotecan Hydrochloride",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Topotecan Hydrochloride targets a gene with evidence for amyotrophic lateral sclerosis (ALS) in a reliable QTL dataset, or targets a gene with evidence for amyotrophic lateral sclerosis (ALS) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-2",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Binimetinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Binimetinib targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset, or targets a gene with evidence for Alzheimer's disease (AD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-3",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Memantine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Memantine Hydrochloride targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset, or targets a gene with evidence for Alzheimer's disease (AD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-4",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Upadacitinib",
+   "dis": "LBD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Upadacitinib targets a gene with evidence for Lewy body dementia (LBD) in a reliable QTL dataset, or targets a gene with evidence for Lewy body dementia (LBD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-5",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Oxybutynin Chloride",
+   "dis": "FTD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Oxybutynin Chloride targets a gene with evidence for frontotemporal dementia (FTD) in a reliable QTL dataset, or targets a gene with evidence for frontotemporal dementia (FTD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-6",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Cangrelor Tetrasodium",
+   "dis": "PD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Cangrelor Tetrasodium targets a gene with evidence for Parkinson's disease (PD) in a reliable QTL dataset, or targets a gene with evidence for Parkinson's disease (PD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5c-7",
+  "level": "P5",
+  "template": "P5c",
+  "params": {
+   "x": "Regorafenib",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Regorafenib targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset, or targets a gene with evidence for Alzheimer's disease (AD) in a blood QTL dataset (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-0",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Lapatinib Ditosylate",
+   "g0": "ERBB2",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene ERBB2, a target of the drug Lapatinib Ditosylate, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Lapatinib Ditosylate targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-1",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Ixazomib",
+   "g0": "PSMC6",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene PSMC6, a target of the drug Ixazomib, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Ixazomib targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-2",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Carfilzomib",
+   "g0": "PSMB9",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene PSMB9, a target of the drug Carfilzomib, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Carfilzomib targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-3",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Metformin Hydrochloride",
+   "g0": "NDUFAF2",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene NDUFAF2, a target of the drug Metformin Hydrochloride, has evidence for Parkinson's disease (PD) in some blood QTL dataset, what is the probability that Metformin Hydrochloride targets a gene with evidence for Parkinson's disease (PD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-4",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Teriparatide",
+   "g0": "PTH1R",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene PTH1R, a target of the drug Teriparatide, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Teriparatide targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-5",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Lutetium Lu 177 Vipivotide Tetraxetan",
+   "g0": "FOLH1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene FOLH1, a target of the drug Lutetium Lu 177 Vipivotide Tetraxetan, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Lutetium Lu 177 Vipivotide Tetraxetan targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-6",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Solifenacin Succinate",
+   "g0": "CHRM2",
+   "dis": "FTD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene CHRM2, a target of the drug Solifenacin Succinate, has evidence for frontotemporal dementia (FTD) in some blood QTL dataset, what is the probability that Solifenacin Succinate targets a gene with evidence for frontotemporal dementia (FTD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6a-7",
+  "level": "P6",
+  "template": "P6a",
+  "params": {
+   "x": "Midostaurin",
+   "g0": "PRKD3",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene PRKD3, a target of the drug Midostaurin, has evidence for Alzheimer's disease (AD) in some blood QTL dataset, what is the probability that Midostaurin targets a gene with evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-0",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Pregabalin",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Pregabalin targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-1",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Memantine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Memantine Hydrochloride targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-2",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Donepezil Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Donepezil Hydrochloride targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-3",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Larotrectinib Sulfate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Larotrectinib Sulfate targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-4",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Midostaurin",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Midostaurin targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-5",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Baclofen",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Baclofen targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-6",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Ixazomib Citrate",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Ixazomib Citrate targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6b-7",
+  "level": "P6",
+  "template": "P6b",
+  "params": {
+   "x": "Esketamine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the probability that the drug Esketamine Hydrochloride targets at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset, and that none of its target genes has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-0",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "GRK5",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene GRK5 has evidence for Alzheimer's disease (AD) in some brain QTL dataset, what is the probability that GRK5 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-1",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "TOP1MT",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene TOP1MT has evidence for amyotrophic lateral sclerosis (ALS) in some brain QTL dataset, what is the probability that TOP1MT has evidence for amyotrophic lateral sclerosis (ALS) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-2",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "RNF43",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene RNF43 has evidence for Alzheimer's disease (AD) in some brain QTL dataset, what is the probability that RNF43 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-3",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "MGC57346",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene MGC57346 has evidence for Parkinson's disease (PD) in some brain QTL dataset, what is the probability that MGC57346 has evidence for Parkinson's disease (PD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-4",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "FLG",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene FLG has evidence for amyotrophic lateral sclerosis (ALS) in some brain QTL dataset, what is the probability that FLG has evidence for amyotrophic lateral sclerosis (ALS) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-5",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "AC091132.1",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene AC091132.1 has evidence for Alzheimer's disease (AD) in some brain QTL dataset, what is the probability that AC091132.1 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-6",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "CLPTM1",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene CLPTM1 has evidence for Alzheimer's disease (AD) in some brain QTL dataset, what is the probability that CLPTM1 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P6c-7",
+  "level": "P6",
+  "template": "P6c",
+  "params": {
+   "g": "THSD4",
+   "dis": "FTD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Given that gene THSD4 has evidence for frontotemporal dementia (FTD) in some brain QTL dataset, what is the probability that THSD4 has evidence for frontotemporal dementia (FTD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-0",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Vitiligo",
+   "dis": "LBD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Vitiligo' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Lewy body dementia (LBD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-1",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Prostatic Neoplasms, Castration-Resistant",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Prostatic Neoplasms, Castration-Resistant' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Parkinson's disease (PD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-2",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Cerebral Palsy",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Cerebral Palsy' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-3",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Psychotic Disorders",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Psychotic Disorders' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-4",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Mastocytosis",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Mastocytosis' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-5",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Breast Neoplasms",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Breast Neoplasms' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-6",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Macular Degeneration",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Macular Degeneration' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7a-7",
+  "level": "P7",
+  "template": "P7a",
+  "params": {
+   "m": "Rett Syndrome",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "Consider the approved drugs that have 'Rett Syndrome' among their indications (whether or not they succeed for it). What is the expected number of these drugs that target at least one gene with evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-0",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Regorafenib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Regorafenib that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-1",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Trametinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Trametinib that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-2",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Trametinib Dimethyl Sulfoxide",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Trametinib Dimethyl Sulfoxide that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-3",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Entrectinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Entrectinib that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-4",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Nitisinone",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Nitisinone that have evidence for amyotrophic lateral sclerosis (ALS) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-5",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Lisinopril",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Lisinopril that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-6",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Lutetium Lu 177 Vipivotide Tetraxetan",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Lutetium Lu 177 Vipivotide Tetraxetan that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7b-7",
+  "level": "P7",
+  "template": "P7b",
+  "params": {
+   "x": "Metformin Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of target genes of the drug Metformin Hydrochloride that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-0",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Afatinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Afatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-1",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Selpercatinib",
+   "dis": "PSP"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Selpercatinib has evidence for progressive supranuclear palsy (PSP)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-2",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Bortezomib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Bortezomib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-3",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Oxybutynin Chloride",
+   "dis": "FTD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Oxybutynin Chloride has evidence for frontotemporal dementia (FTD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-4",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Pregabalin",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Pregabalin has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-5",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Regorafenib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Regorafenib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-6",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Tofacitinib Citrate",
+   "dis": "LBD"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Tofacitinib Citrate has evidence for Lewy body dementia (LBD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P7c-7",
+  "level": "P7",
+  "template": "P7c",
+  "params": {
+   "x": "Nitisinone",
+   "dis": "ALS"
+  },
+  "split": "dev",
+  "restored": false,
+  "engine_refused": false,
+  "question": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Nitisinone has evidence for amyotrophic lateral sclerosis (ALS)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-0",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Topotecan",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Topotecan has evidence for amyotrophic lateral sclerosis (ALS) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-1",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Tofacitinib Citrate",
+   "dis": "LBD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Tofacitinib Citrate has evidence for Lewy body dementia (LBD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-2",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Selpercatinib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Selpercatinib has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-3",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Ixazomib",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Ixazomib has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-4",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Sodium Oxybate",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Sodium Oxybate has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-5",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Memantine Hydrochloride",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Memantine Hydrochloride has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-6",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Bortezomib",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Bortezomib has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P4d-7",
+  "level": "P4",
+  "template": "P4d",
+  "params": {
+   "x": "Carfilzomib",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that some target gene of the drug Carfilzomib has evidence for Alzheimer's disease (AD) both in a brain QTL dataset and in a blood QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-0",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "RP11-529H20.6",
+   "dis": "ALS"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene RP11-529H20.6 has evidence for amyotrophic lateral sclerosis (ALS) in a brain QTL dataset, or has evidence for amyotrophic lateral sclerosis (ALS) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-1",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "NSFP1",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene NSFP1 has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-2",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "PGAP6",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene PGAP6 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-3",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "RP11-1079K10.3",
+   "dis": "AD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene RP11-1079K10.3 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-4",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "HAGH",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene HAGH has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-5",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "ITGAL",
+   "dis": "PD"
+  },
+  "split": "scored",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene ITGAL has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-6",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "TMEM106B",
+   "dis": "AD"
+  },
+  "split": "dev",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene TMEM106B has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ },
+ {
+  "id": "P5d-7",
+  "level": "P5",
+  "template": "P5d",
+  "params": {
+   "g": "PCGF3",
+   "dis": "PD"
+  },
+  "split": "dev",
+  "restored": true,
+  "engine_refused": true,
+  "question": "What is the probability that gene PCGF3 has evidence for Parkinson's disease (PD) in a brain QTL dataset, or has evidence for Parkinson's disease (PD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob."
+ }
+]
