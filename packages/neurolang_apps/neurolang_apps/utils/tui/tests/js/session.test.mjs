@@ -20,6 +20,8 @@ test("the session keeps what was run, not the commands, and is bounded", () => {
   assert.deepEqual(replayTexts(session.entries), ["a(x) :- b(x)", ".load scores.csv s"]);
   session.add(".image 'my z.nii.gz' --name image"); // an uploaded image, shown and decoded again
   assert.deepEqual(replayTexts(session.entries).at(-1), ".image 'my z.nii.gz' --name image");
+  session.add(".ontology staff.ttl --individuals"); // an uploaded ontology, loaded again
+  assert.deepEqual(replayTexts(session.entries).at(-1), ".ontology staff.ttl --individuals");
   session.add('.document(scores, "The scores of my lab.")'); // its description, for the assistant
   assert.deepEqual(replayTexts(session.entries).at(-1), '.document(scores, "The scores of my lab.")');
   for (let i = 0; i < 600; i += 1) session.add(`r${i}(x) :- b(x)`);

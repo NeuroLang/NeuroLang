@@ -1839,3 +1839,68 @@ def test_a_join_with_an_empty_relation_of_numbers_and_one_of_text(ra_module):
     else:
         with pytest.raises(IncompatibleJoinColumnsError):
             text.naturaljoin(emptied)
+def test_hash_of_equal_sets_is_equal(ra_module):
+    """Equal sets hash alike, whatever the order of their rows, and a
+    set's hash is the same at each call: it is of the values, not of the
+    objects holding them."""
+    rows = [(f"term{i}" * 2, i) for i in range(20)]
+    first = ra_module.RelationalAlgebraFrozenSet(rows)
+    second = ra_module.RelationalAlgebraFrozenSet(
+        [("".join(s), i) for s, i in reversed(rows)]
+    )
+    assert first == second
+    assert hash(first) == hash(second)
+    held = [str(i) * 3 for i in range(1000)]
+    assert hash(first) == hash(first)
+    assert held
+
+    empty = ra_module.RelationalAlgebraFrozenSet()
+    assert empty == ra_module.RelationalAlgebraFrozenSet([]) == (
+        first - first
+    )
+    assert hash(empty) == hash(first - first)
+    assert hash(ra_module.RelationalAlgebraFrozenSet.dee()) == hash(
+        ra_module.RelationalAlgebraFrozenSet.dee()
+    )
+def test_a_view_dropping_duplicates_drops_them_from_its_origin():
+    """A set made from another sharing its rows (a view, or the named
+    set of a stored one), when it drops its duplicates, leaves the
+    origin with the same rows, without them: the next set made from the
+    origin does not drop them again. The origin's hash and equality are
+    unchanged."""
+    import pandas as pd
+
+    from ..relational_algebra_set import pandas as backend
+
+    rows = pd.DataFrame([(1, "a"), (2, "b"), (1, "a"), (3, "c"), (2, "b")])
+    origin = backend.RelationalAlgebraFrozenSet(rows)
+    expected = backend.RelationalAlgebraFrozenSet(rows.drop_duplicates())
+    expected_hash = hash(expected)
+    assert origin.might_have_duplicates
+    named = backend.NamedRelationalAlgebraFrozenSet(("x", "y"), origin)
+    assert len(named) == 3
+    assert not origin.might_have_duplicates
+    assert len(origin._container) == 3
+    assert origin == expected and hash(origin) == expected_hash
+    again = backend.NamedRelationalAlgebraFrozenSet(("x", "y"), origin)
+    assert not again.might_have_duplicates
+    view = backend.RelationalAlgebraFrozenSet.create_view_from(
+        backend.RelationalAlgebraFrozenSet(rows)
+    )
+    assert len(view) == 3  # its origin is gone: nothing to update
+
+
+def test_a_view_of_changed_rows_leaves_its_origin():
+    """A set whose origin's rows changed since it was made does not
+    update it when it drops its duplicates."""
+    import pandas as pd
+
+    from ..relational_algebra_set import pandas as backend
+
+    rows = pd.DataFrame([(1, "a"), (1, "a"), (2, "b")])
+    origin = backend.RelationalAlgebraFrozenSet(rows)
+    named = backend.NamedRelationalAlgebraFrozenSet(("x", "y"), origin)
+    origin._container = pd.DataFrame([(5, "e"), (5, "e")])
+    assert len(named) == 2
+    assert origin.might_have_duplicates
+    assert len(origin._container) == 2

@@ -328,6 +328,36 @@ Unreleased
   13 ms): with the chase fix of #1335, a session that decoded an image
   keeps 90 MB of its own instead of 0.8 GB.
 - Query assistant, meta-analysis engines (``neurosynth``, ``neurostore``):
+  examples of graphs of concepts, an edge per pair of concepts of the
+  Cognitive Atlas weighted by the similarity of the abstracts of their
+  studies (the lift of the studies closest to both definitions) or by
+  their co-activations (the correlation, across the Schaefer 400 regions,
+  of the lifts of their activations), and of the ontology of the Cognitive
+  Atlas, an edge per concept and its superclass (all of it, or the part
+  under a concept); the guidance says how to write them.
+- Ontologies from a SPARQL endpoint: an entry of an engine's
+  ``ontologies`` with ``endpoint`` reads the triples of a ``CONSTRUCT``
+  ``query``, of a named ``graph``, or of a class and its subclasses with
+  their labels (``classes_under``), and the REPL's ``.ontology ENDPOINT
+  --query|--graph|--classes-under`` does the same in a session. An endpoint
+  is never read whole: a reply over ``max_triples`` or ``max_megabytes`` is
+  refused, and the endpoint has ``timeout`` seconds to answer, defaults of
+  ``neurolang_apps/utils/sparql_endpoint.yaml`` that an entry may change.
+  The reply is kept in the engine's data directory. The 727 regional parts
+  of the brain of UBERON, from Ubergraph, load in about 15 s.
+
+- REPL: ``.ontology URL|PATH|UPLOADED`` loads an OWL or RDF ontology into
+  the session, as the ``ontologies`` of an engine are (the same loader,
+  ``engine_registry.load_ontology_entry``), with ``--individuals``,
+  ``--names local|prefixed`` and ``--format``. **Upload data** takes an
+  ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``, ``.n3``, ``.jsonld``) and
+  loads it with ``.ontology NAME``; on a server, which fetches no address
+  for a statement, only uploaded ones. An ontology is loaded once, the
+  engine's included; ``.clear`` removes the session's, and ``.drop`` refuses
+  their predicates. The page runs the statement again with the session's
+  rules.
+
+- Query assistant, meta-analysis engines (``neurosynth``, ``neurostore``):
   the regions a question lists (which regions, parcels or structures a
   term, a topic or a seed activates or co-activates) are answered with the
   lift of each, P(active | topic) / P(active), or with the Bayes factor
@@ -404,6 +434,22 @@ Unreleased
   ``D2`` deterministic and disjoint, is lifted. See
   doc/probabilistic_lifting.rst, "Tuples deterministic atoms select
   disjointly".
+- The rules of a program (``DatalogProgram.intensional_database``) are
+  read from the symbol table once, and the same read-only mapping
+  returned, until the table or a scope enclosing it changes
+  (``TypedSymbolTable.computed``, which ``symbols_by_type`` now uses): a
+  query asked for them some 75 times, each a walk of every symbol. A
+  query compiles 0.3 to 0.5 s faster on neurostore and neurosynth: the
+  image-decoding examples of neurostore take 5.4 to 6.0 s rather than 5.7
+  to 6.3 s (with the materialised ``term_studies``), and the banks 9 %
+  (neurostore) and 18 % (neurosynth) less in all.
+- Named answers: the code reachable from a query, which the
+  post-processing of each answer's magic rules and the stratification of
+  the program read, was searched once from each rule of each predicate of
+  the query, finding the same rules each time; it is searched once from
+  all of them. Fig. 2b's program (four named answers, neurosynth_iit)
+  takes 21.2 s, from 22.5 s, with the same answers.
+
 - Lifted inference: a conjunction implies ``v != c`` when a positive
   deterministic atom of it has ``v`` where none of its tuples has the
   constant ``c`` of an atom of a probabilistic relation at ``v``'s
@@ -413,6 +459,20 @@ Unreleased
   l)`` on neurosynth, declined to weighted model counting (12.9 s), is
   lifted (1.4 s), with the same answer. See doc/probabilistic_lifting.rst,
   "Constants a deterministic atom excludes".
+- Budgets of the query plans (``test_plan_cost.py``, :doc:`contributing`):
+  the tests run representative queries (forward inference, Bayes factors,
+  co-activation, ``similar_study``, negation with aggregation, resampling,
+  tract_querier's bundles) on ``neurosynth_disconnectome7t`` built on
+  synthetic data. They fail when the largest relation computed, the rows
+  of the magic predicates or the calls to ``query_similarity`` are more
+  than twice their baseline in ``plan_cost.yaml``. The test catches both
+  of the latest regressions: #1379 (``similar_study`` bound by every
+  definition: 8.6 times the rows, 17 times the calls) and #1391 (the
+  bundles solved without magic sets: 32 to 50 times the rows of ``uf``,
+  ``ilf``, ``af`` and ``ec``). Those four are marked ``xfail`` until the
+  fix of #1391 is merged.
+  ``NEUROLANG_UPDATE_PLAN_COST=1`` rewrites the baselines.
+
 - ``similar_study`` and the other rules of ``query_similarity``: the
   embeddings of query texts are kept on disk, next to the documents', so
   that a new process reads them rather than embedding the texts again
@@ -634,6 +694,28 @@ Unreleased
   ``REL_RISK`` compute in probabilities only, as the tutorial does, and
   asks for the construct rather than that arithmetic; its Bayes factor is
   a ``REL_RISK``.
+**Performance:**
+
+- Query assistant: a query is run once per question for its preview.
+  ``final_answer`` and the confirmation of an empty answer reuse the
+  preview of the identical query text run before by
+  ``run_query`` or ``final_answer``, instead of running it again.
+- Rules walked into a program: ``is_conjunctive_negation``, the guard of
+  type resolution and of the translation of rules to Datalog, built a
+  ``Constant(True)`` and a ``Constant(False)``, inferring their types, for
+  every node of the body it visited (1.3 ms a rule of six atoms); it
+  compares with ``TRUE`` and ``FALSE`` of ``nl_expr.logic`` (28 µs), as do
+  ``is_conjunctive_expression`` and
+  ``is_conjunctive_expression_with_nested_predicates``. Fig. 2b's program
+  (four named answers, neurosynth_iit), whose magic rules are walked once
+  per answer, takes 20.9 s, from 22.5 s, with the same answers.
+**Performance:**
+
+- The REPL server's notes on constants take the distinct values of a
+  relation column straight from its container
+  (``RelationalAlgebraFrozenSet.unique_values``), without deduplicating
+  the whole relation first: the values of a column do not depend on
+  duplicate rows. Same notes.
 
 **Bug fixes:**
 
@@ -803,6 +885,18 @@ Unreleased
   variables on the consequent need to be on the antecedent*, which named
   neither the rule nor the variables, as a rule of the program still
   did.
+- A rule reading a constant relation of strings, as
+  ``C(term)`` with ``C`` a ``Constant[AbstractSet]``, failed in the
+  rewriting of an ontology's constraints with a ``KeyError``: the hash of
+  a relation of the pandas backend was that of the addresses of its
+  strings, new objects at each read of a pyarrow column, and so changed
+  between two calls, and equal relations hashed apart. It is now that of
+  their values, whatever the order of the rows, in the pandas and polars
+  backends; caches and sets of rules holding relations find them again.
+  The rewritings of a program are cached by its rules, not their printed
+  form, which shows a relation of more than 60 rows in part: two rules
+  reading relations differing in their middle rows got the same rewriting,
+  and the second query the first one's answers.
 
 - AI assistant: an answer given when the ReAct agent ran out of steps,
   the last query that gave rows, says so: its summary reads *Out of steps:
@@ -1325,6 +1419,19 @@ v0.1a23 (2026-11-15)
 
 **Performance:**
 
+* The dependency matrix the chase asks for at each stratum, and for each
+  chase it tries, reads the bodies of the constraints of an ontology (the
+  10,399 axioms of the Cognitive Atlas) only for a predicate found nowhere
+  else, and keeps the predicates of the constraints and of the existential
+  rules on the program until they change, rather than collecting them at
+  every call: under the profiler, ``lift('pain')`` on neurostore spends
+  0.3 s in its 11 dependency matrices instead of 3.1 s, and the queries
+  on neurosynth 0.3 s instead of 2.3 to 3.4 s.  Run again in the same
+  process, ``lift('pain')`` takes 4.7 s instead of 5.9 s, decoding an
+  image on neurosynth 2.2 s instead of 2.8 s, a query of the Cognitive
+  Atlas 1.6 s instead of 2.3 s; the bank of neurosynth's queries 264 s
+  instead of 339 s, with the same answers.
+
 * Assistant: the two requests that check an answer (its translation back
   into English and the judgement of it) start with the same message, the
   engine and its predicates, which the Anthropic provider now caches as a
@@ -1358,6 +1465,11 @@ v0.1a23 (2026-11-15)
   log messages only when logging is on.  The matches are the same; an
   open-world query on the Cognitive Atlas that the rewriting by its
   constraints dominates takes 215 s instead of 330 s.
+* The chase reads the bodies of the constraints of an ontology (the 10,399
+  axioms of the Cognitive Atlas) only for a predicate found nowhere else,
+  not at every stratum of every query: about 1 s less per query on the
+  engines with the Cognitive Atlas (decoding an image on neurosynth at 2 mm:
+  7.1 s to 6.0 s).
 
 * The query assistant caches its prompts on the Anthropic API, and on
   OpenRouter for Claude: the steps of
@@ -1377,6 +1489,20 @@ v0.1a23 (2026-11-15)
   j, k, u)`` on ``neurostore`` spends 1 s instead of 15 s on it.
 
 **Bug fixes:**
+
+* REPL: an unknown option of ``.image`` lists the options of the
+  command; it failed with *Cannot load ...: '--name'*.
+
+* Ontologies loaded one after the other, with ``load_ontology``, add up:
+  the constraints, rules, facts and labels of a later one are added to those
+  of the earlier ones, as if they had been loaded together. A second
+  ontology replaced the constraints of the first, and the labels of its
+  connector symbol. The constraints of a program were also seen by every
+  other program built after it (a dictionary of the class, not of the
+  program). What the ontologies loaded follows the scopes of the program:
+  popping a scope, as ``.clear`` does in the REPL, takes away the
+  ontologies loaded in it, constraints included, and the rewritings
+  cached with them.
 
 * ``.view`` draws the regions of a result of the connectivity relations:
   their labels, of the sorts ``schaefer400_tian_label`` and

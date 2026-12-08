@@ -432,6 +432,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             import pandas as pd
             return pd.DataFrame(c.to_numpy(), columns=c.columns)
 
+    def unique_values(self, position):
+        if self._container is None:
+            return []
+        column = _strip_sentinel(self._container).select(pl.nth(position))
+        try:
+            return column.unique().collect().to_series().to_list()
+        except Exception:
+            # Object columns cannot be row-encoded
+            return list(dict.fromkeys(column.collect().to_series().to_list()))
+
     def _empty_set_same_structure(self):
         return type(self)()
 
@@ -791,11 +801,11 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         if eager is None:
             return hash((tuple(), None))
         c = _strip_sentinel(eager)
-        if c is None:
+        if c is None or len(c) == 0:
             return hash((tuple(), None))
-        col_key = tuple(c.columns)
-        data_bytes = c.to_numpy().tobytes()
-        return hash((col_key, data_bytes))
+        # Of the values, whatever the order of the rows, as __eq__: the
+        # bytes of an array of strings are the addresses of objects.
+        return hash((tuple(c.columns), c.hash_rows().sum()))
 
 
 class NamedRelationalAlgebraFrozenSet(
