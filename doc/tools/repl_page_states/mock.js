@@ -30,7 +30,7 @@
 
   const ready = {
     type: "ready", banner: "<pre>NeuroLang 0.0.9 - Neurosynth 0.7\nstudy(pmid)  term_in_study_tfidf(pmid, term, tfidf)  peak_reported(pmid, x, y, z)</pre>", source: "", providers: [{ id: "provider-a", label: "Provider A", model: "model-x", base_url: "https://api.example.org" }],
-    examples: { datalog: [QUERY, "ans(s) :- term_in_study_tfidf(s, 'pain', t) & (t > 0.05)", "ans(region, p) :- PROB(region) :- activation(region) // peak_reported(s, x, y, z)"], squall: [] },
+    examples: { datalog: [QUERY, "ans(s) :- term_in_study_tfidf(s, 'pain', t) & (t > 0.05)", "ans(region, p) :- PROB(region) :- activation(region) // peak_reported(s, x, y, z)"] },
     questions: ["Which studies mention pain?", "Which regions are most probably active in studies of working memory?"],
     questionTopics: { "Which terms are mentioned by the studies, and how often?": "Studies and terms", "Which studies mention either language or speech?": "Studies and terms", "How many studies report a peak in the left amygdala?": "Encoding: from a term to the brain", "What is the Bayes factor of fear for the activation of the left amygdala?": "Decoding: from the brain to terms" },
     questionQueries: { "Which studies mention pain?": { datalog: "ans(s) :- term_in_study_tfidf(s, 'pain', t) & (t > 0.05)" }, "How many studies report a peak in the left amygdala?": { datalog: "ans(n) :- n = count(pmid)" } },

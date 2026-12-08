@@ -172,7 +172,7 @@ def _rule_info(name, union, kind, columns) -> PredicateInfo:
 
     Its columns are those *columns* declares for it, or else the
     parameters of its first rule. A rule with a probability in its
-    head, as ``with inferred probability`` defines, is probabilistic.
+    head, as ``PROB`` defines, is probabilistic.
     """
     args = union.formulas[0].consequent.args
     probabilistic = any(isinstance(arg, ProbabilisticQuery) for arg in args)

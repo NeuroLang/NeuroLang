@@ -3,14 +3,14 @@
 LLM Query Assistant
 ===================
 
-The query assistant writes a NeuroLang query, in Datalog or SQUALL,
+The query assistant writes a NeuroLang Datalog query
 that answers a question asked in natural language. It uses a large
 language model (LLM). In the interactive mode, ``.ask`` puts the query
 in the prompt, where it can be read, edited and run:
 
 .. code-block:: text
 
-    nl(neurosynth:SQ)> .ask Which voxels are reported by studies about decision-making?
+    nl(neurosynth)> .ask Which voxels are reported by studies about decision-making?
     Asking claude-agent (sonnet, react)...
       I need to check how the term for decision-making is stored.
       → search_values(predicate='term', column='term', pattern='decision')
@@ -18,22 +18,21 @@ in the prompt, where it can be read, edited and run:
         'decision task', 'decision making', 'lexical decision'
       The term is stored as 'decision making' (with a space), so I'll use that
       constant and check the query.
-      → check_query(query="obtain every Voxel (?i; ?j; ?k) that a Study that
-        mentions 'decision making' reports.")
-        The query is valid. Its Datalog translation: (+4 lines)
-      → run_query(query="obtain every Voxel (?i; ?j; ?k) that a Study that
-        mentions 'decision making' reports.")
+      → check_query(query="ans(i, j, k) :- reports(s, i, j, k),
+        mentions(s, 'decision making')")
+        The query is valid.
+      → run_query(query="ans(i, j, k) :- reports(s, i, j, k),
+        mentions(s, 'decision making')")
         14926 rows; columns i, j, k (+11 lines)
-      → final_answer(query="obtain every Voxel (?i; ?j; ?k) that ...", ...)
+      → final_answer(query="ans(i, j, k) :- reports(s, i, j, k), ...", ...)
         Accepted.
-    ╭───────────────────────────── SQUALL query ─────────────────────────────╮
-    │ obtain every Voxel (?i; ?j; ?k) that a Study that mentions 'decision   │
-    │ making' reports.                                                       │
+    ╭───────────────────────────── DATALOG query ────────────────────────────╮
+    │ ans(i, j, k) :- reports(s, i, j, k), mentions(s, 'decision making')    │
     ╰────────────────────────────────────────────────────────────────────────╯
     4 LLM calls
     ... the 14926 rows of the result, as a query prints them ...
     The query is in the prompt: edit it to run it again, or press Enter to see its result again.
-    nl(neurosynth:SQ)> obtain every Voxel (?i; ?j; ?k) that a Study that mentions 'decision making' reports.
+    nl(neurosynth)> ans(i, j, k) :- reports(s, i, j, k), mentions(s, 'decision making')
     The assistant ran this query: its result, not run again.
 
 The ReAct agent runs its final query to accept it (``run_query`` is how it
@@ -52,7 +51,7 @@ and viewing the results" in the Datalog tutorial):
 
 .. code-block:: bash
 
-    neurolang-query --engine neurosynth --squall --ask "Which studies mention pain?" --run
+    neurolang-query --engine neurosynth --ask "Which studies mention pain?" --run
 
 While it works, a line per step is printed on the standard error: the
 tool called and the start of its result. ``-v`` prints the steps in
@@ -170,10 +169,9 @@ Once a query is accepted, one more request asks the model for a line
 explaining each of its rules, which is written above the rule as a
 comment. The query itself is the one that was checked: the model only
 writes the comments, and a reply without one line per rule leaves the
-query without them. In Datalog the comments are ``%`` lines, which the
+query without them. The comments are ``%`` lines, which the
 parser ignores, so the commented query is the one put in the prompt or
-printed, and it runs as it is; SQUALL has no comments, so its rules are
-shown with their comments and the query is kept without them.
+printed, and it runs as it is.
 ``comment_rules: false`` in the configuration leaves out this request:
 
 .. code-block:: text
@@ -266,7 +264,7 @@ order:
         model: sonnet
     assistant:
       strategy: react        # or icl
-      language: auto         # the REPL's .mode, or squall, or datalog
+      language: auto         # auto or datalog
       max_steps: 16
       max_repairs: 3
       few_shot_k: 6
@@ -351,7 +349,7 @@ In the REPL, ``.llm`` shows the configuration. ``.llm provider NAME``,
 ``.llm strategy icl|react``, ``.llm steps N`` and ``.llm effort LEVEL``
 switch the provider, the strategy, the most steps of the ReAct agent
 (``max_steps``) and how hard the model thinks (``.llm effort default``
-gives the provider's back), and ``.llm reload`` reads the file again. ``.ask --squall``, ``--datalog``,
+gives the provider's back), and ``.llm reload`` reads the file again. ``.ask --datalog``,
 ``--icl``, ``--react`` and ``--steps N`` choose the language, the
 strategy and the most steps for one question, as ``--steps N`` does on
 the command line. Out of steps, the agent answers with the most detailed
@@ -367,7 +365,7 @@ change the settings:
 
 .. code-block:: text
 
-    nl(neurosynth:DL)> .llm --steps 12 Which pairs of Schaefer regions are co-activated by studies about reading?
+    nl(neurosynth)> .llm --steps 12 Which pairs of Schaefer regions are co-activated by studies about reading?
 
 **Refining a query.** ``.ask --refine QUESTION`` (also ``.llm --refine
 QUESTION``) changes the last query for a new or extended question instead of
@@ -416,7 +414,7 @@ model reply arrives (replies are not streamed word by word), the tool call
 before its result.
 
 The code box colours the query as the terminal does, with the same
-tokenizer (``query_highlight``), in Datalog and in SQUALL.
+tokenizer (``query_highlight``).
 
 .. _assistant-mcp:
 

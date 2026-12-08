@@ -108,7 +108,7 @@ def small_app(engine):
 class TestInteractiveTuiApp:
     def test_datalog_prompt(self, engine):
         app = InteractiveTuiApp(engine, TuiSettings(engine_name="neurosynth"))
-        assert app._get_prompt() == "nl(neurosynth:DL)> "
+        assert app._get_prompt() == "nl(neurosynth)> "
 
 
 

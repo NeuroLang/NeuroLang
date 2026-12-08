@@ -64,14 +64,11 @@ to a query is the probability that the query holds in a randomly sampled world.
 Besides independent facts, NeuroLang supports **probabilistic choices**: a
 set of mutually exclusive tuples, exactly one of which holds in each possible
 world.  The typical example is a uniform choice over studies
-(``add_uniform_probabilistic_choice_over_set`` in Python, or ``define as
-Selected_study as an equiprobable choice over every Study`` in SQUALL), which
+(``add_uniform_probabilistic_choice_over_set`` in Python), which
 turns "the fraction of studies satisfying a property" into a probability.
-Probabilistic queries are written with ``PROB[…] = p`` (or ``MARG[…] = p``)
-in text Datalog and ``with inferred probability`` in SQUALL; adding a
-condition with ``//`` (``given`` / ``conditioned to`` in SQUALL) yields a
-conditional probability.  See :doc:`tutorial_datalog` (Part 5) and
-:doc:`tutorial_squall` (Part 5) for worked examples.
+Probabilistic queries are written with ``PROB[…] = p`` (or ``MARG[…] = p``);
+adding a condition with ``//`` yields a conditional probability.  See
+:doc:`tutorial_datalog` (Part 5) for worked examples.
 
 To compute these probabilities, :class:`~neurolang.frontend.NeurolangPDL`
 tries its solvers in order: first exact **lifted inference**

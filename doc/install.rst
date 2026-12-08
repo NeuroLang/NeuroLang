@@ -13,7 +13,7 @@ NeuroLang is four packages, each built on the ones before it:
 ``nl-core``
    relational algebra, Datalog and probabilistic Datalog;
 ``neurolang``
-   the Datalog and SQUALL languages, the frontends
+   the Datalog language, the frontends
    (:class:`~neurolang.NeurolangDL`, :class:`~neurolang.NeurolangPDL`) and
    brain regions;
 ``neurolang-apps``
@@ -157,8 +157,8 @@ NeuroLang requires the following libraries (installed automatically):
   `nilearn <https://nilearn.github.io>`_ for neuroimaging data
 * `PySDD <https://github.com/wannesm/PySDD>`_ for probabilistic inference
   through knowledge compilation
-* `Lark <https://github.com/lark-parser/lark>`_ for the Datalog and SQUALL
-  parsers
+* `Lark <https://github.com/lark-parser/lark>`_ for the Datalog
+  parser
 * `rdflib <https://rdflib.readthedocs.io>`_ for ontologies
 * ``typing_inspect``
 * for the applications, `scikit-learn <https://scikit-learn.org>`_,

@@ -15,8 +15,7 @@ for probabilistic Datalog. Their most used methods are
 ``add_probabilistic_facts_from_tuples``,
 ``add_probabilistic_choice_from_tuples``,
 ``add_uniform_probabilistic_choice_over_set``,
-``execute_datalog_program``, ``execute_squall_program``, ``query``
-and ``solve_all``.
+``execute_datalog_program``, ``query`` and ``solve_all``.
 
 
 End-User Frontend

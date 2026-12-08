@@ -177,7 +177,7 @@ def test_anthropic_request_and_tool_calls(monkeypatch):
             "content": [
                 {"type": "text", "text": "Running it."},
                 {"type": "tool_use", "id": "t1", "name": "run_query",
-                 "input": {"query": "obtain every Study."}},
+                 "input": {"query": "ans(s) :- study(s)"}},
             ],
             "usage": {"input_tokens": 20, "output_tokens": 4},
         })
@@ -209,7 +209,7 @@ def test_anthropic_request_and_tool_calls(monkeypatch):
     assert body["tools"][0]["input_schema"]["type"] == "object"
     assert "temperature" not in body
     assert reply.text == "Running it."
-    assert reply.tool_calls[0].arguments == {"query": "obtain every Study."}
+    assert reply.tool_calls[0].arguments == {"query": "ans(s) :- study(s)"}
     assert reply.usage == {"input": 20, "output": 4, "cached": 0}
 
 

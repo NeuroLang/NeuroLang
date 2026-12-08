@@ -64,7 +64,7 @@ def test_predicates_generated_by_the_rewriting_are_not_undefined():
     caught = [warning(name) for name in (
         "magic_cooccurrence^fb_0", "roi_study_0", "mention",
     )]
-    query = "define as Roi_study every Study that mention 'pain'."
+    query = "roi_study(s) :- mention(s, 'pain')"
     assert _undefined_predicates(caught, ["mentions"], query) == [
         "predicate mention has no facts or rules — did you mean mentions?"
     ]

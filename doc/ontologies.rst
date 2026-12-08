@@ -896,4 +896,7 @@ ends.
    Proceedings of the 21st International Joint Conference on Artificial
    Intelligence (IJCAI), 2070–2074, 2009.
 
-[Zanitti2023]_ is listed in :doc:`tutorial_squall`.
+.. [Zanitti2023] G. E. Zanitti, Y. Soto, V. Iovene, M. V. Martinez,
+   R. O. Rodriguez, G. I. Simari, D. Wassermann. *Scalable Query Answering
+   Under Uncertainty to Neuroscientific Ontological Knowledge: The
+   NeuroLang Approach*. Neuroinformatics, 21(2), 407-425, 2023.

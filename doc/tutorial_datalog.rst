@@ -1,8 +1,7 @@
 Datalog: A Rule-Based Query Language for NeuroLang
 ====================================================
 
-Besides the SQUALL controlled English, NeuroLang reads Datalog: rules
-written with ``:-`` (implication) instead of English sentences, closer to
+NeuroLang reads Datalog: rules written with ``:-`` (implication), close to
 the logical core of the system.
 
 Every example of this tutorial runs in the REPL (:doc:`repl`), in the
@@ -10,10 +9,7 @@ browser or in ``neurolang-query -i --engine neurosynth``: type it at the
 prompt, or follow *Run in the browser REPL* under it. An example that uses
 the rules of earlier ones has no such link: type the earlier ones first.
 
-This tutorial mirrors the Bayes Factor decoding example from the
-:doc:`tutorial_squall` tutorial, showing the same problem expressed in text
-Datalog.  Read the two side by side to see how SQUALL sentences map to
-Datalog rules.
+This tutorial builds a Bayes Factor decoding example step by step.
 
 The full program we will build, on the studies of Neurosynth and the
 Destrieux atlas (it takes about 20 s):
@@ -111,7 +107,7 @@ Part 2: Datalog Preliminaries
 ----------------------------
 
 A **predicate** in Datalog names a relation — it is the equivalent of a table
-name in SQL or a noun in SQUALL.  A predicate is written as an identifier
+name in SQL.  A predicate is written as an identifier
 followed by parenthesised arguments:
 
 .. code-block:: neurolang
@@ -1354,8 +1350,7 @@ and commands, as if its statements were written in its place:
 
 Any other command (for instance ``.set_backend('polars')``) is rejected with
 an ``UnsupportedProgramError``.  To change the relational algebra backend
-(``'pandas'`` or ``'polars'``) from Datalog code, use the SQUALL
-``#set_backend`` directive, or Python (:doc:`tutorial_python`); see
+(``'pandas'`` or ``'polars'``), use Python (:doc:`tutorial_python`); see
 :doc:`performance`.
 Note that the backend is a process-wide setting.
 
@@ -1523,7 +1518,7 @@ an engine of the registry or one with relations of your own: see
 Appendix B: Querying from the Command Line
 ============================================
 
-The ``neurolang-query`` command-line tool lets you run Datalog (or SQUALL)
+The ``neurolang-query`` command-line tool lets you run Datalog
 queries without writing Python code.  It picks up a preconfigured engine from
 the :ref:`engine registry <neurolang-engine-registry>` and executes the query
 directly.
@@ -1564,8 +1559,8 @@ its brain image in the viewer of the interactive mode, as the REPL's
   the engine's template.  The voxels are the columns of the result of a
   sort the engine declares as voxel indices, or as millimetres, such as
   ``i, j, k``; the value of a voxel is its probability or its one other
-  numeric column, such as a count, else 1.  A SQUALL program of several
-  ``obtain`` statements gives a file per statement.
+  numeric column, such as a count, else 1.  A program of several named queries
+  (``ans[name]``) gives a file per query.
 * ``--view`` writes the viewer's HTML page, prints its path and opens it
   in a browser when the standard error is a terminal.
 
@@ -1679,8 +1674,7 @@ For instance::
     ├─ reports(s, i, j, k) ‹447,477 rows›
     └─ schaefer_voxels(i, j, k, l) ‹132,032 rows›
 
-From Python, pass ``show_ra=True`` to ``execute_datalog_program``,
-``execute_squall_program`` or ``query``, or a
+From Python, pass ``show_ra=True`` to ``execute_datalog_program`` or ``query``, or a
 :class:`~neurolang.frontend.show_ra.ShowRAOptions` such as
 ``ShowRAOptions(collapse=False, analyze=True)``.
 

@@ -50,7 +50,7 @@ extra `tracts` of `neurolang-apps`:
 ```sh
 neurolang-query --engine tracts --file uncinate.dl     # the ids x
 neurolang-query --engine tracts -i --file uncinate.dl  # the REPL, then:
-nl(tracts:DL)> .view
+nl(tracts)> .view
 ```
 
 `.view` draws the streamlines of the answer, coloured by direction, on the
