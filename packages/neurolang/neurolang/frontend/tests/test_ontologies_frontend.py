@@ -7,7 +7,7 @@ import re
 import pytest
 from typing import AbstractSet, Callable, Tuple
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
-from nl_expr.logic import Conjunction, Implication
+from nl_expr.logic import Conjunction, Implication, Union
 
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import Constant, Symbol
@@ -1382,6 +1382,27 @@ def test_ontologies_loaded_one_after_the_other_add_up(individuals):
         == EXPECTED_ANSWERS[individuals]
     )
 
+
+
+@pytest.mark.parametrize("individuals_first", [False, True])
+def test_ontologies_of_both_modes_share_a_predicate(individuals_first):
+    """The label is a constraint on the instances of the classes of an
+    ontology loaded without individuals, and the facts about the classes
+    of one loaded with them: loaded in a program in either order, the
+    label is a relation of facts, not rules."""
+    loads = [(FIRST_ONTOLOGY, False), (SECOND_ONTOLOGY, True)]
+    nl = NeurolangPDL()
+    for ontology, individuals in loads[::-1 if individuals_first else 1]:
+        nl.load_ontology(
+            io.StringIO(ontology), format="turtle", individuals=individuals
+        )
+    assert all(
+        isinstance(rules, Union)
+        for rules in nl.program_ir.intensional_database().values()
+    )
+    assert set(nl.execute_datalog_program("ans(n) :- name(e, n)")) == {
+        ("Ann",)
+    }
 
 
 def test_an_ontology_loaded_in_a_scope_goes_with_it():

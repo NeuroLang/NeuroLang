@@ -399,6 +399,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         for name, expressions in constraints.items():
             symbol = Symbol(name=name).cast(UnionOfConjunctiveQueries)
             before = self.program_ir.symbol_table.get(symbol, Union(()))
+            if isinstance(before, Constant):
+                # the facts of an ontology loaded with individuals
+                # already define the predicate
+                continue
             self.program_ir.symbol_table[symbol] = Union(
                 before.formulas + tuple(expressions)
             )
@@ -429,6 +433,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 if name == self._type_predicate:
                     self._add_stated_types(rows)
                 else:
+                    self._drop_constraints_of(name)
                     self.add_tuple_set(
                         self._loaded_rows(name, loaded) | set(rows),
                         name=name,
@@ -437,6 +442,14 @@ class NeurolangPDL(QueryBuilderDatalog):
                     predicates=self.ontology_predicates | {name}
                 )
         return self.connector_symbol
+
+    def _drop_constraints_of(self, name):
+        """The constraints of an ontology loaded before, which a relation
+        of facts of the same name replaces in the symbol table: they stay
+        in the constraints of the program."""
+        symbol = Symbol(name)
+        if isinstance(self.program_ir.symbol_table.get(symbol), Union):
+            del self.program_ir.symbol_table[symbol]
 
     def _add_stated_types(self, rows):
         """The ``rdf:type`` facts of the files, in a relation of their
