@@ -1115,8 +1115,10 @@ def test_an_mcp_client_has_a_session_in_plain_text(sessions, tmp_path):
             "comments": ["the person of 5"],
         },
     })
-    links = answer["structuredContent"]["links"]
-    assert links["rows"].startswith("https://repl.example.org/mcp/files/")
+    content = answer["structuredContent"]
+    assert content["files"]["rows"].startswith(
+        "https://repl.example.org/mcp/files/")
+    assert content["link"].endswith("/a1/answer.html")
     assert list((tmp_path / "mcp").glob("*/a1/rows.csv"))
 
 
