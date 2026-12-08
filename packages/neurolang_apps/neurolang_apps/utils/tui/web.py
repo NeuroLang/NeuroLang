@@ -857,17 +857,21 @@ class WebRepl:
         Return what the page may download of *block*: its ``block`` number
         for :meth:`download`, and the value columns of its NIfTI image,
         ``nifti`` (``None`` in the list is a mask), or else why it has
-        none, ``nifti_reason``.
+        none, ``nifti_reason``; and whether ``.view`` can show it in the
+        brain, ``viewable``: as an image, or as a network of regions or
+        points (which no image holds).
         """
         index = next(
             (i for i, b in enumerate(self.app.results) if b is block), 0
         )
         try:
             columns = nifti.image_columns(self.app, block)
-            return {"block": index, "nifti": columns, "nifti_reason": ""}
+            return {"block": index, "nifti": columns, "nifti_reason": "",
+                    "viewable": True}
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
-            return {"block": index, "nifti": None, "nifti_reason": reason}
+            return {"block": index, "nifti": None, "nifti_reason": reason,
+                    "viewable": reason == nifti.NETWORK_MESSAGE}
 
     def upload(self, name: str, data: bytes) -> dict:
         """

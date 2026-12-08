@@ -236,6 +236,7 @@
   .menu > summary { display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); font-size: .8125rem; font-weight: 500; color: var(--text); }
   .menu > summary:hover, .menu[open] > summary { background: var(--hover); border-color: var(--border-strong); }
   .menu-items { min-width: 13rem; }
+  .menu-check { display: flex; align-items: center; gap: .5rem; padding: .4rem .65rem; font-weight: 400; cursor: pointer; }
   .menu-items button, .rt-menu-items button { justify-content: flex-start; background: none; border: 0; border-radius: 6px; padding: .4rem .65rem; font-weight: 400; text-align: left; }
   .menu-items button:hover:not(:disabled), .rt-menu-items button:hover:not(:disabled) { background: var(--hover); }
   .menu-items hr { border: 0; border-top: 1px solid var(--border); margin: .25rem .2rem; width: auto; }
@@ -630,6 +631,8 @@
           <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz) or a tractogram (.trk, .tck)">Upload data</button>
           <details class="menu"><summary>More</summary>
             <div class="menu-items">
+              <label class="menu-check" title="A result with regions, voxels or a network of them opens in the brain viewer by itself"><input id="auto-brain" type="checkbox"> Show such results in the brain</label>
+              <hr>
               <button id="format" type="button" title="Break the long rules of the box at the commas of their bodies (Alt+Shift+F)">Format the query</button>
               <hr>
               <button id="session-save" type="button" title="Save the statements of this session in a file">Save session</button>

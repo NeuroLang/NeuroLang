@@ -33,6 +33,10 @@ history:
 guide:
   relations_shown: 200  # the relations listed, before the filter
 
+viewer:                 # the brain tab
+  auto: true            # a result with regions or voxels opens in it (the More menu's switch overrides)
+  auto_max_rows: 200000 # but not one of more rows, nor an empty one: its tab views it when asked
+
 editor:
   max_height_px: 384    # beyond, the code box scrolls
   hover_delay_ms: 350   # a predicate under the pointer this long shows its documentation

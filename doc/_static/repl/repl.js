@@ -795,7 +795,10 @@ const workerMessages = {
     if (data.tables?.length) showTables(data);
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
-    else if (data.tables?.length) markViewerStale();
+    else if (data.tables?.length) {
+      markViewerStale();
+      if (!data.failed && wantsBrain(data.tables)) viewInBrain();
+    }
     else if (/^\.view\b/.test(lastRun.trim())) dropViewer(); // the view failed: its output says why
     setBusy(false);
     // On a narrow screen the result is under the query: it is brought into view.
@@ -966,6 +969,22 @@ function showViewer(page) {
   const viewer = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(page, theme()), title: "NeuroLang brain viewer" });
   show("brain", ...[imageButtons(lastTables, requestDownload), viewer].filter(Boolean));
   setViewerStale(false);
+}
+
+// A result with regions, voxels or a network of them opens in the brain by itself, if the visitor
+// has not turned it off (the More menu), unless it is empty or very large.
+const AUTO_BRAIN = "neurolang-repl-auto-brain";
+const autoBrain = $("auto-brain");
+autoBrain.checked = (store("localStorage")?.getItem(AUTO_BRAIN) ?? String(SETTINGS.viewer.auto)) !== "false";
+autoBrain.addEventListener("change", () => store("localStorage")?.setItem(AUTO_BRAIN, String(autoBrain.checked)));
+const wantsBrain = (tables) => autoBrain.checked
+  && tables.some((table) => table.viewable && table.total > 0 && table.total <= SETTINGS.viewer.auto_max_rows);
+
+// View the last result in the brain tab without a word in the log: if the viewer cannot, the table stays.
+function viewInBrain() {
+  run(".view", { quiet: { after: (reply) => {
+    if (!reply.failed && reply.viewers?.length) showViewer(reply.viewers.at(-1));
+  } } });
 }
 
 // The viewer shown is of an earlier result once a query gives a new one, or
