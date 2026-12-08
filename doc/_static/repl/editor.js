@@ -8,10 +8,9 @@ import { highlightNodes } from "./highlight.js";
 const MAX_HEIGHT = SETTINGS.editor.max_height_px; // beyond it the box scrolls, and the colours follow
 
 export class Editor {
-  constructor(textarea, mirror, isSquall = () => false) {
+  constructor(textarea, mirror) {
     this.textarea = textarea;
     this.mirror = mirror;
-    this.isSquall = isSquall;
     textarea.addEventListener("input", () => this.refresh());
     textarea.addEventListener("scroll", () => this.follow());
     new ResizeObserver(() => this.fit()).observe(textarea);
@@ -54,7 +53,7 @@ export class Editor {
   refresh() {
     const text = this.textarea.value;
     // A last empty line has no height in a <pre>: a space gives it one.
-    this.mirror.replaceChildren(...highlightNodes(text, this.isSquall()), text.endsWith("\n") ? " " : "");
+    this.mirror.replaceChildren(...highlightNodes(text), text.endsWith("\n") ? " " : "");
     this.fit();
   }
 

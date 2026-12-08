@@ -4,7 +4,6 @@
 const FORMAT = "neurolang-repl-session";
 const MAX_ENTRIES = 500;
 const MAX_TEXT = 20000;
-const MODES = new Set(["datalog", "squall"]);
 
 // A statement that loads a file as a relation (an uploaded one, on the page),
 // a table (.load) or an image (.image), or describes a relation for the
@@ -13,9 +12,8 @@ const LOAD = /^\.(load\s|image\s|document\s*\()/;
 
 // Whether *text* defines a rule, whose head is not the answer, or loads a
 // relation: the statements that leave something in the session. A query only asks.
-export function definesRules(text, mode = "datalog") {
+export function definesRules(text) {
   if (LOAD.test(text)) return true;
-  if (mode === "squall") return /\bdefine\s+as\b/i.test(text);
   return text.split("\n").some((line) => {
     const head = /^\s*([A-Za-z_]\w*)\s*\(.*(:-|←)/.exec(line);
     return head !== null && head[1] !== "ans";
@@ -35,17 +33,11 @@ export function withoutUploads(entries, names) {
   return entries.filter(({ text }) => !removed.has(loadedFile(text)));
 }
 
-// The texts that give a session's rules back: ``.clear`` first if asked, the
-// statements that define rules each in its language, and the language at the end.
-export function replayTexts(entries, finalMode, { clear = false } = {}) {
+// The texts that give a session's rules back: ``.clear`` first if asked, then
+// the statements that define rules.
+export function replayTexts(entries, { clear = false } = {}) {
   const texts = clear ? [".clear"] : [];
-  let mode = null; // the language the box was in is not known: the first statement says its own
-  for (const entry of entries.filter(({ text, mode: language }) => definesRules(text, language))) {
-    if (entry.mode !== mode) texts.push(`.mode ${entry.mode}`);
-    mode = entry.mode;
-    texts.push(entry.text);
-  }
-  if (finalMode && finalMode !== mode) texts.push(`.mode ${finalMode}`);
+  for (const { text } of entries) if (definesRules(text)) texts.push(text);
   return texts;
 }
 
@@ -54,11 +46,11 @@ export class Session {
     this.entries = [];
   }
 
-  // Keep *text*, run in *mode*, as the session's.
-  add(text, mode) {
+  // Keep *text* as the session's.
+  add(text) {
     const kept = text.trim();
-    if (!kept || (kept.startsWith(".") && !LOAD.test(kept)) || !MODES.has(mode)) return;
-    this.entries.push({ text: kept, mode });
+    if (!kept || (kept.startsWith(".") && !LOAD.test(kept))) return;
+    this.entries.push({ text: kept });
     if (this.entries.length > MAX_ENTRIES) this.entries.shift();
   }
 
@@ -67,17 +59,17 @@ export class Session {
   }
 
   // The text of the file that saves the session, with what is in the code box.
-  serialise(box, mode) {
-    return JSON.stringify({ format: FORMAT, version: 1, mode, box, entries: this.entries }, null, 2);
+  serialise(box) {
+    return JSON.stringify({ format: FORMAT, version: 1, box, entries: this.entries }, null, 2);
   }
 }
 
 // The entry of a saved file, or an Error saying it is not one.
 function parseEntry(entry) {
-  if (typeof entry?.text !== "string" || entry.text.length > MAX_TEXT || !MODES.has(entry.mode)) {
+  if (typeof entry?.text !== "string" || entry.text.length > MAX_TEXT) {
     throw new Error("This session has a statement that is not valid.");
   }
-  return { text: entry.text, mode: entry.mode };
+  return { text: entry.text };
 }
 
 // The JSON of a saved file, or an Error saying it is not a saved session.
@@ -95,10 +87,10 @@ function readSession(text) {
   return data;
 }
 
-// The session of a saved file: its entries, the code box and the language, or
+// The session of a saved file: its entries and the code box, or
 // an Error saying what is wrong with the file.
 export function parseSession(text) {
   const data = readSession(text);
   const box = typeof data.box === "string" && data.box.length <= MAX_TEXT ? data.box : "";
-  return { entries: data.entries.map(parseEntry), box, mode: MODES.has(data.mode) ? data.mode : "datalog" };
+  return { entries: data.entries.map(parseEntry), box };
 }

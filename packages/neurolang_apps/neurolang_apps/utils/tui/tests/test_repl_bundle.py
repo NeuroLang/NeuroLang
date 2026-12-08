@@ -135,7 +135,6 @@ def test_the_words_the_page_highlights_are_those_of_the_terminal(
     assert set(words["datalog_keywords"]) == query_highlight.DATALOG_KEYWORDS
     assert set(words["datalog_operators"]) == query_highlight.DATALOG_OPERATORS
     assert "PROB" in words["datalog_keywords"]
-    assert "obtain" in words["squall_keywords"]
 
 
 def test_a_bundle_without_the_kept_tables_is_refused(

@@ -298,14 +298,6 @@ def test_the_data_show_their_columns_and_size(nl):
     assert "tfidf(s, t, v)" in nodes["mentions"].detail
 
 
-@pytest.mark.squall
-def test_a_squall_query_has_its_graph(nl):
-    graph = query_graph(
-        nl, "obtain every Tfidf that mentions 'pain'.", squall=True
-    )
-    assert any(node.kind == "answer" for node in graph.nodes)
-
-
 def test_aggregations_have_no_fresh_names(nl):
     graph = query_graph(
         nl, "q(r, n) :- AGGREGATE[r](activated(r, s) @ count(s)) = n\n"

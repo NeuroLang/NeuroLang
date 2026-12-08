@@ -1,4 +1,4 @@
-// A query shared as a link: its text and mode are in the address fragment,
+// A query shared as a link: its text is in the address fragment,
 // which a browser keeps to itself: no server of the page's host sees the
 // query.
 
@@ -13,21 +13,19 @@ const base64UrlToBytes = (text) => {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 };
 
-// The fragment (without its #) carrying *code* in *mode*.
-export function encodeShare(code, mode = "datalog") {
-  const params = new URLSearchParams({ q: bytesToBase64Url(new TextEncoder().encode(code)) });
-  if (mode !== "datalog") params.set("mode", mode);
-  return params.toString();
+// The fragment (without its #) carrying *code*.
+export function encodeShare(code) {
+  return new URLSearchParams({ q: bytesToBase64Url(new TextEncoder().encode(code)) }).toString();
 }
 
-// The {code, mode} a fragment (with or without its #) carries, or null.
+// The {code} a fragment (with or without its #) carries, or null.
 export function decodeShare(fragment) {
   const params = new URLSearchParams(String(fragment ?? "").replace(/^#/, ""));
   const encoded = params.get("q");
   if (!encoded) return null;
   try {
     const code = new TextDecoder("utf-8", { fatal: true }).decode(base64UrlToBytes(encoded));
-    return { code, mode: params.get("mode") === "squall" ? "squall" : "datalog" };
+    return { code };
   } catch {
     return null; // not a query of ours
   }

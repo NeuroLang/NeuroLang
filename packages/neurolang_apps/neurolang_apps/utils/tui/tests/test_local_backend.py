@@ -52,7 +52,7 @@ def test_a_query_comes_back_as_the_page_takes_it(backend):
     backend.start("neurostore")
     reply = backend.submit("ans(n, a) :- person(n, a), (a > 4)")
     assert not reply["failed"]
-    assert reply["tables"] and reply["mode"] == "datalog"
+    assert reply["tables"]
     assert "bob" in json.dumps(reply["tables"])
     assert backend.submit("ans(x) :- person(x, n")["failed"]
 

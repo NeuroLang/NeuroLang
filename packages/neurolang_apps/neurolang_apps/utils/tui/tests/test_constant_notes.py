@@ -51,7 +51,7 @@ def terms():
     ),
 ])
 def test_constants_matching_nothing_are_noted(terms, program, note):
-    assert constant_notes(terms, "neurosynth", program, False) == [note]
+    assert constant_notes(terms, "neurosynth", program) == [note]
 
 
 @pytest.mark.parametrize("program", [
@@ -61,7 +61,7 @@ def test_constants_matching_nothing_are_noted(terms, program, note):
     "ans(s) :- mentions(s, 'Pain'",
 ])
 def test_known_constants_and_variables_are_not_noted(terms, program):
-    assert constant_notes(terms, "neurosynth", program, False) == []
+    assert constant_notes(terms, "neurosynth", program) == []
 
 
 def test_the_values_found_before_a_query_are_not_found_again(terms):
@@ -71,7 +71,7 @@ def test_the_values_found_before_a_query_are_not_found_again(terms):
     found = dict(notes._COLUMN_VALUES)
     assert any("pain" in values for _, values in found.values())
     assert constant_notes(
-        terms, "neurosynth", "ans(s) :- mentions(s, 'pian')", False
+        terms, "neurosynth", "ans(s) :- mentions(s, 'pian')"
     ) == ["'pian' is not a term of the engine: mentions(...) matches no "
           "row with it; did you mean 'pain'?"]
     assert notes._COLUMN_VALUES == found  # nothing more to find
@@ -79,18 +79,7 @@ def test_the_values_found_before_a_query_are_not_found_again(terms):
 
 
 def test_without_declared_sorts_nothing_is_noted(terms):
-    assert constant_notes(terms, "", "ans(s) :- mentions(s, 'x')", False) \
-        == []
-
-
-@pytest.mark.squall
-def test_squall_constants_are_noted(terms):
-    assert constant_notes(
-        terms, "neurosynth", "obtain every Study that mentions 'Pain'.", True
-    ) == [
-        "'Pain' is not a term of the engine: mentions(...) matches no row "
-        "with it; did you mean 'pain'?"
-    ]
+    assert constant_notes(terms, "", "ans(s) :- mentions(s, 'x')") == []
 
 
 def test_the_repl_prints_the_notes(terms):

@@ -1,4 +1,4 @@
-// Where the syntax of the languages is documented: the pages of the
+// Where the syntax of Datalog is documented: the pages of the
 // documentation, and what to tell about the keyword under the cursor.
 import { tokens } from "./highlight.js";
 
@@ -6,7 +6,6 @@ export const DOCS_URL = "https://neurolang.github.io/";
 
 export const PAGES = [
   ["Datalog tutorial", "tutorial_datalog.html"],
-  ["SQUALL tutorial (deprecated)", "tutorial_squall.html"],
   ["The query assistant", "query_assistant.html"],
   ["Concepts", "concepts.html"],
   ["All the documentation", ""],
@@ -32,19 +31,18 @@ export const TOPICS = {
   "~": ["~ is negation", `${DATALOG}#negation`],
   "//": ["a // b conditions the probability of a on b", `${DATALOG}#prob-marginal-probability`],
 };
-const SQUALL_TOPIC = ["A keyword of SQUALL, the controlled English", "tutorial_squall.html"];
 
 // The [text, link] to show about the keyword or operator at *position* of *text*, if any.
-export function topicAt(text, position, squall = false) {
+export function topicAt(text, position) {
   let offset = 0;
   for (const line of text.split("\n")) {
     if (position <= offset + line.length) {
       const column = position - offset;
       let start = 0;
-      for (const [kind, fragment] of tokens(line, squall)) {
+      for (const [kind, fragment] of tokens(line)) {
         const end = start + fragment.length;
         if (start <= column && column <= end && (kind === "keyword" || kind === "operator")) {
-          const topic = squall ? SQUALL_TOPIC : TOPICS[fragment];
+          const topic = TOPICS[fragment];
           if (topic) return { word: fragment, text: topic[0], url: DOCS_URL + topic[1] };
         }
         start = end;

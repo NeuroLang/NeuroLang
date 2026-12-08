@@ -21,7 +21,7 @@ ans(t, n) :- counts(t, n)"""
 
 
 def test_split_datalog_rules():
-    rules = split_rules(QUERY, "datalog")
+    rules = split_rules(QUERY)
     assert rules == [
         "pain(s) :- mentions(s, 'pain')",
         "counts(t, count(s)) :- mentions(s, t),\n    pain(s)",
@@ -35,20 +35,8 @@ def test_split_datalog_rules_open_brackets_and_comments():
         "p(x) :- q(x, (\n  1))\n"
         "ans(x) :- p(x), (x == 'a, b :-')"
     )
-    assert split_rules(query, "datalog") == [
+    assert split_rules(query) == [
         "p(x) :- q(x, (\n  1))", "ans(x) :- p(x), (x == 'a, b :-')",
-    ]
-
-
-@pytest.mark.squall
-def test_split_squall_sentences():
-    query = (
-        "define as Painful every Study that mentions 'pain. chronic'. "
-        "obtain every Study that reports 1.5."
-    )
-    assert split_rules(query, "squall") == [
-        "define as Painful every Study that mentions 'pain. chronic'.",
-        "obtain every Study that reports 1.5.",
     ]
 
 
@@ -64,7 +52,7 @@ def test_parse_comments():
 
 
 def test_commented_query_runs(nl):
-    rules = split_rules(QUERY, "datalog")
+    rules = split_rules(QUERY)
     commented = commented_query(rules, ["pain studies", "", "the answer"])
     assert commented.splitlines()[0] == "% pain studies"
     assert "% \n" not in commented

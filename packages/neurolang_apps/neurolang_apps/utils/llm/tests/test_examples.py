@@ -40,18 +40,18 @@ def test_bm25_ranks_the_matching_document_first():
 def test_select_examples():
     examples = [
         Example(
-            "Which studies mention pain?", {"squall": "a", "datalog": "b"}
+            "Which studies mention pain?", {"datalog": "a"}
         ),
         Example("How many studies are there?", {"datalog": "c"}),
-        Example("Which voxels do pain studies report?", {"squall": "d"}),
+        Example("Which voxels do pain studies report?", {"datalog": "d"}),
     ]
-    chosen = select_examples(examples, "voxels of pain", "squall", 1)
+    chosen = select_examples(examples, "voxels of pain", "datalog", 1)
     assert chosen == [examples[2]]
-    assert select_examples(examples, "count", "squall", 5) == [
+    assert select_examples(examples, "count", "datalog", 5) == [
         examples[0], examples[2]
     ]
     assert select_examples(
-        examples, "pain", "squall", 5, exclude=examples[0].question
+        examples, "pain", "datalog", 5, exclude=examples[0].question
     ) == [examples[2]]
 
 
@@ -61,7 +61,7 @@ def test_banks_load(engine):
     assert len(examples) >= 5
     for example in examples:
         assert example.question and example.queries
-        assert set(example.queries) <= {"squall", "datalog"}
+        assert set(example.queries) <= {"datalog"}
 
 
 def test_banks_are_inherited():

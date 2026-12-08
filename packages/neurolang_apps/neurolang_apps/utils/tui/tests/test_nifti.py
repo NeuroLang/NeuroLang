@@ -49,9 +49,9 @@ def test_save_csv(app, tmp_path):
 
 
 def test_save_every_obtain_block(app, tmp_path):
-    app.settings.squall = True
     app._execute_and_display(
-        "obtain every voxel as First. obtain every voxel as Second."
+        "ans[first](i, j, k) :- voxel(i, j, k)\n"
+        "ans[second](i, j, k) :- voxel(i, j, k)"
     )
     app._handle_dot_command(f".save {tmp_path / 'out.csv'}")
     assert (tmp_path / "out_first.csv").exists()
@@ -220,10 +220,9 @@ class TestNiftiPaths:
         assert "Saved 2 rows as CSV to" in _output(tiny)
 
     def test_several_blocks_keep_the_nifti_suffix(self, tiny, tmp_path):
-        tiny.settings.squall = True
         tiny._execute_and_display(
-            "obtain every Voxel in 3D as First. "
-            "obtain every Voxel in 3D as Second."
+            "ans[first](i, j, k) :- voxel(i, j, k)\n"
+            "ans[second](i, j, k) :- voxel(i, j, k)"
         )
         tiny._handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
         for name in ("out_first.nii.gz", "out_second.nii.gz"):
@@ -310,25 +309,14 @@ class TestSaveOnTheTemplate:
         )
         assert np.asanyarray(img.dataobj)[1, 2, 3] == 1
 
-    @pytest.mark.squall
-    def test_squall_voxels_in_3d(self, tiny, tmp_path):
-        tiny.settings.squall = True
-        img = _saved(
-            tiny, tmp_path, "obtain every Voxel in 3D that a Study reports."
-        )
-        data = np.asanyarray(img.dataobj)
-        assert data[1, 2, 3] == 1 and data[0, 0, 0] == 1
-
-    @pytest.mark.squall
-    def test_squall_probability(self, tiny, tmp_path):
+    def test_probability(self, tiny, tmp_path):
         tiny._nl.add_uniform_probabilistic_choice_over_set(
             [(10,), (11,), (12,)], name="selected_study"
         )
-        tiny.settings.squall = True
         img = _saved(
             tiny, tmp_path,
-            "define as Map with inferred probability every Voxel in 3D "
-            "that a Selected_study reports. obtain every Map.",
+            "map(i, j, k, PROB) :- reports(s, i, j, k) & selected_study(s)\n"
+            "ans(i, j, k, probability) :- map(i, j, k, probability)",
         )
         data = np.asanyarray(img.dataobj)
         assert data[1, 2, 3] == pytest.approx(2 / 3)
@@ -946,31 +934,26 @@ class TestProvenance:
         assert img.shape == (4, 4, 4)
         assert np.array_equal(img.affine, TINY_AFFINE)
 
-    def test_squall_in_3d(self, tiny, tmp_path):
-        tiny.settings.squall = True
-        img = _saved(tiny, tmp_path, "obtain every Atlas_voxel in 3D.")
+    def test_voxels_of_an_atlas(self, tiny, tmp_path):
+        img = _saved(tiny, tmp_path, "ans(i, j, k) :- atlas_voxel(i, j, k)")
         assert img.shape == (3, 5, 2)
         assert _data(img)[2, 4, 1] == 1 and _data(img)[0, 0, 0] == 1
 
-    def test_squall_tuple_named_as_millimetres(self, tiny, tmp_path):
-        tiny.settings.squall = True
+    def test_tuple_named_as_millimetres(self, tiny, tmp_path):
         img = _saved(
-            tiny, tmp_path,
-            "obtain every Voxel (?x; ?y; ?z) that a Study reports.",
+            tiny, tmp_path, "ans(x, y, z) :- reports(s, x, y, z)",
         )
         assert img.shape == (4, 4, 4)
         assert _data(img)[1, 2, 3] == 1 and _data(img)[0, 0, 0] == 1
 
-    def test_squall_whole_relation(self, tiny, tmp_path):
-        tiny.settings.squall = True
-        img = _saved(tiny, tmp_path, "obtain every Labels.")
+    def test_whole_relation(self, tiny, tmp_path):
+        img = _saved(tiny, tmp_path, "ans(l, i, j, k) :- labels(l, i, j, k)")
         assert img.shape == (3, 5, 2)
 
-    def test_squall_blocks_have_their_own_grid(self, tiny, tmp_path):
-        tiny.settings.squall = True
+    def test_blocks_have_their_own_grid(self, tiny, tmp_path):
         tiny._execute_and_display(
-            "obtain every Atlas_voxel in 3D as First. "
-            "obtain every Voxel in 3D as Second."
+            "ans[first](i, j, k) :- atlas_voxel(i, j, k)\n"
+            "ans[second](i, j, k) :- voxel(i, j, k)"
         )
         tiny._handle_dot_command(f".save {tmp_path / 'out.nii'}")
         assert nib.load(tmp_path / "out_first.nii").shape == (3, 5, 2)
@@ -1019,7 +1002,6 @@ class TestProvenanceUnits:
 
         sorts = column_sorts(
             tiny._nl, "tiny", "ans(s, x, y, z) :- reports(s, x, y, z)",
-            squall=False,
         )
         assert list(sorts.values()) == [(
             ColumnSort("study", 0), ColumnSort("voxel", 0),
@@ -1038,7 +1020,6 @@ class TestProvenanceUnits:
             "rep(b, x, y, z, p) :- "
             "RESAMPLE[boot](measure(x, y, z, p)) = b\n"
             "ans(x, y, z, mean(p)) :- rep(b, x, y, z, p)",
-            squall=False,
         )
         assert list(sorts.values()) == [(
             ColumnSort("voxel", 0), ColumnSort("voxel", 1),
@@ -1063,7 +1044,6 @@ class TestProvenanceUnits:
             tiny._nl, "tiny",
             f"stat(x, y, z, v) :- {statistic}\n"
             "ans(x, y, z, v) :- stat(x, y, z, v)",
-            squall=False,
         )
         assert list(sorts.values())[0][:3] == (
             ColumnSort("voxel", 0), ColumnSort("voxel", 1),
@@ -1078,7 +1058,7 @@ class TestProvenanceUnits:
         )
 
         sorts = column_sorts(
-            tiny._nl, "tiny", "ans(a, n) :- far(a), (n == 2)", squall=False,
+            tiny._nl, "tiny", "ans(a, n) :- far(a), (n == 2)",
         )
         assert list(sorts.values()) == [(None, ColumnSort(COMPUTED, 0))]
 
@@ -1089,7 +1069,6 @@ class TestProvenanceUnits:
             tiny._nl, "tiny",
             "ans(i, j, k, study_id) :- weight(i, j, k, w) & "
             "(study_id == w * 2)",
-            squall=False,
         )
         provenance = next(iter(sorts.values()))
         df = pd.DataFrame(
@@ -1187,10 +1166,9 @@ class TestViewThresholdedQuery:
         assert thresholded_columns(
             tiny._nl,
             "ans(i, j, k, w) :- weight(i, j, k, w), (w > 0.3), (k > 0)",
-            squall=False,
         ) == {"": {2, 3}}
         assert thresholded_columns(
-            tiny._nl, "ans(i, j, k, w) :- weight(i, j, k, w)", squall=False
+            tiny._nl, "ans(i, j, k, w) :- weight(i, j, k, w)"
         ) == {"": set()}
 
 

@@ -62,8 +62,6 @@ SESSION = [
     ".nosuchcommand\n",
     "ans(x) :- R(x)\n",
     ".more\n",
-    ".mode squall\n",
-    "obtain every scores.\n",
 ]
 
 
@@ -90,10 +88,9 @@ def test_transcript_records_every_entry(session, scores, tmp_path):
     assert "- Initial mode: Datalog\n" in text
     assert re.search(r"- Started: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\n", text)
     assert "- NeuroLang version: " in text
-    assert len(re.findall(r"^## \d+ · ", text, re.MULTILINE)) == 11
+    assert len(re.findall(r"^## \d+ · ", text, re.MULTILINE)) == 9
     assert re.search(r"## 2 · \d\d:\d\d:\d\d · Datalog · \d+\.\d\d s\n", text)
     assert "```datalog\nans(x, s) :-\n  scores(x, s)\n```" in text
-    assert "```squall\nobtain every scores.\n```" in text
     assert f"```text\n.load {scores}\n```" in text
     assert f"loaded scores(name, score): 2 rows from {scores}" in text
     assert re.search(r"│ alice\s*│ 3 │", text)
@@ -113,7 +110,6 @@ def test_failed_entries_are_marked(session, tmp_path):
 def test_entries_keep_status_and_session_status(session):
     entries = session.transcript.entries
     assert [entry.failed for entry in entries].count(True) == 2
-    assert entries[-1].squall and not entries[0].squall
     assert session.failed
 
 
@@ -172,8 +168,7 @@ def test_inputs_replay_the_session(session, tmp_path):
         entry.text for entry in session.transcript.entries
         if entry.kind == "statement" and not entry.failed
     ]
-    assert ".mode datalog\n.load " in inputs
-    for text in statements + [".sort x:desc", ".mode squall"]:
+    for text in statements + [".sort x:desc"]:
         assert text in inputs
     for excluded in ("ans(x) :- P(x\n", ".idb", ".help", ".nosuch", ".more"):
         assert excluded not in inputs
@@ -206,12 +201,11 @@ def _results(output):
 
 def test_inputs_restore_initial_settings():
     settings = TuiSettings(
-        squall=True, output_format="csv", sort_by=[("x", False), ("y", True)],
+        output_format="csv", sort_by=[("x", False), ("y", True)],
         show_ra=True, show_rewritten=True,
     )
     assert initial_commands(settings) == [
-        ".mode squall", ".format csv", ".sort x:desc y:asc", ".ra on",
-        ".rewritten on",
+        ".format csv", ".sort x:desc y:asc", ".ra on", ".rewritten on",
     ]
 
 

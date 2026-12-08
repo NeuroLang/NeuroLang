@@ -34,14 +34,13 @@ const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
 const DEFAULT_REPO = "NeuroLang/NeuroLang";
 const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload")];
-// The code box colours its text as the language of the mode select.
-const editor = new Editor(input, $("mirror"), () => $("mode").value === "squall");
+const editor = new Editor(input, $("mirror"));
 // Undo and redo that keep what the page writes in the boxes (undo.js).
 keepHistory(input);
 keepHistory(question);
 // A query the page puts in the box, laid out for its width: a long rule a line
 // per atom of its body (layout.js). What the visitor typed is kept as it is.
-const laidOut = (text) => ($("mode").value === "squall" ? text : layoutQuery(text, editor.columns()));
+const laidOut = (text) => layoutQuery(text, editor.columns());
 const putQuery = (text) => { editor.value = laidOut(text); };
 function formatQuery() {
   const text = laidOut(editor.value);
@@ -126,10 +125,9 @@ function showAgent() {
   live.hidden = false;
   live.classList.toggle("running", agentLog.running);
   $("live-summary").textContent = agentLog.count ? `Assistant steps (${agentLog.count})` : "Assistant steps";
-  const squall = agentLog.header?.language === "squall";
   const renderQuery = (text) => {
     const fragment = document.createDocumentFragment();
-    fragment.append(...highlightNodes(text, squall));
+    fragment.append(...highlightNodes(text));
     return fragment;
   };
   renderAgentLog(agentLog, liveLog, { renderQuery });
@@ -181,7 +179,7 @@ const link = (href, text) => Object.assign(document.createElement("a"), { href, 
 $("docs-links").replaceChildren(...PAGES.map(([label, page]) => link(DOCS_URL + page, label)));
 
 function showHint() {
-  const topic = topicAt(input.value, input.selectionStart, $("mode").value === "squall");
+  const topic = topicAt(input.value, input.selectionStart);
   $("hint").replaceChildren(
     ...(topic ? [Object.assign(document.createElement("code"), { textContent: topic.word }), ` ${topic.text} · `, link(topic.url, "documentation ↗")] : []),
   );
@@ -256,11 +254,11 @@ balloon.addEventListener("mouseleave", () => {
 });
 ["input", "keydown", "scroll", "blur"].forEach((type) => input.addEventListener(type, hideBalloon));
 
-// Both boxes get an example: the question in English, and its query in the
-// language chosen, when the bank of the assistant has one.
+// Both boxes get an example: the question in English, and its query,
+// when the bank of the assistant has one.
 function pickQuestion(text) {
   question.value = text;
-  const query = queryOf(guide.questionQueries, text, $("mode").value);
+  const query = queryOf(guide.questionQueries, text);
   if (query) {
     putQuery(query);
     hideSummary();
@@ -293,7 +291,6 @@ function showPredicateDoc(name) {
 
 function showGuide() {
   if (!$("guide").open) return;
-  const squall = $("mode").value === "squall";
   $("guide-questions-box").hidden = !guide.questions.length;
   const putQuestion = (text) => pickQuestion(text);
   renderExamples($("guide-questions"), guide.questions, putQuestion, "Put this question in the box of the assistant");
@@ -304,15 +301,15 @@ function showGuide() {
   renderGroupedQuestions($("guide-more"), more, guide.questionTopics, putQuestion, "Put this question in the box of the assistant");
   const list = $("guide-examples");
   const width = Math.max(30, Math.floor((list.clientWidth - 24) / 7.5)); // 12.5px monospace
-  renderExamples(list, guide.examples[squall ? "squall" : "datalog"], (query) => {
+  renderExamples(list, guide.examples.datalog, (query) => {
     putQuery(query);
     // the question this query answers, when the assistant's bank has it
-    const asked = questionOf(guide.questionQueries, query, $("mode").value);
+    const asked = questionOf(guide.questionQueries, query);
     if (asked) question.value = asked;
     hideSummary();
     input.focus();
-  }, undefined, (query) => (squall || !list.clientWidth ? query : layoutQuery(query, width)));
-  renderPredicates($("guide-relations"), guide.predicates, $("guide-filter").value, (text) => editor.insert(text), squall, SETTINGS.guide.relations_shown, (query) => {
+  }, undefined, (query) => (!list.clientWidth ? query : layoutQuery(query, width)));
+  renderPredicates($("guide-relations"), guide.predicates, $("guide-filter").value, (text) => editor.insert(text), SETTINGS.guide.relations_shown, (query) => {
     putQuery(query);
     hideSummary();
     input.focus();
@@ -324,7 +321,7 @@ function showGuide() {
 const builder = $("builder");
 function showBuilder() {
   const templates = availableTemplates(guide.predicates.map((predicate) => predicate.name));
-  builder.hidden = $("mode").value === "squall" || !templates.length;
+  builder.hidden = !templates.length;
   if (builder.hidden) return;
   const select = $("builder-template");
   const key = templates.map((template) => template.id).join();
@@ -372,10 +369,6 @@ $("guide-shuffle").addEventListener("click", () => {
 function restoreShared() {
   const shared = decodeShare(location.hash);
   if (!shared) return;
-  if ($("mode").value !== shared.mode) {
-    $("mode").value = shared.mode;
-    run(`.mode ${shared.mode}`);
-  }
   editor.value = shared.code;
 }
 
@@ -430,8 +423,7 @@ function showAsked() {
     const shown = entry.valid && entry.query
       ? Object.assign(document.createElement("pre"), { className: "asked-query" })
       : Object.assign(document.createElement("p"), { className: "asked-none", textContent: "No valid query came of it." });
-    const squall = entry.language === "squall";
-    if (shown.tagName === "PRE") shown.append(...highlightNodes(squall ? entry.query : layoutQuery(entry.query, SETTINGS.history.question_width), squall));
+    if (shown.tagName === "PRE") shown.append(...highlightNodes(layoutQuery(entry.query, SETTINGS.history.question_width)));
     const actions = Object.assign(document.createElement("div"), { className: "asked-actions" });
     if (entry.valid && entry.query) {
       actions.append(Object.assign(document.createElement("button"), {
@@ -451,12 +443,8 @@ function showAsked() {
   }));
 }
 
-// The query of a past question back in the box, in its language, with its summary.
+// The query of a past question back in the box, with its summary.
 function useAsked(entry) {
-  if ($("mode").value !== entry.language) {
-    $("mode").value = entry.language;
-    run(`.mode ${entry.language}`);
-  }
   putQuery(entry.query);
   showSummary({ valid: true, explanation: entry.explanation, out_of_steps: entry.out_of_steps }, entry.question);
   input.focus();
@@ -723,7 +711,7 @@ const workerMessages = {
     setBusy(false);
     restoreShared();
     // A first visit has a query to run in the box, not an empty one.
-    const first = decodeShare(location.hash) ? "" : startingQuery(guide.examples, $("mode").value, { box: input.value, visited: history.entries.length > 0 });
+    const first = decodeShare(location.hash) ? "" : startingQuery(guide.examples, { box: input.value, visited: history.entries.length > 0 });
     if (first) putQuery(first);
   },
   uploaded: (data) => uploaded?.(data),
@@ -739,7 +727,7 @@ const workerMessages = {
     if (data.event === "ask") {
       live.open = true; // the steps are seen while they come; closed by the user, they stay closed
       showNoAnswer(null);
-      asking = { question: data.question ?? "", language: data.language ?? $("mode").value };
+      asking = { question: data.question ?? "", language: data.language ?? "datalog" };
       hideSummary();
       hideRating();
     }
@@ -771,7 +759,7 @@ const workerMessages = {
     }
     const entries = session.entries.map((entry) => ({ ...entry }));
     setStatus("The server had ended this session: its rules come back, then this runs again…", "busy");
-    start({ restore: { entries, box: editor.value, mode: $("mode").value, then: data.text } });
+    start({ restore: { entries, box: editor.value, then: data.text } });
   },
   reply: (data) => {
     rerun = null;
@@ -786,7 +774,7 @@ const workerMessages = {
       return replied(data);
     }
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
-    if (!data.failed) session.add(lastRun, $("mode").value);
+    if (!data.failed) session.add(lastRun);
     showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
     if (data.ratable) showRating();
     applyReply(data);
@@ -932,7 +920,6 @@ function applyReply(data) {
     showUploads(data.uploads);
   }
   if (data.predicates) guide.predicates = data.predicates;
-  if (data.mode) $("mode").value = data.mode; // the assistant may have switched it
   showGuide();
   if (data.prompt) putQuery(data.prompt); // what the assistant wrote
   else editor.refresh();
@@ -944,11 +931,10 @@ function showTables({ tables, prompt }) {
   lastTables = tables;
   // A result is a relation to go on from only if the query that made it is known.
   const query = prompt || (lastRun.trim().startsWith(".") ? "" : lastRun);
-  const squall = $("mode").value === "squall";
   const render = (table) => renderTable(table, {
     download: requestDownload,
     pmc,
-    followUps: tables.length === 1 ? (payload) => followUps(payload, query, { squall, peaks: hasPeaks() }) : null,
+    followUps: tables.length === 1 ? (payload) => followUps(payload, query, { peaks: hasPeaks() }) : null,
     use: goOn,
   });
   if (tables.length > 1) show("table", answerTabs(tables, render));
@@ -1099,8 +1085,8 @@ function sendUpload(name, bytes) {
   });
 }
 
-async function replay({ entries, box, mode, then }, { clear = false } = {}) {
-  replaying = { queue: replayTexts(entries, mode, { clear }), total: 0, failed: 0, box, mode, then };
+async function replay({ entries, box, then }, { clear = false } = {}) {
+  replaying = { queue: replayTexts(entries, { clear }), total: 0, failed: 0, box, then };
   replaying.total = replaying.queue.length;
   setBusy(true);
   for (const [name, bytes] of uploads) {
@@ -1113,9 +1099,8 @@ async function replay({ entries, box, mode, then }, { clear = false } = {}) {
 function replayNext() {
   const text = replaying.queue.shift();
   if (text === undefined) {
-    const { failed, box, mode, then } = replaying;
+    const { failed, box, then } = replaying;
     replaying = null;
-    $("mode").value = mode;
     editor.refresh();
     if (box) editor.value = box;
     setStatus(failed ? `Ready. ${failed} statement${failed === 1 ? "" : "s"} of the session did not run again.` : "Ready: the rules of the session are back.");
@@ -1250,7 +1235,7 @@ question.addEventListener("keydown", (event) => {
   }
 });
 $("share").addEventListener("click", async (event) => {
-  const url = `${location.origin}${location.pathname}${location.search}#${encodeShare(editor.value, $("mode").value)}`;
+  const url = `${location.origin}${location.pathname}${location.search}#${encodeShare(editor.value)}`;
   window.history.replaceState(null, "", url);
   if (await copied(url, "Copy this link")) {
     event.target.textContent = "Copied";
@@ -1286,11 +1271,6 @@ $("key").addEventListener("click", () => {
   const details = $("llm-details");
   details.open = !details.open;
   if (details.open) llmForm.elements.key.focus();
-});
-$("mode").addEventListener("change", (event) => {
-  editor.refresh();
-  showGuide();
-  run(`.mode ${event.target.value}`);
 });
 $("view").addEventListener("click", () => run(".view"));
 $("format").addEventListener("click", () => {
@@ -1365,10 +1345,10 @@ $("stop").addEventListener("click", () => {
   const entries = session.entries.map((entry) => ({ ...entry }));
   worker.terminate();
   setStatus("Stopped. The engine restarts, with the rules of the session (its data are kept by the browser)…", "busy");
-  start({ restore: { entries, box: editor.value, mode: $("mode").value } });
+  start({ restore: { entries, box: editor.value } });
 });
 $("session-save").addEventListener("click", () => {
-  saveFile({ name: "neurolang-session.json", mime: "application/json", bytes: session.serialise(editor.value, $("mode").value) });
+  saveFile({ name: "neurolang-session.json", mime: "application/json", bytes: session.serialise(editor.value) });
 });
 $("upload").addEventListener("click", () => $("upload-file").click());
 $("upload-file").addEventListener("change", async (event) => {
@@ -1479,7 +1459,6 @@ $("session-file").addEventListener("change", async (event) => {
   try {
     const opened = parseSession(await file.text());
     session.replace(opened.entries);
-    $("mode").value = opened.mode;
     replay(opened, { clear: true });
   } catch (error) {
     out.classList.remove("quiet");
