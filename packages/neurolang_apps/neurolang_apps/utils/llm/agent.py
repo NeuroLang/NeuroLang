@@ -42,9 +42,7 @@ from .validation import (
 )
 
 MAX_OBSERVATION = 2000
-EXAMPLE_QUERIES = {
-    "squall": "obtain every Study.", "datalog": "ans(s) :- study(s)",
-}
+EXAMPLE_QUERIES = {"datalog": "ans(s) :- study(s)"}
 _FENCE = re.compile(r"```[ \t]*([A-Za-z]*)[ \t]*\n(.*?)```", re.DOTALL)
 _ACTION = re.compile(
     r"^\s*Action\s*:\s*([A-Za-z_]+)", re.MULTILINE | re.IGNORECASE
@@ -117,7 +115,7 @@ class AgentResult:
     """
 
     query: str = ""
-    language: str = "squall"
+    language: str = "datalog"
     explanation: str = ""
     valid: bool = False
     commented: str = ""
@@ -398,8 +396,6 @@ class Toolbox:
         if not result.ok:
             return f"The query fails:\n{result.message}", None
         text = "The query is valid."
-        if result.datalog:
-            text += f" Its Datalog translation:\n{result.datalog}"
         if result.notes:
             text += f"\n{result.notes}"
         return text, None
@@ -712,7 +708,7 @@ class Agent:
         try:
             rules, notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
-                question, result.query, result.language,
+                question, result.query,
             )
         except (LLMError, ValueError) as exc:
             self._step(result, AgentStep(

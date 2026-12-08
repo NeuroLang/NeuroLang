@@ -160,7 +160,6 @@ PROBABILISTIC_FACTS_QUICK_REFERENCE.md
 PROBABILISTIC_FACTS_TEST_EXAMPLES.md
 VAL-PROB-contracts.md
 WEIGHTED_PROBABILISTIC_FACTS_REPORT.md
-doc/SQUALL_REVIEW.md
 doc/sg_execution_times.rst
 docs/superpowers/
 # uv.lock is not kept: CI resolves the latest versions, as pip did.

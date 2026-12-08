@@ -1,7 +1,7 @@
 """
 Error formatting and reporting for NeuroLang frontend.
 
-Provides readable error messages for Datalog and SQUALL parse and semantic
+Provides readable error messages for Datalog parse and semantic
 errors, with source context, location pointers and actionable suggestions.
 """
 
@@ -20,11 +20,9 @@ from lark.exceptions import (
 
 from nl_expr.exceptions import (
     NeuroLangException,
-    SquallSemanticError,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
 )
-from .datalog.squall_syntax_lark import compiled_grammar as _squall_grammar
 from .datalog.standard_syntax import compiled_grammar as _datalog_grammar
 
 # ── Terminal colour support ────────────────────────────────────────────────
@@ -147,12 +145,6 @@ _HINTS = {
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
     ),
-    "SQUALL": tuple(
-        (re.compile(rf"\b{word}\b", re.IGNORECASE),
-         f"Use 'obtain' instead of '{word}' in SQUALL.\n"
-         "    Correct: obtain every X that ...")
-        for word in ("select", "get", "find")
-    ),
 }
 
 
@@ -186,7 +178,7 @@ _MAX_EXPECTED = 8
 
 _QUOTED_WORD = re.compile(r"'\w+'")
 
-_GRAMMARS = {"Datalog": _datalog_grammar, "SQUALL": _squall_grammar}
+_GRAMMARS = {"Datalog": _datalog_grammar}
 
 
 def _describe_terminal(grammar, name: str) -> str:
@@ -272,22 +264,6 @@ def _format_symbol_not_found(exc: SymbolNotFoundError, ctx: _Context) -> str:
     return "\n".join(parts)
 
 
-def _format_squall_semantic_error(
-    exc: SquallSemanticError, ctx: _Context
-) -> str:
-    """Format a SquallSemanticError with source context."""
-    context_lines = 1
-    if not ctx.source_lines and exc.source_line and exc.line:
-        # Only the offending line is known: show it alone.
-        padding = [""] * (exc.line - 1)
-        ctx = ctx._replace(source_lines=padding + [exc.source_line])
-        context_lines = 0
-    parts = [ctx.paint("bold", "SQUALL semantic error")]
-    parts += _location_block(ctx, exc.line, exc.column, context_lines)
-    parts.append(ctx.label("red", "Error:", exc.message))
-    return "\n".join(parts)
-
-
 def _format_neurolang_error(
     exc: NeuroLangException, ctx: _Context, title: Optional[str] = None
 ) -> str:
@@ -314,7 +290,6 @@ def _format_unexpected_error(exc: BaseException, ctx: _Context) -> str:
 #: Formatter of each exception type; the most specific class in the MRO
 #: of the exception wins.
 _FORMATTERS = {
-    SquallSemanticError: _format_squall_semantic_error,
     SymbolNotFoundError: _format_symbol_not_found,
     WrongArgumentsInPredicateError: partial(
         _format_neurolang_error,
@@ -356,8 +331,8 @@ def format_error(
     source_lines : list, optional
         Pre-split source lines. If not provided, derived from source_text.
     language : str
-        "Datalog" or "SQUALL": the parser that produced the error. Used
-        in error headers and to select the syntax hints.
+        "Datalog": the parser that produced the error. Used in error
+        headers and to select the syntax hints.
     known_symbols : iterable of str
         Symbol names defined in the engine, used for "Did you mean"
         suggestions on undefined symbols.
@@ -404,7 +379,7 @@ def print_formatted_error(
     source_lines : list, optional
         Pre-split source lines.
     language : str
-        "Datalog" or "SQUALL", see :func:`format_error`.
+        "Datalog", see :func:`format_error`.
     known_symbols : iterable of str
         Symbol names defined in the engine, see :func:`format_error`.
     file : file-like, optional

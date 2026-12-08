@@ -117,9 +117,3 @@ def test_the_keyword_symbol_table_holds_the_aggregation_keywords():
     table = NeurolangPDL().program_ir.symbol_table
     assert table[Symbol("count")] is BuiltinAggregationMixin.constant_count
 
-
-def test_squall_aggregations_are_the_keywords_of_the_engine():
-    from ..squall_syntax_lark import AGG_FUNC_MAP
-
-    assert AGG_FUNC_MAP["count"] is BuiltinAggregationMixin.constant_count
-    assert AGG_FUNC_MAP["average"] is BuiltinAggregationMixin.constant_mean

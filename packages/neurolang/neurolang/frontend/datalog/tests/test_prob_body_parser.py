@@ -6,6 +6,7 @@ predicates and related constructs without executing through the solver.
 
 import operator
 from itertools import chain
+from operator import eq
 
 import pytest
 
@@ -18,20 +19,31 @@ from nl_expr.exceptions import (
     UnexpectedCharactersError,
     UnexpectedTokenError,
 )
+from nl_expr.expression_pattern_matching import add_match
+from nl_expr.expression_walker import (
+    ExpressionWalker,
+    PatternWalker,
+    ReplaceExpressionWalker,
+)
 from nl_expr.expressions import (
     Command,
     Constant,
     FunctionApplication,
     Lambda,
+    ParametricTypeClassMeta,
     Query,
     Statement,
     Symbol,
 )
-from neurolang.frontend.datalog.tests.test_squall_parser import (
-    ConditionAwareLogicWeakEquivalence,
-    EQ,
+from nl_expr.type_system import get_generic_type, is_leq_informative
+from nl_expr.logic import (
+    TRUE,
+    ExistentialPredicate,
+    LogicOperator,
+    Negation,
+    NaryLogicOperator,
+    UniversalPredicate,
 )
-from nl_expr.logic import TRUE, ExistentialPredicate, Negation
 from nl_core.probabilistic.expressions import (
     Condition,
     PROB,
@@ -47,6 +59,134 @@ from ..standard_syntax import (
     parse_rules,
     parser,
 )
+
+
+EQ = Constant(eq)
+
+
+class LogicWeakEquivalence(ExpressionWalker):
+    @add_match(EQ(UniversalPredicate, UniversalPredicate))
+    def eq_universal_predicates(self, expression):
+        left, right = expression.args
+        if left.head != right.head:
+            new_head = Symbol.fresh()
+            rew = ReplaceExpressionWalker(
+                {left.head: new_head, right.head: new_head}
+            )
+            left = rew.walk(left)
+            right = rew.walk(right)
+
+        return self.walk(EQ(left.body, right.body))
+
+    @add_match(EQ(ExistentialPredicate, ExistentialPredicate))
+    def eq_existential_predicates(self, expression):
+        return self.eq_universal_predicates(expression)
+
+    @add_match(
+        EQ(NaryLogicOperator, NaryLogicOperator),
+        lambda exp: (
+            len(exp.args[0].formulas) == len(exp.args[1].formulas) and
+            type(exp.args[0]) == type(exp.args[1])
+        )
+    )
+    def n_ary_sort(self, expression):
+        left, right = expression.args
+
+        return all(
+            self.walk(EQ(a1, a2))
+            for a1, a2 in zip(
+                sorted(left.formulas, key=repr),
+                sorted(right.formulas, key=repr)
+            )
+        )
+
+    @add_match(EQ(LogicOperator, LogicOperator))
+    def eq_logic_operator(self, expression):
+        left, right = expression.args
+        for l, r in zip(left.unapply(), right.unapply()):
+            if isinstance(l, tuple) and isinstance(r, tuple):
+                return (
+                    (len(l) == len(r)) and
+                    all(
+                        self.walk(EQ(ll, rr))
+                        for ll, rr in zip(l, r)
+                    )
+                )
+            else:
+                return self.walk(EQ(l, r))
+
+    @add_match(EQ(..., ...))
+    def eq_expression(self, expression):
+        left, right = expression.args
+        if type(left) is not type(right):
+            # Unify Unknown/Any across parameterized types
+            lt = type(left)
+            rt = type(right)
+            if not (
+                isinstance(lt, ParametricTypeClassMeta) and
+                isinstance(rt, ParametricTypeClassMeta)
+            ):
+                return False
+            left_root = get_generic_type(lt)
+            right_root = get_generic_type(rt)
+            if not (
+                left_root is right_root and
+                (
+                    is_leq_informative(left.type, right.type) or
+                    is_leq_informative(right.type, left.type)
+                )
+            ):
+                return False
+        return left.unapply() == right.unapply()
+
+
+class ConditionAwareEqMixin(PatternWalker):
+    """Extend LogicWeakEquivalence with Condition comparison and fix
+    LogicOperator iteration to walk all children instead of early-returning
+    after the first child."""
+
+    @add_match(EQ(Condition, Condition))
+    def eq_condition(self, expression):
+        left, right = expression.args
+        return (
+            self.walk(EQ(left.conditioned, right.conditioned)) and
+            self.walk(EQ(left.conditioning, right.conditioning))
+        )
+
+    @add_match(EQ(NaryLogicOperator, NaryLogicOperator))
+    def eq_nary_logic_operator(self, expression):
+        left, right = expression.args
+        if len(left.formulas) != len(right.formulas) or type(left) is not type(right):
+            return False
+        return all(
+            self.walk(EQ(a1, a2))
+            for a1, a2 in zip(
+                sorted(left.formulas, key=repr),
+                sorted(right.formulas, key=repr)
+            )
+        )
+
+    @add_match(EQ(LogicOperator, LogicOperator))
+    def eq_logic_operator(self, expression):
+        left, right = expression.args
+        results = []
+        for lv, rv in zip(left.unapply(), right.unapply()):
+            if isinstance(lv, tuple) and isinstance(rv, tuple):
+                if len(lv) != len(rv):
+                    return False
+                results.append(all(
+                    self.walk(EQ(lvv, rvv))
+                    for lvv, rvv in zip(lv, rv)
+                ))
+            else:
+                results.append(self.walk(EQ(lv, rv)))
+        return all(results)
+
+
+class ConditionAwareLogicWeakEquivalence(
+    ConditionAwareEqMixin, LogicWeakEquivalence
+):
+    pass
 
 
 def normalize_fresh(expr, _mapping=None, _counter=None):

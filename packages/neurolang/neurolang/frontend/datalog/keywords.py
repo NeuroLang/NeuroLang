@@ -12,7 +12,7 @@ time and the rewrites match it by identity, never by the name of a symbol.
 from nl_core.datalog.aggregation import BuiltinAggregationMixin
 
 # ``COUNT(x)``, the number of distinct values of x: the function of the
-# aggregation ``count`` of AGGREGATE and SQUALL.
+# aggregation ``count`` of AGGREGATE.
 COUNT = BuiltinAggregationMixin.constant_count
 
 # The names of the aggregations of the engine, in a head, ``q(g, count(x))``,

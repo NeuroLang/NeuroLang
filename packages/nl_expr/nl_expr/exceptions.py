@@ -295,21 +295,9 @@ class PredicateArityError(WrongArgumentsInPredicateError):
         Number of columns of the predicate.
     used : int
         Number of arguments the predicate is used with.
-    squall : bool
-        Whether the predicate is written in SQUALL (the default), for
-        `suggestion` to tell how to write it so.
-
-    Notes
-    -----
-    The message only states the counts. When a single argument is used for
-    a predicate with several columns, as a SQUALL noun without ``in ND``
-    does, `suggestion` tells how to use all its columns; when more
-    arguments than columns are used, as a SQUALL verb with too many
-    objects does, it points to a tuple subject on the relation storing
-    the extra value.
     """
 
-    def __init__(self, predicate, arity, used, squall=True):
+    def __init__(self, predicate, arity, used):
         """Build the message from the predicate name and the counts."""
         columns = "column" if arity == 1 else "columns"
         super().__init__(
@@ -318,23 +306,6 @@ class PredicateArityError(WrongArgumentsInPredicateError):
         self.predicate = predicate
         self.arity = arity
         self.used = used
-        if not squall:
-            return
-        if used == 1 and arity > 1:
-            self.suggestion = (
-                f"If `{predicate}` is a noun, use `in {arity}D` or a tuple "
-                f"of {arity} variables such as `("
-                + "; ".join(f"?x{i}" for i in range(1, arity + 1))
-                + ")`."
-            )
-        elif used > arity:
-            self.suggestion = (
-                f"If `{predicate}` is a verb with several objects, as in "
-                "`?s weighs ?t with ?w`, its relation needs one column per "
-                "argument. To use a value stored in another relation, "
-                "name that relation with a tuple subject, e.g. "
-                "`where (?s; ?t; ?w) is a Term_in_study_tfidf`."
-            )
 
 
 class TranslateToNamedRAException(NeuroLangException):
@@ -636,52 +607,3 @@ class UnexpectedTokenError(ParserError):
 
 class UnexpectedCharactersError(ParserError):
     pass
-
-
-class SquallSemanticError(NeuroLangException):
-
-    """Semantic error in a SQUALL program — parse succeeded but semantics invalid.
-
-    Raised when the SQUALL transformer encounters a valid parse tree that
-    represents a logically invalid or unsupported construction, such as:
-    - a rule with an empty body
-    - an anaphoric ``the Noun`` with no matching ``for every Noun`` in scope
-    - an unrecognised comparison or aggregation function
-    - a missing determiner or noun group in a rule body
-
-    Parameters
-    ----------
-    message : str
-        Human-readable description of the error.
-    line : int, optional
-        1-based source line number where the error was detected.
-    column : int, optional
-        1-based source column number where the error was detected.
-    source_line : str, optional
-        The full source line text for context display.
-
-    """
-
-    def __init__(self, message, *, line=None, column=None, source_line=None):
-        """Initialise with message and optional source location."""
-        super().__init__(message)
-        self.message = message
-        self.line = line
-        self.column = column
-        self.source_line = source_line
-
-    def __str__(self):
-        if self.source_line and self.column is not None:
-            pointer = " " * (max(0, self.column - 1)) + "^~~~~~"
-            return (
-                f"SQUALL semantic error (line {self.line}):\n"
-                f"    {self.source_line.strip()}\n"
-                f"    {pointer}\n"
-                f"{self.message}"
-            )
-        if self.line is not None:
-            return (
-                f"SQUALL semantic error (line {self.line}, "
-                f"col {self.column}): {self.message}"
-            )
-        return f"SQUALL semantic error: {self.message}"

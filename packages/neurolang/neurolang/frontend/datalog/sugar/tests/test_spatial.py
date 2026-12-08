@@ -431,41 +431,6 @@ def test_unbounded_reserved_error_mentions_forms():
         )
 
 
-SQUALL_CLOSE = (
-    "define as Close (?i; ?j; ?k; ?s) where Voxel (?i, ?j, ?k) "
-    "and Peak_reported (?i1, ?j1, ?k1, ?s) and "
-)
-
-
-@pytest.mark.squall
-@pytest.mark.parametrize(
-    "condition,op",
-    [
-        (
-            "euclidean(?i, ?j, ?k, ?i1, ?j1, ?k1) is lower than 2.",
-            operator.lt,
-        ),
-        (
-            "EUCLIDEAN(?i, ?j, ?k, ?i1, ?j1, ?k1) is lower than 2.",
-            operator.lt,
-        ),
-        (
-            "?d is euclidean(?i, ?j, ?k, ?i1, ?j1, ?k1) "
-            "and ?d is lower equal than 2.",
-            operator.le,
-        ),
-    ],
-)
-def test_squall_euclidean_bound(condition, op):
-    nl = _engine()
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        nl.execute_squall_program(SQUALL_CLOSE + condition)
-    assert "euclidean" not in str(_rule_body(nl)).lower()
-    result = nl.execute_datalog_program("ans(i, j, k, s) :- close(i, j, k, s)")
-    assert set(result.to_unnamed()) == _expected(op, 2)
-
-
 BOUND_TEMPLATES = {
     "<": ("{app} < 2", "d < 2", operator.lt),
     "<=": ("{app} <= 2", "d <= 2", operator.le),

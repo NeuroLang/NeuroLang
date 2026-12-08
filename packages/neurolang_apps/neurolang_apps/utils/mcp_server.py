@@ -539,7 +539,7 @@ class McpSession:
         accepted, run it in the session and return what it gives, else
         why it is rejected.
         """
-        rules = split_rules(query, LANGUAGE)
+        rules = split_rules(query)
         if len(comments) != len(rules):
             numbered = "\n".join(
                 f"{n}. {rule}" for n, rule in enumerate(rules, 1)

@@ -178,14 +178,15 @@ def test_plan_columns_use_rule_variable_names(capsys):
     """
     Check that plan columns of fresh rule variables match the rule.
 
-    SQUALL rules have fresh variables, displayed s₀, s₁, … in the rule;
-    the plan columns that are those variables must be displayed the same.
+    Anonymous variables are fresh variables, displayed s₀, s₁, … in the
+    rule; the plan columns that are those variables must be displayed the
+    same.
     """
     nl = build_engine()
     nl.add_tuple_set([("a",), ("b",)], name="person")
     nl.add_tuple_set([("a", "b")], name="knows")
-    nl.execute_squall_program(
-        "obtain every Person that knows a Person.", show_ra=True
+    nl.execute_datalog_program(
+        "ans(x) :- person(x), knows(x, _), person(_).", show_ra=True
     )
     (header, plan), = rule_blocks(capsys.readouterr().out)
     assert "knows(s₀, s₁)" in header
@@ -201,18 +202,18 @@ NEUROSYNTH_INIT = (
 )
 
 FORWARD_INFERENCE = (
-    "define as Label_reports with inferred probability every "
-    "Schaefer_label that labels a Voxel in 3D that a Selected_study "
-    "reports given the Selected_study mentions 'memory'. "
-    "obtain every Label_reports ."
+    "label_reports(l, PROB) :- "
+    "(schaefer_label(l) & labels(l, _, _, _) & reports(_, _, _, _) "
+    "& selected_study(s)) // (selected_study(s) & mentions(s, 'memory'))\n"
+    "ans(l, p) :- label_reports(l, p)"
 )
 
 
 def forward_inference_output(capsys, show_ra=True):
-    """Display the plans of a SQUALL forward inference query."""
+    """Display the plans of a forward inference query."""
     nl = build_neurosynth_like_engine()
     nl.execute_datalog_program(NEUROSYNTH_INIT)
-    nl.execute_squall_program(FORWARD_INFERENCE, show_ra=show_ra)
+    nl.execute_datalog_program(FORWARD_INFERENCE, show_ra=show_ra)
     return capsys.readouterr().out
 
 

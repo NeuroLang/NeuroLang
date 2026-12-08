@@ -13,7 +13,6 @@ from nl_core.datalog.range_restriction import (
 )
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
-    NeuroLangException,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -32,7 +31,6 @@ from uuid import uuid1
 
 import pandas as pd
 
-from nl_expr.exceptions import SquallSemanticError
 from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from nl_core import datalog
@@ -51,10 +49,7 @@ from nl_core.datalog.expression_processing import (
     TranslateToDatalogSemantics,
     reachable_code,
 )
-from nl_core.datalog.expressions import (
-    AggregationApplication,
-    predicate_identity,
-)
+from nl_core.datalog.expressions import predicate_identity
 from nl_expr.logic.transformations import RemoveTrivialOperations
 from nl_expr.type_system import Unknown
 from nl_core.utils.relational_algebra_set import (
@@ -63,24 +58,16 @@ from nl_core.utils.relational_algebra_set import (
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from .resampling import uses_resampling
-from .datalog.squall_syntax_lark import (
-    parser as squall_parser,
-    EquiprobableChoiceDef,
-    SquallProgram,
-    WeightedChoiceDef,
-)
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
     query_name,
 )
-from .datalog.squall import CheckPredicateArities, predicate_arity
 from .query_resolution import NeuroSynthMixin, QueryBuilderBase, RegionMixin
 from nl_core.datalog import DatalogProgram
 from nl_core.datalog.wrapped_collections import (
     WrappedRelationalAlgebraFrozenSet,
 )
-from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from . import query_resolution_expressions as fe
 from .datalog.syntax_preprocessing import rule_to_datalog
 from .show_ra import (
@@ -90,41 +77,6 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
-
-
-def _wrap_fol_error_for_squall(exc: Fol2DatalogTranslationException) -> Exception:
-    orig = exc.__cause__
-    if orig and "Variables in head" in str(orig):
-        new_msg = (
-            f"SQUALL semantic error: Variable mismatch between rule definition and query.\n\n"
-            f"The rule head uses a variable that doesn't appear in the body, "
-            f"or the query uses variables that don't match the rule head.\n\n"
-            f"Common fixes:\n"
-            f"1. Add explicit labels in rule definitions:\n"
-            f"   'define as X for every Noun ?x that...' (not just 'every Noun')\n"
-            f"2. Ensure query variables match rule head variables:\n"
-            f"   'obtain every X (?x; ?y)' must match the rule head\n"
-            f"3. Check that rule body variables are used in the head\n\n"
-            f"Original error: {orig}"
-        )
-        exc.args = (new_msg,)
-    return exc
-
-
-def _names_whole_relation(head_vars, body):
-    """
-    Return whether *body* is a single atom on the only head variable.
-
-    Such a SQUALL clause, as ``every Voxel``, names a relation without a
-    tuple label.
-    """
-    if len(head_vars) != 1 or not isinstance(body, ir.FunctionApplication):
-        return False
-    return (
-        isinstance(head_vars[0], ir.Symbol)
-        and isinstance(body.functor, ir.Symbol)
-        and tuple(body.args) == tuple(head_vars)
-    )
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -171,9 +123,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         operators, removes double negation) and remove_conjunction_duplicates
         (deduplicates body predicates), then deduplicates rules.
 
-        Note: TRUE removal from conjunctions is not covered by
-        the current MRO walkers — the LogicSimplifier in the SQUALL
-        parser handles that but is not in the general MRO.
         """
         if reachable_rules is None:
             return None
@@ -659,235 +608,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             )
         return rule
 
-    def _expand_whole_relation(self, head_vars, body):
-        """
-        Make a SQUALL clause naming a relation alone use all its columns.
-
-        ``every Voxel`` without a tuple label stands for the whole
-        relation: the head variables and the body atom are expanded to
-        the columns of the relation instead of keeping only the first.
-        """
-        if not _names_whole_relation(head_vars, body):
-            return head_vars, body
-        arity = predicate_arity(self.program_ir, body.functor)
-        if arity is None or arity < 2:
-            return head_vars, body
-        terms = self.program_ir.predicate_terms(body.functor)[-arity:]
-        head_vars = tuple(
-            t if isinstance(t, ir.Symbol) else ir.Symbol.fresh()
-            for t in terms
-        )
-        return head_vars, body.functor(*head_vars)
-
-    def _expand_whole_relation_rule(self, rule):
-        """
-        Expand a SQUALL rule whose body names a relation alone.
-
-        ``obtain every Voxel as Voxels`` defines ``voxels`` with all the
-        columns of ``voxel``, as the query itself obtains them.
-        """
-        head = getattr(rule, "consequent", None)
-        if not isinstance(head, ir.FunctionApplication):
-            return rule
-        head_vars, body = self._expand_whole_relation(
-            tuple(head.args), rule.antecedent
-        )
-        if body is rule.antecedent:
-            return rule
-        return rule.apply(head.functor(*head_vars), body)
-
-    @staticmethod
-    def _process_squall_commands(parsed):
-        """Process SQUALL directives (#set_backend, etc.)."""
-        if not (isinstance(parsed, SquallProgram) and parsed.commands):
-            return
-        from nl_expr.config import config as nl_config
-        from nl_expr.expressions import Constant
-
-        _KNOWN_COMMANDS = {"set_backend"}
-        for cmd in parsed.commands:
-            name = cmd.functor.name if hasattr(cmd, 'functor') else None
-            if name is None or name not in _KNOWN_COMMANDS:
-                continue
-            if name == "set_backend":
-                if cmd.args and isinstance(cmd.args[0], Constant):
-                    nl_config.set_query_backend(cmd.args[0].value)
-                else:
-                    raise NeuroLangException(
-                        "#set_backend requires a string argument, "
-                        "e.g. #set_backend('pandas')."
-                    )
-
-    def _walk_squall_rule(self, rule):
-        """Walk a single SQUALL rule or choice definition into the engine."""
-        self._check_squall_rule_body(rule)
-        if isinstance(rule, EquiprobableChoiceDef):
-            self._handle_equiprobable_choice(rule)
-        elif isinstance(rule, WeightedChoiceDef):
-            self._handle_weighted_choice(rule)
-        else:
-            rule = self._expand_whole_relation_rule(rule)
-            CheckPredicateArities(self.program_ir).walk(rule)
-            try:
-                self.program_ir.walk(rule)
-            except Fol2DatalogTranslationException as e:
-                raise _wrap_fol_error_for_squall(e) from e
-
-    def _walk_squall_rules(self, parsed):
-        """Walk all rule definitions from a parsed SQUALL program into the engine."""
-        if not isinstance(parsed, SquallProgram):
-            # Legacy non-SquallProgram parse tree
-            if isinstance(parsed, (EquiprobableChoiceDef, WeightedChoiceDef)):
-                self._walk_squall_rule(parsed)
-            elif isinstance(parsed, logic.Union):
-                for r in parsed.formulas:
-                    self._walk_squall_rule(r)
-            else:
-                self._walk_squall_rule(parsed)
-            return
-        for rule in parsed.rules_and_choice_defs:
-            self._walk_squall_rule(rule)
-
-    def _execute_single_squall_query(self, query, rules_and_choice_defs,
-                                     show_rewritten=False, dry_run=False,
-                                     show_ra=False):
-        """Execute one obtain clause from a SQUALL program.
-
-        Builds a fresh helper predicate h(head_vars) :- query.body and
-        delegates to _execute_query, exactly as execute_datalog_program
-        does for ans(...) :- R(...).
-        """
-        self._check_squall_aggregation_columns(
-            query.head if isinstance(query.head, tuple) else (query.head,),
-            query.body,
-        )
-        head = query.head
-        if isinstance(head, AggregationApplication):
-            head_vars = (head,)
-        elif isinstance(head, ir.FunctionApplication):
-            head_vars = tuple(head.args)
-        elif isinstance(head, ir.Symbol):
-            head_vars = (head,)
-        else:
-            head_vars = tuple(head)
-
-        head_vars, body = self._expand_whole_relation(head_vars, query.body)
-        CheckPredicateArities(self.program_ir).walk(body)
-
-        h = ir.Symbol.fresh()
-        query_impl = datalog.Implication(h(*head_vars), body)
-
-        self.program_ir.push_scope()
-        try:
-            # Rules are already walked into the global scope by
-            # execute_squall_program; re-walking them here duplicates
-            # intentional rules and makes --show-rewritten output contain
-            # repeated rules (fresh probability variables defeat repr-based
-            # deduplication). Choice definitions are already registered
-            # globally as well, so nothing from rules_and_choice_defs needs
-            # to be re-added in this per-query scope.
-            self.program_ir.walk(query_impl)
-            fe_pred = fe.Expression(self, h(*head_vars))
-            fe_head = tuple(
-                fe.Expression(self, s) if isinstance(s, ir.Symbol)
-                else fe.Expression(self, ir.Symbol.fresh())
-                for s in head_vars
-            )
-            ra, _ = self._execute_query(
-                fe_head, fe_pred,
-                show_rewritten=show_rewritten, dry_run=dry_run,
-                show_ra=show_ra,
-            )
-        finally:
-            self.program_ir.pop_scope()
-        return ra
-
-    def execute_squall_program(
-        self, code: str, show_rewritten: bool = False, dry_run: bool = False,
-        show_ra=False,
-    ) -> Union[None, NamedRelationalAlgebraFrozenSet, Dict[str, NamedRelationalAlgebraFrozenSet]]:
-        """
-        Execute a SQUALL (controlled English) program.
-
-        Parses *code* as a SQUALL program, walks rule definitions into the
-        engine, and executes ``obtain`` queries the same way
-        `execute_datalog_program` handles ``ans(x) :- R(x)`` — by building a
-        fresh helper implication and delegating to `self.query` (or
-        `self._execute_query` for probabilistic engines).
-
-        Parameters
-        ----------
-        code : str
-            SQUALL program text.  May contain any mixture of
-            ``define as …`` rule definitions and ``obtain …`` queries.
-        show_rewritten : bool
-            If True, print the Datalog program after magic-sets rewriting.
-        dry_run : bool
-            If True, print the rewritten program and return None without
-            running the chase.
-        show_ra : bool or ShowRAOptions
-            If True, print the named relational algebra expression
-            of each rule instead of evaluating it. A
-            :class:`~neurolang.frontend.show_ra.ShowRAOptions` selects
-            how the plans are displayed.
-
-        Returns
-        -------
-        None
-            When *code* contains only rule definitions (no ``obtain``).
-        NamedRelationalAlgebraFrozenSet
-            When *code* contains exactly one ``obtain`` clause.
-        Dict[str, NamedRelationalAlgebraFrozenSet]
-            When *code* contains two or more ``obtain`` clauses, keyed
-            ``"obtain_0"``, ``"obtain_1"``, … in declaration order.
-
-        Examples
-        --------
-        >>> from neurolang.frontend import NeurolangPDL
-        >>> nl = NeurolangPDL()
-        >>> _ = nl.add_tuple_set([("alice",), ("bob",)], name="person")
-        >>> _ = nl.add_tuple_set([("alice",)], name="plays")
-        >>> nl.execute_squall_program(
-        ...     "define as Active every person that plays."
-        ... ) is None
-        True
-        >>> result = nl.execute_squall_program("obtain every Person that plays.")
-        >>> sorted(result.as_pandas_dataframe().iloc[:, 0].tolist())
-        ['alice']
-        """
-        parsed = squall_parser(code)
-
-        self._process_squall_commands(parsed)
-
-        # Rules-only (no obtain) — backward-compat: returns Union/Implication
-        if not isinstance(parsed, SquallProgram):
-            self._walk_squall_rules(parsed)
-            return None
-
-        # Walk all rule definitions into the engine (global scope).
-        self._walk_squall_rules(parsed)
-
-        if not parsed.queries:
-            return None
-
-        # Execute each obtain query
-        results = {}
-        for i, q in enumerate(parsed.queries):
-            key = parsed.query_names.get(i, f"obtain_{i}")
-            ra = self._execute_single_squall_query(
-                q, parsed.rules_and_choice_defs,
-                show_rewritten=show_rewritten, dry_run=dry_run,
-                show_ra=show_ra,
-            )
-            if not dry_run:
-                results[key] = ra
-
-        if dry_run:
-            return None
-        if len(results) == 1:
-            return next(iter(results.values()))
-        return results
-
     def compute_datalog_program_for_autocompletion(
             self, code: str, autocompletion_code
     ) -> Dict:
@@ -948,149 +668,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             self.program_ir.walk(intermediate_representation)
         res = self.datalog_parser(autocompletion_code, None, None, True)
         return res
-
-    def _handle_equiprobable_choice(self, choice_def):
-        """Register a SQUALL equiprobable choice in the program IR.
-
-        Looks up the source EDB set in the symbol table, computes uniform
-        probabilities (1 / N) for each tuple, and calls
-        ``add_probabilistic_choice_from_tuples``.
-        """
-        body_formula = choice_def.body_formula
-
-        # Extract the source predicate symbol from the body formula.
-        if isinstance(body_formula, logic.Conjunction):
-            # Filtered source — extract first predicate as the base source.
-            source_pred_sym = body_formula.formulas[0].functor
-        elif isinstance(body_formula, ir.FunctionApplication):
-            source_pred_sym = body_formula.functor
-        else:
-            raise NeuroLangException(
-                f"Cannot extract source predicate from body formula: "
-                f"{body_formula}"
-            )
-
-        # Look up the source EDB set in the program symbol table.
-        if source_pred_sym not in self.program_ir.symbol_table:
-            raise NeuroLangException(
-                f"Source predicate '{source_pred_sym.name}' not found in the "
-                f"program. Make sure the data is loaded before defining the "
-                f"probabilistic choice."
-            )
-        source_rel = self.program_ir.symbol_table[source_pred_sym]
-        if not isinstance(source_rel, ir.Constant):
-            raise NeuroLangException(
-                f"Source predicate '{source_pred_sym.name}' is not a "
-                f"concrete set. Equiprobable choices currently require an "
-                f"extensional (ground) source predicate."
-            )
-
-        # Build choice tuples with uniform probability.
-        # source_rel.value is a WrappedRelationalAlgebraSet — use itervalues
-        # to get raw Python tuples for each row.
-        source_rows = list(source_rel.value.itervalues())
-        n = len(source_rows)
-        if n == 0:
-            prob = 1.0
-        else:
-            prob = 1.0 / n
-        choice_tuples = [(prob,) + row for row in source_rows]
-
-        self.program_ir.add_probabilistic_choice_from_tuples(
-            choice_def.head_symbol, choice_tuples
-        )
-
-    def _handle_weighted_choice(self, choice_def):
-        """Register a SQUALL weighted probabilistic choice in the program IR.
-
-        Evaluates the probability expression per tuple from the source set,
-        normalises to sum to 1, and calls ``add_probabilistic_choice_from_tuples``.
-        """
-        raise NeuroLangException(
-            "Weighted probabilistic choices (with explicit probability "
-            "expressions) are not yet implemented. "
-            "Use 'define as X as an equiprobable choice over every Y' for now."
-        )
-
-    @staticmethod
-    def _aggregation_column_message(aggregation, functor, arity):
-        """
-        Explain how to name the aggregated column of a multi-column relation.
-        """
-        func = aggregation.functor
-        func = getattr(func, 'value', func)
-        name = getattr(func, '__name__', getattr(func, 'name', str(func)))
-        name = {
-            'len': 'count', 'count_distinct': 'count', 'mean': 'average'
-        }.get(name, name)
-        name = name[:1].upper() + name[1:]
-        noun = functor.name[:1].upper() + functor.name[1:]
-        blanks = '; '.join(['_'] * (arity - 1))
-        return (
-            f"Cannot aggregate '{name}' over '{noun}': the relation has "
-            f"{arity} columns but the aggregation names a single one, so "
-            "it would silently aggregate the first column.  Name the column "
-            "to aggregate with a tuple label, using _ for the other "
-            f"columns, e.g. 'the {name} of the {noun} ({blanks}; ?v)'; add "
-            "'per ?x' to aggregate per value of a labelled column, e.g. "
-            f"'every {name} of the {noun} (?x; ...; ?v) per ?x'."
-        )
-
-    def _relation_columns(self, functor):
-        """
-        Return the number of value columns of ``functor``, or 0 if unknown.
-
-        The probability column of stored probabilistic facts and choices
-        is not counted.
-        """
-        try:
-            columns = len(self.program_ir.predicate_terms(functor))
-        except NeuroLangException:
-            return 0
-        probabilistic = (
-            getattr(self.program_ir, 'pfact_pred_symbs', set())
-            | getattr(self.program_ir, 'pchoice_pred_symbs', set())
-        )
-        if functor in probabilistic and isinstance(
-            self.program_ir.symbol_table[functor], ir.Constant
-        ):
-            columns -= 1
-        return columns
-
-    def _check_squall_aggregation_columns(self, head_args, body):
-        """
-        Reject a one-variable aggregation over a multi-column relation.
-
-        ``the Max of the R`` with a 3-column ``R`` binds only ``R``'s first
-        column, so the aggregate would be computed over it without warning.
-        """
-        for aggregation in head_args:
-            if not (
-                isinstance(aggregation, AggregationApplication)
-                and len(aggregation.args) == 1
-            ):
-                continue
-            for atom in extract_logic_atoms(body):
-                if atom.args != aggregation.args:
-                    continue
-                columns = self._relation_columns(atom.functor)
-                if columns > 1:
-                    raise SquallSemanticError(
-                        self._aggregation_column_message(
-                            aggregation, atom.functor, columns
-                        )
-                    )
-
-    def _check_squall_rule_body(self, rule):
-        """
-        Apply ``_check_squall_aggregation_columns`` to a SQUALL rule.
-        """
-        if isinstance(rule, datalog.Implication) and isinstance(
-            rule.consequent, ir.FunctionApplication
-        ):
-            self._check_squall_aggregation_columns(
-                rule.consequent.args, rule.antecedent
-            )
 
     def query(
         self, *args, show_rewritten: bool = False, dry_run: bool = False,

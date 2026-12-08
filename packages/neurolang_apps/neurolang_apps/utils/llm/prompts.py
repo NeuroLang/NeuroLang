@@ -10,46 +10,7 @@ in the prompt for the text protocol.
 
 import json
 
-LANGUAGE_NAMES = {"squall": "SQUALL", "datalog": "Datalog"}
-
-SQUALL_REFERENCE = """\
-SQUALL is a controlled English for NeuroLang. A program is a sequence
-of sentences, each ending with a full stop; the last one is a query
-starting with `obtain`. Rules start with `define as Name`.
-- Nouns are relations, capitalised or not: `Study` is `study`. A noun
-  over several columns takes a tuple of variables separated by `;`:
-  `every Peak_reported (?i; ?j; ?k; ?s)`; `_` is a column left out.
-- Variables are written `?name`. Strings are in single quotes: 'pain'.
-- Determiners: `every` (all), `a` (there exists), `no`, and `the`
-  referring back to a noun introduced before.
-- A transitive verb is a binary relation, subject first:
-  `every Study that mentions 'pain'` is study(s), mentions(s, 'pain').
-  `~verb` swaps its arguments. Verbs are not inflected: write the
-  relation's name, e.g. `does not mentions 'pain'`.
-- Relative clauses: `that`, `such that`, `where`; combine with `and`,
-  `or`, `not`/`does not`. `?x is 'value'` binds a variable.
-- Comparisons: `?w is greater than 0.1`, `greater equal than`,
-  `lower than`, `lower equal than`, `equal to`, `not equal to`.
-- A call of a predicate or function: `where startswith('lh', ?n) holds`;
-  arithmetic: `?bf is (?a / ?b)`.
-- Several variables in a rule head: `define as Pair for every Region
-  and for every Term where a Study activates the Region and mentions
-  the Term.`
-- Aggregation: `obtain every Count of the Study.`, per group
-  `define as N for every Term ; where every Count of the Study that
-  mentions the Term.` (count, sum, max, min, average).
-- Probabilities: `define as P with inferred probability every X.`,
-  conditional `define as P with probability every A (?i; ?j; ?k; _)
-  conditioned to every B (?s; ?t; _) such that ?t is 'auditory'.`
-- Distances: `euclidean(?i, ?j, ?k, 74, 130, 52) is lower than 6` keeps
-  the points within 6 of a point; between the points of two relations
-  it is fast only when both are stored relations.
-- A Bayes factor of a term for a region, from the probabilities P(R),
-  P(T) and P(R, T) over the choice of a study:
-  `?bf is (?p_rt / ?p_r) / ((?p_t - ?p_rt) / (1.0 - ?p_r))`.
-- Several obtain sentences give several results; `obtain ... as Name.`
-  names one.
-"""
+LANGUAGE_NAMES = {"datalog": "Datalog"}
 
 DATALOG_REFERENCE = """\
 NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
@@ -179,9 +140,7 @@ def datalog_reference() -> str:
 
 def reference(language: str) -> str:
     """Return the syntax reference of *language*."""
-    if language == "datalog":
-        return datalog_reference()
-    return SQUALL_REFERENCE
+    return datalog_reference()
 
 SCHEMA_NOTE = """\
 Each predicate is listed with its columns, in order: write a variable or
@@ -211,8 +170,7 @@ Work in steps:
    final_answer. Return what the question asks for and, as answers of
    their own, the entities it names that the answer is computed over
    (the regions at the ends of a tract, the parcels of a network): one
-   named answer per kind of rows (`ans[name](...)` in Datalog,
-   `obtain ... as Name.` in SQUALL)."""
+   named answer per kind of rows (`ans[name](...)`)."""
 
 TEXT_PROTOCOL = """\
 You can call these tools:

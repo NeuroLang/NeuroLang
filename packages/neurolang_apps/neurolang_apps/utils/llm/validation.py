@@ -27,16 +27,14 @@ from typing import Optional
 from neurolang.frontend.error_formatting import format_error
 from neurolang_apps.utils.cli import (
     _known_symbol_names,
-    _show_squall_datalog,
     left_out_symbol,
     not_available,
     result_to_dataframe,
-    squall_column_names,
     warning_note,
 )
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
 
-LANGUAGE_NAMES = {"squall": "SQUALL", "datalog": "Datalog"}
+LANGUAGE_NAMES = {"datalog": "Datalog"}
 CHILD_POLL_SECONDS = 0.25
 _DATALOG_QUERY = re.compile(r"(^|[\s.])ans\s*(\[\s*\w+\s*\]\s*)?\(")
 _CALL = re.compile(
@@ -59,31 +57,17 @@ class CheckResult:
     The outcome of checking a query.
 
     *message* is the formatted error when the query is not *ok*.
-    *datalog* is the Datalog translation of a SQUALL query. *notes* tell
-    of its constants that match nothing (see
+    *notes* tell of its constants that match nothing (see
     :func:`~neurolang_apps.utils.tui.constant_notes.constant_notes`).
     """
 
     ok: bool
     message: str = ""
-    datalog: str = ""
     notes: str = ""
 
 
 def _parse(text: str, language: str):
     """Parse *text* in *language*, returning the parsed program."""
-    if language == "squall":
-        from neurolang.frontend.datalog.squall_syntax_lark import (
-            SquallProgram,
-            parser,
-        )
-        parsed = parser(text)
-        if not isinstance(parsed, SquallProgram) or not parsed.queries:
-            raise QueryCheckError(
-                "The program has no query: end it with a sentence "
-                "starting with 'obtain'."
-            )
-        return parsed
     from neurolang.frontend.datalog.standard_syntax import parser
     parsed = parser(text)
     if not _DATALOG_QUERY.search(text):
@@ -95,13 +79,9 @@ def _parse(text: str, language: str):
 
 def _execute(nl, text: str, language: str, dry_run: bool):
     """Execute *text* in a discarded scope, its output being captured."""
-    execute = (
-        nl.execute_squall_program if language == "squall"
-        else nl.execute_datalog_program
-    )
     with contextlib.redirect_stdout(io.StringIO()):
         with nl.scope:
-            return execute(text, dry_run=dry_run)
+            return nl.execute_datalog_program(text, dry_run=dry_run)
 
 
 class QueryTimeout(Exception):
@@ -152,7 +132,7 @@ def _undefined_predicates(caught, known, text: str, nl=None) -> list:
 
     Only the predicates written in the query *text* are reported: those
     the engine generates while rewriting it (the magic sets'
-    ``magic_p^bf_0``, the rules SQUALL numbers) are defined when it runs.
+    ``magic_p^bf_0``) are defined when it runs.
     """
     written = {word.lower() for word in re.findall(r"[\w:]+", text)}
     notes = []
@@ -270,14 +250,6 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
     ).strip()
 
 
-def squall_datalog(text: str) -> str:
-    """Return the Datalog translation of the SQUALL program *text*."""
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        _show_squall_datalog(text)
-    return output.getvalue().strip()
-
-
 def check_query(
     nl, text: str, language: str, engine_name: str = ""
 ) -> CheckResult:
@@ -303,20 +275,11 @@ def check_query(
     problems = _undefined_predicates(
         caught, _known_symbol_names(nl), text, nl
     )
-    datalog = ""
-    if language == "squall":
-        try:
-            datalog = squall_datalog(text)
-        except Exception:
-            datalog = ""
-    problems += arity_errors(nl, datalog or text)
-    if language == "datalog":
-        problems += aggregation_errors(text)
+    problems += arity_errors(nl, text)
+    problems += aggregation_errors(text)
     if problems:
-        return CheckResult(False, "\n".join(problems), datalog)
-    return CheckResult(
-        True, datalog=datalog, notes=_notes(nl, engine_name, text, language)
-    )
+        return CheckResult(False, "\n".join(problems))
+    return CheckResult(True, notes=_notes(nl, engine_name, text))
 
 
 # The most cells (rows times columns) of a result kept whole, to show it
@@ -341,15 +304,14 @@ class Preview:
     frames: object = None
 
 
-def _frames(result, column_names: dict) -> list:
+def _frames(result) -> list:
     """Return ``(name, frame)`` for each relation of a query *result*."""
     if isinstance(result, dict):
         return [
-            (key, result_to_dataframe(value, column_names.get(key)))
+            (key, result_to_dataframe(value))
             for key, value in result.items()
         ]
-    names = next(iter(column_names.values()), None)
-    return [("", result_to_dataframe(result, names))]
+    return [("", result_to_dataframe(result))]
 
 
 class QueryTooLarge(Exception):
@@ -571,16 +533,14 @@ def run_preview(
         )
 
 
-def _notes(nl, engine_name, text, language) -> str:
+def _notes(nl, engine_name, text) -> str:
     """Return the notes on the constants of the query *text*, one a line."""
     try:
         from neurolang_apps.utils.tui.constant_notes import constant_notes
     except ImportError:  # without the tui dependencies
         return ""
     return "\n".join(
-        f"Note: {note}" for note in constant_notes(
-            nl, engine_name, text, language == "squall"
-        )
+        f"Note: {note}" for note in constant_notes(nl, engine_name, text)
     )
 
 
@@ -597,12 +557,8 @@ def _preview(nl, text, language, rows, engine_name, max_cells=None) -> Preview:
         return Preview(True, "(no result)")
     if isinstance(result, bool):
         return Preview(True, "true" if result else "false", int(result))
-    names = (
-        squall_column_names(engine_name, text) if language == "squall"
-        else {}
-    )
     parts, total, first = [], 0, None
-    frames = _frames(result, names)
+    frames = _frames(result)
     for key, frame in frames:
         total += len(frame)
         first = frame if first is None else first

@@ -17,7 +17,6 @@ from nl_expr.exceptions import (
     NotConjunctiveExpressionNestedPredicates,
     ParserError,
     ProtectedKeywordError,
-    SquallSemanticError,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
 )
@@ -125,7 +124,6 @@ class TestPickleRoundtrip:
             lambda: CouldNotTranslateConjunctionException("test"),
             lambda: NegativeFormulaNotSafeRangeException("p(x)"),
             lambda: NegativeFormulaNotNamedRelationException("p(x)"),
-            lambda: SquallSemanticError("test"),
             lambda: ParserError("test", line=1, column=2),
             DistributionDoesNotSumToOneError,
             InvalidMagicSetError,

@@ -1,8 +1,8 @@
 """
 Translation of Lark parse errors into NeuroLang exceptions.
 
-Shared by the Datalog and SQUALL parsers so that both raise the same
-exception types, with 1-based line and column numbers.
+Shared by the Datalog parsers so that they raise the same exception
+types, with 1-based line and column numbers.
 """
 
 from contextlib import contextmanager
