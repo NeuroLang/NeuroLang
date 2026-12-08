@@ -176,7 +176,7 @@ of its entry in ``engines.yaml``, or extend ``coordinate_meta_analysis``
 (see :doc:`engine_configuration`)::
 
     ontologies:
-      - url: https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/master/ontology/cogat.v2.owl
+      - url: https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/a600c366e9e3d3647a85cbc2c6e53e78abcf1951/ontology/cogat.v2.owl
         individuals: true
         names: prefixed
         prefixes:

@@ -6,6 +6,7 @@ import pandas as pd
 from scipy import sparse
 
 from ..utils.nilearn_compat import fetch_files as _fetch_files
+from ..utils.nilearn_compat import pinned_file
 
 
 StudyID = np.int64
@@ -13,13 +14,6 @@ StudyID = np.int64
 
 class TfIDf(float):
     pass
-
-
-# The host of the repository's files: github.com/neurosynth/neurosynth-data/
-# raw/master/, which sends there, may answer 504 for this repository.
-NS_DATA_URL = (
-    "https://raw.githubusercontent.com/neurosynth/neurosynth-data/master/"
-)
 
 
 def fetch_study_metadata(
@@ -63,13 +57,7 @@ def fetch_study_metadata(
     metadata_filename = f"data-neurosynth_version-{version}_metadata.tsv.gz"
     metadata_file = _fetch_files(
         data_dir,
-        [
-            (
-                metadata_filename,
-                NS_DATA_URL + metadata_filename,
-                {},
-            ),
-        ],
+        [pinned_file("neurosynth", metadata_filename)],
         verbose=verbose,
     )[0]
     metadata = pd.read_table(metadata_file)
@@ -145,14 +133,7 @@ def _fetch_feature_matrix(
     ]
     files = _fetch_files(
         data_dir,
-        [
-            (
-                fn,
-                NS_DATA_URL + fn,
-                {},
-            )
-            for fn in file_names
-        ],
+        [pinned_file("neurosynth", fn) for fn in file_names],
         verbose=verbose,
     )
     feature_data_sparse = sparse.load_npz(files[0])
@@ -218,13 +199,7 @@ def fetch_neurosynth_peak_data(
     )
     coordinates_file = _fetch_files(
         data_dir,
-        [
-            (
-                coordinates_filename,
-                NS_DATA_URL + coordinates_filename,
-                {},
-            ),
-        ],
+        [pinned_file("neurosynth", coordinates_filename)],
         verbose=verbose,
     )[0]
     activations = pd.read_table(coordinates_file)

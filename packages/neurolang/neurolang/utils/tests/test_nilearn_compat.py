@@ -1,8 +1,11 @@
 """Tests of the access to nilearn's file fetcher."""
+import re
 import sys
 import types
+from pathlib import Path
 
 import pytest
+from omegaconf import OmegaConf
 
 from neurolang.utils import nilearn_compat
 from neurolang.utils.nilearn_compat import fetch_files
@@ -124,3 +127,25 @@ def test_a_download_that_cannot_succeed_is_not_tried_again(
         fetch_files(str(tmp_path), [("a.txt", "http://e.test/a", {})])
     assert len(fetcher.calls) == 1
     assert fetcher.waits == []
+
+
+def test_pinned_files_are_at_a_commit_and_have_a_checksum():
+    name, url, options = nilearn_compat.pinned_file(
+        "neurosynth", "data-neurosynth_version-7_metadata.tsv.gz"
+    )
+    assert name == "data-neurosynth_version-7_metadata.tsv.gz"
+    assert url.startswith(
+        "https://raw.githubusercontent.com/neurosynth/neurosynth-data/"
+    )
+    assert url.endswith(f"/{name}")
+    assert len(options["md5sum"]) == 32
+
+
+def test_no_pinned_source_is_at_a_branch():
+    path = Path(nilearn_compat.__file__).with_name("data_sources.yaml")
+    for source in OmegaConf.to_container(OmegaConf.load(path)).values():
+        commit = source["url"].split("/")[5]
+        assert re.fullmatch("[0-9a-f]{40}", commit)
+        assert all(
+            re.fullmatch("[0-9a-f]{32}", md5) for md5 in source["md5"].values()
+        )

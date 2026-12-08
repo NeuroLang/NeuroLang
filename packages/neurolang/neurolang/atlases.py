@@ -461,12 +461,6 @@ def fetch_schaefer(**kwargs):
     return nilearn_datasets().fetch_atlas_schaefer_2018(**kwargs)
 
 
-TIAN_URL = (
-    "https://raw.githubusercontent.com/yetianmed/subcortex/master/"
-    "Group-Parcellation/3T/Subcortex-Only/"
-)
-
-
 def fetch_tian(scale: int = 2, data_dir: str = "", **kwargs):
     """
     Fetch the Melbourne subcortex atlas (Tian et al., 2020, Nat Neurosci,
@@ -476,15 +470,14 @@ def fetch_tian(scale: int = 2, data_dir: str = "", **kwargs):
     *n* on its line *n*; region names end with the hemisphere (``-lh``,
     ``-rh``).
     """
-    from .utils.nilearn_compat import fetch_files
+    from .utils.nilearn_compat import fetch_files, pinned_file
 
     base = f"Tian_Subcortex_S{int(scale)}_3T"
     image, labels = fetch_files(
         str(Path(data_dir) / "tian"),
         [
-            (f"{base}_2009cAsym.nii.gz",
-             f"{TIAN_URL}{base}_2009cAsym.nii.gz", {}),
-            (f"{base}_label.txt", f"{TIAN_URL}{base}_label.txt", {}),
+            pinned_file("tian", f"{base}_2009cAsym.nii.gz"),
+            pinned_file("tian", f"{base}_label.txt"),
         ],
         verbose=0,
     )
@@ -501,26 +494,18 @@ def fetch_tian(scale: int = 2, data_dir: str = "", **kwargs):
     return fetched
 
 
-#: The label files of the authors with the colours of the regions: those of
-#: the atlases of the cortex and the subcortex together.
-TIAN_COLOURS_URL = (
-    "https://raw.githubusercontent.com/yetianmed/subcortex/master/"
-    "Group-Parcellation/3T/Cortex-Subcortex/"
-)
-
-
 def _tian_colours(scale: int, data_dir: str) -> Dict[str, str]:
     """The colours of the regions of the Melbourne subcortex atlas at
     *scale*, by name, from the label file of the authors (in Workbench's
     format: a name, then its value and its red, green, blue and alpha)."""
-    from .utils.nilearn_compat import fetch_files
+    from .utils.nilearn_compat import fetch_files, pinned_file
 
     base = (
         f"Schaefer2018_100Parcels_7Networks_order_Tian_Subcortex_"
         f"S{int(scale)}_label.txt"
     )
     [path] = fetch_files(
-        str(Path(data_dir) / "tian"), [(base, TIAN_COLOURS_URL + base, {})],
+        str(Path(data_dir) / "tian"), [pinned_file("tian_colours", base)],
         verbose=0,
     )
     lines = Path(path).read_text().split("\n")
