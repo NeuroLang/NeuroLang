@@ -801,6 +801,7 @@ const UPLOAD_ICONS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   // a brain with a spark: the image is decoded into the concepts it resembles
   decode: '<path d="M9.5 5a3 3 0 0 0-5.3 1.9A3.6 3.6 0 0 0 2.7 12a3.6 3.6 0 0 0 1.4 5.2A3.2 3.2 0 0 0 9.5 19.3V5"/><path d="M9.5 5a3 3 0 0 1 4.2-1.5M16.3 9a3.6 3.6 0 0 1 .5 5.5 3.6 3.6 0 0 1-1.7 2.7 3.2 3.2 0 0 1-5.6 2.1"/><path d="M5.2 11.5h2.3M9.5 14c1.5 0 2.6-.8 3.2-2.2"/><path fill="currentColor" stroke-width="1" d="M19.6 1.2c.4 2.2 1.1 2.9 3.2 3.3-2.1.4-2.8 1.1-3.2 3.3-.4-2.2-1.1-2.9-3.3-3.3 2.2-.4 2.9-1.1 3.3-3.3z"/>',
+  rename: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/>',
   remove: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   // a bundle of streamlines whose ends are in regions of the atlas: indexed, each is labelled by them
   index: '<rect x="2" y="15" width="6" height="6" rx="1.5" fill="currentColor" stroke="none"/><rect x="16" y="3" width="6" height="6" rx="1.5" fill="currentColor" stroke="none"/><path d="M5 15C5 9 13 13 16 7"/><path d="M8 17c4 0 6-6 10-8" opacity=".75"/><path d="M5 12c1-4 6-3 9-6" opacity=".5"/>',
@@ -828,6 +829,17 @@ function removeUpload(name) {
     setUploadsStatus(plainText(data.html), bytes && (() => restoreUpload(name, bytes, entries)));
     const removes = $("uploaded-list").querySelectorAll("button.upload-remove");
     (removes[Math.min(at, removes.length - 1)] ?? $("uploaded-summary")).focus();
+  } } });
+}
+// Rename the relation *relation* loaded from an uploaded file, as the user
+// names it: the assistant, and the page, know it by that name.
+function renameRelation(relation) {
+  const name = window.prompt(`Rename ${relation} as:`, relation)?.trim();
+  if (!name || name === relation) return;
+  const text = `.rename ${relation} ${name}`;
+  run(text, { quiet: { after: (data) => {
+    if (!data.failed) session.add(text); // replayed after the file is loaded again
+    setUploadsStatus(plainText(data.html), null, data.failed);
   } } });
 }
 // Undo a removal: the session brings the file back, and the page its bytes
@@ -901,6 +913,9 @@ function showUploads(listed) {
       const button = iconButton("index", "Indexed", `${name} is the tractogram the rules of the bundles select from, as ${file.indexed}`, () => {});
       button.disabled = true;
       actions.append(button);
+    }
+    for (const relation of file.engine ? [] : file.loaded) {
+      actions.append(iconButton("rename", "Rename", `Rename ${relation}, loaded from ${name}`, () => renameRelation(relation)));
     }
     // The engine's tractogram is listed to be indexed again, never removed.
     if (!file.engine) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
