@@ -923,7 +923,7 @@ def test_an_uploaded_ontology_is_loaded_on_a_server(
     app._handle_dot_command(".ontology staff.ttl --names local")
     assert "loaded the ontology staff.ttl: 2 predicates" in _said(app)
     assert _employees(app) == {("alice",)}
-    assert app.uploads.listing()[0]["loaded"] == ["ontology"]
+    assert "staff.ttl" in app.loaded_ontologies
 
 
 def test_ontology_reads_the_triples_of_a_sparql_endpoint(

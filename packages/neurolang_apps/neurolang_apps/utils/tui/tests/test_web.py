@@ -934,12 +934,15 @@ def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
     repl.upload("staff.ttl", b"""
         @prefix ex: <http://example.org/> .
         @prefix owl: <http://www.w3.org/2002/07/owl#> .
-        ex:Employee a owl:Class .""")
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        ex:Employee a owl:Class .
+        ex:Manager a owl:Class ; rdfs:subClassOf ex:Employee .""")
     assert "ontology" not in repl.uploads()["files"][0]
     reply = repl.submit(".ontology staff.ttl")
     assert not reply.failed
     file, = reply.uploads["files"]
-    assert file["loaded"] == [] and file["ontology"] == 1
+    assert file["loaded"] == []
+    assert file["ontology"] == len(repl.app.loaded_ontologies["staff.ttl"]) > 0
 
 
 def test_the_page_uploads_an_image_that_image_loads(repl):
