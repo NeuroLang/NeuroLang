@@ -1,0 +1,445 @@
+import logging
+from itertools import chain
+from typing import AbstractSet
+
+from ... import relational_algebra_provenance as rap
+from nl_expr.config import config
+from ...datalog.expression_processing import (
+    UnifyVariableEqualities,
+    flatten_query,
+)
+from nl_expr.exceptions import (
+    NonLiftableException,
+    NotRankedException,
+    UnsupportedSolverError,
+)
+from nl_expr.expression_walker import expression_iterator
+from nl_expr.expressions import Constant, Symbol
+from nl_expr.logic import (
+    FALSE,
+    Conjunction,
+    Disjunction,
+    Implication,
+    Negation,
+)
+from nl_expr.logic.expression_processing import extract_logic_atoms
+from nl_expr.logic.transformations import (
+    convert_to_pnf_with_dnf_matrix,
+    standardise_apart,
+)
+from ...relational_algebra import (
+    NamedRelationalAlgebraFrozenSet,
+    str2columnstr_constant,
+)
+from ...relational_algebra_provenance import ProvenanceAlgebraSet
+from nl_expr.utils.various import log_performance
+from ..deterministic_subqueries import replace_deterministic_negations
+from ..exclusive_views import (
+    given_an_asserted_choice,
+    program_with_exclusive_views,
+)
+from ..expression_processing import (
+    ChoicesGivenAsserted,
+    NegatedChoicesAsOtherTuples,
+    UnifyChoicesInNegations,
+    lift_optimization_for_choice_predicates,
+)
+from ..probabilistic_ra_utils import (
+    DeterministicFactSet,
+    NonLiftable,
+    classify_and_wrap_symbols,
+    generate_probabilistic_symbol_table_for_query,
+)
+from ..query_resolution import (
+    compute_projections_needed_to_reintroduce_head_terms,
+    generate_provenance_query_solver,
+    lift_solve_marg_query,
+)
+from ..non_repeating_lift import is_non_repeating, non_repeating_plan
+from ..ranking import (
+    partially_rank_query,
+    rank_query,
+    verify_that_the_query_is_ranked,
+)
+from ..shattering import shatter_constants
+from ..transforms import (
+    DNF_SIZE,
+    add_existentials_except,
+    check_lifting_budget,
+    convert_rule_to_ucq,
+    convert_to_dnf_existential_ucq,
+)
+
+from .. import dalvi_suciu_lift as _package
+from .at_least import AtLeastOutsideAFilter
+from .choices import _exclusive_disjuncts_plan
+from .components import (
+    components_plan,
+    components_sharing_free_variables,
+    different_free_variables_plan,
+    symbol_or_deterministic_plan,
+)
+from .connected_components import (
+    _normal_form,
+    convert_ucq_to_ccq,
+    symbol_connected_components,
+)
+from .dependent_negations import (
+    _projection_applies,
+    _split_dependent_conjunct,
+    lift_with_dependent_negations,
+)
+from .disjoint_separator import disjoint_separator
+from .helpers import (
+    AACN,
+    PQD,
+    RTO,
+    _deterministic_symbols,
+    _have_the_same_free_variables,
+    _is_negation,
+    _union_has_the_same_columns,
+)
+from .query_checks import (
+    _clauses_are_range_restricted,
+    _fails_the_checks,
+    _verify_that_the_query_has_no_builtins,
+    _verify_that_the_query_has_one_quantifier,
+    _verify_that_the_query_is_unate,
+)
+from .ra_solver import ExtendedRAPToRAWalker, ReplaceAllSymbolsButConstantSets
+from .restrictions import ExcludedConstants
+from .separators import has_separator_variables
+
+
+LOG = logging.getLogger(__name__)
+
+
+def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
+    """
+    Solve a SUCC query on a CP-Logic program.
+
+    Parameters
+    ----------
+    query : Implication
+        SUCC query of the form `ans(x) :- P(x)`.
+    cpl_program : CPLogicProgram
+        CP-Logic program on which the query should be solved.
+    run_relational_algebra_solver: bool
+        When true the result's `relation` attribute is a
+        NamedRelationalAlgebraFrozenSet,
+        when false the attribute is the relational algebra expression that
+        produces the such set.
+
+    Returns
+    -------
+    ProvenanceAlgebraSet
+        Provenance set labelled with probabilities for each tuple in the result
+        set.
+
+    """
+    with log_performance(
+        LOG,
+        "Preparing query %s",
+        init_args=(query.consequent.functor.name,),
+    ):
+        cpl_program = program_with_exclusive_views(
+            query, cpl_program, solve_succ_query
+        )
+        flat_query_body = ChoicesGivenAsserted(
+            cpl_program.pchoice_pred_symbs
+        ).walk(flatten_query(query.antecedent, cpl_program))
+        try:
+            check_lifting_budget(flat_query_body)
+        except UnsupportedSolverError:
+            conditioned = given_an_asserted_choice(query, cpl_program)
+            if conditioned is None:
+                raise
+            return solve_succ_query(
+                *conditioned, run_relational_algebra_solver
+            )
+
+    if FALSE in (
+        flat_query_body,
+        lift_optimization_for_choice_predicates(flat_query_body, cpl_program)
+    ) or (
+        isinstance(flat_query_body, Conjunction)
+        and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
+    ):
+        head_var_names = tuple(
+            term.name for term in query.consequent.args
+            if isinstance(term, Symbol)
+        )
+        return ProvenanceAlgebraSet(
+            Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
+                ("_p_",) + head_var_names
+            )),
+            str2columnstr_constant("_p_"),
+        )
+
+    with log_performance(LOG, "Translation to extensional plan"):
+        # The lifting rules identify variables by their names, which
+        # standardising apart makes unambiguous.
+        flat_query_body, deterministic_relations = \
+            replace_deterministic_negations(
+                NegatedChoicesAsOtherTuples(
+                    cpl_program.pchoice_pred_symbs
+                ).walk(AACN.walk(UnifyChoicesInNegations(
+                    cpl_program.pchoice_pred_symbs
+                ).walk(standardise_apart(flat_query_body)))), cpl_program
+            )
+        flat_query = Implication(query.consequent, flat_query_body)
+        non_repeating = _non_repeating_query_plan(
+            flat_query, cpl_program, deterministic_relations
+        )
+        if non_repeating is not None:
+            ra_query, symbol_table, shattered_query = non_repeating
+        else:
+            shattered_query, symbol_table = _prepare_and_optimise_query(
+                flat_query, cpl_program, deterministic_relations
+            )
+            # The checks that a projection skipped are applied to each
+            # query lifted.
+            ra_query = lift_with_dependent_negations(
+                shattered_query, symbol_table,
+                check=_projection_applies(
+                    shattered_query.antecedent, symbol_table
+                ) and _fails_the_checks(
+                    flat_query, shattered_query, symbol_table
+                )
+            )
+        if not _package.is_pure_lifted_plan(ra_query):
+            LOG.info(
+                "Query not liftable %s",
+                shattered_query
+            )
+            raise NonLiftableException(
+                "Query %s not liftable, algorithm can't be applied",
+                query
+            )
+        ra_query = (
+            ReplaceAllSymbolsButConstantSets(symbol_table)
+            .walk(ra_query)
+        )
+
+    needed_projections = compute_projections_needed_to_reintroduce_head_terms(
+        ra_query, flat_query, shattered_query
+    )
+
+    query_solver = generate_provenance_query_solver(
+        symbol_table, run_relational_algebra_solver,
+        needed_projections=needed_projections,
+        solver_class=ExtendedRAPToRAWalker
+    )
+
+    with log_performance(LOG, "Run RAP query %s", init_args=(ra_query,)):
+        prob_set_result = query_solver.walk(ra_query)
+
+    return prob_set_result
+
+
+def _non_repeating_query_plan(
+    flat_query, cpl_program, deterministic_relations=None
+):
+    """Plan of a non-repeating query with negations, see
+    `non_repeating_plan`, with its symbol table and the query planned,
+    or None if the query is not such a hierarchical query.
+
+    A query with a negation repeating a tuple-independent relation, as in
+    `R(x, 'a') ∧ ¬∃y R(y, 'b')`, is planned with its constants shattered
+    first: atoms selecting different constants at a position become atoms
+    of disjoint relations, and the query may become non-repeating.
+    """
+    antecedent = flat_query.antecedent
+    if isinstance(antecedent, Conjunction):
+        antecedent = lift_optimization_for_choice_predicates(
+            antecedent, cpl_program
+        )
+    unified_query = UnifyVariableEqualities().walk(
+        Implication(flat_query.consequent, antecedent)
+    )
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl_program, unified_query.antecedent
+    )
+    classify_and_wrap_symbols(
+        deterministic_relations or {}, unified_query.antecedent,
+        symbol_table, lambda s, _: DeterministicFactSet(s)
+    )
+    head_variables = {
+        arg for arg in unified_query.consequent.args
+        if isinstance(arg, Symbol)
+    }
+    formula = add_existentials_except(
+        unified_query.antecedent, head_variables
+    )
+    if any(
+        isinstance(e, Negation) for _, e in expression_iterator(formula)
+    ) and not is_non_repeating(formula, symbol_table):
+        formula = shatter_constants(formula, symbol_table)
+        unified_query = Implication(unified_query.consequent, formula)
+    plan = non_repeating_plan(formula, symbol_table)
+    if plan is None:
+        return None
+    return plan, symbol_table, unified_query
+
+
+def _prepare_and_optimise_query(
+    flat_query, cpl_program, deterministic_relations=None
+):
+    flat_query_body = _normal_form(
+        convert_to_dnf_existential_ucq, DNF_SIZE, flat_query.antecedent
+    )
+    flat_query_body = RTO.walk(lift_optimization_for_choice_predicates(
+        flat_query_body, cpl_program
+    ))
+    flat_query = Implication(flat_query.consequent, flat_query_body)
+    unified_query = UnifyVariableEqualities().walk(flat_query)
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl_program, unified_query.antecedent
+    )
+    classify_and_wrap_symbols(
+        deterministic_relations or {}, unified_query.antecedent,
+        symbol_table, lambda s, _: DeterministicFactSet(s)
+    )
+    ucq = convert_rule_to_ucq(unified_query)
+    ucq = AtLeastOutsideAFilter(ucq, symbol_table).walk(ucq)
+    ucq = _package.rename_disjoint_restrictions(ucq, symbol_table)
+    shattered_query_body = shatter_constants(
+        ExcludedConstants(ucq, symbol_table).walk(ucq), symbol_table
+    )
+    shattered_query_body = partially_rank_query(
+        shattered_query_body, symbol_table
+    )
+    if not verify_that_the_query_is_ranked(
+        shattered_query_body, symbol_table
+    ):
+        shattered_query_body = rank_query(shattered_query_body, symbol_table)
+    shattered_query = Implication(
+        unified_query.consequent,
+        shattered_query_body
+    )
+    _verify_that_the_query_has_no_builtins(shattered_query, cpl_program)
+    if (
+        config.get_probabilistic_solver_check_unate() and
+        _split_dependent_conjunct(
+            RTO.walk(shattered_query.antecedent), Negation, symbol_table
+        ) is None and
+        not _projection_applies(shattered_query.antecedent, symbol_table)
+    ):
+        # Otherwise the checks are applied by
+        # `lift_with_dependent_negations` to each query it lifts.
+        _verify_that_the_query_has_one_quantifier(flat_query)
+        _verify_that_the_query_is_unate(shattered_query, symbol_table)
+    if not verify_that_the_query_is_ranked(
+        convert_rule_to_ucq(shattered_query), symbol_table
+    ):
+        raise NotRankedException(f"Query {flat_query} is not ranked")
+
+    return shattered_query, symbol_table
+
+
+def solve_marg_query(rule, cpl):
+    return lift_solve_marg_query(rule, cpl, solve_succ_query)
+
+
+def dalvi_suciu_lift(rule, symbol_table):
+    '''
+    Translation from a datalog rule which allows disjunctions in the body
+    to a safe plan according to [1]. Non-liftable segments are identified
+    by the `NonLiftable` expression.
+    [1] Dalvi, N. & Suciu, D. The dichotomy of probabilistic inference
+    for unions of conjunctive queries. J. ACM 59, 1–87 (2012).
+    '''
+    #  rule = RemoveUniversalPredicates().walk(rule)
+    rule = RTO.walk(rule)
+
+    has_safe_plan, res = symbol_or_deterministic_plan(rule, symbol_table)
+    if has_safe_plan:
+        return res
+
+    # Before the normal forms, which can be much larger than a union.
+    disjunction = PQD.walk(rule)
+    if isinstance(disjunction, Disjunction):
+        plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
+        # Otherwise the rules below are tried on the query as it is.
+        if plan is not None and _package.is_pure_lifted_plan(plan):
+            return plan
+
+    deterministic_symbols = _deterministic_symbols(rule, symbol_table)
+    rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
+    # The clauses of the conjunctive normal form are lifted apart.
+    cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
+    if cnf_is_usable and (
+        len(extract_logic_atoms(rule_cnf)) < len(extract_logic_atoms(rule))
+    ):
+        # Minimisation removed redundant atoms: the base cases
+        # might apply to the minimised rule.
+        return _package.dalvi_suciu_lift(RTO.walk(rule_cnf), symbol_table)
+    connected_components = symbol_connected_components(
+        rule_cnf, ignore_symbols=deterministic_symbols
+    )
+    if (
+        cnf_is_usable
+        and len(connected_components) > 1
+        and not all(map(_is_negation, connected_components))
+    ):
+        plan = components_plan(
+            connected_components, rap.NaturalJoin, symbol_table,
+            negative_operation=rap.Difference
+        )
+        if _package.is_pure_lifted_plan(plan):
+            return plan
+        # Otherwise the rules below are tried on the query as it is,
+        # but apart on the components that do not depend on each other.
+        groups = components_sharing_free_variables(connected_components)
+        if len(groups) > 1:
+            return components_plan(
+                [
+                    Conjunction(tuple(chain.from_iterable(
+                        connected_components[i].formulas
+                        for i in sorted(group)
+                    )))
+                    for group in groups
+                ],
+                rap.NaturalJoin, symbol_table,
+                negative_operation=rap.Difference
+            )
+
+    rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
+    connected_components = symbol_connected_components(
+        rule_dnf, ignore_symbols=deterministic_symbols
+    )
+    if len(connected_components) > 1 and _union_has_the_same_columns(
+        Disjunction(tuple(connected_components))
+    ):
+        if any(map(_is_negation, connected_components)):
+            # The union of a negation is not planned.
+            return NonLiftable(rule)
+        return components_plan(
+            connected_components, rap.Union, symbol_table
+        )
+
+    rule_pdnf = convert_to_pnf_with_dnf_matrix(rule_dnf)
+    has_svs, plan = has_separator_variables(rule_pdnf, symbol_table)
+    # Otherwise the rules below are tried on the query as it is.
+    if has_svs and _package.is_pure_lifted_plan(plan):
+        return plan
+
+    has_safe_plan, plan = disjoint_separator(rule_dnf, symbol_table)
+    if has_safe_plan:
+        return plan
+
+    if (
+        cnf_is_usable and
+        len(rule_cnf.formulas) > 1 and
+        2 ** len(rule_cnf.formulas) - 1 <= config.getint(
+            "PROBABILISTIC_SOLVER", "max_expansion_terms"
+        ) and
+        _have_the_same_free_variables(rule_cnf.formulas)
+    ):
+        return _package.inclusion_exclusion_conjunction(rule_cnf, symbol_table)
+
+    plan = different_free_variables_plan(rule, symbol_table)
+    if plan is not None:
+        return plan
+
+    return NonLiftable(rule)
