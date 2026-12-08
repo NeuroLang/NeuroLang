@@ -19,6 +19,18 @@ Unreleased
 
 **New features:**
 
+- Weighted model counting, which answers the queries the lifted solvers
+  decline, computes their probabilities as ProvSQL does when
+  ``[PROBABILISTIC_SOLVER] knowledge_compilation = provsql`` (Sen, Maniu and
+  Senellart, ICDE 2026): a read-once provenance circuit in one pass, else the
+  d-DNNF of its tree decomposition if of treewidth at most
+  ``max_compilation_treewidth`` (Amarilli, Capelli, Monet and Senellart,
+  2020), else the d-DNNF that ``knowledge_compiler`` (d4 by default) compiles
+  from its Tseitin CNF, stopped past ``knowledge_compiler_timeout`` seconds
+  or ``knowledge_compiler_max_memory`` megabytes; else, as by default, SDDs.
+  #P-hard ``R(x), S(x, y), T(y)`` on 8 × 8 tuples takes 0.05 s rather than
+  13 s.
+
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
