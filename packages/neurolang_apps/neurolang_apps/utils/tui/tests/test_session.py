@@ -424,6 +424,7 @@ def test_drop_loaded_relation(app, tmp_path):
 def test_rename_loaded_relation(app):
     """The renamed relation keeps its rows, its columns and its description,
     and the assistant and the uploads list know it by the new name."""
+    pytest.importorskip("httpx")  # the llm package imports its providers
     from neurolang_apps.utils.llm.context import EngineContext
     from neurolang_apps.utils.tui.session import store_upload
 
