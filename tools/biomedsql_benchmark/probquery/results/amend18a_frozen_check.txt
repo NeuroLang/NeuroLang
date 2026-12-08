@@ -1,0 +1,9 @@
+# Frozen-harness check, Amendment 18a (before any model call)
+# git diff --stat c8631dd66 HEAD -- arms.py sql_agent.py datalog_agent.py provsql_agent.py run.py score.py engine.py a16_devcheck.py classify_dup.py measures_code.py:
+# (empty: no harness file changed since Amendment 16's commit c8631dd66)
+# prompts of the arms of Amendment 18a against Amendment 16's, condition E (byte comparison):
+s1e identical
+s3 identical
+q0 identical
+qg identical
+s1: new in this amendment (the default SQL prompt with the mesh_parent line)

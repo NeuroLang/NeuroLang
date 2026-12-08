@@ -1171,3 +1171,88 @@ are rerun once, `amend17_runs.py rerun`, in `-rerun` folders whose records repla
 **Fixed now.** The model, route, build, prompts, guidance, harness, classifiers, scoring, caps, step cap, `max_tokens`, the questions and gold, the readings and the predictions above.
 
 **Note, 2026-12-04, before any dev or scored call: the run moves to Margaret and is sharded.** The user moved Amendment 17's run from this Mac to Margaret (CPU nodes, the `normal` partition) and asked for as much parallelism as the Anthropic API allows. *Unchanged:* the arms (Q0, QG), the prompts (`results/prompts/`), the caps, the readings, the predictions, NeuroLang build `e3ff28833`, the route (`PQ_PROVIDER=anthropic PQ_MODEL=claude-sonnet-5-5 PQ_BASE_URL=https://api.anthropic.com/v1/ PQ_API_KEY_ENV=ANTHROPIC_API_INRIA_KEY`), `max_tokens`, the step cap, one run per question, and the frozen harness (`arms.py`, `datalog_agent.py`, `run.py`, `sql_agent.py`, the classifiers, `score.py`, `amend8.py`, `amend12.py`, `amend15*`, `results/prompts/`, questions and gold: no edit). *Changed:* (1) **the host**: Margaret instead of the Mac; (2) **the build**: the NeuroLang packages are a `git archive` of `e3ff28833` and the harness a `git archive` of this folder at commit `d8fee1808`, in `/scratch/dwasserm/nl_probquery/a17/` (its own uv environment, `SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+ge3ff28833` since the copy has no `.git`); the checks of `amend17_runs.py check` are redone by the new `amend17_margaret.py check` (the frozen files' sha256 against the manifest made from this folder, the prompts of Q0 and QG built from the Margaret build against `results/prompts/{q0,qg}_system_prompt.txt` byte for byte, the build's commit); `amend17_runs.py` itself is not edited; (3) **the clients are Slurm jobs** (`margaret/a17_client.sbatch`, 4 CPUs, 24 GB each, the key passed through the environment of the submitting shell, never written); (4) **the parallelism**: each cell is split into shards by question id, a deterministic round robin over the sorted ids of the split (`amend17_margaret.py ids`), one Slurm job per shard, each writing its own folder: shard 1 to `results/<tag>`, shards 2 to 4 to `<tag>-r`, `<tag>-r2`, `<tag>-r3`, the continuation names that `amend8.load_cell` already merges (so the analysis is unchanged); every scored id must appear exactly once per cell (`amend17_margaret.py coverage`, checked before the analysis). The cell's cap is split equally over its shards, and the cell's total is checked from the records. Start: 8 clients in all (2 per cell); raised to at most 16 (4 per cell) only if the rate limits read from the API's `anthropic-ratelimit-*` headers (and 429 behaviour) leave more than 1.5 times headroom at that load; the client's own retries on 429, 529 and 5xx are the back-off (a retry is not a rerun). This replaces "at most 4 clients on the API in all" and "two lanes" above; a run-time difference only: no cell's content depends on which shard ran a question (one run per question, temperature unset, each question independent). The order (dev, the dev check, then scored; `afterok` on the dev jobs) and the failure rules (a shard stops after 5 LLM errors in a row; infrastructure failures rerun once in `-rerun` folders, listed) are unchanged. **The heavy-job lock is not used** (nothing of this amendment runs on the Mac). The limits found are recorded in the log and in RESULTS.
+
+## Amendment 18a, before any model call (2026-12-08): calibration of the hard templates H1-H20 on their dev questions (qwen-3.8-27b, ILAAS only)
+**Why.** On the 25 templates of amendments 1 to 8 the strong model scores 94 to 100% on every arm, so that set cannot separate the arms any more, for two
+reasons: its lineages are small enough to compute by hand, and the guidance and the syntax reference of the NeuroLang arms were written after the failures
+seen on those very templates. This amendment builds templates nobody tuned anything to, aimed at what hand computation and partial reading get wrong, and
+**selects among them on dev questions only**, by a rule fixed here. The scored amendment that follows (Amendment 18, written after the dev results and
+after approval) uses only the kept templates. **ILAAS only: no Anthropic and no OpenRouter call in this amendment;** a Sonnet cell is a later amendment.
+**Nothing about the arms changes:** no prompt, guidance, syntax reference, engine code or harness code. If an arm cannot answer a template, that is a result.
+
+**What already exists, said before the runs.** No model call of this amendment has been made. Before it, with no model call (outputs in `results/`):
+- **The candidates were written blind** by a subagent (`amend18/author_prompt.md`, `amend18/author_report.md`) that saw only `schema.txt`, `schema_mesh_E.txt`,
+  the MeSH description of `build_mesh.py`, an extract of `gold.py` (its database class and event algebra), `hard_algebra.py`, the tables, and five existing
+  question texts; it did not read the arm code, `results/`, the documentation or this file. *Said plainly:* the first author stopped without a report after a
+  partial draft (its list of opened files is lost); a second author, in the same folder, finished from that draft and its report lists every file it
+  opened (all inside the folder, plus the harness's own task-output folder, which held only its own command output). Every candidate uses at least one of
+  seven levers (shared lineage, large lineage, recursion through `mesh_parent` only, negation and quantifier alternation, conditionals whose events overlap,
+  comparison, paraphrase); each lever has at least three templates (`questions_hard.py`, `LEVER`; the table is `results/amend18_stop1.txt`, written by
+  `stop1_hard.py`). *Said plainly:* the author redrew many templates as sets of genes drawn from one QTL dataset, because the drug-target versions had too
+  few valid instances; the recursion templates therefore have small lineages.
+- **Gold beyond 20 rows**, independent of NeuroLang, pySDD and ProvSQL: `hard_algebra.py` builds the event as a BDD with the pure-Python `dd` package and
+  sums it by Shannon expansion (a new event node `at_least(k, ...)` is added for counts and comparisons). Checks in `results/amend18_gold_checks.txt`: on
+  every instance of at most 20 rows the BDD, an enumeration of the possible worlds and (where no `at_least` is used) `gold.exact` agree to 1e-9; on every
+  instance 10^7 sampled worlds (seed 5) lie within 3 standard errors.
+- **Instances** (`draw_hard.py`, `questions_hard.json`, `gold_hard.json`): per template, the candidates are visited in the order of one permutation
+  (`default_rng(5)`), an instance is kept when its whole lineage has 2 to 80 uncertain rows, its answer lies in [0.02, 0.98], and it lies more than 0.002 from
+  the answers already kept for that template (a constant would otherwise be right for two instances); 12 per template, the first 6 scored and the last 6 dev.
+  A candidate whose parameter dict equals one of `questions.json`, `questions_fresh.json` or `questions_mesh.json` is excluded. *A first draw of 9 per
+  template (6 scored, 3 dev) was superseded before any model call, after an advisor review of the selection rule (below); it stays in the history
+  (commit `66de90492`).* The question text has **no sentence about independence**: the system prompt of every arm states it once.
+- **Readings** (`amend18/readings.md`): blind readers saw only the schema and the dev questions and wrote what each asks, in words, which was compared
+  with the gold functions: no reading differed from its gold. A reader flagged H9 and H18 (whether reliability is required; the scope of the second count);
+  both were reworded for explicitness, and a second reader found them clear; a flag on H11 (scope of "no reliable blood evidence") was reworded and the
+  reader's preferred reading is the gold's. A third reader read the 120 dev questions of the final draw: no question has two readings.
+- **Capability, reported and not used for selection** (`check_lifted_hard.py`, `check_provsql_hard.py`; outputs `results/amend18_check_lifted.txt`,
+  `results/amend18_check_provsql.txt`): a hand-written Datalog query per template on the S2 build (lifted solvers only) and a hand-written ProvSQL query per
+  template on the template database of condition E, against gold. No query returned a wrong answer. Some templates are refused by the lifted solvers, some
+  statements time out in ProvSQL at 300 s, and the three comparison templates (H16 to H18, "strictly more") have no reference program on either engine; **no
+  template is dropped because an engine refuses it, and a refusal is scored as no answer.** A bug in the first run of one ProvSQL query (my own alias) was
+  fixed and that template rerun (shown in the file).
+- **Advisors.** The selection rule below was reviewed by two independent model advisors (subagents) and adopted in the parts where they agreed. Their
+  advice is a design input and carries no authority; it is recorded here because it shaped the rule.
+
+**Arms, all on `qwen-3.8-27b`, ILAAS** (`https://devllm.ilaas.fr/v1`), `max_tokens` 8,000, temperature 0, step limit 25, one run per question, no seed: **S1**
+(SQL, the default rules), **S1E** (`PQ_SQL_RULES=explicit`), **S3** (ProvSQL, the strict harness of amendment 10), **Q0** (NeuroLang, no guidance), **QG**
+(`PQ_GUIDANCE=v3 PQ_INSPECT=1`); the NeuroLang build of amendments 11 to 16 (`e3ff28833`, `/private/tmp/nl-a16-engine`). **All five get the MeSH parent edges
+(`PQ_MESH=E`, `PQ_SET=hard`)**: the SQL arms the table `mesh_parent(child, parent)`, Q0 and QG the ontology file (the registered asymmetry of amendment 16 stays: the
+Datalog arms join through `rdfs:label`). **Frozen, and checked by `git diff`:** no harness, prompt or engine file differs from Amendment 16's commit `c8631dd66`
+(`results/amend18a_frozen_check.txt`); the system prompts are written by `prompts_a18.py` to `results/prompts/a18/` and those of S1E, S3, Q0 and QG are
+byte-identical to condition E of amendment 16 (the new tables of the hard set are the same `mesh_parent` lines). Only new files are added (questions, gold,
+`amend18_runs.py`, `margaret/a18_*.sbatch`, `select_hard.py`).
+
+**Dev runs.** The 6 dev questions of each of the 20 templates (120) on each of the 5 arms: 600 calls. S1, S1E, Q0, QG on this Mac under one turn of the
+shared heavy-job lock (`amend18_runs.py dev`, three lanes), S3 on a Margaret CPU node (`margaret/a18_client.sbatch`, ARM=S3, DEV=1) on a new ProvSQL
+template directory `/scratch/dwasserm/nl_provsql/agentdb_a18` (never an existing one; `margaret/a18_agentdb.sbatch`); four clients on ILAAS at once. The code
+on Margaret is a `git archive` of the commit of this amendment (SHA in `a18/code/SHA`). The key reaches only the clients' environment. Results:
+`results/qwen38-27b-ilaas-a18-{s1,s1e,s3,q0,qg}/dev/`. The dev gate is `a16_devcheck.py` (records missing, a harness or model exception, probabilities changed
+for S3, or fewer than half answered fails it; accuracy is not looked at by it). **Reruns:** only a question lost to an infrastructure failure (network, server
+timeout, HTTP 5xx), once, in a `-rerun` folder; never a wrong answer.
+
+**The selection rule, fixed now** (`select_hard.py`; its output goes to `results/amend18_selection.txt`; the hashes of the files of this amendment are in
+`results/amend18a_hashes.txt`). **It uses the dev answers only, and runs once, before any scored call.**
+1. *Strata*, from the capability files only (no answers): **A** both engines answer (the lifted solvers answered at least one question of the template);
+   **B** the lifted solvers refuse every question of it; **C** no reference program on either engine. Printed by `select_hard.py`.
+2. *Pool:* per template, the 6 dev questions on the three contrast arms **S1E, S3 and QG** (18 answers). S1 and Q0 are run and printed, **never selected
+   on** (they enter no planned contrast, and pooling every arm would let one arm alone make a template look mixed).
+3. *Right* is |answer - gold| <= 1e-3. *Wrong* is any other answer; **no answer (out of steps, a refused or timed-out query) is wrong.** An infrastructure
+   failure is rerun once, then counts as wrong.
+4. *Keep* a template iff **at least 3 of the 18 are wrong and at least 3 are right**; else drop it (ceiling, fewer than 3 wrong; floor, fewer than 3 right).
+5. *Stop:* if fewer than 8 templates are kept, or fewer than 3 in stratum A, the script exits non-zero, I report, and **the rule is not loosened**.
+6. *No second pruning:* after the dev selection, no template is added or dropped on seeing scored data.
+
+**What the selection changes, said before the runs.** Dropping templates where the arms tie shifts the estimand to "templates that pass the screen": it
+makes arm differences look larger, so a difference such as QG - S1E is easier to find and a tie such as QG - S3 within +-0.05 harder to show. Amendment 18 will
+therefore (i) report the contrasts per stratum and make the QG - S3 tie claim on stratum A only, because in stratum B the lifted solvers refuse the queries by
+construction; (ii) report the contrasts on all 20 templates, kept and dropped, as a secondary analysis; (iii) say which interval carries each verdict
+(a question bootstrap, as amendment 16) and register **"inconclusive" as an outcome**. **Known, not fixed:** some templates draw easier dev instances than
+scored ones (or the reverse) by chance, and nothing is rebalanced by hand; instance-level repeats of the same constant answer were removed by the 0.002 gap;
+the field `engine_refused` of `questions_hard.json` is False for every record, the strata (not that field) carry the engine's coverage.
+
+**Not claimed whatever comes out:** that a dev result is a result (dev answers decide which templates are scored and nothing else; they are published for
+every template, kept or dropped); that a template's hardness is a property of the arms (the templates were not tuned to any arm); that one model's dev answers
+predict another's.
+
+**After the dev runs: STOP 2.** I report the dev table (per template and arm), the kept and dropped templates, and this amendment's commit; and wait for
+approval before writing Amendment 18 (the scored runs, its hypotheses and readings) and before any scored call.
