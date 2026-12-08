@@ -6,8 +6,8 @@ Same rules as ``questions.py``: per template, the candidates of
 ``questions_hard.candidates`` are visited in the order of one random
 permutation (``default_rng(5)``, templates in the order of ``TEXT``), and an
 instance is kept when its whole lineage holds 2 to 80 uncertain rows and its
-answer lies in [0.02, 0.98], until 3 dev and 6 scored are kept (the first 6
-scored, the last 3 dev). Instances already in ``questions.json``,
+answer lies in [0.02, 0.98], until 6 scored and 6 dev are kept (the first 6
+scored, the last 6 dev), each answer more than 0.002 from the others of its template. Instances already in ``questions.json``,
 ``questions_fresh.json`` or ``questions_mesh.json`` (whatever their template: a parameter dict equal to
 one of theirs) are removed from every pool.
 
@@ -37,7 +37,8 @@ from hard_algebra import exact_bdd, exact_enum, lineage_of, monte_carlo
 
 HERE = Path(__file__).resolve().parent
 SEED = 5
-SCORED, DEV = 6, 3
+SCORED, DEV = 6, 6
+GAP = 2e-3        # golds of one template differ by more than the scoring tolerance
 ROWS = (2, 80)
 RANGE = (0.02, 0.98)
 EARLIER = ("questions.json", "questions_fresh.json", "questions_mesh.json")
@@ -68,11 +69,17 @@ def rows_of(units):
     return whole
 
 
-def acceptable(db, template, params):
+def acceptable(db, template, params, golds=()):
+    """The gold of the instance if it is acceptable, else None: 2 to 80 rows,
+    an answer in RANGE, and further than GAP from the golds already kept (a
+    constant would else be right for two instances)."""
     units = units_of(db, template, params)
     if not ROWS[0] <= len(rows_of(units)) <= ROWS[1]:
-        return False
-    return RANGE[0] <= value(db, units) <= RANGE[1]
+        return None
+    v = value(db, units)
+    if not RANGE[0] <= v <= RANGE[1] or any(abs(v - g) <= GAP for g in golds):
+        return None
+    return v
 
 
 def main(out_q="questions_hard.json", out_g="gold_hard.json"):
@@ -83,10 +90,12 @@ def main(out_q="questions_hard.json", out_g="gold_hard.json"):
     for template in questions_hard.TEXT:
         pool = [p for p in questions_hard.candidates(db, template)
                 if p not in old]
-        kept = []
+        kept, kept_golds = [], []
         for i in rng.permutation(len(pool)):
-            if acceptable(db, template, pool[i]):
+            v = acceptable(db, template, pool[i], kept_golds)
+            if v is not None:
                 kept.append(pool[i])
+                kept_golds.append(v)
                 if len(kept) == SCORED + DEV:
                     break
         levers, sentence = questions_hard.LEVER[template]

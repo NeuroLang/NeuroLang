@@ -234,3 +234,378 @@ AMBIGUITY: none.
 /private/tmp/a18_reader2/uncertainty.txt
 /private/tmp/a18_reader2/dev_questions.txt
 (readings.md written)
+
+
+# Reader 3: the 120 dev questions of the redrawn set (6 per template, Amendment 18 as redrawn with distinct golds); no two readings of any question, minor flags on H4/H19 (nearestGene as an exact match) and the MeSH templates (under = the heading and its descendants)
+
+# Readings
+
+H1-6: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H1-7: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H1-8: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H1-9: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H1-10: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H1-11: Conjunction over the 3 named genes: for every gene g, there exists a dataset d with test_evidence(d,g,disease) holding AND dataset_reliable(d) holding. Datasets may differ per gene. Rows are independent but a dataset's reliability row is shared by all genes (so the gene events are positively correlated).
+AMBIGUITY: none
+
+H2-6: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H2-7: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H2-8: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H2-9: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H2-10: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H2-11: At least 2 of the 4 genes each satisfy 'exists d: test_evidence(d,g,disease) and dataset_reliable(d)'. Same shared-reliability correlation as H1.
+AMBIGUITY: none
+
+H3-6: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H3-7: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H3-8: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H3-9: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H3-10: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H3-11: For each of the two drugs, there is a gene g with drug_target(drug,g) (certain) such that g has evidence for AD (exists d: test_evidence(d,g,AD) and dataset_reliable(d)). Both drugs must satisfy this; if they share target genes the events are correlated.
+AMBIGUITY: none
+
+H4-6: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H4-7: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H4-8: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H4-9: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H4-10: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H4-11: Among the GWAS rows (pd_gwas for PD, ad_gwas for AD) whose nearestGene is the gene, count those whose snp_causal(snp,gene,disease) row holds; event is count >= 3. Variants with no snp_causal row never hold.
+AMBIGUITY: MINOR: nearestGene can hold several ';'-joined symbols and the same rsID could appear in more than one GWAS row; a careful reader counts distinct snp_causal rows (snp,gene,disease) whose snp is in the GWAS table with nearestGene equal to the gene (exact match). Only matters if such cases occur for these genes.
+
+H5-6: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H5-7: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H5-8: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H5-9: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H5-10: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H5-11: At least 3 of the 6 genes each have evidence for the disease in some reliable dataset (exists d: test_evidence and dataset_reliable). Shared dataset reliability correlates genes.
+AMBIGUITY: none
+
+H6-6: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H6-7: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H6-8: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H6-9: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H6-10: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H6-11: Exists a row indication_success(drug,h) that holds with h = the named heading or any descendant of it via mesh_parent (transitive closure, multiple parents allowed). Disjunction over those rows.
+AMBIGUITY: MINOR: only indication_success rows count (not drug_indication); a heading with several parents is under the heading if any path reaches it.
+
+H7-6: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H7-7: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H7-8: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H7-9: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H7-10: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H7-11: Conjunction: exists a holding indication_success(drug,h1) with h1 under A, AND exists a holding indication_success(drug,h2) with h2 under B (under = self or descendant). A single row whose heading is under both A and B satisfies both parts; the two parts are otherwise on independent rows.
+AMBIGUITY: none
+
+H8-6: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H8-7: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H8-8: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H8-9: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H8-10: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H8-11: Exists a holding row with heading under P (self or descendant) AND no holding row with heading under C (C a child of P, self or descendants). Equivalent: some holding row under P but not under C, and none under C.
+AMBIGUITY: none
+
+H9-6: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H9-7: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H9-8: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H9-9: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H9-10: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H9-11: Over datasets d of organ brain (dataset_organ): count d with test_evidence(d,gene,disease) holding (dataset_reliable ignored, stated explicitly) must be >= 2; AND for every dataset of organ blood, test_evidence(d,gene,disease) must not hold. Other organs are ignored.
+AMBIGUITY: none
+
+H10-6: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H10-7: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H10-8: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H10-9: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H10-10: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H10-11: For both genes: exists brain dataset d with test_evidence(d,g,disease) and dataset_reliable(d); AND for neither gene does any blood dataset d have test_evidence(d,g,disease) with dataset_reliable(d). Reliability rows shared across the two genes. 'Backed' = evidence AND reliable for the same dataset.
+AMBIGUITY: none
+
+H11-6: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H11-7: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H11-8: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H11-9: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H11-10: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H11-11: Disjunction over the two genes of: [exists >= 2 distinct datasets d with test_evidence(d,g,disease) and dataset_reliable(d)] AND [no blood dataset d with test_evidence(d,g,disease) and dataset_reliable(d)]. The 'at least two' datasets are of any organ but blood ones must be absent for the gene.
+AMBIGUITY: none
+
+H12-6: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H12-7: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H12-8: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H12-9: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H12-10: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H12-11: Conditional: P(all three genes have evidence in some reliable dataset | at least one of the three does) = P(all)/P(at least one), with evidence = exists d: test_evidence and dataset_reliable.
+AMBIGUITY: none
+
+H13-6: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H13-7: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H13-8: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H13-9: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H13-10: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H13-11: Conditional: P(>= 2 reliable datasets with evidence for the gene/disease | >= 1 reliable dataset with evidence) = P(>=2)/P(>=1) since >=2 implies >=1.
+AMBIGUITY: none
+
+H14-6: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H14-7: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H14-8: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H14-9: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H14-10: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H14-11: Conditional: P(>= 2 holding indication_success rows with heading under C | >= 1 holding row with heading under P), C child of P. Since >=2 under C implies >=1 under P, equals P(>=2 under C)/P(>=1 under P). Counting is over distinct headings (rows).
+AMBIGUITY: none
+
+H15-6: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H15-7: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H15-8: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H15-9: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H15-10: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H15-11: Conditional: P(gene backed for disease2: exists d with test_evidence(d,g,disease2) and dataset_reliable(d) | same for disease1). Different datasets allowed; reliability rows shared between the two events, so they are correlated.
+AMBIGUITY: none
+
+H16-6: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H16-7: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H16-8: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H16-9: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H16-10: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H16-11: Let N_X = number of holding indication_success rows of drug X whose heading is under the given heading (self or descendant, each heading once). Wanted: P(N_A > N_B); ties (including 0=0) do not count. Drugs' rows are independent, so the counts are independent, except a row is never shared.
+AMBIGUITY: none
+
+H17-6: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H17-7: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H17-8: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H17-9: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H17-10: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H17-11: Let G_X = set of genes with drug_target(X,g). N_X = number of genes in G_X with evidence for AD in a reliable dataset (exists d). Wanted P(N_A > N_B); a gene in both sets counts in both (events correlated through shared genes and shared dataset reliability); ties do not count.
+AMBIGUITY: none
+
+H18-6: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H18-7: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H18-8: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H18-9: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H18-10: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H18-11: For one gene, let N1 = number of datasets d of organ brain with dataset_reliable(d) and test_evidence(d,gene,D1), N2 likewise for D2 (the same dataset's reliability is shared). Wanted P(N1 > N2); ties not counted. Datasets are brain-organ per dataset_organ.
+AMBIGUITY: none
+
+H19-6: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H19-7: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H19-8: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H19-9: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H19-10: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H19-11: Disjunction over the 3 genes of: [exists a GWAS variant (pd_gwas/ad_gwas by disease) with nearestGene = gene and holding snp_causal(snp,gene,disease)] AND [exists d: test_evidence(d,gene,disease) and dataset_reliable(d)]. Two independent parts per gene, but dataset reliability shared across genes.
+AMBIGUITY: MINOR: same nearestGene exact-match question as H4 for multi-symbol cells.
+
+H20-6: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+H20-7: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+H20-8: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+H20-9: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+H20-10: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+H20-11: Exists a dataset d such that dataset_reliable(d) holds, test_evidence(d,g1,disease) holds and test_evidence(d,g2,disease) holds, i.e. one dataset giving both genes at once (union over d, reliability shared).
+AMBIGUITY: none
+
+
+## Flagged (minor only): H4-6..H4-11 and H19-6..H19-11 (nearestGene multi-symbol/duplicate rsID exact-match), H6 (descendant closure via mesh_parent, multiple parents). No question has two materially different readings.
+
+
+## Files opened
+/private/tmp/a18_reader3/schema.txt
+/private/tmp/a18_reader3/schema_mesh_E.txt (tail only)
+/private/tmp/a18_reader3/uncertainty.txt
+/private/tmp/a18_reader3/dev_questions.txt
