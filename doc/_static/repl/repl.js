@@ -8,6 +8,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
+import { constructTriples, endpointFileName } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -33,7 +34,7 @@ const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
 const DEFAULT_REPO = "NeuroLang/NeuroLang";
-const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload")];
+const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint")];
 const editor = new Editor(input, $("mirror"));
 // Undo and redo that keep what the page writes in the boxes (undo.js).
 keepHistory(input);
@@ -1369,14 +1370,17 @@ $("upload").addEventListener("click", () => $("upload-file").click());
 $("upload-file").addEventListener("change", async (event) => {
   const [file] = event.target.files;
   event.target.value = "";
-  if (!file) return;
+  if (file) uploadBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+});
+// Upload the file *name* of the bytes *bytes* to the session, and run the
+// statement loading it.
+async function uploadBytes(name, bytes) {
   setBusy(true);
-  setStatus(`Uploading ${file.name}…`, "busy");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const answer = await sendUpload(file.name, bytes);
+  setStatus(`Uploading ${name}…`, "busy");
+  const answer = await sendUpload(name, bytes);
   if (answer.error) {
     setBusy(false);
-    return setStatus(`${file.name} was not uploaded: ${answer.error}`, "error");
+    return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
   run(answer.statement, { remember: true });
@@ -1384,6 +1388,27 @@ $("upload-file").addEventListener("change", async (event) => {
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
   $("uploaded").open = true; // the file is listed, with its buttons
+}
+
+// The triples of a SPARQL endpoint: the page asks it, as the server fetches
+// no address (neurolang.confine), and uploads them as an ontology file.
+$("endpoint").addEventListener("click", () => {
+  $("endpoint-form").hidden = !$("endpoint-form").hidden;
+  if (!$("endpoint-form").hidden) $("endpoint-url").focus();
+});
+$("endpoint-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const [url, query, name] = ["url", "query", "name"].map((field) => $(`endpoint-${field}`).value.trim());
+  setBusy(true);
+  setStatus(`Asking ${url}…`, "busy");
+  try {
+    const { bytes, extension } = await constructTriples(url, query);
+    $("endpoint-form").hidden = true;
+    await uploadBytes(name || endpointFileName(url, extension), bytes);
+  } catch (error) {
+    setBusy(false);
+    setStatus(`${url} gave no triples: ${error.message}`, "error");
+  }
 });
 
 // The offer to put the query decoding an uploaded image in the box, and,

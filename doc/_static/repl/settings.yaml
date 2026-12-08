@@ -45,3 +45,10 @@ editor:
 undo:                   # the history of the question and query boxes
   pause_ms: 1000        # typing paused longer than this starts a new step
   steps: 200            # the steps kept
+
+sparql:                 # the triples of a SPARQL endpoint, loaded as an ontology
+  timeout_s: 120        # seconds the endpoint has to answer
+  formats:              # the RDF replies accepted, in order, and the extension of the file of each
+    application/n-triples: .nt
+    text/turtle: .ttl
+    application/rdf+xml: .rdf

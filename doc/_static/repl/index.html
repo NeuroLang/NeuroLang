@@ -206,6 +206,11 @@
   .toolbar { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
   #run { min-height: 2.25rem; padding-inline: 1rem 1.15rem; }
   .toolbar .spacer { flex: 1; }
+  #endpoint-form { display: grid; gap: .5rem; margin-top: .6rem; padding: .65rem .75rem; background: var(--accent-soft); border-radius: var(--radius); }
+  #endpoint-form[hidden] { display: none; }
+  #endpoint-form label { display: grid; gap: .2rem; font-size: .8125rem; }
+  #endpoint-form button { justify-self: start; }
+  #endpoint-form p { margin: 0; }
   #decode-offer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
   #decode-offer[hidden] { display: none; }
   #decode-offer p { margin: 0; flex-basis: 100%; }
@@ -628,6 +633,7 @@
           <button id="explain" type="button" class="ghost" hidden title="Read the last query in English, with the assistant">Explain</button>
           <button id="share" type="button" class="ghost" title="Copy a link to this query: it is in the address after the #, which the server never gets">Copy link</button>
           <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz), a tractogram (.trk, .tck) or an ontology (.owl, .rdf, .ttl, .nt, .n3, .jsonld)">Upload data</button>
+          <button id="endpoint" type="button" class="ghost" title="Load an ontology from a SPARQL endpoint: the triples of a CONSTRUCT query">SPARQL endpoint</button>
           <details class="menu"><summary>More</summary>
             <div class="menu-items">
               <label class="menu-check" title="A result with regions, voxels or a network of them opens in the brain viewer by itself"><input id="auto-brain" type="checkbox"> Show such results in the brain</label>
@@ -645,6 +651,13 @@
           <span class="spacer"></span>
           <span id="run-help" class="note"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> runs</span>
         </div>
+        <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
+          <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
+          <label>CONSTRUCT query <textarea id="endpoint-query" required rows="4" spellcheck="false" placeholder="CONSTRUCT { ?c a owl:Class ; rdfs:subClassOf ?d } WHERE { ?c rdfs:subClassOf ?d }"></textarea></label>
+          <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
+          <button class="primary">Load</button>
+          <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates.</p>
+        </form>
         <section id="decode-offer" role="group" aria-labelledby="decode-offer-text" aria-live="polite" hidden>
           <p id="decode-offer-text"></p>
           <label id="decode-offer-cortex-label" hidden><input id="decode-offer-cortex" type="checkbox"> Only the cortex</label>
