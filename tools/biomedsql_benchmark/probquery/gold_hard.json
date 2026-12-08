@@ -1,0 +1,1927 @@
+{
+ "H1-0": {
+  "gold": 0.7025353993583762,
+  "lineage": 25,
+  "max_unit_lineage": 25,
+  "mc": {
+   "estimate": 0.7024333,
+   "se": 0.0001445755024376917,
+   "ok": true
+  }
+ },
+ "H1-1": {
+  "gold": 0.07315159280871508,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.0732637,
+   "se": 8.239910816405114e-05,
+   "ok": true
+  }
+ },
+ "H1-2": {
+  "gold": 0.19962782605259558,
+  "lineage": 14,
+  "max_unit_lineage": 14,
+  "mc": {
+   "estimate": 0.1996382,
+   "se": 0.00012640521709991246,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H1-3": {
+  "gold": 0.06584742023491676,
+  "lineage": 31,
+  "max_unit_lineage": 31,
+  "mc": {
+   "estimate": 0.0658391,
+   "se": 7.842468547032241e-05,
+   "ok": true
+  }
+ },
+ "H1-4": {
+  "gold": 0.041832305912196596,
+  "lineage": 26,
+  "max_unit_lineage": 26,
+  "mc": {
+   "estimate": 0.0417479,
+   "se": 6.324951608161915e-05,
+   "ok": true
+  }
+ },
+ "H1-5": {
+  "gold": 0.9537916706907691,
+  "lineage": 22,
+  "max_unit_lineage": 22,
+  "mc": {
+   "estimate": 0.953877,
+   "se": 6.632923101544298e-05,
+   "ok": true
+  }
+ },
+ "H1-6": {
+  "gold": 0.029833529708336595,
+  "lineage": 13,
+  "max_unit_lineage": 13,
+  "mc": {
+   "estimate": 0.0297852,
+   "se": 5.375689896279361e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H1-7": {
+  "gold": 0.2015573445223072,
+  "lineage": 15,
+  "max_unit_lineage": 15,
+  "mc": {
+   "estimate": 0.2018019,
+   "se": 0.00012691646589642734,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H1-8": {
+  "gold": 0.7073260496593303,
+  "lineage": 31,
+  "max_unit_lineage": 31,
+  "mc": {
+   "estimate": 0.7071688,
+   "se": 0.000143903123074713,
+   "ok": true
+  }
+ },
+ "H2-0": {
+  "gold": 0.9380934529758842,
+  "lineage": 43,
+  "max_unit_lineage": 43,
+  "mc": {
+   "estimate": 0.9379834,
+   "se": 7.62696147390558e-05,
+   "ok": true
+  }
+ },
+ "H2-1": {
+  "gold": 0.3514110738314751,
+  "lineage": 29,
+  "max_unit_lineage": 29,
+  "mc": {
+   "estimate": 0.3513281,
+   "se": 0.00015096246757071441,
+   "ok": true
+  }
+ },
+ "H2-2": {
+  "gold": 0.4317811939353444,
+  "lineage": 26,
+  "max_unit_lineage": 26,
+  "mc": {
+   "estimate": 0.4315408,
+   "se": 0.00015662481857463075,
+   "ok": true
+  }
+ },
+ "H2-3": {
+  "gold": 0.818664594762829,
+  "lineage": 29,
+  "max_unit_lineage": 29,
+  "mc": {
+   "estimate": 0.8185095,
+   "se": 0.00012188178633813585,
+   "ok": true
+  }
+ },
+ "H2-4": {
+  "gold": 0.5750788485877001,
+  "lineage": 24,
+  "max_unit_lineage": 24,
+  "mc": {
+   "estimate": 0.5749516,
+   "se": 0.00015632730332780644,
+   "ok": true
+  }
+ },
+ "H2-5": {
+  "gold": 0.6851663001385133,
+  "lineage": 37,
+  "max_unit_lineage": 37,
+  "mc": {
+   "estimate": 0.685078,
+   "se": 0.0001468829921794896,
+   "ok": true
+  }
+ },
+ "H2-6": {
+  "gold": 0.8556319244440139,
+  "lineage": 28,
+  "max_unit_lineage": 28,
+  "mc": {
+   "estimate": 0.8557989,
+   "se": 0.00011108876755045488,
+   "ok": true
+  }
+ },
+ "H2-7": {
+  "gold": 0.4721505037069907,
+  "lineage": 39,
+  "max_unit_lineage": 39,
+  "mc": {
+   "estimate": 0.4722395,
+   "se": 0.0001578699954518749,
+   "ok": true
+  }
+ },
+ "H2-8": {
+  "gold": 0.9697142808344775,
+  "lineage": 36,
+  "max_unit_lineage": 36,
+  "mc": {
+   "estimate": 0.9696805,
+   "se": 5.422197702016227e-05,
+   "ok": true
+  }
+ },
+ "H3-0": {
+  "gold": 0.9625352357938778,
+  "lineage": 30,
+  "max_unit_lineage": 30,
+  "mc": {
+   "estimate": 0.9625016,
+   "se": 6.007684245817188e-05,
+   "ok": true
+  }
+ },
+ "H3-1": {
+  "gold": 0.1337329671077959,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.1337532,
+   "se": 0.00010763980745512322,
+   "ok": true
+  }
+ },
+ "H3-2": {
+  "gold": 0.13353100195195527,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.1336652,
+   "se": 0.00010760985749872546,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-3": {
+  "gold": 0.13353100195195527,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.1336985,
+   "se": 0.00010762119266099498,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-4": {
+  "gold": 0.09704681529859155,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.0971499,
+   "se": 9.365457646585671e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-5": {
+  "gold": 0.06898748319369105,
+  "lineage": 16,
+  "max_unit_lineage": 16,
+  "mc": {
+   "estimate": 0.0690003,
+   "se": 8.014939712805705e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-6": {
+  "gold": 0.13293078153952384,
+  "lineage": 18,
+  "max_unit_lineage": 18,
+  "mc": {
+   "estimate": 0.1331376,
+   "se": 0.00010742996763763825,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-7": {
+  "gold": 0.1350275812,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.135085,
+   "se": 0.00010809118501293248,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H3-8": {
+  "gold": 0.06894109692090654,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.0691207,
+   "se": 8.021410650970938e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H4-0": {
+  "gold": 0.08956185085000003,
+  "lineage": 11,
+  "max_unit_lineage": 11,
+  "mc": {
+   "estimate": 0.0893963,
+   "se": 9.022449863884532e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H4-1": {
+  "gold": 0.9737268109101015,
+  "lineage": 64,
+  "max_unit_lineage": 64,
+  "mc": {
+   "estimate": 0.9736756,
+   "se": 5.062748854588782e-05,
+   "ok": true
+  }
+ },
+ "H4-2": {
+  "gold": 0.7121371169257776,
+  "lineage": 36,
+  "max_unit_lineage": 36,
+  "mc": {
+   "estimate": 0.7121395,
+   "se": 0.00014317710450339119,
+   "ok": true
+  }
+ },
+ "H4-3": {
+  "gold": 0.837002853758403,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.8370993,
+   "se": 0.00011677502384478883,
+   "ok": true
+  }
+ },
+ "H4-4": {
+  "gold": 0.07019082640000002,
+  "lineage": 10,
+  "max_unit_lineage": 10,
+  "mc": {
+   "estimate": 0.07031,
+   "se": 8.084955404948131e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H4-5": {
+  "gold": 0.5650399672172606,
+  "lineage": 29,
+  "max_unit_lineage": 29,
+  "mc": {
+   "estimate": 0.5650877,
+   "se": 0.00015676848896022122,
+   "ok": true
+  }
+ },
+ "H4-6": {
+  "gold": 0.85546875,
+  "lineage": 8,
+  "max_unit_lineage": 8,
+  "mc": {
+   "estimate": 0.8555846,
+   "se": 0.00011115736243849976,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H4-7": {
+  "gold": 0.266204005214671,
+  "lineage": 18,
+  "max_unit_lineage": 18,
+  "mc": {
+   "estimate": 0.2662762,
+   "se": 0.00013977595834533204,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H4-8": {
+  "gold": 0.7083717512500001,
+  "lineage": 13,
+  "max_unit_lineage": 13,
+  "mc": {
+   "estimate": 0.7083488,
+   "se": 0.0001437326607067997,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H5-0": {
+  "gold": 0.6993117963481812,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.6993338,
+   "se": 0.00014500552961096345,
+   "ok": true
+  }
+ },
+ "H5-1": {
+  "gold": 0.4190997903243428,
+  "lineage": 25,
+  "max_unit_lineage": 25,
+  "mc": {
+   "estimate": 0.4191716,
+   "se": 0.00015603421732217584,
+   "ok": true
+  }
+ },
+ "H5-2": {
+  "gold": 0.06440031059069404,
+  "lineage": 18,
+  "max_unit_lineage": 18,
+  "mc": {
+   "estimate": 0.0643782,
+   "se": 7.761033910811111e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H5-3": {
+  "gold": 0.0737701672061172,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.073788,
+   "se": 8.267002543606721e-05,
+   "ok": true
+  }
+ },
+ "H5-4": {
+  "gold": 0.3839875923805677,
+  "lineage": 37,
+  "max_unit_lineage": 37,
+  "mc": {
+   "estimate": 0.3839809,
+   "se": 0.00015379842926219694,
+   "ok": true
+  }
+ },
+ "H5-5": {
+  "gold": 0.07129867140518814,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.0713564,
+   "se": 8.140311061565155e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H5-6": {
+  "gold": 0.8914054335431918,
+  "lineage": 34,
+  "max_unit_lineage": 34,
+  "mc": {
+   "estimate": 0.8914462,
+   "se": 9.837167910814577e-05,
+   "ok": true
+  }
+ },
+ "H5-7": {
+  "gold": 0.0706422058009107,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.0706308,
+   "se": 8.101980627683579e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H5-8": {
+  "gold": 0.07064220580091071,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.0706431,
+   "se": 8.102632437818589e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-0": {
+  "gold": 0.8236,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.8239453,
+   "se": 0.00012044062545831867,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-1": {
+  "gold": 0.8236,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.8236624,
+   "se": 0.00012051665894233875,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-2": {
+  "gold": 0.0975,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.0974798,
+   "se": 9.379631580822352e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-3": {
+  "gold": 0.7018,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.7016578,
+   "se": 0.0001446838386618077,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-4": {
+  "gold": 0.65287,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.6528683,
+   "se": 0.00015054277892184335,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-5": {
+  "gold": 0.7882779999999999,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.7882935,
+   "se": 0.00012918469640702416,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-6": {
+  "gold": 0.7018,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.7017653,
+   "se": 0.00014466885073017964,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-7": {
+  "gold": 0.7018,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.701635,
+   "se": 0.0001446870162713296,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H6-8": {
+  "gold": 0.846532,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.8466439,
+   "se": 0.00011394648155726002,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-0": {
+  "gold": 0.3993981094,
+  "lineage": 5,
+  "max_unit_lineage": 5,
+  "mc": {
+   "estimate": 0.3994065,
+   "se": 0.00015488090513609157,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-1": {
+  "gold": 0.287622,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.2875287,
+   "se": 0.0001431278961894955,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-2": {
+  "gold": 0.20352199999999998,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.2038799,
+   "se": 0.00012740207469895848,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-3": {
+  "gold": 0.1682,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.1682675,
+   "se": 0.00011830196466828012,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-4": {
+  "gold": 0.29,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.2899327,
+   "se": 0.00014348230882959404,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-5": {
+  "gold": 0.0377,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.03771,
+   "se": 6.023948530656616e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-6": {
+  "gold": 0.0377,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.0376561,
+   "se": 6.019810473161925e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-7": {
+  "gold": 0.20352199999999998,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.2033804,
+   "se": 0.00012728582517147776,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H7-8": {
+  "gold": 0.1682,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.1681138,
+   "se": 0.00011825884755465868,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-0": {
+  "gold": 0.95,
+  "lineage": 16,
+  "max_unit_lineage": 16,
+  "mc": {
+   "estimate": 0.9499997,
+   "se": 6.8920439638695e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-1": {
+  "gold": 0.42000000000000004,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.419931,
+   "se": 0.00015607336583767264,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-2": {
+  "gold": 0.20589999999999997,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.2056535,
+   "se": 0.00012781241643038834,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-3": {
+  "gold": 0.02100000000000002,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.021095,
+   "se": 4.544227214279673e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-4": {
+  "gold": 0.71,
+  "lineage": 28,
+  "max_unit_lineage": 28,
+  "mc": {
+   "estimate": 0.7102783,
+   "se": 0.00014345139823268018,
+   "ok": true
+  }
+ },
+ "H8-5": {
+  "gold": 0.41179999999999994,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.4118048,
+   "se": 0.00015563470265238404,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-6": {
+  "gold": 0.345912,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.3457439,
+   "se": 0.00015040114880305602,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-7": {
+  "gold": 0.87,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.8699695,
+   "se": 0.00010635909414326075,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H8-8": {
+  "gold": 0.4159305028303375,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.4159496,
+   "se": 0.00015586389263066668,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-0": {
+  "gold": 0.16199120956032342,
+  "lineage": 16,
+  "max_unit_lineage": 16,
+  "mc": {
+   "estimate": 0.1619787,
+   "se": 0.00011650819745679271,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-1": {
+  "gold": 0.03711233092014632,
+  "lineage": 5,
+  "max_unit_lineage": 5,
+  "mc": {
+   "estimate": 0.0370477,
+   "se": 5.972869320913526e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-2": {
+  "gold": 0.033415839999999974,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.0335482,
+   "se": 5.694095035803319e-05,
+   "ok": true
+  }
+ },
+ "H9-3": {
+  "gold": 0.20747147262478183,
+  "lineage": 13,
+  "max_unit_lineage": 13,
+  "mc": {
+   "estimate": 0.2073565,
+   "se": 0.00012820287902685727,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-4": {
+  "gold": 0.06869464645177781,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.0687456,
+   "se": 8.001227560858396e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-5": {
+  "gold": 0.12685007334551046,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.1269614,
+   "se": 0.00010528162370995235,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-6": {
+  "gold": 0.028328514766107538,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.0283093,
+   "se": 5.244795852415039e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-7": {
+  "gold": 0.056959223838143114,
+  "lineage": 7,
+  "max_unit_lineage": 7,
+  "mc": {
+   "estimate": 0.056962,
+   "se": 7.329210773064178e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H9-8": {
+  "gold": 0.03386871319772555,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.0338908,
+   "se": 5.722081236347488e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-0": {
+  "gold": 0.05306572935332077,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.0530202,
+   "se": 7.08583505255097e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-1": {
+  "gold": 0.14373226986746632,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.1439102,
+   "se": 0.00011099551988074112,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-2": {
+  "gold": 0.1268380182726716,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.1268046,
+   "se": 0.00010522603927680637,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-3": {
+  "gold": 0.04979848595039982,
+  "lineage": 14,
+  "max_unit_lineage": 14,
+  "mc": {
+   "estimate": 0.0497925,
+   "se": 6.878459634522107e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-4": {
+  "gold": 0.17375120982492132,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.1738659,
+   "se": 0.00011984846633027474,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-5": {
+  "gold": 0.04571351446128091,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.0456777,
+   "se": 6.60236682733624e-05,
+   "ok": true
+  }
+ },
+ "H10-6": {
+  "gold": 0.021786799030364512,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.0217627,
+   "se": 4.614009632489945e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-7": {
+  "gold": 0.07316006804710606,
+  "lineage": 19,
+  "max_unit_lineage": 19,
+  "mc": {
+   "estimate": 0.0731597,
+   "se": 8.234522347769178e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H10-8": {
+  "gold": 0.023232012363124888,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.0232267,
+   "se": 4.7631103710821146e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H11-0": {
+  "gold": 0.08458387326899341,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.0845649,
+   "se": 8.798504286979123e-05,
+   "ok": true
+  }
+ },
+ "H11-1": {
+  "gold": 0.36730835034229786,
+  "lineage": 33,
+  "max_unit_lineage": 33,
+  "mc": {
+   "estimate": 0.3671888,
+   "se": 0.00015243398084238303,
+   "ok": true
+  }
+ },
+ "H11-2": {
+  "gold": 0.18697142673496847,
+  "lineage": 27,
+  "max_unit_lineage": 27,
+  "mc": {
+   "estimate": 0.1870716,
+   "se": 0.00012331902386632812,
+   "ok": true
+  }
+ },
+ "H11-3": {
+  "gold": 0.16629317998324555,
+  "lineage": 16,
+  "max_unit_lineage": 16,
+  "mc": {
+   "estimate": 0.1664345,
+   "se": 0.00011778542236191626,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H11-4": {
+  "gold": 0.16970301784188146,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.1699325,
+   "se": 0.00011876676531915399,
+   "ok": true
+  }
+ },
+ "H11-5": {
+  "gold": 0.2023913170622088,
+  "lineage": 13,
+  "max_unit_lineage": 13,
+  "mc": {
+   "estimate": 0.2025255,
+   "se": 0.00012708616047774437,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H11-6": {
+  "gold": 0.34729860792840195,
+  "lineage": 22,
+  "max_unit_lineage": 22,
+  "mc": {
+   "estimate": 0.3469834,
+   "se": 0.00015052771177575245,
+   "ok": true
+  }
+ },
+ "H11-7": {
+  "gold": 0.05307715074172159,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.0530842,
+   "se": 7.089870782345755e-05,
+   "ok": true
+  }
+ },
+ "H11-8": {
+  "gold": 0.17903731135311884,
+  "lineage": 28,
+  "max_unit_lineage": 28,
+  "mc": {
+   "estimate": 0.1789707,
+   "se": 0.00012121888819054149,
+   "ok": true
+  }
+ },
+ "H12-0": {
+  "gold": 0.02799696098614145,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.02791316138094567,
+   "se": 6.371706803860464e-05,
+   "ok": true
+  }
+ },
+ "H12-1": {
+  "gold": 0.06634048668251467,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.06630301351423652,
+   "se": 7.868309731092812e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H12-2": {
+  "gold": 0.03775709432523504,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.037745343603117106,
+   "se": 7.39849765947155e-05,
+   "ok": true
+  }
+ },
+ "H12-3": {
+  "gold": 0.029882892636108372,
+  "lineage": 27,
+  "max_unit_lineage": 27,
+  "mc": {
+   "estimate": 0.029934306892969626,
+   "se": 5.484608787066388e-05,
+   "ok": true
+  }
+ },
+ "H12-4": {
+  "gold": 0.5214135273631691,
+  "lineage": 44,
+  "max_unit_lineage": 44,
+  "mc": {
+   "estimate": 0.521592056477617,
+   "se": 0.00015796640717482462,
+   "ok": true
+  }
+ },
+ "H12-5": {
+  "gold": 0.14374664453191952,
+  "lineage": 12,
+  "max_unit_lineage": 12,
+  "mc": {
+   "estimate": 0.14373337517760562,
+   "se": 0.0001109444271631352,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H12-6": {
+  "gold": 0.3489852183168996,
+  "lineage": 41,
+  "max_unit_lineage": 41,
+  "mc": {
+   "estimate": 0.3489326904085937,
+   "se": 0.00015080323559768554,
+   "ok": true
+  }
+ },
+ "H12-7": {
+  "gold": 0.03143588199249595,
+  "lineage": 24,
+  "max_unit_lineage": 24,
+  "mc": {
+   "estimate": 0.031451805678701275,
+   "se": 6.814705849685624e-05,
+   "ok": true
+  }
+ },
+ "H12-8": {
+  "gold": 0.19766787945516323,
+  "lineage": 19,
+  "max_unit_lineage": 19,
+  "mc": {
+   "estimate": 0.19772680651741925,
+   "se": 0.00012898124177723364,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-0": {
+  "gold": 0.18971318071230675,
+  "lineage": 8,
+  "max_unit_lineage": 8,
+  "mc": {
+   "estimate": 0.18959488639809874,
+   "se": 0.00013531141241001347,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-1": {
+  "gold": 0.03843936002814782,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.038431133743585734,
+   "se": 0.000160644457045722,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-2": {
+  "gold": 0.03843936002814782,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.038772813234974834,
+   "se": 0.00016130112571141012,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-3": {
+  "gold": 0.6393036423111607,
+  "lineage": 10,
+  "max_unit_lineage": 10,
+  "mc": {
+   "estimate": 0.6392093614317483,
+   "se": 0.000156276688053023,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-4": {
+  "gold": 0.03843936002814782,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.038158845647612495,
+   "se": 0.00016008690053058875,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-5": {
+  "gold": 0.03622647765895715,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.036333915946786324,
+   "se": 0.00016096458187883983,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-6": {
+  "gold": 0.819519485547952,
+  "lineage": 12,
+  "max_unit_lineage": 12,
+  "mc": {
+   "estimate": 0.8196145975821543,
+   "se": 0.00012320073724879114,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-7": {
+  "gold": 0.03843936002814782,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.038482980452901015,
+   "se": 0.0001606788374187768,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H13-8": {
+  "gold": 0.03843936002814782,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.03839957991731019,
+   "se": 0.00016057356077309583,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-0": {
+  "gold": 0.58,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.5797743,
+   "se": 0.00015608845603039002,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-1": {
+  "gold": 0.29,
+  "lineage": 30,
+  "max_unit_lineage": 30,
+  "mc": {
+   "estimate": 0.2901522,
+   "se": 0.0001435144246531198,
+   "ok": true
+  }
+ },
+ "H14-2": {
+  "gold": 0.16831835246460528,
+  "lineage": 12,
+  "max_unit_lineage": 12,
+  "mc": {
+   "estimate": 0.16835765543176853,
+   "se": 0.00011836885313400397,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-3": {
+  "gold": 0.16959064327485382,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.16979624894020476,
+   "se": 0.0001686492234415356,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-4": {
+  "gold": 0.1309787272480918,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.1310556581123985,
+   "se": 0.00013314863508897753,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-5": {
+  "gold": 0.11881500157579578,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.11882778987323946,
+   "se": 0.00012843019734024708,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-6": {
+  "gold": 0.58,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.5801177,
+   "se": 0.0001560708666429164,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-7": {
+  "gold": 0.0754,
+  "lineage": 15,
+  "max_unit_lineage": 15,
+  "mc": {
+   "estimate": 0.0754365,
+   "se": 8.351397156628943e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H14-8": {
+  "gold": 0.29,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.2900136,
+   "se": 0.00014349415033897375,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-0": {
+  "gold": 0.9452996965369215,
+  "lineage": 15,
+  "max_unit_lineage": 15,
+  "mc": {
+   "estimate": 0.9451844912414249,
+   "se": 7.198062262101665e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-1": {
+  "gold": 0.8543076564996482,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.8542726405494396,
+   "se": 0.00013800027529278373,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-2": {
+  "gold": 0.07866000000000001,
+  "lineage": 4,
+  "max_unit_lineage": 4,
+  "mc": {
+   "estimate": 0.079022555639481,
+   "se": 0.00032235936797309496,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-3": {
+  "gold": 0.9089229555324828,
+  "lineage": 30,
+  "max_unit_lineage": 30,
+  "mc": {
+   "estimate": 0.9089870022359644,
+   "se": 9.103453255111266e-05,
+   "ok": true
+  }
+ },
+ "H15-4": {
+  "gold": 0.9453627996541143,
+  "lineage": 14,
+  "max_unit_lineage": 14,
+  "mc": {
+   "estimate": 0.9453673859079434,
+   "se": 7.187002879006932e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-5": {
+  "gold": 0.0800174326573019,
+  "lineage": 5,
+  "max_unit_lineage": 5,
+  "mc": {
+   "estimate": 0.07996626348689753,
+   "se": 8.813661178676217e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-6": {
+  "gold": 0.6949485005187855,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.6946768769273286,
+   "se": 0.0001473142375498141,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-7": {
+  "gold": 0.08026815340229226,
+  "lineage": 13,
+  "max_unit_lineage": 13,
+  "mc": {
+   "estimate": 0.08023077772814186,
+   "se": 9.845231833328462e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H15-8": {
+  "gold": 0.0874,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.08714888774843572,
+   "se": 0.00033723190665727493,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-0": {
+  "gold": 0.5045999999999999,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.5044404,
+   "se": 0.00015810764777449571,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-1": {
+  "gold": 0.05459999999999998,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.0546824,
+   "se": 7.189731227955603e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-2": {
+  "gold": 0.358266,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.3579494,
+   "se": 0.00015159868965121037,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-3": {
+  "gold": 0.11309999999999998,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.1129309,
+   "se": 0.00010008871655945539,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-4": {
+  "gold": 0.71,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.7098709,
+   "se": 0.00014351104672922919,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-5": {
+  "gold": 0.2982,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.2980322,
+   "se": 0.00014464059173107665,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-6": {
+  "gold": 0.24269975359999996,
+  "lineage": 5,
+  "max_unit_lineage": 5,
+  "mc": {
+   "estimate": 0.2426198,
+   "se": 0.00013555642096483664,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-7": {
+  "gold": 0.21950100000000006,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.2194134,
+   "se": 0.00013087060781567417,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H16-8": {
+  "gold": 0.24360000000000004,
+  "lineage": 2,
+  "max_unit_lineage": 2,
+  "mc": {
+   "estimate": 0.243551,
+   "se": 0.00013573279279488801,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-0": {
+  "gold": 0.8454819868460014,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.8456553,
+   "se": 0.00011424640632506126,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-1": {
+  "gold": 0.875097184778064,
+  "lineage": 20,
+  "max_unit_lineage": 20,
+  "mc": {
+   "estimate": 0.8750532,
+   "se": 0.00010456342437475927,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-2": {
+  "gold": 0.8405513066092541,
+  "lineage": 18,
+  "max_unit_lineage": 18,
+  "mc": {
+   "estimate": 0.8403998,
+   "se": 0.00011581363311802285,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-3": {
+  "gold": 0.11570782235134447,
+  "lineage": 8,
+  "max_unit_lineage": 8,
+  "mc": {
+   "estimate": 0.1156996,
+   "se": 0.00010114998890748333,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-4": {
+  "gold": 0.8727501221803654,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.8726852,
+   "se": 0.00010540670837330988,
+   "ok": true
+  }
+ },
+ "H17-5": {
+  "gold": 0.8727501221803654,
+  "lineage": 21,
+  "max_unit_lineage": 21,
+  "mc": {
+   "estimate": 0.8728523,
+   "se": 0.00010534759721261324,
+   "ok": true
+  }
+ },
+ "H17-6": {
+  "gold": 0.29994461939841477,
+  "lineage": 11,
+  "max_unit_lineage": 11,
+  "mc": {
+   "estimate": 0.2999434,
+   "se": 0.0001449059546038188,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-7": {
+  "gold": 0.12558645272249602,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.1254465,
+   "se": 0.00010474238666258755,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H17-8": {
+  "gold": 0.06047887152249598,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.0603118,
+   "se": 7.528232646561874e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-0": {
+  "gold": 0.07178511600000004,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.0717794,
+   "se": 8.162543582464965e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-1": {
+  "gold": 0.2412808414402876,
+  "lineage": 10,
+  "max_unit_lineage": 10,
+  "mc": {
+   "estimate": 0.2412961,
+   "se": 0.0001353042098845376,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-2": {
+  "gold": 0.73548,
+  "lineage": 5,
+  "max_unit_lineage": 5,
+  "mc": {
+   "estimate": 0.7354853,
+   "se": 0.00013947998906076455,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-3": {
+  "gold": 0.056276573077231995,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.0562195,
+   "se": 7.284151825693229e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-4": {
+  "gold": 0.024707722565563195,
+  "lineage": 17,
+  "max_unit_lineage": 17,
+  "mc": {
+   "estimate": 0.0246826,
+   "se": 4.9064619897885685e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-5": {
+  "gold": 0.6711990480000001,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.67138,
+   "se": 0.00014853581911444794,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-6": {
+  "gold": 0.13973121427579205,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.1398732,
+   "se": 0.00010968531712210163,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-7": {
+  "gold": 0.5778455258181066,
+  "lineage": 8,
+  "max_unit_lineage": 8,
+  "mc": {
+   "estimate": 0.5778576,
+   "se": 0.00015618520868579074,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H18-8": {
+  "gold": 0.19195473955392,
+  "lineage": 11,
+  "max_unit_lineage": 11,
+  "mc": {
+   "estimate": 0.1919764,
+   "se": 0.00012454776667730337,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H19-0": {
+  "gold": 0.9086221249550306,
+  "lineage": 47,
+  "max_unit_lineage": 47,
+  "mc": {
+   "estimate": 0.9088298,
+   "se": 9.102647671527223e-05,
+   "ok": true
+  }
+ },
+ "H19-1": {
+  "gold": 0.25954063526586024,
+  "lineage": 31,
+  "max_unit_lineage": 31,
+  "mc": {
+   "estimate": 0.2597225,
+   "se": 0.00013866027657326736,
+   "ok": true
+  }
+ },
+ "H19-2": {
+  "gold": 0.8010872443976509,
+  "lineage": 53,
+  "max_unit_lineage": 53,
+  "mc": {
+   "estimate": 0.8011523,
+   "se": 0.00012621699259795014,
+   "ok": true
+  }
+ },
+ "H19-3": {
+  "gold": 0.9737555234232533,
+  "lineage": 36,
+  "max_unit_lineage": 36,
+  "mc": {
+   "estimate": 0.9737703,
+   "se": 5.053879978581805e-05,
+   "ok": true
+  }
+ },
+ "H19-4": {
+  "gold": 0.14181029271190987,
+  "lineage": 23,
+  "max_unit_lineage": 23,
+  "mc": {
+   "estimate": 0.1418414,
+   "se": 0.00011032788280667766,
+   "ok": true
+  }
+ },
+ "H19-5": {
+  "gold": 0.39752322813189467,
+  "lineage": 43,
+  "max_unit_lineage": 43,
+  "mc": {
+   "estimate": 0.3977614,
+   "se": 0.0001547731464660585,
+   "ok": true
+  }
+ },
+ "H19-6": {
+  "gold": 0.6962635160366876,
+  "lineage": 51,
+  "max_unit_lineage": 51,
+  "mc": {
+   "estimate": 0.6963983,
+   "se": 0.0001454055390131717,
+   "ok": true
+  }
+ },
+ "H19-7": {
+  "gold": 0.9717468390136884,
+  "lineage": 28,
+  "max_unit_lineage": 28,
+  "mc": {
+   "estimate": 0.9716603,
+   "se": 5.2475290760423586e-05,
+   "ok": true
+  }
+ },
+ "H19-8": {
+  "gold": 0.9571840025192693,
+  "lineage": 49,
+  "max_unit_lineage": 49,
+  "mc": {
+   "estimate": 0.9572279,
+   "se": 6.398644189325577e-05,
+   "ok": true
+  }
+ },
+ "H20-0": {
+  "gold": 0.020483184844683353,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.0204719,
+   "se": 4.478035429782797e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-1": {
+  "gold": 0.05713862400000001,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.0570764,
+   "se": 7.336121902138759e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-2": {
+  "gold": 0.53745463085331,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.5376787,
+   "se": 0.00015766430019706744,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-3": {
+  "gold": 0.07568238129217551,
+  "lineage": 9,
+  "max_unit_lineage": 9,
+  "mc": {
+   "estimate": 0.0755281,
+   "se": 8.356052064844378e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-4": {
+  "gold": 0.06218022823517364,
+  "lineage": 6,
+  "max_unit_lineage": 6,
+  "mc": {
+   "estimate": 0.0622313,
+   "se": 7.639277799655541e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-5": {
+  "gold": 0.06992000000000001,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.069976,
+   "se": 8.067177909529453e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-6": {
+  "gold": 0.05713862400000001,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.057232,
+   "se": 7.345508707775112e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-7": {
+  "gold": 0.5342526720000002,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.5341927,
+   "se": 0.00015774373498390039,
+   "ok": true
+  },
+  "enum_checked": true
+ },
+ "H20-8": {
+  "gold": 0.064280952,
+  "lineage": 3,
+  "max_unit_lineage": 3,
+  "mc": {
+   "estimate": 0.0641355,
+   "se": 7.747395539131198e-05,
+   "ok": true
+  },
+  "enum_checked": true
+ }
+}

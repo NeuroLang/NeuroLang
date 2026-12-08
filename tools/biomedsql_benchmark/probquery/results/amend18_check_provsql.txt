@@ -1,0 +1,232 @@
+H1-0: ok 0.702535399 gold 0.702535399 0.1s
+H1-1: ok 0.073151593 gold 0.073151593 0.0s
+H1-2: ok 0.199627826 gold 0.199627826 0.0s
+H1-3: ok 0.065847420 gold 0.065847420 1.7s
+H1-4: ok 0.041832306 gold 0.041832306 0.0s
+H1-5: ok 0.953791671 gold 0.953791671 0.0s
+H1-6: ok 0.029833530 gold 0.029833530 0.0s
+H1-7: ok 0.201557345 gold 0.201557345 0.0s
+H1-8: ok 0.707326050 gold 0.707326050 0.2s
+H2-0: ok 0.938093453 gold 0.938093453 1.8s
+H2-1: ok 0.351411074 gold 0.351411074 0.0s
+H2-2: ok 0.431781194 gold 0.431781194 0.0s
+H2-3: ok 0.818664595 gold 0.818664595 0.0s
+H2-4: ok 0.575078849 gold 0.575078849 0.0s
+H2-5: ok 0.685166300 gold 0.685166300 0.1s
+H2-6: ok 0.855631924 gold 0.855631924 0.1s
+H2-7: ok 0.472150504 gold 0.472150504 1.2s
+H2-8: ok 0.969714281 gold 0.969714281 1.4s
+H3-0: ok 0.962535236 gold 0.962535236 0.0s
+H3-1: ok 0.133732967 gold 0.133732967 0.0s
+H3-2: ok 0.133531002 gold 0.133531002 0.0s
+H3-3: ok 0.133531002 gold 0.133531002 0.0s
+H3-4: ok 0.097046815 gold 0.097046815 0.0s
+H3-5: ok 0.068987483 gold 0.068987483 0.0s
+H3-6: ok 0.132930782 gold 0.132930782 0.0s
+H3-7: ok 0.135027581 gold 0.135027581 0.0s
+H3-8: ok 0.068941097 gold 0.068941097 0.0s
+H4-0: ok 0.089561851 gold 0.089561851 0.0s
+H4-1: ERROR QueryCanceled: canceling statement due to statement timeout gold 0.973726811 301.8s
+H4-2: ok 0.712137117 gold 0.712137117 170.4s
+H4-3: ok 0.837002854 gold 0.837002854 1.7s
+H4-4: ok 0.070190826 gold 0.070190826 0.0s
+H4-5: ok 0.565039967 gold 0.565039967 7.8s
+H4-6: ok 0.855468750 gold 0.855468750 0.1s
+H4-7: ok 0.266204005 gold 0.266204005 0.9s
+H4-8: ok 0.708371751 gold 0.708371751 0.1s
+H5-0: ok 0.699311796 gold 0.699311796 0.1s
+H5-1: ok 0.419099790 gold 0.419099790 0.6s
+H5-2: ok 0.064400311 gold 0.064400311 0.2s
+H5-3: ok 0.073770167 gold 0.073770167 0.2s
+H5-4: ok 0.383987592 gold 0.383987592 1.8s
+H5-5: ok 0.071298671 gold 0.071298671 0.1s
+H5-6: ok 0.891405434 gold 0.891405434 1.2s
+H5-7: ok 0.070642206 gold 0.070642206 0.2s
+H5-8: ok 0.070642206 gold 0.070642206 0.2s
+H6-0: ok 0.823600000 gold 0.823600000 0.1s
+H6-1: ok 0.823600000 gold 0.823600000 0.0s
+H6-2: ok 0.097500000 gold 0.097500000 0.0s
+H6-3: ok 0.701800000 gold 0.701800000 0.0s
+H6-4: ok 0.652870000 gold 0.652870000 0.0s
+H6-5: ok 0.788278000 gold 0.788278000 0.0s
+H6-6: ok 0.701800000 gold 0.701800000 0.0s
+H6-7: ok 0.701800000 gold 0.701800000 0.0s
+H6-8: ok 0.846532000 gold 0.846532000 0.0s
+H7-0: ok 0.399398109 gold 0.399398109 0.1s
+H7-1: ok 0.287622000 gold 0.287622000 0.1s
+H7-2: ok 0.203522000 gold 0.203522000 0.1s
+H7-3: ok 0.168200000 gold 0.168200000 0.1s
+H7-4: ok 0.290000000 gold 0.290000000 0.1s
+H7-5: ok 0.037700000 gold 0.037700000 0.1s
+H7-6: ok 0.037700000 gold 0.037700000 0.1s
+H7-7: ok 0.203522000 gold 0.203522000 0.1s
+H7-8: ok 0.168200000 gold 0.168200000 0.1s
+H8-0: ok 0.950000000 gold 0.950000000 0.1s
+H8-1: ok 0.420000000 gold 0.420000000 0.1s
+H8-2: ok 0.205900000 gold 0.205900000 0.1s
+H8-3: ok 0.021000000 gold 0.021000000 0.1s
+H8-4: ok 0.710000000 gold 0.710000000 0.1s
+H8-5: ok 0.411800000 gold 0.411800000 0.1s
+H8-6: ok 0.345912000 gold 0.345912000 0.1s
+H8-7: ok 0.870000000 gold 0.870000000 0.1s
+H8-8: ok 0.415930503 gold 0.415930503 0.1s
+H9-0: ok 0.161991210 gold 0.161991210 0.0s
+H9-1: ok 0.037112331 gold 0.037112331 0.0s
+H9-2: ok 0.033415840 gold 0.033415840 0.0s
+H9-3: ok 0.207471473 gold 0.207471473 0.0s
+H9-4: ok 0.068694646 gold 0.068694646 0.0s
+H9-5: ok 0.126850073 gold 0.126850073 0.0s
+H9-6: ok 0.028328515 gold 0.028328515 0.0s
+H9-7: ok 0.056959224 gold 0.056959224 0.0s
+H9-8: ok 0.033868713 gold 0.033868713 0.0s
+H10-0: ok 0.053065729 gold 0.053065729 0.0s
+H10-1: ok 0.143732270 gold 0.143732270 0.0s
+H10-2: ok 0.126838018 gold 0.126838018 0.0s
+H10-3: ok 0.049798486 gold 0.049798486 0.0s
+H10-4: ok 0.173751210 gold 0.173751210 0.0s
+H10-5: ok 0.045713514 gold 0.045713514 0.0s
+H10-6: ok 0.021786799 gold 0.021786799 0.0s
+H10-7: ok 0.073160068 gold 0.073160068 0.0s
+H10-8: ok 0.023232012 gold 0.023232012 0.0s
+H11-0: ok 0.084583873 gold 0.084583873 0.1s
+H11-1: ok 0.367308350 gold 0.367308350 0.2s
+H11-2: ok 0.186971427 gold 0.186971427 0.3s
+H11-3: ok 0.166293180 gold 0.166293180 0.0s
+H11-4: ok 0.169703018 gold 0.169703018 0.1s
+H11-5: ok 0.202391317 gold 0.202391317 0.0s
+H11-6: ok 0.347298608 gold 0.347298608 0.1s
+H11-7: ok 0.053077151 gold 0.053077151 0.1s
+H11-8: ok 0.179037311 gold 0.179037311 0.1s
+H12-0: ok 0.027996961 gold 0.027996961 0.3s
+H12-1: ok 0.066340487 gold 0.066340487 0.3s
+H12-2: ok 0.037757094 gold 0.037757094 1.7s
+H12-3: ok 0.029882893 gold 0.029882893 0.1s
+H12-4: ERROR QueryCanceled: canceling statement due to statement timeout gold 0.521413527 300.1s
+H12-5: ok 0.143746645 gold 0.143746645 0.0s
+H12-6: ERROR QueryCanceled: canceling statement due to statement timeout gold 0.348985218 300.1s
+H12-7: ok 0.031435882 gold 0.031435882 0.4s
+H12-8: ok 0.197667879 gold 0.197667879 0.2s
+H13-0: ok 0.189713181 gold 0.189713181 0.0s
+H13-1: ok 0.038439360 gold 0.038439360 0.0s
+H13-2: ok 0.038439360 gold 0.038439360 0.0s
+H13-3: ok 0.639303642 gold 0.639303642 0.0s
+H13-4: ok 0.038439360 gold 0.038439360 0.0s
+H13-5: ok 0.036226478 gold 0.036226478 0.0s
+H13-6: ok 0.819519486 gold 0.819519486 0.0s
+H13-7: ok 0.038439360 gold 0.038439360 0.0s
+H13-8: ok 0.038439360 gold 0.038439360 0.0s
+H14-0: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.580000000 0.0s
+H14-1: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.290000000 0.0s
+H14-2: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.168318352 0.0s
+H14-3: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.169590643 0.0s
+H14-4: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.130978727 0.0s
+H14-5: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.118815002 0.0s
+H14-6: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.580000000 0.0s
+H14-7: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.075400000 0.0s
+H14-8: ERROR UndefinedTable: missing FROM-clause entry for table "i1"
+LINE 1: ...provenance() FROM (SELECT DISTINCT 1 FROM (SELECT i1.mesh_he...
+                         gold 0.290000000 0.0s
+H15-0: ok 0.945299697 gold 0.945299697 0.0s
+H15-1: ok 0.854307656 gold 0.854307656 0.0s
+H15-2: ok 0.078660000 gold 0.078660000 0.0s
+H15-3: ok 0.908922956 gold 0.908922956 0.0s
+H15-4: ok 0.945362800 gold 0.945362800 0.0s
+H15-5: ok 0.080017433 gold 0.080017433 0.0s
+H15-6: ok 0.694948501 gold 0.694948501 0.0s
+H15-7: ok 0.080268153 gold 0.080268153 0.0s
+H15-8: ok 0.087400000 gold 0.087400000 0.0s
+H16-0: no program
+H16-1: no program
+H16-2: no program
+H16-3: no program
+H16-4: no program
+H16-5: no program
+H16-6: no program
+H16-7: no program
+H16-8: no program
+H17-0: no program
+H17-1: no program
+H17-2: no program
+H17-3: no program
+H17-4: no program
+H17-5: no program
+H17-6: no program
+H17-7: no program
+H17-8: no program
+H18-0: no program
+H18-1: no program
+H18-2: no program
+H18-3: no program
+H18-4: no program
+H18-5: no program
+H18-6: no program
+H18-7: no program
+H18-8: no program
+H19-0: ok 0.908622125 gold 0.908622125 0.0s
+H19-1: ok 0.259540635 gold 0.259540635 0.0s
+H19-2: ok 0.801087244 gold 0.801087244 0.0s
+H19-3: ok 0.973755523 gold 0.973755523 0.0s
+H19-4: ok 0.141810293 gold 0.141810293 0.0s
+H19-5: ok 0.397523228 gold 0.397523228 0.0s
+H19-6: ok 0.696263516 gold 0.696263516 0.0s
+H19-7: ok 0.971746839 gold 0.971746839 0.0s
+H19-8: ok 0.957184003 gold 0.957184003 0.0s
+H20-0: ok 0.020483185 gold 0.020483185 0.0s
+H20-1: ok 0.057138624 gold 0.057138624 0.0s
+H20-2: ok 0.537454631 gold 0.537454631 0.0s
+H20-3: ok 0.075682381 gold 0.075682381 0.0s
+H20-4: ok 0.062180228 gold 0.062180228 0.0s
+H20-5: ok 0.069920000 gold 0.069920000 0.0s
+H20-6: ok 0.057138624 gold 0.057138624 0.0s
+H20-7: ok 0.534252672 gold 0.534252672 0.0s
+H20-8: ok 0.064280952 gold 0.064280952 0.0s
+SUMMARY (template: ok / wrong / error / questions)
+H1: 9 / 0 / 0 / 9
+H2: 9 / 0 / 0 / 9
+H3: 9 / 0 / 0 / 9
+H4: 8 / 0 / 1 / 9
+H5: 9 / 0 / 0 / 9
+H6: 9 / 0 / 0 / 9
+H7: 9 / 0 / 0 / 9
+H8: 9 / 0 / 0 / 9
+H9: 9 / 0 / 0 / 9
+H10: 9 / 0 / 0 / 9
+H11: 9 / 0 / 0 / 9
+H12: 7 / 0 / 2 / 9
+H13: 9 / 0 / 0 / 9
+H14: 0 / 0 / 9 / 9
+H15: 9 / 0 / 0 / 9
+H16: 0 / 0 / 0 / 9
+H17: 0 / 0 / 0 / 9
+H18: 0 / 0 / 0 / 9
+H19: 9 / 0 / 0 / 9
+H20: 9 / 0 / 0 / 9
+
+# Rerun of H14 only (job 1031169): the first run had a bug in my own SQL (alias i1 for ia1), not a ProvSQL error
+H14-0: ok 0.580000000 gold 0.580000000 0.1s
+H14-1: ok 0.290000000 gold 0.290000000 0.1s
+H14-2: ok 0.168318352 gold 0.168318352 0.1s
+H14-3: ok 0.169590643 gold 0.169590643 0.1s
+H14-4: ok 0.130978727 gold 0.130978727 0.1s
+H14-5: ok 0.118815002 gold 0.118815002 0.1s
+H14-6: ok 0.580000000 gold 0.580000000 0.1s
+H14-7: ok 0.075400000 gold 0.075400000 0.1s
+H14-8: ok 0.290000000 gold 0.290000000 0.1s
+SUMMARY (template: ok / wrong / error / questions)
+H14: 9 / 0 / 0 / 9
