@@ -176,11 +176,16 @@ Optional extras
      - Installs
      - Use it to
    * - ``apps``
-     - ``neurolang-apps``
-     - use the ``neurolang-query`` command line and the engines
+     - ``neurolang-apps`` and the ``tui`` extra
+     - use the ``neurolang-query`` command line, its interactive mode and
+       the engines
    * - ``tui``
      - ``prompt-toolkit``, ``rich``
      - use the interactive mode of ``neurolang-query``
+   * - ``llm``
+     - ``httpx``
+     - use the query assistant, ``neurolang-query --ask`` and ``.ask``
+       (see :doc:`query_assistant`)
    * - ``mcp``
      - ``mcp``, ``httpx``, ``prompt-toolkit``, ``rich``
      - serve the interactive mode to an MCP client, ``neurolang-query
