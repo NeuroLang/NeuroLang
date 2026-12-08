@@ -129,6 +129,9 @@ too.
        one
    * - ``.drop PREDICATE [N]``
      - removes rule ``N`` of a relation, all its rules, or a loaded relation
+   * - ``.rename OLD NEW``
+     - renames a relation loaded with ``.load`` or ``.image``, which the
+       query assistant and ``.uploads`` then know by its new name
    * - ``.clear [PREDICATE]``
      - clears what the session defined, or one relation
    * - ``.scope [on|off]``
@@ -357,7 +360,7 @@ Every command
    * - ``.view``, ``.graph``
      - the last result in the brain viewer, or as a graph (see `Results`_)
      - both
-   * - ``.idb``, ``.drop``, ``.clear``, ``.scope``
+   * - ``.idb``, ``.drop``, ``.rename``, ``.clear``, ``.scope``
      - the session's rules (see `The session`_)
      - both
    * - ``.load PATH|UPLOADED [NAME]``

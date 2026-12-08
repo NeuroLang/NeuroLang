@@ -302,6 +302,44 @@ def cmd_drop(app, arg: str) -> None:
     drop(app, words[0], number)
 
 
+@command(
+    ".rename", "Rename a relation loaded in this session (.load, .image): "
+    "the query assistant, and the files listed by .uploads, know it by its "
+    "new name", ".rename OLD NEW",
+)
+def cmd_rename(app, arg: str) -> None:
+    """Rename the loaded relation *OLD* as *NEW*, keeping its rows, its
+    columns and its description."""
+    words = arg.split()
+    if len(words) != 2:
+        _warn(app, "Usage: .rename OLD NEW")
+        return
+    old, new = words
+    value = _session_value(app, old)
+    if value is None:
+        return
+    table = app._nl.program_ir.symbol_table
+    if old not in app.loaded_relations:
+        _warn(app, f"{old!r} is not a relation loaded in this session: "
+                   ".rename renames those of .load and .image.")
+    elif not _IDENTIFIER.match(new):
+        _warn(app, _INVALID_NAME.format(new))
+    elif Symbol(new) in table:
+        _warn(app, f"{new!r} is already defined; give another name.")
+    else:
+        documentation = app._nl.predicate_documentation().get(old)
+        table[Symbol(new)] = table.pop(Symbol(old))
+        app.loaded_relations[new] = app.loaded_relations.pop(old)
+        app.uploads.renamed(old, new)
+        if documentation:
+            app._nl.document_predicate(
+                new, documentation.description, documentation.arguments,
+                replace=True,
+            )
+        app.console.print(f"renamed {old} as {new}", style="green",
+                          markup=False)
+
+
 def _cleared_line(app, symbol, value):
     """
     Return the line telling that ``.clear`` removes *symbol*, or None.
@@ -369,6 +407,8 @@ def default_relation_name(path) -> str:
 
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+_INVALID_NAME = ("Invalid relation name {!r}: use letters, digits and '_', "
+                 "not starting with a digit.")
 
 
 def _name_problem(app, name: str, explicit: bool):
@@ -379,10 +419,7 @@ def _name_problem(app, name: str, explicit: bool):
     when its name is given *explicit*-ly.
     """
     if not _IDENTIFIER.match(name):
-        return (
-            f"Invalid relation name {name!r}: use letters, digits and "
-            "'_', not starting with a digit."
-        )
+        return _INVALID_NAME.format(name)
     if Symbol(name) not in app._nl.program_ir.symbol_table:
         return None
     if name not in app.loaded_relations:
@@ -604,6 +641,13 @@ class Uploads:
         """Tell that the relation *relation* was loaded from the file
         *name* (.load NAME, .image NAME)."""
         self._loaded.setdefault(name, set()).add(relation)
+
+    def renamed(self, old: str, new: str) -> None:
+        """Tell that the relation *old*, loaded from a file, is now *new*."""
+        for relations in self._loaded.values():
+            if old in relations:
+                relations.remove(old)
+                relations.add(new)
 
     def used(self) -> int:
         """Return the bytes the files take."""
