@@ -555,23 +555,13 @@ def dependency_matrix(datalog, rules=None, instance=None):
     if instance is not None:
         previous_symbols = instance.as_map().keys()
     if hasattr(datalog, "constraints"):
-        constraint_symbols = set(
-            formula.consequent.functor
-            for formula in datalog.constraints().formulas
-        )
-        existential_symbols = set(
-            rule.functor for rule in datalog.existential_rules.keys()
-        )
-        # A predicate only in constraint bodies is an empty relation.
-        signature = set(
-            atom.functor
-            for formula in datalog.constraints().formulas
-            for atom in extract_logic_atoms(formula.antecedent)
-        )
+        constraints = _constraint_predicates(datalog)
+        constraint_symbols = constraints.heads
+        existential_symbols = constraints.existential
     else:
+        constraints = None
         constraint_symbols = set()
         existential_symbols = set()
-        signature = set()
 
     dependency_matrix = np.zeros(
         (len(idb_symbols), len(idb_symbols)), dtype=int
@@ -594,15 +584,64 @@ def dependency_matrix(datalog, rules=None, instance=None):
             elif (
                 isinstance(functor, Symbol)
                 and functor not in previous_symbols
-                and functor not in signature
-                and (
-                    functor not in datalog.symbol_table
-                    or functor in datalog.intensional_database()
-                )
+                and (functor not in datalog.symbol_table or functor in idb)
+                and (constraints is None or functor not in constraints.bodies)
             ):
                 raise SymbolNotFoundError(f"Symbol not found {functor.name}")
 
     return idb_symbols, dependency_matrix
+
+
+class _ConstraintPredicates:
+    """
+    The predicates of the heads and, read on demand, of the bodies of the
+    constraints *constraints* (a :class:`Union`), and those of the
+    existential rules *existential_rules*.
+    """
+
+    def __init__(self, constraints, existential_rules, source=None):
+        self.constraints = constraints
+        self.source = source
+        self.heads = set(
+            formula.consequent.functor for formula in constraints.formulas
+        )
+        self.existential = set(rule.functor for rule in existential_rules)
+
+    @functools.cached_property
+    def bodies(self):
+        """
+        One only there is an empty relation, not a symbol not found: read
+        only for a predicate found nowhere else, as reading every
+        constraint (the 10,399 axioms of the Cognitive Atlas) takes ~0.5 s.
+        """
+        return set(
+            atom.functor
+            for formula in self.constraints.formulas
+            for atom in extract_logic_atoms(formula.antecedent)
+        )
+
+
+def _constraint_predicates(datalog):
+    """
+    Return the :class:`_ConstraintPredicates` of the constraints and the
+    existential rules of *datalog*, kept until they change: the chase asks
+    for a dependency matrix at each stratum and for each chase it tries,
+    and they are the same. Adding a constraint, or existential rules, puts
+    a new value in the symbol table (``__constraints__``,
+    ``__existential_rules__``), compared by identity.
+    """
+    constraints = datalog.constraints()
+    source = datalog.symbol_table.get(Symbol("__existential_rules__"))
+    cached = getattr(datalog, "_constraint_predicates", None)
+    if (
+        cached is None
+        or cached.constraints is not constraints
+        or cached.source is not source
+    ):
+        cached = datalog._constraint_predicates = _ConstraintPredicates(
+            constraints, datalog.existential_rules, source
+        )
+    return cached
 
 
 def program_has_loops(program_representation):
