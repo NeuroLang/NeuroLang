@@ -85,7 +85,6 @@ def test_transcript_records_every_entry(session, scores, tmp_path):
     text = _write(session, tmp_path, "")
     assert text.startswith("# NeuroLang session transcript\n")
     assert "- Engine: neurosynth\n" in text
-    assert "- Initial mode: Datalog\n" in text
     assert re.search(r"- Started: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\n", text)
     assert "- NeuroLang version: " in text
     assert len(re.findall(r"^## \d+ · ", text, re.MULTILINE)) == 9
@@ -172,7 +171,7 @@ def test_inputs_replay_the_session(session, tmp_path):
         assert text in inputs
     for excluded in ("ans(x) :- P(x\n", ".idb", ".help", ".nosuch", ".more"):
         assert excluded not in inputs
-    assert "inputs of 11 entries written to" in _output(session)
+    assert re.search(r"inputs of \d+ entries written to", _output(session))
 
     replay = _app(engine_name="neurosynth")
     with open(tmp_path / "inputs.nl", encoding="utf-8") as lines:

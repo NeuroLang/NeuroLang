@@ -1496,7 +1496,7 @@ def last_query_page(app, title: str = "The last query") -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
     has one."""
-    program = app.last_query
+    (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
         app._nl, program, engine_descriptions(engine),

@@ -438,8 +438,7 @@ def test_banner_lists_relations_and_example(vocabulary_engine):
     out = _output(app)
     assert "Engine: neurosynth" in out
     assert (
-        "Mode: Datalog · .help for help · Tab completes · "
-        "Ctrl+D or .quit to exit"
+        ".help for help · Tab completes · Ctrl+D or .quit to exit"
     ) in out
     assert "term_in_study_tfidf(study_id, term, tfidf)" in out
     assert "weighted_mention(study_id, term, tfidf)" in out

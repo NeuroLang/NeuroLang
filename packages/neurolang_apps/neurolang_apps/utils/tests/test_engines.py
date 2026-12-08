@@ -463,7 +463,7 @@ class TestNeurosynthEngineVocabulary:
         info = engine_registry.get_predicates("neurosynth")["weighted_mention"]
         assert info["columns"] == ["study_id", "term", "tfidf"]
         assert info["arity"] == 3
-        assert "Weighted_mention" in info["description"]
+        assert "term_in_study_tfidf" in info["description"]
         assert (
             "weighted_mention(s, t, w) :- term_in_study_tfidf(s, t, w)"
             in config["datalog_init"]

@@ -282,7 +282,7 @@ def test_predicate_with_wrong_number_of_arguments(
         f"`{predicate}` has 2 columns but is used with {used}"
     )
     assert (error.value.predicate, error.value.arity) == (predicate, 2)
-    assert error.value.suggestion is None
+    assert "noun" not in error.value.suggestion
 
 
 @pytest.mark.parametrize("engine_class", ENGINES)

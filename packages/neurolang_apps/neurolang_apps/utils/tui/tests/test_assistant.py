@@ -294,7 +294,7 @@ def test_next_prompt_is_prefilled(app):
         session = app._make_session(input=pipe, output=DummyOutput())
         assert app._read_and_run(session)
     assert app.pending_input == ""
-    assert app.last_query == ("ans(s) :- mentions(s, 'pain')", False)
+    assert app.last_query == ("ans(s) :- mentions(s, 'pain')",)
     assert app.results and list(app.results[0].frame.iloc[:, 0]) == [1]
 
 

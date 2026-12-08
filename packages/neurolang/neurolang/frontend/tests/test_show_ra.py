@@ -189,8 +189,8 @@ def test_plan_columns_use_rule_variable_names(capsys):
         "ans(x) :- person(x), knows(x, _), person(_).", show_ra=True
     )
     (header, plan), = rule_blocks(capsys.readouterr().out)
-    assert "knows(s₀, s₁)" in header
-    assert "knows(s₀, s₁)" in plan
+    assert "knows(x, s₀)" in header
+    assert "knows(x, s₀)" in plan
     assert "fresh_" not in plan
 
 
@@ -220,13 +220,15 @@ def forward_inference_output(capsys, show_ra=True):
 def test_fresh_plan_columns_do_not_collide_with_rule_variables(capsys):
     """Check that fresh columns are not shown with their fresh names, nor
     with those of the rule variables they are not."""
-    blocks = rule_blocks(forward_inference_output(capsys))
+    out = forward_inference_output(capsys)
+    blocks = rule_blocks(out)
+    conditional = out.split("── conditional query ")[1].split(" ──\n")[0]
     probabilistic = [
         (header, plan) for header, plan in blocks if "PROB" in header
     ]
     assert len(probabilistic) == 2
     for header, plan in probabilistic:
-        rule_vars = set(re.findall(r"s[₀-₉]+", header))
+        rule_vars = set(re.findall(r"s[₀-₉]+", conditional))
         assert rule_vars
         assert set(re.findall(r"s[₀-₉]+", plan)) <= rule_vars
         assert "fresh_" not in plan
@@ -613,12 +615,12 @@ def test_conditional_query_header_shares_variable_names(capsys):
     out = forward_inference_output(capsys)
     header = out.split("── conditional query ")[1].split(" ──\n")[0]
     # the rules are those rewritten with magic sets for 'memory'
-    assert header.startswith("label_reports_0(s₀, p) = P(\n")
-    assert "  | mentions^fb_0(s₁, 'memory'), selected_study(s₁)\n)" in header
-    assert "schaefer_label^b_0(s₀)" in header
+    assert header.startswith("label_reports_0(l, p) = P(\n")
+    assert "  | mentions^fb_0(s, 'memory'), selected_study(s)\n)" in header
+    assert "magic_schaefer_label^b_0(l)" in header
     assert "── rule label_reports_0^cond_den(PROB()) :-\n" \
-        "    mentions^fb_0(s₁, 'memory'),\n" \
-        "    selected_study(s₁) ──\n" in out
+        "    mentions^fb_0(s, 'memory'),\n" \
+        "    selected_study(s) ──\n" in out
 
 
 ANALYZE = ShowRAOptions(analyze=True)

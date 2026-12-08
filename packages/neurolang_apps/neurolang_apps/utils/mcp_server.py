@@ -511,7 +511,7 @@ class McpSession:
         """
         app = repl.app
         if part.startswith(".") or not submission_outline(
-            app._nl, part, False
+            app._nl, part
         )[0]:
             return repl.submit(part)
         config = self.config
@@ -528,7 +528,7 @@ class McpSession:
                 f"{MAX_CELLS:,} cells: restrict it."
             )
         if preview.frames is not None and app.settings.scope_queries:
-            app.agent_run = AgentRun(part, False, preview.frames)
+            app.agent_run = AgentRun(part, preview.frames)
         return repl.submit(part)
 
     def final_answer(
@@ -576,7 +576,7 @@ class McpSession:
         app = repl.app
         frames, orders = _by_value(tools.answer_frames)
         if frames is not None:  # shown, not run again
-            app.agent_run = AgentRun(commented, False, frames)
+            app.agent_run = AgentRun(commented, frames)
         repl.max_rows = ANSWER_ROWS
         reply = repl.submit(commented)
         answer = Answer(

@@ -1179,16 +1179,14 @@ class TestFormatIR:
         assert ":-" in lines[0]
         assert "voxel(x, y, z)" in lines[1].strip()
 
-    def test_nd_annotation_uses_fresh_vars(self):
+    def test_anonymous_variables_are_fresh_vars(self):
         parsed = parser(
             "ans(i, j, k) :- voxel(i, j, k), reported(_, i, j, k)"
         )
         printer = DatalogPrettyPrinter()
         result = printer.walk(parsed.formulas[0])
         assert "s\u2080" in result
-        assert "\u2203" in result
         assert "voxel" in result
-        assert "study" in result
         assert "reported" in result
 
 

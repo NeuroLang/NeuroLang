@@ -42,7 +42,7 @@ def test_select_examples():
         Example(
             "Which studies mention pain?", {"datalog": "a"}
         ),
-        Example("How many studies are there?", {"datalog": "c"}),
+        Example("How many studies are there?", {}),
         Example("Which voxels do pain studies report?", {"datalog": "d"}),
     ]
     chosen = select_examples(examples, "voxels of pain", "datalog", 1)

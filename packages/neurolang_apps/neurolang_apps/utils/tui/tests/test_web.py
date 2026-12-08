@@ -843,7 +843,7 @@ def test_the_commands_come_with_what_they_do(repl):
     assert view["description"]
     assert view["topic"] == "view"  # .help view tells more
     assert commands[".mode"]["topic"] == ""
-    assert "Switch the query language" in commands[".mode"]["description"]
+    assert "Switch the editing mode" in commands[".mode"]["description"]
     assert commands[".mode"]["details"].startswith("Switch between")
 
 

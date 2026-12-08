@@ -574,6 +574,6 @@ def _preview(nl, text, language, rows, engine_name, max_cells=None) -> Preview:
     if max_cells is None:
         max_cells = MAX_KEPT_CELLS
     kept = frames if sum(f.size for _, f in frames) <= max_cells else None
-    notes = _notes(nl, engine_name, text, language)
+    notes = _notes(nl, engine_name, text)
     shown = "\n".join(filter(None, [notes, *parts]))
     return Preview(True, shown, total, first, kept)

@@ -610,7 +610,7 @@ def test_view_draws_the_regions_of_a_connectivity_result(
         f"atlas_abbreviation(a, b, name), (streamlines == s), "
         f"(ratio == s / 2)"
     )
-    provenance = column_sorts(nl, "structural_connectivity", program, False)
+    provenance = column_sorts(nl, "structural_connectivity", program)
     frame = pd.DataFrame({
         "region": [cortex, "THA DA lh"], "name": ["a", "b"],
         "streamlines": [10.0, 20.0], "ratio": [5.0, 10.0],
