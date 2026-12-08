@@ -3359,6 +3359,26 @@ STARTS = ("import sys, serve_repl, neurolang_apps.utils.tui.sessions; "
           "serve_repl.parse_args(sys.argv[1:])")
 
 
+def find_uv() -> str:
+    """Return the path of uv, or None: in the PATH, else where it installs itself
+    (``~/.local/bin``, ``~/.cargo/bin``) for the user running the server,
+    the owner of the checkout and root, else in /usr/local/bin or
+    Homebrew's. A service has a short PATH (systemd's, or sudo's), which
+    lacks the one the user's shell has."""
+    import pwd
+
+    homes = [Path.home()]
+    try:
+        homes.append(Path(pwd.getpwuid(CHECKOUT.stat().st_uid).pw_dir))
+    except (KeyError, OSError):
+        pass
+    places = [home / sub for home in homes
+              for sub in (".local/bin", ".cargo/bin")]
+    places += [Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
+    return shutil.which("uv") or shutil.which(
+        "uv", path=os.pathsep.join(map(str, places)))
+
+
 def update() -> dict:
     """Bring the checkout to its upstream, if it moved, by a fast-forward,
     and the server's environment to the lock, with the extras it has;
@@ -3373,10 +3393,12 @@ def update() -> dict:
         if check["changed"]:
             raise ValueError("The checkout has changes of its own: update "
                              "it by hand")
-        uv = shutil.which("uv")
+        uv = find_uv()
         if uv is None:
             raise ValueError("The update needs uv, which the server's PATH "
-                             "lacks")
+                             "lacks, as do the places it installs to: put "
+                             "it in the PATH of the service (--daemon "
+                             "reinstall, with uv in the PATH)")
         env = dict(os.environ)
         if sys.prefix != sys.base_prefix:  # the server's, wherever it is
             env["UV_PROJECT_ENVIRONMENT"] = sys.prefix
@@ -3707,9 +3729,14 @@ def service_command(args) -> list:
 
 def service_environment(python: str) -> dict:
     """Return the variables of the service's environment: the PATH of the
-    one installing it, so that it finds the same programs (gh...), and the
-    virtual environment of *python*, if it is one's."""
-    environment = {"PATH": os.environ.get("PATH", os.defpath)}
+    one installing it, so that it finds the same programs (gh...) and uv
+    (the update needs it), and the virtual environment of *python*, if it is
+    one's."""
+    path = os.environ.get("PATH", os.defpath)
+    uv = find_uv()  # which the update runs: kept in the PATH it has
+    if uv and str(Path(uv).parent) not in path.split(os.pathsep):
+        path += os.pathsep + str(Path(uv).parent)
+    environment = {"PATH": path}
     venv = Path(python).parent.parent
     if (venv / "pyvenv.cfg").is_file():
         environment["VIRTUAL_ENV"] = str(venv)

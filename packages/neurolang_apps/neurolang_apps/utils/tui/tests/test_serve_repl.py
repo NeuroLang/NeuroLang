@@ -693,6 +693,7 @@ def test_the_service_has_the_path_and_the_virtual_environment(
     venv = tmp_path / ".venv"
     (venv / "bin").mkdir(parents=True)
     (venv / "pyvenv.cfg").touch()
+    monkeypatch.setattr(serve, "find_uv", lambda: None)
     monkeypatch.setenv("PATH", "/opt/gh/bin:/usr/bin")
     python = str(venv / "bin" / "python")
     unit = serve.systemd_unit([python, "-m", "serve_repl"], tmp_path)
@@ -724,6 +725,7 @@ def test_the_systemd_unit_runs_the_command(serve, tmp_path):
 def test_the_systemd_unit_runs_any_path_as_it_is(serve, tmp_path, monkeypatch):
     """systemd expands $ and % and unescapes \\ in ExecStart, reads quotes
     only around a whole word, and expands % in WorkingDirectory."""
+    monkeypatch.setattr(serve, "find_uv", lambda: None)
     monkeypatch.setenv("PATH", "/it's/$bin")
     unit = serve.systemd_unit(
         ["/it's/py", "-m", "serve_repl", "--site", 'a "$HOME" \\n %i'],
@@ -4038,3 +4040,17 @@ def test_a_header_with_a_line_break_is_refused(serve):
     handler.send_header("Location", "/repl/")
     with pytest.raises(ValueError, match="line break"):
         handler.send_header("Location", "/\r\nSet-Cookie: a=b")
+def test_the_update_finds_uv_where_a_services_path_lacks_it(
+    serve, tmp_path, monkeypatch
+):
+    home = tmp_path / "home"
+    (home / ".local" / "bin").mkdir(parents=True)
+    uv = home / ".local" / "bin" / "uv"
+    uv.write_text("#!/bin/sh\n")
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")  # a service's
+    monkeypatch.setattr(serve.Path, "home", classmethod(lambda cls: home))
+    assert serve.find_uv() == str(uv)
+    # ... and the unit installed keeps its directory in the PATH
+    assert str(home / ".local" / "bin") in serve.service_environment(
+        "/x/.venv/bin/python")["PATH"].split(":")
