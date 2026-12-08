@@ -312,20 +312,21 @@ def cmd_rename(app, arg: str) -> None:
     columns and its description."""
     words = arg.split()
     if len(words) != 2:
-        _warn(app, "Usage: .rename OLD NEW")
+        _load_failed(app, "Usage: .rename OLD NEW")
         return
     old, new = words
     value = _session_value(app, old)
     if value is None:
+        app.failed = True  # _session_value said why
         return
     table = app._nl.program_ir.symbol_table
     if old not in app.loaded_relations:
-        _warn(app, f"{old!r} is not a relation loaded in this session: "
-                   ".rename renames those of .load and .image.")
+        _load_failed(app, f"{old!r} is not a relation loaded in this "
+                     "session: .rename renames those of .load and .image.")
     elif not _IDENTIFIER.match(new):
-        _warn(app, _INVALID_NAME.format(new))
+        _load_failed(app, _INVALID_NAME.format(new))
     elif Symbol(new) in table:
-        _warn(app, f"{new!r} is already defined; give another name.")
+        _load_failed(app, f"{new!r} is already defined; give another name.")
     else:
         documentation = app._nl.predicate_documentation().get(old)
         table[Symbol(new)] = table.pop(Symbol(old))

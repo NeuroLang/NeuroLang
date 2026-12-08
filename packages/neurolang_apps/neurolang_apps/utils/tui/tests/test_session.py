@@ -458,6 +458,7 @@ def test_rename_refusals(app, tmp_path, line, message):
     path = _write(tmp_path / "scores.csv", "Name\nalice\n")
     app._handle_dot_command(f".load {path}")
     assert message in _command(app, line)
+    assert app.failed  # a refused rename is not kept by the page's session
     assert "scores" in app.loaded_relations
 
 
