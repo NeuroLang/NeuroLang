@@ -14,7 +14,6 @@ from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.cli import main  # noqa: E402
 from neurolang_apps.utils.llm import AssistantConfig  # noqa: E402
 from neurolang_apps.utils.mcp_server import McpSession, server  # noqa: E402
-from neurolang_apps.utils.tui import nifti  # noqa: E402
 
 
 def _engine():
@@ -94,6 +93,22 @@ class TestRepl:
                 "in ~/neurolang_data"
             )
 
+    def test_a_failed_build_is_tried_again_at_the_next_call(self):
+        builds = []
+
+        def build():
+            builds.append(1)
+            if len(builds) == 1:
+                raise FileNotFoundError("a download cut short")
+            return _engine()
+
+        session = McpSession("", build, lazy=True)  # built at the first call
+        with pytest.raises(Exception, match="a download cut short"):
+            session.repl("ans(n) :- person(n, 5)")
+        assert "failed, to be tried again" in session.status()
+        assert "bob" in session.repl("ans(n) :- person(n, 5)")
+        assert len(builds) == 2
+
 
 class TestAssistantTools:
     def test_check_query_tells_the_error(self, session):
@@ -141,7 +156,8 @@ class TestServer:
         assert {tool.name for tool in tools} == {
             "ask", "repl", "list_predicates", "describe_predicate",
             "search_values", "check_query", "run_query", "final_answer",
-            "list_answers", "status", "examples",
+            "list_answers", "status", "examples", "run_analysis",
+            "get_answer",
         }
         assert not result.is_error
         assert "bob" in result.content[0].text
@@ -176,23 +192,43 @@ class TestFinalAnswer:
         result = _answer(session)
         text = result.content[0].text
         assert text.startswith(
-            "## Answer a1: who is over 4?\n\nWho is over 4."
+            "## Answer a1: who is over 4?\n\n**[Open the answer"
         )
+        assert ")**\n\nWho is over 4.\n\n### Query" in text
         assert "### Query\n```datalog\n% over 4\nolder(n) :- person(n, a), " \
             "(a > 4)\n% the older\nans(n) :- older(n)\n```" in text
         assert "### Result (2 rows)\n| n |\n|---|\n| bob |\n| carol |" in text
-        assert "### Files\n- [Rows (CSV)](file://" in text
+        assert "### Files" not in text
         assert result.structured_content["markdown"] == text
         assert set(result.structured_content) == {
             "id", "markdown", "links", "rows",
         }
         assert result.structured_content["rows"] == {"ans": 2}
         links = result.structured_content["links"]
-        assert {"query", "rows", "graph"} <= set(links)
+        assert {"answer", "query", "rows", "graph"} <= set(links)
         folder = next(tmp_path.glob("*/a1"))
         assert "% over 4" in (folder / "query.dl").read_text()
         assert "bob" in (folder / "rows.csv").read_text()
         assert links["rows"] == (folder / "rows.csv").resolve().as_uri()
+
+    def test_an_answer_has_one_link_to_one_page(self, session, tmp_path):
+        session.ask("who is over 4?")
+        result = _answer(session)
+        link = result.structured_content["links"]["answer"]
+        folder = next(tmp_path.glob("*/a1"))
+        assert link == (folder / "answer.html").resolve().as_uri()
+        text = result.content[0].text
+        assert text.count("](file://") == 1 and f"]({link})" in text
+        resources = [c for c in result.content if c.type == "resource_link"]
+        assert [(str(c.uri), c.mime_type) for c in resources] == [
+            (link, "text/html")
+        ]
+        page = (folder / "answer.html").read_text()
+        assert "<h1>who is over 4?</h1>" in page
+        assert "% over 4\nolder(n) :- person(n, a), (a &gt; 4)" in page
+        assert "<td>bob</td>" in page and "<td>carol</td>" in page
+        assert 'href="rows.csv"' in page and 'href="query.dl"' in page
+        assert "Iovene" in page
 
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
@@ -284,7 +320,7 @@ engines:
 """
 
 
-def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
+def test_an_answer_of_voxels_has_its_viewer(
     monkeypatch, tmp_path
 ):
     import nibabel as nib
@@ -312,26 +348,23 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
         "ans(i, j, k, v) :- weight(i, j, k, v)", "The weights.",
         ["the weight of each voxel"],
     )
-    images = [c for c in result.content if c.type == "image"]
-    assert len(images) == 1 and images[0].mime_type == "image/png"
+    assert not [c for c in result.content if c.type == "image"]
     links = result.structured_content["links"]
     assert list(links) == [
-        "viewer", "glass-brain", "result", "rows", "graph", "query", "index",
+        "answer", "viewer", "result", "rows", "graph", "query", "index",
     ]
-    assert result.content[0].text.split("\n\n")[1] == (
-        f"**[Open the interactive viewer]({links['viewer']})**"
-    )
+    link = links["answer"]
+    assert f"]({link})" in result.content[0].text.split("\n\n")[1]
     assert "| 0 | 0 | 0 | 0.5 |" in result.content[0].text
     resources = [c for c in result.content if c.type == "resource_link"]
-    assert [(c.uri, c.title, c.mime_type) for c in resources[:3]] == [
-        (links["viewer"], "a1: interactive viewer", "text/html"),
-        (links["glass-brain"], "a1: glass brain (PNG)", "image/png"),
-        (links["result"], "a1: NIfTI image", "application/gzip"),
+    assert [(str(c.uri), c.mime_type) for c in resources] == [
+        (link, "text/html")
     ]
     folder = next((tmp_path / "results").glob("*/a1"))
+    page = (folder / "answer.html").read_text()
+    assert 'srcdoc="' in page and "<img" not in page
     assert (folder / "result.nii.gz").exists()
-    assert (folder / "glass-brain.png").read_bytes()[:4] == b"\x89PNG"
-    assert links["glass-brain"].endswith("a1/glass-brain.png")
+    assert not list(folder.glob("*.png"))
     assert "| 2 | 2 | 2 | 0.75 |" in result.content[0].text.split(
         "by v, highest first")[1].splitlines()[3]
     assert "<html" in (folder / "view.html").read_text().lower()
@@ -341,17 +374,6 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert (folder / "query.dl").read_text().startswith(
         f"% {heading}\n% The weights.\n% the weight of each voxel\n"
     )
-
-    def failing(*args, **kwargs):
-        raise ValueError("no glass brain")
-
-    monkeypatch.setattr(nifti, "render_png", failing)
-    result = session.final_answer(
-        "ans(i, j, k, v) :- weight(i, j, k, v), (v > 0.3)", "Above 0.3.",
-        ["the weights above 0.3"],
-    )
-    assert result.structured_content["id"] == "a2"
-    assert not [c for c in result.content if c.type == "image"]
 
 
 def test_the_assistant_settings_need_no_provider(tmp_path):
@@ -365,7 +387,7 @@ def test_the_assistant_settings_need_no_provider(tmp_path):
     )
 
 
-def test_the_client_gets_text_images_and_structured_content(session):
+def test_the_client_gets_text_and_structured_content(session):
     _, [result] = _client(session, ("final_answer", {
         "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
         "comments": ["the person of 5"],
@@ -413,22 +435,13 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
         for line in lines
     )
     assert any(
-        "final_answer" in line and "-> accepted a1 (ans: 1 rows; 0 images)"
+        "final_answer" in line and "-> accepted a1 (ans: 1 rows)"
         in line for line in lines
     )
     assert any(
         "-> The answer is rejected: the query has 1 rules and 0 comments"
         in line for line in lines
     )
-
-
-def test_a_glass_brain_is_entitled_with_the_question():
-    from neurolang_apps.utils.mcp_server import _image_title
-
-    assert _image_title("", "a1", "lift", False) == "a1: lift"
-    assert _image_title("a1: Where?", "a1", "lift", False) == "a1: Where?"
-    assert _image_title("a1: Where?", "a1", "p", True) == "a1: Where? (p)"
-    assert _image_title("a1: " + "x" * 90, "a1", "p", False).endswith("...")
 
 
 def test_an_answer_ends_with_the_references_of_neurolang(tmp_path):
@@ -771,6 +784,7 @@ class TestUsability:
         assert index == page.resolve().as_uri()
         assert "who is over 4?" in page.read_text()
         assert 'href="a1/rows.csv"' in page.read_text()
+        assert 'href="a1/answer.html"' in page.read_text()
         record = json.loads(next(tmp_path.glob("*/a1/answer.json"))
                             .read_text())
         assert record["question"] == "who is over 4?"
@@ -840,3 +854,51 @@ def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
     )
     text = session.repl(f".load {tmp_path / 'outside.csv'} x")
     assert text.startswith("FAILED") and "--allow-dir" in text
+
+
+class TestRunAndDiscuss:
+    def test_the_code_of_an_answer_comes_back(self, session):
+        session.ask("who is over 4?")
+        _answer(session)
+        text = session.get_answer("a1")
+        assert text.startswith("## Answer a1: who is over 4?")
+        assert "[Open the answer](file://" in text and "Who is over 4." in text
+        assert "```datalog\n% over 4\nolder(n) :- person(n, a), (a > 4)\n" \
+            "% the older\nans(n) :- older(n)\n```" in text
+        with pytest.raises(Exception, match="No answer 'a9'"):
+            session.get_answer("a9")
+
+    def test_changed_code_runs_as_a_new_answer(self, session, tmp_path):
+        result = session.run(
+            "% the oldest\nans(n) :- person(n, a), (a > 6)",
+            "Who is over 6?", "Only carol.",
+        )
+        assert result.content[0].text.startswith(
+            "## Answer a1: Who is over 6?"
+        )
+        assert "% the oldest\nans(n) :- person(n, a), (a > 6)" in \
+            result.content[0].text
+        assert result.structured_content["rows"] == {"ans": 1}
+        folder = next(tmp_path.glob("*/a1"))
+        assert "carol" in (folder / "rows.csv").read_text()
+        assert "% the oldest" in (folder / "answer.html").read_text()
+        # the next one is the next answer, and can be refined and got
+        none = session.run("ans(n) :- person(n, 99)")  # no rows: an answer
+        assert none.structured_content["id"] == "a2"
+        assert none.structured_content["rows"] == {"ans": 0}
+        assert "% the oldest" in session.get_answer("a1")
+        assert "# Previous question\nWho is over 6?" in session.ask(
+            "and over 4?", refine="a1"
+        )
+
+    def test_rules_alone_stay_and_make_no_answer(self, session):
+        text = session.run("older(n) :- person(n, a), (a > 4)").content[0].text
+        assert "defined older/1" in text and not session.answers
+        result = session.run("ans(n) :- older(n)")
+        assert result.structured_content["rows"] == {"ans": 2}
+
+    def test_a_failure_says_so_and_a_command_is_refused(self, session):
+        failed = session.run("ans(n) :- person(n, a), (a >)").content[0].text
+        assert failed.startswith("FAILED") and not session.answers
+        refused = session.run(".help").content[0].text
+        assert refused.startswith("FAILED") and "repl tool" in refused

@@ -3438,7 +3438,9 @@ def test_the_files_of_mcp_answers_are_for_the_users_logged_in(mcp_server):
     assert _http(port, "GET", f"{base}/view.html")[0] == 401
     status, headers = _http(port, "GET", f"{base}/view.html", login)
     assert status == 200
-    assert headers["Content-Security-Policy"] == "sandbox allow-scripts"
+    assert headers["Content-Security-Policy"] == (
+        "sandbox allow-scripts allow-downloads allow-popups "
+        "allow-popups-to-escape-sandbox")
     assert headers["X-Content-Type-Options"] == "nosniff"
     status, headers = _http(port, "GET", f"{base}/rows.csv", login)
     assert headers["Content-Disposition"].startswith("attachment")

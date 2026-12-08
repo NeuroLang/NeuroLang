@@ -454,9 +454,9 @@ given as argument or with ``--file`` runs first, in the session.
     checked: a query that fails, gives no rows or has constants not in the
     data is sent back once, and comments that are not one per rule are sent
     back before the query runs. The answer is in Markdown, for the client
-    to render: a heading with the question, the link to the viewer, the
-    commented query in a ``datalog`` block, each result as a table, the
-    links to the files and the references. An accepted answer gets an id
+    to render: a heading with the question, the one link to the page of
+    the answer, the commented query in a ``datalog`` block, each result as
+    a table and the references. An accepted answer gets an id
     and is shown
     in the session from the rows its check gave, without running again; a
     result of more than 20 million cells (a whole-brain map at 1 mm is 7
@@ -466,33 +466,46 @@ given as argument or with ``--file`` runs first, in the session.
     - the first 20 rows of each result, by its value (its last column of
       decimal numbers, a probability or a lift), highest first, as the
       table's heading says;
-    - a glass brain (PNG) of each of its first two images, for a result of
-      voxels or of regions with a value, as an image and as a file
-      (``glass-brain.png``), as a client may show its model the image but
-      not its user;
     - as structured content (``structuredContent``), its id, the same
       Markdown, which some clients, such as Claude Code, give their model in
       place of the text, its links and its numbers of rows;
-    - the links to its files, the viewer's first, in the text, in the
-      structured content and as MCP resource links, which clients may show
-      as links of their own; the instructions ask the client's model to
-      always give them to the user. They are kept in a folder of
-      ``--results-dir`` (``~/.cache/neurolang/mcp`` by default): the
-      interactive viewer of
-      ``.view`` (``view.html``), the images (``result.nii.gz``), all the
-      rows (``rows.csv``), the query (``query.dl``), its graph
-      (``graph.html``, as ``.graph``), and the page of all the answers of
-      the session, with their glass brains (``index.html``); each answer is
-      kept there too (``answer.json``), for a later session to list and
-      refine it. They are the user's only (as the
+    - one link, to the page of the answer (``answer.html``), in the text,
+      in the structured content and as an MCP resource link, which clients
+      may show as a link of its own; the instructions ask the client's
+      model to always give it to the user. The page is one file with all
+      the answer has: its question and explanation, its
+      interactive viewer (that of ``.view``, in a frame), the query with
+      its comments, the first 20 rows of each result and the links to its
+      files, so that a server may give it to a sandbox that reads nothing
+      else. The files are kept in a folder of ``--results-dir``
+      (``~/.cache/neurolang/mcp`` by default): the viewer on its own
+      (``view.html``), the images (``result.nii.gz``), all the rows
+      (``rows.csv``), the query (``query.dl``), its graph (``graph.html``,
+      as ``.graph``), and the page of all the answers of the session
+      (``index.html``); each answer is kept there too (``answer.json``),
+      for a later session to list and refine it. They are the user's only (as the
       ``--log`` file), and the folders of the sessions older than
       ``--keep-results`` days (7 by default; 0 keeps them) are removed when
       the server starts.
     - the references to cite NeuroLang (the sources of the engine's data
       are those of ``.credits``).
+``run_analysis``
+    runs the Datalog code the client gives (its own, the user's, or an
+    answer's changed) in the session, whose rules it keeps, within the
+    limits of ``final_answer``'s queries. Its ``%`` comments are kept, none
+    is demanded for each rule. A result, even of no row, is returned as an
+    accepted answer is, with its id, page and files; code that gives none
+    returns what it printed, and code that fails, why. Dot-commands are for
+    ``repl``. ``title`` is the question it answers and ``explanation`` what
+    it does, both optional.
+``get_answer``
+    returns the question, the explanation, the commented query and what it
+    gave of an answer (``a1``, or ``SESSION/a1`` of an earlier session),
+    with the link to its page: to discuss it with the user, explain it rule
+    by rule, or change it and run the change with ``run_analysis``.
 ``list_answers``
     lists the answers of the session and of the earlier ones still kept,
-    latest first, with their questions and viewers: after a reconnection,
+    latest first, with their questions and pages: after a reconnection,
     ``ask`` refines one by the id it gives (``SESSION/a1``).
 ``examples``
     gives the topics of the assistant's example questions on the engine,
