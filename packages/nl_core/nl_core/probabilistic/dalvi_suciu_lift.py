@@ -15,6 +15,7 @@ from ..datalog.expression_processing import (
     UnifyVariableEqualities,
     flatten_query
 )
+from ..datalog.wrapped_collections import unwrapped_rows
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.exceptions import (
     NonLiftableException,
@@ -3018,11 +3019,19 @@ def _allowed_values(atom, position, symbol_table, cache):
         values = frozenset()
         if not relation.is_empty():
             # Its columns may be unknown, and its atom is false.
-            data = relation.as_pandas_dataframe()
-            for i, arg in enumerate(atom.args):
-                if isinstance(arg, Constant):
-                    data = data[data.iloc[:, i] == arg.value]
-            values = frozenset(data.iloc[:, position].unique())
+            columns = relation.columns
+            criteria = {
+                columns[i]: arg.value
+                for i, arg in enumerate(atom.args)
+                if isinstance(arg, Constant)
+            }
+            if criteria:
+                relation = relation.selection(criteria)
+            values = frozenset(
+                value for value, in unwrapped_rows(
+                    relation.projection(columns[position])
+                )
+            )
         cache[atom, position] = values
     return cache[atom, position]
 

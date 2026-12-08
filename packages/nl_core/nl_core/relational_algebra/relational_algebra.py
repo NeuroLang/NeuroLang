@@ -4,7 +4,6 @@ from itertools import chain
 from typing import AbstractSet, Callable, SupportsFloat, Tuple
 
 import numpy
-import pandas.core.computation.ops
 
 from nl_expr import expression_walker as ew, type_system
 from nl_expr.exceptions import (
@@ -676,10 +675,19 @@ OPERATOR_STRING = {
 }
 
 
+# The unary mathematical functions, named as in numpy, that the relational
+# algebra sets evaluate in their string expressions.
+UNARY_MATH_OPERATIONS = (
+    "abs", "arccos", "arccosh", "arcsin", "arcsinh", "arctan", "arctanh",
+    "ceil", "cos", "cosh", "exp", "expm1", "floor", "log", "log10", "log1p",
+    "sin", "sinh", "sqrt", "tan", "tanh",
+)
+
+
 def _get_evaluatable_operations_and_string_translations():
     """
-    Get all operations that can be translated for fast evaluations in pandas
-    `eval` expressions.
+    Get all operations that can be translated for fast evaluations in the
+    string expressions of the relational algebra sets.
 
     The operations include some Python builtins, mathematical operations in
     the Python standard library's `math` module, and numpy operations.
@@ -706,7 +714,7 @@ def _get_evaluatable_operations_and_string_translations():
         "log": "log",
         "log10": "log10"
     }
-    for op_name in pandas.core.computation.ops._unary_math_ops:
+    for op_name in UNARY_MATH_OPERATIONS:
         eval_op_to_str[getattr(numpy, op_name)] = op_name
         if hasattr(math, op_name):
             eval_op_to_str[getattr(math, op_name)] = op_name
