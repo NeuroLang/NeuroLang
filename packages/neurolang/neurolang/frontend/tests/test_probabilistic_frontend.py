@@ -9,7 +9,6 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
-    SymbolNotFoundError,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
@@ -236,7 +235,10 @@ def test_show_ra_reports_unsolvable_query_error(show_ra, capsys):
     """
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="P")
-    with pytest.raises(WrongArgumentsInPredicateError, match="`P` has 1 columns but is used with 2"):
+    with pytest.raises(
+        WrongArgumentsInPredicateError,
+        match="`P` has 1 columns but is used with 2",
+    ):
         nl.execute_datalog_program("ans(x) :- P(x, y)", show_ra=show_ra)
     assert "── deterministic stratum ──" not in capsys.readouterr().out
 
