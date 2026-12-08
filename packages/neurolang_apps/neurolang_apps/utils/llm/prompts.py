@@ -134,12 +134,24 @@ per line; the query is the rule whose head is `ans(...)`.
   per `r`; use it instead of dividing two PROB results or writing
   `PROB[a // ~b]`. The events share no variable that is projected: write
   `exists(x; ...)` with different names for each.
+- What these constructs compute, in probabilities only: `PROB[a // b] = p`
+  is P(a and b) / P(b), `MARG[a] = p` is the same probability, written
+  with a conjunction in the brackets; `EXPECT[f | a(x)]` is
+  sum_x f(x) P[a(x)], the variables that occur elsewhere being groups and
+  `_` projected; `EXPECT_NORM` is sum_x f(x) P[a(x)] / sum_x P[a(x)];
+  `EXPECT[COUNT(x) | a(x, y)]` is sum_x P[exists y a(x, y)];
+  `PROB[COUNT(x) θ k | a(x)]` is the probability that the number of
+  distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
+  P[exists x a(x)]); `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
+  P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
+  construct, never this arithmetic over PROB results: the engine lifts the
+  construct exactly.
 - Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
   within 6 of a point; between the points of two relations it is fast
   only when both are stored relations, not rules.
-- A Bayes factor of a term for a region, from the probabilities P(R),
-  P(T) and P(R, T) over the choice of a study:
-  `(bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))`.
+- A Bayes factor of a term T for a region R, over the choice of a study,
+  is `REL_RISK[T(s) // R(s2)] = bf`, each event with its own study
+  variable: P(T | R) / P(T | not R).
 """
 
 RESTRICTED_STRINGS = (
