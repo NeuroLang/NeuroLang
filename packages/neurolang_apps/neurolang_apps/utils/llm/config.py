@@ -231,6 +231,12 @@ def config_path(path=None) -> Path:
     return EXAMPLE_CONFIG
 
 
+def ratings_path() -> Path:
+    """Return the file keeping the ratings of the answers that are not
+    shared, beside the user's configuration file."""
+    return USER_CONFIG.expanduser().with_name(DEFAULTS["ratings"]["file"])
+
+
 def _check_choice(value, choices, what: str):
     """Return *value*, raising LLMConfigError if it is not in *choices*."""
     if value not in choices:

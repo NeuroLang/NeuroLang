@@ -637,6 +637,12 @@ private data.
     it as the corrected query of the last answer. It is rated incorrect.
     A query that fails the check is not shared.
 
+Without sharing, ``.refine`` still puts the last answer's query in the
+prompt, and ``.rate`` appends the rating of the last answer (its question,
+query, verdict and comment) as a line of JSON to :file:`ratings.jsonl`,
+beside the user's :file:`llm.yaml` (``ratings`` in :file:`defaults.yaml`);
+the other forms need a server.
+
 ``.help feedback`` recalls these commands. In the browser, the REPL shares an
 answer only when its visitor rates it, in a Grist document (see below).
 

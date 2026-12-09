@@ -13,12 +13,16 @@ ReAct agent for one question. ``.llm`` alone, ``.llm provider NAME``,
 and change the provider, the strategy and the steps of the assistant.
 When sharing is on (see :mod:`neurolang_apps.utils.llm.feedback`), each
 answer is posted to a feedback server, and ``.rate`` and ``.refine``
-rate and correct the last one there.
+rate and correct the last one there; ``.rate`` keeps the rating in a file
+of the user's configuration directory when sharing is off, and ``.refine``
+always puts the last query in the prompt.
 
 The assistant needs the ``llm`` extra; the REPL works without it.
 """
 
+import json
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import NamedTuple, Optional
 
 from rich.markup import escape
@@ -581,19 +585,18 @@ def _run_assistant(
     state.last_run = (question, result, provider, agent.strategy)
     state.last_ran = app.last_query
     feedback = state.feedback(_say(app))
-    if feedback:
-        answer = feedback.share(
-            question, result, provider, agent.strategy,
-            app.settings.engine_name,
+    answer = feedback and feedback.share(
+        question, result, provider, agent.strategy,
+        app.settings.engine_name,
+    )
+    state.last_answer = {
+        "id": answer, "query": result.query, "ran": app.last_query,
+    }
+    if answer:
+        app.err_console.print(
+            f"[dim]Shared as {answer}: rate it with .rate good|bad|"
+            "unsure \\[comment], correct it with .refine.[/dim]"
         )
-        state.last_answer = {
-            "id": answer, "query": result.query, "ran": app.last_query,
-        }
-        if answer:
-            app.err_console.print(
-                f"[dim]Shared as {answer}: rate it with .rate good|bad|"
-                "unsure \\[comment], correct it with .refine.[/dim]"
-            )
 
 
 @command(
@@ -743,7 +746,9 @@ assistant. Turn it on in the LLM configuration (llm.yaml):
 
 or with the environment variable NEUROLANG_LLM_FEEDBACK_URL.
 
-  .rate good|bad|unsure [COMMENT]     rate the last answer
+  .rate good|bad|unsure [COMMENT]     rate the last answer (with sharing
+                                      off, kept in ratings.jsonl beside
+                                      llm.yaml)
   .rate ID good|bad|unsure [COMMENT]  rate the answer ID
   .refine                             put the last answer's query in the
                                       prompt: edit it and run it
@@ -759,8 +764,9 @@ RATE_USAGE = ".rate [ID] good|bad|unsure [COMMENT]"
 REFINE_USAGE = ".refine [submit [COMMENT]]"
 
 
-def _feedback_or_explain(app):
-    """Return the feedback client, or say how to turn sharing on."""
+def _feedback_or_explain(app, explain=True):
+    """Return the feedback client, or say how to turn sharing on (unless
+    not *explain*)."""
     from neurolang_apps.utils.llm import LLMConfigError
     try:
         feedback = app.assistant.feedback(_say(app))
@@ -772,24 +778,56 @@ def _feedback_or_explain(app):
             "LLM configuration or NEUROLANG_LLM_FEEDBACK_URL (.help "
             "feedback)."
         )
-    if feedback is None:
+    if feedback is None and explain:
         app.failed = True
         app.console.print(message, style="yellow", markup=False)
     return feedback
 
 
+def _last_answer(app):
+    """Return the last answer, or say there is none."""
+    answer = app.assistant.last_answer
+    if not answer:
+        app.failed = True
+        app.console.print(
+            "No answer to rate: ask a question with .ask or .llm first.",
+            style="yellow", markup=False,
+        )
+    return answer
+
+
 def _last_answer_id(app):
     """Return the id of the last shared answer, or say there is none."""
-    answer = app.assistant.last_answer
-    if answer and answer["id"]:
-        return answer["id"]
-    app.failed = True
+    answer = _last_answer(app)
+    if answer and not answer["id"]:
+        app.failed = True
+        app.console.print(
+            "The last answer was not shared.", style="yellow", markup=False
+        )
+    return answer and answer["id"]
+
+
+def _keep_rating(app, verdict, comment):
+    """Append the rating of the last answer to the ratings file, as a
+    line of JSON, and say where."""
+    from neurolang_apps.utils.llm.config import ratings_path
+
+    answer = _last_answer(app)
+    if not answer:
+        return
+    path = ratings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "id": answer["id"], "question": app.assistant.last_run[0],
+        "query": answer["query"], "verdict": verdict, "comment": comment,
+        "time": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    with path.open("a", encoding="utf-8") as ratings:
+        ratings.write(json.dumps(record) + "\n")
     app.console.print(
-        "The last answer was not shared." if answer else
-        "No answer to rate: ask a question with .ask or .llm first.",
-        style="yellow", markup=False,
+        f"Thank you: the answer is rated {verdict}, in {path}.",
+        markup=False,
     )
-    return None
 
 
 def _post_rating(app, feedback, answer_id, verdict, comment, *corrected):
@@ -817,13 +855,15 @@ def cmd_rate(app, arg: str) -> None:
         app.failed = True
         app.console.print(f"[yellow]Usage: {escape(RATE_USAGE)}[/yellow]")
         return
-    feedback = _feedback_or_explain(app)
+    feedback = _feedback_or_explain(app, explain=answer_id is not None)
+    verdict = VERDICTS[words[0].lower()]
+    comment = words[1] if len(words) > 1 else ""
+    if feedback is None and answer_id is None:
+        _keep_rating(app, verdict, comment)
+        return
     answer_id = feedback and (answer_id or _last_answer_id(app))
     if answer_id:
-        comment = words[1] if len(words) > 1 else ""
-        _post_rating(
-            app, feedback, answer_id, VERDICTS[words[0].lower()], comment
-        )
+        _post_rating(app, feedback, answer_id, verdict, comment)
 
 
 @command(
@@ -842,18 +882,23 @@ def cmd_refine(app, arg: str) -> None:
         app.failed = True
         app.console.print(f"[yellow]Usage: {escape(REFINE_USAGE)}[/yellow]")
         return
+    if not action:
+        answer = _last_answer(app)
+        if answer:
+            app.pending_input = answer["query"]
+            app.console.print(
+                "The query is in the prompt: correct it and run it with "
+                "Enter" + (
+                    ", then share it with .refine submit [comment]."
+                    if _feedback_or_explain(app, explain=False) else "."
+                ), markup=False,
+            )
+        return
     feedback = _feedback_or_explain(app)
     answer_id = feedback and _last_answer_id(app)
     if not answer_id:
         return
     answer = app.assistant.last_answer
-    if not action:
-        app.pending_input = answer["query"]
-        app.console.print(
-            "The query is in the prompt: correct it, run it with Enter, "
-            "then share it with .refine submit [comment].", markup=False,
-        )
-        return
     if app.last_query is answer["ran"] or (
         app.last_query[0].split() == answer["query"].split()
     ):
