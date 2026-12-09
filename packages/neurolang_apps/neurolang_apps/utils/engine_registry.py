@@ -2152,6 +2152,11 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     """
     from . import sparql_endpoint
 
+    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
+    live = entry.get("live")
+    if live:
+        sparql_endpoint.check_live(entry, options)
+        before = nl.ontology_names
     if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
@@ -2163,10 +2168,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         if isinstance(source, str) else source
         for source in sources
     ]
-    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
-    if entry.get("live"):
-        sparql_endpoint.register_live_relations(nl, entry, paths, **options)
+    if live:
+        sparql_endpoint.register_live_relations(nl, entry, before)
 
 
 def ontology_sources(entries) -> List[str]:

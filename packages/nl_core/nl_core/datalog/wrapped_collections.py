@@ -333,7 +333,17 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
     deterministic chase reads on demand, from its source, when a rule
     evaluates: another solver, which reads the relations of the program as
     they are, must not take it for empty.
+
+    A symbol of the program bound to a constant holding one has, for the
+    rule that reads it, the rows :meth:`rows` gives for its atoms
+    (:meth:`ChaseNamedRelationalAlgebraMixin.ra_symbol_table
+    <nl_core.datalog.chase.relational_algebra.ChaseNamedRelationalAlgebraMixin.ra_symbol_table>`).
     """
+
+    def rows(self, atoms):
+        """The relation, as a constant, for the *atoms* of a rule body that
+        read it."""
+        raise NotImplementedError
 
 
 class WrappedNamedRelationalAlgebraFrozenSet(

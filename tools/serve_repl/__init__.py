@@ -675,9 +675,9 @@ class AllowedEndpoints:
     """
     The addresses of the SPARQL endpoints the sessions of a confined server
     may ask, which the admin console lists, adds and removes, kept in the
-    file *saved* (:func:`endpoints_path`) for the next start, and in
-    ``neurolang.confine.ENDPOINTS_ENV`` for the sessions started from now
-    on; those running keep the list they started with. None at first.
+    file *saved* (:func:`endpoints_path`) for the next start, and in the
+    identity of the sessions (:func:`session_identity`), which the running
+    ones take at once. None at first.
     """
 
     def __init__(self, saved: Path):
@@ -688,19 +688,18 @@ class AllowedEndpoints:
         except (OSError, ValueError):
             kept = []
         self.addresses = self._clean(kept) if isinstance(kept, list) else []
-        self._apply()
 
     @staticmethod
     def _clean(addresses) -> list:
         """The addresses *addresses* once, in order, each an address of a
         host (``https://example.org/sparql``)."""
-        from neurolang.confine import is_url
+        from neurolang.confine import is_web_address
 
         kept = dict.fromkeys(
             str(a).strip() for a in addresses if str(a).strip()
         )
         for address in kept:
-            if not is_url(address) or len(address.split()) != 1 or \
+            if not is_web_address(address) or len(address.split()) != 1 or \
                     not urllib.parse.urlsplit(address).netloc:
                 raise ValueError(f"{address} is not the address of an "
                                  "endpoint (https://example.org/sparql)")
@@ -717,12 +716,6 @@ class AllowedEndpoints:
         with self.lock:
             self.addresses = addresses
             write_json(self.saved, addresses)
-            self._apply()
-
-    def _apply(self) -> None:
-        from neurolang.confine import ENDPOINTS_ENV
-
-        os.environ[ENDPOINTS_ENV] = "\n".join(self.addresses)
 
 
 def feedback_target() -> tuple:
@@ -1363,7 +1356,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._refresh_sessions([name])
         elif path == "/admin/api/merge-orcid":
             self._refresh_sessions([str(body.get("into", ""))])
-        elif path == "/admin/api/price":  # for all
+        elif path in ("/admin/api/price", "/admin/api/endpoints"):  # all
             self._refresh_sessions(list(self.users.current()))
         elif path == "/admin/api/group":  # its members
             self._refresh_sessions([n for n, e in self.users.current().items()
@@ -3204,14 +3197,18 @@ def guest_identity(strip=()) -> tuple:
         GUEST_GROUP
 
 
-def session_identity(users: "Users", name: str, strip=()) -> tuple:
+def session_identity(users: "Users", name: str, strip=(),
+                     endpoints=None) -> tuple:
     """Return the variables and the groups of the sessions of *name*, a user
     of *users* or a guest: those of :func:`guest_identity`, or the server's
     keys *strip* names under the user's and their groups'; and, in all, that
     the server is shared, so that no one uses the sign-in to Claude of whoever
     runs it, unless an admin allows it to a user or a group (``claude_code``);
     and that the sessions of the admins fetch any address
-    (``neurolang.confine.ANY_ADDRESS_ENV``)."""
+    (``neurolang.confine.ANY_ADDRESS_ENV``); and, if *endpoints* (an
+    :class:`AllowedEndpoints`) is given, the endpoints they may ask
+    (``neurolang.confine.ENDPOINTS_ENV``), which ``use_identity`` updates
+    in the running sessions."""
     if name.startswith(GUEST_PREFIX):
         env, groups = guest_identity(strip)
         if users.assistant(name):  # the guests' own, set by an admin
@@ -3226,6 +3223,10 @@ def session_identity(users: "Users", name: str, strip=()) -> tuple:
         from neurolang.confine import ANY_ADDRESS_ENV
 
         env = {**env, ANY_ADDRESS_ENV: "1"}
+    if endpoints is not None:
+        from neurolang.confine import ENDPOINTS_ENV
+
+        env = {**env, ENDPOINTS_ENV: "\n".join(endpoints.addresses)}
     if not name.startswith(GUEST_PREFIX) and users.claude_code(name):
         return env, groups  # an admin allowed them the sign-in
     return {**env, MULTI_USER_ENV: "1"}, groups
@@ -4674,7 +4675,7 @@ def main(argv=None) -> None:
             strip = server_key_names(env_file_names)
 
             def identity(name):
-                return session_identity(users, name, strip)
+                return session_identity(users, name, strip, endpoints)
 
             backend = Sessions(
                 args.data_dir, identity=identity, withhold=strip,

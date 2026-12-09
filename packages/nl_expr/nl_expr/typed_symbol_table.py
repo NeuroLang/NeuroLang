@@ -38,10 +38,13 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         if self.readonly:
             raise NeuroLangException("This symbol table is readonly")
         self._version += 1
-        old = self._symbols.get(key)
+        old = self._symbols.pop(key, None)  # with its key: the new one stays
         if isinstance(old, expressions.Expression):
             # the index by type no longer holds what the key was
-            self._symbols_by_type[old.type].pop(key, None)
+            bucket = self._symbols_by_type[old.type]
+            bucket.pop(key, None)
+            if not bucket:
+                del self._symbols_by_type[old.type]
         if isinstance(value, expressions.Expression):
             self._symbols[key] = value
             if value.type not in self._symbols_by_type:

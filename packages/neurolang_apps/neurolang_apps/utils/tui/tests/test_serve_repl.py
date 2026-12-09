@@ -1802,7 +1802,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
 ):
     """The SPARQL endpoints that confined sessions may ask are none unless
     the admin console lists them: whole addresses, kept next to the users
-    file, in the environment of the sessions started from then on."""
+    file, in the identity of the sessions, which the running ones take."""
     from neurolang.confine import (
         CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
     )
@@ -1813,8 +1813,15 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
-    assert endpoints.addresses == [] and os.environ[ENDPOINTS_ENV] == ""
-    server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
+    assert endpoints.addresses == []
+    assert ENDPOINTS_ENV not in os.environ  # not the server's own
+    assert serve.session_identity(
+        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV] == ""
+    sessions = _FakeSessions()
+    refreshed = []
+    sessions.refresh = refreshed.append
+    sessions.info = lambda: []
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, endpoints=endpoints)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
@@ -1829,6 +1836,8 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
         for wrong in ({"addresses": ["example.org/sparql"]},
                       {"addresses": ["/etc/passwd"]},
                       {"addresses": ["https://"]},
+                      {"addresses": ["file:///etc/passwd"]},
+                      {"addresses": ["s3://bucket/key"]},
                       {"addresses": ["https://a.org/a b"]}):
             assert _status(port, change, _basic("ann-pw", "ann"), "POST",
                            wrong) == 400
@@ -1836,6 +1845,11 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
             check_read(address, "endpoint")
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert json.loads(saved.read_text()) == [address, "https://b.org/q"]
+        assert ENDPOINTS_ENV not in os.environ
+        assert refreshed == [["ann", "bob"]]  # the running sessions
+        env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
+        assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+        monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity
         check_read(address, "endpoint")
         with pytest.raises(ConfinedError):  # whole addresses
             check_read(f"{address}/more", "endpoint")
@@ -1845,10 +1859,8 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
         server.shutdown()
         server.server_close()
     # a restart keeps the list; a file the console did not write is none
-    monkeypatch.delenv(ENDPOINTS_ENV)
     assert serve.AllowedEndpoints(saved).addresses == [
         address, "https://b.org/q"]
-    assert os.environ[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
     for text in ("{}", "nonsense"):
         saved.write_text(text)
         assert serve.AllowedEndpoints(saved).addresses == []
@@ -1868,19 +1880,16 @@ def test_a_server_of_users_lists_its_allowed_endpoints(
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     serve.AllowedEndpoints(serve.endpoints_path(users.path)).change(
         ["https://example.org/sparql"])
-    monkeypatch.delenv(ENDPOINTS_ENV)
     args = ["--users", str(users.path), "--no-browser", "--local",
             "--no-prepare", "--no-prebuild", "--data-dir",
             str(tmp_path / "data")]
     with pytest.raises(KeyboardInterrupt):
         serve.main(args)
     assert made[0][-1].addresses == ["https://example.org/sparql"]
-    assert os.environ[ENDPOINTS_ENV] == "https://example.org/sparql"
     # not confined: nothing to list
-    monkeypatch.delenv(ENDPOINTS_ENV)
     with pytest.raises(KeyboardInterrupt):
         serve.main([*args, "--unconfined"])
-    assert made[1][-1] is None and ENDPOINTS_ENV not in os.environ
+    assert made[1][-1] is None
 
 
 def test_the_admin_console_sets_the_records_of_a_sparql_load(serve,

@@ -1,13 +1,12 @@
 """Live relations of a SPARQL endpoint (sparql_endpoint): the classes and
 properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
-import json
-import re
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
 import pytest
+import rdflib
 
 from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
@@ -27,48 +26,56 @@ TBOX = (
     f"<{EX}Manager> <{RDFS}subClassOf> <{EX}Employee> .\n"
     f"<{EX}worksFor> <{RDF}type> <{OWL}ObjectProperty> .\n"
     f"<{EX}age> <{RDF}type> <{OWL}DatatypeProperty> .\n"
+    f"<{EX}name> <{RDF}type> <{OWL}DatatypeProperty> .\n"
 ).encode()
-# What the endpoint holds, by class or property.
-ROWS = {
-    f"{EX}Employee": [(f"{EX}e1",), (f"{EX}e2",)],
-    f"{EX}Manager": [(f"{EX}m1",)],
-    f"{EX}worksFor": [
-        (f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
-        (f"{EX}m1", f"{EX}acme"),
-    ],
-    f"{EX}age": [(f"{EX}e1", 31), (f"{EX}e2", 52)],
-}
-
-
-def _binding(value):
-    if isinstance(value, int):
-        return {"type": "literal", "value": str(value),
-                "datatype": f"{XSD}integer"}
-    return {"type": "uri", "value": value}
+# What the endpoint holds: a graph, which answers the SELECT queries (its
+# VALUES too), with a language-tagged literal and an xsd:int.
+DATA = rdflib.Graph()
+for _cls, _members in {"Employee": ("e1", "e2"), "Manager": ("m1",)}.items():
+    for _member in _members:
+        DATA.add((rdflib.URIRef(EX + _member), rdflib.RDF.type,
+                  rdflib.URIRef(EX + _cls)))
+for _s, _p, _o in [
+    ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ("e1", "age", rdflib.Literal(31)),
+    ("e2", "age", rdflib.Literal(52, datatype=rdflib.XSD.int)),
+    ("e1", "name", rdflib.Literal("acme", lang="en")),
+    ("e2", "name", rdflib.Literal("acme")),
+]:
+    DATA.add((rdflib.URIRef(EX + _s), rdflib.URIRef(EX + _p), _o))
 
 
 class Endpoint(BaseHTTPRequestHandler):
-    """Answers a CONSTRUCT with the ontology and a SELECT with the rows of
-    the class or property it asks, all of them: the filtering is the
-    engine's. It keeps the SELECT queries."""
+    """Answers a CONSTRUCT with the ontology and a SELECT from DATA, with
+    rdflib, as an endpoint does. It keeps the SELECT queries."""
 
     def do_POST(self):
         length = int(self.headers["Content-Length"])
         query = parse_qs(self.rfile.read(length).decode())["query"][0]
+        if self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", self.server.moved_to)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if query.lstrip().startswith(("CONSTRUCT", "PREFIX")):
             kind, body = "application/n-triples", TBOX
         else:
             self.server.selects.append(query)
-            iri = re.search(r"<([^>]+)> \?v1|a <([^>]+)>", query)
-            rows = ROWS[iri.group(1) or iri.group(2)]
-            kind, body = "application/sparql-results+json", json.dumps({
-                "results": {"bindings": [
-                    {f"v{i}": _binding(v) for i, v in enumerate(row)}
-                    for row in rows
-                ]},
-            }).encode()
+            kind = "application/sparql-results+json"
+            body = DATA.query(query).serialize(format="json")
         self.send_response(200)
         self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):  # where a redirection of the POST leads
+        body = b'{"results": {"bindings": []}}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/sparql-results+json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -81,6 +88,7 @@ class Endpoint(BaseHTTPRequestHandler):
 def endpoint():
     server = HTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
+    server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     server.url = f"http://127.0.0.1:{server.server_port}/sparql"
@@ -109,19 +117,23 @@ def test_a_class_gives_the_instances_of_the_endpoint(nl, endpoint):
     ]
 
 
-def test_a_constant_is_bound_in_the_query(nl, endpoint):
+def test_an_iri_is_bound_in_the_query(nl, endpoint):
     answer = nl.execute_datalog_program(f'ans(x) :- worksFor(x, "{EX}acme")')
-    assert set(answer) == {(f"{EX}e1",), (f"{EX}m1",)}  # filtered here
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}m1",)}
     (query,) = endpoint.selects
-    assert f"VALUES ?v1 {{ <{EX}acme> \"{EX}acme\" }}" in query
+    assert f"VALUES ?v1 {{ <{EX}acme> }}" in query
     assert "VALUES ?v0" not in query
 
 
-def test_a_number_is_a_number(nl, endpoint):
+def test_a_literal_is_filtered_here_not_bound(nl, endpoint):
+    """VALUES matches RDF terms exactly: "acme" would miss "acme"@en, and
+    52 "52"^^xsd:int."""
+    answer = nl.execute_datalog_program('ans(x) :- name(x, "acme")')
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
     assert set(nl.execute_datalog_program("ans(x) :- age(x, 52)")) == {
         (f"{EX}e2",)
     }
-    assert f'VALUES ?v1 {{ "52"^^<{XSD}integer> }}' in endpoint.selects[0]
+    assert all("VALUES" not in query for query in endpoint.selects)
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
@@ -147,8 +159,13 @@ def test_too_many_rows_are_refused(endpoint, tmp_path):
         nl.execute_datalog_program("ans(x) :- worksFor(x, y)")
 
 
-def test_a_confined_server_asks_no_endpoint(nl, endpoint, tmp_path, monkeypatch):
+def test_a_confined_session_asks_no_endpoint(endpoint, tmp_path, monkeypatch):
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    nl = NeurolangPDL()  # loaded by a session: it is confined
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
     with pytest.raises(ConfinedError):
         nl.execute_datalog_program("ans(x) :- Manager(x)")
     assert endpoint.selects == []
@@ -178,3 +195,107 @@ def test_facts_added_to_a_live_class_replace_it(nl, endpoint):
         (f"{EX}own",)
     }
     assert endpoint.selects == []
+
+
+def test_a_derived_predicate_joins_a_live_relation(nl, endpoint):
+    """The symbol-table entry of a derived predicate is a union, not a
+    relation read on demand."""
+    answer = nl.execute_datalog_program(
+        "Boss(x) :- Manager(x)\n"
+        "ans(x, c) :- Boss(x), worksFor(x, c)"
+    )
+    assert set(answer) == {(f"{EX}m1", f"{EX}acme")}
+
+
+def test_a_query_asks_the_endpoint_once_for_all_its_strata(nl, endpoint):
+    nl.execute_datalog_program(
+        "Boss(x) :- Manager(x)\n"
+        "Plain(x) :- Employee(x), ~Boss(x)\n"
+        "ans(x) :- Plain(x)"
+    )
+    selects = [q for q in endpoint.selects if f"<{EX}Manager>" in q]
+    assert len(selects) == 1
+
+
+def test_live_relations_registered_twice_still_work(nl, endpoint, tmp_path):
+    entry = {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}
+    engine_registry.load_ontology_entry(nl, entry, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {
+        (f"{EX}m1",)
+    }
+    assert type(nl.chase_class) is type(NeurolangPDL().chase_class)
+
+
+def test_a_live_set_copies_and_unites():
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    live = LiveSet()
+    assert len(live.copy()) == 0
+    assert len(live | live) == 0
+
+
+def test_a_name_bound_to_facts_is_not_made_live(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="Manager")
+    with pytest.raises(EndpointError, match="Manager is bound"):
+        engine_registry.load_ontology_entry(nl, {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True,
+        }, tmp_path, "engine")
+
+
+def test_an_ontology_loads_after_a_live_one(nl, tmp_path):
+    path = tmp_path / "more.nt"
+    path.write_bytes(TBOX)
+    nl.load_ontology(str(path), format="nt")
+
+
+def test_live_asks_an_endpoint_and_no_individuals(endpoint, tmp_path):
+    with pytest.raises(EndpointError, match="needs an endpoint"):
+        engine_registry.load_ontology_entry(
+            NeurolangPDL(), {"url": "x.owl", "live": True}, tmp_path, "e")
+    with pytest.raises(EndpointError, match="exclude each other"):
+        engine_registry.load_ontology_entry(NeurolangPDL(), {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True, "individuals": True,
+        }, tmp_path, "e")
+
+
+def test_an_engines_own_endpoint_is_asked_by_a_confined_session(
+    endpoint, tmp_path, monkeypatch
+):
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True,
+    }, tmp_path, "engine")  # built by the server: not confined
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {
+        (f"{EX}m1",)
+    }
+
+
+def test_a_redirection_is_checked(nl, endpoint, monkeypatch, tmp_path):
+    from neurolang.confine import ENDPOINTS_ENV
+    from neurolang_apps.utils.sparql_endpoint import (
+        LiveRelation, fetch_rows,
+    )
+
+    other = HTTPServer(("127.0.0.1", 0), Endpoint)
+    other.selects, other.moved_to = [], None
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    try:
+        endpoint.moved_to = f"http://127.0.0.1:{other.server_port}/sparql"
+        start = endpoint.url.replace("/sparql", "/moved")
+        relation = LiveRelation(start, f"{EX}Manager", 1)
+        monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+        monkeypatch.setenv(ENDPOINTS_ENV, start)
+        with pytest.raises(ConfinedError):
+            fetch_rows(relation, (None,))
+        assert other.selects == []
+        monkeypatch.setenv(ENDPOINTS_ENV, f"{start}\n{endpoint.moved_to}")
+        assert fetch_rows(relation, (None,)) == set()  # it followed it
+    finally:
+        other.shutdown()
+        other.server_close()

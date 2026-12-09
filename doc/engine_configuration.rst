@@ -751,17 +751,21 @@ the ontology, its classes, properties and axioms, but not the instances:
 every class and property of the ontology is a relation that the endpoint
 answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
 ``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
-second query asks again.  The constants of the body of a rule are in the
-query (``VALUES``), the other conditions filter the rows afterwards; more
+second query asks again, a query asks once.  The IRIs of the body of a rule
+are in the query (``VALUES``), the other conditions (a string, a number)
+filter the rows afterwards, as RDF terms of any language or datatype may
+match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a
 truncated answer.  Queries computing probabilities do not read live
 relations.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),
-whole addresses, kept next to the users file and given to the sessions
-started after the change in ``NEUROLANG_CONFINE_ENDPOINTS``; the list is
-empty at first.
+whole addresses, kept next to the users file and given to the sessions,
+the running ones too, in ``NEUROLANG_CONFINE_ENDPOINTS``; the list is
+empty at first.  A redirection to another address is followed only if the
+session may ask that one.  The live relations of an engine's own
+``ontologies`` are the server's, not bound by it.
 
 The ``tracts`` engine
 ---------------------

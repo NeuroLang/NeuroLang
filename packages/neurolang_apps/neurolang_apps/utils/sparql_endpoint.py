@@ -20,34 +20,28 @@ there afterwards; deleting it fetches it again.
 
 With ``live: true`` the entry's triples are only the ontology, whose classes
 and properties are *live relations*: a rule body reading one asks the
-endpoint (``SELECT``, the constants of the body in ``VALUES``, at most
+endpoint (``SELECT``, the IRIs of the body in ``VALUES``, at most
 ``max_rows`` rows) when the chase evaluates it, and nothing is kept after
-the query (:func:`register_live_relations`, :class:`LiveEndpointMixin`).
+the query (:func:`register_live_relations`, :class:`LiveSet`).
 """
-import functools
 import hashlib
 import json
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import (
+    HTTPRedirectHandler, Request, build_opener,
+)
 
 import rdflib
 import yaml
-from neurolang.confine import check_read
-from nl_core.datalog.chase import (
-    Chase, ChaseAggregationN, ChaseAggregationNR, ChaseAggregationSN,
-)
-from nl_core.datalog.chase.relational_algebra import (
-    ChaseNamedRelationalAlgebraMixin,
-)
-from nl_core.datalog.ontologies_parser import (
-    OntologyParser, term_value, uniform_columns,
-)
+from neurolang.confine import check_read, confined_roots
+from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
 )
 from nl_expr.expressions import Constant, Symbol
+from nl_expr.logic import Union
 from nl_expr.type_system import Unknown
 
 DEFAULTS_FILE = Path(__file__).with_name("sparql_endpoint.yaml")
@@ -83,6 +77,19 @@ CONSTRUCT {{
 
 class EndpointError(ValueError):
     """The triples of an endpoint could not be read."""
+
+
+class CheckedRedirects(HTTPRedirectHandler):
+    """Follows a redirection only where a confined session may read."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_read(newurl, "endpoint")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def urlopen(request, timeout):
+    """Open *request*, whose redirections the confinement checks."""
+    return build_opener(CheckedRedirects).open(request, timeout=timeout)
 
 
 def construct_query(entry: Dict[str, Any]) -> str:
@@ -198,7 +205,7 @@ def _count_triples(data: bytes, extension: str) -> int:
 ACCEPT_JSON = "application/sparql-results+json"
 
 #: What an atom of a live relation asks: its columns ``?v0``, ``?v1``…, the
-#: constants of the body in ``VALUES``, and the triples of the relation.
+#: IRIs of the body in ``VALUES``, and the triples of the relation.
 LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
 LIVE_TRIPLES = {
     1: "?v0 a <{iri}> .",
@@ -209,100 +216,67 @@ LIVE_TRIPLES = {
 class LiveRelation(NamedTuple):
     """A relation read from an endpoint at query time: the class or
     property *iri* of *endpoint*, seen as a predicate of *arity* columns,
-    with the *limits* the entry changes, as pairs."""
+    with the *limits* the entry changes, as pairs; *unconfined* if it was
+    registered by the server (an engine's own), which a confinement of the
+    session does not bind."""
 
     endpoint: str
     iri: str
     arity: int
     limits: tuple = ()
+    unconfined: bool = False
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
     """The relation in the symbol table of a live relation: empty, as the
     instance of the chase drops it, and a relation of the program, which
-    ``relation`` tells where to read."""
+    ``relation`` tells where to read (:meth:`rows`)."""
 
-    def __init__(self, relation: LiveRelation):
-        super().__init__()
+    def __init__(self, iterable=None, relation=None, **kwargs):
+        super().__init__(iterable, **kwargs)
         self.relation = relation
 
-
-class LiveEndpointMixin:
-    """
-    A chase that binds the live relations of its program (see
-    :func:`register_live_relations`) to the rows their endpoint gives,
-    each time a rule body that reads one is evaluated: the constants of
-    the body are asked in the query, the other conditions filter the rows
-    afterwards. The rows are kept by the chase, no longer: another query
-    asks the endpoint again.
-    """
-
-    def ra_symbol_table(self, predicates, instance, restriction_instance):
-        symbol_table = super().ra_symbol_table(
-            predicates, instance, restriction_instance
-        )
-        atoms = self._relational_atoms(predicates)
-        for functor in {atom.functor for atom in atoms}:
-            live = self.datalog_program.symbol_table.get(functor)
-            if live is not None and isinstance(live.value, LiveSet):
-                symbol_table[functor] = self._live_rows(
-                    live.value.relation,
-                    [atom.args for atom in atoms if atom.functor == functor],
-                )
-        return symbol_table
-
-    def _live_rows(self, relation, arguments):
-        """The relation *relation* as a constant, for the *arguments* of the
-        atoms of the body that read it."""
+    def rows(self, atoms):
+        """The relation for the *atoms* of a body that read it, as a
+        constant: the constants of the atoms are asked in the query, the
+        other conditions filter the rows afterwards."""
+        arguments = [atom.args for atom in atoms]
         bound = tuple(
-            frozenset(
-                arguments_[column].value for arguments_ in arguments
-            ) if all(
-                isinstance(arguments_[column], Constant)
-                for arguments_ in arguments
+            frozenset(args[column].value for args in arguments) if all(
+                isinstance(args[column], Constant) for args in arguments
             ) else None
-            for column in range(relation.arity)
+            for column in range(self.relation.arity)
         )
-        cache = self.__dict__.setdefault("_live_relations", {})
-        if (relation, bound) not in cache:
-            cache[relation, bound] = Constant[AbstractSet](
-                WrappedRelationalAlgebraSet(fetch_rows(relation, bound)),
-                verify_type=False,
-            )
-        return cache[relation, bound]
+        return Constant[AbstractSet](
+            WrappedRelationalAlgebraSet(fetch_rows(self.relation, bound)),
+            verify_type=False,
+        )
 
 
 def live_values(bound) -> str:
     """The ``VALUES`` clauses binding the columns of *bound*, the constants
-    of each (None for a column the body does not bind): an IRI and a
-    literal for a string, which may be either."""
+    of each (None for a column the body does not bind): only a column all
+    of whose constants are IRIs, since ``VALUES`` matches RDF terms exactly
+    and the other constants (a string, a number) may be a literal of any
+    language or datatype, which the rows are filtered by afterwards."""
     clauses = []
     for column, constants in enumerate(bound):
-        terms = [
-            term.n3() for constant in sorted(constants, key=str)
-            for term in _terms_of(constant)
-        ] if constants else []
-        if terms:
+        terms = [_iri_n3(constant) for constant in sorted(
+            constants or (), key=str
+        )]
+        if terms and all(terms):
             clauses.append(f"VALUES ?v{column} {{ {' '.join(terms)} }} ")
     return "".join(clauses)
 
 
-def _terms_of(constant):
-    """The RDF terms a constant of a rule may be: a string an IRI, if it
-    is one, or a literal; a number, a boolean, a literal."""
-    if not isinstance(constant, str):
-        return [rdflib.Literal(constant)] if isinstance(
-            constant, (bool, int, float)
-        ) else []
-    terms = [rdflib.Literal(constant)]
-    if urlsplit(constant).scheme:
-        iri = rdflib.URIRef(constant)
-        try:
-            iri.n3()
-            terms.insert(0, iri)
-        except Exception:  # not an IRI: only a literal
-            pass
-    return terms
+def _iri_n3(constant):
+    """The N3 of the IRI *constant* is, or None if it is not one."""
+    if not (isinstance(constant, str) and urlsplit(constant).scheme):
+        return None
+    try:
+        return rdflib.URIRef(constant).n3()
+    except Exception:  # rdflib raises a bare Exception for an invalid IRI
+        return None
 
 
 def fetch_rows(relation: LiveRelation, bound) -> set:
@@ -312,7 +286,8 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     :func:`~nl_core.datalog.ontologies_parser.term_value` gives.
     """
     entry = {"endpoint": relation.endpoint, **dict(relation.limits)}
-    check_read(relation.endpoint, "endpoint")
+    if not relation.unconfined:
+        check_read(relation.endpoint, "endpoint")
     limits = limits_of(entry)
     most = int(limits["max_rows"])
     query = LIVE_QUERY.format(
@@ -351,30 +326,6 @@ def _term_of(binding):
     )
 
 
-@functools.lru_cache(maxsize=None)
-def live_stratum_class(chase_class):
-    """The chase class *chase_class* of a stratum, binding live relations."""
-    return type(
-        f"Live{chase_class.__name__}", (LiveEndpointMixin, chase_class), {}
-    )
-
-
-@functools.lru_cache(maxsize=None)
-def live_chase_class(chase_class):
-    """The stratified chase class *chase_class*, whose strata bind the live
-    relations of the program."""
-
-    class LiveChase(chase_class):
-        def __init__(self, datalog_program, rules=None):
-            super().__init__(datalog_program, rules=rules)
-            self.chase_classes = tuple(
-                live_stratum_class(stratum) for stratum in self.chase_classes
-            )
-
-    LiveChase.__name__ = f"Live{chase_class.__name__}"
-    return LiveChase
-
-
 def live_relations(nl) -> set:
     """The names of the live relations of the program of *nl*."""
     return {
@@ -384,27 +335,50 @@ def live_relations(nl) -> set:
     }
 
 
-def register_live_relations(nl, entry, paths, **options):
+def check_live(entry, options):
+    """Raise EndpointError if the ontology entry *entry*, loaded with the
+    *options* of ``load_ontology``, cannot be live."""
+    if not entry.get("endpoint"):
+        raise EndpointError("live: true asks a SPARQL endpoint: the entry "
+                            "needs an endpoint")
+    if options.get("individuals"):
+        raise EndpointError("live: true and individuals: true exclude each "
+                            "other: the individuals are the endpoint's rows")
+
+
+def register_live_relations(nl, entry, before):
     """
-    Make every class and property of the ontology in the files *paths* (its
-    TBox, which *nl* has loaded with the *options* of
-    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`) a live relation
-    of the endpoint of the entry *entry*, named as the ontology names it:
-    the engine asks the endpoint for its rows when a query reads it.
+    Make every class and property that the ontology just loaded into *nl*
+    added to *before* (``nl.ontology_names`` as it was) a live relation of
+    the endpoint of the entry *entry*, named as the ontology names it: the
+    engine asks the endpoint for its rows when a query reads it. A name
+    that the program binds to something else than the rules of the
+    ontology is refused.
     """
-    parser = OntologyParser(
-        paths, load_format=options.get("format"),
-        names=options.get("names", "local"), prefixes=options.get("prefixes"),
-    )
     limits = tuple(sorted(
         (name, entry[name]) for name in DEFAULTS if name in entry
     ))
+    unconfined = confined_roots() is None
     symbol_table = nl.program_ir.symbol_table
-    for arity, names in ((1, parser.class_names()), (2, parser.property_names())):
+    live = []
+    for arity, names, known in zip((1, 2), nl.ontology_names, before):
         for iri, name in names.items():
-            marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-                LiveSet(LiveRelation(entry["endpoint"], iri, arity, limits)),
-                auto_infer_type=False, verify_type=False,
-            )
-            symbol_table[Symbol(name).cast(marker.type)] = marker
-    nl.chase_class = live_chase_class(nl.chase_class)
+            if known.get(iri) == name:
+                continue
+            symbol = Symbol(name)
+            bound = symbol_table.get(symbol)
+            if bound is not None and not isinstance(bound, Union) and not (
+                isinstance(bound, Constant)
+                and isinstance(bound.value, LiveSet)
+            ):
+                raise EndpointError(
+                    f"{name} is bound already: it cannot be a live relation"
+                )
+            live.append((arity, iri, symbol))
+    for arity, iri, symbol in live:
+        marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
+            LiveSet(relation=LiveRelation(
+                entry["endpoint"], iri, arity, limits, unconfined
+            )), auto_infer_type=False, verify_type=False,
+        )
+        symbol_table[symbol.cast(marker.type)] = marker

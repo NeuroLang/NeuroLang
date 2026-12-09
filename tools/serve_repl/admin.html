@@ -666,8 +666,8 @@ function showEndpoints(allowed) {
   if (!allowed) return;
   $("endpoints").value = allowed.addresses.join("\n");
   $("endpoints-note").textContent = "The whole addresses of the endpoints that the statements of the sessions may ask (.ontology ENDPOINT, with or without --live), "
-    + "for the sessions started from now on; the sessions running keep theirs. "
-    + "The admins' own sessions may fetch any address (never a file of the server). "
+    + "for all the sessions, the running ones too. "
+    + "The admins' own sessions may fetch any http or https address (never a file of the server). "
     + `The list is kept in ${allowed.saved}.`;
 }
 

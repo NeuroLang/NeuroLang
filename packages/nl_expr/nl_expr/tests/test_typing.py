@@ -203,6 +203,7 @@ def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
     symbol = expressions.Symbol("p")
     table[symbol] = first
     table[symbol] = second
+    assert first.type not in table.types()  # no empty bucket left
     assert table.symbols_by_type(first.type, False) == {}
     assert dict(table.symbols_by_type(typing.AbstractSet)) == {symbol: second}
     assert table[symbol] is second

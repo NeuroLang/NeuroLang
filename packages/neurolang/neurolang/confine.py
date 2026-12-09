@@ -10,7 +10,7 @@ otherwise do so with the rights of the server. The variable
 in ``PATH``) are those they may read, they write no file and fetch no
 address given by a statement, but those of :data:`ENDPOINTS_ENV`, the
 SPARQL endpoints the server's admin allows (whole addresses, separated by
-white space), or any address if :data:`ANY_ADDRESS_ENV` is ``1`` (the
+white space), or any address of the web if :data:`ANY_ADDRESS_ENV` is ``1`` (the
 sessions of the admins, who read no file more than the others). Without
 :data:`CONFINE_ENV` they reach what the process can.
 What the server itself runs, building an engine (its ``datalog_init``
@@ -27,6 +27,8 @@ from typing import List, Optional
 CONFINE_ENV = "NEUROLANG_CONFINE"
 ENDPOINTS_ENV = "NEUROLANG_CONFINE_ENDPOINTS"
 ANY_ADDRESS_ENV = "NEUROLANG_CONFINE_ANY_ADDRESS"
+#: The schemes of the addresses of the web.
+WEB_SCHEMES = ("http", "https")
 
 # An address of a statement: a scheme of two characters or more, then a
 # colon (http:, s3:, and file:/etc/passwd, which pandas opens without
@@ -68,9 +70,15 @@ def allowed_endpoints() -> List[str]:
     return os.environ.get(ENDPOINTS_ENV, "").split()
 
 
+def is_web_address(text) -> bool:
+    """Whether *text* is an address of the web (``http:``, ``https:``), the
+    only ones that :func:`any_address` lets through (not ``file:``)."""
+    return is_url(text) and text.split(":", 1)[0].lower() in WEB_SCHEMES
+
+
 def any_address() -> bool:
-    """Whether the statements may fetch any address (not read a file): the
-    sessions of the admins."""
+    """Whether the statements may fetch any address of the web (not read a
+    file): the sessions of the admins."""
     return os.environ.get(ANY_ADDRESS_ENV) == "1"
 
 
@@ -96,7 +104,8 @@ def check_read(path, what: str = "file") -> None:
     if roots is None:
         return
     if is_url(path):
-        if path in allowed_endpoints() or any_address():
+        if path in allowed_endpoints() or (
+                any_address() and is_web_address(path)):
             return
         raise ConfinedError(
             f"This server fetches no address given by a statement: {path}")

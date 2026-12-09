@@ -116,7 +116,10 @@ def test_an_admins_session_fetches_any_address_but_no_file(
     monkeypatch.setenv(ANY_ADDRESS_ENV, "1")
     check_read("https://example.org/ontology.owl", "ontology")
     check_read("https://other.org/sparql", "endpoint")
-    # the files stay confined
+    # the files stay confined, those of file: and the other schemes too
+    for address in ("file:///etc/passwd", "s3://bucket/key", "ftp://h/f"):
+        with pytest.raises(ConfinedError, match="fetches no address"):
+            check_read(address, "ontology")
     with pytest.raises(ConfinedError, match="reads no file"):
         check_read("/etc/passwd")
     with pytest.raises(ConfinedError, match="writes no"):

@@ -183,6 +183,8 @@ class LoadedOntologies(NamedTuple):
     type_predicate: Optional[str] = None
     #: the predicate of each class, by its IRI
     class_names: Mapping[str, str] = MappingProxyType({})
+    #: the predicate of each property, by its IRI
+    property_names: Mapping[str, str] = MappingProxyType({})
     #: the (individual, class IRI) of the rdf:type facts of the files
     stated_types: FrozenSet[Tuple[str, str]] = frozenset()
 
@@ -399,9 +401,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         for name, expressions in constraints.items():
             symbol = Symbol(name=name).cast(UnionOfConjunctiveQueries)
             before = self.program_ir.symbol_table.get(symbol, Union(()))
-            self.program_ir.symbol_table[symbol] = Union(
-                before.formulas + tuple(expressions)
-            )
+            if isinstance(before, Union):  # not a relation read on demand
+                self.program_ir.symbol_table[symbol] = Union(
+                    before.formulas + tuple(expressions)
+                )
         for symbol, expressions in est_knowledge.items():
             rows = {
                 tuple(arg.value for arg in exp.args) for exp in expressions
@@ -416,7 +419,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         self._set_loaded_ontologies(
             class_names=MappingProxyType(
                 {**self._class_names, **onto.class_names()}
-            )
+            ),
+            property_names=MappingProxyType({
+                **self._loaded_ontologies.property_names,
+                **onto.property_names()
+            }),
         )
         if individuals:
             self._set_loaded_ontologies(type_predicate=onto.type_name())
@@ -472,6 +479,13 @@ class NeurolangPDL(QueryBuilderDatalog):
     def ontology_predicates(self):
         """The names of the predicates the loaded ontologies define."""
         return self._loaded_ontologies.predicates
+
+    @property
+    def ontology_names(self):
+        """The predicate of each class, and of each property, of the loaded
+        ontologies, each by its IRI."""
+        loaded = self._loaded_ontologies
+        return loaded.class_names, loaded.property_names
 
     @property
     def connector_symbol(self):

@@ -980,8 +980,8 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
     assert _employees(app) == {(f"{EX}e9",)}
     assert _employees(app) == {(f"{EX}e9",)}
-    per_query = len(queries) // 2  # the classes the rewriting reads
-    assert per_query and len(queries) == 2 * per_query
+    # each class the rewriting reads, once for each query
+    assert len(set(queries)) == 3 and len(queries) == 2 * 3
     monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
     with pytest.raises(PermissionError):
         _employees(app)
