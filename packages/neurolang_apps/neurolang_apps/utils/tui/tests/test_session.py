@@ -866,6 +866,36 @@ def test_uploads_remove_ignores_an_ontology_not_uploaded(app, ontology):
     assert "is the ontology loaded" not in out
 
 
+def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
+    """The ontologies loaded with .ontology are listed in what the
+    assistant knows of the engine, by source."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    app._handle_dot_command(f".ontology {ontology}")
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    ).schema_summary()
+    assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
+        summary
+    )
+    from neurolang_apps.utils import engine_registry
+
+    source = engine_registry.engine_ontology_sources("neurosynth")[0]
+    assert f"- ontology {source} (loaded by the engine)" in summary
+
+
+def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    )
+    app._handle_dot_command(f".ontology {ontology}")
+    assert f"- ontology {ontology} (loaded in the session)" in (
+        context.schema_summary()
+    )
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")

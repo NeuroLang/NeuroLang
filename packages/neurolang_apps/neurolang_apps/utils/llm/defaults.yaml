@@ -24,6 +24,12 @@ assistant:
   verify_rounds: 1        # ReAct: final answers its check may reject
   comment_rules: true     # one more request: a comment line on each rule
 
+# The ratings of the answers (.rate in the REPL) when they are not shared
+# with a feedback server: one JSON line each, in this file beside the
+# user's llm.yaml.
+ratings:
+  file: ratings.jsonl
+
 # The prices of the models, in dollars a million tokens, by provider (its
 # name; ``"*"`` for any) and model: what an answer costs when its provider
 # does not tell it (OpenRouter does) and its assistant has no price of its

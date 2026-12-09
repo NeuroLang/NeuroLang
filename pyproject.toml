@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-apps = ["neurolang-apps"]
+apps = ["neurolang-apps[tui]"]
 tracts = ["neurolang-apps"]
 tui = ["neurolang-apps[tui]"]
 llm = ["neurolang-apps[llm]"]

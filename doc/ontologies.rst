@@ -80,8 +80,11 @@ of the program.  The *ABox*, the facts on individuals, becomes relations: the
 data added with ``add_tuple_set``, or, with ``individuals=True``, every triple
 ``s p o`` as the fact ``p(s, o)``, an ``s rdf:type C`` making ``s`` an
 instance of ``C``, ``C(s)``, as do the types a program states
-(:ref:`ontologies-types`).  On (I), with the Turtle above in
-``deans.ttl`` and loaded from Python as in :ref:`python-ontology`:
+(:ref:`ontologies-types`).  Either way, the ontologies the files declare
+with an IRI, ``<iri> a owl:Ontology``, are the facts of
+``owl:Ontology(iri)``; blank nodes are listed only when the individuals
+are loaded.  On (I), with the Turtle
+above in ``deans.ttl`` and loaded from Python as in :ref:`python-ontology`:
 
 .. code-block:: python
 

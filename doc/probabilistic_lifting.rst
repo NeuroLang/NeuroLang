@@ -3418,6 +3418,34 @@ recursive predicate and the goal are kept. Of a probabilistic query, the
 plan reads the view and has the answers of relational algebra
 (``test_sums_of_products.py``).
 
+Query-restricted grounding of CP-Logic programs
+-----------------------------------------------
+
+The solvers of ``nl_core.probabilistic.cplogic`` (the ProbLog translation
+and the graphical model), which are not among those of
+:class:`~neurolang.frontend.NeurolangPDL`, ground the program. For the
+query :math:`Q(\bar t)`, ``get_query_reachable_predicates`` keeps the
+predicates :math:`R` that :math:`Q` reaches through the antecedents of the
+rules of the intensional database (negated atoms included), and
+``ground_cplogic_program_for_query`` and ``cplogic_to_problog(cpl,
+query_pred)`` ground and translate only the facts, choices and rules of
+:math:`R`.
+
+**Proposition.** The probability of :math:`Q(\bar a)` in the restricted
+program is that in the program.
+
+*Proof.* The rules of :math:`R` have all their body atoms in :math:`R`, so
+the truth of an atom of :math:`R` in a possible world depends only on the
+probabilistic facts and choices of :math:`R` and on the rules of :math:`R`.
+The facts and choices of the other predicates are independent of those of
+:math:`R` (tuple-independence, and a choice is one block), so summing the
+weight of the worlds over them gives 1 and does not change the
+probability of any event on :math:`R`. :math:`\square`
+
+The tests (``cplogic/tests/test_grounding.py``, ``test_problog.py``) compare
+the restricted groundings and the probabilities with those of the whole
+program, with unreachable predicates and chains of rules.
+
 References
 ----------
 
