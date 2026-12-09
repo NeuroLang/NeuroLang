@@ -154,6 +154,7 @@ import hmac
 import http.server
 import importlib.util
 import json
+import math
 import os
 import plistlib
 import queue
@@ -2338,11 +2339,10 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
                      "input and output, in dollars a million tokens")
         if llm.get("timeout") is not None:
             try:
-                kept["timeout"] = float(llm["timeout"])
-                assert kept["timeout"] > 0
-            except (TypeError, ValueError, AssertionError):
-                sys.exit(f"{path}: the timeout of the {what} of {owner} is "
-                         "its seconds a request, above 0")
+                kept["timeout"] = _timeout_of(llm["timeout"])
+            except ValueError as error:
+                sys.exit(f"{path}: the timeout of the {what} of {owner} "
+                         f"{error}")
         return kept
 
     if entry.get("llm") is not None:
@@ -2369,6 +2369,17 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
             entry["budget"] = _budget_of(entry["budget"])
         except ValueError as error:
             sys.exit(f"{path}: the budget of {owner}: {error}")
+
+
+def _timeout_of(timeout) -> float:
+    """Return the *timeout* of the requests to a model, its seconds."""
+    try:
+        seconds = float(timeout)
+    except (TypeError, ValueError):
+        seconds = 0.0
+    if isinstance(timeout, bool) or not 0 < seconds < math.inf:
+        raise ValueError("is its seconds a request, above 0")
+    return seconds
 
 
 def _budget_of(budget) -> dict:
@@ -3177,10 +3188,9 @@ def _assistant_of(llm: dict, old: dict) -> dict:
     timeout = llm.get("timeout") or old.get("timeout")  # not on the form
     if timeout:
         try:
-            kept["timeout"] = float(timeout)
-            assert kept["timeout"] > 0
-        except (TypeError, ValueError, AssertionError):
-            raise ValueError("A timeout is its seconds a request, above 0")
+            kept["timeout"] = _timeout_of(timeout)
+        except ValueError as error:
+            raise ValueError(f"A timeout {error}") from None
     price = llm.get("price") or old.get("price")
     if price:
         try:

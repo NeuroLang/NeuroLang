@@ -2309,6 +2309,19 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
         users, "guest:abc", [])[0]
 
 
+def test_the_users_file_has_a_timeout_for_an_assistant(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]))
+    text = users.path.read_text()
+    llm = "groups:\n  guest:\n    llm: {provider: openai, key: k, timeout: %s}\n"
+    users.path.write_text(text + llm % "180")
+    guest = serve.read_users_file(users.path)[1]["guest"]
+    assert guest["llm"]["timeout"] == 180.0
+    for bad in ("0", "-5", "x", ".inf", "true"):
+        users.path.write_text(text + llm % bad)
+        with pytest.raises(SystemExit, match="timeout"):
+            serve.read_users_file(users.path)
+
+
 def test_the_welcome_message_is_the_guest_groups(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("a", ["admin"]))
     assert users.welcome() == ""
