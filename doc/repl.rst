@@ -238,6 +238,9 @@ SPARQL endpoint, of which only these triples are read
 
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
+With ``--live``, only the ontology is read: its classes and properties are
+asked of the endpoint when a query reads them, and nothing is kept.
+
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
 ``.n3``, ``.jsonld``) and loads it with ``.ontology NAME``: a server loads

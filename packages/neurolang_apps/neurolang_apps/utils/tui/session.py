@@ -750,7 +750,7 @@ def cmd_load(app, arg: str) -> None:
 ONTOLOGY_USAGE = (
     ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
     "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--individuals] [--names local|prefixed]"
+    "--classes-under IRI [--live] [--individuals] [--names local|prefixed]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -773,15 +773,16 @@ def cmd_ontology(app, arg: str) -> None:
     which fetches no address and reads none of its files for a statement
     (neurolang.confine), an uploaded one only. With ``--query``,
     ``--graph`` or ``--classes-under``, the address is that of a SPARQL
-    endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`). ``.clear``
-    removes it."""
+    endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`), whose classes
+    and properties the queries ask for at each query with ``--live``.
+    ``.clear`` removes it."""
     from .nifti import SaveError, split_args
     from .. import sparql_endpoint
 
     try:
         words, options = split_args(
-            arg, {"--individuals": 0, "--names": 1, "--format": 1,
-                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+            arg, {"--individuals": 0, "--live": 0, "--names": 1,
+                  "--format": 1, **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
@@ -800,7 +801,13 @@ def cmd_ontology(app, arg: str) -> None:
             entry[key] = options[option][0]
     if any(key in entry for key in _ENDPOINT_OPTIONS.values()):
         entry["endpoint"] = entry.pop("url")
+        if "--live" in options:
+            entry["live"] = True
         source = sparql_endpoint.describe(entry)
+    elif "--live" in options:
+        _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "
+                     f"{ONTOLOGY_USAGE}")
+        return
     else:
         source = words[0]
     if source in app.loaded_ontologies or source in _engine_ontologies(app):
@@ -823,6 +830,7 @@ def cmd_ontology(app, arg: str) -> None:
                          "then .ontology NAME loads it")
             return
     known = set(getattr(app._nl, "ontology_predicates", ()))
+    live = sparql_endpoint.live_relations(app._nl)
     data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
     try:
         engine_registry.load_ontology_entry(
@@ -831,7 +839,10 @@ def cmd_ontology(app, arg: str) -> None:
     except Exception as exc:
         _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
-    added = sorted(set(app._nl.ontology_predicates) - known)
+    added = sorted(
+        (set(app._nl.ontology_predicates) - known)
+        | (sparql_endpoint.live_relations(app._nl) - live)
+    )
     app.loaded_ontologies[source] = added
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(

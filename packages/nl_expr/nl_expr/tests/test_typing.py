@@ -3,6 +3,8 @@ import pytest
 import typing
 
 from .. import expressions
+from ..type_system import Unknown
+from ..typed_symbol_table import TypedSymbolTable
 
 C_ = expressions.Constant
 S_ = expressions.Symbol
@@ -184,3 +186,24 @@ def test_symbols_by_type_kept_until_a_table_changes(monkeypatch):
     assert S_('e') in inner.symbols_by_type(int)
     del inner[S_('b')]
     assert S_('b') not in inner.symbols_by_type(int)
+
+
+def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
+    """The index of the symbols by type forgets what a symbol was when its
+    value is replaced by one of another type: the relations of a type
+    listed the old value too, the one that was kept depending on the hash
+    seed."""
+    table = TypedSymbolTable()
+    first = expressions.Constant[typing.AbstractSet[typing.Tuple[Unknown]]](
+        frozenset(), auto_infer_type=False, verify_type=False
+    )
+    second = expressions.Constant[typing.AbstractSet[typing.Tuple[str]]](
+        frozenset({("a",)}), auto_infer_type=False, verify_type=False
+    )
+    symbol = expressions.Symbol("p")
+    table[symbol] = first
+    table[symbol] = second
+    assert first.type not in table.types()  # no empty bucket left
+    assert table.symbols_by_type(first.type, False) == {}
+    assert dict(table.symbols_by_type(typing.AbstractSet)) == {symbol: second}
+    assert table[symbol] is second

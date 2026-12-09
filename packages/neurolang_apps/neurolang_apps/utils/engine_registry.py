@@ -2151,9 +2151,14 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.  It returns the
     names of the predicates the ontology adds.
     """
-    if entry.get("endpoint"):
-        from . import sparql_endpoint
+    from . import sparql_endpoint
 
+    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
+    live = entry.get("live")
+    if live:
+        sparql_endpoint.check_live(entry, options)
+        before = nl.ontology_names
+    if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
         ))]
@@ -2164,9 +2169,10 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         if isinstance(source, str) else source
         for source in sources
     ]
-    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
     known = set(getattr(nl, "ontology_predicates", ()))
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
+    if live:
+        sparql_endpoint.register_live_relations(nl, entry, before)
     return sorted(set(nl.ontology_predicates) - known)
 
 

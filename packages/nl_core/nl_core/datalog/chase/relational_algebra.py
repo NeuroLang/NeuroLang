@@ -27,7 +27,8 @@ from ..expressions import Conjunction, Implication
 from ..instance import MapInstance
 from ..range_restriction import check_predicate_arity
 from ..translate_to_named_ra import TranslateToNamedRAWithNaryJoins
-from ..wrapped_collections import (WrappedNamedRelationalAlgebraFrozenSet,
+from ..wrapped_collections import (OnDemandRelationalAlgebraSet,
+                                   WrappedNamedRelationalAlgebraFrozenSet,
                                    WrappedRelationalAlgebraSet)
 
 
@@ -346,8 +347,7 @@ class ChaseNamedRelationalAlgebraMixin:
 
         return res
 
-    @staticmethod
-    def ra_symbol_table(predicates, instance, restriction_instance):
+    def ra_symbol_table(self, predicates, instance, restriction_instance):
         """
         Return the symbol table the RA plan of ``predicates`` runs on.
 
@@ -357,13 +357,20 @@ class ChaseNamedRelationalAlgebraMixin:
         Those of ``instance`` are looked up when the plan reads them, not
         copied: copying them all, at every step of the chase, cost a
         quarter of an empty step.
+
+        A predicate whose value in the program is a constant holding an
+        :class:`~..wrapped_collections.OnDemandRelationalAlgebraSet` is
+        bound to the rows that set gives for the atoms reading it, kept
+        by the chase for the whole query (:meth:`_on_demand_rows`).
         """
         symbol_table = _RelationsOrEmpty({}, instance)
         positive = {
             predicate.functor for predicate in predicates
             if isinstance(predicate, FunctionApplication)
         }
-        used = set().union(*(predicate._symbols for predicate in predicates))
+        used = {
+            atom.functor for atom in self._relational_atoms(predicates)
+        }
         # Differential evaluation: a positive body predicate is bound to the
         # delta alone, without merging it with the instance, which would
         # cost as much as the relation; the other predicates of the rule
@@ -383,7 +390,32 @@ class ChaseNamedRelationalAlgebraMixin:
                     symbol_table[k].value | v.value,
                     auto_infer_type=False, verify_type=False,
                 )
+        program_symbols = self.datalog_program.symbol_table
+        for k in used:
+            stored = program_symbols.get(k)
+            if isinstance(stored, Constant) and isinstance(
+                stored.value, OnDemandRelationalAlgebraSet
+            ):
+                symbol_table[k] = self._on_demand_rows(
+                    k, stored.value, self._relational_atoms(predicates)
+                )
         return symbol_table
+
+    def _on_demand_rows(self, functor, on_demand, atoms):
+        """The rows of *on_demand*, the relation of *functor*, for the
+        *atoms* of a body that read it. They are kept by the chase, and by
+        the stratified chase for its strata: a query asks the source once,
+        another query asks it again."""
+        atoms = tuple(atom for atom in atoms if atom.functor == functor)
+        cache = self.__dict__.setdefault("on_demand_rows", {})
+        key = functor, frozenset(
+            tuple(arg if isinstance(arg, Constant) else None
+                  for arg in atom.args)
+            for atom in atoms
+        )  # the variables do not change what the source gives
+        if key not in cache:
+            cache[key] = on_demand.rows(atoms)
+        return cache[key]
 
     def _rule_substitutions(
         self, rule, predicates, instance, restriction_instance

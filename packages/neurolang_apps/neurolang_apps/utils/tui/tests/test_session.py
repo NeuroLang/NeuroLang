@@ -997,3 +997,55 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     app._handle_dot_command(".clear")
     app._handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
+
+
+def test_ontology_live_asks_the_endpoint_at_each_query(
+    app, monkeypatch, tmp_path
+):
+    """With --live, the classes and properties of the endpoint are asked
+    for when a query reads them; a confined server asks only the endpoints
+    its admin allows."""
+    import json
+
+    from neurolang.confine import CONFINE_ENV, ENDPOINTS_ENV
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    queries = []
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(TRIPLES, "application/n-triples")
+        queries.append(query)
+        rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+        return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    address = "https://example.org/sparql"
+    command = f".ontology {address} --classes-under {EX}Employee --live"
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
+    app._handle_dot_command(command)
+    assert "fetches no address" in _said(app) and queries == []
+    monkeypatch.setenv(ENDPOINTS_ENV, address)
+    app._handle_dot_command(command)
+    assert "loaded the ontology" in _said(app)
+    # the live relations are listed with the ontology's predicates
+    (listed,) = app.loaded_ontologies.values()
+    assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
+    assert _employees(app) == {(f"{EX}e9",)}
+    assert _employees(app) == {(f"{EX}e9",)}
+    # each class the rewriting reads, once for each query
+    assert len(set(queries)) == 3 and len(queries) == 2 * 3
+    monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
+    with pytest.raises(PermissionError):
+        _employees(app)
+
+
+def test_ontology_live_asks_an_endpoint(app):
+    app._handle_dot_command(".ontology staff.ttl --live")
+    assert "--live asks a SPARQL endpoint" in _said(app) and app.failed
