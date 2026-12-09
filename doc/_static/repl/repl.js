@@ -917,8 +917,9 @@ function showUploads(listed) {
     for (const relation of file.engine ? [] : file.loaded) {
       actions.append(iconButton("rename", "Rename", `Rename ${relation}, loaded from ${name}`, () => renameRelation(relation)));
     }
-    // The engine's tractogram is listed to be indexed again, never removed.
-    if (!file.engine) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
+    // The engine's tractogram is listed to be indexed again, never removed;
+    // nor an ontology loaded, which stays in the session (.clear removes it).
+    if (!file.engine && file.ontology === undefined) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
     row.append(actions);
     return row;
   }));
