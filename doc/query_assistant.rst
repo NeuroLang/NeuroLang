@@ -152,6 +152,14 @@ and text-to-SPARQL systems.
     requests of the check go to that provider: a smaller model checks
     faster than the one writing the query.
 
+    Before that check, a final answer naming an entity by its
+    identifier or IRI, when the entity has a label, is rejected: the
+    agent is asked to name it by its label, through the predicate of its
+    labels, so that the reader can check the query by reading it. The
+    predicates (entity, label) of the labels are ``label_predicates``
+    (``neurolang:label`` and ``rdf-schema:label``, those of the
+    ontologies, by default).
+
 With ``samples`` above 1, either strategy answers that many times, at a
 temperature of at least 0.7, and the answer whose rows most of them give
 is kept (self-consistency). With ``fallback_provider: NAME``, a provider
@@ -279,6 +287,7 @@ order:
       timeout: 60
       preview_rows: 10
       verify_rounds: 1       # ReAct: answers back-translation may reject
+      label_predicates: ["neurolang:label", "rdf-schema:label"]
       # verify_provider: anthropic   # the provider of that check
       comment_rules: true    # a comment line on each rule of the query
 

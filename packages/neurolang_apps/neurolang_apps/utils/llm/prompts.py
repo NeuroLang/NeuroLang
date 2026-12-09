@@ -166,6 +166,9 @@ Work in steps:
 2. Write the query with these constants and the classes of the answers
    the question names, and run it with run_query: check that it gives
    the kind of rows the question asks for, and correct it otherwise.
+   Name an entity that has a label by its label, through the predicate
+   of its labels, never by its identifier or IRI, and return the labels
+   of the answers: the reader checks the query by reading it.
 3. As soon as run_query shows the right rows, call final_answer with
    its explanation only: the query you ran last is the answer (give
    `query` only to answer with another one). Return what the question asks for and, as answers of
@@ -409,6 +412,24 @@ def verification_rejection(english: str, reason: str) -> str:
         f"returns: {english}\nThis does not answer the question: {reason}\n"
         "Correct the query, check it with run_query and call final_answer "
         "again."
+    )
+
+
+def identifier_rejection(labels: dict) -> str:
+    """
+    Return the observation rejecting a final answer naming entities by
+    identifier: *labels* are their (label, predicate of the label), by
+    identifier.
+    """
+    named = "; ".join(
+        f"{v!r} is {p}({v!r}, {l!r})" for v, (l, p) in labels.items()
+    )
+    return (
+        "The answer is rejected: the query names entities by identifier, "
+        f"which its reader cannot check: {named}. Name each by its label "
+        "instead, through the predicate of its labels, return the labels "
+        "of the answers, check the query with run_query and call "
+        "final_answer again."
     )
 
 

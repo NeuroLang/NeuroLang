@@ -161,6 +161,10 @@ class AssistantConfig:
     turns the verification off. Those two requests go to the provider
     *verify_provider* (a name in the file), if any, else to the agent's:
     a smaller model checks faster than the one writing the query.
+    *label_predicates* name the relations (entity, label) of the labels
+    of the entities: a final answer of the ReAct agent naming a labelled
+    entity by its identifier or IRI is rejected, within *verify_rounds*,
+    to be written with its label, which its reader can check.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -179,6 +183,9 @@ class AssistantConfig:
     query_memory_mb: float = _ASSISTANT["query_memory_mb"]
     verify_rounds: int = _ASSISTANT["verify_rounds"]
     comment_rules: bool = _ASSISTANT["comment_rules"]
+    label_predicates: list = field(
+        default_factory=lambda: list(_ASSISTANT["label_predicates"])
+    )
 
 
 @dataclass(frozen=True)
