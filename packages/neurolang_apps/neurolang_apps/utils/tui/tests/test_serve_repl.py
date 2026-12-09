@@ -2438,6 +2438,8 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
 
 def test_the_users_file_has_a_timeout_for_an_assistant(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("a", ["admin"]))
+    users.change_group("guest", welcome="x")  # the file in its full form
+    users.change_group("guest", welcome="")
     text = users.path.read_text()
     llm = "groups:\n  guest:\n    llm: {provider: openai, key: k, timeout: %s}\n"
     users.path.write_text(text + llm % "180")
