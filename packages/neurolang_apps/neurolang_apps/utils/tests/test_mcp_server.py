@@ -580,6 +580,35 @@ class TestFinalAnswer:
         assert "bob" in (folder / "rows.csv").read_text()
         assert links["rows"] == (folder / "rows.csv").resolve().as_uri()
 
+    def test_a_failed_run_keeps_no_answer_and_no_earlier_rows(
+        self, session, tmp_path, monkeypatch
+    ):
+        from neurolang_apps.utils.tui.web import WebRepl
+
+        class Failed:
+            html, tables, failed = "it broke", [], True
+
+        session.repl("ans(n) :- person(n, 5)")  # rows of an earlier query
+        seen = []
+
+        def submit(repl, text):
+            seen.append((repl, repl.max_rows, repl.app.agent_run))
+            return Failed()
+
+        monkeypatch.setattr(WebRepl, "submit", submit)
+        result = _answer(session)
+        assert result.is_error
+        assert "it broke" in _said(result)
+        # what was set to run the answer is set back
+        [(repl, rows, shown)] = seen
+        assert rows == session.limits["answer_rows"]
+        assert shown.program != "ans(n) :- person(n, 5)"
+        assert repl.max_rows == session.limits["max_rows"]
+        assert repl.app.agent_run.program == "ans(n) :- person(n, 5)"
+        assert not session.answers
+        assert not list(tmp_path.glob("*/a1/rows.csv"))
+        assert not list(tmp_path.glob("*/index.html"))
+
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
         first = session.final_answer(query, "None.", ["none"], "who is 40?")
@@ -737,6 +766,16 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     )
     assert result.structured_content["id"] == "a2"
     assert not [c for c in result.content if c.type == "image"]
+
+
+def test_the_index_links_the_files_of_each_answer_in_order(session):
+    _answer(session)
+    result = _answer(session)
+    page = (session.store.root / "index.html").read_text()
+    assert result.structured_content["id"] == "a2"
+    for ident in ("a1", "a2"):
+        rows, query = f"{ident}/rows.csv", f"{ident}/query.dl"
+        assert 0 < page.index(rows) < page.index(query)
 
 
 def test_the_assistant_settings_need_no_provider(tmp_path):

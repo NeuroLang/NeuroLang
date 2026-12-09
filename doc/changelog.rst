@@ -946,6 +946,10 @@ Unreleased
   has no such name), *Run* on an empty box says so, and the buttons that put
   a query in the box (*Use in a query*, *Map the studies*) bring it into
   view and say that *Run* runs it.
+- The MCP server's ``final_answer`` whose query fails to run is an error and
+  keeps no answer: it wrote the rows and images of the query run before as
+  its own. The page of the answers links every file of an answer with
+  several results.
 - The MCP server reports a failure as a tool error (``isError``), so that the
   client shows it to its model: a ``repl`` that fails, a ``final_answer``
   that is rejected, and a ``check_query`` or ``run_query`` that fails.
