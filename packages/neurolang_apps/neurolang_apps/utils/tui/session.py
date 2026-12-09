@@ -388,6 +388,7 @@ def cmd_clear(app, arg: str) -> None:
     open_session_scope(app._nl)
     app.loaded_relations.clear()
     app.loaded_ontologies.clear()
+    app.ontology_descriptions.clear()
     for line in lines or ["nothing to clear"]:
         app.console.print(line, style="green", markup=False)
 
@@ -749,8 +750,9 @@ def cmd_load(app, arg: str) -> None:
 
 ONTOLOGY_USAGE = (
     ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
-    "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--live] [--individuals] [--names local|prefixed]"
+    "[--format FORMAT] [--description TEXT] | .ontology ENDPOINT "
+    "--query CONSTRUCT|--graph IRI|--classes-under IRI [--live] "
+    "[--individuals] [--names local|prefixed] [--description TEXT]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -775,6 +777,7 @@ def cmd_ontology(app, arg: str) -> None:
     ``--graph`` or ``--classes-under``, the address is that of a SPARQL
     endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`), whose classes
     and properties the queries ask for at each query with ``--live``.
+    ``--description`` tells the assistant what the ontology is about.
     ``.clear`` removes it."""
     from .nifti import SaveError, split_args
     from .. import sparql_endpoint
@@ -782,7 +785,8 @@ def cmd_ontology(app, arg: str) -> None:
     try:
         words, options = split_args(
             arg, {"--individuals": 0, "--live": 0, "--names": 1,
-                  "--format": 1, **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+                  "--format": 1, "--description": 1,
+                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
@@ -848,6 +852,9 @@ def cmd_ontology(app, arg: str) -> None:
         | (sparql_endpoint.live_relations(app._nl) - live)
     )
     app.loaded_ontologies[source] = added
+    app.ontology_descriptions[source] = " ".join(
+        options.get("--description", [""])[0].split()
+    )
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(
         f"loaded the ontology {source}: {_plural(len(added), 'predicate')}"

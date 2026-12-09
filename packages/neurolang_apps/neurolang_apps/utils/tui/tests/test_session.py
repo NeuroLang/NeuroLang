@@ -896,6 +896,63 @@ def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     )
 
 
+def _ontology_line(app, source):
+    """The line of the schema the assistant reads about *source*."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies,
+        app.ontology_descriptions,
+    ).schema_summary()
+    return next(
+        line for line in summary.splitlines()
+        if line.startswith(f"- ontology {source} (loaded in the session)")
+    )
+
+
+def test_ontology_description_is_told_to_the_assistant(app, ontology):
+    """``--description`` is kept for the session, on one line, and ends the
+    line of the ontology in the schema the assistant reads."""
+    app._handle_dot_command(
+        f".ontology {ontology} --description 'Staff of the lab.\n  Managers "
+        "are  employees.'"
+    )
+    text = "Staff of the lab. Managers are employees."
+    assert app.ontology_descriptions == {str(ontology): text}
+    assert _ontology_line(app, ontology).endswith(
+        f"2 predicates \u2014 {text}"
+    )
+
+
+def test_ontology_without_description_is_listed_as_before(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    assert _ontology_line(app, ontology).endswith("2 predicates")
+
+
+def test_ontology_description_is_cut(app, ontology):
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    chars = DEFAULTS["ontology"]["description_chars"]
+    app._handle_dot_command(f".ontology {ontology} --description {'x' * 2000}")
+    line = _ontology_line(app, ontology)
+    assert line.endswith("\u2014 " + "x" * chars)
+
+
+def test_clear_removes_the_description_and_a_reload_resets_it(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description first")
+    app._handle_dot_command(".clear")
+    assert app.ontology_descriptions == {}
+    app._nl.add_tuple_set([("alice",)], name="Manager")
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "first" not in _ontology_line(app, ontology)
+
+
+def test_ontology_description_needs_a_text(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description")
+    assert "--description takes 1 value" in _said(app) and app.failed
+    assert app.loaded_ontologies == {}
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")

@@ -189,6 +189,8 @@ class InteractiveTuiApp:
         self.loaded_relations: dict = {}
         # The predicates of the ontologies loaded with .ontology, by source.
         self.loaded_ontologies: dict = {}
+        # What each of them is about, for the assistant (--description).
+        self.ontology_descriptions: dict = {}
         # The files the page uploaded, by name (.load NAME, .image NAME).
         self.uploads = Uploads()
         # On an engine of tractography (engines/tracts), .load_tractogram

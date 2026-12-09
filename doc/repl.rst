@@ -241,6 +241,12 @@ SPARQL endpoint, of which only these triples are read
 With ``--live``, only the ontology is read: its classes and properties are
 asked of the endpoint when a query reads them, and nothing is kept.
 
+``--description TEXT`` (any source) tells the query assistant what the
+ontology is about and what its classes and properties mean: the text, put
+on one line and cut at 500 characters (``ontology.description_chars`` of
+the assistant's ``defaults.yaml``), ends the line of the ontology in the
+schema the assistant reads, until ``.clear``.
+
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
 ``.n3``, ``.jsonld``) and loads it with ``.ontology NAME``: a server loads
@@ -402,7 +408,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
