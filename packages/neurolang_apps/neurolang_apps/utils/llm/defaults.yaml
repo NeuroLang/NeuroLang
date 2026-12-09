@@ -55,6 +55,9 @@ mcp:
   max_output_chars: 80000
   inspect_probes: 12      # queries inspect runs at most, to cut a query
   probe_budget: 60.0      # seconds for all probes of one call
+  why_depth: 4            # levels of rules why expands a row's derivation to
+  why_probes: 30          # queries why runs at most, within probe_budget
+  why_indent: 2           # spaces a level of why's derivation is indented by
 
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the
