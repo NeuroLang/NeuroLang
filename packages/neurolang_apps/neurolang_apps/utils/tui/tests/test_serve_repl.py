@@ -2,6 +2,7 @@
 
 import base64
 import importlib.util
+import functools
 import hashlib
 import json
 import os
@@ -2736,7 +2737,7 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     mails = queue.Queue()
     server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
                                orcid_client=fake,
-                               notify=lambda *r: mails.put(r))
+                               notify=functools.partial(lambda put, *r: put(r), mails.put))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
     try:
@@ -2781,8 +2782,10 @@ def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
 
     def answers(**options):
+        sessions = _FakeSessions()
+        sessions.info = lambda: []
         server = serve.make_server(
-            tmp_path, "127.0.0.1", 0, _FakeSessions(), users=users,
+            tmp_path, "127.0.0.1", 0, sessions, users=users,
             guests=True, guest_questions=2, **options)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         port = server.server_address[1]
