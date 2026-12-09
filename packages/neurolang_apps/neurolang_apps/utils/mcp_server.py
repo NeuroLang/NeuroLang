@@ -22,6 +22,7 @@ waits for it. The calls run one at a time, on the one session.
 
 import asyncio
 import base64
+import functools
 import html
 import json
 import logging
@@ -1098,7 +1099,10 @@ def server(session: McpSession):
         log_level="WARNING",  # INFO logs every rewrite of the engine
     )
 
-    @mcp.tool()
+    # A text result is not also given as structured content.
+    text_tool = functools.partial(mcp.tool, structured_output=False)
+
+    @text_tool()
     async def ask(
         question: str, refine: str = "", full: bool = False
     ) -> str:
@@ -1121,15 +1125,15 @@ def server(session: McpSession):
             name, arguments, lambda: session.call(name, **arguments)
         )
 
-    @mcp.tool(description=described["list_predicates"])
+    @text_tool(description=described["list_predicates"])
     async def list_predicates() -> str:
         return await _called("list_predicates")
 
-    @mcp.tool(description=described["describe_predicate"])
+    @text_tool(description=described["describe_predicate"])
     async def describe_predicate(name: str) -> str:
         return await _called("describe_predicate", name=name)
 
-    @mcp.tool(description=described["search_values"])
+    @text_tool(description=described["search_values"])
     async def search_values(
         pattern: str, predicate: str = "", column: str = ""
     ) -> str:
@@ -1138,11 +1142,11 @@ def server(session: McpSession):
             predicate=predicate or None, column=column or None,
         )
 
-    @mcp.tool(description=described["check_query"])
+    @text_tool(description=described["check_query"])
     async def check_query(query: str) -> str:
         return await _called("check_query", query=query)
 
-    @mcp.tool(description=described["run_query"])
+    @text_tool(description=described["run_query"])
     async def run_query(query: str) -> str:
         return await _called("run_query", query=query)
 
@@ -1164,7 +1168,7 @@ def server(session: McpSession):
             lambda: session.final_answer(query, explanation, comments),
         )
 
-    @mcp.tool()
+    @text_tool()
     async def list_answers() -> str:
         """
         The answers of this session and of the earlier ones (kept 7 days),
@@ -1173,7 +1177,7 @@ def server(session: McpSession):
         """
         return await _logged("list_answers", {}, session.list_answers)
 
-    @mcp.tool()
+    @text_tool()
     async def status() -> str:
         """
         What this server is: its engine and grid, where the files of the
@@ -1182,7 +1186,7 @@ def server(session: McpSession):
         """
         return await _logged("status", {}, session.status)
 
-    @mcp.tool()
+    @text_tool()
     async def examples(topic: str = "") -> str:
         """
         The example questions of the assistant's bank on this engine: the
@@ -1192,7 +1196,7 @@ def server(session: McpSession):
             "examples", {"topic": topic}, lambda: session.examples(topic)
         )
 
-    @mcp.tool()
+    @text_tool()
     async def repl(text: str, max_rows: int = MAX_ROWS) -> str:
         """
         Run text in the NeuroLang REPL session, as typed at its prompt:

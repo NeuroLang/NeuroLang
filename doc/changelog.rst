@@ -775,6 +775,9 @@ Unreleased
 
 **Bug fixes:**
 
+- The MCP server returns the text of a tool's result once: it no longer adds
+  it as structured content, which some clients show escaped.
+
 - In the terminal REPL, ``.refine`` puts the last answer's query in the
   prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
   user's ``llm.yaml``, even when the answers are not shared with a
