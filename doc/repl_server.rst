@@ -817,9 +817,10 @@ An assistant set for the guests reaches the sessions guests start from then
 on, not those already open.
 
 With ``--orcid`` (so that a guest can ask for an account), a guest who has
-asked ``--guest-questions`` questions of the assistant finds, after each
-answer, a link to sign in with ORCID.  The questions are counted since the
-server started.  The activity page's *Group* filter, set to ``guest``, shows
+answered ``--guest-questions`` questions of the assistant finds, under each
+answer from then on, a link to sign in with ORCID.  The questions are
+counted for each login of a guest (and a guest who signs in again counts
+from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
 what the guests ran (with ``--activity-db``).
 
 MCP clients

@@ -234,8 +234,8 @@ LOGIN_DAYS = 7
 # that group an assistant, which they answer with.
 GUEST_PREFIX = "guest:"
 GUEST_GROUP = "guest"
-# What follows the answers to a guest who asked the questions allowed
-# (--guest-questions).
+# What the page shows under the answers to a guest who asked the questions
+# allowed (--guest-questions).
 SIGN_UP_NOTE = ('<p><a href="/logout">Sign in with ORCID</a> and ask for an '
                 "account to go on with your own sessions.</p>")
 #: The characters of the welcome message of the login page, at most.
@@ -1908,7 +1908,7 @@ class LocalHandler(Handler):
                     and self.user.startswith(GUEST_PREFIX):
                 self.guest_asked[self.user] += 1
                 if self.guest_asked[self.user] >= self.guest_questions:
-                    reply["html"] = reply.get("html", "") + SIGN_UP_NOTE
+                    reply["notice"] = SIGN_UP_NOTE
             return self._json(reply)
         if action == "llm":
             backend.set_llm(**body)

@@ -625,6 +625,23 @@ def test_a_certificate_that_cannot_serve_says_why(
         serve.tls_context(tmp_path / "none.pem", key)
 
 
+def test_the_options_of_the_guests_and_the_mail(serve, tmp_path):
+    for options in (["--guest-questions", "-1"],
+                    ["--notify-email", "admin@example.org"]):
+        with pytest.raises(SystemExit):
+            serve.parse_args(options)
+    args = serve.parse_args([
+        "--users", str(tmp_path / "u.yaml"), "--local", "--guests",
+        "--guest-questions", "5", "--orcid", str(tmp_path / "o.yaml"),
+        "--notify-email", "admin@example.org", "--smtp-host", "smtp.example"])
+    command = serve.service_command(args)
+    after = dict(zip(command, command[1:]))
+    assert after["--guest-questions"] == "5"
+    assert after["--notify-email"] == "admin@example.org"
+    assert after["--smtp-host"] == "smtp.example"
+    assert after["--smtp-port"] == "25"
+
+
 def test_key_needs_cert(serve):
     with pytest.raises(SystemExit):
         serve.parse_args(["--key", "key.pem"])
@@ -2808,17 +2825,18 @@ def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):
         cookie = {"Cookie": _guest(port)[1]}
         try:
             return [_json_at(port, "POST", "/api/submit", cookie,
-                             {"text": text})[1]["html"]
+                             {"text": text})[1]
                     for text in (".ask a", "x", ".ask b", ".ask c")]
         finally:
             server.shutdown()
             server.server_close()
 
     first, other, second, third = answers(orcid_client=_FakeOrcid({}))
-    assert first == ".ask a" and other == "x" and second.startswith(".ask b")
-    assert serve.SIGN_UP_NOTE in second and serve.SIGN_UP_NOTE in third
+    assert [a.get("notice") for a in (first, other, second, third)] == [
+        None, None, serve.SIGN_UP_NOTE, serve.SIGN_UP_NOTE]
+    assert second["html"] == ".ask b"  # the answer is as it was
     # no way to sign up, no note
-    assert serve.SIGN_UP_NOTE not in "".join(answers())
+    assert not any("notice" in answer for answer in answers())
 
 
 def test_an_admin_declines_a_request(orcid_server):

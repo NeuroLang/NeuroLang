@@ -776,6 +776,7 @@ const workerMessages = {
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
     if (!data.failed) session.add(lastRun);
     showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
+    if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
     // A failure without a table hides the last result, not to be taken for its own.
