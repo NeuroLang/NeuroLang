@@ -1402,7 +1402,7 @@ $("endpoint-form").addEventListener("submit", async (event) => {
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
   try {
-    const { bytes, extension } = await constructTriples(url, query);
+    const { bytes, extension } = await constructTriples(url, query || SETTINGS.sparql.default_query);
     $("endpoint-form").hidden = true;
     await uploadBytes(name || endpointFileName(url, extension), bytes);
   } catch (error) {

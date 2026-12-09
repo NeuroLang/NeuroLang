@@ -48,6 +48,7 @@ undo:                   # the history of the question and query boxes
 
 sparql:                 # the triples of a SPARQL endpoint, loaded as an ontology
   timeout_s: 120        # seconds the endpoint has to answer
+  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d } WHERE { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) } LIMIT 100000"   # asked when the page gives only the address: the class hierarchy, never the whole endpoint
   formats:              # the RDF replies accepted, in order, and the extension of the file of each
     application/n-triples: .nt
     text/turtle: .ttl

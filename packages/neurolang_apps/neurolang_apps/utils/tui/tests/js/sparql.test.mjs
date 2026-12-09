@@ -26,3 +26,8 @@ test("a reply that is not triples, or an error, is refused", async () => {
 test("the file is named by the host of the endpoint", () => {
   assert.equal(endpointFileName("https://bgee.org/sparql", ".ttl"), "bgee.org.ttl");
 });
+
+test("the query asked when the page gives only an address is a CONSTRUCT, bounded", async () => {
+  const { SETTINGS } = await import("../../../../../../../doc/_static/repl/settings.js");
+  assert.match(SETTINGS.sparql.default_query, /^CONSTRUCT .* LIMIT \d+$/);
+});

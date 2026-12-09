@@ -671,7 +671,7 @@
       </form>
       <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
         <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
-        <label>CONSTRUCT query <textarea id="endpoint-query" required rows="4" spellcheck="false" placeholder="CONSTRUCT { ?c a owl:Class ; rdfs:subClassOf ?d } WHERE { ?c rdfs:subClassOf ?d }"></textarea></label>
+        <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="optional: without one, the endpoint's class hierarchy (its rdfs:subClassOf triples) is asked"></textarea></label>
         <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
         <button class="primary">Load</button>
         <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates.</p>
