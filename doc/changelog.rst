@@ -29,6 +29,9 @@ Unreleased
   identifier or IRI when the entity has a label, and asks for the label
   instead, so that the reader can check the query
   (``assistant.label_predicates`` of ``llm.yaml``).
+- The REPL server: the assistant of a user or a group (``llm``) has a
+  ``timeout``, the seconds a request to its model may take (60 by default),
+  for a model that thinks at length.
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
   (by default the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the

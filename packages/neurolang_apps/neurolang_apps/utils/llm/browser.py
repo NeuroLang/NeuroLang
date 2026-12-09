@@ -109,16 +109,20 @@ CLAUDE_CODE = "claude-code"
 def browser_config(
     provider_id: str, api_key: str = "", model: str = "", base_url: str = "",
     price: Optional[dict] = None, effort: str = "",
+    timeout: Optional[float] = None,
 ) -> LLMConfig:
     """
     Return the configuration of the assistant using *provider_id* with
-    *api_key*, its *model* and *base_url* defaulting to the provider's.
+    *api_key*, its *model* and *base_url* defaulting to the provider's, and
+    its requests taking *timeout* seconds at most, if given.
 
     Raise ValueError for an unknown provider, or a custom one without
     the address of its API.
     """
     from .config import check_effort
 
+    assistant = AssistantConfig(timeout=timeout) if timeout \
+        else AssistantConfig()
     if provider_id == CLAUDE_CODE:  # the sign-in of the server: no key
         provider = ProviderConfig(
             name=CLAUDE_CODE, api=CLAUDE_CODE, model=model or "sonnet",
@@ -126,7 +130,7 @@ def browser_config(
             effort=check_effort(CLAUDE_CODE, effort or None, "the assistant"),
         )
         return LLMConfig(
-            {CLAUDE_CODE: provider}, CLAUDE_CODE, AssistantConfig()
+            {CLAUDE_CODE: provider}, CLAUDE_CODE, assistant
         )
     if provider_id not in PROVIDERS:
         raise ValueError(f"Unknown provider {provider_id!r}.")
@@ -142,7 +146,7 @@ def browser_config(
         key=api_key.strip(), price=price,
         effort=check_effort(entry["api"], effort or None, "the assistant"),
     )
-    return LLMConfig({provider_id: provider}, provider_id, AssistantConfig())
+    return LLMConfig({provider_id: provider}, provider_id, assistant)
 
 
 def new_xhr():

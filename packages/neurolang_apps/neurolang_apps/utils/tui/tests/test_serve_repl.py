@@ -2415,6 +2415,17 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
     assert json.loads(env[serve.ASSISTANT_ENV])["key"] == "guest-key"
     assert users.status("guest:abc")["assistant"] == "group"
     assert users.own_key("guest:abc")  # they may still give theirs
+    # a request to the model may take longer than the default, as it says,
+    # and an assistant changed from its form keeps it
+    assert "timeout" not in json.loads(env[serve.ASSISTANT_ENV])
+    users.change_group("guest", llm={"provider": "openrouter", "model": "m",
+                                     "timeout": 180})
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n"})
+    env, _ = serve.session_identity(users, "guest:abc", [])
+    assert json.loads(env[serve.ASSISTANT_ENV])["timeout"] == 180.0
+    with pytest.raises(ValueError, match="timeout"):
+        users.change_group("guest", llm={"provider": "openrouter",
+                                         "timeout": -1})
     # The sign-in of whoever runs the server is not for guests.
     users.change_group("guest", claude_code=True)
     assert not users.claude_code("guest:abc")
@@ -2423,6 +2434,21 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
     users.change_group("guest", llm={"remove": True})
     assert serve.BRING_KEY_ENV in serve.session_identity(
         users, "guest:abc", [])[0]
+
+
+def test_the_users_file_has_a_timeout_for_an_assistant(serve, tmp_path):
+    users = _users(serve, tmp_path, ann=("a", ["admin"]))
+    users.change_group("guest", welcome="x")  # the file in its full form
+    users.change_group("guest", welcome="")
+    text = users.path.read_text()
+    llm = "groups:\n  guest:\n    llm: {provider: openai, key: k, timeout: %s}\n"
+    users.path.write_text(text + llm % "180")
+    guest = serve.read_users_file(users.path)[1]["guest"]
+    assert guest["llm"]["timeout"] == 180.0
+    for bad in ("0", "-5", "x", ".inf", "true"):
+        users.path.write_text(text + llm % bad)
+        with pytest.raises(SystemExit, match="timeout"):
+            serve.read_users_file(users.path)
 
 
 def test_the_welcome_message_is_the_guest_groups(serve, tmp_path):

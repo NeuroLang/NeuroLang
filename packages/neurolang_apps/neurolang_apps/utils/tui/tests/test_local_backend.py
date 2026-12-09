@@ -192,6 +192,10 @@ def test_the_assistant_of_the_user_and_their_own_key(backend, monkeypatch):
     assert (provider.name, provider.model) == ("anthropic", "m")
     monkeypatch.setenv(local_backend.OWN_KEY_ENV, "0")
     assert not backend.start("neurostore")["ownKey"]
+    monkeypatch.setenv(local_backend.ASSISTANT_ENV, json.dumps(
+        {"provider": "anthropic", "model": "m", "key": "k", "timeout": 180}))
+    backend.start("neurostore")
+    assert backend.repl.app.assistant.config().assistant.timeout == 180
     with pytest.raises(ValueError, match="admin"):
         backend.set_llm(provider="openai", key="mine")
     backend.set_llm()  # back to the user's: allowed
