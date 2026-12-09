@@ -38,7 +38,8 @@ from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
 from .validation import (
-    QueryTimeout, QueryTooLarge, _in_child, check_query, run_preview,
+    QueryTimeout, QueryTooLarge, _in_child, check_query, problem,
+    run_preview,
 )
 
 MAX_OBSERVATION = 2000
@@ -330,8 +331,12 @@ class Toolbox:
         self.answer_rows = ""
         self.answer_frames = None
         self.answer_preview = None
-        # The observations of the calls, by tool and arguments.
+        # The observations of the calls, with their problems, by tool and
+        # arguments.
         self.observations = {}
+        # The problems (see validation.CheckResult) of the last call: none
+        # unless it failed.
+        self.problems = []
         # The facts search_values found, and its calls finding none new.
         self.values_found = set()
         self.searches_without_new_values = 0
@@ -345,17 +350,19 @@ class Toolbox:
         """
         key = (name, json.dumps(arguments, sort_keys=True, default=str))
         if key in self.observations and name != "final_answer":
+            previous, self.problems = self.observations[key]
             observation, final = (
                 f"You already called {name} with these arguments, which "
-                f"gave:\n{truncate(self.observations[key], 500)}\n"
+                f"gave:\n{truncate(previous, 500)}\n"
                 "Do not call it again: use that result and take the next "
                 "step."
             ), None
         else:
+            self.problems = []
             observation, final = self._call(name, arguments)
-            self.observations[key] = observation
+            self.observations[key] = observation, self.problems
         if name == "search_values":
-            values = set(self.observations[key].splitlines()[1:])
+            values = set(self.observations[key][0].splitlines()[1:])
             stale = values <= self.values_found
             self.searches_without_new_values += stale
             self.values_found |= values
@@ -407,6 +414,7 @@ class Toolbox:
             self.label_predicates,
         )
         if not result.ok:
+            self.problems = result.problems
             return f"The query fails:\n{result.message}", None
         text = "The query is valid."
         if result.notes:
@@ -418,6 +426,7 @@ class Toolbox:
             self.context.nl, query, self.language, "", self.label_predicates
         )
         if not check.ok:
+            self.problems = check.problems
             return f"The query fails:\n{check.message}", None
         self.last_run_query = query.strip()
         preview = run_preview(
@@ -428,6 +437,8 @@ class Toolbox:
         )
         if preview.ok and preview.rows:
             self.queries_with_rows.append(query.strip())
+        if not preview.ok:
+            self.problems = [problem(preview.text)]
         return preview.text, None
 
     def tool_final_answer(self, query: str = "", explanation: str = ""):
