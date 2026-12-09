@@ -134,7 +134,13 @@ def limits_of(entry: Dict[str, Any]) -> Dict[str, Any]:
     admin console of a REPL server sets), else the defaults."""
     defaults = dict(DEFAULTS)
     if os.environ.get(MAX_ROWS_ENV):
-        defaults["max_rows"] = int(os.environ[MAX_ROWS_ENV])
+        try:
+            defaults["max_rows"] = int(os.environ[MAX_ROWS_ENV])
+        except ValueError:
+            raise EndpointError(
+                f"{MAX_ROWS_ENV} is not a whole number: "
+                f"{os.environ[MAX_ROWS_ENV]!r}"
+            ) from None
     return {name: entry.get(name, value) for name, value in defaults.items()}
 
 

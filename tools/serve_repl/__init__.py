@@ -701,9 +701,12 @@ class AllowedEndpoints:
         if isinstance(kept, dict):
             try:
                 self.addresses = self._clean(kept.get("addresses", []))
+            except ValueError:
+                pass
+            try:
                 self.max_rows = self._rows(kept.get("max_rows"))
             except ValueError:
-                self.addresses, self.max_rows = [], None
+                pass  # the default, the addresses are valid
 
     @staticmethod
     def _clean(addresses) -> list:
@@ -733,12 +736,13 @@ class AllowedEndpoints:
         return int(max_rows)
 
     def state(self) -> dict:
-        """The addresses, the rows of a live relation (the default's when
-        not set), and the file keeping them, for the admin console."""
+        """The addresses, the rows of a live relation (None when not set) and
+        the default, and the file keeping them, for the admin console."""
         from neurolang_apps.utils.sparql_endpoint import DEFAULTS
 
         return {"addresses": self.addresses,
-                "max_rows": self.max_rows or DEFAULTS["max_rows"],
+                "max_rows": self.max_rows,
+                "default_max_rows": DEFAULTS["max_rows"],
                 "saved": str(self.saved)}
 
     def change(self, addresses, max_rows=None) -> None:
@@ -1508,7 +1512,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                   body.get("max_rows"))
             print(f"{self.user} set the SPARQL endpoints the sessions may "
                   f"ask: {', '.join(self.endpoints.addresses) or 'none'}, "
-                  f"{self.endpoints.state()['max_rows']} rows a live "
+                  f"{self.endpoints.max_rows or 'the default'} rows a live "
                   "relation at most", flush=True)
             return {"ok": True}
         if path == "/admin/api/sparql":

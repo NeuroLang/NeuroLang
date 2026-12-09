@@ -68,3 +68,8 @@ test("a live load is the .ontology statement, its query on one line and quoted",
     ".ontology 'https://e.org/sparql' --query 'CONSTRUCT { ?c a <http://x#C> } WHERE { ?c ?p '\"'\"'it'\"'\"''\"'\"'s'\"'\"' } LIMIT 5' --live",
   );
 });
+
+test("a live load refuses a # comment, which one line would swallow, but keeps # in IRIs and strings", () => {
+  assert.throws(() => liveCommand("https://e.org/sparql", "CONSTRUCT {} # all\nWHERE {}"), /remove the # comments/);
+  assert.match(liveCommand("https://e.org/sparql", 'CONSTRUCT { ?c a <http://x#C> } WHERE { ?c ?p "a#b" }'), /<http:\/\/x#C>.*"a#b"/);
+});

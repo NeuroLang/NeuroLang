@@ -611,6 +611,7 @@ async function loadEngines() {
   }
   // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
   Object.assign(SETTINGS.sparql, bundle.sparql);
+  $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
   const engines = Object.entries(bundleEngines(bundle));
   engineSelect.replaceChildren(
@@ -1413,17 +1414,21 @@ $("endpoint-cancel").addEventListener("click", () => {
 endpointForm.addEventListener("keydown", (event) => {
   if (event.key === "Escape") $("endpoint-cancel").click();
 });
+$("endpoint-live").addEventListener("change", (event) => {
+  $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
+});
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
   const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
+  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   if ($("endpoint-live").checked) {
     try {
-      const command = liveCommand(url, limitedQuery(query || SETTINGS.sparql.default_query, Number(records)));
+      const command = liveCommand(url, asked);
       showEndpointForm(false);
       run(command, { remember: true });
     } catch (error) {
-      setStatus(`${url} is not loaded: ${error.message}`, "error");
+      setStatus(`${url} gave no triples: ${error.message}`, "error");
     }
     return;
   }
@@ -1431,7 +1436,6 @@ endpointForm.addEventListener("submit", async (event) => {
   setStatus(`Asking ${url}…`, "busy");
   endpointAsk = new AbortController();
   try {
-    const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
     const { bytes, extension } = await constructTriples(url, asked, endpointAsk.signal);
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);

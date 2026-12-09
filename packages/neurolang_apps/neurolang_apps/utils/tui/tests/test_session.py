@@ -1031,6 +1031,7 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
     app._handle_dot_command(command)
     assert "fetches no address" in _said(app) and queries == []
+    assert "ask an admin to allow the endpoint" in _said(app)
     monkeypatch.setenv(ENDPOINTS_ENV, address)
     app._handle_dot_command(command)
     assert "loaded the ontology" in _said(app)

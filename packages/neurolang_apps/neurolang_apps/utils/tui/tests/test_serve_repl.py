@@ -1854,8 +1854,8 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     try:
         state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
         assert state["endpoints"] == {
-            "addresses": [], "max_rows": DEFAULTS["max_rows"],
-            "saved": str(saved)}
+            "addresses": [], "max_rows": None,
+            "default_max_rows": DEFAULTS["max_rows"], "saved": str(saved)}
         body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
         assert _status(port, change, _basic("bob-pw", "bob"), "POST",
                        body) == 403
@@ -1898,6 +1898,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     # a restart keeps the list; a file the console did not write is none
     kept = serve.AllowedEndpoints(saved)
     assert (kept.addresses, kept.max_rows) == ([address], 50)
+    saved.write_text(json.dumps({"addresses": [address], "max_rows": 0}))
+    kept = serve.AllowedEndpoints(saved)  # a bad max_rows keeps the addresses
+    assert (kept.addresses, kept.max_rows) == ([address], None)
     saved.write_text(json.dumps([address]))  # as first kept: addresses only
     assert serve.AllowedEndpoints(saved).addresses == [address]
     for text in ("{}", "nonsense"):

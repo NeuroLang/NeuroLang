@@ -756,9 +756,9 @@ are in the query (``VALUES``), the other conditions (a string, a number)
 filter the rows afterwards, as RDF terms of any language or datatype may
 match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a
-truncated answer; ``NEUROLANG_SPARQL_MAX_ROWS``, which the admin console of
-a REPL server sets in its sessions, changes the default ``max_rows``.  Queries computing probabilities do not read live
-relations.
+truncated answer; ``NEUROLANG_SPARQL_MAX_ROWS``, which the admin console
+of a REPL server sets in its sessions, changes the default ``max_rows``.
+Queries computing probabilities do not read live relations.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),

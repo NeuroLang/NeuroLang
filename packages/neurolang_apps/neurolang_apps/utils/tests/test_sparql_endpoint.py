@@ -150,3 +150,6 @@ def test_the_environment_sets_the_rows_of_a_live_relation(monkeypatch):
     monkeypatch.setenv(MAX_ROWS_ENV, "7")
     assert limits_of({})["max_rows"] == 7
     assert limits_of({"max_rows": 3})["max_rows"] == 3
+    monkeypatch.setenv(MAX_ROWS_ENV, "many")
+    with pytest.raises(sparql_endpoint.EndpointError, match=MAX_ROWS_ENV):
+        limits_of({})

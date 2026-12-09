@@ -262,8 +262,10 @@ query's ``LIMIT``, unless it has its own): ``sparql.records`` by default,
 change.  *Cancel* stops the question, which also ends
 after ``sparql.timeout_s`` seconds.  With *Live* checked, the page runs
 ``.ontology ENDPOINT --query '…' --live`` instead, the query on one line:
-the session, not the browser, asks the endpoint (one a server's admins
-allow), for the classes and properties, then for their rows at each query.
+on a server, the session, not the browser, asks the endpoint (one its
+admins allow), for the classes and properties, then for their rows at each
+query.  *Records* limits the ontology's triples, while the rows of each live
+relation are capped by the server's ``max_rows``.
 
 
 Results
