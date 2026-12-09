@@ -1403,6 +1403,22 @@ def test_ontologies_of_both_modes_share_a_predicate(individuals_first):
     assert set(nl.execute_datalog_program("ans(n) :- name(e, n)")) == {
         ("Ann",)
     }
+    labels = [
+        rule for rule in nl.program_ir.constraints().formulas
+        if rule.consequent.functor.name.endswith("label")
+    ]
+    assert labels
+
+
+def test_a_predicate_constrained_in_an_enclosing_scope_gets_no_facts():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(FIRST_ONTOLOGY), format="turtle")
+    with nl.scope:
+        with pytest.raises(NeuroLangException, match="enclosing scope"):
+            nl.load_ontology(
+                io.StringIO(SECOND_ONTOLOGY), format="turtle",
+                individuals=True,
+            )
 
 
 @pytest.mark.parametrize("individuals", [False, True])

@@ -810,6 +810,22 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
         summary
     )
+    from neurolang_apps.utils import engine_registry
+
+    source = engine_registry.engine_ontology_sources("neurosynth")[0]
+    assert f"- ontology {source} (loaded by the engine)" in summary
+
+
+def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    )
+    app._handle_dot_command(f".ontology {ontology}")
+    assert f"- ontology {ontology} (loaded in the session)" in (
+        context.schema_summary()
+    )
 
 
 def test_an_ontology_is_loaded_once(app, ontology):

@@ -448,8 +448,15 @@ class NeurolangPDL(QueryBuilderDatalog):
         of facts of the same name replaces in the symbol table: they stay
         in the constraints of the program."""
         symbol = Symbol(name)
-        if isinstance(self.program_ir.symbol_table.get(symbol), Union):
-            del self.program_ir.symbol_table[symbol]
+        symbol_table = self.program_ir.symbol_table
+        if _only_constraints(symbol_table.get(symbol)):
+            if symbol not in symbol_table._symbols:
+                raise NeuroLangException(
+                    f"The predicate {name} is constrained by an ontology "
+                    "of an enclosing scope and cannot get facts in an "
+                    "inner scope"
+                )
+            del symbol_table[symbol]
 
     def _add_stated_types(self, rows):
         """The ``rdf:type`` facts of the files, in a relation of their

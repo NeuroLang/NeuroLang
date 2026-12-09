@@ -100,8 +100,8 @@ class EngineContext:
                  ontologies=None):
         self.nl = nl
         self.engine_name = engine_name
-        self.loaded = loaded or {}
-        self.ontologies = ontologies or {}
+        self.loaded = {} if loaded is None else loaded
+        self.ontologies = {} if ontologies is None else ontologies
         self.declared = declared_predicates(engine_name)
         self._frames = {}
         self.signatures = (
