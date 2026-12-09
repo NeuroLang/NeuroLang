@@ -1404,6 +1404,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     #: account of those who sign in with it and are no user.
     orcid = None
     account_requests = None
+    notify = None
 
     def _login(self, path: str):
         """``/login``: its page, and a user's name and password, which give
@@ -1717,7 +1718,6 @@ class LocalHandler(Handler):
     #: those each has asked, and what tells the admins of a request.
     guest_questions = 0
     guest_asked = None
-    notify = None
     # How often an idle stream of events tells it is alive, in seconds.
     KEEPALIVE_SECONDS = 15
 
@@ -1900,6 +1900,7 @@ class LocalHandler(Handler):
                         "viewers": [], "tables": []})
             reply = backend.submit(body["text"])
             if self.guest_questions and self.orcid and _asks(body["text"]) \
+                    and not reply.get("failed") \
                     and self.user.startswith(GUEST_PREFIX):
                 self.guest_asked[self.user] += 1
                 if self.guest_asked[self.user] >= self.guest_questions:
@@ -2034,7 +2035,8 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
         "guests": guests, "max_guest_sessions": max_guest_sessions,
-        "guest_questions": guest_questions, "notify": notify,
+        "guest_questions": guest_questions, "notify": None if notify is None
+        else staticmethod(notify),
         "guest_asked": collections.Counter(),
         "sessions": backend if hasattr(backend, "info") else None,
         "feedback_db": feedback_db,

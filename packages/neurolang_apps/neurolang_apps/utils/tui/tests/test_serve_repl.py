@@ -2736,7 +2736,7 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     mails = queue.Queue()
     server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
                                orcid_client=fake,
-                               notify=staticmethod(lambda *r: mails.put(r)))
+                               notify=lambda *r: mails.put(r))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
     try:
@@ -3427,6 +3427,7 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['query_minutes']}; 0, never)" in server
     assert f"guests at once ({defaults['max_guest_sessions']})" in server
     assert f"({defaults['guest_questions']}; 0, never)" in server
+    assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
