@@ -38,8 +38,7 @@ from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
 from .validation import (
-    QueryTimeout, QueryTooLarge, _in_child, _parse, check_query,
-    run_preview,
+    QueryTimeout, QueryTooLarge, _in_child, check_query, run_preview,
 )
 
 MAX_OBSERVATION = 2000
@@ -299,9 +298,10 @@ class Toolbox:
         self, context: EngineContext, language: str, preview_rows: int = 10,
         query_timeout: Optional[float] = None,
         query_memory_mb: Optional[float] = None,
-        max_cells: Optional[int] = None,
+        max_cells: Optional[int] = None, label_predicates=None,
     ):
         self.context = context
+        self.label_predicates = label_predicates
         self.language = language
         self.preview_rows = preview_rows
         self.query_timeout = query_timeout
@@ -395,6 +395,7 @@ class Toolbox:
         result = check_query(
             self.context.nl, query, self.language,
             self.context.engine_name if self.context.declared else "",
+            self.label_predicates,
         )
         if not result.ok:
             return f"The query fails:\n{result.message}", None
@@ -404,7 +405,9 @@ class Toolbox:
         return text, None
 
     def tool_run_query(self, query: str):
-        check = check_query(self.context.nl, query, self.language)
+        check = check_query(
+            self.context.nl, query, self.language, "", self.label_predicates
+        )
         if not check.ok:
             return f"The query fails:\n{check.message}", None
         self.last_run_query = query.strip()
@@ -412,6 +415,7 @@ class Toolbox:
             self.context.nl, query, self.language, self.preview_rows,
             self.context.engine_name if self.context.declared else "",
             self.query_timeout, self.query_memory_mb, self.max_cells,
+            self.label_predicates,
         )
         if preview.ok and preview.rows:
             self.queries_with_rows.append(query.strip())
@@ -426,6 +430,7 @@ class Toolbox:
         result = check_query(
             self.context.nl, query, self.language,
             self.context.engine_name if self.context.declared else "",
+            self.label_predicates,
         )
         if not result.ok:
             return (
@@ -437,6 +442,7 @@ class Toolbox:
             self.context.nl, query, self.language, self.preview_rows,
             self.context.engine_name if self.context.declared else "",
             self.query_timeout, self.query_memory_mb, self.max_cells,
+            self.label_predicates,
         )
         if not preview.ok:
             return (
@@ -680,6 +686,7 @@ class Agent:
                 self.nl, candidate.query, self.language, 0,
                 timeout=self.config.query_timeout,
                 memory_mb=self.config.query_memory_mb,
+                label_predicates=self.config.label_predicates,
             )
             frame = preview.frame if preview.ok else None
         if frame is not None:
@@ -754,7 +761,10 @@ class IclAgent(Agent):
                 )
                 self._step(result, AgentStep(reply.text.strip(), "answer"))
                 return result
-            check = check_query(self.nl, query, self.language)
+            check = check_query(
+                self.nl, query, self.language, "",
+                self.config.label_predicates,
+            )
             self._step(result, AgentStep(
                 "", "query", {"query": query},
                 "valid" if check.ok else check.message,
@@ -820,6 +830,7 @@ class ReactAgent(Agent):
         toolbox = Toolbox(
             self.context, self.language, self.config.preview_rows,
             self.config.query_timeout, self.config.query_memory_mb,
+            label_predicates=self.config.label_predicates,
         )
         messages = [
             {"role": "system", "content": self.system_prompt(
@@ -850,8 +861,8 @@ class ReactAgent(Agent):
         *rejections* rejected ones. Return None, with the answer in
         *result*, if it is accepted, or else the observation rejecting it.
         """
-        rejection = self._identifier_rejection(result, final[0])
-        if rejection is None and self.config.verify_rounds > 0:
+        rejection = None
+        if self.config.verify_rounds > 0:
             rejection = self._verify(
                 result, question, final[0], toolbox.answer_rows
             )
@@ -860,31 +871,6 @@ class ReactAgent(Agent):
             result.frames = toolbox.answer_frames
             result.valid = True
             return None
-        return rejection
-
-    def _identifier_rejection(self, result, query: str):
-        """
-        Return the observation rejecting *query* when it names labelled
-        entities by identifier or IRI, recorded as a step, or None.
-        """
-        from nl_expr.expression_walker import expression_iterator
-        from nl_expr.expressions import Constant
-
-        try:
-            program = _parse(query, self.language)
-        except Exception:
-            return None
-        strings = {
-            e.value for _, e in expression_iterator(program)
-            if isinstance(e, Constant) and isinstance(e.value, str)
-        }
-        labels = self.context.labels(strings, self.config.label_predicates)
-        if not labels:
-            return None
-        rejection = prompts.identifier_rejection(labels)
-        self._step(
-            result, AgentStep("", "verify", {"query": query}, rejection)
-        )
         return rejection
 
     def _out_of_steps(self, result: AgentResult) -> AgentResult:

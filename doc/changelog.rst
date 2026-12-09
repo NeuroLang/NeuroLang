@@ -19,8 +19,8 @@ Unreleased
 
 **New features:**
 
-- The query assistant rejects a final answer naming an entity by its
-  identifier or IRI when the entity has a label, and asks for the label
+- The query assistant notes a query naming an entity by its identifier
+  or IRI when the entity has a stored label, and asks for the label
   instead, so that the reader can check the query
   (``assistant.label_predicates`` of ``llm.yaml``).
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query

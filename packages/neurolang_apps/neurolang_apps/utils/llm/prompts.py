@@ -415,24 +415,6 @@ def verification_rejection(english: str, reason: str) -> str:
     )
 
 
-def identifier_rejection(labels: dict) -> str:
-    """
-    Return the observation rejecting a final answer naming entities by
-    identifier: *labels* are their (label, predicate of the label), by
-    identifier.
-    """
-    named = "; ".join(
-        f"{v!r} is {p}({v!r}, {l!r})" for v, (l, p) in labels.items()
-    )
-    return (
-        "The answer is rejected: the query names entities by identifier, "
-        f"which its reader cannot check: {named}. Name each by its label "
-        "instead, through the predicate of its labels, return the labels "
-        "of the answers, check the query with run_query and call "
-        "final_answer again."
-    )
-
-
 def repair_prompt(query: str, error: str, language: str) -> str:
     """Return the message asking the model to correct its *query*."""
     return (

@@ -32,6 +32,7 @@ from neurolang_apps.utils.cli import (
     result_to_dataframe,
     warning_note,
 )
+from .config import AssistantConfig
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
 
 LANGUAGE_NAMES = {"datalog": "Datalog"}
@@ -251,7 +252,8 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
 
 
 def check_query(
-    nl, text: str, language: str, engine_name: str = ""
+    nl, text: str, language: str, engine_name: str = "",
+    label_predicates=None,
 ) -> CheckResult:
     """
     Check that the query *text* in *language* can run on the engine *nl*.
@@ -260,7 +262,8 @@ def check_query(
     engine, which finds the predicates that do not exist or are used
     with the wrong number of arguments, but the chase is not run. The
     constants matching no value of the sorts the engine *engine_name*
-    declares are noted.
+    declares, and the entities named by identifier rather than by a label
+    of the relations *label_predicates*, are noted.
     """
     text = text.strip()
     if not text:
@@ -279,7 +282,8 @@ def check_query(
     problems += aggregation_errors(text)
     if problems:
         return CheckResult(False, "\n".join(problems))
-    return CheckResult(True, notes=_notes(nl, engine_name, text))
+    notes = _notes(nl, engine_name, text, label_predicates)
+    return CheckResult(True, notes=notes)
 
 
 # The most cells (rows times columns) of a result kept whole, to show it
@@ -489,7 +493,7 @@ def _accelerate() -> bool:
 def run_preview(
     nl, text: str, language: str, rows: int = 10, engine_name: str = "",
     timeout: Optional[float] = None, memory_mb: Optional[float] = None,
-    max_cells: Optional[int] = None,
+    max_cells: Optional[int] = None, label_predicates=None,
 ) -> Preview:
     """
     Run the query *text* and return the first *rows* rows of its result,
@@ -501,7 +505,9 @@ def run_preview(
     process stopped when it exceeds them.
     """
     def preview():
-        return _preview(nl, text, language, rows, engine_name, max_cells)
+        return _preview(
+            nl, text, language, rows, engine_name, max_cells, label_predicates
+        )
 
     if not (timeout or memory_mb):
         return preview()
@@ -533,18 +539,28 @@ def run_preview(
         )
 
 
-def _notes(nl, engine_name, text) -> str:
+def _notes(nl, engine_name, text, label_predicates=None) -> str:
     """Return the notes on the constants of the query *text*, one a line."""
     try:
-        from neurolang_apps.utils.tui.constant_notes import constant_notes
+        from neurolang_apps.utils.tui.constant_notes import (
+            constant_notes, identifier_notes,
+        )
     except ImportError:  # without the tui dependencies
         return ""
-    return "\n".join(
-        f"Note: {note}" for note in constant_notes(nl, engine_name, text)
-    )
+    if label_predicates is None:
+        label_predicates = AssistantConfig().label_predicates
+    try:
+        notes = identifier_notes(nl, text, label_predicates)
+    except Exception:
+        notes = []
+    notes = constant_notes(nl, engine_name, text) + notes
+    return "\n".join(f"Note: {note}" for note in notes)
 
 
-def _preview(nl, text, language, rows, engine_name, max_cells=None) -> Preview:
+def _preview(
+    nl, text, language, rows, engine_name, max_cells=None,
+    label_predicates=None,
+) -> Preview:
     """
     Run the query *text* and return its preview (see run_preview), after
     the notes on its constants.
@@ -574,6 +590,6 @@ def _preview(nl, text, language, rows, engine_name, max_cells=None) -> Preview:
     if max_cells is None:
         max_cells = MAX_KEPT_CELLS
     kept = frames if sum(f.size for _, f in frames) <= max_cells else None
-    notes = _notes(nl, engine_name, text)
+    notes = _notes(nl, engine_name, text, label_predicates)
     shown = "\n".join(filter(None, [notes, *parts]))
     return Preview(True, shown, total, first, kept)

@@ -307,30 +307,6 @@ class EngineContext:
         frame.columns = columns
         return frame
 
-    def labels(self, values, predicates) -> dict:
-        """
-        Return the labels of the entities among *values*, as (label,
-        predicate), by value: the rows of the relations (entity, label)
-        *predicates* whose entity is a value, or its name after the last
-        ``/`` or ``#`` (an IRI of the entity).
-        """
-        names = {v: v for v in values}
-        names.update({re.split("[/#]", v)[-1]: v for v in values})
-        found = {}
-        for name in predicates:
-            try:
-                frame = self.frame(name)
-            except Exception:
-                continue
-            if frame.shape[1] != 2:
-                continue
-            for entity, label in frame[
-                frame.iloc[:, 0].isin(names)
-            ].itertuples(index=False):
-                if label != names[entity]:
-                    found.setdefault(names[entity], (label, name))
-        return found
-
     def describe(self, name: str, rows: int = 3) -> str:
         """Return the description of the predicate *name* and a few rows."""
         catalog = self.catalog()
