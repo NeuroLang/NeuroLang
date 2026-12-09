@@ -50,7 +50,7 @@ from neurolang_apps.utils.llm import (
     AgentResult, AssistantConfig, Previous, ProviderConfig, make_agent,
     prompts,
 )
-from neurolang_apps.utils.llm.agent import Toolbox
+from neurolang_apps.utils.llm.agent import Toolbox, truncate
 from neurolang_apps.utils.llm.comments import commented_query, split_rules
 from neurolang_apps.utils.llm.config import DEFAULTS, _assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
@@ -87,16 +87,6 @@ log = logging.getLogger("neurolang_apps.mcp")
 # model being the assistant.
 REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine"})
 
-# The rows of each result the ``repl`` tool returns, by default and at most.
-MAX_ROWS = 50
-MAX_REPL_ROWS = 500
-# The most cells of a result kept from the process its query ran in, to
-# show it in the session without running it again (a whole-brain map at
-# 1 mm is 7 million): a larger one is refused, not run again unlimited.
-MAX_CELLS = 20_000_000
-# The rows of each result an answer returns, and its glass brains at most.
-ANSWER_ROWS = 20
-ANSWER_IMAGES = 2
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
 KEEP_RESULTS_DAYS = 7
@@ -122,6 +112,12 @@ answer for a new question, call `ask` with `refine` set to the answer's id
 not know what to ask; `status` tells the engine, its grid and whether it is
 built yet. `repl` runs statements and dot-commands (`.help`) in
 the session: the rules sent alone stay in it."""
+
+# What follows a result cut to the limit of the output's characters.
+NARROW = (
+    "Narrow it: ask for fewer columns or, for repl, a smaller max_rows, or "
+    "use describe_predicate for one predicate."
+)
 
 # In place of the predicates in the prompt of ``ask``: they would make it
 # longer than what clients take of a tool's result (55,000 characters on
@@ -313,7 +309,8 @@ class McpSession:
             config = self.config
             self._toolbox = Toolbox(
                 self._agent(repl).context, LANGUAGE, config.preview_rows,
-                config.query_timeout, config.query_memory_mb, MAX_CELLS,
+                config.query_timeout, config.query_memory_mb,
+                self.limits["max_cells"],
             )
         return self._toolbox
 
@@ -373,7 +370,7 @@ class McpSession:
         page.write_text(_index_page(answers, self.store), encoding="utf-8")
         return self.store.link(page)
 
-    def earlier_answers(self, most: int = 20) -> list:
+    def earlier_answers(self, most: int) -> list:
         """The answers kept by the sessions of the folder of this one
         (answer.json), the latest first: (id, record), an earlier
         session's id being ``SESSION/aN``."""
@@ -396,7 +393,7 @@ class McpSession:
     def list_answers(self) -> str:
         """The answers of this session and of the earlier ones, latest
         first, for refine."""
-        answers = self.earlier_answers()
+        answers = self.earlier_answers(self.limits["list_answers"])
         if not answers:
             return "No answer yet."
         return "\n".join(
@@ -472,7 +469,7 @@ class McpSession:
             observation, _ = tools.call(name, arguments)
             problems = tools.problems
             return _text(
-                observation, bool(problems),
+                self._cut(observation), bool(problems),
                 {"problems": problems} if problems else None,
             )
 
@@ -500,13 +497,24 @@ class McpSession:
             all(rule["rows"] is None for rule in rules), {"rules": rules},
         )
 
+    def _cut(self, text: str) -> str:
+        """Return *text*, or if it is longer than the most characters of an
+        output, its start followed by how to narrow it, within that many
+        characters (the note alone, if the limit is shorter than it)."""
+        limit = self.limits["max_output_chars"]
+        if len(text) <= limit:
+            return text
+        # the count of the characters cut has as many digits as len(text)
+        note = f"\n… ({len(text)} more characters)\n{NARROW}"
+        return f"{truncate(text, max(limit - len(note), 0))}\n{NARROW}"
+
     def repl(
-        self, text: str, max_rows: int = MAX_ROWS
+        self, text: str, max_rows: Optional[int] = None
     ) -> types.CallToolResult:
         """
         Run *text* in the session and return its output and the first
-        *max_rows* rows of each result, tab-separated; an error if it
-        failed.
+        *max_rows* rows of each result (by default those of the ``mcp``
+        limits), tab-separated; an error if it failed.
         """
         refused = sorted({
             part.split()[0] for part in split_at_commands(text)
@@ -519,7 +527,10 @@ class McpSession:
             )
         with self._lock:
             repl = self._session()
-            repl.max_rows = min(max_rows, MAX_REPL_ROWS)
+            repl.max_rows = min(
+                self.limits["max_rows"] if max_rows is None else max_rows,
+                self.limits["max_repl_rows"],
+            )
             parts, failed = [], False
             for part in split_at_commands(text):
                 reply = self._submit(repl, part)
@@ -530,7 +541,9 @@ class McpSession:
             self._toolbox = None  # the session may have changed
         if failed:
             parts.insert(0, "FAILED")
-        return _text("\n\n".join(part for part in parts if part), failed)
+        return _text(
+            self._cut("\n\n".join(part for part in parts if part)), failed
+        )
 
     def _submit(self, repl, part: str):
         """
@@ -547,7 +560,7 @@ class McpSession:
         config = self.config
         preview = run_preview(
             app._nl, part, LANGUAGE, 0, self.engine, config.query_timeout,
-            config.query_memory_mb, MAX_CELLS,
+            config.query_memory_mb, self.limits["max_cells"],
         )
         if not preview.ok or (
             preview.frames is None and preview.frame is not None
@@ -555,7 +568,7 @@ class McpSession:
             return _Failed(
                 preview.text if not preview.ok else
                 f"Its result, {preview.rows} rows, is more than "
-                f"{MAX_CELLS:,} cells: restrict it."
+                f"{self.limits['max_cells']:,} cells: restrict it."
             )
         if preview.frames is not None and app.settings.scope_queries:
             app.agent_run = AgentRun(part, preview.frames)
@@ -591,9 +604,10 @@ class McpSession:
             if preview.frames is None and preview.frame is not None:
                 return _text(
                     f"The answer is rejected: its result, {preview.rows} "
-                    f"rows, is more than {MAX_CELLS:,} cells, too large to "
-                    "show here. Restrict it, with a threshold on its values "
-                    "or fewer columns, and call final_answer again.", True
+                    f"rows, is more than {self.limits['max_cells']:,} cells, "
+                    "too large to show here. Restrict it, with a threshold "
+                    "on its values or fewer columns, and call final_answer "
+                    "again.", True
                 )
             commented = commented_query(
                 rules, [" ".join(str(c).split()) for c in comments]
@@ -611,7 +625,7 @@ class McpSession:
         frames, orders = _by_value(tools.answer_frames)
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
-        repl.max_rows = ANSWER_ROWS
+        repl.max_rows = self.limits["answer_rows"]
         reply = repl.submit(commented)
         answer = Answer(
             f"a{len(self.answers) + 1}", question,
@@ -730,7 +744,7 @@ class McpSession:
                 try:
                     shutil.move(path, image)
                     links[stem] = self.store.link(image)
-                    if n < ANSWER_IMAGES:
+                    if n < self.limits["answer_images"]:
                         png = nifti.render_png(
                             nifti.read_nifti(image),
                             _image_title(heading, answer.id, name,
@@ -1254,7 +1268,7 @@ def server(session: McpSession):
 
     @text_tool()
     async def repl(
-        text: str, max_rows: int = MAX_ROWS
+        text: str, max_rows: int = session.limits["max_rows"]
     ) -> types.CallToolResult:
         """
         Run text in the NeuroLang REPL session, as typed at its prompt:
@@ -1325,7 +1339,7 @@ def main(args, initial_program: str = "") -> None:
         args.engine, build, initial_program,
         results_dir=Path(args.results_dir or RESULTS_DIR),
         config=assistant_settings(), lazy=args.build_on_first_call,
-        keep_days=args.keep_results,
+        keep_days=args.keep_results, limits=args.limits,
     )
     session.about = {
         "Grid": f"{getattr(args, 'resolution', '?')} mm",

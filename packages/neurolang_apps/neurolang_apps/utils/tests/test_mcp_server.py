@@ -68,6 +68,10 @@ class TestRepl:
         assert not text.startswith("FAILED")
         assert not result.is_error
 
+    def test_no_rows_when_asked_for_none(self, session):
+        text = _said(session.repl("ans(n, a) :- person(n, a)", max_rows=0))
+        assert "bob" not in text
+
     def test_the_rules_stay_in_the_session(self, session):
         session.repl("older(n) :- person(n, a), (a > 4)")
         assert "bob\ncarol" in _said(session.repl("ans(n) :- older(n)"))
@@ -709,12 +713,11 @@ class TestLimits:
         session = McpSession(
             "", _engine, results_dir=tmp_path,
             config=AssistantConfig(query_timeout=7, query_memory_mb=99),
+            limits={"max_cells": 1234},
         )
         text = _said(session.repl("ans(n) :- person(n, a)"))
         assert text.startswith("FAILED") and "was stopped" in text
-        assert calls == [
-            ("ans(n) :- person(n, a)", 7, 99, mcp_server.MAX_CELLS)
-        ]
+        assert calls == [("ans(n) :- person(n, a)", 7, 99, 1234)]
         text = _said(
             session.repl("older(n) :- person(n, a), (a > 4)\n.predicates")
         )
@@ -730,16 +733,14 @@ class TestLimits:
             nl.add_tuple_set([(i,) for i in range(600)], name="number")
             return nl
 
-        session = McpSession("", build, results_dir=tmp_path)
+        session = McpSession(
+            "", build, results_dir=tmp_path, limits={"max_repl_rows": 5}
+        )
         text = _said(session.repl("ans(i) :- number(i)", max_rows=10_000))
-        assert "(500 of 600 rows" in text
+        assert "(5 of 600 rows" in text
 
-    def test_an_answer_too_large_to_keep_is_refused(
-        self, session, monkeypatch
-    ):
-        from neurolang_apps.utils import mcp_server
-
-        monkeypatch.setattr(mcp_server, "MAX_CELLS", 1)
+    def test_an_answer_too_large_to_keep_is_refused(self, session):
+        session.limits["max_cells"] = 1
         result = _answer(session)
         assert "too large to show here" in result.content[0].text
         assert not session.answers
@@ -795,6 +796,7 @@ def test_the_files_of_the_server_are_its_users_only(monkeypatch, tmp_path):
     args = SimpleNamespace(
         unconfined=True, data_dir=tmp_path, results_dir=tmp_path,
         log=str(log), build_on_first_call=True, keep_results=7, engine="",
+        limits={},
     )
     umask = os.umask(0o022)
     try:
@@ -989,6 +991,69 @@ def test_the_mcp_options_come_from_their_file(monkeypatch, tmp_path, capsys):
     config.write_text("nope: 1\n")
     with pytest.raises(SystemExit):
         main(["--mcp", "--print-mcp-command"])
+
+
+def test_the_mcp_limits_come_from_their_file(monkeypatch, tmp_path):
+    from neurolang_apps.utils import mcp_server
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    config = tmp_path / "mcp.yaml"
+    config.write_text("max_repl_rows: 100\nkeep_results: 3\n")
+    monkeypatch.setenv("NEUROLANG_MCP_CONFIG", str(config))
+    served = []
+    monkeypatch.setattr(
+        mcp_server, "main", lambda args, program="": served.append(args)
+    )
+    main(["--mcp", "--engine", "neurostore"])
+    [args] = served
+    assert args.limits == {"max_repl_rows": 100} and args.keep_results == 3
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits=args.limits
+    )
+    assert session.limits["max_repl_rows"] == 100
+    assert session.limits["max_rows"] == DEFAULTS["mcp"]["max_rows"]
+
+
+def test_the_limits_given_are_over_the_defaults(tmp_path):
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits={"max_rows": 5}
+    )
+    assert session.limits["max_rows"] == 5
+    assert session.limits.keys() == McpSession(
+        "", _engine, results_dir=tmp_path
+    ).limits.keys()
+
+
+def test_print_mcp_command_does_not_need_httpx(monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    for name in list(sys.modules):
+        if name.startswith("neurolang_apps.utils.llm"):
+            monkeypatch.delitem(sys.modules, name)
+    main(["--mcp", "--engine", "neurostore", "--print-mcp-command"])
+    assert capsys.readouterr().out.startswith("claude mcp add")
+
+
+def test_a_long_output_is_cut_within_its_limit_telling_how_to_narrow_it(
+    tmp_path
+):
+    from neurolang_apps.utils.mcp_server import NARROW
+
+    limit = len(NARROW) + 100
+    session = McpSession(
+        "", _engine, results_dir=tmp_path,
+        limits={"max_output_chars": limit},
+    )
+    for text in (
+        _said(session.repl(".help")),
+        _said(session.call("list_predicates")),
+    ):
+        assert "more characters" in text
+        assert text.endswith(NARROW)
+        assert len(text) <= limit
+    full = McpSession("", _engine, results_dir=tmp_path)
+    assert "more characters" not in _said(full.call("list_predicates"))
 
 
 def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):

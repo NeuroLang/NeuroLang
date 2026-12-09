@@ -28,8 +28,22 @@ assistant:
   # to name it by its label, which its reader can check.
   label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
 
-# The MCP server (neurolang-query --mcp).
+# The MCP server (neurolang-query --mcp). The keys may be set in its file,
+# ~/.config/neurolang/mcp.yaml, over these.
 mcp:
+  max_rows: 50            # rows of each result repl returns, by default
+  max_repl_rows: 500      # rows of each result repl returns, at most
+  # Cells of a result kept from the process its query ran in, to show it
+  # without running it again (a whole-brain map at 1 mm is 7 million); a
+  # larger one is refused.
+  max_cells: 20000000
+  list_answers: 20        # answers list_answers gives, at most
+  answer_rows: 20         # rows of each result a final answer returns
+  answer_images: 2        # glass brains a final answer returns, at most
+  # Characters of the text of a repl or tool result: a longer one is cut,
+  # saying how to narrow it. Claude Code's limit is 25,000 tokens (about
+  # 100,000 characters): this leaves a full list_predicates whole.
+  max_output_chars: 80000
   inspect_probes: 12      # queries inspect runs at most, to cut a query
   probe_budget: 60.0      # seconds for all probes of one call
 

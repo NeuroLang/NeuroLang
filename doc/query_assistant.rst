@@ -575,6 +575,20 @@ registration::
     log: ~/neurolang-mcp.log
     allow_dir: [~/maps]
 
+The limits of the server are written in the ``mcp:`` section of
+:file:`neurolang_apps/utils/llm/defaults.yaml`, and ``mcp.yaml`` may set
+any of them over it, by the same names (``max_repl_rows: 100``):
+``max_rows`` and ``max_repl_rows``, the rows of each result ``repl``
+returns by default and at most; ``max_cells``, the cells of a result the
+session keeps; ``list_answers``, the answers ``list_answers`` gives;
+``answer_rows`` and ``answer_images``, the rows and glass brains of an
+answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``; and
+``max_output_chars``, the characters of the text of a ``repl`` or
+tool result, a longer one being cut with a note on how to narrow it (fewer
+columns, a smaller ``max_rows``, ``describe_predicate``): a full
+``list_predicates`` of ``neurosynth`` is not cut, and Claude Code's limit
+is 25,000 tokens.
+
 ``--print-mcp-command`` prints the command that adds the server to Claude
 Code, with absolute paths and the options given, and exits::
 

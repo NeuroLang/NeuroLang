@@ -1219,7 +1219,8 @@ MCP_RESOLUTION = 2.0
 # client starts it, which would build the engine anew there.
 MCP_DATA_DIR = Path("~/neurolang_data")
 # The file of its options (those of MCP_OPTIONS, named as the options, with
-# underscores), which those of the command line win over.
+# underscores), which those of the command line win over, and of the limits
+# of the mcp section of llm/defaults.yaml, which it overrides.
 MCP_CONFIG = Path("~/.config/neurolang/mcp.yaml")
 MCP_CONFIG_ENV = "NEUROLANG_MCP_CONFIG"
 MCP_OPTIONS = (
@@ -1230,8 +1231,8 @@ MCP_OPTIONS = (
 
 def _mcp_options(args) -> None:
     """Give *args* the options of the MCP server's file that the command
-    line does not (see MCP_CONFIG), its data directory, absolute, and its
-    grid."""
+    line does not (see MCP_CONFIG), its limits (``args.limits``, those of
+    the file only), its data directory, absolute, and its grid."""
     import yaml
 
     path = Path(os.environ.get(MCP_CONFIG_ENV) or MCP_CONFIG).expanduser()
@@ -1242,12 +1243,19 @@ def _mcp_options(args) -> None:
         except yaml.YAMLError as error:
             sys.exit(f"Error: {path} is not YAML: {error}")
         unknown = set(options) - set(MCP_OPTIONS)
+        if unknown:  # the other keys must be limits: the llm package's
+            from neurolang_apps.utils.llm.config import DEFAULTS
+
+            unknown -= set(DEFAULTS["mcp"])
         if not isinstance(options, dict) or unknown:
             sys.exit(f"Error: {path} has options of the MCP server only: "
-                     f"{', '.join(MCP_OPTIONS)}")
+                     f"{', '.join(MCP_OPTIONS)}, and its limits")
     defaults = _build_parser()
+    args.limits = {}
     for name, value in options.items():
-        if getattr(args, name) == defaults.get_default(name):
+        if name not in MCP_OPTIONS:
+            args.limits[name] = value
+        elif getattr(args, name) == defaults.get_default(name):
             setattr(args, name, value)
     if args.data_dir == defaults.get_default("data_dir"):
         args.data_dir = str(MCP_DATA_DIR)
