@@ -652,7 +652,11 @@ refusal (403).  It shows:
   the default among them.  The choice is kept next to the users file
   (``users.yaml.engines.json``), and holds over the configuration's at the
   next start; an engine it does not name (added to ``engines`` since) is
-  offered.  Remove the file to go back to the configuration's.
+  offered.  Remove the file to go back to the configuration's.  Below
+  them, the records a load from a SPARQL endpoint (the page's *SPARQL
+  endpoint*) asks by default and at most, kept in the same file, over
+  ``sparql.records`` and ``sparql.max_records`` of the page's
+  ``settings.yaml``.
 - **Sessions**: the user, tab and engine of each, how long it has been
   unused, whether it works, the CPU seconds and the memory of its process
   (see `Activity and usage`_); it ends one.  Above them, the memory of the

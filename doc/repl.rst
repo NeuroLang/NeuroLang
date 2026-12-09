@@ -248,6 +248,16 @@ cannot be dropped one by one.
 The page's Guide lists the predicates of each ontology, the engine's
 included, under one item, ``ontology NAME``, that a click opens; it counts
 as one of the Guide's 200 items, and has a filter box of its own.
+**SPARQL endpoint**, next to Upload data, asks an
+endpoint from the browser (the endpoint must allow the page, CORS): the
+triples of a ``CONSTRUCT`` query, or, without one, the class hierarchy of
+the endpoint (``sparql.default_query`` of ``settings.yaml``), are uploaded
+as an ontology file named after the host and the query, which
+``.ontology NAME`` loads.  *Records* is the most solutions asked (the
+query's ``LIMIT``, unless it has its own): ``sparql.records`` by default,
+``sparql.max_records`` at most, which the admin console of a server may
+change.  *Cancel* stops the question, which also ends
+after ``sparql.timeout_s`` seconds.
 
 
 Results
