@@ -466,14 +466,14 @@ class NeurolangPDL(QueryBuilderDatalog):
         in the constraints of the program."""
         symbol = Symbol(name)
         symbol_table = self.program_ir.symbol_table
-        if _only_constraints(symbol_table.get(symbol)):
+        if only_constraints(symbol_table.get(symbol)):
             del symbol_table[symbol]
 
     def _check_not_constrained_in_enclosing_scope(self, name):
         symbol = Symbol(name)
         symbol_table = self.program_ir.symbol_table
         if (
-            _only_constraints(symbol_table.get(symbol))
+            only_constraints(symbol_table.get(symbol))
             and symbol not in symbol_table._symbols
         ):
             raise NeuroLangException(

@@ -177,7 +177,7 @@ class OntologyParser:
             header = Symbol(self._parse_name(OWL.Ontology))
             self._categorize_structural_knowledge([
                 FunctionApplication[bool](
-                    header, (Constant[str](_term_value(iri)),),
+                    header, (Constant[str](term_value(iri)),),
                     verify_type=False
                 )
                 for iri in self.rdfGraph.subjects(RDF.type, OWL.Ontology)
