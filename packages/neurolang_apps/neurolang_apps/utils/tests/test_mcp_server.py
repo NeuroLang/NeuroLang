@@ -25,6 +25,13 @@ def _engine():
     return nl
 
 
+def _pets():
+    """The engine of the people, and the pets of someone not among them."""
+    nl = _engine()
+    nl.add_tuple_set([("zed", "cat")], name="pet")
+    return nl
+
+
 def _client(session, *calls):
     """
     Return the tools of the server of *session* as a client has them, and
@@ -181,6 +188,119 @@ class TestAssistantTools:
         ))
 
 
+class TestInspect:
+    def test_it_points_to_the_atom_that_empties_the_join(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert not result.is_error
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 0
+        assert rule["empty_at"] == "pet(n, k)"
+        assert (rule["prefix_rows"], rule["shared"]) == (3, ["n"])
+        assert "empty at pet(n, k)" in _said(result)
+
+    def test_it_counts_the_rows_of_each_rule_in_order(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        result = session.inspect(
+            "young(n) :- person(n, a), (a < 4)\n"
+            "ans(n, k) :- young(n), pet(n, k)"
+        )
+        young, answer = result.structured_content["rules"]
+        assert (young["rule"], young["rows"]) == (1, 1)
+        assert (answer["rule"], answer["rows"]) == (2, 0)
+        assert answer["empty_at"] == "pet(n, k)"
+        assert answer["prefix_rows"] == 1
+
+    def test_a_query_with_rows_has_nothing_that_empties_it(self, session):
+        result = session.inspect("ans(n) :- person(n, a), (a > 4)")
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 2
+        assert rule["empty_at"] is None and rule["shared"] == []
+
+    def test_a_filter_emptying_the_rule_is_said(self, session):
+        result = session.inspect("ans(n) :- person(n, a), (a > 40)")
+        assert "no atom empties it, so a comparison" in _said(result)
+        assert result.structured_content["rules"][0]["empty_at"] is None
+
+    def test_a_fact_is_not_analysed(self, session):
+        result = session.inspect(
+            "person('dan', 9).\nans(n) :- person(n, 9)"
+        )
+        assert "rule 1: not analysed" in _said(result)
+        assert result.structured_content["rules"][0]["rule"] == 2
+
+    def test_the_probes_are_those_of_the_limits(self, tmp_path):
+        session = McpSession(
+            "", _pets, results_dir=tmp_path, limits={"inspect_probes": 1},
+        )
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert "the probes ran out" in _said(result)
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 0 and rule["empty_at"] is None
+
+    def test_the_probes_stop_with_the_budget(self, tmp_path):
+        session = McpSession(
+            "", _pets, results_dir=tmp_path, limits={"probe_budget": 0.0},
+        )
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert result.is_error
+        assert "not counted (the time ran out)" in _said(result)
+
+    def test_checking_leaves_no_observation_of_the_model(self, session):
+        session.inspect("ans(n) :- person(n, a)")
+        assert "You already called" not in session.call(
+            "check_query", query="ans(n) :- person(n, a)"
+        ).content[0].text
+
+    def test_a_query_failing_its_check_is_an_error(self, session):
+        result = session.inspect("ans(n) :- persons(n, a)")
+        assert result.is_error
+        assert result.structured_content["problems"]
+
+    def test_the_client_has_the_rules_as_structured_content(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        _, [result] = _client(session, (
+            "inspect", {"query": "ans(n, k) :- person(n, a), pet(n, k)"}
+        ))
+        assert result.structured_content["rules"][0]["empty_at"] == (
+            "pet(n, k)"
+        )
+
+
+def test_inspect_counts_the_rows_of_an_aggregating_query(tmp_path):
+    def pets():
+        nl = _engine()
+        nl.add_tuple_set(
+            [("zed", "cat"), ("alice", "dog"), ("alice", "fish")],
+            name="pet",
+        )
+        return nl
+
+    session = McpSession("", pets, results_dir=tmp_path)
+    result = session.inspect("ans(n, count(k)) :- person(n, a), pet(n, k)")
+    assert result.structured_content["rules"][0]["rows"] == 1
+
+
+def test_inspect_does_not_count_the_rule_of_an_aggregation_itself(session):
+    result = session.inspect(
+        "ans(c) :- AGGREGATE[a](person(n, a) @ count(n)) = c"
+    )
+    [rule] = result.structured_content["rules"]
+    assert (rule["rule"], rule["rows"]) == (1, 1)
+
+
+def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
+    session = McpSession("", _pets, results_dir=tmp_path)
+    result = session.inspect(
+        "older(n) :- person(n, a), (a > 4)\n"
+        "ans(n, k) :- older(n), person(n, _), pet(n, k)"
+    )
+    older, answer = result.structured_content["rules"]
+    assert older["rows"] == 2
+    assert (answer["rows"], answer["empty_at"]) == (0, "pet(n, k)")
+    assert answer["prefix_rows"] == 2 and answer["shared"] == ["n"]
+
+
 class TestServer:
     def test_it_offers_the_tools(self, session):
         tools, [result] = _client(
@@ -189,7 +309,7 @@ class TestServer:
         assert {tool.name for tool in tools} == {
             "ask", "repl", "list_predicates", "describe_predicate",
             "search_values", "check_query", "run_query", "final_answer",
-            "list_answers", "status", "examples",
+            "list_answers", "status", "examples", "inspect",
         }
         assert not result.is_error
         assert "bob" in result.content[0].text

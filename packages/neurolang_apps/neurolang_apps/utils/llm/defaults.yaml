@@ -28,6 +28,11 @@ assistant:
   # to name it by its label, which its reader can check.
   label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
 
+# The MCP server (neurolang-query --mcp).
+mcp:
+  inspect_probes: 12      # queries inspect runs at most, to cut a query
+  probe_budget: 60.0      # seconds for all probes of one call
+
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the
 # user's llm.yaml.

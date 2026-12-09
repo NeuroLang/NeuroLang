@@ -329,8 +329,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         return rule
 
     def execute_datalog_program(
-        self, code: str, show_rewritten: bool = False, dry_run: bool = False,
-        show_ra=False,
+        self, code: Union[str, ir.Expression], show_rewritten: bool = False,
+        dry_run: bool = False, show_ra=False,
     ) -> Union[None, bool, RelationalAlgebraFrozenSet]:
         """
         Execute a Datalog program in classical syntax.
@@ -343,8 +343,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
         Parameters
         ----------
-        code : string
-            Datalog program.
+        code : string or Expression
+            Datalog program, or the expression of a program (as the parser
+            gives it).
         show_rewritten : bool
             If True, print the Datalog program after magic-sets rewriting.
         dry_run : bool
@@ -371,7 +372,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         >>> q
         ... q: typing.AbstractSet[typing.Tuple[int]] = [(2,)]
         """
-        intermediate_representation = self.datalog_parser(code)
+        intermediate_representation = (
+            code if isinstance(code, ir.Expression)
+            else self.datalog_parser(code)
+        )
         queries = [
             rule
             for rule in intermediate_representation.formulas

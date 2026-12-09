@@ -19,6 +19,13 @@ Unreleased
 
 **New features:**
 
+- The MCP server's ``inspect`` tool tells, for each rule of a query, the
+  rows it gives and, for a rule giving none, the first atom that empties
+  its body, with the rows of the atoms before it and the variables they
+  share. Its limits are ``inspect_probes`` and ``probe_budget``, in the
+  ``mcp:`` section of ``llm/defaults.yaml``.
+- ``execute_datalog_program`` takes the expression of a program, as the
+  parser gives it (``nl.datalog_parser(text)``), as well as its text.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
