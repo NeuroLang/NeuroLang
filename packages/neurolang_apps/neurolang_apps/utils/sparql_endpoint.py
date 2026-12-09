@@ -44,7 +44,9 @@ from nl_core.datalog.chase.relational_algebra import (
 from nl_core.datalog.ontologies_parser import (
     OntologyParser, term_value, uniform_columns,
 )
-from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
+from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+)
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.type_system import Unknown
 
@@ -215,7 +217,7 @@ class LiveRelation(NamedTuple):
     limits: tuple = ()
 
 
-class LiveSet(WrappedRelationalAlgebraSet):
+class LiveSet(OnDemandRelationalAlgebraSet):
     """The relation in the symbol table of a live relation: empty, as the
     instance of the chase drops it, and a relation of the program, which
     ``relation`` tells where to read."""
@@ -371,6 +373,15 @@ def live_chase_class(chase_class):
 
     LiveChase.__name__ = f"Live{chase_class.__name__}"
     return LiveChase
+
+
+def live_relations(nl) -> set:
+    """The names of the live relations of the program of *nl*."""
+    return {
+        symbol.name
+        for symbol, relation in nl.program_ir.extensional_database().items()
+        if isinstance(relation.value, LiveSet)
+    }
 
 
 def register_live_relations(nl, entry, paths, **options):

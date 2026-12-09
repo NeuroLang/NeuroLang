@@ -10,6 +10,7 @@ from urllib.parse import parse_qs
 import pytest
 
 from neurolang.confine import CONFINE_ENV, ConfinedError
+from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import DEFAULTS, EndpointError
@@ -150,4 +151,30 @@ def test_a_confined_server_asks_no_endpoint(nl, endpoint, tmp_path, monkeypatch)
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
     with pytest.raises(ConfinedError):
         nl.execute_datalog_program("ans(x) :- Manager(x)")
+    assert endpoint.selects == []
+
+
+def test_a_probabilistic_rule_cannot_read_a_live_relation(nl, endpoint):
+    with pytest.raises(NeuroLangException, match="read on demand"):
+        nl.execute_datalog_program("ans(x, PROB(x)) :- Manager(x)")
+    assert endpoint.selects == []
+    # a deterministic rule derives it, and a probabilistic one reads that
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, f"{EX}m1"), (0.5, f"{EX}e1")], name="Present"
+    )
+    nl.execute_datalog_program("Boss(x) :- Manager(x)")
+    answer = nl.execute_datalog_program(
+        "ans(x, PROB(x)) :- Present(x), Boss(x)"
+    )
+    assert set(answer) == {(f"{EX}m1", 0.5)}
+
+
+def test_facts_added_to_a_live_class_replace_it(nl, endpoint):
+    """The facts take the place of the relation of the endpoint: the same
+    answer under any hash seed (the index of the symbol table by type kept
+    the empty relation of the endpoint too)."""
+    nl.add_tuple_set([(f"{EX}own",)], name="Manager")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {
+        (f"{EX}own",)
+    }
     assert endpoint.selects == []

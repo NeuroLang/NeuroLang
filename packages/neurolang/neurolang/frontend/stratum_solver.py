@@ -12,7 +12,10 @@ from typing import AbstractSet
 
 from nl_expr import expressions as ir
 from nl_core.datalog.expression_processing import extract_logic_atoms
-from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
+from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+)
+from nl_expr.exceptions import NeuroLangException
 from nl_core.relational_algebra import NamedRelationalAlgebraFrozenSet
 
 
@@ -53,7 +56,9 @@ def with_empty_relations(solution, prob_idb, program):
     The chase leaves out of its solution the deterministic predicates of
     ``program``, intensional or extensional, without tuples; the rules of
     ``prob_idb`` need their relations, of their arity, to select
-    constants from them.
+    constants from them. A relation read on demand
+    (:class:`~nl_core.datalog.wrapped_collections.OnDemandRelationalAlgebraSet`)
+    has none to give them: a rule of ``prob_idb`` reading one is an error.
     """
     idb = (
         program.intensional_database().keys()
@@ -66,6 +71,16 @@ def with_empty_relations(solution, prob_idb, program):
             if atom.functor in idb and not (
                 atom.functor in heads or atom.functor in relations
             ):
+                stored = program.symbol_table.get(atom.functor)
+                if isinstance(
+                    getattr(stored, "value", None), OnDemandRelationalAlgebraSet
+                ):
+                    raise NeuroLangException(
+                        f"{atom.functor.name} is read on demand, by "
+                        "deterministic rules only: a probabilistic rule "
+                        "cannot use it; derive a deterministic predicate "
+                        "from it and use that"
+                    )
                 relations[atom.functor] = _empty_relation(len(atom.args))
     return relations
 

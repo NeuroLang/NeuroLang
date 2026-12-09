@@ -830,6 +830,7 @@ def cmd_ontology(app, arg: str) -> None:
                          "then .ontology NAME loads it")
             return
     known = set(getattr(app._nl, "ontology_predicates", ()))
+    live = sparql_endpoint.live_relations(app._nl)
     data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
     try:
         engine_registry.load_ontology_entry(
@@ -838,7 +839,10 @@ def cmd_ontology(app, arg: str) -> None:
     except Exception as exc:
         _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
-    added = sorted(set(app._nl.ontology_predicates) - known)
+    added = sorted(
+        (set(app._nl.ontology_predicates) - known)
+        | (sparql_endpoint.live_relations(app._nl) - live)
+    )
     app.loaded_ontologies[source] = added
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(

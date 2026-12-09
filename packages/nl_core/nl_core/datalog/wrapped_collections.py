@@ -327,6 +327,15 @@ class WrappedRelationalAlgebraSet(
         return RelationalAlgebraSet.create_view_from(self)
 
 
+class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
+    """
+    An empty relation in the symbol table, standing for one that the
+    deterministic chase reads on demand, from its source, when a rule
+    evaluates: another solver, which reads the relations of the program as
+    they are, must not take it for empty.
+    """
+
+
 class WrappedNamedRelationalAlgebraFrozenSet(
     WrappedNamedRelationalAlgebraFrozenSetMixin,
     NamedRelationalAlgebraFrozenSet

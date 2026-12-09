@@ -975,6 +975,9 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     monkeypatch.setenv(ENDPOINTS_ENV, address)
     app._handle_dot_command(command)
     assert "loaded the ontology" in _said(app)
+    # the live relations are listed with the ontology's predicates
+    (listed,) = app.loaded_ontologies.values()
+    assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
     assert _employees(app) == {(f"{EX}e9",)}
     assert _employees(app) == {(f"{EX}e9",)}
     per_query = len(queries) // 2  # the classes the rewriting reads
