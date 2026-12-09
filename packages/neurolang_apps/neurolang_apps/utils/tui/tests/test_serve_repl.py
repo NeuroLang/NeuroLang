@@ -1829,6 +1829,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     from neurolang.confine import (
         CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
     )
+    from neurolang_apps.utils.sparql_endpoint import DEFAULTS, MAX_ROWS_ENV
 
     monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
@@ -1852,7 +1853,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     address = "https://example.org/sparql"
     try:
         state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
-        assert state["endpoints"] == {"addresses": [], "saved": str(saved)}
+        assert state["endpoints"] == {
+            "addresses": [], "max_rows": DEFAULTS["max_rows"],
+            "saved": str(saved)}
         body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
         assert _status(port, change, _basic("bob-pw", "bob"), "POST",
                        body) == 403
@@ -1861,29 +1864,42 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                       {"addresses": ["https://"]},
                       {"addresses": ["file:///etc/passwd"]},
                       {"addresses": ["s3://bucket/key"]},
-                      {"addresses": ["https://a.org/a b"]}):
+                      {"addresses": ["https://a.org/a b"]},
+                      {"addresses": [], "max_rows": 0},
+                      {"addresses": [], "max_rows": "many"},
+                      {"addresses": [], "max_rows": 2.5}):
             assert _status(port, change, _basic("ann-pw", "ann"), "POST",
                            wrong) == 400
         with pytest.raises(ConfinedError):
             check_read(address, "endpoint")
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
-        assert json.loads(saved.read_text()) == [address, "https://b.org/q"]
+        assert json.loads(saved.read_text()) == {
+            "addresses": [address, "https://b.org/q"], "max_rows": None}
         assert ENDPOINTS_ENV not in os.environ
         assert refreshed == [None]  # all the running sessions, guests too
         env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
         assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+        assert MAX_ROWS_ENV not in env  # the default of sparql_endpoint
         monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity
         check_read(address, "endpoint")
         with pytest.raises(ConfinedError):  # whole addresses
             check_read(f"{address}/more", "endpoint")
         assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
             "endpoints"]["addresses"] == [address, "https://b.org/q"]
+        body = {"addresses": [address], "max_rows": 50}
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert serve.session_identity(
+            users, "bob", endpoints=endpoints)[0][MAX_ROWS_ENV] == "50"
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["max_rows"] == 50
     finally:
         server.shutdown()
         server.server_close()
     # a restart keeps the list; a file the console did not write is none
-    assert serve.AllowedEndpoints(saved).addresses == [
-        address, "https://b.org/q"]
+    kept = serve.AllowedEndpoints(saved)
+    assert (kept.addresses, kept.max_rows) == ([address], 50)
+    saved.write_text(json.dumps([address]))  # as first kept: addresses only
+    assert serve.AllowedEndpoints(saved).addresses == [address]
     for text in ("{}", "nonsense"):
         saved.write_text(text)
         assert serve.AllowedEndpoints(saved).addresses == []

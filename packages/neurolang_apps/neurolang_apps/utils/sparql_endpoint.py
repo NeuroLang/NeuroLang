@@ -26,6 +26,7 @@ the query (:func:`register_live_relations`, :class:`LiveSet`).
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
 from urllib.parse import urlencode
@@ -46,6 +47,10 @@ from nl_expr.type_system import Unknown
 
 DEFAULTS_FILE = Path(__file__).with_name("sparql_endpoint.yaml")
 DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
+
+#: The variable giving the rows a live relation asks at most, over the
+#: defaults: set in its sessions by the admin console of a REPL server.
+MAX_ROWS_ENV = "NEUROLANG_SPARQL_MAX_ROWS"
 
 #: The keys of an entry saying which triples of the endpoint.
 SELECTORS = ("query", "graph", "classes_under")
@@ -124,8 +129,13 @@ def describe(entry: Dict[str, Any]) -> str:
 
 
 def limits_of(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """Return the limits of the entry *entry*: its own, else the defaults."""
-    return {name: entry.get(name, value) for name, value in DEFAULTS.items()}
+    """Return the limits of the entry *entry*: its own, else the
+    ``max_rows`` of the environment (:data:`MAX_ROWS_ENV`, which the
+    admin console of a REPL server sets), else the defaults."""
+    defaults = dict(DEFAULTS)
+    if os.environ.get(MAX_ROWS_ENV):
+        defaults["max_rows"] = int(os.environ[MAX_ROWS_ENV])
+    return {name: entry.get(name, value) for name, value in defaults.items()}
 
 
 def ask(entry: Dict[str, Any], query: str, accept: str):

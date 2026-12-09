@@ -209,6 +209,7 @@
   #endpoint-form { display: grid; gap: .5rem; margin-top: .6rem; padding: .65rem .75rem; background: var(--accent-soft); border-radius: var(--radius); }
   #endpoint-form[hidden] { display: none; }
   #endpoint-form label { display: grid; gap: .2rem; font-size: .8125rem; }
+  #endpoint-form label.check { display: flex; align-items: center; gap: .4rem; }
   #endpoint-form button { justify-self: start; }
   #endpoint-form p { margin: 0; }
   #decode-offer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
@@ -678,8 +679,9 @@
         <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="optional: without one, the endpoint's class hierarchy (its rdfs:subClassOf triples) is asked"></textarea></label>
         <label>Records <input id="endpoint-records" type="number" min="1" step="1" required title="The solutions asked at most (the query's LIMIT, unless it has one)"></label>
         <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
+        <label class="check"><input id="endpoint-live" type="checkbox"> Live: the session asks the endpoint at each query, instead of a copy</label>
         <div class="toolbar"><button id="endpoint-load" class="primary">Load</button> <button id="endpoint-cancel" type="button" class="ghost">Cancel</button></div>
-        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates.</p>
+        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: the server asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow.</p>
       </form>
     </section>
 

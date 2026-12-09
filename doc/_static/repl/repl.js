@@ -8,7 +8,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, endpointFileName, limitedQuery } from "./sparql.js";
+import { constructTriples, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -1417,6 +1417,16 @@ endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
   const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
+  if ($("endpoint-live").checked) {
+    try {
+      const command = liveCommand(url, limitedQuery(query || SETTINGS.sparql.default_query, Number(records)));
+      showEndpointForm(false);
+      run(command, { remember: true });
+    } catch (error) {
+      setStatus(`${url} is not loaded: ${error.message}`, "error");
+    }
+    return;
+  }
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
   endpointAsk = new AbortController();

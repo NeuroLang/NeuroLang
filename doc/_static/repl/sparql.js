@@ -59,3 +59,10 @@ export function endpointFileName(endpoint, extension, query, stem = "") {
   const base = stem || `${new URL(endpoint).hostname}-${shortHash(query)}`;
   return base.endsWith(extension) ? base : `${base}${extension}`;
 }
+
+// The statement loading the endpoint *endpoint* live: its classes and
+// properties of *query* (one line), asked again at each query by the session.
+export function liveCommand(endpoint, query) {
+  const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
+  return `.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live`;
+}

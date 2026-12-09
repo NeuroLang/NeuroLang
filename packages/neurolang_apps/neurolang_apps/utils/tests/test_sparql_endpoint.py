@@ -138,3 +138,15 @@ def test_the_docs_quote_the_defaults():
     block = "   max_triples:" + block.split("\n\n", 1)[0]
     quoted = yaml.safe_load(textwrap.dedent(block))
     assert quoted == DEFAULTS == yaml.safe_load(DEFAULTS_FILE.read_text())
+
+
+def test_the_environment_sets_the_rows_of_a_live_relation(monkeypatch):
+    """The admin console of a REPL server sets max_rows in its sessions;
+    an entry's own still holds."""
+    from neurolang_apps.utils.sparql_endpoint import MAX_ROWS_ENV, limits_of
+
+    monkeypatch.delenv(MAX_ROWS_ENV, raising=False)
+    assert limits_of({})["max_rows"] == DEFAULTS["max_rows"]
+    monkeypatch.setenv(MAX_ROWS_ENV, "7")
+    assert limits_of({})["max_rows"] == 7
+    assert limits_of({"max_rows": 3})["max_rows"] == 3

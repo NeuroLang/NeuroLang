@@ -680,10 +680,12 @@ class EngineChoice:
 class AllowedEndpoints:
     """
     The addresses of the SPARQL endpoints the sessions of a confined server
-    may ask, which the admin console lists, adds and removes, kept in the
-    file *saved* (:func:`endpoints_path`) for the next start, and in the
-    identity of the sessions (:func:`session_identity`), which the running
-    ones take at once. None at first.
+    may ask, which the admin console lists, adds and removes, and the rows a
+    live relation asks at most (*max_rows*, None for the default of
+    ``sparql_endpoint.yaml``), kept in the file *saved*
+    (:func:`endpoints_path`) for the next start, and in the identity of the
+    sessions (:func:`session_identity`), which the running ones take at
+    once. None at first.
     """
 
     def __init__(self, saved: Path):
@@ -693,7 +695,15 @@ class AllowedEndpoints:
             kept = json.loads(self.saved.read_text())
         except (OSError, ValueError):
             kept = []
-        self.addresses = self._clean(kept) if isinstance(kept, list) else []
+        if isinstance(kept, list):  # the addresses only, as first kept
+            kept = {"addresses": kept}
+        self.addresses, self.max_rows = [], None
+        if isinstance(kept, dict):
+            try:
+                self.addresses = self._clean(kept.get("addresses", []))
+                self.max_rows = self._rows(kept.get("max_rows"))
+            except ValueError:
+                self.addresses, self.max_rows = [], None
 
     @staticmethod
     def _clean(addresses) -> list:
@@ -711,17 +721,35 @@ class AllowedEndpoints:
                                  "endpoint (https://example.org/sparql)")
         return list(kept)
 
-    def state(self) -> dict:
-        """The addresses, and the file keeping them, for the admin
-        console."""
-        return {"addresses": self.addresses, "saved": str(self.saved)}
+    @staticmethod
+    def _rows(max_rows):
+        """*max_rows* as a whole number of 1 at least, or None."""
+        if max_rows in (None, ""):
+            return None
+        if isinstance(max_rows, bool) or not str(max_rows).isdigit() or \
+                int(max_rows) < 1:
+            raise ValueError("The rows of a live relation are a whole "
+                             "number, 1 at least")
+        return int(max_rows)
 
-    def change(self, addresses) -> None:
-        """Allow the endpoints *addresses* only; keep them in the file."""
+    def state(self) -> dict:
+        """The addresses, the rows of a live relation (the default's when
+        not set), and the file keeping them, for the admin console."""
+        from neurolang_apps.utils.sparql_endpoint import DEFAULTS
+
+        return {"addresses": self.addresses,
+                "max_rows": self.max_rows or DEFAULTS["max_rows"],
+                "saved": str(self.saved)}
+
+    def change(self, addresses, max_rows=None) -> None:
+        """Allow the endpoints *addresses* only, a live relation asking
+        *max_rows* rows at most; keep them in the file."""
         addresses = self._clean(addresses or ())
+        max_rows = self._rows(max_rows)
         with self.lock:
-            self.addresses = addresses
-            write_json(self.saved, addresses)
+            self.addresses, self.max_rows = addresses, max_rows
+            write_json(self.saved, {"addresses": addresses,
+                                    "max_rows": max_rows})
 
 
 def feedback_target() -> tuple:
@@ -1476,10 +1504,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.endpoints is None:
                 raise ValueError("No endpoints here: the server confines no "
                                  "session of its own (--local, --users)")
-            self.endpoints.change(body.get("addresses"))
+            self.endpoints.change(body.get("addresses"),
+                                  body.get("max_rows"))
             print(f"{self.user} set the SPARQL endpoints the sessions may "
-                  f"ask: {', '.join(self.endpoints.addresses) or 'none'}",
-                  flush=True)
+                  f"ask: {', '.join(self.endpoints.addresses) or 'none'}, "
+                  f"{self.endpoints.state()['max_rows']} rows a live "
+                  "relation at most", flush=True)
             return {"ok": True}
         if path == "/admin/api/sparql":
             if self.engines is None:
@@ -3285,6 +3315,10 @@ def session_identity(users: "Users", name: str, strip=(),
         from neurolang.confine import ENDPOINTS_ENV
 
         env = {**env, ENDPOINTS_ENV: "\n".join(endpoints.addresses)}
+        if endpoints.max_rows:
+            from neurolang_apps.utils.sparql_endpoint import MAX_ROWS_ENV
+
+            env = {**env, MAX_ROWS_ENV: str(endpoints.max_rows)}
     if not name.startswith(GUEST_PREFIX) and users.claude_code(name):
         return env, groups  # an admin allowed them the sign-in
     return {**env, MULTI_USER_ENV: "1"}, groups

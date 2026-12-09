@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { acceptHeader, limitedQuery, constructTriples, endpointFileName } from "../../../../../../../doc/_static/repl/sparql.js";
+import { acceptHeader, limitedQuery, constructTriples, endpointFileName, liveCommand } from "../../../../../../../doc/_static/repl/sparql.js";
 
 const answering = (status, type, body = "") => async (url, init) => {
   answering.asked = { url, init };
@@ -60,4 +60,11 @@ test("a load asks the records given, up to the most, unless the query has its LI
   assert.throws(() => limitedQuery("CONSTRUCT {} WHERE {}", most + 1), /records are 1 to/);
   assert.throws(() => limitedQuery("CONSTRUCT {} WHERE {}", 0), /records are 1 to/);
   assert.throws(() => limitedQuery(`CONSTRUCT {} WHERE {} LIMIT ${most + 1}`, 5), /over/);
+});
+
+test("a live load is the .ontology statement, its query on one line and quoted", () => {
+  assert.equal(
+    liveCommand("https://e.org/sparql", "CONSTRUCT { ?c a <http://x#C> }\n WHERE { ?c ?p 'it''s' } LIMIT 5"),
+    ".ontology 'https://e.org/sparql' --query 'CONSTRUCT { ?c a <http://x#C> } WHERE { ?c ?p '\"'\"'it'\"'\"''\"'\"'s'\"'\"' } LIMIT 5' --live",
+  );
 });
