@@ -2182,6 +2182,16 @@ def ontology_sources(entries) -> List[str]:
     ]
 
 
+def engine_ontology_sources(engine_name: str) -> List[str]:
+    """The addresses and paths of the ontologies *engine_name* loads (see
+    :func:`ontology_sources`), none for an engine that is not registered."""
+    try:
+        cfg = get_engine_config(engine_name)
+    except ValueError:
+        return []
+    return ontology_sources(cfg.get("ontologies"))
+
+
 def _phase_ontologies(nl, cfg, data_dir, engine_name, base_dir=None):
     """Load the engine's ``ontologies`` (see :func:`load_ontology_entry`)."""
     for entry in cfg.get("ontologies", []):

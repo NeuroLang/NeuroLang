@@ -298,6 +298,7 @@ class McpSession:
             app._nl, ProviderConfig("mcp", "command", "client"),
             self.config, LANGUAGE, "react", client=_NoModel(),
             engine_name=self.engine, loaded=app.loaded_relations,
+            ontologies=app.loaded_ontologies,
             **_without_left_out(app),
         )
 

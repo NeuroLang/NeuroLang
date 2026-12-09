@@ -495,6 +495,7 @@ class Agent:
         on_step: Optional[Callable] = None, exclude_question: str = "",
         examples: Optional[list] = None, description: Optional[str] = None,
         guidance: Optional[str] = None, fallback_client=None,
+        ontologies=None,
     ):
         self.nl = nl
         self.provider = provider
@@ -503,7 +504,7 @@ class Agent:
         self.engine_name = engine_name
         self.client = client or make_client(provider, config.timeout)
         self.fallback_client = fallback_client
-        self.context = EngineContext(nl, engine_name, loaded)
+        self.context = EngineContext(nl, engine_name, loaded, ontologies)
         self.on_step = on_step or (lambda step: None)
         self.exclude_question = exclude_question
         self.examples = examples
