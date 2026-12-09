@@ -679,9 +679,10 @@
         <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="optional: without one, the endpoint's class hierarchy (its rdfs:subClassOf triples) is asked"></textarea></label>
         <label>Records <input id="endpoint-records" type="number" min="1" step="1" required title="The solutions asked at most (the query's LIMIT, unless it has one)"></label>
         <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
+        <label>Description (for the assistant) <textarea id="endpoint-description" rows="2" placeholder="optional: what the endpoint holds, which the assistant is told"></textarea></label>
         <label class="check"><input id="endpoint-live" type="checkbox"> Live: the session asks the endpoint at each query, instead of a copy</label>
         <div class="toolbar"><button id="endpoint-load" class="primary">Load</button> <button id="endpoint-cancel" type="button" class="ghost">Cancel</button></div>
-        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: on a server, which asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow. <em>Records</em> limits the ontology's triples, while the rows of each live relation are capped by the server's <code>max_rows</code>.</p>
+        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: on a server, which asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow. <em>Records</em> limits the ontology's triples, while the rows of each live relation are capped by the server's <code>max_rows</code>. <em>Description</em> tells the assistant what the endpoint holds (<code>.ontology … --description …</code>).</p>
       </form>
     </section>
 

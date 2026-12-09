@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- The assistant is told what an ontology holds: ``.ontology … --description
+  TEXT``, for an ontology of any source, and the ``description`` of an entry
+  of an engine's ``ontologies``, end its line in the predicates given to the
+  assistant (``.ask`` and the MCP server).  The REPL page's *SPARQL endpoint*
+  form has an optional *Description (for the assistant)*, which it adds to
+  the statement loading the endpoint.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

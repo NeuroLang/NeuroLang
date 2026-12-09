@@ -85,6 +85,16 @@ def _sorted_columns(info) -> Optional[tuple]:
     )
 
 
+def _ontology_description(predicates) -> str:
+    """Return `` — `` and the description of the ontology adding
+    *predicates* (``.ontology --description``, or the ``description`` of
+    an engine's entry), on one line, or nothing."""
+    description = " ".join(
+        str(getattr(predicates, "description", "") or "").split()
+    )
+    return f" — {description}" if description else ""
+
+
 class EngineContext:
     """
     The predicates of an engine, as the LLM is told about them.
@@ -216,14 +226,17 @@ class EngineContext:
                     lines.append(
                         "- " + self.predicate_line(info, self._size(name))
                     )
+        engine = getattr(self.nl, "engine_ontologies", {})
         lines += [
             f"- ontology {source} (loaded by the engine)"
+            + _ontology_description(engine.get(source))
             for source in engine_registry.engine_ontology_sources(
                 self.engine_name
             )
         ] + [
             f"- ontology {source} (loaded in the session): "
             f"{len(predicates)} predicates"
+            + _ontology_description(predicates)
             for source, predicates in self.ontologies.items()
         ]
         namespaces = Counter(

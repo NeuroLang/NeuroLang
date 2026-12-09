@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { acceptHeader, limitedQuery, constructTriples, endpointFileName, liveCommand } from "../../../../../../../doc/_static/repl/sparql.js";
+import { acceptHeader, limitedQuery, constructTriples, descriptionOption, endpointFileName, liveCommand } from "../../../../../../../doc/_static/repl/sparql.js";
 
 const answering = (status, type, body = "") => async (url, init) => {
   answering.asked = { url, init };
@@ -72,4 +72,14 @@ test("a live load is the .ontology statement, its query on one line and quoted",
 test("a live load refuses a # comment, which one line would swallow, but keeps # in IRIs and strings", () => {
   assert.throws(() => liveCommand("https://e.org/sparql", "CONSTRUCT {} # all\nWHERE {}"), /remove the # comments/);
   assert.match(liveCommand("https://e.org/sparql", 'CONSTRUCT { ?c a <http://x#C> } WHERE { ?c ?p "a#b" }'), /<http:\/\/x#C>.*"a#b"/);
+});
+
+test("a description, on one line and quoted (a ' inside too), is the --description of the statement", () => {
+  assert.equal(descriptionOption("  "), "");
+  assert.equal(descriptionOption("Bgee's genes\n  by   organ "), ` --description 'Bgee'"'"'s genes by organ'`);
+  assert.equal(
+    liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", "it's genes"),
+    `.ontology 'https://e.org/sparql' --query 'CONSTRUCT {} WHERE {}' --live --description 'it'"'"'s genes'`,
+  );
+  assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}"), ".ontology 'https://e.org/sparql' --query 'CONSTRUCT {} WHERE {}' --live");
 });

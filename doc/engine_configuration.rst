@@ -202,7 +202,9 @@ may specify the following keys, all of them optional:
   a local path), ``urls`` (several files loaded together), or the triples
   of a SPARQL endpoint (see :ref:`ontologies-from-an-endpoint` below), and
   the ``format``, ``individuals`` and ``names`` options of
-  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`
+  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; an optional
+  ``description`` tells the query assistant what it holds (on the line of
+  the ontology in its list of predicates; not for an entry of ``urls``)
 - ``text_embeddings`` — semantic search over document texts, registered as
   a similarity function (see :ref:`text-embeddings-section` below)
 - ``predicates`` — schema metadata (arity, column names, description) used
@@ -724,6 +726,7 @@ the entry says which triples with one of
      # the 727 regional parts of the brain of UBERON, with their labels
      - endpoint: https://ubergraph.apps.renci.org/sparql
        classes_under: http://purl.obolibrary.org/obo/UBERON_0002616
+       description: the regional parts of the brain, with their labels
      - endpoint: https://example.org/sparql
        query: |
          PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>

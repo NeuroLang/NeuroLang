@@ -749,8 +749,9 @@ def cmd_load(app, arg: str) -> None:
 
 ONTOLOGY_USAGE = (
     ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
-    "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--live] [--individuals] [--names local|prefixed]"
+    "[--format FORMAT] [--description TEXT] | .ontology ENDPOINT --query "
+    "CONSTRUCT|--graph IRI|--classes-under IRI [--live] [--individuals] "
+    "[--names local|prefixed] [--description TEXT]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -775,14 +776,16 @@ def cmd_ontology(app, arg: str) -> None:
     ``--graph`` or ``--classes-under``, the address is that of a SPARQL
     endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`), whose classes
     and properties the queries ask for at each query with ``--live``.
-    ``.clear`` removes it."""
+    ``--description`` tells the assistant what it holds. ``.clear``
+    removes it."""
     from .nifti import SaveError, split_args
     from .. import sparql_endpoint
 
     try:
         words, options = split_args(
             arg, {"--individuals": 0, "--live": 0, "--names": 1,
-                  "--format": 1, **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+                  "--format": 1, "--description": 1,
+                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
@@ -796,6 +799,8 @@ def cmd_ontology(app, arg: str) -> None:
              "individuals": "--individuals" in options}
     if "--format" in options:
         entry["format"] = options["--format"][0]
+    if "--description" in options:
+        entry["description"] = options["--description"][0]
     for option, key in _ENDPOINT_OPTIONS.items():
         if option in options:
             entry[key] = options[option][0]
@@ -847,7 +852,9 @@ def cmd_ontology(app, arg: str) -> None:
         (set(app._nl.ontology_predicates) - known)
         | (sparql_endpoint.live_relations(app._nl) - live)
     )
-    app.loaded_ontologies[source] = added
+    app.loaded_ontologies[source] = engine_registry.OntologyPredicates(
+        added, entry.get("description", "")
+    )
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(
         f"loaded the ontology {source}: {_plural(len(added), 'predicate')}"

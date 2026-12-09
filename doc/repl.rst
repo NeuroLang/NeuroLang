@@ -241,6 +241,12 @@ SPARQL endpoint, of which only these triples are read
 With ``--live``, only the ontology is read: its classes and properties are
 asked of the endpoint when a query reads them, and nothing is kept.
 
+``--description TEXT`` tells the assistant (``.ask``) what the ontology or
+the endpoint holds: its line in the predicates the assistant is given
+ends with it, for an ontology of any source::
+
+   .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616 --description 'the regional parts of the brain of UBERON'
+
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
 ``.n3``, ``.jsonld``) and loads it with ``.ontology NAME``: a server loads
@@ -265,7 +271,9 @@ after ``sparql.timeout_s`` seconds.  With *Live* checked, the page runs
 on a server, the session, not the browser, asks the endpoint (one its
 admins allow), for the classes and properties, then for their rows at each
 query.  *Records* limits the ontology's triples, while the rows of each live
-relation are capped by the server's ``max_rows``.
+relation are capped by the server's ``max_rows``.  *Description (for the
+assistant)*, optional, adds ``--description '…'`` to the statement, on one
+line.
 
 
 Results
@@ -397,10 +405,11 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
-       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
+       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_),
+       with what it holds for the assistant (``--description``)
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,

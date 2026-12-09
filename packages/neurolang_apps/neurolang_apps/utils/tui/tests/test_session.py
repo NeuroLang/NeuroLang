@@ -884,6 +884,51 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assert f"- ontology {source} (loaded by the engine)" in summary
 
 
+def test_the_assistant_is_told_the_description_of_an_ontology(
+    app, ontology
+):
+    """--description, quoted as the page quotes it (a ' inside too), is
+    kept with the ontology's predicates and ends its line, on one line, in
+    what the assistant knows."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    app._handle_dot_command(
+        f".ontology {ontology} --description "
+        "'the staff of ex'\"'\"'s firm,\n  by   role'"
+    )
+    assert "loaded the ontology" in _said(app) and not app.failed
+    predicates = app.loaded_ontologies[str(ontology)]
+    assert predicates == ["Employee", "neurolang:subClassOf"]
+    assert predicates.description == "the staff of ex's firm,\n  by   role"
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    ).schema_summary()
+    assert (f"- ontology {ontology} (loaded in the session): 2 predicates "
+            "— the staff of ex's firm, by role") in summary.splitlines()
+
+
+def test_the_assistant_is_told_the_description_of_an_engine_ontology(
+    app, ontology, monkeypatch, tmp_path
+):
+    """The ``description`` of an entry of an engine's ``ontologies`` ends
+    the line of the ontology in what the assistant knows."""
+    from neurolang_apps.utils import engine_registry
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    entries = [{"url": str(ontology), "description": "the staff"}]
+    engine_registry._phase_ontologies(
+        app._nl, {"ontologies": entries}, tmp_path, "staff"
+    )
+    monkeypatch.setattr(
+        engine_registry, "engine_ontology_sources",
+        lambda name: engine_registry.ontology_sources(entries),
+    )
+    summary = EngineContext(app._nl, "staff").schema_summary()
+    assert f"- ontology {ontology} (loaded by the engine) — the staff" in (
+        summary.splitlines()
+    )
+
+
 def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     from neurolang_apps.utils.llm.context import EngineContext
 
@@ -935,6 +980,7 @@ def test_drop_refuses_a_predicate_of_an_ontology(app, ontology):
         ("", "Usage: .ontology"),
         ("a.ttl --names iri", "Usage: .ontology"),
         ("a.ttl --zoom 2", "Unknown option --zoom"),
+        ("a.ttl --description", "--description takes 1 value"),
         ("no_such_file.ttl", "Cannot load the ontology no_such_file.ttl"),
     ],
 )

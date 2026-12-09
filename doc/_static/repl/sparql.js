@@ -60,13 +60,23 @@ export function endpointFileName(endpoint, extension, query, stem = "") {
   return base.endsWith(extension) ? base : `${base}${extension}`;
 }
 
+// *text* quoted for a statement, a ' inside it too.
+const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
+
+// The option of .ontology telling the assistant what the ontology holds:
+// *description* on one line, or nothing.
+export function descriptionOption(description) {
+  const line = description.replace(/\s+/g, " ").trim();
+  return line ? ` --description ${quote(line)}` : "";
+}
+
 // The statement loading the endpoint *endpoint* live: its classes and
-// properties of *query* (one line), asked again at each query by the session.
-export function liveCommand(endpoint, query) {
+// properties of *query* (one line), asked again at each query by the session,
+// with the *description* given to the assistant, if any.
+export function liveCommand(endpoint, query, description = "") {
   // a # outside <IRI>s and "strings" starts a comment, which one line would swallow with the rest
   if (/^(?:<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^#<"'])*#/.test(query)) {
     throw new Error("remove the # comments of the query for a live load");
   }
-  const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
-  return `.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live`;
+  return `.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live${descriptionOption(description)}`;
 }

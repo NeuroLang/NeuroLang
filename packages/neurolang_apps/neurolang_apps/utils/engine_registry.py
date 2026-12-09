@@ -2121,6 +2121,15 @@ def _phase_sparse_views(nl, cfg):
 _ONTOLOGY_OPTIONS = ("format", "individuals", "names", "prefixes")
 
 
+class OntologyPredicates(list):
+    """The names of the predicates an ontology adds, with the
+    ``description`` of its entry: what it holds, told to the assistant."""
+
+    def __init__(self, names=(), description: str = ""):
+        super().__init__(names)
+        self.description = description
+
+
 def _ontology_file(source: str, engine_name, data_dir, base_dir) -> str:
     """
     Return the local path of the ontology file *source*.
@@ -2149,7 +2158,8 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     ``classes_under`` (see :mod:`~neurolang_apps.utils.sparql_endpoint`).
     ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
     :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.  It returns the
-    names of the predicates the ontology adds.
+    names of the predicates the ontology adds, with the entry's optional
+    ``description`` (:class:`OntologyPredicates`).
     """
     from . import sparql_endpoint
 
@@ -2173,7 +2183,10 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
     if live:
         sparql_endpoint.register_live_relations(nl, entry, before)
-    return sorted(set(nl.ontology_predicates) - known)
+    return OntologyPredicates(
+        sorted(set(nl.ontology_predicates) - known),
+        entry.get("description", ""),
+    )
 
 
 def ontology_sources(entries) -> List[str]:

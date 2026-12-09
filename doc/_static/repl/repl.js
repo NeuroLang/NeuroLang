@@ -8,7 +8,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
+import { constructTriples, descriptionOption, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -1380,7 +1380,7 @@ $("upload-file").addEventListener("change", async (event) => {
 });
 // Upload the file *name* of the bytes *bytes* to the session, and run the
 // statement loading it.
-async function uploadBytes(name, bytes) {
+async function uploadBytes(name, bytes, options = "") {
   setBusy(true);
   setStatus(`Uploading ${name}…`, "busy");
   const answer = await sendUpload(name, bytes);
@@ -1389,7 +1389,7 @@ async function uploadBytes(name, bytes) {
     return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
-  run(answer.statement, { remember: true });
+  run(answer.statement + options, { remember: true }); // *options* of the statement, if any
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
@@ -1420,11 +1420,11 @@ $("endpoint-live").addEventListener("change", (event) => {
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
+  const [url, query, stem, records, description] = ["url", "query", "name", "records", "description"].map((field) => $(`endpoint-${field}`).value.trim());
   const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   if ($("endpoint-live").checked) {
     try {
-      const command = liveCommand(url, asked);
+      const command = liveCommand(url, asked, description);
       showEndpointForm(false);
       run(command, { remember: true });
     } catch (error) {
@@ -1440,7 +1440,7 @@ endpointForm.addEventListener("submit", async (event) => {
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
     showEndpointForm(false);
-    await uploadBytes(name, bytes);
+    await uploadBytes(name, bytes, descriptionOption(description));
   } catch (error) {
     setBusy(false);
     setStatus(`${url} gave no triples: ${error.message}`, "error");
