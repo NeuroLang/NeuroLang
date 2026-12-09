@@ -907,7 +907,10 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
     every rule, cost as much as the relations (minutes and tens of GB on a
     tractogram).
     """
-    from nl_expr.logic import Negation
+    from types import SimpleNamespace
+
+    from nl_expr.logic import Conjunction, Negation
+    from ..chase.relational_algebra import ExtractRelationalAtoms
     from ..wrapped_collections import WrappedRelationalAlgebraSet
 
     def relation(*rows):
@@ -920,8 +923,14 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
                             r: relation((5,))})
     delta = MapInstance({p: relation((3,)), q: relation((2,)),
                          r: relation((6,))})
+    chase = SimpleNamespace(
+        datalog_program=SimpleNamespace(symbol_table={}),
+        _relational_atoms=lambda predicates: tuple(
+            ExtractRelationalAtoms().walk(Conjunction(predicates))
+        ),
+    )
     table = ChaseNamedRelationalAlgebraMixin.ra_symbol_table(
-        (p(x), Negation(q(x))), instance, delta
+        chase, (p(x), Negation(q(x))), instance, delta
     )
     assert set(table[p].value) == {(3,)}
     assert set(table[q].value) == {(1,), (2,)}
@@ -1141,3 +1150,47 @@ def test_empty_relation_is_not_checked_for_its_arity(named_ra_chase_class):
     chase = named_ra_chase_class(dl)
 
     assert len(chase.chase_step(instance, datalog_program.formulas[-1])) == 0
+
+
+def test_a_relation_read_on_demand_is_bound_to_the_rows_of_its_atoms(
+    named_ra_chase_class
+):
+    """The constant of the program holding an OnDemandRelationalAlgebraSet
+    gives the rows for the atoms of a body, asked once by the chase; a
+    derived predicate, a union, is not one."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        def rows(self, atoms):
+            asked.append([atom.args for atom in atoms])
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 2), (2, 3)]),
+                verify_type=False,
+            )
+
+    P = S_('P')
+    datalog_program = DT.walk(Eb_((
+        Imp_(S(x), P(x, y)),
+        Imp_(T(x), S(x) & P(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[P] = C_[AbstractSet[Tuple[int, int]]](
+        Source(), verify_type=False
+    )
+    chase = named_ra_chase_class(dl)
+    instance = MapInstance(dl.extensional_database())
+    update = chase.chase_step(instance, datalog_program.formulas[0])
+    assert update == MapInstance({S: C_({C_((C_(1),)), C_((C_(2),))})})
+    chase.chase_step(instance, datalog_program.formulas[0])
+    assert len(asked) == 1  # the same atoms: kept by the chase
+    instance = MapInstance({
+        **dl.extensional_database(),
+        S: C_({C_((C_(1),))}),
+    })
+    update = chase.chase_step(instance, datalog_program.formulas[1])
+    assert update == MapInstance({T: C_({C_((C_(1),))})})

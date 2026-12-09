@@ -406,3 +406,16 @@ def test_change_type_clears_instance_attribute():
     assert fa.type is bool, (
         f"After change_type(bool), fa.type should be bool, got {fa.type}"
     )
+
+
+def test_a_failed_assignment_keeps_the_symbol_and_its_place():
+    from ..typed_symbol_table import TypedSymbolTable
+
+    table = TypedSymbolTable()
+    table[expressions.Symbol("a")] = expressions.Constant(1)
+    table[expressions.Symbol("b")] = expressions.Constant(2)
+    with pytest.raises(ValueError):
+        table[expressions.Symbol("a")] = 3
+    assert table[expressions.Symbol("a")] == expressions.Constant(1)
+    table[expressions.Symbol("a")] = expressions.Constant(4)
+    assert [s.name for s in table] == ["a", "b"]  # a keeps its place

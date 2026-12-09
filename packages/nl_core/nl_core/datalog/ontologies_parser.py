@@ -41,6 +41,11 @@ PROPERTY_AXIOMS = {
         (Conjunction((p(x, y), p(y, z))), p(x, z))
     ],
 }
+# The types of the properties of an ontology.
+PROPERTY_TYPES = (
+    RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
+    OWL.AnnotationProperty,
+)
 _PREFIXED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*:[A-Za-z_][A-Za-z0-9_-]*\Z")
 
 
@@ -172,7 +177,7 @@ class OntologyParser:
             header = Symbol(self._parse_name(OWL.Ontology))
             self._categorize_structural_knowledge([
                 FunctionApplication[bool](
-                    header, (Constant[str](_term_value(iri)),),
+                    header, (Constant[str](term_value(iri)),),
                     verify_type=False
                 )
                 for iri in self.rdfGraph.subjects(RDF.type, OWL.Ontology)
@@ -210,6 +215,15 @@ class OntologyParser:
         """The name of the predicate of each class, by its IRI."""
         return {
             str(iri): self._parse_name(iri) for iri in self._get_all_classes()
+        }
+
+    def property_names(self):
+        """The name of the predicate of each property, by its IRI."""
+        return {
+            str(iri): self._parse_name(iri)
+            for kind in PROPERTY_TYPES
+            for iri in self.rdfGraph.subjects(RDF.type, kind)
+            if not isinstance(iri, BNode)
         }
 
     def _get_all_classes(self):
@@ -458,12 +472,12 @@ class OntologyParser:
         facts = defaultdict(set)
         for subject, prop, value in self.rdfGraph:
             facts[self._parse_name(prop)].add(
-                (_term_value(subject), _term_value(value))
+                (term_value(subject), term_value(value))
             )
             if prop == RDF.type and isinstance(value, URIRef):
-                facts[self._parse_name(value)].add((_term_value(subject),))
+                facts[self._parse_name(value)].add((term_value(subject),))
         return {
-            name: _uniform_columns(rows) for name, rows in facts.items()
+            name: uniform_columns(rows) for name, rows in facts.items()
         }
 
     def _parse_restriction(self, entity, restriction_dic, support_prop=None):
@@ -872,7 +886,7 @@ def _guess_format(path) -> str:
     return "xml"
 
 
-def _term_value(term):
+def term_value(term):
     """Return the Python value of an RDF *term* (see parse_individuals)."""
     if isinstance(term, BNode):
         return f"_:{term}"
@@ -900,7 +914,7 @@ def _column_type(values):
     return str
 
 
-def _uniform_columns(rows) -> set:
+def uniform_columns(rows) -> set:
     """Return *rows* with the values of each column of a single type."""
     rows = list(rows)
     if not rows:

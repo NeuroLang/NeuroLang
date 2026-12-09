@@ -38,7 +38,8 @@ from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
 from .validation import (
-    QueryTimeout, QueryTooLarge, _in_child, check_query, run_preview,
+    QueryTimeout, QueryTooLarge, _in_child, _parse, check_query,
+    run_preview,
 )
 
 MAX_OBSERVATION = 2000
@@ -849,8 +850,8 @@ class ReactAgent(Agent):
         *rejections* rejected ones. Return None, with the answer in
         *result*, if it is accepted, or else the observation rejecting it.
         """
-        rejection = None
-        if self.config.verify_rounds > 0:
+        rejection = self._identifier_rejection(result, final[0])
+        if rejection is None and self.config.verify_rounds > 0:
             rejection = self._verify(
                 result, question, final[0], toolbox.answer_rows
             )
@@ -859,6 +860,31 @@ class ReactAgent(Agent):
             result.frames = toolbox.answer_frames
             result.valid = True
             return None
+        return rejection
+
+    def _identifier_rejection(self, result, query: str):
+        """
+        Return the observation rejecting *query* when it names labelled
+        entities by identifier or IRI, recorded as a step, or None.
+        """
+        from nl_expr.expression_walker import expression_iterator
+        from nl_expr.expressions import Constant
+
+        try:
+            program = _parse(query, self.language)
+        except Exception:
+            return None
+        strings = {
+            e.value for _, e in expression_iterator(program)
+            if isinstance(e, Constant) and isinstance(e.value, str)
+        }
+        labels = self.context.labels(strings, self.config.label_predicates)
+        if not labels:
+            return None
+        rejection = prompts.identifier_rejection(labels)
+        self._step(
+            result, AgentStep("", "verify", {"query": query}, rejection)
+        )
         return rejection
 
     def _out_of_steps(self, result: AgentResult) -> AgentResult:

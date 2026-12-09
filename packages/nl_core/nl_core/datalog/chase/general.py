@@ -610,6 +610,7 @@ class ChaseStratified(ChaseGeneral):
     ):
         super().__init__(datalog_program, rules=rules)
         self.chase_classes = chase_classes
+        self.on_demand_rows = {}
         code = Union(tuple(self.rules))
         stratified_code, _ = stratify(code, self.datalog_program)
         self.stratified_code = stratified_code
@@ -622,6 +623,7 @@ class ChaseStratified(ChaseGeneral):
                     self.datalog_program, Union(stratum)
                 )
                 chase_instance.check_constraints(instance_update)
+                chase_instance.on_demand_rows = self.on_demand_rows
                 break
             except NeuroLangException:
                 chase_instance = None

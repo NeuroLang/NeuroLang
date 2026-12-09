@@ -19,10 +19,19 @@ Unreleased
 
 **New features:**
 
+- The REPL page's *SPARQL endpoint* form has a *Live* box: it runs
+  ``.ontology ENDPOINT --query '…' --live``, so that the session asks the
+  endpoint at each query, instead of uploading a copy.  The admin console's
+  *SPARQL endpoints* section sets the rows a live relation asks at most
+  (``NEUROLANG_SPARQL_MAX_ROWS`` in the sessions, over ``max_rows`` of
+  ``sparql_endpoint.yaml``).
+- The query assistant rejects a final answer naming an entity by its
+  identifier or IRI when the entity has a label, and asks for the label
+  instead, so that the reader can check the query
+  (``assistant.label_predicates`` of ``llm.yaml``).
 - The REPL server: the assistant of a user or a group (``llm``) has a
   ``timeout``, the seconds a request to its model may take (60 by default),
   for a model that thinks at length.
-
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
   (by default the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the
@@ -366,6 +375,14 @@ Unreleased
   ``neurolang_apps/utils/sparql_endpoint.yaml`` that an entry may change.
   The reply is kept in the engine's data directory. The 727 regional parts
   of the brain of UBERON, from Ubergraph, load in about 15 s.
+
+- Live SPARQL endpoints: an ``ontologies`` entry with ``endpoint`` and
+  ``live: true``, or ``.ontology ENDPOINT --classes-under IRI --live``,
+  loads the ontology and makes each of its classes and properties a relation
+  that the endpoint answers at each query, with the constants of the rule
+  in the query (``neurolang_apps.utils.sparql_endpoint``). A confined
+  server asks the endpoints listed in the admin console only
+  (``NEUROLANG_CONFINE_ENDPOINTS``).
 
 - REPL: ``.ontology URL|PATH|UPLOADED`` loads an OWL or RDF ontology into
   the session, as the ``ontologies`` of an engine are (the same loader,

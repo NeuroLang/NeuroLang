@@ -8,7 +8,11 @@ network: its commands (``.load_csv``, ``.load_atlas``, ``.import``,
 otherwise do so with the rights of the server. The variable
 :data:`CONFINE_ENV` confines them: the directories it lists (separated as
 in ``PATH``) are those they may read, they write no file and fetch no
-address given by a statement. Without it they reach what the process can.
+address given by a statement, but those of :data:`ENDPOINTS_ENV`, the
+SPARQL endpoints the server's admin allows (whole addresses, separated by
+white space), or any address of the web if :data:`ANY_ADDRESS_ENV` is ``1`` (the
+sessions of the admins, who read no file more than the others). Without
+:data:`CONFINE_ENV` they reach what the process can.
 What the server itself runs, building an engine (its ``datalog_init``
 included), runs :func:`lifted`: in its own thread, or context, only.
 """
@@ -21,6 +25,10 @@ from pathlib import Path
 from typing import List, Optional
 
 CONFINE_ENV = "NEUROLANG_CONFINE"
+ENDPOINTS_ENV = "NEUROLANG_CONFINE_ENDPOINTS"
+ANY_ADDRESS_ENV = "NEUROLANG_CONFINE_ANY_ADDRESS"
+#: The schemes of the addresses of the web.
+WEB_SCHEMES = ("http", "https")
 
 # An address of a statement: a scheme of two characters or more, then a
 # colon (http:, s3:, and file:/etc/passwd, which pandas opens without
@@ -56,6 +64,24 @@ def confined_roots() -> Optional[List[Path]]:
             for root in value.split(os.pathsep) if root]
 
 
+def allowed_endpoints() -> List[str]:
+    """The addresses of the SPARQL endpoints the statements may ask though
+    they are confined, whole addresses, not prefixes of them."""
+    return os.environ.get(ENDPOINTS_ENV, "").split()
+
+
+def is_web_address(text) -> bool:
+    """Whether *text* is an address of the web (``http:``, ``https:``), the
+    only ones that :func:`any_address` lets through (not ``file:``)."""
+    return is_url(text) and text.split(":", 1)[0].lower() in WEB_SCHEMES
+
+
+def any_address() -> bool:
+    """Whether the statements may fetch any address of the web (not read a
+    file): the sessions of the admins."""
+    return os.environ.get(ANY_ADDRESS_ENV) == "1"
+
+
 def _inside(path: Path, roots: List[Path]) -> bool:
     """Whether *path*, as written (its ``..`` taken away) or once its links
     are followed, is in one of *roots*: the links of the data (to a shared
@@ -78,6 +104,9 @@ def check_read(path, what: str = "file") -> None:
     if roots is None:
         return
     if is_url(path):
+        if path in allowed_endpoints() or (
+                any_address() and is_web_address(path)):
+            return
         raise ConfinedError(
             f"This server fetches no address given by a statement: {path}")
     if not _inside(Path(path).expanduser(), roots):

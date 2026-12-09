@@ -308,6 +308,16 @@
 <p class="note">The solutions (the LIMIT) a load from a SPARQL endpoint asks, in the page's SPARQL endpoint form: by default, and the most a visitor may ask. For the pages opened from now on; kept with the choice of the engines.</p>
 </section>
 
+<section id="endpoints-box" hidden>
+<h2>SPARQL endpoints</h2>
+<form id="endpoints-form">
+<label>Addresses, one per line <textarea id="endpoints" name="addresses" rows="4" cols="60" spellcheck="false" placeholder="https://example.org/sparql"></textarea></label>
+<label>Rows a live relation asks at most <input id="endpoints-max-rows" name="max_rows" type="number" min="1" step="1"></label>
+<p><button type="submit">Save</button></p>
+</form>
+<p class="note" id="endpoints-note"></p>
+</section>
+
 <h2 id="sessions-h">Sessions</h2>
 <p class="note" id="builder-note"></p>
 <div class="scroll"><table>
@@ -588,6 +598,7 @@ async function show() {
     ])) : [row(["No sessions."])]));
   showUploads(state.uploads);
   showEngines(state.engines);
+  showEndpoints(state.endpoints);
   $("activity-link").hidden = !state.activity;
   $("update-box").hidden = !state.update;
   sessionCount = sessions ? sessions.length : 0;
@@ -648,6 +659,28 @@ $("engines-form").addEventListener("submit", (event) => {
   const form = new FormData(event.target);
   const on = form.getAll("on");
   change("/admin/api/engines", { on, default: form.get("default") }, `The page offers ${on.join(", ")}, starting with ${form.get("default")}.`);
+});
+
+// The SPARQL endpoints the sessions may ask: a confined session asks no other address.
+function showEndpoints(allowed) {
+  $("endpoints-box").hidden = !allowed;
+  if (!allowed) return;
+  $("endpoints").value = allowed.addresses.join("\n");
+  Object.assign($("endpoints-max-rows"), { value: allowed.max_rows ?? "", placeholder: allowed.default_max_rows });
+  $("endpoints-note").textContent = "The whole addresses of the endpoints that the statements of the sessions may ask (.ontology ENDPOINT, with or without --live), "
+    + "for all the sessions, the running ones too. "
+    + "The admins' own sessions may fetch any http or https address (never a file of the server). "
+    + "A live relation (.ontology ENDPOINT --live) asking more rows than the maximum fails, asking for a constant: its reply is never cut. "
+    + `These are kept in ${allowed.saved}.`;
+}
+
+$("endpoints-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const addresses = form.get("addresses").split("\n").map((line) => line.trim()).filter(Boolean);
+  const max_rows = form.get("max_rows") === "" ? null : Number(form.get("max_rows"));
+  change("/admin/api/endpoints", { addresses, max_rows },
+    `${addresses.length ? `The sessions may ask ${addresses.join(", ")}` : "The sessions may ask no endpoint"}, ${max_rows ?? "the default"} rows a live relation at most.`);
 });
 
 // What each user ran (--activity-db), and their log.

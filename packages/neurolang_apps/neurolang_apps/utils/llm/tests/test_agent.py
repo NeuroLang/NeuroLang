@@ -772,3 +772,29 @@ def test_verification_on_its_own_provider(nl):
     assert len(react.client.requests) == 1
     assert len(react.verify_client.requests) == 2
     assert result.calls == 3
+
+
+@pytest.mark.parametrize("term, constant", [
+    ("T_1", "'T_1'"),
+    ("http://example.org/T_1", "<http://example.org/T_1>"),
+])
+def test_react_rejects_an_answer_naming_an_entity_by_identifier(
+    nl, term, constant
+):
+    nl.add_tuple_set([(1, term)], name="mentions_term")
+    nl.add_tuple_set([(term, "pain")], name="term_label")
+    by_label = "ans(s) :- term_label(t, 'pain'), mentions_term(s, t)"
+    react, steps = agent(nl, ReactAgent, [
+        answer(f"ans(s) :- mentions_term(s, {constant})"),
+        answer(by_label),
+        "The studies that mention pain.",
+        "VERDICT: yes",
+    ], language="datalog", verify_rounds=1, label_predicates=("term_label",))
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == by_label
+    rejection = steps[1].observation
+    assert rejection.startswith("The answer is rejected")
+    assert f"term_label({term!r}, 'pain')" in rejection
+    assert [s.action for s in steps] == [
+        "final_answer", "verify", "final_answer", "verify"
+    ]

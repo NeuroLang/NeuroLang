@@ -1820,6 +1820,120 @@ def test_the_admin_console_chooses_the_engines_of_the_page(serve, tmp_path):
             ["neurosynth", "neurostore"], "neurostore", False)
 
 
+def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
+    serve, tmp_path, monkeypatch
+):
+    """The SPARQL endpoints that confined sessions may ask are none unless
+    the admin console lists them: whole addresses, kept next to the users
+    file, in the identity of the sessions, which the running ones take."""
+    from neurolang.confine import (
+        CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
+    )
+    from neurolang_apps.utils.sparql_endpoint import DEFAULTS, MAX_ROWS_ENV
+
+    monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
+                   bob=("bob-pw", ["lab"]))
+    saved = serve.endpoints_path(users.path)
+    endpoints = serve.AllowedEndpoints(saved)
+    assert endpoints.addresses == []
+    assert ENDPOINTS_ENV not in os.environ  # not the server's own
+    assert serve.session_identity(
+        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV] == ""
+    sessions = _FakeSessions()
+    refreshed = []
+    sessions.refresh = refreshed.append
+    sessions.info = lambda: []
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
+                               users=users, endpoints=endpoints)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    change = "/admin/api/endpoints"
+    address = "https://example.org/sparql"
+    try:
+        state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
+        assert state["endpoints"] == {
+            "addresses": [], "max_rows": None,
+            "default_max_rows": DEFAULTS["max_rows"], "saved": str(saved)}
+        body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
+        assert _status(port, change, _basic("bob-pw", "bob"), "POST",
+                       body) == 403
+        for wrong in ({"addresses": ["example.org/sparql"]},
+                      {"addresses": ["/etc/passwd"]},
+                      {"addresses": ["https://"]},
+                      {"addresses": ["file:///etc/passwd"]},
+                      {"addresses": ["s3://bucket/key"]},
+                      {"addresses": ["https://a.org/a b"]},
+                      {"addresses": [], "max_rows": 0},
+                      {"addresses": [], "max_rows": "many"},
+                      {"addresses": [], "max_rows": 2.5}):
+            assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                           wrong) == 400
+        with pytest.raises(ConfinedError):
+            check_read(address, "endpoint")
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert json.loads(saved.read_text()) == {
+            "addresses": [address, "https://b.org/q"], "max_rows": None}
+        assert ENDPOINTS_ENV not in os.environ
+        assert refreshed == [None]  # all the running sessions, guests too
+        env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
+        assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+        assert MAX_ROWS_ENV not in env  # the default of sparql_endpoint
+        monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity
+        check_read(address, "endpoint")
+        with pytest.raises(ConfinedError):  # whole addresses
+            check_read(f"{address}/more", "endpoint")
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["addresses"] == [address, "https://b.org/q"]
+        body = {"addresses": [address], "max_rows": 50}
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert serve.session_identity(
+            users, "bob", endpoints=endpoints)[0][MAX_ROWS_ENV] == "50"
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["max_rows"] == 50
+    finally:
+        server.shutdown()
+        server.server_close()
+    # a restart keeps the list; a file the console did not write is none
+    kept = serve.AllowedEndpoints(saved)
+    assert (kept.addresses, kept.max_rows) == ([address], 50)
+    saved.write_text(json.dumps({"addresses": [address], "max_rows": 0}))
+    kept = serve.AllowedEndpoints(saved)  # a bad max_rows keeps the addresses
+    assert (kept.addresses, kept.max_rows) == ([address], None)
+    saved.write_text(json.dumps([address]))  # as first kept: addresses only
+    assert serve.AllowedEndpoints(saved).addresses == [address]
+    for text in ("{}", "nonsense"):
+        saved.write_text(text)
+        assert serve.AllowedEndpoints(saved).addresses == []
+
+
+def test_a_server_of_users_lists_its_allowed_endpoints(
+    serve, tmp_path, monkeypatch
+):
+    from neurolang.confine import ENDPOINTS_ENV
+
+    monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
+    made = []
+    monkeypatch.setattr(serve, "make_server",
+                        lambda *a, **k: made.append(a) or (_ for _ in ()
+                        ).throw(KeyboardInterrupt))
+    monkeypatch.setattr(serve, "write_index", lambda *a: None)
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    serve.AllowedEndpoints(serve.endpoints_path(users.path)).change(
+        ["https://example.org/sparql"])
+    args = ["--users", str(users.path), "--no-browser", "--local",
+            "--no-prepare", "--no-prebuild", "--data-dir",
+            str(tmp_path / "data")]
+    with pytest.raises(KeyboardInterrupt):
+        serve.main(args)
+    assert made[0][-1].addresses == ["https://example.org/sparql"]
+    # not confined: nothing to list
+    with pytest.raises(KeyboardInterrupt):
+        serve.main([*args, "--unconfined"])
+    assert made[1][-1] is None
+
+
 def test_the_admin_console_sets_the_records_of_a_sparql_load(serve,
                                                             tmp_path):
     """The records a SPARQL endpoint's load asks by default and at most are
@@ -2243,6 +2357,7 @@ def test_without_guests_there_are_none(serve, console):
 
 def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     """The sign-in to Claude of whoever runs the server is not theirs."""
+    from neurolang.confine import ANY_ADDRESS_ENV
     from neurolang_apps.utils.llm.config import MULTI_USER_ENV
 
     assert serve.MULTI_USER_ENV == MULTI_USER_ENV
@@ -2252,7 +2367,7 @@ def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     try:
         env, groups = serve.session_identity(users, "ann", ["SERVER_KEY"])
         assert env == {"SERVER_KEY": "s-1", "TEST_LLM_KEY": "k-1",
-                       MULTI_USER_ENV: "1"}
+                       MULTI_USER_ENV: "1", ANY_ADDRESS_ENV: "1"}
         assert groups == "admin"
     finally:
         del os.environ["SERVER_KEY"]
@@ -2260,6 +2375,18 @@ def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     assert env == {"SERVER_KEY": None, serve.BRING_KEY_ENV: "1",
                    MULTI_USER_ENV: "1"}
     assert group == "guest"
+
+
+def test_only_the_sessions_of_admins_fetch_any_address(serve, tmp_path):
+    from neurolang.confine import ANY_ADDRESS_ENV
+
+    users = _users(serve, tmp_path, ann=("a", ["admin"]), bob=("b", ["lab"]))
+    assert serve.session_identity(users, "ann")[0][ANY_ADDRESS_ENV] == "1"
+    users.change("ann", claude_code=True)  # whichever the sign-in
+    assert serve.session_identity(users, "ann")[0][ANY_ADDRESS_ENV] == "1"
+    assert ANY_ADDRESS_ENV not in serve.session_identity(users, "bob")[0]
+    assert ANY_ADDRESS_ENV not in serve.session_identity(
+        users, "guest:abc")[0]
 
 
 def test_a_guests_sessions_have_no_key_of_the_server(serve):
