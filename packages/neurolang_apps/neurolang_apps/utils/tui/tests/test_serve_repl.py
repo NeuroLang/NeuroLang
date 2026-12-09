@@ -7,6 +7,7 @@ import json
 import os
 import re
 import plistlib
+import queue
 import shutil
 import signal
 import socket
@@ -2728,6 +2729,79 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     assert _cookie_of(back, "neurolang_login")
 
 
+def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    fake = _FakeOrcid({"c-new": (ORCID_NEW, "Sofia\nGarcia")})
+    mails = queue.Queue()
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               orcid_client=fake,
+                               notify=lambda *r: mails.put(r))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    try:
+        _, back = _sign_in(port, "c-new")
+        asking = {"Cookie": _cookie_of(back, "neurolang_request")}
+        _json_at(port, "POST", "/login/request", asking, {"message": "hi"})
+        assert mails.get(timeout=5) == (ORCID_NEW, "Sofia\nGarcia", "hi")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
+    sent = []
+
+    class Smtp:
+        def __init__(self, host, port, timeout):
+            sent.append((host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *error):
+            return False
+
+        def send_message(self, mail):
+            sent.append(mail)
+
+    monkeypatch.setattr(serve.orcid.smtplib, "SMTP", Smtp)
+    serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
+                             ORCID_NEW, "Sofia\nGarcia", "PhD student")
+    assert sent[0] == ("smtp.example.org", 25)
+    assert sent[1]["To"] == "admin@example.org"
+    assert sent[1]["Subject"] == \
+        "Sofia Garcia asks for an account on the REPL"
+    text = sent[1].get_content()
+    assert ORCID_NEW in text and "PhD student" in text
+
+
+def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+
+    def answers(**options):
+        server = serve.make_server(
+            tmp_path, "127.0.0.1", 0, _FakeSessions(), users=users,
+            guests=True, guest_questions=2, **options)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        cookie = {"Cookie": _guest(port)[1]}
+        try:
+            return [_json_at(port, "POST", "/api/submit", cookie,
+                             {"text": text})[1]["html"]
+                    for text in (".ask a", "x", ".ask b", ".ask c")]
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    first, other, second, third = answers(orcid_client=_FakeOrcid({}))
+    assert first == ".ask a" and other == "x" and second.startswith(".ask b")
+    assert serve.SIGN_UP_NOTE in second and serve.SIGN_UP_NOTE in third
+    # no way to sign up, no note
+    assert serve.SIGN_UP_NOTE not in "".join(answers())
+
+
 def test_an_admin_declines_a_request(orcid_server):
     port, users = orcid_server
     _, back = _sign_in(port, "c-new")
@@ -3350,6 +3424,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['idle_minutes']}, above 0)" in server
     assert f"({defaults['query_minutes']}; 0, never)" in server
     assert f"guests at once ({defaults['max_guest_sessions']})" in server
+    assert f"({defaults['guest_questions']}; 0, never)" in server
+    assert f"PORT ({defaults['smtp_port']})" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server
