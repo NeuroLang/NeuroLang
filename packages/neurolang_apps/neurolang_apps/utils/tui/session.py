@@ -750,9 +750,9 @@ def cmd_load(app, arg: str) -> None:
 
 ONTOLOGY_USAGE = (
     ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
-    "[--format FORMAT] [--description TEXT] | .ontology ENDPOINT "
+    "[--format FORMAT] [--description 'TEXT'] | .ontology ENDPOINT "
     "--query CONSTRUCT|--graph IRI|--classes-under IRI [--live] "
-    "[--individuals] [--names local|prefixed] [--description TEXT]"
+    "[--individuals] [--names local|prefixed] [--description 'TEXT']"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its

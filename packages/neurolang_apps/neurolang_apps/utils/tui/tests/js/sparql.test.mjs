@@ -75,6 +75,10 @@ test("a live load with a description ends with it, on one line and quoted; none 
   assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", " \n "), live);
 });
 
+test("a description starting with -- is refused, as the REPL could not read it", () => {
+  assert.throws(() => withDescription(".ontology 'a.ttl'", "  --x"), /cannot start with --/);
+});
+
 test("the statement of an uploaded copy takes the description the same way", () => {
   assert.equal(withDescription(".ontology 'a.ttl'", "Staff."), ".ontology 'a.ttl' --description 'Staff.'");
   assert.equal(withDescription(".ontology 'a.ttl'", ""), ".ontology 'a.ttl'");

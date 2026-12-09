@@ -938,7 +938,7 @@ def test_ontology_description_is_cut(app, ontology):
     assert line.endswith("\u2014 " + "x" * chars)
 
 
-def test_clear_removes_the_description_and_a_reload_resets_it(app, ontology):
+def test_clear_forgets_the_description_of_an_ontology(app, ontology):
     app._handle_dot_command(f".ontology {ontology} --description first")
     app._handle_dot_command(".clear")
     assert app.ontology_descriptions == {}
@@ -951,6 +951,12 @@ def test_ontology_description_needs_a_text(app, ontology):
     app._handle_dot_command(f".ontology {ontology} --description")
     assert "--description takes 1 value" in _said(app) and app.failed
     assert app.loaded_ontologies == {}
+
+
+def test_ontology_description_cannot_start_with_dashes(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description '--x'")
+    assert "--description takes 1 value, none starting with --" in _said(app)
+    assert app.failed and app.loaded_ontologies == {}
 
 
 def test_an_ontology_is_loaded_once(app, ontology):

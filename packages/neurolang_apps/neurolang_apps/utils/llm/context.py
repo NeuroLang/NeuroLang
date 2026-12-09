@@ -119,9 +119,9 @@ class EngineContext:
         )
 
     def _ontology_description(self, source: str) -> str:
-        """Return the description of the ontology *source*, on one line
-        and cut at the length of defaults.yaml, after a dash, or ""."""
-        text = " ".join(self.ontology_descriptions.get(source, "").split())
+        """Return the description of the ontology *source*, cut at the
+        length of defaults.yaml, after a dash, or ""."""
+        text = self.ontology_descriptions.get(source, "")
         return " \u2014 " + text[:DEFAULTS["ontology"]["description_chars"]] \
             if text else ""
 

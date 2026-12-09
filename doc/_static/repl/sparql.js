@@ -66,6 +66,7 @@ const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
 // (on one line, quoted), if there is one.
 export function withDescription(statement, description) {
   const text = description.replace(/\s+/g, " ").trim();
+  if (text.startsWith("--")) throw new Error("the description cannot start with --");
   return text ? `${statement} --description ${quote(text)}` : statement;
 }
 

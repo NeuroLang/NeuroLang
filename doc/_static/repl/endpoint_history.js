@@ -15,7 +15,8 @@ function entryOf(entry) {
   return entry.live ? { ...kept, name: "" } : kept;
 }
 
-const same = (a, b) => a.live === b.live && TEXTS.every((field) => a[field] === b[field]);
+// Two entries asked the same but for their description are one: the newer replaces the older.
+const same = (a, b) => a.live === b.live && TEXTS.every((field) => field === "description" || a[field] === b[field]);
 
 // The menu line of *entry*: its endpoint, a start of its query, and whether it was live.
 export function endpointLabel({ url, query, live }, width = SETTINGS.history.endpoint_width, mark = SETTINGS.history.endpoint_live) {

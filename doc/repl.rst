@@ -241,7 +241,7 @@ SPARQL endpoint, of which only these triples are read
 With ``--live``, only the ontology is read: its classes and properties are
 asked of the endpoint when a query reads them, and nothing is kept.
 
-``--description TEXT`` (any source) tells the query assistant what the
+``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
 ontology is about and what its classes and properties mean: the text, put
 on one line and cut at 500 characters (``ontology.description_chars`` of
 the assistant's ``defaults.yaml``), ends the line of the ontology in the

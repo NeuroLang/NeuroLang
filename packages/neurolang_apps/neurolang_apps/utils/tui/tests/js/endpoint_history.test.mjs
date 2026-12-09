@@ -26,15 +26,21 @@ test("the newest come first; one asked again moves to the front, not twice", () 
   assert.deepEqual(history.newest().map((entry) => entry.url), ["https://a.org", "https://b.org"]);
 });
 
-test("the same endpoint with another query, records, name, description or Live box is another entry", () => {
+test("the same endpoint with another query, records, name or Live box is another entry", () => {
   const history = new EndpointHistory(new Storage());
   history.add(load("https://a.org"));
   history.add(load("https://a.org", { query: "q" }));
   history.add(load("https://a.org", { records: "5" }));
   history.add(load("https://a.org", { name: "n" }));
   history.add(load("https://a.org", { live: true }));
-  history.add(load("https://a.org", { description: "d" }));
-  assert.equal(history.entries.length, 6);
+  assert.equal(history.entries.length, 5);
+});
+
+test("the same load with another description is one entry, the newer description kept", () => {
+  const history = new EndpointHistory(new Storage());
+  history.add(load("https://a.org", { description: "old" }));
+  history.add(load("https://a.org", { description: "new" }));
+  assert.deepEqual(history.entries.map((entry) => entry.description), ["new"]);
 });
 
 test("an entry kept before the description existed still loads, with none", () => {
