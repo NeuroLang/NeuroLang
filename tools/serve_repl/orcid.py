@@ -225,10 +225,10 @@ def requests_path(users_path: Path) -> Path:
 
 
 def mail_request(host: str, port: int, address: str, orcid_id: str,
-                 name: str, message: str, email: str = "") -> None:
+                 name: str, message: str, contact: str = "") -> None:
     """Mail *address*, through the mail server *host*:*port*, the request of
     an account of *orcid_id*, named *name* by ORCID, with their *message* and
-    the *email* address they gave, if any."""
+    the e-mail address they gave, *contact*, if any."""
     mail = email.message.EmailMessage()
     who = " ".join(name.split()) or orcid_id  # a header is one line
     mail["Subject"] = f"{who} asks for an account on the REPL"
@@ -236,7 +236,7 @@ def mail_request(host: str, port: int, address: str, orcid_id: str,
     mail.set_content(
         f"{who} (https://orcid.org/{orcid_id}) asks for an account.\n\n"
         f"{message or '(no message)'}\n\n"
-        f"Their e-mail address: {email or '(none given)'}\n\nAdd them to groups, or decline "
+        f"Their e-mail address: {contact or '(none given)'}\n\nAdd them to groups, or decline "
         "the request, in the admin console.")
     with smtplib.SMTP(host, port, timeout=MAIL_TIMEOUT) as smtp:
         smtp.send_message(mail)
