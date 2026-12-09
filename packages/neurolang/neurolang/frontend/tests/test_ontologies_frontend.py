@@ -1414,11 +1414,14 @@ def test_a_predicate_constrained_in_an_enclosing_scope_gets_no_facts():
     nl = NeurolangPDL()
     nl.load_ontology(io.StringIO(FIRST_ONTOLOGY), format="turtle")
     with nl.scope:
-        with pytest.raises(NeuroLangException, match="enclosing scope"):
+        before = nl.ontology_predicates
+        with pytest.raises(NeuroLangException, match="loaded before"):
             nl.load_ontology(
                 io.StringIO(SECOND_ONTOLOGY), format="turtle",
                 individuals=True,
             )
+        assert nl.ontology_predicates == before
+        assert not {"Intern", "mentor"} & nl.ontology_predicates
 
 
 @pytest.mark.parametrize("individuals", [False, True])

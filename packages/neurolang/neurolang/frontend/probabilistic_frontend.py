@@ -392,6 +392,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             prefixes=prefixes,
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
+        if individuals:
+            # parsed first: a failure leaves nothing half loaded
+            facts = onto.parse_individuals()
+            classes = {
+                *self._class_names.values(), *onto.class_names().values()
+            }
+            for name in facts:
+                if name not in classes and name != onto.type_name():
+                    self._check_not_constrained_in_enclosing_scope(name)
         self._set_loaded_ontologies(predicates=loaded | set(constraints) | {
             s.name for s in (*est_knowledge, *entity_rules)
         })
@@ -425,7 +434,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         if individuals:
             self._set_loaded_ontologies(type_predicate=onto.type_name())
             classes = set(self._class_names.values())
-            for name, rows in onto.parse_individuals().items():
+            for name, rows in facts.items():
                 if name in classes:
                     # the instances of a class are its rdf:type facts,
                     # through _type_bridges, as those the program states
@@ -450,13 +459,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         symbol = Symbol(name)
         symbol_table = self.program_ir.symbol_table
         if _only_constraints(symbol_table.get(symbol)):
-            if symbol not in symbol_table._symbols:
-                raise NeuroLangException(
-                    f"The predicate {name} is constrained by an ontology "
-                    "of an enclosing scope and cannot get facts in an "
-                    "inner scope"
-                )
             del symbol_table[symbol]
+
+    def _check_not_constrained_in_enclosing_scope(self, name):
+        symbol = Symbol(name)
+        symbol_table = self.program_ir.symbol_table
+        if (
+            _only_constraints(symbol_table.get(symbol))
+            and symbol not in symbol_table._symbols
+        ):
+            raise NeuroLangException(
+                f"The predicate {name} is constrained by an ontology "
+                "loaded before this scope (by the engine); load this "
+                "ontology there, or without individuals"
+            )
 
     def _add_stated_types(self, rows):
         """The ``rdf:type`` facts of the files, in a relation of their

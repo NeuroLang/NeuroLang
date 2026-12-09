@@ -82,7 +82,8 @@ data added with ``add_tuple_set``, or, with ``individuals=True``, every triple
 instance of ``C``, ``C(s)``, as do the types a program states
 (:ref:`ontologies-types`).  Either way, the ontologies the files declare
 with an IRI, ``<iri> a owl:Ontology``, are the facts of
-``owl:Ontology(iri)``, blank nodes are not listed.  On (I), with the Turtle
+``owl:Ontology(iri)``; blank nodes are listed only when the individuals
+are loaded.  On (I), with the Turtle
 above in ``deans.ttl`` and loaded from Python as in :ref:`python-ontology`:
 
 .. code-block:: python

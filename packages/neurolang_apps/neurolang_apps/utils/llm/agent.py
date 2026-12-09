@@ -484,8 +484,7 @@ class Agent:
     def __init__(
         self, nl, provider: ProviderConfig, config: AssistantConfig,
         language: str, engine_name: str = "", client=None, loaded=None,
-        on_step: Optional[Callable] = None,
-        exclude_question: str = "",
+        on_step: Optional[Callable] = None, exclude_question: str = "",
         examples: Optional[list] = None, description: Optional[str] = None,
         guidance: Optional[str] = None, fallback_client=None,
         ontologies=None,
