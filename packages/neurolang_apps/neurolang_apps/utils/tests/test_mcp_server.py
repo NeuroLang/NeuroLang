@@ -412,7 +412,7 @@ class TestWhy:
             "    hop('a', 'c')  fact",
         ]
 
-    def test_a_probabilistic_query_is_unexplored(self, tmp_path):
+    def test_a_probabilistic_atom_is_unexplored(self, tmp_path):
         def engine():
             nl = NeurolangPDL()
             nl.add_probabilistic_facts_from_tuples(
@@ -424,8 +424,7 @@ class TestWhy:
         result = session.why(
             "ans(n, p) :- PROB[reliable(n)] = p", ["alice", 0.5]
         )
-        assert result.is_error
-        assert "probabilistic" in _said(result)
+        assert "… (probabilistic)" in _said(result)
 
 
 class TestServer:
