@@ -564,6 +564,9 @@ decode; ``--unconfined`` lifts it all. ``repl`` refuses ``.ask``, ``.llm``,
 ``.explain``, ``.rate`` and ``.refine``: they would run the assistant of
 the machine's ``llm.yaml``, the client's model being the assistant.
 
+The tools are annotated for the client as read-only, but ``final_answer``
+and ``repl``, and as open-world if the session may reach the network.
+
 The time and memory a query may take are those of the ``assistant``
 settings of ``llm.yaml`` (``query_timeout``, ``query_memory_mb``): a query
 of every voxel of the brain may need more than their default 4 GB.

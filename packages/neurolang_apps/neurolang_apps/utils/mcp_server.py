@@ -35,7 +35,7 @@ import time
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
 import anyio
 import anyio.to_thread
@@ -43,8 +43,12 @@ import mcp.types as types
 import yaml
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from neurolang.confine import CONFINE_ENV, lifted
+from neurolang.confine import (
+    CONFINE_ENV, allowed_endpoints, any_address, confined_roots, lifted,
+)
+from pydantic import Field
 
+from neurolang_apps import __version__
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.llm import (
     AgentResult, AssistantConfig, Previous, ProviderConfig, make_agent,
@@ -408,8 +412,6 @@ class McpSession:
     def status(self) -> str:
         """What the server is: its engine, grid and folders, whether its
         statements are confined, and whether the engine is built."""
-        from neurolang.confine import confined_roots
-
         if self._repl.done():
             built = "failed" if self._repl.exception() else "built"
         elif self._pending is not None:
@@ -1173,17 +1175,41 @@ def http_app(session: McpSession):
     )
 
 
+def _hints(
+    read_only: bool = True, destructive: bool = False,
+    open_world: bool = False,
+) -> types.ToolAnnotations:
+    """The annotations of a tool: by default it only reads the session
+    and its world is closed (MCP's defaults are the opposite)."""
+    return types.ToolAnnotations(
+        read_only_hint=read_only, destructive_hint=destructive,
+        open_world_hint=open_world,
+    )
+
+
 def server(session: McpSession):
     """Return the MCP server of *session*, with its tools."""
     mcp = MCPServer(
         "neurolang", instructions=INSTRUCTIONS.format(engine=session.engine),
+        version=__version__,
         log_level="WARNING",  # INFO logs every rewrite of the engine
     )
 
     # A text result is not also given as structured content.
     text_tool = functools.partial(mcp.tool, structured_output=False)
+    # The tools that only look: ask too, which resets the assistant's
+    # tools but changes nothing the user sees.
+    read_tool = functools.partial(text_tool, annotations=_hints())
+    # Those that run a query are open-world if the session may reach the
+    # network: the relations of the SPARQL endpoints are live.
+    open_world = (
+        confined_roots() is None or any_address() or bool(allowed_endpoints())
+    )
+    query_tool = functools.partial(
+        text_tool, annotations=_hints(open_world=open_world)
+    )
 
-    @text_tool()
+    @read_tool(title="Start answering a question")
     async def ask(
         question: str, refine: str = "", brief: bool = False
     ) -> str:
@@ -1207,32 +1233,48 @@ def server(session: McpSession):
             name, arguments, lambda: session.call(name, **arguments)
         )
 
-    @text_tool(description=described["list_predicates"])
+    @read_tool(
+        title="List the predicates", description=described["list_predicates"]
+    )
     async def list_predicates() -> types.CallToolResult:
         return await _called("list_predicates")
 
-    @text_tool(description=described["describe_predicate"])
+    @query_tool(
+        title="Describe a predicate",
+        description=described["describe_predicate"],
+    )
     async def describe_predicate(name: str) -> types.CallToolResult:
         return await _called("describe_predicate", name=name)
 
-    @text_tool(description=described["search_values"])
+    @query_tool(
+        title="Search the stored values",
+        description=described["search_values"],
+    )
     async def search_values(
-        pattern: str, predicate: str = "", column: str = ""
+        pattern: str,
+        predicate: Annotated[str, Field(
+            description="Search only this predicate; empty: all of them."
+        )] = "",
+        column: Annotated[str, Field(
+            description="Search only this column, by name or number, of "
+            "predicate."
+        )] = "",
     ) -> types.CallToolResult:
         return await _called(
             "search_values", pattern=pattern,
             predicate=predicate or None, column=column or None,
         )
 
-    @text_tool(description=described["check_query"])
+    @read_tool(title="Check a query", description=described["check_query"])
     async def check_query(query: str) -> types.CallToolResult:
         return await _called("check_query", query=query)
 
-    @text_tool(description=described["run_query"])
+    @query_tool(title="Run a query", description=described["run_query"])
     async def run_query(query: str) -> types.CallToolResult:
         return await _called("run_query", query=query)
 
-    @text_tool(
+    @query_tool(
+        title="Inspect a query's rules",
         description="Show, for a query that gives no rows or unexpected "
         "ones, the rows each of its rules gives, and for a rule giving "
         "none the first atom that empties its body: the rows of the atoms "
@@ -1246,7 +1288,8 @@ def server(session: McpSession):
             "inspect", {"query": query}, lambda: session.inspect(query)
         )
 
-    @text_tool(
+    @query_tool(
+        title="Explain a row",
         description="The derivation of one row of a query's result: which "
         "rule and which facts give it, as an indented tree (a fact, a rule "
         "and the atoms it rests on, a comparison, a negation, an "
@@ -1259,13 +1302,20 @@ def server(session: McpSession):
         f"{session.limits['why_probes']} queries; probabilistic rules are "
         "not expanded."
     )
-    async def why(query: str, row: list) -> types.CallToolResult:
+    async def why(
+        query: str,
+        row: Annotated[list, Field(
+            description="The values of the row, one per column of ans."
+        )],
+    ) -> types.CallToolResult:
         return await _logged(
             "why", {"query": query, "row": row},
             lambda: session.why(query, row),
         )
 
     @mcp.tool(
+        title="Give the final answer",
+        annotations=_hints(read_only=False, open_world=open_world),
         description=described["final_answer"] + " With a comment, one "
         "short line, for each rule of the query, in order, and the "
         "question it answers as question. Once accepted, "
@@ -1275,7 +1325,14 @@ def server(session: McpSession):
         "references to cite NeuroLang."
     )
     async def final_answer(
-        query: str, explanation: str, comments: list[str], question: str
+        query: str, explanation: str,
+        comments: Annotated[list[str], Field(
+            description="One short line for each rule of the query, in "
+            "order, saying what it computes."
+        )],
+        question: Annotated[str, Field(
+            description="The question the query answers."
+        )],
     ) -> types.CallToolResult:
         return await _logged(
             "final_answer",
@@ -1286,7 +1343,7 @@ def server(session: McpSession):
             ),
         )
 
-    @text_tool()
+    @read_tool(title="List the answers")
     async def list_answers() -> str:
         """
         The answers of this session and of the earlier ones (kept 7 days),
@@ -1295,7 +1352,7 @@ def server(session: McpSession):
         """
         return await _logged("list_answers", {}, session.list_answers)
 
-    @text_tool()
+    @read_tool(title="Status of the server")
     async def status() -> str:
         """
         What this server is: its engine and grid, where the files of the
@@ -1304,7 +1361,7 @@ def server(session: McpSession):
         """
         return await _logged("status", {}, session.status)
 
-    @text_tool()
+    @read_tool(title="Example questions")
     async def examples(topic: str = "") -> str:
         """
         The example questions of the assistant's bank on this engine: the
@@ -1314,9 +1371,22 @@ def server(session: McpSession):
             "examples", {"topic": topic}, lambda: session.examples(topic)
         )
 
-    @text_tool()
+    @text_tool(
+        title="Run in the REPL",
+        annotations=_hints(
+            read_only=False, destructive=True, open_world=open_world
+        ),
+    )
     async def repl(
-        text: str, max_rows: int = session.limits["max_rows"]
+        text: Annotated[str, Field(
+            description="Statements and dot-commands, as typed at the "
+            "prompt."
+        )],
+        max_rows: Annotated[int, Field(
+            description="The most rows to return of each result, at most "
+            f"{session.limits['max_repl_rows']}.",
+            ge=0,
+        )] = session.limits["max_rows"],
     ) -> types.CallToolResult:
         """
         Run text in the NeuroLang REPL session, as typed at its prompt:

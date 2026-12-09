@@ -162,6 +162,9 @@ Unreleased
   not in the code, and ``mcp.yaml`` may override each. A new one,
   ``max_output_chars`` (80,000), cuts the text of a ``repl`` or tool result
   that is longer, saying how to narrow it.
+- The MCP server's tools have a title, annotations (read-only, open-world
+  if the session may reach the network) and described parameters, and the
+  server tells its version.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

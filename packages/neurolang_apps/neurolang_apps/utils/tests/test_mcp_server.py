@@ -73,6 +73,72 @@ def session(tmp_path):
     return McpSession("", _engine, results_dir=tmp_path)
 
 
+class TestToolMetadata:
+    @staticmethod
+    def _tools(session):
+        tools, _ = _client(session)
+        return {tool.name: tool for tool in tools}
+
+    def test_each_tool_has_a_title(self, session):
+        assert all(tool.title for tool in self._tools(session).values())
+
+    @pytest.fixture
+    def confined(self, monkeypatch, tmp_path):
+        """Confine the session: no unconfined, any-address or endpoints."""
+        from neurolang.confine import (
+            ANY_ADDRESS_ENV, CONFINE_ENV, ENDPOINTS_ENV,
+        )
+
+        monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+        for name in (ANY_ADDRESS_ENV, ENDPOINTS_ENV):
+            monkeypatch.delenv(name, raising=False)
+
+    def test_a_lookup_tool_is_read_only_and_closed(self, session, confined):
+        hints = self._tools(session)["run_query"].annotations
+        assert hints.read_only_hint and not hints.open_world_hint
+
+    def test_final_answer_only_adds(self, session, confined):
+        hints = self._tools(session)["final_answer"].annotations
+        assert not hints.read_only_hint and not hints.destructive_hint
+        assert not hints.open_world_hint
+
+    def test_repl_is_open_world_unless_confined(
+        self, session, confined, monkeypatch
+    ):
+        from neurolang.confine import (
+            ANY_ADDRESS_ENV, CONFINE_ENV, ENDPOINTS_ENV,
+        )
+
+        tools = self._tools(session)
+        assert not tools["repl"].annotations.read_only_hint
+        assert tools["repl"].annotations.destructive_hint
+        assert not tools["repl"].annotations.open_world_hint
+        assert not tools["run_query"].annotations.open_world_hint
+        monkeypatch.setenv(ANY_ADDRESS_ENV, "1")
+        assert self._tools(session)["repl"].annotations.open_world_hint
+        monkeypatch.delenv(ANY_ADDRESS_ENV)
+        monkeypatch.setenv(ENDPOINTS_ENV, "https://example.org/sparql")
+        tools = self._tools(session)
+        assert tools["repl"].annotations.open_world_hint
+        assert tools["run_query"].annotations.open_world_hint
+        assert tools["final_answer"].annotations.open_world_hint
+        assert not tools["status"].annotations.open_world_hint
+        monkeypatch.delenv(ENDPOINTS_ENV)
+        monkeypatch.delenv(CONFINE_ENV)
+        assert self._tools(session)["repl"].annotations.open_world_hint
+
+    def test_the_rows_of_repl_cannot_be_negative(self, session):
+        schema = self._tools(session)["repl"].input_schema
+        assert schema["properties"]["max_rows"]["minimum"] == 0
+
+    def test_final_answer_requires_its_query(self, session):
+        tool = self._tools(session)["final_answer"]
+        assert "query" in tool.input_schema["required"]
+
+    def test_the_server_tells_its_version(self, session):
+        assert server(session).version
+
+
 class TestRepl:
     def test_a_query_gives_its_rows_tab_separated(self, session):
         result = session.repl("ans(n, a) :- person(n, a), (a > 4)")
