@@ -1747,7 +1747,8 @@ class LocalHandler(Handler):
         tab = urllib.parse.parse_qs(query).get("session", ["default"])[0][:64]
         if self.user.startswith(GUEST_PREFIX):
             guests = {(i["user"], i["tab"]) for i in self.backend.info()
-                      if i["user"].startswith(GUEST_PREFIX)}
+                      if i["user"].startswith(GUEST_PREFIX)
+                      and i["running"]}  # one stopped keeps no place
             if (self.user, tab) not in guests and \
                     len(guests) >= self.max_guest_sessions:
                 raise RuntimeError("The sessions of the guests are all at "

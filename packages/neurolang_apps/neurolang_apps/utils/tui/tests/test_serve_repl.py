@@ -2123,7 +2123,9 @@ def guests(serve, tmp_path):
     (tmp_path / "bundle.json").write_text("{}")
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     sessions = _FakeSessions()
-    sessions.info = lambda: [{"user": u, "tab": t}
+    sessions.stopped = set()  # those whose process ended
+    sessions.info = lambda: [{"user": u, "tab": t,
+                              "running": (u, t) not in sessions.stopped}
                              for u, t in dict.fromkeys(sessions.asked)]
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, guests=True,
@@ -2172,6 +2174,9 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
         assert refused.value.code == 500
         assert "guests are all at work" in json.load(refused.value)["error"]
     assert len(sessions.asked) == 1  # the second guest got no session
+    # a session stopped keeps no place: the second guest starts now
+    sessions.stopped.add(sessions.asked[0])
+    assert urllib.request.urlopen(request, timeout=10).status == 200
 
 
 def test_without_guests_there_are_none(serve, console):
