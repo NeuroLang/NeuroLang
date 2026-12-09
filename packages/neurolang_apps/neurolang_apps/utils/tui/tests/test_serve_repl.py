@@ -2357,6 +2357,7 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
     assert start(other, "t2")[0] == 503
     _http(port, "GET", "/logout", {"Cookie": other})
     assert {user for user, _ in sessions.ended} == {sessions.asked[1][0]}
+    assert start(_guest(port)[1], "t1")[0] == 200  # their place is free
 
 
 def test_without_guests_there_are_none(serve, console):
@@ -2940,7 +2941,7 @@ def test_a_sign_in_with_orcid_needs_its_state(orcid_server):
     assert back["Location"] == "/login?orcid=cancelled"
 
 
-def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
+def test_an_unknown_orcid_id_asks_for_an_account(serve, orcid_server):
     port, users = orcid_server
     status, back = _sign_in(port, "c-new")
     assert back["Location"] == "/login?orcid=request"
@@ -2949,8 +2950,9 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     assert _json_at(port, "GET", "/login/request", asking)[1] == {
         "orcid": ORCID_NEW, "name": "Sofia Garcia", "requested": False}
     # an address, if given, is one
-    assert _json_at(port, "POST", "/login/request", asking, {
-        "message": "x", "email": "not an address"})[0] == 400
+    for bad in ("not an address", "a@b.c\r\nBcc: x@y.z", "a@b.c" * 60):
+        assert _json_at(port, "POST", "/login/request", asking, {
+            "message": "x", "email": bad})[0] == 400
     assert _json_at(port, "POST", "/login/request", asking, {
         "message": "PhD student of the lab",
         "email": " sofia@example.org "})[0] == 200
@@ -2966,6 +2968,8 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
                                 "PhD student of the lab", "sofia@example.org")
     assert _json_at(port, "POST", "/admin/api/approve-request", admin,
                     {"name": ORCID_NEW, "groups": ["lab"]})[0] == 200
+    for kept in (users.path, serve.orcid.requests_path(users.path)):
+        assert "sofia@example.org" not in kept.read_text()  # gone with it
     assert users.groups(ORCID_NEW) == ["lab"]
     assert users.current()[ORCID_NEW]["orcid_name"] == "Sofia Garcia"
     assert _json_at(port, "GET", "/admin/api/state", admin)[1][
@@ -3048,6 +3052,9 @@ def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
     text = sent[1].get_content()
     assert ORCID_NEW in text and "PhD student" in text
     assert "sofia@example.org" in text
+    serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
+                             ORCID_NEW, "Sofia", "hi")
+    assert "(none given)" in sent[-1].get_content()
 
 
 def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):

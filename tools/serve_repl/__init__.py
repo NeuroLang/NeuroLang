@@ -1577,9 +1577,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     if when < now - LOGIN_DAYS * 86400:  # expired anyway
                         del self.logged_out[name]
                 self.logged_out[self.user] = now
-                if self.user.startswith(GUEST_PREFIX) \
-                        and hasattr(self.backend, "end"):  # no one is back
-                    self.backend.end(self.user, reason="logged out")
+                if self.sessions and self.user.startswith(GUEST_PREFIX):
+                    # no one comes back to them
+                    self.sessions.end(self.user, reason="logged out")
             return self._reply(303, b"", "text/plain", [
                 ("Location", "/login"),
                 ("Set-Cookie", self._cookie("", 0))])
@@ -1751,7 +1751,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             entry = self.account_requests.add(
                 orcid_id, who.get("m", ""), str(body.get("message", "")),
-                str(body.get("email", "")))
+                str(body.get("email") or ""))
         except ValueError as error:
             return self._reply_json({"error": str(error)}, 400)
         if entry and self.notify:  # told, the request is made anyway

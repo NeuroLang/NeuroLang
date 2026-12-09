@@ -163,16 +163,17 @@ class AccountRequests:
         return [{"orcid": orcid, **entry} for orcid, entry in sorted(
             self.current().items(), key=lambda item: item[1].get("when", 0))]
 
-    def add(self, orcid: str, name: str, message: str, email: str = ""):
+    def add(self, orcid: str, name: str, message: str, contact: str = ""):
         """
         Store the request of *orcid* and return the entry stored (name,
-        message, email, when), or None if it replaces a request already
+        message, contact, when), or None if it replaces a request already
         waiting.
         """
         if not is_orcid(orcid):
             raise ValueError(f"{orcid!r} is not an ORCID iD")
-        email = str(email).strip()
-        if email and not (len(email) <= LONGEST_EMAIL and EMAIL.match(email)):
+        contact = str(contact).strip()
+        if contact and not (len(contact) <= LONGEST_EMAIL
+                            and EMAIL.match(contact)):
             raise ValueError("That is not an e-mail address")
         with self._lock:
             requests = self.current()
@@ -182,7 +183,7 @@ class AccountRequests:
             requests[orcid] = entry = {
                 "name": str(name)[:200],
                 "message": str(message).strip()[:LONGEST_MESSAGE],
-                "email": email,
+                "email": contact,
                 "when": time.time(),
             }
             self._write(requests)

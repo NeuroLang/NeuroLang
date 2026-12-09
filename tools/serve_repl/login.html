@@ -252,7 +252,7 @@ $("ask").addEventListener("submit", (event) => {
   waiting(event.submitter ?? event.target.querySelector("button"), "Sending…", async () => {
     const response = await fetch("/login/request", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(new FormData(event.target))),
+      body: JSON.stringify(Object.fromEntries(["message", "email"].map((name) => [name, new FormData(event.target).get(name)]))),
     });
     $("request-note").textContent = response.ok
       ? "Your request is sent: an admin adds you to the server, and you sign in with ORCID then."
