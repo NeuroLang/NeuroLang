@@ -1405,6 +1405,28 @@ def test_ontologies_of_both_modes_share_a_predicate(individuals_first):
     }
 
 
+@pytest.mark.parametrize("individuals", [False, True])
+def test_the_headers_of_the_ontologies_are_facts(individuals):
+    """The IRI of each ontology the files declare is a fact of
+    owl:Ontology, whether the individuals are loaded or not, and the
+    headers of the ontologies loaded one after the other add up."""
+    nl = NeurolangPDL()
+    for iri, ontology in (
+        ("http://example.org/first", FIRST_ONTOLOGY),
+        ("http://example.org/second", SECOND_ONTOLOGY),
+    ):
+        nl.load_ontology(
+            io.StringIO(
+                f"<{iri}> a <http://www.w3.org/2002/07/owl#Ontology> .\n"
+                + ontology
+            ),
+            format="turtle", individuals=individuals,
+        )
+    assert set(nl.execute_datalog_program("ans(o) :- owl:Ontology(o)")) == {
+        ("http://example.org/first",), ("http://example.org/second",)
+    }
+
+
 def test_an_ontology_loaded_in_a_scope_goes_with_it():
     """An ontology loaded in a scope, as in a session of the REPL, is
     gone, constraints and all, when the scope is popped; loaded again,

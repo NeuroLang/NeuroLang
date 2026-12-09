@@ -117,6 +117,7 @@ class OntologyParser:
         rules using the rule consequent functor.
         """
         self._parse_classes()
+        self._parse_headers()
         self._parse_properties()
         self._parse_related_individuals()
 
@@ -161,6 +162,20 @@ class OntologyParser:
                         self._parse_property(entity, prop, value)
                     else:
                         raise NeuroLangNotImplementedError
+
+    def _parse_headers(self):
+        """The IRIs of the ontologies the files declare, ``owl:Ontology``
+        in the facts, whether the individuals are loaded or not."""
+        with sure_is_not_pattern():
+            header = Symbol(self._parse_name(OWL.Ontology))
+            self._categorize_structural_knowledge([
+                FunctionApplication[bool](
+                    header, (Constant[str](_term_value(iri)),),
+                    verify_type=False
+                )
+                for iri in self.rdfGraph.subjects(RDF.type, OWL.Ontology)
+                if not isinstance(iri, BNode)
+            ])
 
     def _parse_properties(self):
         """Constraints of the property axioms (see ``PROPERTY_AXIOMS``)
