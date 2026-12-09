@@ -8,8 +8,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
-from neurolang_apps.utils import query_highlight
+from neurolang_apps.utils import query_highlight, sparql_endpoint
 
 JS_TESTS = sorted((Path(__file__).parent / "js").glob("*.test.mjs"))
 
@@ -126,8 +127,10 @@ def test_no_form_of_the_page_is_inside_another():
     from html.parser import HTMLParser
 
     class Forms(HTMLParser):
-        depth = 0
-        nested = []
+        def __init__(self):
+            super().__init__()
+            self.depth = 0
+            self.nested = []
 
         def handle_starttag(self, tag, attrs):
             if tag == "form":
@@ -142,3 +145,13 @@ def test_no_form_of_the_page_is_inside_another():
     forms = Forms()
     forms.feed((ROOT / "doc" / "_static" / "repl" / "index.html").read_text())
     assert forms.nested == []
+
+
+def test_the_sparql_settings_of_the_page_are_those_of_the_server():
+    """The page asks an endpoint as the server does: the same formats, in
+    order of weight, and the same time to answer."""
+    settings = yaml.safe_load(
+        (ROOT / "doc" / "_static" / "repl" / "settings.yaml").read_text()
+    )["sparql"]
+    assert settings["formats"] == sparql_endpoint.EXTENSIONS
+    assert settings["timeout_s"] == sparql_endpoint.DEFAULTS["timeout"]

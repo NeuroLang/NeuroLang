@@ -34,7 +34,7 @@ const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
 const DEFAULT_REPO = "NeuroLang/NeuroLang";
-const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint")];
+const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
 const editor = new Editor(input, $("mirror"));
 // Undo and redo that keep what the page writes in the boxes (undo.js).
 keepHistory(input);
@@ -1392,22 +1392,41 @@ async function uploadBytes(name, bytes) {
 
 // The triples of a SPARQL endpoint: the page asks it, as the server fetches
 // no address (neurolang.confine), and uploads them as an ontology file.
-$("endpoint").addEventListener("click", () => {
-  $("endpoint-form").hidden = !$("endpoint-form").hidden;
-  if (!$("endpoint-form").hidden) $("endpoint-url").focus();
+const endpointForm = $("endpoint-form");
+let endpointAsk = null; // the AbortController of the question being asked
+const showEndpointForm = (shown) => {
+  endpointForm.hidden = !shown;
+  $("endpoint").setAttribute("aria-expanded", String(shown));
+  if (shown) $("endpoint-url").focus();
+  else $("endpoint").focus();
+};
+$("endpoint").addEventListener("click", () => showEndpointForm(endpointForm.hidden));
+$("endpoint-cancel").addEventListener("click", () => {
+  endpointAsk?.abort();
+  showEndpointForm(false);
 });
-$("endpoint-form").addEventListener("submit", async (event) => {
+endpointForm.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") $("endpoint-cancel").click();
+});
+endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const [url, query, name] = ["url", "query", "name"].map((field) => $(`endpoint-${field}`).value.trim());
+  if (document.body.hasAttribute("data-busy")) return;
+  const [url, query, stem] = ["url", "query", "name"].map((field) => $(`endpoint-${field}`).value.trim());
+  const asked = query || SETTINGS.sparql.default_query;
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
+  endpointAsk = new AbortController();
   try {
-    const { bytes, extension } = await constructTriples(url, query || SETTINGS.sparql.default_query);
-    $("endpoint-form").hidden = true;
-    await uploadBytes(name || endpointFileName(url, extension), bytes);
+    const { bytes, extension } = await constructTriples(url, asked, endpointAsk.signal);
+    const name = endpointFileName(url, extension, asked, stem);
+    if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
+    showEndpointForm(false);
+    await uploadBytes(name, bytes);
   } catch (error) {
     setBusy(false);
     setStatus(`${url} gave no triples: ${error.message}`, "error");
+  } finally {
+    endpointAsk = null;
   }
 });
 

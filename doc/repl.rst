@@ -243,7 +243,13 @@ On the page,
 the ontologies you upload, and no address or path of its own.  An
 ontology is loaded once, the engine's included; ``.clear`` removes the
 ontologies of the session with its other predicates, and its predicates
-cannot be dropped one by one.
+cannot be dropped one by one.  **SPARQL endpoint**, next to it, asks an
+endpoint from the browser (the endpoint must allow the page, CORS): the
+triples of a ``CONSTRUCT`` query, or, without one, the class hierarchy of
+the endpoint (``sparql.default_query`` of ``settings.yaml``), are uploaded
+as an ontology file named after the host and the query, which
+``.ontology NAME`` loads.  *Cancel* stops the question, which also ends
+after ``sparql.timeout_s`` seconds.
 
 
 Results
