@@ -886,7 +886,7 @@ Claude Code::
   ``--max-sessions`` and ends unused after ``--idle-minutes``), on the
   default engine, or another of the page's with ``/mcp?engine=NAME``; its
   REPL answers in plain text. A session that ended starts again at the
-  next request, and its first ``ask`` gives the whole prompt again.
+  next request.
 - **The files** of the answers (the viewer, the images, the rows, the query
   and its graph) are kept in ``--mcp-results-dir``, in a folder per user
   (the ``list_answers`` of an MCP client lists theirs only), a folder per
