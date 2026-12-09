@@ -184,7 +184,8 @@ saved session is opened), and forgets it on **Restart**.  A server loads
 the files you upload, and no path of its own.  ``.uploads`` lists the files
 of the session, what each was loaded as, and the room left; the page lists
 them under its toolbar, with a *Download*, a *Rename* of each relation loaded
-from it (``.rename``) and a *Remove* for each: *Remove*
+from it (``.rename``) and a *Remove* for each but the file loaded as an
+ontology, which ``.clear`` unloads: *Remove*
 (``.uploads remove NAME``) deletes one from the session, and from what the
 page uploads again, leaving the output as it was; its *Undo* (``.uploads
 restore NAME``) brings it back, until another file is uploaded or removed.
@@ -243,7 +244,11 @@ On the page,
 the ontologies you upload, and no address or path of its own.  An
 ontology is loaded once, the engine's included; ``.clear`` removes the
 ontologies of the session with its other predicates, and its predicates
-cannot be dropped one by one.  **SPARQL endpoint**, next to it, asks an
+cannot be dropped one by one.
+The page's Guide lists the predicates of each ontology, the engine's
+included, under one item, ``ontology NAME``, that a click opens; it counts
+as one of the Guide's 200 items, and has a filter box of its own.
+**SPARQL endpoint**, next to Upload data, asks an
 endpoint from the browser (the endpoint must allow the page, CORS): the
 triples of a ``CONSTRUCT`` query, or, without one, the class hierarchy of
 the endpoint (``sparql.default_query`` of ``settings.yaml``), are uploaded
@@ -391,8 +396,9 @@ Every command
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,
-       the relations loaded from them, and the room left; ``remove NAME``
-       deletes one (the relations loaded from it stay, until ``.drop``),
+       the relations or ontologies loaded from them, and the room left;
+       ``remove NAME`` deletes one (the relations loaded from it stay, until
+       ``.drop``; not the ontology loaded, which ``.clear`` unloads),
        ``restore NAME`` brings back the one removed last
      - both
    * - ``.sets``, ``.predicates``, ``.engines``

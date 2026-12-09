@@ -163,9 +163,52 @@ jobs:
         publish_dir: ./badges
         keep_files: false
 
+  # The README's `pip install "neurolang[apps]"`, from wheels built on the
+  # checkout, in an empty environment: `neurolang-query -i` starts the
+  # terminal interface, which imports what the extra apps must install.
+  quickstart:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Find the changed files that the quick start depends on
+      id: changes
+      uses: dorny/paths-filter@v3
+      with:
+        filters: |
+          quickstart:
+            - 'pyproject.toml'
+            - 'packages/*/pyproject.toml'
+            - 'README.md'
+            - '.github/workflows/tests.yml'
+
+    - name: Set up uv
+      if: steps.changes.outputs.quickstart == 'true'
+      uses: astral-sh/setup-uv@v6
+      with:
+        python-version: "3.12"
+
+    - name: Build the wheels and install neurolang[apps] from them
+      if: steps.changes.outputs.quickstart == 'true'
+      run: |
+        for package in nl-expr nl-core neurolang neurolang-apps; do
+          uv build --package "$package" --out-dir dist
+        done
+        uv venv "$RUNNER_TEMP/quickstart"
+        uv pip install --python "$RUNNER_TEMP/quickstart" --find-links dist "neurolang[apps]"
+
+    - name: Import the terminal interface of neurolang-query -i
+      if: steps.changes.outputs.quickstart == 'true'
+      run: |
+        "$RUNNER_TEMP/quickstart/bin/neurolang-query" --help
+        "$RUNNER_TEMP/quickstart/bin/python" -c "from neurolang_apps.utils import tui"
+
   # The one check to require: it passes when every planned test job passed.
   tests:
-    needs: [plan, test]
+    needs: [plan, test, quickstart]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -173,3 +216,4 @@ jobs:
       run: |
         test "${{ needs.plan.result }}" = success
         test "${{ needs.test.result }}" = success -o "${{ needs.test.result }}" = skipped
+        test "${{ needs.quickstart.result }}" = success

@@ -145,7 +145,9 @@ send), and from this site if the browser gives its ``Origin``.
 
 import argparse
 import base64
+import collections
 import contextlib
+import functools
 import getpass
 import hashlib
 import hmac
@@ -234,6 +236,10 @@ LOGIN_DAYS = 7
 # that group an assistant, which they answer with.
 GUEST_PREFIX = "guest:"
 GUEST_GROUP = "guest"
+# What the page shows under the answers to a guest who asked the questions
+# allowed (--guest-questions).
+SIGN_UP_NOTE = ('<p><a href="/logout">Sign in with ORCID</a> and ask for an '
+                "account to go on with your own sessions.</p>")
 #: The characters of the welcome message of the login page, at most.
 WELCOME_MAX = 2000
 BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
@@ -1171,9 +1177,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return query.get(name, [default])[0]
 
         since, user, engine = _since(get("days")), get("user"), get("engine")
+        group = get("group") or None
         if path == "/admin/api/activity/report":
             return self._reply_json(activity.report(
-                since, user or None, engine or None, _zone(get("tz"))))
+                since, user or None, engine or None, _zone(get("tz")),
+                group=group))
         if path == "/admin/api/activity/inputs":
             try:
                 offset = max(0, int(get("offset", "0")))
@@ -1183,7 +1191,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._reply_json(activity.inputs(
                 since, user or None, engine or None,
                 failed=get("failed") == "1", search=get("q")[:200],
-                sort=get("sort", "latest"), limit=limit, offset=offset))
+                sort=get("sort", "latest"), limit=limit, offset=offset,
+                group=group))
         try:
             entry = activity.entry(int(get("id", "0")))
         except ValueError:
@@ -1436,6 +1445,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     #: account of those who sign in with it and are no user.
     orcid = None
     account_requests = None
+    notify = None
 
     def _login(self, path: str):
         """``/login``: its page, and a user's name and password, which give
@@ -1631,9 +1641,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = self._request_body()
         if body is None:
             return
-        self.account_requests.add(orcid_id, who.get("m", ""),
-                                  str(body.get("message", "")))
+        entry = self.account_requests.add(orcid_id, who.get("m", ""),
+                                          str(body.get("message", "")))
+        if entry and self.notify:  # told, the request is made anyway
+            threading.Thread(target=self._notify, daemon=True, args=(
+                orcid_id, entry["name"], entry["message"])).start()
         return self._reply_json({"ok": True})
+
+    def _notify(self, orcid_id, *request):
+        """Mail the admins the request of *orcid_id*; whether it went is a
+        line of the server's log and in the request the console lists."""
+        try:
+            self.notify(orcid_id, *request)
+            outcome = "mailed"
+        except Exception as error:
+            outcome = f"not mailed ({type(error).__name__}: {error})"
+        print(f"Request of an account of {orcid_id}: {outcome}",
+              file=sys.stderr, flush=True)
+        self.account_requests.note_mail(orcid_id, outcome)  # the console's
 
     def _request_body(self):
         """Return the JSON object of the request's body, or None once told
@@ -1735,6 +1760,10 @@ class LocalHandler(Handler):
     backend = None
     #: The sessions the guests have at most at once.
     max_guest_sessions = 2
+    #: The questions after which a guest is asked to sign in (0: never),
+    #: and those each has asked.
+    guest_questions = 0
+    guest_asked = None
     # How often an idle stream of events tells it is alive, in seconds.
     KEEPALIVE_SECONDS = 15
 
@@ -1915,7 +1944,14 @@ class LocalHandler(Handler):
                     return self._json({
                         "html": f"<pre>{over}</pre>", "failed": True,
                         "viewers": [], "tables": []})
-            return self._json(backend.submit(body["text"]))
+            reply = backend.submit(body["text"])
+            if self.guest_questions and self.orcid and _asks(body["text"]) \
+                    and not reply.get("failed") \
+                    and self.user.startswith(GUEST_PREFIX):
+                self.guest_asked[self.user] += 1
+                if self.guest_asked[self.user] >= self.guest_questions:
+                    reply["notice"] = SIGN_UP_NOTE
+            return self._json(reply)
         if action == "llm":
             backend.set_llm(**body)
             return self._json({})
@@ -2018,7 +2054,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 feedback_db=None, guests: bool = False,
                 max_guest_sessions: int = 2, secure_cookie: bool = False,
                 orcid_client=None, dashboard=None, engines=None,
-                mcp_results=None):
+                mcp_results=None, guest_questions: int = 0, notify=None):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -2031,7 +2067,10 @@ def make_server(site: Path, host: str, port: int, backend=None,
     :class:`EngineChoice`, are those the page may start, which the admin
     console chooses. With *mcp_results*, a folder, MCP clients are
     answered (``/mcp``) with the sessions of *backend*, the files of their
-    answers kept there."""
+    answers kept there. With *guest_questions*, the answer to a guest's
+    question after that many ends asking them to sign in; *notify*, called
+    with the iD, the name and the message of each request of an account,
+    tells the admins."""
     base = Handler if backend is None else LocalHandler
     names = {*LOCAL_NAMES, *names, host} - {"0.0.0.0", "::", ""}
     handler = type("Handler", (base,), {
@@ -2042,6 +2081,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
         "guests": guests, "max_guest_sessions": max_guest_sessions,
+        "guest_questions": guest_questions, "notify": None if notify is None
+        else staticmethod(notify),
+        "guest_asked": collections.Counter(),
         "sessions": backend if hasattr(backend, "info") else None,
         "feedback_db": feedback_db,
         "orcid": orcid_client if users is not None else None,
@@ -3692,7 +3734,11 @@ def service_command(args) -> list:
         command += ["--unconfined"]
     if args.guests:
         command += ["--guests", "--max-guest-sessions",
-                    str(args.max_guest_sessions)]
+                    str(args.max_guest_sessions), "--guest-questions",
+                    str(args.guest_questions)]
+    if args.notify_email:
+        command += ["--notify-email", args.notify_email, "--smtp-host",
+                    args.smtp_host, "--smtp-port", str(args.smtp_port)]
     for option, value in (("--pr", args.pr), ("--run-id", args.run_id)):
         if value is not None:
             command += [option, str(value), "--repo", args.repo]
@@ -3983,6 +4029,28 @@ def parse_args(argv=None):
         default=DEFAULTS["max_guest_sessions"], metavar="N",
         help="with --guests, the sessions the guests have at most at once "
         "(default: %(default)s)",
+    )
+    parser.add_argument(
+        "--guest-questions", type=int,
+        default=DEFAULTS["guest_questions"], metavar="N",
+        help="with --guests and --orcid, after N questions to the assistant "
+        "a guest is asked to sign in and ask for an account (0: never; "
+        "default: %(default)s)",
+    )
+    parser.add_argument(
+        "--notify-email", metavar="ADDRESS",
+        help="with --orcid, mail ADDRESS each request of an account, "
+        "through --smtp-host",
+    )
+    parser.add_argument(
+        "--smtp-host", default=DEFAULTS["smtp_host"], metavar="HOST",
+        help="with --notify-email, the mail server (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--smtp-port", type=int, default=DEFAULTS["smtp_port"],
+        metavar="PORT",
+        help="with --notify-email, the port of the mail server (default: "
+        "%(default)s)",
     )
     parser.add_argument(
         "--max-sessions", type=int, default=DEFAULTS["max_sessions"],
@@ -4284,6 +4352,10 @@ def parse_args(argv=None):
         parser.error("--orcid signs in the users of --users")
     if args.guests and not (args.users and args.local):
         parser.error("--guests needs --users and --local")
+    if args.guest_questions < 0:
+        parser.error("--guest-questions is 0 or more")
+    if args.notify_email and not (args.orcid or "orcid" in args.secret):
+        parser.error("--notify-email mails the requests of --orcid")
     if args.mcp and not (args.users and args.local):
         parser.error("--mcp needs --users and --local")
     if args.feedback_db and not args.local:
@@ -4664,7 +4736,11 @@ def main(argv=None) -> None:
                          args.max_guest_sessions, args.secure_cookie,
                          orcid_client, board, engines,
                          args.mcp_results_dir.expanduser()
-                         if args.mcp else None)
+                         if args.mcp else None, args.guest_questions,
+                         functools.partial(
+                             orcid.mail_request, args.smtp_host,
+                             args.smtp_port, args.notify_email)
+                         if args.notify_email else None)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"

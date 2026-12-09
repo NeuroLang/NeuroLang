@@ -18,10 +18,16 @@ jobs:
       pull-requests: write
 
     steps:
-    - uses: actions/stale@v3
+    - uses: actions/stale@v11
       with:
         repo-token: ${{ secrets.GITHUB_TOKEN }}
-        stale-issue-message: 'Stale issue message'
-        stale-pr-message: 'Stale pull request message'
+        stale-issue-message: >-
+          This issue has had no activity for a while, so it is marked as
+          stale. It will be closed if there is no further activity: comment
+          if it still matters to you, or if you can help with it.
+        stale-pr-message: >-
+          This pull request has had no activity for a while, so it is marked
+          as stale. It will be closed if there is no further activity:
+          comment or push if you are still working on it.
         stale-issue-label: 'no-issue-activity'
         stale-pr-label: 'no-pr-activity'

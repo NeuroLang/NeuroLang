@@ -839,10 +839,68 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
+    """Not as a relation, which .rename and .drop would not find: the
+    uploads say it is an ontology, with its predicates, until .clear."""
+    from neurolang_apps.utils.tui.session import store_upload
+
+    store_upload(app, "staff.ttl", ontology.read_bytes())
+    assert "not loaded" in _command(app, ".uploads")
+    app._handle_dot_command(".ontology staff.ttl")
+    out = _command(app, ".uploads")
+    assert "ontology: 2 predicates" in out
+    assert app.uploads.listing()[0]["loaded"] == []
+    assert "staff.ttl is the ontology loaded in this session: .clear " \
+        "unloads it." in _command(app, ".uploads remove staff.ttl")
+    assert app.failed
+    assert "ontology: 2 predicates" in _command(app, ".uploads")
+    _command(app, ".clear")
+    assert "not loaded" in _command(app, ".uploads")
+    assert "staff.ttl" in app.uploads
+
+
+def test_uploads_remove_ignores_an_ontology_not_uploaded(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    out = _command(app, f".uploads remove {ontology}").replace("\n", "")
+    assert f"No file {ontology} was uploaded" in out
+    assert "is the ontology loaded" not in out
+
+
+def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
+    """The ontologies loaded with .ontology are listed in what the
+    assistant knows of the engine, by source."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    app._handle_dot_command(f".ontology {ontology}")
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    ).schema_summary()
+    assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
+        summary
+    )
+    from neurolang_apps.utils import engine_registry
+
+    source = engine_registry.engine_ontology_sources("neurosynth")[0]
+    assert f"- ontology {source} (loaded by the engine)" in summary
+
+
+def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+    )
+    app._handle_dot_command(f".ontology {ontology}")
+    assert f"- ontology {ontology} (loaded in the session)" in (
+        context.schema_summary()
+    )
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")
-    assert f"The ontology {ontology} is already loaded." in _said(app)
+    assert (f"The ontology {ontology} is already loaded: .clear unloads "
+            "the ontologies of the session.") in _said(app)
     cogat = (
         "https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/"
         "master/ontology/cogat.v2.owl"
@@ -904,7 +962,7 @@ def test_an_uploaded_ontology_is_loaded_on_a_server(
     app._handle_dot_command(".ontology staff.ttl --names local")
     assert "loaded the ontology staff.ttl: 2 predicates" in _said(app)
     assert _employees(app) == {("alice",)}
-    assert app.uploads.listing()[0]["loaded"] == ["ontology"]
+    assert "staff.ttl" in app.loaded_ontologies
 
 
 def test_ontology_reads_the_triples_of_a_sparql_endpoint(
@@ -934,7 +992,8 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     assert f"loaded the ontology {source}" in _said(app)
     assert _employees(app) == {(f"{EX}m1",)}
     app._handle_dot_command(command)
-    assert "is already loaded." in _said(app) and len(queries) == 1
+    assert "is already loaded: .clear unloads" in _said(app)
+    assert len(queries) == 1
     app._handle_dot_command(".clear")
     app._handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())

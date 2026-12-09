@@ -129,6 +129,7 @@ export function matchesCommand(command, filter) {
 
 // The documentation panels that are open, by key, for the lists to show them open again when they are drawn again.
 const opened = new Set();
+const groupFilters = new Map(); // ontology source -> what its filter says, kept when the list is drawn again
 
 // A button that shows or hides the *panel* after it, and says so to a screen reader; the panel of
 // *key* stays open when the list is drawn again.
@@ -250,17 +251,46 @@ export function renderPredicates(list, predicates, filter, pick, limit = 200, re
     around: (name) => guideTrail.around(name),
     step: (direction) => { const name = guideTrail.step(direction); if (name) navigate(name); },
   };
-  list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
+  const item = (predicate) => {
     const button = element("button", {
       type: "button", className: "guide-item", title: predicate.description || "Put this predicate in the box",
     }, element("code", { textContent: predicate.signature }), element("span", { className: "guide-kind", textContent: predicate.kind }));
     button.addEventListener("click", () => pick(predicateText(predicate)));
     const doc = predicateDoc(predicate, { put: pick, replace, links });
-    const item = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
-    item.dataset.predicate = predicate.name;
-    return item;
-  }));
-  if (shown.length > limit) list.append(element("li", { className: "note", textContent: `…and ${shown.length - limit} more: filter them.` }));
+    const row = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
+    row.dataset.predicate = predicate.name;
+    return row;
+  };
+  // The predicates of an ontology are one item, opened by a click (or by a filter), with a filter of its own.
+  const group = (source, members) => {
+    const key = `ontology:${source}`; // kept open between the lists, as the documentations are
+    const items = element("ul", { className: "guide-list guide-group" });
+    const box = element("input", {
+      type: "search", className: "guide-group-filter", placeholder: `Filter ${source}…`, spellcheck: false, autocomplete: "off",
+    });
+    box.setAttribute("aria-label", `Filter the predicates of the ontology ${source}`);
+    box.value = groupFilters.get(source) || "";
+    const fill = () => {
+      groupFilters.set(source, box.value);
+      items.replaceChildren(...members.filter((predicate) => matches(predicate, box.value)).map(item));
+    };
+    box.addEventListener("input", fill);
+    fill();
+    const summary = element("summary", { textContent: `ontology ${source}: ${members.length} predicate${members.length === 1 ? "" : "s"}` });
+    const details = element("details", { className: "disclosure", open: Boolean(filter.trim()) || opened.has(key) }, summary, box, items);
+    details.addEventListener("toggle", () => opened[details.open ? "add" : "delete"](key));
+    return element("li", {}, details);
+  };
+  // A group counts as one item of the *limit*, at the place of its first predicate.
+  const members = new Map();
+  const slots = [];
+  for (const predicate of shown) {
+    if (!predicate.ontology) slots.push(predicate);
+    else if (members.has(predicate.ontology)) members.get(predicate.ontology).push(predicate);
+    else { members.set(predicate.ontology, [predicate]); slots.push(predicate.ontology); }
+  }
+  list.replaceChildren(...slots.slice(0, limit).map((slot) => typeof slot === "string" ? group(slot, members.get(slot)) : item(slot)));
+  if (slots.length > limit) list.append(element("li", { className: "note", textContent: `…and ${slots.length - limit} more: filter them.` }));
   return shown.length;
 }
 

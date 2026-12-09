@@ -26,6 +26,12 @@ Unreleased
   asked, up to a maximum; the default and the maximum are set in the admin
   console.
 
+- The REPL server: with ``--guests --orcid``, a guest who has asked
+  ``--guest-questions`` questions of the assistant is asked to sign in with
+  ORCID and ask for an account; ``--notify-email`` mails the admins each
+  request of an account (``--smtp-host``, ``--smtp-port``); the activity
+  page filters by group, so that the guests' activity is followed.
+
 - The REPL: ``.rename OLD NEW`` renames a relation loaded from a file
   (``.load``, ``.image``), keeping its rows and its description; the query
   assistant and the uploads list know it by the new name.
@@ -621,6 +627,11 @@ Unreleased
   aggregation's first. It was the first of a set, so a query could be
   planned differently from one run to the next: a functional connectivity
   query took 5 or 17 s, its aggregation computed once or twice.
+- Query assistant (ReAct): ``final_answer`` with an explanation only
+  answers with the query ``run_query`` ran last, so the model does not
+  write the query again (a third of what the tool calls of a question
+  write on the server); ``verify_provider: NAME`` sends the two requests of the check
+  of an answer to a provider of their own, a smaller model.
 
 - Engine builds read the cached atlas activations as arrays instead of
   rebuilding a list of tuples, and ``engine_cache.digest`` hashes string
@@ -727,8 +738,21 @@ Unreleased
   (``RelationalAlgebraFrozenSet.unique_values``), without deduplicating
   the whole relation first: the values of a column do not depend on
   duplicate rows. Same notes.
+**Performance:**
+
+- The pandas relational-algebra sets share the columns of the frames they
+  are made from, or copy, under copy-on-write (pandas 3): ``copy()``, the
+  named set made from a data frame, ``extended_projection``, the left
+  join without common columns and ``|=`` onto an empty set no longer copy
+  the rows when no write reaches them (a write copies the column it
+  changes). Before pandas 3, the copies are deep as before.
 
 **Bug fixes:**
+
+- In the terminal REPL, ``.refine`` puts the last answer's query in the
+  prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
+  user's ``llm.yaml``, even when the answers are not shared with a
+  feedback server (#1065).
 
 - The viewer finds the region labels and voxels of a result again when a
   rule computes it with ``PROB``, ``EXPECT`` or ``REL_RISK``: the sorts of

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import plistlib
+import queue
 import shutil
 import signal
 import socket
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -626,6 +628,23 @@ def test_a_certificate_that_cannot_serve_says_why(
         serve.tls_context(cert, other)
     with pytest.raises(SystemExit, match="No such file"):
         serve.tls_context(tmp_path / "none.pem", key)
+
+
+def test_the_options_of_the_guests_and_the_mail(serve, tmp_path):
+    for options in (["--guest-questions", "-1"],
+                    ["--notify-email", "admin@example.org"]):
+        with pytest.raises(SystemExit):
+            serve.parse_args(options)
+    args = serve.parse_args([
+        "--users", str(tmp_path / "u.yaml"), "--local", "--guests",
+        "--guest-questions", "5", "--orcid", str(tmp_path / "o.yaml"),
+        "--notify-email", "admin@example.org", "--smtp-host", "smtp.example"])
+    command = serve.service_command(args)
+    after = dict(zip(command, command[1:]))
+    assert after["--guest-questions"] == "5"
+    assert after["--notify-email"] == "admin@example.org"
+    assert after["--smtp-host"] == "smtp.example"
+    assert after["--smtp-port"] == "25"
 
 
 def test_key_needs_cert(serve):
@@ -2771,6 +2790,105 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     assert _cookie_of(back, "neurolang_login")
 
 
+def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    fake = _FakeOrcid({"c-new": (ORCID_NEW, "Sofia\nGarcia")})
+    mails = queue.Queue()
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               orcid_client=fake,
+                               notify=lambda *r: mails.put(r))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    try:
+        _, back = _sign_in(port, "c-new")
+        asking = {"Cookie": _cookie_of(back, "neurolang_request")}
+        _json_at(port, "POST", "/login/request", asking, {"message": "hi"})
+        assert mails.get(timeout=5) == (ORCID_NEW, "Sofia\nGarcia", "hi")
+        _json_at(port, "POST", "/login/request", asking, {"message": "me"})
+        time.sleep(0.2)
+        assert mails.empty()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_log_and_the_console_tell_whether_a_request_was_mailed(
+    serve, capsys, tmp_path
+):
+    def fail(*request):
+        raise OSError("timed out")
+
+    requests = serve.orcid.AccountRequests(tmp_path / "r.json")
+    requests.add(ORCID_NEW, "Sofia", "hi")
+    outcomes = []
+    for notify in (lambda *request: None, fail):
+        serve.Handler._notify(types.SimpleNamespace(
+            notify=notify, account_requests=requests),
+            ORCID_NEW, "Sofia", "hi")
+        outcomes.append(requests.list()[0]["mail"])
+    lines = capsys.readouterr().err.splitlines()
+    assert lines == [f"Request of an account of {ORCID_NEW}: {o}"
+                     for o in outcomes]
+    assert outcomes == ["mailed", "not mailed (OSError: timed out)"]
+
+
+def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
+    sent = []
+
+    class Smtp:
+        def __init__(self, host, port, timeout):
+            sent.append((host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *error):
+            return False
+
+        def send_message(self, mail):
+            sent.append(mail)
+
+    monkeypatch.setattr(serve.orcid.smtplib, "SMTP", Smtp)
+    serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
+                             ORCID_NEW, "Sofia\nGarcia", "PhD student")
+    assert sent[0] == ("smtp.example.org", 25)
+    assert sent[1]["To"] == "admin@example.org"
+    assert sent[1]["Subject"] == \
+        "Sofia Garcia asks for an account on the REPL"
+    text = sent[1].get_content()
+    assert ORCID_NEW in text and "PhD student" in text
+
+
+def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+
+    def answers(**options):
+        sessions = _FakeSessions()
+        sessions.info = lambda: []
+        server = serve.make_server(
+            tmp_path, "127.0.0.1", 0, sessions, users=users,
+            guests=True, guest_questions=2, **options)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        cookie = {"Cookie": _guest(port)[1]}
+        try:
+            return [_json_at(port, "POST", "/api/submit", cookie,
+                             {"text": text})[1]
+                    for text in (".ask a", "x", ".ask b", ".ask c")]
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    first, other, second, third = answers(orcid_client=_FakeOrcid({}))
+    assert [a.get("notice") for a in (first, other, second, third)] == [
+        None, None, serve.SIGN_UP_NOTE, serve.SIGN_UP_NOTE]
+    assert second["html"] == ".ask b"  # the answer is as it was
+    # no way to sign up, no note
+    assert not any("notice" in answer for answer in answers())
+
+
 def test_an_admin_declines_a_request(orcid_server):
     port, users = orcid_server
     _, back = _sign_in(port, "c-new")
@@ -3393,6 +3511,9 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['idle_minutes']}, above 0)" in server
     assert f"({defaults['query_minutes']}; 0, never)" in server
     assert f"guests at once ({defaults['max_guest_sessions']})" in server
+    assert f"({defaults['guest_questions']}; 0, never)" in server
+    assert f"HOST ({defaults['smtp_host']})" in server
+    assert f"PORT ({defaults['smtp_port']})" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server
