@@ -4,6 +4,7 @@
 import { SETTINGS } from "./settings.js";
 import { History } from "./history.js";
 import { AskedHistory } from "./asked.js";
+import { EndpointHistory, endpointLabel } from "./endpoint_history.js";
 import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
@@ -60,6 +61,7 @@ const store = (kind) => {
 const history = new History(store("localStorage"));
 // The questions asked to the assistant, each with the query it gave.
 const asked = new AskedHistory(store("localStorage"));
+const endpointHistory = new EndpointHistory(store("localStorage"));
 let asking = null; // the question being answered, and its language
 const llmSettings = new LlmSettings(store("localStorage"), store("sessionStorage"));
 let worker = null;
@@ -780,6 +782,10 @@ const workerMessages = {
     }
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
     if (!data.failed) session.add(lastRun);
+    if (!data.failed && lastEndpoint) {
+      endpointHistory.add(lastEndpoint);
+      showEndpoints();
+    }
     showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
     if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
@@ -1077,6 +1083,7 @@ function showLog(log, fold, failed = false) {
 const hasPeaks = () => guide.predicates.some((predicate) => predicate.name === "peak_reported");
 const pmc = new PmcLookup(); // the PubMed Central records of the studies shown, from Europe PMC
 let lastRun = ""; // what was last submitted
+let lastEndpoint = null; // the load of the endpoint form it was, if one
 // The guide the page opened for a first visit, to close at the first run so
 // that the result is not pushed below it; one opened by hand stays open.
 let guideForStart = false;
@@ -1154,7 +1161,8 @@ function replied(data) {
   afterReply = null;
   next?.(data);
 }
-function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
+// *endpoint* is the endpoint form's load this statement makes: kept in its history if the statement succeeds.
+function run(text, { remember = false, quiet = null, keepOffer = false, endpoint = null } = {}) {
   text = text.trim();
   if (!text) return;
   if (quiet) {
@@ -1174,6 +1182,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
   $("stop").hidden = false;
   $("failed").hidden = true;
   lastRun = text;
+  lastEndpoint = endpoint;
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
   if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
@@ -1380,7 +1389,7 @@ $("upload-file").addEventListener("change", async (event) => {
 });
 // Upload the file *name* of the bytes *bytes* to the session, and run the
 // statement loading it.
-async function uploadBytes(name, bytes) {
+async function uploadBytes(name, bytes, endpoint = null) {
   setBusy(true);
   setStatus(`Uploading ${name}…`, "busy");
   const answer = await sendUpload(name, bytes);
@@ -1389,7 +1398,7 @@ async function uploadBytes(name, bytes) {
     return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
-  run(answer.statement, { remember: true });
+  run(answer.statement, { remember: true, endpoint });
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
@@ -1417,16 +1426,40 @@ endpointForm.addEventListener("keydown", (event) => {
 $("endpoint-live").addEventListener("change", (event) => {
   $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
 });
+// The recent endpoints: one chosen refills the form, for its Load button.
+const ENDPOINT_FIELDS = ["url", "query", "name", "records"];
+const recentEndpoints = $("endpoint-recent-menu");
+function showEndpoints() {
+  const entries = endpointHistory.newest();
+  recentEndpoints.replaceChildren(new Option("Choose one to fill the form", ""), ...entries.map((entry, index) => new Option(endpointLabel(entry), index)));
+  $("endpoint-recent").hidden = !entries.length;
+  $("endpoint-forget").disabled = true;
+}
+recentEndpoints.addEventListener("change", () => {
+  $("endpoint-forget").disabled = !recentEndpoints.value;
+  const entry = endpointHistory.newest()[recentEndpoints.value];
+  if (!entry) return;
+  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field];
+  $("endpoint-live").checked = entry.live;
+  $("endpoint-live").dispatchEvent(new Event("change"));
+});
+$("endpoint-forget").addEventListener("click", () => {
+  endpointHistory.forget(endpointHistory.newest()[recentEndpoints.value]);
+  showEndpoints();
+  recentEndpoints.focus();
+});
+showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
+  const [url, query, stem, records] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
+  const loaded = { url, query, name: stem, records, live: $("endpoint-live").checked };
   const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
-  if ($("endpoint-live").checked) {
+  if (loaded.live) {
     try {
       const command = liveCommand(url, asked);
       showEndpointForm(false);
-      run(command, { remember: true });
+      run(command, { remember: true, endpoint: loaded });
     } catch (error) {
       setStatus(`${url} gave no triples: ${error.message}`, "error");
     }
@@ -1440,7 +1473,7 @@ endpointForm.addEventListener("submit", async (event) => {
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
     showEndpointForm(false);
-    await uploadBytes(name, bytes);
+    await uploadBytes(name, bytes, loaded);
   } catch (error) {
     setBusy(false);
     setStatus(`${url} gave no triples: ${error.message}`, "error");

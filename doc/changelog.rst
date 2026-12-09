@@ -19,6 +19,11 @@ Unreleased
 
 **New features:**
 
+- The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
+  endpoints loaded without error, each with its query, records, file name and
+  *Live* box, kept in the browser (``history.endpoints`` of
+  ``settings.yaml``); choosing one refills the form, for *Load* to load it
+  again, and *Forget* removes it.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

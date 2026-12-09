@@ -266,6 +266,10 @@ on a server, the session, not the browser, asks the endpoint (one its
 admins allow), for the classes and properties, then for their rows at each
 query.  *Records* limits the ontology's triples, while the rows of each live
 relation are capped by the server's ``max_rows``.
+The endpoints loaded without error are kept in your browser (the last
+``history.endpoints`` of ``settings.yaml``): the form's *Recent endpoints*
+menu refills all its fields from one, for *Load* to load it again, and
+*Forget* removes the chosen one.
 
 
 Results
