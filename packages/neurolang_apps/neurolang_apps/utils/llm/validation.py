@@ -21,7 +21,7 @@ import sys
 import threading
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from neurolang.frontend.error_formatting import format_error
@@ -58,6 +58,8 @@ class CheckResult:
     The outcome of checking a query.
 
     *message* is the formatted error when the query is not *ok*.
+    *problems* are its errors one by one, ``{"message", "line",
+    "column"}``, the position None when it is not known.
     *notes* tell of its constants that match nothing (see
     :func:`~neurolang_apps.utils.tui.constant_notes.constant_notes`).
     """
@@ -65,6 +67,15 @@ class CheckResult:
     ok: bool
     message: str = ""
     notes: str = ""
+    problems: list = field(default_factory=list)
+
+
+def problem(message: str, exc: Optional[BaseException] = None) -> dict:
+    """The *message* as a problem, placed where the error *exc* is."""
+    line, column = (getattr(exc, name, None) for name in ("line", "column"))
+    if not line or line < 1:
+        line = column = None
+    return {"message": message, "line": line, "column": column}
 
 
 def _parse(text: str, language: str):
@@ -267,21 +278,28 @@ def check_query(
     """
     text = text.strip()
     if not text:
-        return CheckResult(False, "The query is empty.")
+        message = "The query is empty."
+        return CheckResult(False, message, problems=[problem(message)])
     try:
         _parse(text, language)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             _execute(nl, text, language, dry_run=True)
     except Exception as exc:
-        return CheckResult(False, error_message(nl, exc, text, language))
+        message = error_message(nl, exc, text, language)
+        return CheckResult(
+            False, message,
+            problems=[problem(message.partition("\n")[0], exc)],
+        )
     problems = _undefined_predicates(
         caught, _known_symbol_names(nl), text, nl
     )
     problems += arity_errors(nl, text)
     problems += aggregation_errors(text)
     if problems:
-        return CheckResult(False, "\n".join(problems))
+        return CheckResult(
+            False, "\n".join(problems), problems=list(map(problem, problems))
+        )
     notes = _notes(nl, engine_name, text, label_predicates)
     return CheckResult(True, notes=notes)
 

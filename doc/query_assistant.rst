@@ -460,7 +460,13 @@ given as argument or with ``--file`` runs first, in the session.
     gives); with ``refine`` set to ``last``, it is the last query run, such as
     one the user corrected and ran with ``repl``, as ``.ask --refine`` does.
 ``list_predicates``, ``describe_predicate``, ``search_values``, ``check_query``, ``run_query``
-    are the tools of the ReAct agent.
+    are the tools of the ReAct agent. A ``check_query`` or ``run_query``
+    that fails, like a ``repl`` that fails and a ``final_answer`` that is
+    rejected, is a tool error (``isError``), which clients show to the model
+    to correct itself; the problems of a failed ``check_query``, or of a
+    ``run_query`` whose query fails the check, are also its structured content,
+    ``{"problems": [{"message", "line", "column"}]}`` (the position is null
+    when unknown).
 ``final_answer``
     takes the query, a one-sentence explanation, a comment for each rule of
     the query and the question it answers (``question``), which

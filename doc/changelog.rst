@@ -775,6 +775,13 @@ Unreleased
 
 **Bug fixes:**
 
+- The MCP server reports a failure as a tool error (``isError``), so that the
+  client shows it to its model: a ``repl`` that fails, a ``final_answer``
+  that is rejected, and a ``check_query`` or ``run_query`` that fails.
+  A failed ``check_query``, or a ``run_query`` whose query fails the check,
+  also gives the problems it found, with their line and column when known,
+  as structured content (``problems``).
+
 - The MCP server's ``ask`` no longer depends on earlier calls: it returns
   the whole prompt unless given ``brief=true`` (it replaces ``full``), and
   ``final_answer`` takes the ``question`` it answers.  A new conversation of

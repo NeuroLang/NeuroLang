@@ -43,6 +43,11 @@ def _client(session, *calls):
     return asyncio.run(run())
 
 
+def _said(result):
+    """The text of the *result* of a tool."""
+    return result.content[0].text
+
+
 @pytest.fixture
 def session(tmp_path):
     return McpSession("", _engine, results_dir=tmp_path)
@@ -50,33 +55,38 @@ def session(tmp_path):
 
 class TestRepl:
     def test_a_query_gives_its_rows_tab_separated(self, session):
-        text = session.repl("ans(n, a) :- person(n, a), (a > 4)")
+        result = session.repl("ans(n, a) :- person(n, a), (a > 4)")
+        text = _said(result)
         assert "n\ta\nbob\t5\ncarol\t7" in text
         assert not text.startswith("FAILED")
+        assert not result.is_error
 
     def test_the_rules_stay_in_the_session(self, session):
         session.repl("older(n) :- person(n, a), (a > 4)")
-        assert "bob\ncarol" in session.repl("ans(n) :- older(n)")
+        assert "bob\ncarol" in _said(session.repl("ans(n) :- older(n)"))
 
     def test_a_long_result_is_cut_and_says_how_to_have_it_all(self, session):
-        text = session.repl("ans(n) :- person(n, a)", max_rows=2)
+        text = _said(session.repl("ans(n) :- person(n, a)", max_rows=2))
         assert "(2 of 3 rows: `.save PATH` writes them all)" in text
         rows = text.split("\nn\n")[1].splitlines()[:-1]
         assert len(rows) == 2
 
     def test_a_failed_statement_says_so(self, session):
-        text = session.repl("ans(n) :- person(n, a), (a >)")
+        result = session.repl("ans(n) :- person(n, a), (a >)")
+        text = _said(result)
+        assert result.is_error
+        assert result.structured_content is None
         assert text.startswith("FAILED")
         assert "parse error" in text
 
     def test_dot_commands_run(self, session):
-        assert ".save" in session.repl(".help")
+        assert ".save" in _said(session.repl(".help"))
 
     def test_the_initial_program_runs_first(self):
         session = McpSession(
             "", _engine, "young(n) :- person(n, a), (a < 4)"
         )
-        assert "alice" in session.repl("ans(n) :- young(n)")
+        assert "alice" in _said(session.repl("ans(n) :- young(n)"))
 
     def test_an_engine_that_fails_to_build_tells_why_to_each_tool(self):
         def build():
@@ -97,10 +107,46 @@ class TestRepl:
 
 class TestAssistantTools:
     def test_check_query_tells_the_error(self, session):
-        assert "The query is valid" in session.call(
+        assert "The query is valid" in _said(session.call(
             "check_query", query="ans(n) :- person(n, a)"
-        )
-        assert "fails" in session.call("check_query", query="ans(n) :-")
+        ))
+        assert "fails" in _said(session.call("check_query", query="ans(n) :-"))
+
+    def test_a_failed_check_is_an_error_with_its_problems(self, session):
+        ok = session.call("check_query", query="ans(n) :- person(n, a)")
+        assert not ok.is_error and ok.structured_content is None
+        result = session.call("check_query", query="ans(n) :- persons(n, a)")
+        assert result.is_error
+        [problem] = result.structured_content["problems"]
+        assert "persons" in problem["message"]
+        assert set(problem) == {"message", "line", "column"}
+        assert _said(result).startswith("The query fails:")
+
+    def test_a_repeated_failed_check_is_an_error_again(self, session):
+        for _ in range(2):
+            result = session.call("check_query", query="ans(n) :-")
+            assert result.is_error
+            assert result.structured_content["problems"]
+
+    def test_a_syntax_error_is_placed_in_the_query(self, session):
+        result = session.call("check_query", query="ans(n) :- person(n, a),\n")
+        [problem] = result.structured_content["problems"]
+        assert problem["line"] >= 1 and problem["column"] >= 1
+        assert "person(n, a)" not in problem["message"]
+
+    def test_a_query_that_cannot_run_is_an_error(self, session):
+        assert session.call("run_query", query="ans(n) :-").is_error
+        assert not session.call(
+            "run_query", query="ans(n) :- person(n, 5)"
+        ).is_error
+
+    def test_a_query_failing_the_check_is_an_error_with_problems(
+        self, session
+    ):
+        result = session.call("run_query", query="ans(n) :- persons(n, a)")
+        assert result.is_error
+        [problem] = result.structured_content["problems"]
+        assert "persons" in problem["message"]
 
     def test_search_values_finds_a_relation_loaded_in_the_session(
         self, session, tmp_path
@@ -108,17 +154,19 @@ class TestAssistantTools:
         path = tmp_path / "pets.csv"
         path.write_text("name,pet\nalice,zebrafish\n")
         session.repl(f".load {path}")
-        assert "zebrafish" in session.call(
+        assert "zebrafish" in _said(session.call(
             "search_values", pattern="zebra", predicate=None, column=None
-        )
+        ))
 
     def test_describe_predicate_shows_its_rows(self, session):
-        assert "alice" in session.call("describe_predicate", name="person")
+        result = session.call("describe_predicate", name="person")
+        assert "alice" in _said(result)
 
     def test_the_tools_know_the_rules_of_the_session(self, session):
         session.repl("older(n) :- person(n, a), (a > 4)")
-        assert "older(" in session.call("list_predicates")
-        assert "carol" in session.call("describe_predicate", name="older")
+        assert "older(" in _said(session.call("list_predicates"))
+        result = session.call("describe_predicate", name="older")
+        assert "carol" in _said(result)
 
     def test_ask_gives_the_instructions_syntax_and_examples(self):
         text = McpSession("neurosynth", _engine).ask("working memory")
@@ -128,9 +176,9 @@ class TestAssistantTools:
         assert "# Question\nworking memory" in text
 
     def test_the_tools_work_without_ask(self, session):
-        assert "bob" in session.call(
+        assert "bob" in _said(session.call(
             "run_query", query="ans(n) :- person(n, 5)"
-        )
+        ))
 
 
 class TestServer:
@@ -171,7 +219,8 @@ def _answer(
 class TestFinalAnswer:
     def test_a_comment_per_rule_or_rejected_before_running(self, session):
         result = _answer(session, comments=["one"])
-        text = result.content[0].text
+        assert result.is_error
+        text = _said(result)
         assert "2 rules and 1 comments" in text
         assert "1. older(n) :- person(n, a), (a > 4)\n2. ans(n) :-" in text
         assert not session.answers
@@ -179,7 +228,8 @@ class TestFinalAnswer:
     def test_an_accepted_answer_gives_all_it_has(self, session, tmp_path):
         session.ask("who is over 4?")
         result = _answer(session)
-        text = result.content[0].text
+        assert not result.is_error
+        text = _said(result)
         assert text.startswith(
             "## Answer a1: who is over 4?\n\nWho is over 4."
         )
@@ -202,9 +252,10 @@ class TestFinalAnswer:
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
         first = session.final_answer(query, "None.", ["none"], "who is 40?")
-        assert "gives no rows" in first.content[0].text
+        assert "gives no rows" in _said(first)
+        assert first.is_error
         second = session.final_answer(query, "None.", ["none"], "who is 40?")
-        assert second.content[0].text.startswith("## Answer a1")
+        assert _said(second).startswith("## Answer a1")
 
     def test_an_accepted_answer_is_shown_not_run_again(self, session):
         repl = session._session()
@@ -387,7 +438,7 @@ def test_a_lazy_engine_is_built_at_the_first_call(tmp_path):
 
     session = McpSession("", build, results_dir=tmp_path, lazy=True)
     assert not built
-    assert "bob" in session.repl("ans(n) :- person(n, 5)")
+    assert "bob" in _said(session.repl("ans(n) :- person(n, 5)"))
     assert built == [True]
     session.repl("ans(n) :- person(n, 3)")
     assert built == [True]
@@ -480,14 +531,13 @@ class TestConfined:
     def test_a_file_outside_the_data_is_not_read(self, confined, tmp_path):
         path = tmp_path / "private.csv"
         path.write_text("k,v\napi_key,secret\n")
-        text = confined.repl(f".load {path} private")
+        text = _said(confined.repl(f".load {path} private"))
         assert text.startswith("FAILED") and "secret" not in text
 
     def test_no_file_is_written(self, confined, tmp_path):
         confined.repl("ans(n) :- person(n, a)")
-        assert confined.repl(f".save {tmp_path / 'out.csv'}").startswith(
-            "FAILED"
-        )
+        result = confined.repl(f".save {tmp_path / 'out.csv'}")
+        assert _said(result).startswith("FAILED")
         assert not (tmp_path / "out.csv").exists()
 
     def test_the_answers_files_are_written(self, confined, tmp_path):
@@ -500,7 +550,7 @@ class TestConfined:
     ".llm reload", ".ask which?", ".explain", ".llm which?",
 ])
 def test_the_servers_own_assistant_is_refused(session, command):
-    text = session.repl(f"ans(n) :- person(n, a)\n{command}")
+    text = _said(session.repl(f"ans(n) :- person(n, a)\n{command}"))
     assert text.startswith("FAILED")
     assert "you are the assistant" in text
 
@@ -540,16 +590,18 @@ class TestLimits:
             "", _engine, results_dir=tmp_path,
             config=AssistantConfig(query_timeout=7, query_memory_mb=99),
         )
-        text = session.repl("ans(n) :- person(n, a)")
+        text = _said(session.repl("ans(n) :- person(n, a)"))
         assert text.startswith("FAILED") and "was stopped" in text
         assert calls == [
             ("ans(n) :- person(n, a)", 7, 99, mcp_server.MAX_CELLS)
         ]
-        text = session.repl("older(n) :- person(n, a), (a > 4)\n.predicates")
+        text = _said(
+            session.repl("older(n) :- person(n, a), (a > 4)\n.predicates")
+        )
         assert "older" in text and len(calls) == 1  # no query: no preview
 
     def test_a_repl_query_is_shown_not_run_again(self, session):
-        text = session.repl("ans(n) :- person(n, a), (a > 4)")
+        text = _said(session.repl("ans(n) :- person(n, a), (a > 4)"))
         assert "not run again" in text and "bob\ncarol" in text
 
     def test_the_rows_of_repl_are_capped(self, tmp_path):
@@ -559,7 +611,7 @@ class TestLimits:
             return nl
 
         session = McpSession("", build, results_dir=tmp_path)
-        text = session.repl("ans(i) :- number(i)", max_rows=10_000)
+        text = _said(session.repl("ans(i) :- number(i)", max_rows=10_000))
         assert "(500 of 600 rows" in text
 
     def test_an_answer_too_large_to_keep_is_refused(
@@ -834,8 +886,8 @@ def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
         results_dir=tmp_path / "r", allow_dir=[str(maps)],
     ))
     session = McpSession("", _engine, results_dir=tmp_path / "r")
-    assert "zebrafish" in session.repl(
+    assert "zebrafish" in _said(session.repl(
         f".load {maps / 'pets.csv'} pets\nans(n, p) :- pets(n, p)"
-    )
-    text = session.repl(f".load {tmp_path / 'outside.csv'} x")
+    ))
+    text = _said(session.repl(f".load {tmp_path / 'outside.csv'} x"))
     assert text.startswith("FAILED") and "--allow-dir" in text

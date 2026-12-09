@@ -459,27 +459,35 @@ class McpSession:
             return ""
         return f"# Examples\n{prompts.format_examples(examples, LANGUAGE)}"
 
-    def call(self, name: str, /, **arguments) -> str:
-        """Return the text of the assistant's tool *name* on *arguments*."""
+    def call(self, name: str, /, **arguments) -> types.CallToolResult:
+        """Return the result of the assistant's tool *name* on *arguments*:
+        an error, with the problems found as structured content, if it
+        failed."""
         with self._lock:
-            observation, _ = self._tools(self._session()).call(
-                name, arguments
+            tools = self._tools(self._session())
+            observation, _ = tools.call(name, arguments)
+            problems = tools.problems
+            return _text(
+                observation, bool(problems),
+                {"problems": problems} if problems else None,
             )
-            return observation
 
-    def repl(self, text: str, max_rows: int = MAX_ROWS) -> str:
+    def repl(
+        self, text: str, max_rows: int = MAX_ROWS
+    ) -> types.CallToolResult:
         """
         Run *text* in the session and return its output and the first
-        *max_rows* rows of each result, tab-separated.
+        *max_rows* rows of each result, tab-separated; an error if it
+        failed.
         """
         refused = sorted({
             part.split()[0] for part in split_at_commands(text)
             if part.split()[0] in REFUSED_COMMANDS
         })
         if refused:
-            return (
+            return _text(
                 f"FAILED\n\n{', '.join(refused)}: not here, where you are "
-                "the assistant: answer with ask and the tools."
+                "the assistant: answer with ask and the tools.", True
             )
         with self._lock:
             repl = self._session()
@@ -494,7 +502,7 @@ class McpSession:
             self._toolbox = None  # the session may have changed
         if failed:
             parts.insert(0, "FAILED")
-        return "\n\n".join(part for part in parts if part)
+        return _text("\n\n".join(part for part in parts if part), failed)
 
     def _submit(self, repl, part: str):
         """
@@ -541,7 +549,7 @@ class McpSession:
             return _text(
                 f"The answer is rejected: the query has {len(rules)} rules "
                 f"and {len(comments)} comments. Give one comment for each "
-                f"rule, in this order:\n{numbered}"
+                f"rule, in this order:\n{numbered}", True
             )
         with self._lock:
             repl = self._session()
@@ -550,14 +558,14 @@ class McpSession:
                 "final_answer", {"query": query, "explanation": explanation}
             )
             if final is None:
-                return _text(observation)
+                return _text(observation, True)
             preview = tools.answer_preview
             if preview.frames is None and preview.frame is not None:
                 return _text(
                     f"The answer is rejected: its result, {preview.rows} "
                     f"rows, is more than {MAX_CELLS:,} cells, too large to "
                     "show here. Restrict it, with a threshold on its values "
-                    "or fewer columns, and call final_answer again."
+                    "or fewer columns, and call final_answer again.", True
                 )
             commented = commented_query(
                 rules, [" ".join(str(c).split()) for c in comments]
@@ -869,8 +877,15 @@ class _Failed:
     failed: bool = True
 
 
-def _text(text: str) -> types.CallToolResult:
-    return types.CallToolResult(content=[_content(text)])
+def _text(
+    text: str, error: bool = False, structured: Optional[dict] = None
+) -> types.CallToolResult:
+    """The result of a tool: *text*, an error if *error*, with the
+    *structured* content if any."""
+    return types.CallToolResult(
+        content=[_content(text)], is_error=error,
+        structured_content=structured,
+    )
 
 
 def _content(text: str) -> types.TextContent:
@@ -946,7 +961,7 @@ def _outcome(result) -> str:
     id, rows, images and folder, else the first line of its text."""
     if isinstance(result, types.CallToolResult):
         answer = result.structured_content
-        if answer:
+        if answer and not result.is_error:
             rows = ", ".join(
                 f"{title}: {total} rows"
                 for title, total in answer["rows"].items()
@@ -1116,34 +1131,34 @@ def server(session: McpSession):
 
     described = {tool["name"]: tool["description"] for tool in prompts.TOOLS}
 
-    async def _called(name: str, **arguments) -> str:
+    async def _called(name: str, **arguments) -> types.CallToolResult:
         return await _logged(
             name, arguments, lambda: session.call(name, **arguments)
         )
 
     @text_tool(description=described["list_predicates"])
-    async def list_predicates() -> str:
+    async def list_predicates() -> types.CallToolResult:
         return await _called("list_predicates")
 
     @text_tool(description=described["describe_predicate"])
-    async def describe_predicate(name: str) -> str:
+    async def describe_predicate(name: str) -> types.CallToolResult:
         return await _called("describe_predicate", name=name)
 
     @text_tool(description=described["search_values"])
     async def search_values(
         pattern: str, predicate: str = "", column: str = ""
-    ) -> str:
+    ) -> types.CallToolResult:
         return await _called(
             "search_values", pattern=pattern,
             predicate=predicate or None, column=column or None,
         )
 
     @text_tool(description=described["check_query"])
-    async def check_query(query: str) -> str:
+    async def check_query(query: str) -> types.CallToolResult:
         return await _called("check_query", query=query)
 
     @text_tool(description=described["run_query"])
-    async def run_query(query: str) -> str:
+    async def run_query(query: str) -> types.CallToolResult:
         return await _called("run_query", query=query)
 
     @mcp.tool(
@@ -1196,7 +1211,9 @@ def server(session: McpSession):
         )
 
     @text_tool()
-    async def repl(text: str, max_rows: int = MAX_ROWS) -> str:
+    async def repl(
+        text: str, max_rows: int = MAX_ROWS
+    ) -> types.CallToolResult:
         """
         Run text in the NeuroLang REPL session, as typed at its prompt:
         statements (rules, facts, queries) and dot-commands (`.help`).
