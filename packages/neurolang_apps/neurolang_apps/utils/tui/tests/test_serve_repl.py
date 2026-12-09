@@ -1793,6 +1793,92 @@ def test_the_admin_console_chooses_the_engines_of_the_page(serve, tmp_path):
             ["neurosynth", "neurostore"], "neurostore", False)
 
 
+def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
+    serve, tmp_path, monkeypatch
+):
+    """The SPARQL endpoints that confined sessions may ask are none unless
+    the admin console lists them: whole addresses, kept next to the users
+    file, in the environment of the sessions started from then on."""
+    from neurolang.confine import (
+        CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
+    )
+
+    monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
+                   bob=("bob-pw", ["lab"]))
+    saved = serve.endpoints_path(users.path)
+    endpoints = serve.AllowedEndpoints(saved)
+    assert endpoints.addresses == [] and os.environ[ENDPOINTS_ENV] == ""
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
+                               users=users, endpoints=endpoints)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    change = "/admin/api/endpoints"
+    address = "https://example.org/sparql"
+    try:
+        state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
+        assert state["endpoints"] == {"addresses": [], "saved": str(saved)}
+        body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
+        assert _status(port, change, _basic("bob-pw", "bob"), "POST",
+                       body) == 403
+        for wrong in ({"addresses": ["example.org/sparql"]},
+                      {"addresses": ["/etc/passwd"]},
+                      {"addresses": ["https://"]},
+                      {"addresses": ["https://a.org/a b"]}):
+            assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                           wrong) == 400
+        with pytest.raises(ConfinedError):
+            check_read(address, "endpoint")
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert json.loads(saved.read_text()) == [address, "https://b.org/q"]
+        check_read(address, "endpoint")
+        with pytest.raises(ConfinedError):  # whole addresses
+            check_read(f"{address}/more", "endpoint")
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["addresses"] == [address, "https://b.org/q"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    # a restart keeps the list; a file the console did not write is none
+    monkeypatch.delenv(ENDPOINTS_ENV)
+    assert serve.AllowedEndpoints(saved).addresses == [
+        address, "https://b.org/q"]
+    assert os.environ[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+    for text in ("{}", "nonsense"):
+        saved.write_text(text)
+        assert serve.AllowedEndpoints(saved).addresses == []
+
+
+def test_a_server_of_users_lists_its_allowed_endpoints(
+    serve, tmp_path, monkeypatch
+):
+    from neurolang.confine import ENDPOINTS_ENV
+
+    monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
+    made = []
+    monkeypatch.setattr(serve, "make_server",
+                        lambda *a, **k: made.append(a) or (_ for _ in ()
+                        ).throw(KeyboardInterrupt))
+    monkeypatch.setattr(serve, "write_index", lambda *a: None)
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    serve.AllowedEndpoints(serve.endpoints_path(users.path)).change(
+        ["https://example.org/sparql"])
+    monkeypatch.delenv(ENDPOINTS_ENV)
+    args = ["--users", str(users.path), "--no-browser", "--local",
+            "--no-prepare", "--no-prebuild", "--data-dir",
+            str(tmp_path / "data")]
+    with pytest.raises(KeyboardInterrupt):
+        serve.main(args)
+    assert made[0][-1].addresses == ["https://example.org/sparql"]
+    assert os.environ[ENDPOINTS_ENV] == "https://example.org/sparql"
+    # not confined: nothing to list
+    monkeypatch.delenv(ENDPOINTS_ENV)
+    with pytest.raises(KeyboardInterrupt):
+        serve.main([*args, "--unconfined"])
+    assert made[1][-1] is None and ENDPOINTS_ENV not in os.environ
+
+
 def test_the_default_engine_of_the_configuration(serve, tmp_path):
     config = tmp_path / "server.yaml"
     config.write_text("local: true\nengines: [neurosynth, neurostore]\n"

@@ -2150,9 +2150,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
     :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.
     """
-    if entry.get("endpoint"):
-        from . import sparql_endpoint
+    from . import sparql_endpoint
 
+    if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
         ))]
@@ -2165,6 +2165,8 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     ]
     options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
+    if entry.get("live"):
+        sparql_endpoint.register_live_relations(nl, entry, paths, **options)
 
 
 def ontology_sources(entries) -> List[str]:

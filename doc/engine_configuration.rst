@@ -741,9 +741,27 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_triples: 500000     # the most triples of a reply, else it is refused
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
+   max_rows: 100000        # the most rows a live relation asks of the endpoint
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
+
+An entry with ``live: true`` (``--live`` in the REPL) keeps the triples as
+the ontology, its classes, properties and axioms, but not the instances:
+every class and property of the ontology is a relation that the endpoint
+answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
+``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
+second query asks again.  The constants of the body of a rule are in the
+query (``VALUES``), the other conditions filter the rows afterwards; more
+than ``max_rows`` rows are an error that asks for a constant, never a
+truncated answer.  Queries computing probabilities do not read live
+relations.
+
+A server that confines its sessions (``neurolang.confine``) lets them ask
+the endpoints of the list of the admin console only (*SPARQL endpoints*),
+whole addresses, kept next to the users file and given to the sessions
+started after the change in ``NEUROLANG_CONFINE_ENDPOINTS``; the list is
+empty at first.
 
 The ``tracts`` engine
 ---------------------

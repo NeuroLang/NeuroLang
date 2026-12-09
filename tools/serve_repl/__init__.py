@@ -524,6 +524,13 @@ def engines_path(users_path: Path) -> Path:
     return users_path.with_name(users_path.name + ".engines.json")
 
 
+def endpoints_path(users_path: Path) -> Path:
+    """The file of the admin console's list of the SPARQL endpoints the
+    sessions may ask, next to the users file."""
+    users_path = Path(users_path)
+    return users_path.with_name(users_path.name + ".endpoints.json")
+
+
 def write_json(path: Path, data) -> None:
     """Write *data* in the JSON file *path* at once: a reader finds it
     whole, before or after."""
@@ -630,6 +637,60 @@ class EngineChoice:
             "default": self.default,
             **({"users": True} if self.users else {}),
         })
+
+
+class AllowedEndpoints:
+    """
+    The addresses of the SPARQL endpoints the sessions of a confined server
+    may ask, which the admin console lists, adds and removes, kept in the
+    file *saved* (:func:`endpoints_path`) for the next start, and in
+    ``neurolang.confine.ENDPOINTS_ENV`` for the sessions started from now
+    on; those running keep the list they started with. None at first.
+    """
+
+    def __init__(self, saved: Path):
+        self.saved = Path(saved)
+        self.lock = threading.Lock()
+        try:
+            kept = json.loads(self.saved.read_text())
+        except (OSError, ValueError):
+            kept = []
+        self.addresses = self._clean(kept) if isinstance(kept, list) else []
+        self._apply()
+
+    @staticmethod
+    def _clean(addresses) -> list:
+        """The addresses *addresses* once, in order, each an address of a
+        host (``https://example.org/sparql``)."""
+        from neurolang.confine import is_url
+
+        kept = dict.fromkeys(
+            str(a).strip() for a in addresses if str(a).strip()
+        )
+        for address in kept:
+            if not is_url(address) or len(address.split()) != 1 or \
+                    not urllib.parse.urlsplit(address).netloc:
+                raise ValueError(f"{address} is not the address of an "
+                                 "endpoint (https://example.org/sparql)")
+        return list(kept)
+
+    def state(self) -> dict:
+        """The addresses, and the file keeping them, for the admin
+        console."""
+        return {"addresses": self.addresses, "saved": str(self.saved)}
+
+    def change(self, addresses) -> None:
+        """Allow the endpoints *addresses* only; keep them in the file."""
+        addresses = self._clean(addresses or ())
+        with self.lock:
+            self.addresses = addresses
+            write_json(self.saved, addresses)
+            self._apply()
+
+    def _apply(self) -> None:
+        from neurolang.confine import ENDPOINTS_ENV
+
+        os.environ[ENDPOINTS_ENV] = "\n".join(self.addresses)
 
 
 def feedback_target() -> tuple:
@@ -1233,6 +1294,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             "feedback_engines": self._feedback_engines(),
             "update": (CHECKOUT / ".git").exists(),
             "engines": self.engines and self.engines.state(),
+            "endpoints": self.endpoints and self.endpoints.state(),
         }
 
     def _feedback_engines(self) -> list:
@@ -1374,6 +1436,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f"{', '.join(self.engines.on())}, starting with "
                   f"{self.engines.default}", flush=True)
             return {"ok": True}
+        if path == "/admin/api/endpoints":
+            if self.endpoints is None:
+                raise ValueError("No endpoints here: the server confines no "
+                                 "session of its own (--local, --users)")
+            self.endpoints.change(body.get("addresses"))
+            print(f"{self.user} set the SPARQL endpoints the sessions may "
+                  f"ask: {', '.join(self.endpoints.addresses) or 'none'}",
+                  flush=True)
+            return {"ok": True}
         if path == "/admin/api/update":  # and restart, if master moved
             check = update()
             return {**check, "restarting": bool(check["new"])}
@@ -1390,6 +1461,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     guests = False
     #: The engines the page may start (--local), an EngineChoice.
     engines = None
+    #: The SPARQL endpoints the confined sessions may ask, an
+    #: AllowedEndpoints.
+    endpoints = None
 
     #: The client of the server at ORCID (--orcid), and the requests of an
     #: account of those who sign in with it and are no user.
@@ -1977,7 +2051,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 feedback_db=None, guests: bool = False,
                 max_guest_sessions: int = 2, secure_cookie: bool = False,
                 orcid_client=None, dashboard=None, engines=None,
-                mcp_results=None):
+                mcp_results=None, endpoints=None):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -1990,7 +2064,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
     :class:`EngineChoice`, are those the page may start, which the admin
     console chooses. With *mcp_results*, a folder, MCP clients are
     answered (``/mcp``) with the sessions of *backend*, the files of their
-    answers kept there."""
+    answers kept there. *endpoints*, an :class:`AllowedEndpoints`, are the
+    SPARQL endpoints the confined sessions may ask, which the admin console
+    chooses."""
     base = Handler if backend is None else LocalHandler
     names = {*LOCAL_NAMES, *names, host} - {"0.0.0.0", "::", ""}
     handler = type("Handler", (base,), {
@@ -2008,7 +2084,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
             orcid.requests_path(users.path))
         if users is not None and orcid_client is not None else None,
         "dashboard": dashboard, "started": time.monotonic(),
-        "engines": engines,
+        "engines": engines, "endpoints": endpoints,
         "mcp": mcp_results is not None and hasattr(backend, "session"),
         "mcp_results": mcp_results,
     })
@@ -4509,13 +4585,15 @@ def main(argv=None) -> None:
                   f"{assistant or 'the key their page gives'}", flush=True)
     if args.daemon:
         return daemon(args)
-    backend = engines = None
+    backend = engines = endpoints = None
     if args.local and (users or password) and not args.unconfined:
         # The statements of those who log in read the engines' data only,
         # and write no file of the server: they run with its rights.
         from neurolang.confine import CONFINE_ENV
 
         os.environ[CONFINE_ENV] = str(args.data_dir.resolve())
+        endpoints = AllowedEndpoints(endpoints_path(users.path)) \
+            if users else None
         print("The users' statements read the data of "
               f"{args.data_dir.resolve()} only, and write no file "
               "(--unconfined lifts it)", flush=True)
@@ -4623,7 +4701,7 @@ def main(argv=None) -> None:
                          args.max_guest_sessions, args.secure_cookie,
                          orcid_client, board, engines,
                          args.mcp_results_dir.expanduser()
-                         if args.mcp else None)
+                         if args.mcp else None, endpoints)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"

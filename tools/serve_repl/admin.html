@@ -301,6 +301,15 @@
 <p class="note" id="engines-note"></p>
 </section>
 
+<section id="endpoints-box" hidden>
+<h2>SPARQL endpoints</h2>
+<form id="endpoints-form">
+<label>Addresses, one per line <textarea id="endpoints" name="addresses" rows="4" cols="60" spellcheck="false" placeholder="https://example.org/sparql"></textarea></label>
+<p><button type="submit">Save</button></p>
+</form>
+<p class="note" id="endpoints-note"></p>
+</section>
+
 <h2 id="sessions-h">Sessions</h2>
 <p class="note" id="builder-note"></p>
 <div class="scroll"><table>
@@ -581,6 +590,7 @@ async function show() {
     ])) : [row(["No sessions."])]));
   showUploads(state.uploads);
   showEngines(state.engines);
+  showEndpoints(state.endpoints);
   $("activity-link").hidden = !state.activity;
   $("update-box").hidden = !state.update;
   sessionCount = sessions ? sessions.length : 0;
@@ -632,6 +642,22 @@ $("engines-form").addEventListener("submit", (event) => {
   const form = new FormData(event.target);
   const on = form.getAll("on");
   change("/admin/api/engines", { on, default: form.get("default") }, `The page offers ${on.join(", ")}, starting with ${form.get("default")}.`);
+});
+
+// The SPARQL endpoints the sessions may ask: a confined session asks no other address.
+function showEndpoints(allowed) {
+  $("endpoints-box").hidden = !allowed;
+  if (!allowed) return;
+  $("endpoints").value = allowed.addresses.join("\n");
+  $("endpoints-note").textContent = "The whole addresses of the endpoints that the statements of the sessions may ask (.ontology ENDPOINT, with or without --live), "
+    + "for the sessions started from now on; the sessions running keep theirs. "
+    + `The list is kept in ${allowed.saved}.`;
+}
+
+$("endpoints-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const addresses = new FormData(event.target).get("addresses").split("\n").map((line) => line.trim()).filter(Boolean);
+  change("/admin/api/endpoints", { addresses }, addresses.length ? `The sessions may ask ${addresses.join(", ")}.` : "The sessions may ask no endpoint.");
 });
 
 // What each user ran (--activity-db), and their log.

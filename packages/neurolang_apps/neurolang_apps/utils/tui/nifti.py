@@ -169,6 +169,7 @@ _OPTION_FORMS = {
     "--individuals": "--individuals", "--names": "--names local|prefixed",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
+    "--live": "--live",
 }
 
 

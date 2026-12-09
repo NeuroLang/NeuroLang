@@ -6,6 +6,7 @@ from nl_expr.exceptions import InvalidCommandExpression
 from neurolang.commands import DatalogModuleError
 from neurolang.confine import (
     CONFINE_ENV,
+    ENDPOINTS_ENV,
     ConfinedError,
     check_read,
     check_write,
@@ -104,3 +105,20 @@ def test_what_the_server_runs_is_not_confined(confined, tmp_path):
     assert seen
     with pytest.raises(ConfinedError):
         check_read(tmp_path / "engine.tck")
+
+
+def test_a_confined_session_asks_the_endpoints_allowed(confined, monkeypatch):
+    allowed = "https://example.org/sparql"
+    with pytest.raises(ConfinedError, match="fetches no address"):
+        check_read(allowed, "endpoint")
+    monkeypatch.setenv(ENDPOINTS_ENV, f"{allowed}\nhttps://other.org/a b")
+    check_read(allowed, "endpoint")
+    check_read("https://other.org/a", "endpoint")
+    # whole addresses: another path, or a longer address, is not allowed
+    for address in (allowed + "/more", "https://example.org/",
+                    "https://example.org/sparq", "https://other.org/b"):
+        with pytest.raises(ConfinedError, match="fetches no address"):
+            check_read(address, "endpoint")
+    # it opens no file
+    with pytest.raises(ConfinedError, match="reads no file"):
+        check_read("/etc/passwd")
