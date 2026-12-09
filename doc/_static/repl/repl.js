@@ -780,6 +780,7 @@ const workerMessages = {
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
     if (!data.failed) session.add(lastRun);
     showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
+    if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
     // A failure without a table hides the last result, not to be taken for its own.
@@ -921,8 +922,9 @@ function showUploads(listed) {
     for (const relation of file.engine ? [] : file.loaded) {
       actions.append(iconButton("rename", "Rename", `Rename ${relation}, loaded from ${name}`, () => renameRelation(relation)));
     }
-    // The engine's tractogram is listed to be indexed again, never removed.
-    if (!file.engine) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
+    // The engine's tractogram is listed to be indexed again, never removed;
+    // nor an ontology loaded, which stays in the session (.clear unloads it).
+    if (!file.engine && file.ontology === undefined) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
     row.append(actions);
     return row;
   }));

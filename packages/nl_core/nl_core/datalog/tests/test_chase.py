@@ -389,6 +389,52 @@ def test_chase_set_destroy_tuples(chase_class):
     assert instance_update == res
 
 
+def test_chase_set_destroy_bound_columns(chase_class):
+    """The columns a set is exploded into, already bound, filter the set"""
+    if not issubclass(chase_class, ChaseNamedRelationalAlgebraMixin):
+        skip(
+            reason="Multiple column destroy only implemented for the RA chase"
+        )
+
+    datalog_program = Eb_((
+        Fact(Q(C_(frozenset({(5, 6), (15, 8)})))),
+        Fact(Q(C_(frozenset({(5, 8)})))),
+        Fact(S(C_(5), C_(6))),
+        Fact(S(C_(5), C_(8))),
+        Fact(S(C_(7), C_(8))),
+        Imp_(T(x, y), S(x, y) & contains(z, C_(((x, y)))) & Q(z)),
+    ))
+
+    dl = Datalog()
+    dl.walk(datalog_program)
+
+    instance_0 = MapInstance(dl.extensional_database())
+    rule = dl.symbol_table['T'].formulas[0]
+    dc = chase_class(dl)
+    instance_update = dc.chase_step(instance_0, rule)
+
+    assert instance_update == MapInstance({T: C_({(5, 6), (5, 8)})})
+
+
+def test_chase_set_destroy_bound_column(chase_class):
+    datalog_program = Eb_((
+        Fact(Q(C_(frozenset({5, 6})))),
+        Fact(v(C_(5))),
+        Fact(v(C_(7))),
+        Imp_(T(x), v(x) & contains(z, x) & Q(z)),
+    ))
+
+    dl = Datalog()
+    dl.walk(datalog_program)
+
+    instance_0 = MapInstance(dl.extensional_database())
+    rule = dl.symbol_table['T'].formulas[0]
+    dc = chase_class(dl)
+    instance_update = dc.chase_step(instance_0, rule)
+
+    assert instance_update == MapInstance({T: C_({(5,)})})
+
+
 def test_builtin_equality_add_column(chase_class):
     datalog_program = Eb_((
         Imp_(Q(y), Conjunction((T(x), eq(y, C_(2) * x)))),

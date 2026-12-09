@@ -236,6 +236,12 @@ Who may use it
 ``--orcid orcid.yaml``
    With ``--users``: the users named by an ORCID iD sign in with ORCID, and
    an iD of no user may ask for an account (see `Signing in with ORCID`_).
+``--notify-email ADDRESS``, ``--smtp-host HOST``, ``--smtp-port PORT``
+   With ``--orcid``: mail ADDRESS each request of an account, through the
+   mail server HOST (localhost), PORT (25), without a login.
+``--guest-questions N``
+   With ``--guests`` and ``--orcid``: after N questions to the assistant (3;
+   0, never) a guest is asked to sign in with ORCID and ask for an account.
 
 Configuration
 ~~~~~~~~~~~~~
@@ -713,7 +719,11 @@ nothing else of their record).
   admins.  The requests wait in :file:`users.yaml.requests.json`, next to the
   users file; the console lists them under *Account requests*, where an
   admin approves one, adding the user named by the iD to the groups given,
-  or declines it.  Until then, the iD has no access.
+  or declines it.  Until then, the iD has no access.  With
+  ``--notify-email``, each new request is also mailed to that address, and
+  the server's log has a line for each, ``Request of an account of ID:
+  mailed`` or ``not mailed`` with why, which the console's *Mail* column of
+  the requests shows too.
 
 The client is ORCID's: register one at `ORCID's developer tools
 <https://orcid.org/developer-tools>`_ (its *Public API* is enough), with the
@@ -810,6 +820,13 @@ what a guest finds:
 
 An assistant set for the guests reaches the sessions guests start from then
 on, not those already open.
+
+With ``--orcid`` (so that a guest can ask for an account), a guest who has
+answered ``--guest-questions`` questions of the assistant finds, under each
+answer from then on, a link to sign in with ORCID.  The questions are
+counted for each login of a guest (and a guest who signs in again counts
+from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
+what the guests ran (with ``--activity-db``).
 
 MCP clients
 -----------
@@ -1056,7 +1073,7 @@ linked from the console): what the users ran and what it took, read at a
 glance.
 
 - **Filters**, one row above everything they scope: the period (24 hours,
-  7 days, 30 days, all), a user, an engine.  The view is in the page's
+  7 days, 30 days, all), a user, a group, an engine.  The view is in the page's
   address, so that it can be kept and shared; times are in the browser's
   time zone.
 - **Figures** of the period: the uptime, the users and the sessions they

@@ -270,6 +270,10 @@ def test_ontologies_load_local_files_with_options(tmp_path):
         "ans(n, a) :- ex:Animal(x), ex:name(x, n), ex:age(x, a)"
     )
     assert set(animals) == {("Rex", "3")}
+    # the predicates each ontology adds, by source, for the REPL's Guide
+    (source, added), = nl.engine_ontologies.items()
+    assert source == "data/vocab.ttl, data/more.nt"
+    assert {"ex:Animal", "ex:name", "ex:age"} <= set(added)
 
 
 def test_ontologies_declare_prefixes(tmp_path):

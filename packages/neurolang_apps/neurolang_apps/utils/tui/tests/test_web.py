@@ -928,6 +928,40 @@ def test_the_page_uploads_an_ontology_that_ontology_loads(repl):
     }
 
 
+def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
+    """The list of the uploads says the file is an ontology, not what
+    relations were loaded from it, which .rename and .drop work on."""
+    repl.upload("staff.ttl", b"""
+        @prefix ex: <http://example.org/> .
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        ex:Employee a owl:Class .
+        ex:Manager a owl:Class ; rdfs:subClassOf ex:Employee .""")
+    assert "ontology" not in repl.uploads()["files"][0]
+    reply = repl.submit(".ontology staff.ttl")
+    assert not reply.failed
+    file, = reply.uploads["files"]
+    assert file["loaded"] == []
+    assert file["ontology"] == 2
+    # the Guide groups the predicates of an ontology under its source
+    grouped = {p["name"] for p in reply.predicates
+               if p.get("ontology") == "staff.ttl"}
+    assert grouped and grouped <= set(repl.app.loaded_ontologies["staff.ttl"])
+    assert not any("ontology" in p for p in reply.predicates
+                   if p["name"] == "person")
+
+
+def test_the_guide_groups_the_predicates_of_an_engine_ontology(repl):
+    """The predicates an engine's ontologies define carry their source, as
+    those of an ontology loaded in the session do."""
+    repl.app._nl.engine_ontologies = {"cogat.owl": ["person"]}
+    named = {p["name"]: p for p in repl.predicates()}
+    assert named["person"]["ontology"] == "cogat.owl"
+    repl.app.loaded_ontologies["mine.owl"] = ["person"]
+    assert {p["name"]: p for p in repl.predicates()}["person"][
+        "ontology"] == "mine.owl"
+
+
 def test_the_page_uploads_an_image_that_image_loads(repl):
     """A NIfTI image the page uploads is loaded by .image, replacing the
     image of the session; an engine that cannot decode it gives no query."""

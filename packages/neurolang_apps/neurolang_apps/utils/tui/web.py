@@ -656,7 +656,12 @@ class WebRepl:
         engine (``engine``), which the page lists to index them again."""
         uploads = self.app.uploads
         files = uploads.listing()
-        for upload in files:  # a tractogram, indexed or not (index)
+        for upload in files:
+            # an ontology, with its predicates
+            predicates = session.ontology_predicates(self.app, upload["name"])
+            if predicates is not None:
+                upload["ontology"] = predicates
+            # a tractogram, indexed or not (index)
             if session.is_tractogram(upload["name"]):
                 upload.update(
                     nifti.tractogram_index(self.app, upload["name"]))
@@ -820,8 +825,14 @@ class WebRepl:
             if info.kind == "session" or info.name in described
             or not _from_an_ontology(info.name)
         ]
+        owners = {name: source for source, names in {
+            **getattr(self.app._nl, "engine_ontologies", {}),
+            **self.app.loaded_ontologies,
+        }.items() for name in names}
         return [
             {"name": info.name, "kind": info.kind,
+             **({"ontology": owners[info.name]} if info.name in owners
+                else {}),
              "signature": info.signature(),
              "description": info.description or described.get(
                  info.name, {}

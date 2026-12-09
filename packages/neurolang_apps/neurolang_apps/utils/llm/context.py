@@ -91,13 +91,17 @@ class EngineContext:
 
     *engine_name* is the engine of the registry whose configuration
     gives the descriptions and columns of the predicates, and *loaded*
-    the columns of the relations loaded in the REPL with ``.load``.
+    the columns of the relations loaded in the REPL with ``.load``, and
+    *ontologies* the predicates of the ontologies loaded with
+    ``.ontology``, by source.
     """
 
-    def __init__(self, nl, engine_name: str = "", loaded=None):
+    def __init__(self, nl, engine_name: str = "", loaded=None,
+                 ontologies=None):
         self.nl = nl
         self.engine_name = engine_name
-        self.loaded = loaded or {}
+        self.loaded = {} if loaded is None else loaded
+        self.ontologies = {} if ontologies is None else ontologies
         self.declared = declared_predicates(engine_name)
         self._frames = {}
         self.signatures = (
@@ -212,6 +216,16 @@ class EngineContext:
                     lines.append(
                         "- " + self.predicate_line(info, self._size(name))
                     )
+        lines += [
+            f"- ontology {source} (loaded by the engine)"
+            for source in engine_registry.engine_ontology_sources(
+                self.engine_name
+            )
+        ] + [
+            f"- ontology {source} (loaded in the session): "
+            f"{len(predicates)} predicates"
+            for source, predicates in self.ontologies.items()
+        ]
         namespaces = Counter(
             re.sub(r"[^#/]*$", "", name) for name in catalog if _is_iri(name)
         )
@@ -286,7 +300,7 @@ class EngineContext:
         if columns is None:
             raise ValueError(f"Unknown predicate {name!r}.")
         variables = ", ".join(f"V{i}" for i in range(len(columns)))
-        query = f"ans({variables}) :- {name}({variables})"
+        query = f"ans({variables}) :- {_datalog_name(name)}({variables})"
         with self.nl.scope:
             result = self.nl.execute_datalog_program(query)
         frame = result_to_dataframe(result)
@@ -498,6 +512,13 @@ def _string_columns(frame) -> list:
 def _is_iri(name: str) -> bool:
     """Whether the predicate *name* is an IRI (an ontology's class)."""
     return name.startswith(("http://", "https://"))
+
+
+def _datalog_name(name: str) -> str:
+    """Return the predicate *name* as written in Datalog: between
+    backticks unless it is an identifier, as ``rdf-schema:label`` of an
+    ontology."""
+    return name if name.isidentifier() else f"`{name}`"
 
 
 def _term(value) -> str:

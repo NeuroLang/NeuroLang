@@ -179,9 +179,10 @@ class ActivityLog:
             )
 
     @staticmethod
-    def _where(since=None, user=None, engine=None) -> tuple:
+    def _where(since=None, user=None, engine=None, group=None) -> tuple:
         """The WHERE clause of the events from *since* (a datetime), of
-        *user* and on *engine*, those given, and its parameters."""
+        *user* and of the *group*, and on *engine*, those given, and its
+        parameters."""
         clauses, params = ["1"], []
         if since is not None:
             clauses.append("created >= ?")
@@ -192,15 +193,18 @@ class ActivityLog:
         if engine:
             clauses.append("engine = ?")
             params.append(engine)
+        if group:  # groups are kept as "a,b"
+            clauses.append("instr(',' || groups || ',', ?) > 0")
+            params.append(f",{group},")
         return " AND ".join(clauses), params
 
-    def totals(self, since=None, user=None, engine=None) -> list:
+    def totals(self, since=None, user=None, engine=None, group=None) -> list:
         """Return, by user, their inputs run, those failed, their seconds
         and CPU seconds (of their inputs: an end's CPU is its process's in
         all), the most memory of their sessions (an end's is the most of its
         session), their tokens and their last event; of the events from
-        *since*, of *user* and on *engine*, if given."""
-        where, params = self._where(since, user, engine)
+        *since*, of *user* and *group* and on *engine*, if given."""
+        where, params = self._where(since, user, engine, group)
         with self._connect() as db:
             rows = db.execute(
                 "SELECT user, MAX(groups) AS groups, "
@@ -241,14 +245,15 @@ class ActivityLog:
              "COALESCE(tokens_in, 0) + COALESCE(tokens_out, 0) DESC"}
 
     def inputs(self, since=None, user=None, engine=None, failed=False,
-               search="", sort="latest", limit=50, offset=0) -> list:
+               search="", sort="latest", limit=50, offset=0,
+               group=None) -> list:
         """Return the inputs (from *since*, of *user*, on *engine*, those
         that failed only if *failed*, whose text holds *search*), sorted as
         SORTS says, *limit* from *offset*; each with the start of its
         result (``snippet``), the whole being :meth:`entry`'s."""
         if sort not in self.SORTS:
             raise ValueError(f"sort is one of {', '.join(self.SORTS)}")
-        where, params = self._where(since, user, engine)
+        where, params = self._where(since, user, engine, group)
         where += " AND kind = 'submit'"
         if failed:
             where += " AND failed"
@@ -275,11 +280,11 @@ class ActivityLog:
         return dict(row) if row else {}
 
     def report(self, since=None, user=None, engine=None, tz=None,
-               now=None) -> dict:
+               now=None, group=None) -> dict:
         """
         Return what the dashboard shows of the events from *since* (a
         datetime, aware; all if None), or from when the log began if later
-        (``since``, ``clipped``), of *user* and on *engine*: the
+        (``since``, ``clipped``), of *user* and *group* and on *engine*: the
         ``figures`` of the period, its ``series`` by hour (2 days at most)
         or by day in the time zone *tz* (a :class:`zoneinfo.ZoneInfo`,
         UTC by default), every bucket of the period there, empty or not,
@@ -288,7 +293,7 @@ class ActivityLog:
         """
         tz = tz or timezone.utc
         now = now or datetime.now(timezone.utc)
-        where, params = self._where(since, user, engine)
+        where, params = self._where(since, user, engine, group)
         with self._connect() as db:
             events = db.execute(
                 "SELECT created, kind, user, failed, cpu, memory, "
@@ -296,6 +301,9 @@ class ActivityLog:
                 f"WHERE {where} ORDER BY id", params).fetchall()
             names = [r[0] for r in db.execute(
                 "SELECT DISTINCT user FROM activity ORDER BY user")]
+            groups = sorted({g for r in db.execute(
+                "SELECT DISTINCT groups FROM activity WHERE groups != ''")
+                for g in r[0].split(",")})
             engines = [r[0] for r in db.execute(
                 "SELECT DISTINCT engine FROM activity WHERE engine != '' "
                 "ORDER BY engine")]
@@ -356,8 +364,8 @@ class ActivityLog:
             "ends": sorted(({"reason": k, "sessions": v}
                             for k, v in ends.items()),
                            key=lambda e: -e["sessions"]),
-            "users": self.totals(since, user, engine),
-            "names": names, "engines": engines,
+            "users": self.totals(since, user, engine, group),
+            "names": names, "groups": groups, "engines": engines,
             "uptime": self.uptime(since, now),
         }
 

@@ -12,9 +12,11 @@ to the users file (:class:`AccountRequests`) until an admin adds them to
 groups, or declines it.
 """
 
+import email.message
 import json
 import os
 import re
+import smtplib
 import tempfile
 import threading
 import time
@@ -29,6 +31,8 @@ SANDBOX_URL = "https://sandbox.orcid.org"
 # The longest message of a request, and the most requests that wait.
 LONGEST_MESSAGE = 1000
 MOST_REQUESTS = 500
+# How long the mail server may take to take a mail, in seconds.
+MAIL_TIMEOUT = 30
 
 
 def is_orcid(text: str) -> bool:
@@ -136,6 +140,7 @@ class AccountRequests:
     The requests of an account, by ORCID iD, in the JSON file *path*
     (readable by its owner only): the name ORCID gave, the message of the
     request and when it was made. At most :data:`MOST_REQUESTS` wait.
+    :meth:`add` tells whether the request is new or replaces one.
     """
 
     def __init__(self, path: Path):
@@ -154,19 +159,34 @@ class AccountRequests:
         return [{"orcid": orcid, **entry} for orcid, entry in sorted(
             self.current().items(), key=lambda item: item[1].get("when", 0))]
 
-    def add(self, orcid: str, name: str, message: str) -> None:
+    def add(self, orcid: str, name: str, message: str):
+        """
+        Store the request of *orcid* and return the entry stored (name,
+        message, when), or None if it replaces a request already waiting.
+        """
         if not is_orcid(orcid):
             raise ValueError(f"{orcid!r} is not an ORCID iD")
         with self._lock:
             requests = self.current()
             if orcid not in requests and len(requests) >= MOST_REQUESTS:
                 raise ValueError("Too many requests wait: ask an admin")
-            requests[orcid] = {
+            new = orcid not in requests
+            requests[orcid] = entry = {
                 "name": str(name)[:200],
                 "message": str(message).strip()[:LONGEST_MESSAGE],
                 "when": time.time(),
             }
             self._write(requests)
+            return entry if new else None
+
+    def note_mail(self, orcid: str, outcome: str) -> None:
+        """Keep with the request of *orcid*, if it still waits, whether the
+        admins were mailed it (*outcome*)."""
+        with self._lock:
+            requests = self.current()
+            if orcid in requests:
+                requests[orcid]["mail"] = outcome
+                self._write(requests)
 
     def remove(self, orcid: str) -> dict:
         """Take the request of *orcid* away and return it (None: none)."""
@@ -193,3 +213,19 @@ def requests_path(users_path: Path) -> Path:
     """The file of the requests of an account, next to the users file."""
     users_path = Path(users_path)
     return users_path.with_name(users_path.name + ".requests.json")
+
+
+def mail_request(host: str, port: int, address: str, orcid_id: str,
+                 name: str, message: str) -> None:
+    """Mail *address*, through the mail server *host*:*port*, the request of
+    an account of *orcid_id*, named *name* by ORCID, with their *message*."""
+    mail = email.message.EmailMessage()
+    who = " ".join(name.split()) or orcid_id  # a header is one line
+    mail["Subject"] = f"{who} asks for an account on the REPL"
+    mail["From"] = mail["To"] = address
+    mail.set_content(
+        f"{who} (https://orcid.org/{orcid_id}) asks for an account.\n\n"
+        f"{message or '(no message)'}\n\nAdd them to groups, or decline "
+        "the request, in the admin console.")
+    with smtplib.SMTP(host, port, timeout=MAIL_TIMEOUT) as smtp:
+        smtp.send_message(mail)

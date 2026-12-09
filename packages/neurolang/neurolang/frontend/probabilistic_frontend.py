@@ -7,6 +7,7 @@ Complements QueryBuilderDatalog class with probabilistic capabilities
 """
 import collections
 import functools
+import random
 import typing
 from typing import (
     AbstractSet,
@@ -395,6 +396,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             prefixes=prefixes,
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
+        if individuals:
+            # parsed first: a failure leaves nothing half loaded
+            facts = onto.parse_individuals()
+            classes = {
+                *self._class_names.values(), *onto.class_names().values()
+            }
+            for name in facts:
+                if name not in classes and name != onto.type_name():
+                    self._check_not_constrained_in_enclosing_scope(name)
         self._set_loaded_ontologies(predicates=loaded | set(constraints) | {
             s.name for s in (*est_knowledge, *entity_rules)
         })
@@ -402,10 +412,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         for name, expressions in constraints.items():
             symbol = Symbol(name=name).cast(UnionOfConjunctiveQueries)
             before = self.program_ir.symbol_table.get(symbol, Union(()))
-            if isinstance(before, Union):  # not a relation read on demand
-                self.program_ir.symbol_table[symbol] = Union(
-                    before.formulas + tuple(expressions)
-                )
+            if not isinstance(before, Union):
+                # the facts of an ontology loaded with individuals, or a
+                # relation read on demand, already define the predicate
+                continue
+            self.program_ir.symbol_table[symbol] = Union(
+                before.formulas + tuple(expressions)
+            )
         for symbol, expressions in est_knowledge.items():
             rows = {
                 tuple(arg.value for arg in exp.args) for exp in expressions
@@ -429,7 +442,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         if individuals:
             self._set_loaded_ontologies(type_predicate=onto.type_name())
             classes = set(self._class_names.values())
-            for name, rows in onto.parse_individuals().items():
+            for name, rows in facts.items():
                 if name in classes:
                     # the instances of a class are its rdf:type facts,
                     # through _type_bridges, as those the program states
@@ -437,6 +450,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 if name == self._type_predicate:
                     self._add_stated_types(rows)
                 else:
+                    self._drop_constraints_of(name)
                     self.add_tuple_set(
                         self._loaded_rows(name, loaded) | set(rows),
                         name=name,
@@ -445,6 +459,28 @@ class NeurolangPDL(QueryBuilderDatalog):
                     predicates=self.ontology_predicates | {name}
                 )
         return self.connector_symbol
+
+    def _drop_constraints_of(self, name):
+        """The constraints of an ontology loaded before, which a relation
+        of facts of the same name replaces in the symbol table: they stay
+        in the constraints of the program."""
+        symbol = Symbol(name)
+        symbol_table = self.program_ir.symbol_table
+        if _only_constraints(symbol_table.get(symbol)):
+            del symbol_table[symbol]
+
+    def _check_not_constrained_in_enclosing_scope(self, name):
+        symbol = Symbol(name)
+        symbol_table = self.program_ir.symbol_table
+        if (
+            _only_constraints(symbol_table.get(symbol))
+            and symbol not in symbol_table._symbols
+        ):
+            raise NeuroLangException(
+                f"The predicate {name} is constrained by an ontology "
+                "loaded before this scope (by the engine); load this "
+                "ontology there, or without individuals"
+            )
 
     def _add_stated_types(self, rows):
         """The ``rdf:type`` facts of the files, in a relation of their
@@ -2102,6 +2138,90 @@ class NeurolangPDL(QueryBuilderDatalog):
             ra_set.projection_to_unnamed(*projections.keys())
         )
         return fe.Symbol(self, name)
+
+    def k_fold_assign(
+        self,
+        iterable: Iterable[Tuple[Any, ...]],
+        k: int = 10,
+        shuffle: bool = True,
+        seed: Optional[int] = None,
+        name: Optional[str] = None,
+    ) -> Tuple[fe.Symbol, fe.Symbol]:
+        """
+        Assign the tuples of ``iterable`` to ``k`` cross-validation folds.
+
+        Each distinct tuple is put in exactly one fold, and the sizes of
+        the folds differ by at most one. Two deterministic relations are
+        added: ``{name}_assign``, holding each tuple with its fold id
+        appended, and ``{name}_fold_id``, holding the fold ids
+        ``0, ..., k - 1``. Since the fold is just another column, the
+        training and test sets of all folds are obtained in a single
+        query, without looping over folds:
+
+        >>> assign, fold_id = nl.k_fold_assign(studies, k=5, seed=0)
+        >>> with nl.scope as e:
+        ...     e.train[e.f, e.s] = (
+        ...         fold_id[e.f] & assign[e.s, e.g] & (e.g != e.f)
+        ...     )
+        ...     e.test[e.f, e.s] = assign[e.s, e.f]
+
+        Parameters
+        ----------
+        iterable : Iterable[Tuple[Any, ...]]
+            tuples to assign to folds, as for ``add_tuple_set``.
+            Repeated tuples are assigned once.
+        k : int, optional
+            number of folds, between 2 and the number of distinct tuples,
+            by default 10.
+        shuffle : bool, optional
+            whether to shuffle the tuples before assigning them to folds,
+            by default True. Otherwise tuples are assigned to folds in a
+            round-robin fashion, in the order of ``iterable``.
+        seed : Optional[int], optional
+            seed of the shuffle. The same tuples and seed always give the
+            same folds, whatever the order of ``iterable``.
+            By default None, which gives different folds on each call.
+        name : Optional[str], optional
+            prefix of the names of the two relations, by default None,
+            in which case a unique name is generated.
+
+        Returns
+        -------
+        Tuple[fe.Symbol, fe.Symbol]
+            the symbols of the ``{name}_assign`` and ``{name}_fold_id``
+            relations.
+
+        Raises
+        ------
+        ValueError
+            if ``k`` is less than 2 or more than the number of tuples.
+
+        """
+        if name is None:
+            name = str(uuid1())
+        if isinstance(iterable, pd.DataFrame):
+            iterable = iterable.itertuples(index=False, name=None)
+        items = list(dict.fromkeys(
+            tuple(item) if isinstance(item, (tuple, list)) else (item,)
+            for item in iterable
+        ))
+        if not 2 <= k <= len(items):
+            raise ValueError(
+                f"k={k} must be between 2 and the number of tuples, "
+                f"{len(items)}"
+            )
+        if shuffle:
+            items.sort()
+            random.Random(seed).shuffle(items)
+        assign = self.add_tuple_set(
+            [item + (i % k,) for i, item in enumerate(items)],
+            name=f"{name}_assign",
+        )
+        fold_id = self.add_tuple_set(
+            [(i,) for i in range(k)], name=f"{name}_fold_id"
+        )
+        return assign, fold_id
+
 
 
 def _prob_query(atoms):

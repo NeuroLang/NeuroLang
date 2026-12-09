@@ -567,17 +567,48 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         return neg_cols
 
     @staticmethod
+    def rename_bound_destroy_columns(destination, classified_formulas):
+        """
+        The *destination* columns of a destroy, those already bound
+        replaced by fresh columns that an equality formula constrains to
+        the bound ones: a column of the relation is not a destination.
+        """
+        named_columns = classified_formulas["named_columns"]
+        is_tuple = is_leq_informative(destination.type, Tuple)
+        columns = (
+            tuple(Constant(column) for column in destination.value)
+            if is_tuple else (destination,)
+        )
+        renamed = []
+        for column in columns:
+            if column in named_columns:
+                fresh = str2columnstr_constant(Symbol.fresh().name)
+                classified_formulas["eq_formulas"].append(EQ(column, fresh))
+                column = fresh
+            renamed.append(column)
+        if renamed == list(columns):
+            return destination
+        if not is_tuple:
+            return renamed[0]
+        return Constant[destination.type](
+            tuple(column.value for column in renamed)
+        )
+
+    @staticmethod
     def process_destroy_formulas(classified_formulas, output):
         destroy_to_keep = []
         named_columns = classified_formulas["named_columns"]
         for destroy in classified_formulas["destroy_formulas"]:
             if destroy.args[0] in named_columns:
-                output = Destroy(output, destroy.args[0], destroy.args[1])
-                if is_leq_informative(destroy.args[1].type, Tuple):
-                    for arg in destroy.args[1].value:
+                destination = TranslateToNamedRA.rename_bound_destroy_columns(
+                    destroy.args[1], classified_formulas
+                )
+                output = Destroy(output, destroy.args[0], destination)
+                if is_leq_informative(destination.type, Tuple):
+                    for arg in destination.value:
                         named_columns.add(Constant(arg))
                 else:
-                    named_columns.add(destroy.args[1])
+                    named_columns.add(destination)
             else:
                 destroy_to_keep.append(destroy)
         classified_formulas["destroy_formulas"] = destroy_to_keep

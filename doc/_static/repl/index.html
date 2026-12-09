@@ -286,6 +286,10 @@
   .guide-list > li + li { border-top: 1px solid var(--border); }
   .guide-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .guide-list > li.note { padding: .4rem .7rem; }
+  .guide-list.guide-group { max-height: none; overflow: visible; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+  .guide-group-filter { display: block; width: calc(100% - 1.4rem); margin: .4rem .7rem; }
+  .guide-list > li > details { flex: 1 1 100%; }
+  .guide-list > li > details > summary { padding: .45rem .7rem; font-size: .8125rem; }
   .guide-list .guide-item { flex: 1 1 0; width: auto; min-width: 0; }
   .guide-item { all: unset; display: flex; justify-content: space-between; gap: .75rem; width: 100%; box-sizing: border-box; padding: .45rem .7rem; cursor: pointer; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; transition: background-color .12s; }
   .guide-item:hover, .guide-item:focus-visible { background: var(--hover); }
@@ -666,7 +670,7 @@
             <tbody id="uploaded-list"></tbody>
           </table>
           <p id="uploads-status" class="note" role="status" hidden></p>
-          <p id="uploaded-note" class="note">These files go with the session: Download saves one, Rename gives a relation loaded from it a new name (the assistant knows it by that name), Remove deletes it, and the relations loaded from it stay until <code>.drop</code>. <code>.load NAME</code> loads a table again, <code>.image NAME</code> an image or a tractogram. On an engine of tractography, Index puts a tractogram in place of the one the rules of the bundles select from; the engine's own, listed first, is not removed.</p>
+          <p id="uploaded-note" class="note">These files go with the session: Download saves one, Rename gives a relation loaded from it a new name (the assistant knows it by that name), Remove deletes it, and the relations loaded from it stay until <code>.drop</code>. <code>.load NAME</code> loads a table again, <code>.image NAME</code> an image or a tractogram. On an engine of tractography, Index puts a tractogram in place of the one the rules of the bundles select from; the engine's own, listed first, is not removed. A file loaded as an ontology has no Remove: <code>.clear</code> unloads it.</p>
         </details>
       </form>
       <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
