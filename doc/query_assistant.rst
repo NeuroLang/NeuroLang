@@ -480,6 +480,16 @@ given as argument or with ``--file`` runs first, in the session.
     ``mcp:`` section of ``llm/defaults.yaml``): the first to fail or be
     stopped ends them, and the rule is said not counted, with why. It is an
     error if the query fails its check or no rule is counted.
+``why``
+    takes a query and one row of its result, typed as the columns of
+    ``ans`` are (``["alice", 3]``, not ``["alice", "3"]``), and gives its
+    derivation as an indented tree, one atom per line, with the rule
+    (``rule N``, numbered as in ``inspect``, or ``rule of the engine``)
+    that gives it, and below it the atoms of its body as the row fixes
+    them. Answer ids are not accepted, only queries. A node beyond
+    ``why_depth`` levels of rules, or once ``why_probes`` queries or the
+    ``probe_budget`` are spent, or probabilistic, is ``unexplored`` and
+    says why. A row not in the result is an error.
 ``final_answer``
     takes the query, a one-sentence explanation, a comment for each rule of
     the query and the question it answers (``question``), which
@@ -582,7 +592,8 @@ any of them over it, by the same names (``max_repl_rows: 100``):
 returns by default and at most; ``max_cells``, the cells of a result the
 session keeps; ``list_answers``, the answers ``list_answers`` gives;
 ``answer_rows`` and ``answer_images``, the rows and glass brains of an
-answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``; and
+answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``;
+``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and
 ``max_output_chars``, the characters of the text of a ``repl`` or
 tool result, a longer one being cut with a note on how to narrow it (fewer
 columns, a smaller ``max_rows``, ``describe_predicate``): a full

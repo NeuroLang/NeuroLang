@@ -134,7 +134,8 @@ one you are unsure of. In final_answer give, besides the query and its
 explanation, `question`, the question it answers, and `comments`: one short
 line (at most 15 words) for each rule of the query, in order, saying what it
 computes. When a query gives no rows or unexpected ones, `inspect` shows the
-rows of each rule and the atom that empties a rule."""
+rows of each rule and the atom that empties a rule; `why` gives the
+derivation of a row."""
 
 # In place of the instructions, the syntax and the guidance of an ask with
 # brief set: the client has them from an earlier ask.
@@ -473,28 +474,55 @@ class McpSession:
                 {"problems": problems} if problems else None,
             )
 
+    def _checked(self, query: str):
+        """The tools of the session and the check of *query*, and the error
+        result if it fails (else None). The check leaves no observation:
+        the model may still check it."""
+        tools = self._tools(self._session())
+        check = tools.check(query)
+        if check.ok:
+            return tools, check, None
+        return tools, check, _text(
+            f"The query fails:\n{check.message}", True,
+            {"problems": check.problems},
+        )
+
     def inspect(self, query: str) -> types.CallToolResult:
         """Return the rows each rule of *query* gives and where a rule
         giving none empties (see validation.inspect_query); an error, with
-        its problems, if the query fails its check or no rule is counted.
-        The check leaves no observation: the model may still check it."""
+        its problems, if the query fails its check or no rule is counted."""
         with self._lock:
-            tools = self._tools(self._session())
-            context = tools.context
-            check = tools.check(query)
-            if not check.ok:
-                return _text(
-                    f"The query fails:\n{check.message}", True,
-                    {"problems": check.problems},
-                )
+            tools, check, error = self._checked(query)
+            if error:
+                return error
             text, rules = validation.inspect_query(
-                context.nl, query, LANGUAGE, tools.query_timeout,
+                tools.context.nl, query, LANGUAGE, tools.query_timeout,
                 tools.query_memory_mb, self.limits["inspect_probes"],
                 self.limits["probe_budget"],
             )
         return _text(
             "\n".join(filter(None, [check.notes, text])),
             all(rule["rows"] is None for rule in rules), {"rules": rules},
+        )
+
+    def why(self, query: str, row: list) -> types.CallToolResult:
+        """Return the derivation of *row* in the result of *query* (see
+        validation.explain_row); an error if the query fails its check, the
+        row is not in it or its root is not explored."""
+        with self._lock:
+            tools, check, error = self._checked(query)
+            if error:
+                return error
+            explanation, explored = validation.explain_row(
+                tools.context.nl, query, LANGUAGE, row, tools.query_timeout,
+                tools.query_memory_mb, self.limits["why_probes"],
+                self.limits["why_depth"], self.limits["probe_budget"],
+                self.limits["why_indent"],
+            )
+        return _text(
+            self._cut(
+                "\n".join(filter(None, [check.notes, explanation]))
+            ), not explored,
         )
 
     def _cut(self, text: str) -> str:
@@ -1215,6 +1243,25 @@ def server(session: McpSession):
     async def inspect(query: str) -> types.CallToolResult:
         return await _logged(
             "inspect", {"query": query}, lambda: session.inspect(query)
+        )
+
+    @text_tool(
+        description="The derivation of one row of a query's result: which "
+        "rule and which facts give it, as an indented tree (a fact, a rule "
+        "and the atoms it rests on, a comparison, a negation, an "
+        "aggregation not expanded). Use it to check an answer or to show "
+        "why a row is there. `row` is the values of the row, in the "
+        "order of the columns of ans, typed as the columns are (numbers as "
+        "numbers, text as strings: [\"alice\", 3], not [\"alice\", "
+        "\"3\"]); expands "
+        f"rules to a depth of {session.limits['why_depth']}, with at most "
+        f"{session.limits['why_probes']} queries; probabilistic rules are "
+        "not expanded."
+    )
+    async def why(query: str, row: list) -> types.CallToolResult:
+        return await _logged(
+            "why", {"query": query, "row": row},
+            lambda: session.why(query, row),
         )
 
     @mcp.tool(

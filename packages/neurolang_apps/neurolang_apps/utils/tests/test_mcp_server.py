@@ -32,6 +32,19 @@ def _pets():
     return nl
 
 
+def _owners():
+    """The engine of the people, and the pet of one of them."""
+    nl = _engine()
+    nl.add_tuple_set([("alice", "cat")], name="pet")
+    return nl
+
+
+OWNERS = (
+    "owner(n) :- pet(n, k), person(n, a)\n"
+    "ans(n, k) :- owner(n), pet(n, k)"
+)
+
+
 def _client(session, *calls):
     """
     Return the tools of the server of *session* as a client has them, and
@@ -305,6 +318,116 @@ def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
     assert answer["prefix_rows"] == 2 and answer["shared"] == ["n"]
 
 
+def _cycle():
+    """The engine of an edge from c to itself, and of a hop from a to c."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("c", "c")], name="edge")
+    nl.add_tuple_set([("a", "c")], name="hop")
+    return nl
+
+
+class TestWhy:
+    def test_a_row_through_two_rules_has_facts_as_leaves(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert not result.is_error
+        assert result.structured_content is None
+        assert _said(result).splitlines() == [
+            "ans('alice', 'cat')  rule 2",
+            "  owner('alice')  rule 1",
+            "    pet('alice', 'cat')  fact",
+            "    person('alice', 3)  fact",
+            "  pet('alice', 'cat')  fact",
+        ]
+
+    def test_comparisons_and_negations_are_leaves(self, session):
+        result = session.why(
+            "old(n) :- person(n, a), (a > 4), ~person(n, 3)\n"
+            "ans(n) :- old(n)", ["bob"],
+        )
+        lines = _said(result).splitlines()
+        assert [line.split("  ")[-1] for line in lines[2:]] == [
+            "fact", "builtin", "negation",
+        ]
+        assert lines[4] == "    no person('bob', 3)  negation"
+
+    def test_an_aggregation_is_not_expanded(self, session):
+        result = session.why(
+            "n_people(count(n)) :- person(n, a)\nans(c) :- n_people(c)", [3],
+        )
+        assert "count(n) = 3  aggregate" in _said(result)
+
+    def test_a_row_not_in_the_result_is_an_error(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["bob", "cat"])
+        assert result.is_error
+        assert "not in the result" in _said(result)
+
+    def test_the_values_of_the_row_are_typed(self, session):
+        query = "ans(n, a) :- person(n, a)"
+        assert not session.why(query, ["bob", 5]).is_error
+        assert session.why(query, ["bob", "5"]).is_error
+        [why] = [t for t in _client(session)[0] if t.name == "why"]
+        assert "TSV" not in why.description
+
+    def test_a_row_of_the_wrong_width_is_an_error(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["alice"])
+        assert result.is_error
+        assert "2 columns" in _said(result)
+
+    def test_the_depth_marks_what_is_not_expanded(self, tmp_path):
+        session = McpSession(
+            "", _owners, results_dir=tmp_path, limits={"why_depth": 1}
+        )
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert not result.is_error
+        assert "depth limit" in _said(result)
+
+    def test_the_probes_stop_with_the_budget(self, tmp_path):
+        session = McpSession(
+            "", _owners, results_dir=tmp_path,
+            limits={"probe_budget": 0.0},
+        )
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert result.is_error
+        assert "the time ran out" in _said(result)
+
+    def test_a_recursive_rule_through_the_row_itself_is_skipped(
+        self, tmp_path
+    ):
+        # The only witness of the second rule for reach(a, c) is z = c,
+        # whose body has reach(a, c) again: it gives way to the third.
+        session = McpSession("", _cycle, results_dir=tmp_path)
+        result = session.why(
+            "reach(x, y) :- edge(x, y)\n"
+            "reach(x, y) :- reach(x, z), edge(z, y)\n"
+            "reach(x, y) :- hop(x, y)\n"
+            "ans(x, y) :- reach(x, y)", ["a", "c"],
+        )
+        assert not result.is_error
+        assert _said(result).splitlines() == [
+            "ans('a', 'c')  rule 4",
+            "  reach('a', 'c')  rule 3",
+            "    hop('a', 'c')  fact",
+        ]
+
+    def test_a_probabilistic_query_is_unexplored(self, tmp_path):
+        def engine():
+            nl = NeurolangPDL()
+            nl.add_probabilistic_facts_from_tuples(
+                [(0.5, "alice")], name="reliable"
+            )
+            return nl
+
+        session = McpSession("", engine, results_dir=tmp_path)
+        result = session.why(
+            "ans(n, p) :- PROB[reliable(n)] = p", ["alice", 0.5]
+        )
+        assert result.is_error
+        assert "probabilistic" in _said(result)
+
+
 class TestServer:
     def test_it_offers_the_tools(self, session):
         tools, [result] = _client(
@@ -313,7 +436,7 @@ class TestServer:
         assert {tool.name for tool in tools} == {
             "ask", "repl", "list_predicates", "describe_predicate",
             "search_values", "check_query", "run_query", "final_answer",
-            "list_answers", "status", "examples", "inspect",
+            "list_answers", "status", "examples", "inspect", "why",
         }
         assert not result.is_error
         assert "bob" in result.content[0].text

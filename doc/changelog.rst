@@ -26,6 +26,8 @@ Unreleased
   ``mcp:`` section of ``llm/defaults.yaml``.
 - ``execute_datalog_program`` takes the expression of a program, as the
   parser gives it (``nl.datalog_parser(text)``), as well as its text.
+- The MCP server's ``why`` tool gives the derivation of one row of a
+  query's result as an indented tree of rules, facts and comparisons.
 - The limits of the MCP server (rows, cells, answer rows and images,
   probes…) are written in the ``mcp:`` section of ``llm/defaults.yaml``,
   not in the code, and ``mcp.yaml`` may override each. A new one,
