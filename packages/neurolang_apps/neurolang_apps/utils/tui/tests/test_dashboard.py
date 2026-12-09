@@ -266,3 +266,16 @@ def test_the_spend_is_by_key_model_and_user(tmp_path):
     assert log.spend(user="bob")[0]["tokens_in"] == 1000
     figures = log.report()["figures"]
     assert figures["cost"] == 0.75 and figures["tokens_server"] == 2020
+
+
+def test_the_activity_is_filtered_by_group(tmp_path):
+    log = ActivityLog(tmp_path / "a.sqlite")
+    log.add("guest:1", "submit", groups="guest", text=".ask a", failed=False)
+    log.add("guest:2", "submit", groups="guest", text="x", failed=False)
+    log.add("ann", "submit", groups="lab,guests", text="y", failed=False)
+    report = log.report(group="guest")
+    assert report["figures"]["inputs"] == 2
+    assert [u["user"] for u in report["users"]] == ["guest:2", "guest:1"]
+    assert report["groups"] == ["guest", "guests", "lab"]
+    assert len(log.inputs(group="guest")) == 2
+    assert log.report()["figures"]["inputs"] == 3

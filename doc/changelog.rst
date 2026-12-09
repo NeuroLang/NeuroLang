@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- The REPL server: with ``--guests --orcid``, a guest who has asked
+  ``--guest-questions`` questions of the assistant is asked to sign in with
+  ORCID and ask for an account; ``--notify-email`` mails the admins each
+  request of an account (``--smtp-host``, ``--smtp-port``); the activity
+  page filters by group, so that the guests' activity is followed.
+
 - The REPL: ``.rename OLD NEW`` renames a relation loaded from a file
   (``.load``, ``.image``), keeping its rows and its description; the query
   assistant and the uploads list know it by the new name.
