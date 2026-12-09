@@ -856,8 +856,8 @@ UPLOADS_USAGE = ".uploads [remove NAME | restore NAME]"
 @command(
     ".uploads", "List the files the page uploaded in this session (Upload "
     "data): their kind, size, age and the relations or ontologies loaded "
-    "from them; "
-    "remove NAME deletes one, restore NAME brings back the one removed last",
+    "from them; remove NAME deletes one, restore NAME brings back the one "
+    "removed last",
     UPLOADS_USAGE,
 )
 def cmd_uploads(app, arg: str) -> None:
@@ -930,9 +930,9 @@ def _loaded_as(app, upload: dict) -> str:
 def _remove_upload(app, name: str) -> None:
     """Delete the uploaded file *name* from the session, telling which
     relations loaded from it stay; not the one loaded as an ontology."""
-    if name in app.loaded_ontologies:
-        _warn(app, f"{name} is the ontology loaded in this session: "
-                   ".clear unloads it.")
+    if name in app.uploads and ontology_predicates(app, name) is not None:
+        _load_failed(app, f"{name} is the ontology loaded in this "
+                          "session: .clear unloads it.")
         return
     listing = {upload["name"]: upload for upload in app.uploads.listing()}
     if not app.uploads.remove(name):

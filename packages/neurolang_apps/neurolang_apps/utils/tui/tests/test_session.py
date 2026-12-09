@@ -852,10 +852,18 @@ def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
     assert app.uploads.listing()[0]["loaded"] == []
     assert "staff.ttl is the ontology loaded in this session: .clear " \
         "unloads it." in _command(app, ".uploads remove staff.ttl")
+    assert app.failed
     assert "ontology: 2 predicates" in _command(app, ".uploads")
     _command(app, ".clear")
     assert "not loaded" in _command(app, ".uploads")
     assert "staff.ttl" in app.uploads
+
+
+def test_uploads_remove_ignores_an_ontology_not_uploaded(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    out = _command(app, f".uploads remove {ontology}").replace("\n", "")
+    assert f"No file {ontology} was uploaded" in out
+    assert "is the ontology loaded" not in out
 
 
 def test_an_ontology_is_loaded_once(app, ontology):
