@@ -145,6 +145,8 @@ class TestServer:
         }
         assert not result.is_error
         assert "bob" in result.content[0].text
+        assert all(tool.output_schema is None for tool in tools)
+        assert result.structured_content is None
 
 
 @pytest.mark.parametrize("flag", [["-i"], ["--ask", "which?"]])
