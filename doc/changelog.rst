@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- The REPL page's *SPARQL endpoint* form has a *Live* box: it runs
+  ``.ontology ENDPOINT --query '…' --live``, so that the session asks the
+  endpoint at each query, instead of uploading a copy.  The admin console's
+  *SPARQL endpoints* section sets the rows a live relation asks at most
+  (``NEUROLANG_SPARQL_MAX_ROWS`` in the sessions, over ``max_rows`` of
+  ``sparql_endpoint.yaml``).
 - The query assistant notes a query naming an entity by its identifier
   or IRI when the entity has a stored label, and asks for the label
   instead, so that the reader can check the query
