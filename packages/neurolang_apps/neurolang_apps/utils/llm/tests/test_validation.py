@@ -212,6 +212,17 @@ def test_describe_a_rule_computed_for_a_given_text(nl, monkeypatch):
     assert "4 rows, e.g.:" in context.describe("mentions")
 
 
+def test_describe_a_rule_of_an_ontology_named_with_a_hyphen(nl):
+    """The name of a predicate of an ontology, ``rdf-schema:label``, is
+    written between backticks to read its rows."""
+    nl.execute_datalog_program(
+        "`rdf-schema:label`(s, t) :- mentions(s, t)"
+    )
+    description = EngineContext(nl).describe("rdf-schema:label")
+    assert "4 rows, e.g.:" in description
+    assert "Error" not in description
+
+
 def test_search_shows_the_closest_of_many_values(nl, monkeypatch):
     monkeypatch.setattr(
         "neurolang_apps.utils.llm.context.MAX_VALUES_LISTED", 2
