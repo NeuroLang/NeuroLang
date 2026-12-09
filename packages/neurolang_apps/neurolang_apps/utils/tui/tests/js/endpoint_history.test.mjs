@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SETTINGS } from "../../../../../../../doc/_static/repl/settings.js";
 import { EndpointHistory, endpointLabel } from "../../../../../../../doc/_static/repl/endpoint_history.js";
 
 class Storage {
@@ -12,7 +13,7 @@ const load = (url, extra = {}) => ({ url, query: "", records: "10000", name: "",
 
 test("a load is kept with what the form held, between visits", () => {
   const storage = new Storage();
-  const entry = load("https://a.org/sparql", { query: "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", records: "50", name: "mine", live: true });
+  const entry = load("https://a.org/sparql", { query: "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", records: "50", name: "mine", live: false });
   new EndpointHistory(storage).add(entry);
   assert.deepEqual(new EndpointHistory(storage).entries, [entry]);
 });
@@ -40,6 +41,23 @@ test("the oldest go past the limit, which settings.yaml gives by default", () =>
   ["a", "b", "c"].forEach((host) => history.add(load(`https://${host}.org`)));
   assert.deepEqual(history.newest().map((entry) => entry.url), ["https://c.org", "https://b.org"]);
   assert.equal(new EndpointHistory().limit, 20);
+});
+
+test("one asked again at the limit moves to the front and keeps the others, the oldest alone go", () => {
+  const history = new EndpointHistory(new Storage(), 2);
+  ["a", "b", "a", "c"].forEach((host) => history.add(load(`https://${host}.org`)));
+  assert.deepEqual(history.newest().map((entry) => entry.url), ["https://c.org", "https://a.org"]);
+  history.add(load("https://a.org"));
+  assert.deepEqual(history.newest().map((entry) => entry.url), ["https://a.org", "https://c.org"]);
+});
+
+test("a live load is the same whatever file name the form held, and keeps none", () => {
+  const history = new EndpointHistory(new Storage());
+  history.add(load("https://a.org", { live: true, name: "" }));
+  history.add(load("https://a.org", { live: true, name: "stale" }));
+  assert.deepEqual(history.entries, [load("https://a.org", { live: true })]);
+  history.add(load("https://a.org", { name: "stale" }));
+  assert.equal(history.entries.length, 2); // a file load keeps its name
 });
 
 test("an entry that is not a load is not kept", () => {
@@ -83,5 +101,10 @@ test("a forgotten entry is gone from the storage too", () => {
 test("a menu line names the endpoint, a start of its query on one line, and Live", () => {
   assert.equal(endpointLabel(load("https://a.org")), "https://a.org");
   assert.equal(endpointLabel(load("https://a.org", { query: "CONSTRUCT {\n ?s ?p ?o }", live: true }), 40), "https://a.org · CONSTRUCT { ?s ?p ?o } · live");
-  assert.equal(endpointLabel(load("https://a.org", { query: "abcdefghij" }), 4), "https://a.org · abcd…");
+  assert.equal(endpointLabel(load("a.org", { query: "abcdefghij" }), 5), "a.org · abcde…");
+  assert.equal(endpointLabel(load("https://a.org", { live: true })), `https://a.org · ${SETTINGS.history.endpoint_live}`);
+});
+
+test("a long address is cut as a long query is, so that a line of the menu stays short", () => {
+  assert.equal(endpointLabel(load("https://example.org/sparql"), 12), "https://exam…");
 });

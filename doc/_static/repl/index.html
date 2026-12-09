@@ -214,6 +214,7 @@
   #endpoint-form p { margin: 0; }
   #endpoint-recent { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
   #endpoint-recent[hidden] { display: none; }
+  #endpoint-recent select { min-width: 0; width: 100%; }
   #decode-offer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
   #decode-offer[hidden] { display: none; }
   #decode-offer p { margin: 0; flex-basis: 100%; }
@@ -677,7 +678,7 @@
         </details>
       </form>
       <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
-        <div id="endpoint-recent" hidden><label>Recent endpoints <select id="endpoint-recent-menu"></select></label> <button id="endpoint-forget" type="button" class="ghost" title="Forget the endpoint chosen in the menu">Forget</button></div>
+        <div id="endpoint-recent" hidden><label>Recent endpoints <select id="endpoint-recent-menu"><option value="">Choose one to fill the form</option></select></label> <button id="endpoint-forget" type="button" class="ghost" title="Forget the endpoint chosen in the menu">Forget</button></div>
         <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
         <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="optional: without one, the endpoint's class hierarchy (its rdfs:subClassOf triples) is asked"></textarea></label>
         <label>Records <input id="endpoint-records" type="number" min="1" step="1" required title="The solutions asked at most (the query's LIMIT, unless it has one)"></label>

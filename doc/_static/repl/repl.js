@@ -1182,7 +1182,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
   $("stop").hidden = false;
   $("failed").hidden = true;
   lastRun = text;
-  lastEndpoint = endpoint;
+  if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
   if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
@@ -1431,7 +1431,7 @@ const ENDPOINT_FIELDS = ["url", "query", "name", "records"];
 const recentEndpoints = $("endpoint-recent-menu");
 function showEndpoints() {
   const entries = endpointHistory.newest();
-  recentEndpoints.replaceChildren(new Option("Choose one to fill the form", ""), ...entries.map((entry, index) => new Option(endpointLabel(entry), index)));
+  recentEndpoints.replaceChildren(recentEndpoints.options[0], ...entries.map((entry, index) => new Option(endpointLabel(entry), index)));
   $("endpoint-recent").hidden = !entries.length;
   $("endpoint-forget").disabled = true;
 }
@@ -1440,13 +1440,13 @@ recentEndpoints.addEventListener("change", () => {
   const entry = endpointHistory.newest()[recentEndpoints.value];
   if (!entry) return;
   for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field];
-  $("endpoint-live").checked = entry.live;
+  $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
   $("endpoint-live").dispatchEvent(new Event("change"));
 });
 $("endpoint-forget").addEventListener("click", () => {
   endpointHistory.forget(endpointHistory.newest()[recentEndpoints.value]);
   showEndpoints();
-  recentEndpoints.focus();
+  (endpointHistory.entries.length ? recentEndpoints : $("endpoint-url")).focus();
 });
 showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
