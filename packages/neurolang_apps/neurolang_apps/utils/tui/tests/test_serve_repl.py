@@ -2129,7 +2129,7 @@ def guests(serve, tmp_path):
                              for u, t in dict.fromkeys(sessions.asked)]
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, guests=True,
-                               max_guest_sessions=1)
+                               max_guest_sessions=1, max_all_guest_sessions=2)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server.server_address[1], sessions
     server.shutdown()
@@ -2161,23 +2161,31 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
         assert _http(port, "POST", path, {"Cookie": cookie}, body)[0] == 403
     assert _http(port, "GET", "/admin/api/state", {"Cookie": cookie})[0] \
         == 403
-    # Each guest is someone else, and the guests' sessions have a cap.
+    # Each guest is someone else; each has few sessions, all of them too.
     _, other = _guest(port)
     assert other != cookie
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}/api/start?session=t1", method="POST",
-        headers={"Cookie": other, "Content-Type": "application/json"},
-        data=b'{"engine": "neurosynth"}')
-    with pytest.raises(urllib.error.HTTPError) as refused:
-        urllib.request.urlopen(request, timeout=10)
-    with refused.value:
-        assert refused.value.code == 500
-        assert "All 1 places for guests are taken" in json.load(
-            refused.value)["error"]
-    assert len(sessions.asked) == 1  # the second guest got no session
-    # a session stopped keeps no place: the second guest starts now
+
+    def start(who, tab):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/start?session={tab}",
+            method="POST", data=b'{"engine": "neurosynth"}',
+            headers={"Cookie": who, "Content-Type": "application/json"})
+        try:
+            return urllib.request.urlopen(request, timeout=10).status, ""
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, json.load(error)["error"]
+
+    status, why = start(cookie, "t2")  # a second tab of the first guest
+    assert status == 500 and "A guest has at most 1 sessions" in why
+    assert start(other, "t1")[0] == 200
+    _, third = _guest(port)
+    status, why = start(third, "t1")  # all the places are taken
+    assert status == 500 and "All 2 places for guests are taken" in why
+    assert len(sessions.asked) == 2  # the refused got no session
+    # a session stopped keeps no place: the third guest starts now
     sessions.stopped.add(sessions.asked[0])
-    assert urllib.request.urlopen(request, timeout=10).status == 200
+    assert start(third, "t1")[0] == 200
 
 
 def test_without_guests_there_are_none(serve, console):
@@ -3473,7 +3481,9 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['max_sessions']}, at least 1)" in server
     assert f"({defaults['idle_minutes']}, above 0)" in server
     assert f"({defaults['query_minutes']}; 0, never)" in server
-    assert f"guests at once ({defaults['max_guest_sessions']})" in server
+    assert f"one for each tab ({defaults['max_guest_sessions']})" in server
+    assert f"all the guests at most N ({defaults['max_all_guest_sessions']})" \
+        in server
     assert f"({defaults['guest_questions']}; 0, never)" in server
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server

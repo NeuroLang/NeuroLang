@@ -1717,8 +1717,9 @@ class LocalHandler(Handler):
     """
 
     backend = None
-    #: The sessions the guests have at most at once.
+    #: The sessions each guest has at most at once, and all the guests.
     max_guest_sessions = 2
+    max_all_guest_sessions = 100
     #: The questions after which a guest is asked to sign in (0: never),
     #: and those each has asked.
     guest_questions = 0
@@ -1749,14 +1750,20 @@ class LocalHandler(Handler):
             guests = {(i["user"], i["tab"]) for i in self.backend.info()
                       if i["user"].startswith(GUEST_PREFIX)
                       and i["running"]}  # one stopped keeps no place
-            if (self.user, tab) not in guests and \
-                    len(guests) >= self.max_guest_sessions:
-                raise RuntimeError(
-                    f"All {self.max_guest_sessions} places for guests are "
-                    "taken, one for each tab of a guest: a place frees when "
-                    "a guest closes theirs, logs out or leaves it unused "
-                    "for a while. Come back later, or sign in with an "
-                    "account.")
+            if (self.user, tab) not in guests:
+                if sum(user == self.user for user, _ in guests) \
+                        >= self.max_guest_sessions:
+                    raise RuntimeError(
+                        f"A guest has at most {self.max_guest_sessions} "
+                        "sessions, one for each tab: close one to start "
+                        "another.")
+                if len(guests) >= self.max_all_guest_sessions:
+                    raise RuntimeError(
+                        f"All {self.max_all_guest_sessions} places for "
+                        "guests are taken: a place frees when a guest "
+                        "closes theirs, logs out or leaves it unused for "
+                        "a while. Come back later, or sign in with an "
+                        "account.")
         return self.backend.session(self.user, tab)
 
     def do_GET(self):
@@ -2018,7 +2025,8 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 feedback_db=None, guests: bool = False,
                 max_guest_sessions: int = 2, secure_cookie: bool = False,
                 orcid_client=None, dashboard=None, engines=None,
-                mcp_results=None, guest_questions: int = 0, notify=None):
+                mcp_results=None, guest_questions: int = 0, notify=None,
+                max_all_guest_sessions: int = 100):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -2045,6 +2053,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
         "guests": guests, "max_guest_sessions": max_guest_sessions,
+        "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None
         else staticmethod(notify),
         "guest_asked": collections.Counter(),
@@ -3698,7 +3707,8 @@ def service_command(args) -> list:
         command += ["--unconfined"]
     if args.guests:
         command += ["--guests", "--max-guest-sessions",
-                    str(args.max_guest_sessions), "--guest-questions",
+                    str(args.max_guest_sessions), "--max-all-guest-sessions",
+                    str(args.max_all_guest_sessions), "--guest-questions",
                     str(args.guest_questions)]
     if args.notify_email:
         command += ["--notify-email", args.notify_email, "--smtp-host",
@@ -3991,8 +4001,14 @@ def parse_args(argv=None):
     parser.add_argument(
         "--max-guest-sessions", type=int,
         default=DEFAULTS["max_guest_sessions"], metavar="N",
-        help="with --guests, the sessions the guests have at most at once "
-        "(default: %(default)s)",
+        help="with --guests, the sessions each guest has at most at once, "
+        "one for each tab (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--max-all-guest-sessions", type=int,
+        default=DEFAULTS["max_all_guest_sessions"], metavar="N",
+        help="with --guests, the sessions all the guests have at most at "
+        "once (default: %(default)s)",
     )
     parser.add_argument(
         "--guest-questions", type=int,
@@ -4704,7 +4720,8 @@ def main(argv=None) -> None:
                          functools.partial(
                              orcid.mail_request, args.smtp_host,
                              args.smtp_port, args.notify_email)
-                         if args.notify_email else None)
+                         if args.notify_email else None,
+                         args.max_all_guest_sessions)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"
