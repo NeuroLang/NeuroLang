@@ -826,8 +826,12 @@ def cmd_ontology(app, arg: str) -> None:
         try:
             check_read(words[0], "ontology")
         except ConfinedError as exc:
-            _load_failed(app, f"{exc}; upload the ontology (Upload data), "
-                         "then .ontology NAME loads it")
+            _load_failed(app, f"{exc}; " + (
+                "ask an admin to allow the endpoint (admin console, SPARQL "
+                "endpoints), or load a copy without --live"
+                if "endpoint" in entry else
+                "upload the ontology (Upload data), then .ontology NAME "
+                "loads it"))
             return
     known = set(getattr(app._nl, "ontology_predicates", ()))
     live = sparql_endpoint.live_relations(app._nl)
