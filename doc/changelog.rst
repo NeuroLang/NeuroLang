@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The query assistant rejects a final answer naming an entity by its
+  identifier or IRI when the entity has a label, and asks for the label
+  instead, so that the reader can check the query
+  (``assistant.label_predicates`` of ``llm.yaml``).
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
   (by default the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the
