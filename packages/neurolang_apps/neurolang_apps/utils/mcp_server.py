@@ -110,11 +110,11 @@ gives the instructions, the Datalog syntax and examples close to the
 question; `list_predicates` gives the predicates. Then follow the
 instructions with the tools (`search_values`,
 `describe_predicate`, `run_query`, ...) and give the query with
-`final_answer`, with a comment on each rule: it returns the explanation,
-the commented query, its first rows, images and links to the interactive
-viewer and the files of the result, in Markdown; show it to the user as it
-is: the query with its comments, and always the links, the viewer's first,
-and the references to cite NeuroLang. To change an
+`final_answer`, with a comment on each rule and the question it answers:
+it returns the explanation, the commented query, its first rows, images and
+links to the interactive viewer and the files of the result, in Markdown;
+show it to the user as it is: the query with its comments, and always the
+links, the viewer's first, and the references to cite NeuroLang. To change an
 answer for a new question, call `ask` with `refine` set to the answer's id
 (`a1`, ..., or one of an earlier session that `list_answers` gives) or to
 `last`, the last query run, such as one the user changed and ran with
@@ -135,14 +135,15 @@ Call the tools of this server, and those that do not depend on each other
 checks it as run_query does, sending back one that fails or gives no rows:
 give a query you are confident of to final_answer directly, run_query only
 one you are unsure of. In final_answer give, besides the query and its
-explanation, `comments`: one short line (at most 15 words) for each rule of
-the query, in order, saying what it computes."""
+explanation, `question`, the question it answers, and `comments`: one short
+line (at most 15 words) for each rule of the query, in order, saying what it
+computes."""
 
-# In place of the instructions, the syntax and the guidance after the first
-# ask of a session: the client has them, and each turn reads them again.
+# In place of the instructions, the syntax and the guidance of an ask with
+# brief set: the client has them from an earlier ask.
 AGAIN_NOTE = """\
-The instructions, the syntax and the guidance are those the first ask gave;
-call ask with full=true to have them again."""
+The instructions, the syntax and the guidance are those of an earlier ask;
+if they are not in your context, call ask again without brief."""
 
 
 class _NoModel:
@@ -236,8 +237,6 @@ class McpSession:
         self.config = config or AssistantConfig()
         self.store = ResultStore(results_dir, keep_days, token_bytes)
         self.answers: dict = {}
-        self._question = ""
-        self._prompted = False  # whether an ask gave the whole prompt
         self._toolbox: Optional[Toolbox] = None
         self._lock = threading.Lock()
         self._repl = Future()
@@ -314,13 +313,13 @@ class McpSession:
             )
         return self._toolbox
 
-    def ask(self, question: str, refine: str = "", full: bool = False) -> str:
+    def ask(self, question: str, refine: str = "", brief: bool = False) -> str:
         """
         Return the assistant's instructions for *question*, and start its
         tools anew; with *refine*, an answer's id or ``last``, the task
         is to change that answer, or the last query run, for *question*.
-        After the first ask, unless *full*, only the examples closest to
-        *question* and the task: the client has the rest.
+        With *brief*, only the examples closest to *question* and the
+        task: the client has the rest from an earlier ask.
         """
         with self._lock:
             repl = self._session()
@@ -340,14 +339,12 @@ class McpSession:
                 )
             agent = self._agent(repl)
             self._toolbox = None
-            self._question = question
             task = prompts.refinement_request(
                 question, previous, LANGUAGE
             ) if previous else f"# Question\n{question}"
-            if self._prompted and not full:
+            if brief:
                 examples = self._examples(agent, question)
                 return "\n\n".join(filter(None, [AGAIN_NOTE, examples, task]))
-            self._prompted = True
             prompt = agent.system_prompt(question, schema=SCHEMA_POINTER)
             return f"{prompt}\n\n{MCP_NOTE}\n\n{task}"
 
@@ -449,11 +446,6 @@ class McpSession:
             )
         return "\n".join(f"- {question}" for question in questions)
 
-    def new_conversation(self) -> None:
-        """A client starts a conversation: its first ask gives the whole
-        prompt again, as it has none of it."""
-        self._prompted = False
-
     def _examples(self, agent, question: str) -> str:
         """The examples of the assistant's bank closest to *question*, as
         its prompt has them."""
@@ -534,12 +526,12 @@ class McpSession:
         return repl.submit(part)
 
     def final_answer(
-        self, query: str, explanation: str, comments: list
+        self, query: str, explanation: str, comments: list, question: str,
     ) -> types.CallToolResult:
         """
-        Check the answer *query* as the assistant's final answer; once
-        accepted, run it in the session and return what it gives, else
-        why it is rejected.
+        Check the answer *query*, to *question*, as the assistant's final
+        answer; once accepted, run it in the session and return what it
+        gives, else why it is rejected.
         """
         rules = split_rules(query)
         if len(comments) != len(rules):
@@ -570,9 +562,13 @@ class McpSession:
             commented = commented_query(
                 rules, [" ".join(str(c).split()) for c in comments]
             )
-            return self._accept(repl, tools, commented, explanation)
+            return self._accept(
+                repl, tools, commented, explanation, question
+            )
 
-    def _accept(self, repl, tools, commented: str, explanation: str):
+    def _accept(
+        self, repl, tools, commented: str, explanation: str, question: str
+    ):
         """Show the accepted answer in the session, keep it, and return
         what it gives."""
         app = repl.app
@@ -582,7 +578,7 @@ class McpSession:
         repl.max_rows = ANSWER_ROWS
         reply = repl.submit(commented)
         answer = Answer(
-            f"a{len(self.answers) + 1}", self._question,
+            f"a{len(self.answers) + 1}", question,
             commented, commented, explanation,
         )
         result = AgentResult(
@@ -590,14 +586,13 @@ class McpSession:
             valid=True, commented=commented, frames=frames,
         )
         app.assistant.last_run = (
-            self._question, result, ProviderConfig("mcp", "command", "client"),
+            question, result, ProviderConfig("mcp", "command", "client"),
             "react",
         )
         app.assistant.last_ran = app.last_query
         answer.outcome = _run_outcome(app)
         self.answers[answer.id] = answer
         self._toolbox = None
-        self._question = ""  # that of the next ask
         with lifted():  # the server writes the answer's files
             images = self._files(repl, answer)
         with lifted():
@@ -1104,18 +1099,19 @@ def server(session: McpSession):
 
     @text_tool()
     async def ask(
-        question: str, refine: str = "", full: bool = False
+        question: str, refine: str = "", brief: bool = False
     ) -> str:
         """
-        Start answering a question on the engine: the first call returns
-        the instructions, the syntax, the guidance and examples close to the
-        question; the next ones only the examples and the task (full=true:
-        all again). Set refine to an answer's id (a1, ...) or to `last` (the
-        last query run) to change it for the question instead.
+        Start answering a question on the engine: it returns the
+        instructions, the syntax, the guidance and examples close to the
+        question. Set brief=true only if the full reply of an earlier ask
+        is in your context: it then returns only the examples and the task.
+        Set refine to an answer's id (a1, ...) or to `last` (the last query
+        run) to change it for the question instead.
         """
         return await _logged(
-            "ask", {"question": question, "refine": refine, "full": full},
-            lambda: session.ask(question, refine, full),
+            "ask", {"question": question, "refine": refine, "brief": brief},
+            lambda: session.ask(question, refine, brief),
         )
 
     described = {tool["name"]: tool["description"] for tool in prompts.TOOLS}
@@ -1152,20 +1148,23 @@ def server(session: McpSession):
 
     @mcp.tool(
         description=described["final_answer"] + " With a comment, one "
-        "short line, for each rule of the query, in order. Once accepted, "
+        "short line, for each rule of the query, in order, and the "
+        "question it answers as question. Once accepted, "
         "returns the commented query, its rows, images and links to the "
         "viewer and the files of the result: show them to the user, and "
         "always end your reply with the links, the viewer's first, and the "
         "references to cite NeuroLang."
     )
     async def final_answer(
-        query: str, explanation: str, comments: list[str]
+        query: str, explanation: str, comments: list[str], question: str
     ) -> types.CallToolResult:
         return await _logged(
             "final_answer",
             {"query": query, "explanation": explanation,
-             "comments": comments},
-            lambda: session.final_answer(query, explanation, comments),
+             "comments": comments, "question": question},
+            lambda: session.final_answer(
+                query, explanation, comments, question
+            ),
         )
 
     @text_tool()

@@ -64,15 +64,6 @@ RATING_NOTE = (
 )
 
 
-def _is_initialize(body: bytes) -> bool:
-    """Whether the JSON-RPC *body* of an MCP client starts a session."""
-    try:
-        message = json.loads(body)
-    except ValueError:
-        return False
-    return isinstance(message, dict) and message.get("method") == "initialize"
-
-
 def apply_env(env: dict) -> None:
     """Put the variables *env* in this process's environment; one whose
     value is None is taken out (a key of the server, from a guest's)."""
@@ -326,7 +317,7 @@ class LocalBackend:
         with the MCP server on the REPL (see
         :mod:`~neurolang_apps.utils.mcp_server`), made at the first: the
         files of its answers in a folder of *results_dir*, linked under
-        *base_url*. A client's ``initialize`` starts a conversation.
+        *base_url*.
         """
         from neurolang_apps.utils import mcp_server
 
@@ -341,8 +332,6 @@ class LocalBackend:
             self._mcp = (repl, session, bridge)
         _, session, bridge = self._mcp
         session.store.base_url = base_url
-        if _is_initialize(body):
-            session.new_conversation()
         return bridge.call(verb, path, headers, body)
 
     def _repl(self) -> web.WebRepl:

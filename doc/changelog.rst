@@ -775,6 +775,11 @@ Unreleased
 
 **Bug fixes:**
 
+- The MCP server's ``ask`` no longer depends on earlier calls: it returns
+  the whole prompt unless given ``brief=true`` (it replaces ``full``), and
+  ``final_answer`` takes the ``question`` it answers.  A new conversation of
+  a client no longer gets a prompt without the syntax.
+
 - The MCP server returns the text of a tool's result once: it no longer adds
   it as structured content, which some clients show escaped.
 

@@ -451,19 +451,20 @@ given as argument or with ``--file`` runs first, in the session.
     closest to the question. The predicates are left to
     ``list_predicates``: with them, the prompt would be longer than what
     clients take of a tool's result (80,000 characters on ``neurosynth``).
-    The next calls of a session return only the examples closest to their
-    question and the task, as the client has the rest and reads it again
-    at each turn (``full=true`` returns it all again). With ``refine`` set
-    to the id of an answer (``a1``, ``a2``, ...) the task is to change that
-    answer for the new question, from its query and the rows it gave (an
-    answer of an earlier session too, by the id ``list_answers`` gives); with
-    ``refine`` set to ``last``, it is the last query run, such as one the
-    user corrected and ran with ``repl``, as ``.ask --refine`` does.
+    With ``brief=true`` it returns only the examples closest to the question
+    and the task, for a client that has the full reply of an earlier ask in its
+    context; without ``brief`` it returns it all, whatever was asked before.
+    With ``refine`` set to the id of an answer (``a1``, ``a2``, ...) the task
+    is to change that answer for the new question, from its query and the rows
+    it gave (an answer of an earlier session too, by the id ``list_answers``
+    gives); with ``refine`` set to ``last``, it is the last query run, such as
+    one the user corrected and ran with ``repl``, as ``.ask --refine`` does.
 ``list_predicates``, ``describe_predicate``, ``search_values``, ``check_query``, ``run_query``
     are the tools of the ReAct agent.
 ``final_answer``
-    takes the query, a one-sentence explanation and a comment for each rule
-    of the query. It checks the answer as the agent's final answer is
+    takes the query, a one-sentence explanation, a comment for each rule of
+    the query and the question it answers (``question``), which
+    heads the answer. It checks the answer as the agent's final answer is
     checked: a query that fails, gives no rows or has constants not in the
     data is sent back once, and comments that are not one per rule are sent
     back before the query runs. The answer is in Markdown, for the client
