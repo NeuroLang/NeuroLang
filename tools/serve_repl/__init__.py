@@ -1608,8 +1608,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._reply_json({"ok": True})
 
     def _notify(self, orcid_id, *request):
-        """Mail the admins the request of *orcid_id*, a line of the server's
-        log telling whether it went."""
+        """Mail the admins the request of *orcid_id*; whether it went is a
+        line of the server's log and in the request the console lists."""
         try:
             self.notify(orcid_id, *request)
             outcome = "mailed"
@@ -1617,6 +1617,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             outcome = f"not mailed ({type(error).__name__}: {error})"
         print(f"Request of an account of {orcid_id}: {outcome}",
               file=sys.stderr, flush=True)
+        self.account_requests.note_mail(orcid_id, outcome)  # the console's
 
     def _request_body(self):
         """Return the JSON object of the request's body, or None once told

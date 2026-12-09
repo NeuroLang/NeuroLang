@@ -179,6 +179,15 @@ class AccountRequests:
             self._write(requests)
             return entry if new else None
 
+    def note_mail(self, orcid: str, outcome: str) -> None:
+        """Keep with the request of *orcid*, if it still waits, whether the
+        admins were mailed it (*outcome*)."""
+        with self._lock:
+            requests = self.current()
+            if orcid in requests:
+                requests[orcid]["mail"] = outcome
+                self._write(requests)
+
     def remove(self, orcid: str) -> dict:
         """Take the request of *orcid* away and return it (None: none)."""
         with self._lock:

@@ -2770,17 +2770,24 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
         server.server_close()
 
 
-def test_the_log_tells_whether_a_request_was_mailed(serve, capsys):
+def test_the_log_and_the_console_tell_whether_a_request_was_mailed(
+    serve, capsys, tmp_path
+):
     def fail(*request):
         raise OSError("timed out")
 
+    requests = serve.orcid.AccountRequests(tmp_path / "r.json")
+    requests.add(ORCID_NEW, "Sofia", "hi")
+    outcomes = []
     for notify in (lambda *request: None, fail):
-        serve.Handler._notify(types.SimpleNamespace(notify=notify),
-                              ORCID_NEW, "Sofia", "hi")
+        serve.Handler._notify(types.SimpleNamespace(
+            notify=notify, account_requests=requests),
+            ORCID_NEW, "Sofia", "hi")
+        outcomes.append(requests.list()[0]["mail"])
     lines = capsys.readouterr().err.splitlines()
-    assert lines == [f"Request of an account of {ORCID_NEW}: mailed",
-                     f"Request of an account of {ORCID_NEW}: not mailed "
-                     "(OSError: timed out)"]
+    assert lines == [f"Request of an account of {ORCID_NEW}: {o}"
+                     for o in outcomes]
+    assert outcomes == ["mailed", "not mailed (OSError: timed out)"]
 
 
 def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):

@@ -158,7 +158,7 @@
 <h2>Account requests</h2>
 <p class="note">Those who signed in with ORCID and are no user. Approving one adds them, named by their ORCID iD, to the groups given; they sign in with ORCID.</p>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">ORCID iD</th><th scope="col">Name</th><th scope="col">Asked</th><th scope="col">Message</th><th scope="col">Groups</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th scope="col">ORCID iD</th><th scope="col">Name</th><th scope="col">Asked</th><th scope="col">Message</th><th scope="col">Mail</th><th scope="col">Groups</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody id="requests"></tbody>
 </table></div>
 </section>
@@ -550,7 +550,7 @@ async function show() {
       button("Decline", () => confirm(`Decline the request of ${asked.orcid}?`)
         && change("/admin/api/decline-request", { name: asked.orcid }, `The request of ${asked.orcid} is declined.`)),
     );
-    return row([link, asked.name, new Date(asked.when * 1000).toISOString().replace("T", " ").slice(0, 16), asked.message, groups, actions]);
+    return row([link, asked.name, new Date(asked.when * 1000).toISOString().replace("T", " ").slice(0, 16), asked.message, asked.mail ?? "", groups, actions]);
   }) : [row(["No requests."])]));
   $("assistant-ids").replaceChildren(...[...new Set(state.users.flatMap((u) => (u.assistants ?? []).map((a) => a.id)))].map((id) => Object.assign(document.createElement("option"), { value: id })));
   $("prices").replaceChildren(...(state.prices.length ? state.prices.map((p) => row([p.provider === "*" ? "any" : p.provider, p.model, p.input, p.output, p.own ? "an admin" : "the defaults"])) : [row(["No prices."])]));

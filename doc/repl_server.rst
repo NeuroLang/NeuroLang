@@ -718,7 +718,8 @@ nothing else of their record).
   or declines it.  Until then, the iD has no access.  With
   ``--notify-email``, each new request is also mailed to that address, and
   the server's log has a line for each, ``Request of an account of ID:
-  mailed`` or ``not mailed`` with why.
+  mailed`` or ``not mailed`` with why, which the console's *Mail* column of
+  the requests shows too.
 
 The client is ORCID's: register one at `ORCID's developer tools
 <https://orcid.org/developer-tools>`_ (its *Public API* is enough), with the
