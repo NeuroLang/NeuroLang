@@ -19,6 +19,13 @@ Unreleased
 
 **New features:**
 
+- The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
+  (by default the class hierarchy) asked by the browser to an endpoint as an
+  ontology file, for ``.ontology NAME``; its formats and time limit are the
+  ``sparql`` entries of ``settings.yaml``.  The visitor chooses the records
+  asked, up to a maximum; the default and the maximum are set in the admin
+  console.
+
 - The REPL server: with ``--guests --orcid``, a guest who has asked
   ``--guest-questions`` questions of the assistant is asked to sign in with
   ORCID and ask for an account; ``--notify-email`` mails the admins each
