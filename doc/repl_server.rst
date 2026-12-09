@@ -227,9 +227,10 @@ Who may use it
    With ``--users`` and ``--local``: answer MCP clients at ``/mcp``, each
    user with the token of their account page, the files of the answers in
    DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.
-``--guests``, ``--max-guest-sessions N``
+``--guests``, ``--max-guest-sessions N``, ``--max-all-guest-sessions N``
    With ``--users`` and ``--local``: let visitors in as guests, without an
-   account, at most N sessions of guests at once (2); see `Guests`_.
+   account, each with at most N sessions at once, one for each tab (2), and
+   all the guests at most N (100); see `Guests`_.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
@@ -793,9 +794,11 @@ page, unless an admin gave the group ``guest`` an assistant (below): their
 sessions have no key of the server or of a user (the server's keys are not
 even in their processes' environment).  A guest
 has no account page, no console, and their ratings are signed by their
-guest's name and the group ``guest``.  The guests have at most
-``--max-guest-sessions`` sessions at once (2), so that they cannot take
-those of the users.  A guest's login ends when they log out, after 7
+guest's name and the group ``guest``.  A guest has at most
+``--max-guest-sessions`` sessions at once, one for each tab of their
+browser, and all the guests at most ``--max-all-guest-sessions``; a visitor
+who is over either is told which, and what frees a place.  Only the sessions
+that run count, and the server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
 days, and when the server restarts; a guest who logs in again is another
 guest, with sessions of their own.
 
@@ -811,7 +814,7 @@ what a guest finds:
 ``budget``
    The most each guest may spend a month, set in the console's *Budgets* for
    the group ``guest``.  It is a cap for each guest, and a guest who logs in
-   again is a new one: the ``--max-guest-sessions`` limit and a small budget
+   again is a new one: the ``--max-all-guest-sessions`` limit and a small budget
    keep the cost of a shared key down.
 ``welcome``
    A message, plain text of at most 2000 characters, that the login page

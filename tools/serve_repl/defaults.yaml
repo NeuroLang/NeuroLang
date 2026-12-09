@@ -18,7 +18,8 @@ max_sessions: 8               # --users --local: sessions at once
 idle_minutes: 120             # --users --local: an unused session ends
 query_minutes: 60             # --users --local: a query is stopped (0: never)
 session_memory_mb: 0          # --users --local: a query taking a session more memory of its own is stopped (0: never)
-max_guest_sessions: 2         # --guests: sessions of the guests at once
+max_guest_sessions: 2         # --guests: sessions each guest has at once (a tab each)
+max_all_guest_sessions: 100   # --guests: sessions all the guests have at once
 guest_questions: 3            # --guests --orcid: questions to the assistant after which a guest is asked to sign in (0: never)
 smtp_host: localhost          # --notify-email: the mail server
 smtp_port: 25                 # --notify-email: its port
