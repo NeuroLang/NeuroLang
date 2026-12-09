@@ -273,7 +273,10 @@ admins allow), for the classes and properties, then for their rows at each
 query.  *Records* limits the ontology's triples, while the rows of each live
 relation are capped by the server's ``max_rows``.  *Description (for the
 assistant)*, optional, adds ``--description '…'`` to the statement, on one
-line.
+line (a line starting with ``--`` is refused).  *Loaded before* lists the
+last ``sparql.history_size`` endpoints loaded without failing, kept in this
+browser: picking one fills the form with its query, *Live* box and
+description, and *Load again* loads it in one click.
 
 
 Results

@@ -25,6 +25,10 @@ Unreleased
   assistant (``.ask`` and the MCP server).  The REPL page's *SPARQL endpoint*
   form has an optional *Description (for the assistant)*, which it adds to
   the statement loading the endpoint.
+- The REPL page's *SPARQL endpoint* form remembers the endpoints loaded (the
+  address, the CONSTRUCT query, the *Live* box and the description, in the
+  browser's ``localStorage``, ``sparql.history_size`` of them): *Loaded
+  before* fills the form with one, and *Load again* loads it in one click.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

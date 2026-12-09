@@ -8,7 +8,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, descriptionOption, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
+import { addEndpoint, constructTriples, descriptionOption, endpointFileName, limitedQuery, liveCommand, loadEndpoints, saveEndpoints } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -1380,7 +1380,8 @@ $("upload-file").addEventListener("change", async (event) => {
 });
 // Upload the file *name* of the bytes *bytes* to the session, and run the
 // statement loading it.
-async function uploadBytes(name, bytes, options = "") {
+// *loaded* takes the reply of the statement.
+async function uploadBytes(name, bytes, options = "", loaded = null) {
   setBusy(true);
   setStatus(`Uploading ${name}…`, "busy");
   const answer = await sendUpload(name, bytes);
@@ -1390,6 +1391,7 @@ async function uploadBytes(name, bytes, options = "") {
   }
   uploads.set(answer.name, bytes);
   run(answer.statement + options, { remember: true }); // *options* of the statement, if any
+  if (loaded) afterReply = loaded;
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
@@ -1414,19 +1416,54 @@ $("endpoint-cancel").addEventListener("click", () => {
 endpointForm.addEventListener("keydown", (event) => {
   if (event.key === "Escape") $("endpoint-cancel").click();
 });
-$("endpoint-live").addEventListener("change", (event) => {
-  $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
-});
+const setEndpointLive = (live) => {
+  $("endpoint-live").checked = live;
+  $("endpoint-name").disabled = live; // a live load uploads no file
+};
+$("endpoint-live").addEventListener("change", (event) => setEndpointLive(event.target.checked));
+// The endpoints loaded before, kept in this browser: picked, they fill the form.
+let endpoints = loadEndpoints(store("localStorage"));
+function showEndpoints() {
+  const select = $("endpoint-history");
+  select.replaceChildren(new Option("", ""), ...endpoints.map(({ url, query, live }, index) => Object.assign(new Option(`${url}${live ? " (live)" : ""}${query ? ` ${query}` : ""}`, index), { title: query })));
+  $("endpoint-history-label").hidden = $("endpoint-again").hidden = !endpoints.length;
+}
+function fillEndpoint() {
+  const entry = endpoints[$("endpoint-history").value];
+  if (!entry) return false;
+  $("endpoint-url").value = entry.url;
+  $("endpoint-query").value = entry.query;
+  $("endpoint-description").value = entry.description;
+  setEndpointLive(entry.live);
+  return true;
+}
+const rememberEndpoint = (entry) => {
+  endpoints = addEndpoint(endpoints, entry);
+  saveEndpoints(store("localStorage"), endpoints);
+  showEndpoints();
+};
+$("endpoint-history").addEventListener("change", fillEndpoint);
+$("endpoint-again").addEventListener("click", () => fillEndpoint() && endpointForm.requestSubmit());
+showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
   const [url, query, stem, records, description] = ["url", "query", "name", "records", "description"].map((field) => $(`endpoint-${field}`).value.trim());
+  const live = $("endpoint-live").checked;
+  let option;
+  try {
+    option = descriptionOption(description);
+  } catch (error) {
+    return setStatus(error.message, "error");
+  }
   const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
-  if ($("endpoint-live").checked) {
+  const loaded = (data) => data.failed || rememberEndpoint({ url, query, live, description });
+  if (live) {
     try {
       const command = liveCommand(url, asked, description);
       showEndpointForm(false);
       run(command, { remember: true });
+      afterReply = loaded;
     } catch (error) {
       setStatus(`${url} gave no triples: ${error.message}`, "error");
     }
@@ -1440,7 +1477,7 @@ endpointForm.addEventListener("submit", async (event) => {
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
     showEndpointForm(false);
-    await uploadBytes(name, bytes, descriptionOption(description));
+    await uploadBytes(name, bytes, option, loaded);
   } catch (error) {
     setBusy(false);
     setStatus(`${url} gave no triples: ${error.message}`, "error");

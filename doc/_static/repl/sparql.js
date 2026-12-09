@@ -64,8 +64,10 @@ export function endpointFileName(endpoint, extension, query, stem = "") {
 const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
 
 // The option of .ontology telling the assistant what the ontology holds:
-// *description* on one line, or nothing.
+// *description* on one line, or nothing. A line starting with -- would be
+// taken for an option of the statement: it throws.
 export function descriptionOption(description) {
+  if (/^\s*--/m.test(description)) throw new Error("a line of the description cannot start with --");
   const line = description.replace(/\s+/g, " ").trim();
   return line ? ` --description ${quote(line)}` : "";
 }
@@ -79,4 +81,33 @@ export function liveCommand(endpoint, query, description = "") {
     throw new Error("remove the # comments of the query for a live load");
   }
   return `.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live${descriptionOption(description)}`;
+}
+
+const HISTORY_KEY = "neurolang-repl-endpoints";
+
+// The endpoints loaded before, newest first, from *storage* (localStorage).
+export function loadEndpoints(storage) {
+  try {
+    const saved = JSON.parse(storage?.getItem(HISTORY_KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((e) => typeof e?.url === "string" && typeof e.query === "string" && typeof e.description === "string").map(({ url, query, live, description }) => ({ url, query, live: live === true, description })) : [];
+  } catch {
+    return [];
+  }
+}
+
+// The *entries* with the load of *url*, *query*, *live* and *description*
+// first: the same endpoint, query and mode loaded before is replaced, and
+// only the newest *limit* are kept.
+export function addEndpoint(entries, { url, query, live, description }, limit = SETTINGS.sparql.history_size) {
+  const same = (entry) => entry.url === url && entry.query === query && entry.live === live;
+  return [{ url, query, live, description }, ...entries.filter((entry) => !same(entry))].slice(0, limit);
+}
+
+// Keep *entries* in *storage*; a full or refused one only loses the next visit's.
+export function saveEndpoints(storage, entries) {
+  try {
+    storage?.setItem(HISTORY_KEY, JSON.stringify(entries));
+  } catch {
+    // nothing to do
+  }
 }
