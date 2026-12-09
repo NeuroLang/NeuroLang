@@ -2,7 +2,6 @@
 
 import base64
 import importlib.util
-import functools
 import hashlib
 import json
 import os
@@ -2737,7 +2736,7 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     mails = queue.Queue()
     server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
                                orcid_client=fake,
-                               notify=functools.partial(lambda put, *r: put(r), mails.put))
+                               notify=staticmethod(lambda *r: mails.put(r)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
     try:
