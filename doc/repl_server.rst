@@ -800,8 +800,10 @@ has no account page, no console, and their ratings are signed by their
 guest's name and the group ``guest``.  A guest has at most
 ``--max-guest-sessions`` sessions at once, one for each tab of their
 browser, and all the guests at most ``--max-all-guest-sessions``; a visitor
-who is over either is told which, and what frees a place.  Only the sessions
-that run count, and the server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
+who is over either is told which, and what frees a place: the guest logging
+out, which ends their sessions, or a session left unused for
+``--idle-minutes``.  Only the sessions that run or start count, and the
+server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
 days, and when the server restarts; a guest who logs in again is another
 guest, with sessions of their own.
 

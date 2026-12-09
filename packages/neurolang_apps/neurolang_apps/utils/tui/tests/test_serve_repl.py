@@ -1357,7 +1357,8 @@ def test_an_unknown_user_is_checked_as_long_as_a_user(serve, monkeypatch):
 def test_the_sessions_options_are_checked(serve):
     for options in (["--max-sessions", "0"], ["--idle-minutes", "0"],
                     ["--idle-minutes", "-1"], ["--max-running", "0"],
-                    ["--query-minutes", "-1"]):
+                    ["--query-minutes", "-1"], ["--max-guest-sessions", "0"],
+                    ["--max-all-guest-sessions", "0"]):
         with pytest.raises(SystemExit):
             serve.parse_args(["--local", "--users", "u", *options])
 
@@ -2281,9 +2282,15 @@ def guests(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     sessions = _FakeSessions()
     sessions.stopped = set()  # those whose process ended
-    sessions.info = lambda: [{"user": u, "tab": t,
-                              "running": (u, t) not in sessions.stopped}
-                             for u, t in dict.fromkeys(sessions.asked)]
+    sessions.starting = set()  # those with no process yet
+    sessions.info = lambda: [
+        {"user": u, "tab": t, "busy": (u, t) in sessions.starting,
+         "running": (u, t) not in sessions.stopped | sessions.starting}
+        for u, t in dict.fromkeys(sessions.asked)
+        if (u, t) not in sessions.ended]
+    sessions.ended = set()
+    sessions.end = lambda user, reason: sessions.ended.update(
+        k for k in sessions.asked if k[0] == user)
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, guests=True,
                                max_guest_sessions=1, max_all_guest_sessions=2)
@@ -2334,15 +2341,22 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
                 return error.code, json.load(error)["error"]
 
     status, why = start(cookie, "t2")  # a second tab of the first guest
-    assert status == 500 and "A guest has at most 1 sessions" in why
+    assert status == 503 and "A guest has at most 1 sessions" in why
     assert start(other, "t1")[0] == 200
     _, third = _guest(port)
     status, why = start(third, "t1")  # all the places are taken
-    assert status == 500 and "All 2 places for guests are taken" in why
+    assert status == 503 and "All 2 places for guests are taken" in why
     assert len(sessions.asked) == 2  # the refused got no session
     # a session stopped keeps no place: the third guest starts now
     sessions.stopped.add(sessions.asked[0])
     assert start(third, "t1")[0] == 200
+    # one that starts has no process yet, and keeps its place
+    sessions.starting.add(sessions.asked[-1])
+    assert start(third, "t2")[0] == 503
+    # a guest who logs out leaves their places
+    assert start(other, "t2")[0] == 503
+    _http(port, "GET", "/logout", {"Cookie": other})
+    assert {user for user, _ in sessions.ended} == {sessions.asked[1][0]}
 
 
 def test_without_guests_there_are_none(serve, console):

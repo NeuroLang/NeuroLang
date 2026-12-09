@@ -263,7 +263,7 @@ $("guest-in").addEventListener("click", (event) => {
   waiting(event.currentTarget, "Starting…", async () => {
     const response = await fetch("/login/guest", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     // a guest has no console and no account: the page asked for, if it is not those
-    if (response.ok) return location.assign(/^\/(admin|account)(\/|$)/.test(next()) ? "/" : next());
+    if (response.ok) return location.assign(/^\/(admin|account)(\/|$)/.test(new URL(next(), location.origin).pathname) ? "/" : next());
     $("message").textContent = await failure(response);
   });
 });

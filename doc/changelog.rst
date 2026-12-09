@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL server's guests: a session that is still starting holds its
+  place, a guest over a limit is answered 503 (not 500 with a traceback in
+  the log), a guest who logs out ends their sessions, and the two limits
+  are at least 1.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person.

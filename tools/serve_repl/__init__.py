@@ -1577,6 +1577,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     if when < now - LOGIN_DAYS * 86400:  # expired anyway
                         del self.logged_out[name]
                 self.logged_out[self.user] = now
+                if self.user.startswith(GUEST_PREFIX) \
+                        and hasattr(self.backend, "end"):  # no one is back
+                    self.backend.end(self.user, reason="logged out")
             return self._reply(303, b"", "text/plain", [
                 ("Location", "/login"),
                 ("Set-Cookie", self._cookie("", 0))])
@@ -1899,21 +1902,21 @@ class LocalHandler(Handler):
         if self.user.startswith(GUEST_PREFIX):
             guests = {(i["user"], i["tab"]) for i in self.backend.info()
                       if i["user"].startswith(GUEST_PREFIX)
-                      and i["running"]}  # one stopped keeps no place
+                      and (i["running"] or i["busy"])}  # a stopped one
+            # keeps no place, one that starts (it has no process yet) does
             if (self.user, tab) not in guests:
                 if sum(user == self.user for user, _ in guests) \
                         >= self.max_guest_sessions:
                     raise RuntimeError(
                         f"A guest has at most {self.max_guest_sessions} "
-                        "sessions, one for each tab: close one to start "
-                        "another.")
+                        "sessions, one for each tab: use one of them, or "
+                        "log out to free them.")
                 if len(guests) >= self.max_all_guest_sessions:
                     raise RuntimeError(
                         f"All {self.max_all_guest_sessions} places for "
                         "guests are taken: a place frees when a guest "
-                        "closes theirs, logs out or leaves it unused for "
-                        "a while. Come back later, or sign in with an "
-                        "account.")
+                        "logs out or leaves it unused for a while. Come "
+                        "back later, or sign in with an account.")
         return self.backend.session(self.user, tab)
 
     def do_GET(self):
@@ -2049,7 +2052,10 @@ class LocalHandler(Handler):
         self._send(200, target.read_bytes(), mime, headers)
 
     def _answer(self, action: str, body: dict):
-        backend = self._backend()
+        try:
+            backend = self._backend()
+        except RuntimeError as error:  # too many sessions
+            return self._json({"error": str(error)}, 503)
         if action == "stop":
             return self._json({"stopped": backend.stop()})
         if action == "start":
@@ -4512,6 +4518,9 @@ def parse_args(argv=None):
         parser.error("--password-file or --users, not both")
     if args.max_sessions < 1 or not args.idle_minutes > 0:
         parser.error("--max-sessions is at least 1, --idle-minutes above 0")
+    if min(args.max_guest_sessions, args.max_all_guest_sessions) < 1:
+        parser.error("--max-guest-sessions and --max-all-guest-sessions "
+                     "are at least 1")
     if (args.max_running is not None and args.max_running < 1) or \
             not args.query_minutes >= 0 or not args.session_memory_mb >= 0:
         parser.error("--max-running is at least 1, --query-minutes and "
