@@ -140,6 +140,7 @@ class AccountRequests:
     The requests of an account, by ORCID iD, in the JSON file *path*
     (readable by its owner only): the name ORCID gave, the message of the
     request and when it was made. At most :data:`MOST_REQUESTS` wait.
+    :meth:`add` tells whether the request is new or replaces one.
     """
 
     def __init__(self, path: Path):
@@ -158,19 +159,25 @@ class AccountRequests:
         return [{"orcid": orcid, **entry} for orcid, entry in sorted(
             self.current().items(), key=lambda item: item[1].get("when", 0))]
 
-    def add(self, orcid: str, name: str, message: str) -> None:
+    def add(self, orcid: str, name: str, message: str):
+        """
+        Store the request of *orcid* and return the entry stored (name,
+        message, when), or None if it replaces a request already waiting.
+        """
         if not is_orcid(orcid):
             raise ValueError(f"{orcid!r} is not an ORCID iD")
         with self._lock:
             requests = self.current()
             if orcid not in requests and len(requests) >= MOST_REQUESTS:
                 raise ValueError("Too many requests wait: ask an admin")
-            requests[orcid] = {
+            new = orcid not in requests
+            requests[orcid] = entry = {
                 "name": str(name)[:200],
                 "message": str(message).strip()[:LONGEST_MESSAGE],
                 "when": time.time(),
             }
             self._write(requests)
+            return entry if new else None
 
     def remove(self, orcid: str) -> dict:
         """Take the request of *orcid* away and return it (None: none)."""

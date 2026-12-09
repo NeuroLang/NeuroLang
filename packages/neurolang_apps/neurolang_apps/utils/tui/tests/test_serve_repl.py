@@ -2744,6 +2744,9 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
         asking = {"Cookie": _cookie_of(back, "neurolang_request")}
         _json_at(port, "POST", "/login/request", asking, {"message": "hi"})
         assert mails.get(timeout=5) == (ORCID_NEW, "Sofia\nGarcia", "hi")
+        _json_at(port, "POST", "/login/request", asking, {"message": "me"})
+        time.sleep(0.2)
+        assert mails.empty()
     finally:
         server.shutdown()
         server.server_close()

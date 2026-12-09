@@ -1600,12 +1600,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = self._request_body()
         if body is None:
             return
-        self.account_requests.add(orcid_id, who.get("m", ""),
-                                  str(body.get("message", "")))
-        if self.notify:  # the admins are told, the request is made anyway
+        entry = self.account_requests.add(orcid_id, who.get("m", ""),
+                                          str(body.get("message", "")))
+        if entry and self.notify:  # told, the request is made anyway
             threading.Thread(target=self._notify, daemon=True, args=(
-                orcid_id, who.get("m", ""), str(body.get("message", "")))
-            ).start()
+                orcid_id, entry["name"], entry["message"])).start()
         return self._reply_json({"ok": True})
 
     def _notify(self, *request):
@@ -1715,7 +1714,7 @@ class LocalHandler(Handler):
     #: The sessions the guests have at most at once.
     max_guest_sessions = 2
     #: The questions after which a guest is asked to sign in (0: never),
-    #: those each has asked, and what tells the admins of a request.
+    #: and those each has asked.
     guest_questions = 0
     guest_asked = None
     # How often an idle stream of events tells it is alive, in seconds.
@@ -4691,9 +4690,10 @@ def main(argv=None) -> None:
                          orcid_client, board, engines,
                          args.mcp_results_dir.expanduser()
                          if args.mcp else None, args.guest_questions,
-                         args.notify_email and functools.partial(
+                         functools.partial(
                              orcid.mail_request, args.smtp_host,
-                             args.smtp_port, args.notify_email))
+                             args.smtp_port, args.notify_email)
+                         if args.notify_email else None)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"
