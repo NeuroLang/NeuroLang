@@ -52,7 +52,7 @@ from neurolang_apps.utils.llm import (
 )
 from neurolang_apps.utils.llm.agent import Toolbox
 from neurolang_apps.utils.llm.comments import commented_query, split_rules
-from neurolang_apps.utils.llm.config import _assistant, config_path
+from neurolang_apps.utils.llm.config import DEFAULTS, _assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
@@ -137,7 +137,8 @@ give a query you are confident of to final_answer directly, run_query only
 one you are unsure of. In final_answer give, besides the query and its
 explanation, `question`, the question it answers, and `comments`: one short
 line (at most 15 words) for each rule of the query, in order, saying what it
-computes."""
+computes. When a query gives no rows or unexpected ones, `inspect` shows the
+rows of each rule and the atom that empties a rule."""
 
 # In place of the instructions, the syntax and the guidance of an ask with
 # brief set: the client has them from an earlier ask.
@@ -225,16 +226,19 @@ class McpSession:
         repl: Optional[WebRepl] = None, results_dir: Path = RESULTS_DIR,
         config: Optional[AssistantConfig] = None, lazy: bool = False,
         keep_days: float = KEEP_RESULTS_DAYS, token_bytes: int = 4,
+        limits: Optional[dict] = None,
     ):
         """
         Build the engine with *build* in the background, from the start or,
         if *lazy*, at the first tool call, then run the *initial_program*
         in the session of the REPL on it; or serve the session *repl*, as
         given. The assistant's settings *config*, such as the time and
-        memory a query may take, are the defaults if None.
+        memory a query may take, are the defaults if None; so are the
+        *limits* of the server, over the ``mcp`` section of defaults.yaml.
         """
         self.engine = engine
         self.config = config or AssistantConfig()
+        self.limits = {**DEFAULTS["mcp"], **(limits or {})}
         self.store = ResultStore(results_dir, keep_days, token_bytes)
         self.answers: dict = {}
         self._toolbox: Optional[Toolbox] = None
@@ -472,6 +476,30 @@ class McpSession:
                 observation, bool(problems),
                 {"problems": problems} if problems else None,
             )
+
+    def inspect(self, query: str) -> types.CallToolResult:
+        """Return the rows each rule of *query* gives and where a rule
+        giving none empties (see validation.inspect_query); an error, with
+        its problems, if the query fails its check or no rule is counted.
+        The check leaves no observation: the model may still check it."""
+        with self._lock:
+            tools = self._tools(self._session())
+            context = tools.context
+            check = tools.check(query)
+            if not check.ok:
+                return _text(
+                    f"The query fails:\n{check.message}", True,
+                    {"problems": check.problems},
+                )
+            text, rules = validation.inspect_query(
+                context.nl, query, LANGUAGE, tools.query_timeout,
+                tools.query_memory_mb, self.limits["inspect_probes"],
+                self.limits["probe_budget"],
+            )
+        return _text(
+            "\n".join(filter(None, [check.notes, text])),
+            all(rule["rows"] is None for rule in rules), {"rules": rules},
+        )
 
     def repl(
         self, text: str, max_rows: int = MAX_ROWS
@@ -943,8 +971,8 @@ async def _logged(name: str, arguments: dict, run):
         )
         raise
     log.info(
-        "%s %s -> %s (%.1f s)", name, _brief(arguments), _outcome(result),
-        time.monotonic() - start,
+        "%s %s -> %s (%.1f s)", name, _brief(arguments),
+        _outcome(name, result), time.monotonic() - start,
     )
     return result
 
@@ -957,12 +985,12 @@ def _brief(arguments: dict) -> str:
     )
 
 
-def _outcome(result) -> str:
-    """What a tool returned, on one line of the log: an accepted answer's
-    id, rows, images and folder, else the first line of its text."""
+def _outcome(name: str, result) -> str:
+    """What the tool *name* returned, on one line of the log: an accepted
+    answer's id, rows, images and folder, else the first line of its text."""
     if isinstance(result, types.CallToolResult):
         answer = result.structured_content
-        if answer and not result.is_error:
+        if name == "final_answer" and answer and not result.is_error:
             rows = ", ".join(
                 f"{title}: {total} rows"
                 for title, total in answer["rows"].items()
@@ -1161,6 +1189,20 @@ def server(session: McpSession):
     @text_tool(description=described["run_query"])
     async def run_query(query: str) -> types.CallToolResult:
         return await _called("run_query", query=query)
+
+    @text_tool(
+        description="Show, for a query that gives no rows or unexpected "
+        "ones, the rows each of its rules gives, and for a rule giving "
+        "none the first atom that empties its body: the rows of the atoms "
+        "before it and the variables they share with it. Comparisons, "
+        "negations and aggregations are not cut at. Use it before "
+        "guessing at the joins or constants. It runs at most "
+        f"{session.limits['inspect_probes']} queries."
+    )
+    async def inspect(query: str) -> types.CallToolResult:
+        return await _logged(
+            "inspect", {"query": query}, lambda: session.inspect(query)
+        )
 
     @mcp.tool(
         description=described["final_answer"] + " With a comment, one "

@@ -37,6 +37,11 @@ ontology:
   label_chars: 100        # the label of a SPARQL preset of the REPL server's console
   query_chars: 5000       # the query of such a preset
 
+# The MCP server (neurolang-query --mcp).
+mcp:
+  inspect_probes: 12      # queries inspect runs at most, to cut a query
+  probe_budget: 60.0      # seconds for all probes of one call
+
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the
 # user's llm.yaml.

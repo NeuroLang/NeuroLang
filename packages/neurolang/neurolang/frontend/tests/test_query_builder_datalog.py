@@ -16,6 +16,21 @@ def test_querybuilder_accepts_show_ra():
     nl.execute_datalog_program("ans(x) :- P(x).", show_ra=True)
 
 
+def test_execute_datalog_program_takes_the_expression_of_a_program():
+    """The result of the parsed program is that of its text."""
+    from neurolang.frontend import NeurolangDL
+
+    program = "p(x) :- e(x, y)\nans(x) :- p(x), (x > 1)"
+    results = []
+    for code in (program, None):
+        nl = NeurolangDL()
+        nl.add_tuple_set([(1, 2), (2, 3), (3, 4)], name="e")
+        results.append(set(nl.execute_datalog_program(
+            code or nl.datalog_parser(program)
+        )))
+    assert results[0] == results[1] == {(2,), (3,)}
+
+
 def test_show_ra_deterministic_frontend_reports_wrong_arity_error():
     """
     Check that show-ra in the deterministic frontend reports arity errors.
