@@ -951,6 +951,17 @@ def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
                    if p["name"] == "person")
 
 
+def test_the_guide_groups_the_predicates_of_an_engine_ontology(repl):
+    """The predicates an engine's ontologies define carry their source, as
+    those of an ontology loaded in the session do."""
+    repl.app._nl.engine_ontologies = {"cogat.owl": ["person"]}
+    named = {p["name"]: p for p in repl.predicates()}
+    assert named["person"]["ontology"] == "cogat.owl"
+    repl.app.loaded_ontologies["mine.owl"] = ["person"]
+    assert {p["name"]: p for p in repl.predicates()}["person"][
+        "ontology"] == "mine.owl"
+
+
 def test_the_page_uploads_an_image_that_image_loads(repl):
     """A NIfTI image the page uploads is loaded by .image, replacing the
     image of the session; an engine that cannot decode it gives no query."""
