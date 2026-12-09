@@ -1850,7 +1850,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert json.loads(saved.read_text()) == [address, "https://b.org/q"]
         assert ENDPOINTS_ENV not in os.environ
-        assert refreshed == [["ann", "bob"]]  # the running sessions
+        assert refreshed == [None]  # all the running sessions, guests too
         env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
         assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
         monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity

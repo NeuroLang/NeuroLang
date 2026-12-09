@@ -368,7 +368,9 @@ class ChaseNamedRelationalAlgebraMixin:
             predicate.functor for predicate in predicates
             if isinstance(predicate, FunctionApplication)
         }
-        used = set().union(*(predicate._symbols for predicate in predicates))
+        used = {
+            atom.functor for atom in self._relational_atoms(predicates)
+        }
         # Differential evaluation: a positive body predicate is bound to the
         # delta alone, without merging it with the instance, which would
         # cost as much as the relation; the other predicates of the rule

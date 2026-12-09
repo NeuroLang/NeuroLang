@@ -863,7 +863,8 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
     """
     from types import SimpleNamespace
 
-    from nl_expr.logic import Negation
+    from nl_expr.logic import Conjunction, Negation
+    from ..chase.relational_algebra import ExtractRelationalAtoms
     from ..wrapped_collections import WrappedRelationalAlgebraSet
 
     def relation(*rows):
@@ -876,9 +877,14 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
                             r: relation((5,))})
     delta = MapInstance({p: relation((3,)), q: relation((2,)),
                          r: relation((6,))})
+    chase = SimpleNamespace(
+        datalog_program=SimpleNamespace(symbol_table={}),
+        _relational_atoms=lambda predicates: tuple(
+            ExtractRelationalAtoms().walk(Conjunction(predicates))
+        ),
+    )
     table = ChaseNamedRelationalAlgebraMixin.ra_symbol_table(
-        SimpleNamespace(datalog_program=SimpleNamespace(symbol_table={})),
-        (p(x), Negation(q(x))), instance, delta
+        chase, (p(x), Negation(q(x))), instance, delta
     )
     assert set(table[p].value) == {(3,)}
     assert set(table[q].value) == {(1,), (2,)}

@@ -28,20 +28,20 @@ import hashlib
 import json
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import (
     HTTPRedirectHandler, Request, build_opener,
 )
 
 import rdflib
 import yaml
-from neurolang.confine import check_read, confined_roots
+from neurolang.confine import check_read, confined_roots, is_web_address
+from neurolang.frontend.probabilistic_frontend import only_constraints
 from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
 )
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Union
 from nl_expr.type_system import Unknown
 
 DEFAULTS_FILE = Path(__file__).with_name("sparql_endpoint.yaml")
@@ -80,11 +80,15 @@ class EndpointError(ValueError):
 
 
 class CheckedRedirects(HTTPRedirectHandler):
-    """Follows a redirection only where a confined session may read."""
+    """Refuses a redirection: urllib turns a redirected POST into a GET
+    without its query, which would give an empty answer."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        check_read(newurl, "endpoint")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        raise EndpointError(
+            f"{req.full_url} redirects to {newurl}: a redirection is not "
+            "followed (the query would be lost); use that address as the "
+            "endpoint"
+        )
 
 
 def urlopen(request, timeout):
@@ -208,8 +212,8 @@ ACCEPT_JSON = "application/sparql-results+json"
 #: IRIs of the body in ``VALUES``, and the triples of the relation.
 LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
 LIVE_TRIPLES = {
-    1: "?v0 a <{iri}> .",
-    2: "?v0 <{iri}> ?v1 .",
+    1: "?v0 a {iri} .",
+    2: "?v0 {iri} ?v1 .",
 }
 
 
@@ -256,7 +260,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
 def live_values(bound) -> str:
     """The ``VALUES`` clauses binding the columns of *bound*, the constants
     of each (None for a column the body does not bind): only a column all
-    of whose constants are IRIs, since ``VALUES`` matches RDF terms exactly
+    of whose constants are web addresses, since ``VALUES`` matches RDF terms exactly
     and the other constants (a string, a number) may be a literal of any
     language or datatype, which the rows are filtered by afterwards."""
     clauses = []
@@ -271,7 +275,7 @@ def live_values(bound) -> str:
 
 def _iri_n3(constant):
     """The N3 of the IRI *constant* is, or None if it is not one."""
-    if not (isinstance(constant, str) and urlsplit(constant).scheme):
+    if not (isinstance(constant, str) and is_web_address(constant)):
         return None
     try:
         return rdflib.URIRef(constant).n3()
@@ -293,11 +297,13 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     query = LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
         values=live_values(bound),
-        triples=LIVE_TRIPLES[relation.arity].format(iri=relation.iri),
+        triples=LIVE_TRIPLES[relation.arity].format(
+            iri=rdflib.URIRef(relation.iri).n3()
+        ),
         limit=most + 1,
     )
     kind, data = ask(entry, query, ACCEPT_JSON)
-    if kind != "application/sparql-results+json":
+    if kind != ACCEPT_JSON:
         raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
                             "SPARQL results")
     bindings = json.loads(data)["results"]["bindings"]
@@ -352,7 +358,7 @@ def register_live_relations(nl, entry, before):
     added to *before* (``nl.ontology_names`` as it was) a live relation of
     the endpoint of the entry *entry*, named as the ontology names it: the
     engine asks the endpoint for its rows when a query reads it. A name
-    that the program binds to something else than the rules of the
+    that the program binds to something else than the constraints of the
     ontology is refused.
     """
     limits = tuple(sorted(
@@ -367,7 +373,7 @@ def register_live_relations(nl, entry, before):
                 continue
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
-            if bound is not None and not isinstance(bound, Union) and not (
+            if bound is not None and not only_constraints(bound) and not (
                 isinstance(bound, Constant)
                 and isinstance(bound.value, LiveSet)
             ):

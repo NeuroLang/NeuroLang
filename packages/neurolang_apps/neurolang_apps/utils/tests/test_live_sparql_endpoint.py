@@ -276,26 +276,63 @@ def test_an_engines_own_endpoint_is_asked_by_a_confined_session(
     }
 
 
-def test_a_redirection_is_checked(nl, endpoint, monkeypatch, tmp_path):
-    from neurolang.confine import ENDPOINTS_ENV
+def test_a_redirection_is_refused_with_its_address(
+    nl, endpoint, monkeypatch, tmp_path
+):
     from neurolang_apps.utils.sparql_endpoint import (
         LiveRelation, fetch_rows,
     )
 
-    other = HTTPServer(("127.0.0.1", 0), Endpoint)
-    other.selects, other.moved_to = [], None
-    threading.Thread(target=other.serve_forever, daemon=True).start()
+    moved = f"http://127.0.0.1:{endpoint.server_port}/sparql"
+    endpoint.moved_to = moved
+    relation = LiveRelation(moved.replace("/sparql", "/moved"),
+                            f"{EX}Manager", 1)
+    with pytest.raises(EndpointError, match="redirects to " + moved):
+        fetch_rows(relation, (None,))
+    assert endpoint.selects == []
+
+
+def test_a_curie_literal_is_filtered_here_not_bound(
+    endpoint, tmp_path, monkeypatch
+):
+    """"MESH:D001234" has a scheme as a CURIE has, and is no IRI."""
+    monkeypatch.setitem(globals(), "TBOX", TBOX + (
+        f"<{EX}xref> <{RDF}type> <{OWL}AnnotationProperty> .\n"
+    ).encode())
+    DATA.add((rdflib.URIRef(EX + "e1"), rdflib.URIRef(EX + "xref"),
+              rdflib.Literal("MESH:D001234")))
+    nl = NeurolangPDL()
     try:
-        endpoint.moved_to = f"http://127.0.0.1:{other.server_port}/sparql"
-        start = endpoint.url.replace("/sparql", "/moved")
-        relation = LiveRelation(start, f"{EX}Manager", 1)
-        monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
-        monkeypatch.setenv(ENDPOINTS_ENV, start)
-        with pytest.raises(ConfinedError):
-            fetch_rows(relation, (None,))
-        assert other.selects == []
-        monkeypatch.setenv(ENDPOINTS_ENV, f"{start}\n{endpoint.moved_to}")
-        assert fetch_rows(relation, (None,)) == set()  # it followed it
+        engine_registry.load_ontology_entry(nl, {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True}, tmp_path, "engine")
+        answer = nl.execute_datalog_program(
+            'ans(x) :- xref(x, "MESH:D001234")')
     finally:
-        other.shutdown()
-        other.server_close()
+        DATA.remove((None, rdflib.URIRef(EX + "xref"), None))
+    assert set(answer) == {(f"{EX}e1",)}
+    assert all("VALUES" not in query for query in endpoint.selects)
+
+
+def test_the_rules_of_a_user_are_not_made_live(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="B")
+    nl.execute_datalog_program("Manager(x) :- B(x)")
+    with pytest.raises(EndpointError, match="Manager is bound"):
+        engine_registry.load_ontology_entry(nl, {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True,
+        }, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {(1,)}
+
+
+def test_a_deterministic_rule_after_a_probabilistic_one_reads_it(
+    nl, endpoint
+):
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1)], name="Present")
+    nl.execute_datalog_program("Boss(x) :- Manager(x)")
+    answer = nl.execute_datalog_program(
+        "P(x, PROB(x)) :- Present(x)\n"
+        "ans(y) :- P(x, p), Manager(y)"
+    )
+    assert set(answer) == {(f"{EX}m1",)}

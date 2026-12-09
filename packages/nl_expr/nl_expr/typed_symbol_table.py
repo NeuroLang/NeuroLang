@@ -37,8 +37,10 @@ class TypedSymbolTable(collections.abc.MutableMapping):
     def __setitem__(self, key, value):
         if self.readonly:
             raise NeuroLangException("This symbol table is readonly")
+        if not (value is None or isinstance(value, expressions.Expression)):
+            raise ValueError("Wrong assignment %s" % str(value))
         self._version += 1
-        old = self._symbols.pop(key, None)  # with its key: the new one stays
+        old = self._symbols.get(key)
         if isinstance(old, expressions.Expression):
             # the index by type no longer holds what the key was
             bucket = self._symbols_by_type[old.type]
@@ -50,10 +52,8 @@ class TypedSymbolTable(collections.abc.MutableMapping):
             if value.type not in self._symbols_by_type:
                 self._symbols_by_type[value.type] = dict()
             self._symbols_by_type[value.type][key] = value
-        elif value is None:
-            self._symbols[key] = None
         else:
-            raise ValueError("Wrong assignment %s" % str(value))
+            self._symbols[key] = None
 
     def __delitem__(self, key):
         self._version += 1

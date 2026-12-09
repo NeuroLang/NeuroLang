@@ -1356,8 +1356,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._refresh_sessions([name])
         elif path == "/admin/api/merge-orcid":
             self._refresh_sessions([str(body.get("into", ""))])
-        elif path in ("/admin/api/price", "/admin/api/endpoints"):  # all
+        elif path == "/admin/api/price":  # all the users
             self._refresh_sessions(list(self.users.current()))
+        elif path == "/admin/api/endpoints":  # all, the guests too
+            self._refresh_sessions(None)
         elif path == "/admin/api/group":  # its members
             self._refresh_sessions([n for n, e in self.users.current().items()
                                     if name in e["groups"]])

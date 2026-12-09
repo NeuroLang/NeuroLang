@@ -130,6 +130,7 @@ from nl_core.relational_algebra import (
     RelationalAlgebraColumnStr,
 )
 from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet,
     WrappedRelationalAlgebraFrozenSet,
 )
 from ..commands import CommandsMixin
@@ -1416,7 +1417,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             symbol_table = self.program_ir.symbol_table
             holds = frozenset(
                 symbol for symbol in self.program_ir.constraints()._symbols
-                if not _only_constraints(symbol_table.get(symbol, Union(())))
+                if not only_constraints(symbol_table.get(symbol, Union(())))
             )
             heads = {rule.consequent.functor for rule in det_idb.formulas}
             det_idb = self._rewrite_det_idb(det_idb, holds)
@@ -1487,12 +1488,22 @@ class NeurolangPDL(QueryBuilderDatalog):
         the empty ones the rules use (a probabilistic query without answer
         is not in the solution, and the rules reading it, an aggregation
         among them, need it to be stratified), the builtins of the program
-        are copied, and the rules of ``postprob_idb`` are added.
+        and its relations read on demand are copied, and the rules of
+        ``postprob_idb`` are added.
         """
         solver = RegionFrontendCPLogicSolver()
+        on_demand = {
+            symbol: stored
+            for symbol, stored in self.program_ir.extensional_database(
+            ).items()
+            if isinstance(stored.value, OnDemandRelationalAlgebraSet)
+        }
         for psymb, relation in with_empty_relations(
-            solution, postprob_idb, self.program_ir
+            {**dict(solution.items()), **on_demand}, postprob_idb,
+            self.program_ir
         ).items():
+            if psymb in on_demand:
+                continue
             solver.add_extensional_predicate_from_tuples(
                 psymb,
                 relation.value,
@@ -1501,6 +1512,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             solver.symbol_table[builtin_symb] = self.program_ir.symbol_table[
                 builtin_symb
             ]
+        for symbol, stored in on_demand.items():
+            solver.symbol_table[symbol] = stored
         solver.walk(postprob_idb)
         return solver
 
@@ -2148,7 +2161,7 @@ def _split_aggregation(rule, constraints):
     )
 
 
-def _only_constraints(entry):
+def only_constraints(entry):
     """Whether the symbol-table ``entry`` is a union of constraints only."""
     return isinstance(entry, Union) and all(
         isinstance(rule, RightImplication) for rule in entry.formulas
