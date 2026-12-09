@@ -656,10 +656,12 @@ class WebRepl:
         engine (``engine``), which the page lists to index them again."""
         uploads = self.app.uploads
         files = uploads.listing()
-        for upload in files:  # an ontology, with its predicates
-            if upload["name"] in self.app.loaded_ontologies:
-                upload["ontology"] = len(
-                    self.app.loaded_ontologies[upload["name"]])
+        for upload in files:
+            # an ontology, with its predicates
+            predicates = session.ontology_predicates(self.app, upload["name"])
+            if predicates is not None:
+                upload["ontology"] = predicates
+            # a tractogram, indexed or not (index)
             if session.is_tractogram(upload["name"]):
                 upload.update(
                     nifti.tractogram_index(self.app, upload["name"]))

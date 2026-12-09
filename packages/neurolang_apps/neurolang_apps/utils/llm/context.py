@@ -520,4 +520,4 @@ def _term(value) -> str:
 
 def _fact(name: str, values) -> str:
     """Return the fact *name*(*values*) as written in Datalog."""
-    return f"{name}({', '.join(_term(v) for v in values)})"
+    return f"{_datalog_name(name)}({', '.join(_term(v) for v in values)})"

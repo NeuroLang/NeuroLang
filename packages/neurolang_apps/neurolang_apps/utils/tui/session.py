@@ -805,7 +805,8 @@ def cmd_ontology(app, arg: str) -> None:
         source = words[0]
     if source in app.loaded_ontologies or source in _engine_ontologies(app):
         _load_failed(app, f"The ontology {source} is already loaded"
-                     + ("." if source in app.loaded_ontologies else
+                     + (": .clear unloads the ontologies of the session."
+                        if source in app.loaded_ontologies else
                         ", by the engine."))
         return
     data = None if "endpoint" in entry else app.uploads.get(source)
@@ -854,7 +855,8 @@ UPLOADS_USAGE = ".uploads [remove NAME | restore NAME]"
 
 @command(
     ".uploads", "List the files the page uploaded in this session (Upload "
-    "data): their kind, size, age and the relations loaded from them; "
+    "data): their kind, size, age and the relations or ontologies loaded "
+    "from them; "
     "remove NAME deletes one, restore NAME brings back the one removed last",
     UPLOADS_USAGE,
 )
@@ -909,18 +911,29 @@ def cmd_uploads(app, arg: str) -> None:
     )
 
 
+def ontology_predicates(app, name: str):
+    """Return the number of predicates of the ontology loaded from the
+    file *name*, or None if none was."""
+    ontology = app.loaded_ontologies.get(name)
+    return None if ontology is None else len(ontology)
+
+
 def _loaded_as(app, upload: dict) -> str:
     """Return what the file *upload* was loaded as: its relations, or the
     predicates of the ontology it is (``.ontology``)."""
-    ontology = app.loaded_ontologies.get(upload["name"])
-    if ontology is not None:
-        return f"ontology: {_plural(len(ontology), 'predicate')}"
+    predicates = ontology_predicates(app, upload["name"])
+    if predicates is not None:
+        return f"ontology: {_plural(predicates, 'predicate')}"
     return ", ".join(upload["loaded"]) or "not loaded"
 
 
 def _remove_upload(app, name: str) -> None:
     """Delete the uploaded file *name* from the session, telling which
-    relations loaded from it stay."""
+    relations loaded from it stay; not the one loaded as an ontology."""
+    if name in app.loaded_ontologies:
+        _warn(app, f"{name} is the ontology loaded in this session: "
+                   ".clear unloads it.")
+        return
     listing = {upload["name"]: upload for upload in app.uploads.listing()}
     if not app.uploads.remove(name):
         _warn(app, f"No file {name} was uploaded in this session: "
@@ -928,9 +941,6 @@ def _remove_upload(app, name: str) -> None:
         return
     loaded = listing.get(name, {}).get("loaded", [])
     message = f"removed {name}"
-    if name in app.loaded_ontologies:
-        message += ("; the ontology, loaded from it, stays in this "
-                    "session (.clear removes it)")
     if loaded:
         relations = ", ".join(loaded)
         message += (f"; {relations}, loaded from it, "

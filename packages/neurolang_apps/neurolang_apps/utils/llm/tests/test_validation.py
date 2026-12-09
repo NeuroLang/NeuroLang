@@ -221,6 +221,7 @@ def test_describe_a_rule_of_an_ontology_named_with_a_hyphen(nl):
     description = EngineContext(nl).describe("rdf-schema:label")
     assert "4 rows, e.g.:" in description
     assert "Error" not in description
+    assert "`rdf-schema:label`(" in description
 
 
 def test_search_shows_the_closest_of_many_values(nl, monkeypatch):

@@ -848,20 +848,21 @@ def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
     assert "not loaded" in _command(app, ".uploads")
     app._handle_dot_command(".ontology staff.ttl")
     out = _command(app, ".uploads")
-    assert "ontology" in out and "ontology: 2 predicates" in out
+    assert "ontology: 2 predicates" in out
     assert app.uploads.listing()[0]["loaded"] == []
-    assert "stays in this session (.clear removes it)" in _command(
-        app, ".uploads remove staff.ttl"
-    )
-    store_upload(app, "staff.ttl", ontology.read_bytes())
+    assert "staff.ttl is the ontology loaded in this session: .clear " \
+        "unloads it." in _command(app, ".uploads remove staff.ttl")
+    assert "ontology: 2 predicates" in _command(app, ".uploads")
     _command(app, ".clear")
     assert "not loaded" in _command(app, ".uploads")
+    assert "staff.ttl" in app.uploads
 
 
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")
-    assert f"The ontology {ontology} is already loaded." in _said(app)
+    assert (f"The ontology {ontology} is already loaded: .clear unloads "
+            "the ontologies of the session.") in _said(app)
     cogat = (
         "https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/"
         "master/ontology/cogat.v2.owl"
@@ -953,7 +954,8 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     assert f"loaded the ontology {source}" in _said(app)
     assert _employees(app) == {(f"{EX}m1",)}
     app._handle_dot_command(command)
-    assert "is already loaded." in _said(app) and len(queries) == 1
+    assert "is already loaded: .clear unloads" in _said(app)
+    assert len(queries) == 1
     app._handle_dot_command(".clear")
     app._handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())

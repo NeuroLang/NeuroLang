@@ -942,7 +942,7 @@ def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
     assert not reply.failed
     file, = reply.uploads["files"]
     assert file["loaded"] == []
-    assert file["ontology"] == len(repl.app.loaded_ontologies["staff.ttl"]) > 0
+    assert file["ontology"] == 2
 
 
 def test_the_page_uploads_an_image_that_image_loads(repl):

@@ -184,7 +184,8 @@ saved session is opened), and forgets it on **Restart**.  A server loads
 the files you upload, and no path of its own.  ``.uploads`` lists the files
 of the session, what each was loaded as, and the room left; the page lists
 them under its toolbar, with a *Download*, a *Rename* of each relation loaded
-from it (``.rename``) and a *Remove* for each: *Remove*
+from it (``.rename``) and a *Remove* for each but the file loaded as an
+ontology, which ``.clear`` unloads: *Remove*
 (``.uploads remove NAME``) deletes one from the session, and from what the
 page uploads again, leaving the output as it was; its *Undo* (``.uploads
 restore NAME``) brings it back, until another file is uploaded or removed.
@@ -382,8 +383,9 @@ Every command
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,
-       the relations loaded from them, and the room left; ``remove NAME``
-       deletes one (the relations loaded from it stay, until ``.drop``),
+       the relations or ontologies loaded from them, and the room left;
+       ``remove NAME`` deletes one (the relations loaded from it stay, until
+       ``.drop``; not the ontology loaded, which ``.clear`` unloads),
        ``restore NAME`` brings back the one removed last
      - both
    * - ``.sets``, ``.predicates``, ``.engines``
