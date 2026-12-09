@@ -363,6 +363,14 @@ Unreleased
   The reply is kept in the engine's data directory. The 727 regional parts
   of the brain of UBERON, from Ubergraph, load in about 15 s.
 
+- Live SPARQL endpoints: an ``ontologies`` entry with ``endpoint`` and
+  ``live: true``, or ``.ontology ENDPOINT --classes-under IRI --live``,
+  loads the ontology and makes each of its classes and properties a relation
+  that the endpoint answers at each query, with the constants of the rule
+  in the query (``neurolang_apps.utils.sparql_endpoint``). A confined
+  server asks the endpoints listed in the admin console only
+  (``NEUROLANG_CONFINE_ENDPOINTS``).
+
 - REPL: ``.ontology URL|PATH|UPLOADED`` loads an OWL or RDF ontology into
   the session, as the ``ontologies`` of an engine are (the same loader,
   ``engine_registry.load_ontology_entry``), with ``--individuals``,
