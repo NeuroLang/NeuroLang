@@ -1607,11 +1607,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 orcid_id, entry["name"], entry["message"])).start()
         return self._reply_json({"ok": True})
 
-    def _notify(self, *request):
+    def _notify(self, orcid_id, *request):
+        """Mail the admins the request of *orcid_id*, a line of the server's
+        log telling whether it went."""
         try:
-            self.notify(*request)
-        except Exception:
-            traceback.print_exc()
+            self.notify(orcid_id, *request)
+            outcome = "mailed"
+        except Exception as error:
+            outcome = f"not mailed ({type(error).__name__}: {error})"
+        print(f"Request of an account of {orcid_id}: {outcome}",
+              file=sys.stderr, flush=True)
 
     def _request_body(self):
         """Return the JSON object of the request's body, or None once told

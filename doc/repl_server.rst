@@ -716,7 +716,9 @@ nothing else of their record).
   users file; the console lists them under *Account requests*, where an
   admin approves one, adding the user named by the iD to the groups given,
   or declines it.  Until then, the iD has no access.  With
-  ``--notify-email``, each new request is also mailed to that address.
+  ``--notify-email``, each new request is also mailed to that address, and
+  the server's log has a line for each, ``Request of an account of ID:
+  mailed`` or ``not mailed`` with why.
 
 The client is ORCID's: register one at `ORCID's developer tools
 <https://orcid.org/developer-tools>`_ (its *Public API* is enough), with the

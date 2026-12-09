@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2750,6 +2751,19 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_log_tells_whether_a_request_was_mailed(serve, capsys):
+    def fail(*request):
+        raise OSError("timed out")
+
+    for notify in (lambda *request: None, fail):
+        serve.Handler._notify(types.SimpleNamespace(notify=notify),
+                              ORCID_NEW, "Sofia", "hi")
+    lines = capsys.readouterr().err.splitlines()
+    assert lines == [f"Request of an account of {ORCID_NEW}: mailed",
+                     f"Request of an account of {ORCID_NEW}: not mailed "
+                     "(OSError: timed out)"]
 
 
 def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
