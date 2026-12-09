@@ -2148,7 +2148,8 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     endpoint with ``endpoint`` and ``query``, ``graph`` or
     ``classes_under`` (see :mod:`~neurolang_apps.utils.sparql_endpoint`).
     ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
-    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.
+    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.  It returns the
+    names of the predicates the ontology adds.
     """
     if entry.get("endpoint"):
         from . import sparql_endpoint
@@ -2164,7 +2165,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         for source in sources
     ]
     options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
+    known = set(getattr(nl, "ontology_predicates", ()))
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
+    return sorted(set(nl.ontology_predicates) - known)
 
 
 def ontology_sources(entries) -> List[str]:
@@ -2193,9 +2196,15 @@ def engine_ontology_sources(engine_name: str) -> List[str]:
 
 
 def _phase_ontologies(nl, cfg, data_dir, engine_name, base_dir=None):
-    """Load the engine's ``ontologies`` (see :func:`load_ontology_entry`)."""
-    for entry in cfg.get("ontologies", []):
-        load_ontology_entry(nl, entry, data_dir, engine_name, base_dir)
+    """Load the engine's ``ontologies`` (see :func:`load_ontology_entry`);
+    ``nl.engine_ontologies`` tells the predicates each one defines, by
+    source."""
+    nl.engine_ontologies = {
+        ", ".join(ontology_sources([entry])): load_ontology_entry(
+            nl, entry, data_dir, engine_name, base_dir
+        )
+        for entry in cfg.get("ontologies", [])
+    }
 
 
 def _phase_text_embeddings(

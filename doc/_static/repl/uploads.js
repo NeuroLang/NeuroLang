@@ -28,7 +28,8 @@ export function uploadRows(uploads) {
       : /\.nii(\.gz)?$/i.test(file.name) ? "image"
       : /\.(owl|rdf|ttl|nt|n3|jsonld)$/i.test(file.name) ? "ontology" : "table",
     file.engine ? "the engine's" : bytes(file.size),
-    file.loaded.length ? file.loaded.join(", ") : "not loaded",
+    file.loaded.length ? file.loaded.join(", ")
+      : file.ontology !== undefined ? `ontology: ${file.ontology} predicate${file.ontology === 1 ? "" : "s"}` : "not loaded",
   ]);
 }
 

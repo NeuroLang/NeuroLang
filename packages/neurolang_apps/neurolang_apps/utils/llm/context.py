@@ -300,7 +300,7 @@ class EngineContext:
         if columns is None:
             raise ValueError(f"Unknown predicate {name!r}.")
         variables = ", ".join(f"V{i}" for i in range(len(columns)))
-        query = f"ans({variables}) :- {name}({variables})"
+        query = f"ans({variables}) :- {_datalog_name(name)}({variables})"
         with self.nl.scope:
             result = self.nl.execute_datalog_program(query)
         frame = result_to_dataframe(result)
@@ -512,6 +512,13 @@ def _string_columns(frame) -> list:
 def _is_iri(name: str) -> bool:
     """Whether the predicate *name* is an IRI (an ontology's class)."""
     return name.startswith(("http://", "https://"))
+
+
+def _datalog_name(name: str) -> str:
+    """Return the predicate *name* as written in Datalog: between
+    backticks unless it is an identifier, as ``rdf-schema:label`` of an
+    ontology."""
+    return name if name.isidentifier() else f"`{name}`"
 
 
 def _term(value) -> str:
