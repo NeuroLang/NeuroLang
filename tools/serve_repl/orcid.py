@@ -236,7 +236,7 @@ def mail_request(host: str, port: int, address: str, orcid_id: str,
     mail.set_content(
         f"{who} (https://orcid.org/{orcid_id}) asks for an account.\n\n"
         f"{message or '(no message)'}\n\n"
-        f"Their e-mail address: {contact or '(none given)'}\n\nAdd them to groups, or decline "
-        "the request, in the admin console.")
+        f"Their e-mail address: {contact or '(none given)'}\n\n"
+        "Add them to groups, or decline the request, in the admin console.")
     with smtplib.SMTP(host, port, timeout=MAIL_TIMEOUT) as smtp:
         smtp.send_message(mail)
