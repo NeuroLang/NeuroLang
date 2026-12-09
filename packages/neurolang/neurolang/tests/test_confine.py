@@ -5,6 +5,7 @@ import pytest
 from nl_expr.exceptions import InvalidCommandExpression
 from neurolang.commands import DatalogModuleError
 from neurolang.confine import (
+    ANY_ADDRESS_ENV,
     CONFINE_ENV,
     ENDPOINTS_ENV,
     ConfinedError,
@@ -105,6 +106,21 @@ def test_what_the_server_runs_is_not_confined(confined, tmp_path):
     assert seen
     with pytest.raises(ConfinedError):
         check_read(tmp_path / "engine.tck")
+
+
+def test_an_admins_session_fetches_any_address_but_no_file(
+    confined, monkeypatch
+):
+    with pytest.raises(ConfinedError, match="fetches no address"):
+        check_read("https://example.org/ontology.owl", "ontology")
+    monkeypatch.setenv(ANY_ADDRESS_ENV, "1")
+    check_read("https://example.org/ontology.owl", "ontology")
+    check_read("https://other.org/sparql", "endpoint")
+    # the files stay confined
+    with pytest.raises(ConfinedError, match="reads no file"):
+        check_read("/etc/passwd")
+    with pytest.raises(ConfinedError, match="writes no"):
+        check_write("/tmp/out.csv")
 
 
 def test_a_confined_session_asks_the_endpoints_allowed(confined, monkeypatch):

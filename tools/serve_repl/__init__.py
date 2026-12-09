@@ -3168,7 +3168,9 @@ def session_identity(users: "Users", name: str, strip=()) -> tuple:
     of *users* or a guest: those of :func:`guest_identity`, or the server's
     keys *strip* names under the user's and their groups'; and, in all, that
     the server is shared, so that no one uses the sign-in to Claude of whoever
-    runs it, unless an admin allows it to a user or a group (``claude_code``)."""
+    runs it, unless an admin allows it to a user or a group (``claude_code``);
+    and that the sessions of the admins fetch any address
+    (``neurolang.confine.ANY_ADDRESS_ENV``)."""
     if name.startswith(GUEST_PREFIX):
         env, groups = guest_identity(strip)
         if users.assistant(name):  # the guests' own, set by an admin
@@ -3179,6 +3181,10 @@ def session_identity(users: "Users", name: str, strip=()) -> tuple:
         env, groups = users.identity(name)
         # The server's keys, under the user's and their groups'.
         env = {**{n: os.environ[n] for n in strip if n in os.environ}, **env}
+    if users.is_admin(name):  # an admin fetches any address, no file more
+        from neurolang.confine import ANY_ADDRESS_ENV
+
+        env = {**env, ANY_ADDRESS_ENV: "1"}
     if not name.startswith(GUEST_PREFIX) and users.claude_code(name):
         return env, groups  # an admin allowed them the sign-in
     return {**env, MULTI_USER_ENV: "1"}, groups

@@ -10,7 +10,9 @@ otherwise do so with the rights of the server. The variable
 in ``PATH``) are those they may read, they write no file and fetch no
 address given by a statement, but those of :data:`ENDPOINTS_ENV`, the
 SPARQL endpoints the server's admin allows (whole addresses, separated by
-white space). Without it they reach what the process can.
+white space), or any address if :data:`ANY_ADDRESS_ENV` is ``1`` (the
+sessions of the admins, who read no file more than the others). Without
+:data:`CONFINE_ENV` they reach what the process can.
 What the server itself runs, building an engine (its ``datalog_init``
 included), runs :func:`lifted`: in its own thread, or context, only.
 """
@@ -24,6 +26,7 @@ from typing import List, Optional
 
 CONFINE_ENV = "NEUROLANG_CONFINE"
 ENDPOINTS_ENV = "NEUROLANG_CONFINE_ENDPOINTS"
+ANY_ADDRESS_ENV = "NEUROLANG_CONFINE_ANY_ADDRESS"
 
 # An address of a statement: a scheme of two characters or more, then a
 # colon (http:, s3:, and file:/etc/passwd, which pandas opens without
@@ -65,6 +68,12 @@ def allowed_endpoints() -> List[str]:
     return os.environ.get(ENDPOINTS_ENV, "").split()
 
 
+def any_address() -> bool:
+    """Whether the statements may fetch any address (not read a file): the
+    sessions of the admins."""
+    return os.environ.get(ANY_ADDRESS_ENV) == "1"
+
+
 def _inside(path: Path, roots: List[Path]) -> bool:
     """Whether *path*, as written (its ``..`` taken away) or once its links
     are followed, is in one of *roots*: the links of the data (to a shared
@@ -87,7 +96,7 @@ def check_read(path, what: str = "file") -> None:
     if roots is None:
         return
     if is_url(path):
-        if path in allowed_endpoints():
+        if path in allowed_endpoints() or any_address():
             return
         raise ConfinedError(
             f"This server fetches no address given by a statement: {path}")

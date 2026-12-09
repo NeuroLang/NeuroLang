@@ -2253,6 +2253,7 @@ def test_without_guests_there_are_none(serve, console):
 
 def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     """The sign-in to Claude of whoever runs the server is not theirs."""
+    from neurolang.confine import ANY_ADDRESS_ENV
     from neurolang_apps.utils.llm.config import MULTI_USER_ENV
 
     assert serve.MULTI_USER_ENV == MULTI_USER_ENV
@@ -2262,7 +2263,7 @@ def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     try:
         env, groups = serve.session_identity(users, "ann", ["SERVER_KEY"])
         assert env == {"SERVER_KEY": "s-1", "TEST_LLM_KEY": "k-1",
-                       MULTI_USER_ENV: "1"}
+                       MULTI_USER_ENV: "1", ANY_ADDRESS_ENV: "1"}
         assert groups == "admin"
     finally:
         del os.environ["SERVER_KEY"]
@@ -2270,6 +2271,18 @@ def test_the_sessions_of_a_shared_server_say_so(serve, tmp_path):
     assert env == {"SERVER_KEY": None, serve.BRING_KEY_ENV: "1",
                    MULTI_USER_ENV: "1"}
     assert group == "guest"
+
+
+def test_only_the_sessions_of_admins_fetch_any_address(serve, tmp_path):
+    from neurolang.confine import ANY_ADDRESS_ENV
+
+    users = _users(serve, tmp_path, ann=("a", ["admin"]), bob=("b", ["lab"]))
+    assert serve.session_identity(users, "ann")[0][ANY_ADDRESS_ENV] == "1"
+    users.change("ann", claude_code=True)  # whichever the sign-in
+    assert serve.session_identity(users, "ann")[0][ANY_ADDRESS_ENV] == "1"
+    assert ANY_ADDRESS_ENV not in serve.session_identity(users, "bob")[0]
+    assert ANY_ADDRESS_ENV not in serve.session_identity(
+        users, "guest:abc")[0]
 
 
 def test_a_guests_sessions_have_no_key_of_the_server(serve):
