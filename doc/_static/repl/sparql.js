@@ -35,6 +35,17 @@ export async function constructTriples(endpoint, query, cancel, fetcher = fetch)
   return { bytes: new Uint8Array(await reply.arrayBuffer()), extension: formats[type] };
 }
 
+// The query *query* asking at most *records* solutions: with a LIMIT of
+// *records*, unless it has one of its own, which is not over max_records.
+export function limitedQuery(query, records) {
+  const { max_records: most } = SETTINGS.sparql;
+  const own = /\bLIMIT\s+(\d+)\s*$/i.exec(query);
+  if (own && Number(own[1]) > most) throw new Error(`its LIMIT is over ${most} records, the most a load asks`);
+  if (own) return query;
+  if (!(records >= 1 && records <= most)) throw new Error(`the records are 1 to ${most}`);
+  return `${query} LIMIT ${records}`;
+}
+
 // A short hash of *text* (djb2), in base 36.
 function shortHash(text) {
   let hash = 5381;

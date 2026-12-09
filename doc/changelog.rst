@@ -22,7 +22,9 @@ Unreleased
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
   (by default the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the
-  ``sparql`` entries of ``settings.yaml``.
+  ``sparql`` entries of ``settings.yaml``.  The visitor chooses the records
+  asked, up to a maximum; the default and the maximum are set in the admin
+  console.
 
 - The REPL: ``.rename OLD NEW`` renames a relation loaded from a file
   (``.load``, ``.image``), keeping its rows and its description; the query

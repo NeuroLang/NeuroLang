@@ -23,6 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[6]
 SCRIPT = ROOT / "tools" / "serve_repl" / "__init__.py"
@@ -1736,6 +1737,8 @@ def test_the_admin_console_chooses_the_engines_of_the_page(serve, tmp_path):
         tmp_path, ["neurosynth", "neurostore"], True, "neurostore", saved)
     bundle = engines.page.parent / "bundle.json"
     assert json.loads(bundle.read_text())["default"] == "neurostore"
+    sparql = yaml.safe_load((serve.PAGE / "settings.yaml").read_text())
+    page_sparql = {key: sparql["sparql"][key] for key in serve.SPARQL_RECORDS}
     sessions = _FakeSessions()
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, engines=engines)
@@ -1748,7 +1751,8 @@ def test_the_admin_console_chooses_the_engines_of_the_page(serve, tmp_path):
             "engines": [
                 {"name": "neurosynth", "label": "Neurosynth", "on": True},
                 {"name": "neurostore", "label": "NeuroStore", "on": True}],
-            "default": "neurostore", "saved": str(saved)}
+            "default": "neurostore", "sparql": page_sparql,
+            "saved": str(saved)}
         body = {"on": ["neurosynth"], "default": "neurosynth"}
         assert _status(port, change, _basic("bob-pw", "bob"), "POST",
                        body) == 403
@@ -1877,6 +1881,41 @@ def test_a_server_of_users_lists_its_allowed_endpoints(
     with pytest.raises(KeyboardInterrupt):
         serve.main([*args, "--unconfined"])
     assert made[1][-1] is None and ENDPOINTS_ENV not in os.environ
+
+
+def test_the_admin_console_sets_the_records_of_a_sparql_load(serve,
+                                                            tmp_path):
+    """The records a SPARQL endpoint's load asks by default and at most are
+    the page's settings.yaml unless the admin console set others: the page
+    reads them in its bundle.json, and a restart keeps them."""
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
+                   bob=("bob-pw", ["lab"]))
+    saved = serve.engines_path(users.path)
+    engines = serve.prepare_local_site(tmp_path, ["neurosynth"], True,
+                                       None, saved)
+    bundle = engines.page.parent / "bundle.json"
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
+                               users=users, engines=engines)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    change = "/admin/api/sparql"
+    body = {"records": 50, "max_records": 200}
+    try:
+        assert _status(port, change, _basic("bob-pw", "bob"), "POST",
+                       body) == 403
+        for wrong in ({"records": 0, "max_records": 10},
+                      {"records": 20, "max_records": 10},
+                      {"records": "many", "max_records": 10}):
+            assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                           wrong) == 400
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert json.loads(bundle.read_text())["sparql"] == body
+    finally:
+        server.shutdown()
+        server.server_close()
+    engines = serve.prepare_local_site(tmp_path, ["neurosynth"], True,
+                                       None, saved)
+    assert engines.sparql == body
 
 
 def test_the_default_engine_of_the_configuration(serve, tmp_path):

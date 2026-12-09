@@ -8,7 +8,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, endpointFileName } from "./sparql.js";
+import { constructTriples, endpointFileName, limitedQuery } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -609,6 +609,9 @@ async function loadEngines() {
   } catch {
     bundle = {}; // the worker tells that the bundle is missing
   }
+  // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
+  Object.assign(SETTINGS.sparql, bundle.sparql);
+  Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
   const engines = Object.entries(bundleEngines(bundle));
   engineSelect.replaceChildren(
     ...engines.map(([name, entry]) => Object.assign(document.createElement("option"), { value: name, textContent: entry.label })),
@@ -1411,12 +1414,12 @@ endpointForm.addEventListener("keydown", (event) => {
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem] = ["url", "query", "name"].map((field) => $(`endpoint-${field}`).value.trim());
-  const asked = query || SETTINGS.sparql.default_query;
+  const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
   endpointAsk = new AbortController();
   try {
+    const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
     const { bytes, extension } = await constructTriples(url, asked, endpointAsk.signal);
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
