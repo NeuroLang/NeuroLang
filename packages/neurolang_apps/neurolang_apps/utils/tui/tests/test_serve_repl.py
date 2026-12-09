@@ -446,6 +446,10 @@ def test_the_local_site_has_the_page_answered_by_this_machine(
         "engines": {"neurosynth": {
             "label": "Neurosynth", "acknowledgements":
             serve.bundle_script().acknowledgements("neurosynth")}},
+        # the records of a SPARQL endpoint's load: those of settings.yaml
+        "sparql": {key: yaml.safe_load(
+            (serve.PAGE / "settings.yaml").read_text())["sparql"][key]
+            for key in serve.SPARQL_RECORDS},
     }
     # the page's credits (credits.html) read them
     assert any("Neurosynth: Yarkoni" in text for text in
