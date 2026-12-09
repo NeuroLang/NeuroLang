@@ -204,7 +204,7 @@ may specify the following keys, all of them optional:
   the ``format``, ``individuals`` and ``names`` options of
   :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; an optional
   ``description`` tells the query assistant what it holds (on the line of
-  the ontology in its list of predicates; not for an entry of ``urls``)
+  the ontology in its list of predicates)
 - ``text_embeddings`` — semantic search over document texts, registered as
   a similarity function (see :ref:`text-embeddings-section` below)
 - ``predicates`` — schema metadata (arity, column names, description) used

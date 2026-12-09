@@ -227,9 +227,15 @@ class EngineContext:
                         "- " + self.predicate_line(info, self._size(name))
                     )
         engine = getattr(self.nl, "engine_ontologies", {})
+        # an entry of several urls is keyed by them all, joined
+        owners = {
+            source: predicates
+            for key, predicates in engine.items()
+            for source in key.split(", ")
+        }
         lines += [
             f"- ontology {source} (loaded by the engine)"
-            + _ontology_description(engine.get(source))
+            + _ontology_description(owners.get(source))
             for source in engine_registry.engine_ontology_sources(
                 self.engine_name
             )

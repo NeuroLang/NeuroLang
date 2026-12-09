@@ -929,6 +929,31 @@ def test_the_assistant_is_told_the_description_of_an_engine_ontology(
     )
 
 
+def test_the_assistant_is_told_the_description_of_an_entry_of_urls(
+    app, ontology, monkeypatch, tmp_path
+):
+    """An entry of ``urls`` is keyed by its sources joined, yet each source
+    shows the entry's ``description``."""
+    import shutil
+
+    from neurolang_apps.utils import engine_registry
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    other = tmp_path / "other.ttl"
+    shutil.copy(ontology, other)
+    entries = [{"urls": [str(ontology), str(other)], "description": "staff"}]
+    engine_registry._phase_ontologies(
+        app._nl, {"ontologies": entries}, tmp_path, "staff"
+    )
+    monkeypatch.setattr(
+        engine_registry, "engine_ontology_sources",
+        lambda name: engine_registry.ontology_sources(entries),
+    )
+    lines = EngineContext(app._nl, "staff").schema_summary().splitlines()
+    for source in (ontology, other):
+        assert f"- ontology {source} (loaded by the engine) — staff" in lines
+
+
 def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     from neurolang_apps.utils.llm.context import EngineContext
 

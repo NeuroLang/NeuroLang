@@ -84,7 +84,8 @@ and text-to-SPARQL systems.
     predicates of the engine and a few example questions with their
     queries. The predicates are given with their columns, their
     description in the engine configuration and their size (schema
-    linking). A predicate documented in the program with a ``%%``
+    linking). The ontologies loaded come as a line each, with their
+    description, if they have one. A predicate documented in the program with a ``%%``
     block (see :ref:`datalog-doc-comments`) is given with its
     description and the names and sorts of its arguments,
     ``uncinate(x: streamline, h: hemisphere) — The uncinate
