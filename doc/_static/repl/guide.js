@@ -250,7 +250,20 @@ export function renderPredicates(list, predicates, filter, pick, limit = 200, re
     around: (name) => guideTrail.around(name),
     step: (direction) => { const name = guideTrail.step(direction); if (name) navigate(name); },
   };
-  list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
+  // The predicates of an ontology are one item, opened by a click (or by a filter): its source -> its list.
+  const groups = new Map();
+  const group = (source) => {
+    if (!groups.has(source)) {
+      const summary = element("summary");
+      const items = element("ul", { className: "guide-list guide-group" });
+      const key = `ontology:${source}`; // kept open between the lists, as the documentations are
+      const details = element("details", { className: "disclosure", open: Boolean(filter.trim()) || opened.has(key) }, summary, items);
+      details.addEventListener("toggle", () => opened[details.open ? "add" : "delete"](key));
+      groups.set(source, { row: element("li", {}, details), summary, items });
+    }
+    return groups.get(source);
+  };
+  const rows = shown.slice(0, limit).map((predicate) => {
     const button = element("button", {
       type: "button", className: "guide-item", title: predicate.description || "Put this predicate in the box",
     }, element("code", { textContent: predicate.signature }), element("span", { className: "guide-kind", textContent: predicate.kind }));
@@ -258,8 +271,14 @@ export function renderPredicates(list, predicates, filter, pick, limit = 200, re
     const doc = predicateDoc(predicate, { put: pick, replace, links });
     const item = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
     item.dataset.predicate = predicate.name;
-    return item;
-  }));
+    if (!predicate.ontology) return item;
+    const { row, summary, items } = group(predicate.ontology);
+    items.append(item);
+    const count = items.children.length;
+    summary.textContent = `ontology ${predicate.ontology}: ${count} predicate${count === 1 ? "" : "s"}`;
+    return row;
+  });
+  list.replaceChildren(...new Set(rows));
   if (shown.length > limit) list.append(element("li", { className: "note", textContent: `…and ${shown.length - limit} more: filter them.` }));
   return shown.length;
 }

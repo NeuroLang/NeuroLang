@@ -825,8 +825,12 @@ class WebRepl:
             if info.kind == "session" or info.name in described
             or not _from_an_ontology(info.name)
         ]
+        owners = {name: source for source, names in
+                  self.app.loaded_ontologies.items() for name in names}
         return [
             {"name": info.name, "kind": info.kind,
+             **({"ontology": owners[info.name]} if info.name in owners
+                else {}),
              "signature": info.signature(),
              "description": info.description or described.get(
                  info.name, {}

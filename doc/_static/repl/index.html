@@ -281,6 +281,9 @@
   .guide-list > li + li { border-top: 1px solid var(--border); }
   .guide-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .guide-list > li.note { padding: .4rem .7rem; }
+  .guide-list.guide-group { max-height: none; overflow: visible; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+  .guide-list > li > details { flex: 1 1 100%; }
+  .guide-list > li > details > summary { padding: .45rem .7rem; font-size: .8125rem; }
   .guide-list .guide-item { flex: 1 1 0; width: auto; min-width: 0; }
   .guide-item { all: unset; display: flex; justify-content: space-between; gap: .75rem; width: 100%; box-sizing: border-box; padding: .45rem .7rem; cursor: pointer; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; transition: background-color .12s; }
   .guide-item:hover, .guide-item:focus-visible { background: var(--hover); }

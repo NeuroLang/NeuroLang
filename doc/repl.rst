@@ -245,6 +245,8 @@ the ontologies you upload, and no address or path of its own.  An
 ontology is loaded once, the engine's included; ``.clear`` removes the
 ontologies of the session with its other predicates, and its predicates
 cannot be dropped one by one.
+The page's Guide lists the predicates of each ontology of the session
+under one item, ``ontology NAME``, that a click opens.
 
 
 Results

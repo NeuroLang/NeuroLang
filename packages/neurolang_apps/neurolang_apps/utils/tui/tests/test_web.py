@@ -943,6 +943,12 @@ def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
     file, = reply.uploads["files"]
     assert file["loaded"] == []
     assert file["ontology"] == 2
+    # the Guide groups the predicates of an ontology under its source
+    grouped = {p["name"] for p in reply.predicates
+               if p.get("ontology") == "staff.ttl"}
+    assert grouped and grouped <= set(repl.app.loaded_ontologies["staff.ttl"])
+    assert not any("ontology" in p for p in reply.predicates
+                   if p["name"] == "person")
 
 
 def test_the_page_uploads_an_image_that_image_loads(repl):
