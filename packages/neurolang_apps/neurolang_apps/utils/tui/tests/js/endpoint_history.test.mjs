@@ -9,11 +9,11 @@ class Storage {
   setItem(key, value) { this.items[key] = String(value); }
 }
 
-const load = (url, extra = {}) => ({ url, query: "", records: "10000", name: "", live: false, ...extra });
+const load = (url, extra = {}) => ({ url, query: "", records: "10000", name: "", description: "", live: false, ...extra });
 
 test("a load is kept with what the form held, between visits", () => {
   const storage = new Storage();
-  const entry = load("https://a.org/sparql", { query: "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", records: "50", name: "mine", live: false });
+  const entry = load("https://a.org/sparql", { query: "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", records: "50", name: "mine", description: "Brain anatomy.", live: false });
   new EndpointHistory(storage).add(entry);
   assert.deepEqual(new EndpointHistory(storage).entries, [entry]);
 });
@@ -26,14 +26,28 @@ test("the newest come first; one asked again moves to the front, not twice", () 
   assert.deepEqual(history.newest().map((entry) => entry.url), ["https://a.org", "https://b.org"]);
 });
 
-test("the same endpoint with another query, records, name or Live box is another entry", () => {
+test("the same endpoint with another query, records, name, description or Live box is another entry", () => {
   const history = new EndpointHistory(new Storage());
   history.add(load("https://a.org"));
   history.add(load("https://a.org", { query: "q" }));
   history.add(load("https://a.org", { records: "5" }));
   history.add(load("https://a.org", { name: "n" }));
   history.add(load("https://a.org", { live: true }));
-  assert.equal(history.entries.length, 5);
+  history.add(load("https://a.org", { description: "d" }));
+  assert.equal(history.entries.length, 6);
+});
+
+test("an entry kept before the description existed still loads, with none", () => {
+  const storage = new Storage();
+  const { description, ...legacy } = load("https://a.org", { query: "q", live: true });
+  storage.setItem("neurolang-repl-endpoints", JSON.stringify([legacy]));
+  assert.deepEqual(new EndpointHistory(storage).entries, [load("https://a.org", { query: "q", live: true })]);
+});
+
+test("a description that is not a text is not kept", () => {
+  const history = new EndpointHistory(new Storage());
+  history.add(load("https://a.org", { description: 5 }));
+  assert.deepEqual(history.entries, []);
 });
 
 test("the oldest go past the limit, which settings.yaml gives by default", () => {

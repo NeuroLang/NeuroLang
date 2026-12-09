@@ -9,7 +9,7 @@ import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
+import { constructTriples, endpointFileName, limitedQuery, liveCommand, withDescription } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -1398,7 +1398,7 @@ async function uploadBytes(name, bytes, endpoint = null) {
     return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
-  run(answer.statement, { remember: true, endpoint });
+  run(withDescription(answer.statement, endpoint?.description ?? ""), { remember: true, endpoint });
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
@@ -1427,7 +1427,7 @@ $("endpoint-live").addEventListener("change", (event) => {
   $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
 });
 // The recent endpoints: one chosen refills the form, for its Load button.
-const ENDPOINT_FIELDS = ["url", "query", "name", "records"];
+const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description"];
 const recentEndpoints = $("endpoint-recent-menu");
 function showEndpoints() {
   const entries = endpointHistory.newest();
@@ -1452,12 +1452,12 @@ showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem, records] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
-  const loaded = { url, query, name: stem, records, live: $("endpoint-live").checked };
+  const [url, query, stem, records, description] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
+  const loaded = { url, query, name: stem, records, description, live: $("endpoint-live").checked };
   const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   if (loaded.live) {
     try {
-      const command = liveCommand(url, asked);
+      const command = liveCommand(url, asked, description);
       showEndpointForm(false);
       run(command, { remember: true, endpoint: loaded });
     } catch (error) {

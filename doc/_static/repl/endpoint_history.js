@@ -4,11 +4,12 @@
 import { SETTINGS } from "./settings.js";
 
 const KEY = "neurolang-repl-endpoints";
-const TEXTS = ["url", "query", "records", "name"]; // the form's texts; its Live box is a boolean
+const TEXTS = ["url", "query", "records", "name", "description"]; // the form's texts; its Live box is a boolean
+const DEFAULTS = { description: "" }; // an entry kept before a text existed has none
 
 // The entry *entry* as the form holds it, or null if it is not one; a live one has no file name (the form's is disabled).
 function entryOf(entry) {
-  const texts = TEXTS.map((field) => entry?.[field]);
+  const texts = TEXTS.map((field) => entry?.[field] ?? DEFAULTS[field]);
   if (!texts.every((text) => typeof text === "string") || !texts[0] || typeof entry.live !== "boolean") return null;
   const kept = { ...Object.fromEntries(TEXTS.map((field, index) => [field, texts[index]])), live: entry.live };
   return entry.live ? { ...kept, name: "" } : kept;
@@ -36,7 +37,7 @@ export class EndpointHistory {
     }
   }
 
-  // Keep the load of *entry* (its *url*, *query*, *records*, *name* and whether it is *live*), as
+  // Keep the load of *entry* (its *url*, *query*, *records*, *name*, *description* and whether it is *live*), as
   // the form held them, at the front; one asked again moves there, not twice.
   add(entry) {
     entry = entryOf(entry);
