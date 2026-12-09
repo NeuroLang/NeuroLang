@@ -232,7 +232,7 @@ class EngineContext:
         for namespace, count in sorted(namespaces.items()):
             lines.append(
                 f"- {count} classes named by IRI in <{namespace}>, not "
-                "listed: search_values finds their IRIs by label"
+                "listed: search_values finds them by label"
             )
         lines += self._sort_lines(catalog)
         functions = sorted(

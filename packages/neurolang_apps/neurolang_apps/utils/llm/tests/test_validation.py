@@ -241,7 +241,7 @@ def test_schema_summary_counts_the_classes_named_by_iri(nl):
     assert "http://x.org/onto#C0" not in summary
     assert (
         "- 3 classes named by IRI in <http://x.org/onto#>, not listed: "
-        "search_values finds their IRIs by label"
+        "search_values finds them by label"
     ) in summary.splitlines()
 
 
