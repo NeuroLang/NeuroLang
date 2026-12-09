@@ -719,7 +719,8 @@ nothing else of their record).
          orcid_name: Josiah Carberry
 
 - An iD of no user may **ask for an account**, with a message for the
-  admins.  The requests wait in :file:`users.yaml.requests.json`, next to the
+  admins and, if they wish, their e-mail address, which only the admins
+  see.  The requests wait in :file:`users.yaml.requests.json`, next to the
   users file; the console lists them under *Account requests*, where an
   admin approves one, adding the user named by the iD to the groups given,
   or declines it.  Until then, the iD has no access.  With

@@ -19,6 +19,9 @@ Unreleased
 
 **New features:**
 
+- The REPL login page: a request of an account may give an e-mail address,
+  optional and seen by the admins only, in the console's *Account requests*
+  and in the mail of each request, so that they can write to the person.
 - The REPL page's *SPARQL endpoint* form has a *Live* box: it runs
   ``.ontology ENDPOINT --query '…' --live``, so that the session asks the
   endpoint at each query, instead of uploading a copy.  The admin console's

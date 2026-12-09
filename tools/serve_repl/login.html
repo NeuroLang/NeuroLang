@@ -170,6 +170,9 @@
         <label>A message for the admins <span class="hint">Who you are, what you would use it for.</span>
           <textarea name="message" maxlength="1000"></textarea>
         </label>
+        <label>Your e-mail address <span class="hint">Optional. Only the admins see it, to write to you about your account.</span>
+          <input name="email" type="email" maxlength="254" autocomplete="email">
+        </label>
         <button class="button primary">Ask for an account</button>
       </form>
       <p class="note" id="request-note"></p>
@@ -249,7 +252,7 @@ $("ask").addEventListener("submit", (event) => {
   waiting(event.submitter ?? event.target.querySelector("button"), "Sending…", async () => {
     const response = await fetch("/login/request", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: new FormData(event.target).get("message") }),
+      body: JSON.stringify(Object.fromEntries(new FormData(event.target))),
     });
     $("request-note").textContent = response.ok
       ? "Your request is sent: an admin adds you to the server, and you sign in with ORCID then."

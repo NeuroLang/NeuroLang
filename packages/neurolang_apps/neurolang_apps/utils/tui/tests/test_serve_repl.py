@@ -2934,8 +2934,12 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     asking = {"Cookie": _cookie_of(back, "neurolang_request")}
     assert _json_at(port, "GET", "/login/request", asking)[1] == {
         "orcid": ORCID_NEW, "name": "Sofia Garcia", "requested": False}
-    assert _json_at(port, "POST", "/login/request", asking,
-                    {"message": "PhD student of the lab"})[0] == 200
+    # an address, if given, is one
+    assert _json_at(port, "POST", "/login/request", asking, {
+        "message": "x", "email": "not an address"})[0] == 400
+    assert _json_at(port, "POST", "/login/request", asking, {
+        "message": "PhD student of the lab",
+        "email": " sofia@example.org "})[0] == 200
     assert _json_at(port, "GET", "/login/request", asking)[1]["requested"]
     assert _json_at(port, "GET", "/login/request")[0] == 403  # no sign-in
     # the admins see it, and approve it in a group
@@ -2943,8 +2947,9 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     state = _json_at(port, "GET", "/admin/api/state", admin)[1]
     assert state["orcid"] is True
     [asked] = state["requests"]
-    assert (asked["orcid"], asked["name"], asked["message"]) == (
-        ORCID_NEW, "Sofia Garcia", "PhD student of the lab")
+    assert (asked["orcid"], asked["name"], asked["message"],
+            asked["email"]) == (ORCID_NEW, "Sofia Garcia",
+                                "PhD student of the lab", "sofia@example.org")
     assert _json_at(port, "POST", "/admin/api/approve-request", admin,
                     {"name": ORCID_NEW, "groups": ["lab"]})[0] == 200
     assert users.groups(ORCID_NEW) == ["lab"]
@@ -2970,8 +2975,10 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     try:
         _, back = _sign_in(port, "c-new")
         asking = {"Cookie": _cookie_of(back, "neurolang_request")}
-        _json_at(port, "POST", "/login/request", asking, {"message": "hi"})
-        assert mails.get(timeout=5) == (ORCID_NEW, "Sofia\nGarcia", "hi")
+        _json_at(port, "POST", "/login/request", asking,
+                 {"message": "hi", "email": "s@example.org"})
+        assert mails.get(timeout=5) == (
+            ORCID_NEW, "Sofia\nGarcia", "hi", "s@example.org")
         _json_at(port, "POST", "/login/request", asking, {"message": "me"})
         time.sleep(0.2)
         assert mails.empty()
@@ -3018,13 +3025,15 @@ def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
 
     monkeypatch.setattr(serve.orcid.smtplib, "SMTP", Smtp)
     serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
-                             ORCID_NEW, "Sofia\nGarcia", "PhD student")
+                             ORCID_NEW, "Sofia\nGarcia", "PhD student",
+                             "sofia@example.org")
     assert sent[0] == ("smtp.example.org", 25)
     assert sent[1]["To"] == "admin@example.org"
     assert sent[1]["Subject"] == \
         "Sofia Garcia asks for an account on the REPL"
     text = sent[1].get_content()
     assert ORCID_NEW in text and "PhD student" in text
+    assert "sofia@example.org" in text
 
 
 def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):

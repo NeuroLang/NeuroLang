@@ -1745,11 +1745,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = self._request_body()
         if body is None:
             return
-        entry = self.account_requests.add(orcid_id, who.get("m", ""),
-                                          str(body.get("message", "")))
+        try:
+            entry = self.account_requests.add(
+                orcid_id, who.get("m", ""), str(body.get("message", "")),
+                str(body.get("email", "")))
+        except ValueError as error:
+            return self._reply_json({"error": str(error)}, 400)
         if entry and self.notify:  # told, the request is made anyway
             threading.Thread(target=self._notify, daemon=True, args=(
-                orcid_id, entry["name"], entry["message"])).start()
+                orcid_id, entry["name"], entry["message"],
+                entry["email"])).start()
         return self._reply_json({"ok": True})
 
     def _notify(self, orcid_id, *request):
