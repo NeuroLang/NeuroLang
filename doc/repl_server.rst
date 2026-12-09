@@ -391,7 +391,9 @@ A user has:
    ``base_url``, which it needs), its ``model`` (the provider's by default)
    and its ``key``, its ``effort`` (``low``, ``medium``, ``high``,
    ``xhigh`` or ``max``: how hard the model thinks; the provider's default
-   if left out), and its ``price``, if given: its ``input`` and
+   if left out), its ``timeout`` (the seconds a request to the model may
+   take, above 0; 60 if left out, too short for a model that thinks at
+   length), and its ``price``, if given: its ``input`` and
    ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.

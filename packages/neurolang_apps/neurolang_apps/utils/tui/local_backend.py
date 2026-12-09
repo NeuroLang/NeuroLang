@@ -471,7 +471,8 @@ class LocalBackend:
             repl.set_llm(settings["provider"], settings.get("key", ""),
                          settings.get("model", ""),
                          settings.get("base_url", ""),
-                         settings.get("price"), settings.get("effort", ""))
+                         settings.get("price"), settings.get("effort", ""),
+                         settings.get("timeout"))
             return
         state = repl.app.assistant
         state.provider = None

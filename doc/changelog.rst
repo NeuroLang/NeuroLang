@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL server: the assistant of a user or a group (``llm``) has a
+  ``timeout``, the seconds a request to its model may take (60 by default),
+  for a model that thinks at length.
+
 - The REPL server: with ``--guests --orcid``, a guest who has asked
   ``--guest-questions`` questions of the assistant is asked to sign in with
   ORCID and ask for an account; ``--notify-email`` mails the admins each

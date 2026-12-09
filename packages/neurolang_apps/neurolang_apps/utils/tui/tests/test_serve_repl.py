@@ -2245,6 +2245,17 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
     assert json.loads(env[serve.ASSISTANT_ENV])["key"] == "guest-key"
     assert users.status("guest:abc")["assistant"] == "group"
     assert users.own_key("guest:abc")  # they may still give theirs
+    # a request to the model may take longer than the default, as it says,
+    # and an assistant changed from its form keeps it
+    assert "timeout" not in json.loads(env[serve.ASSISTANT_ENV])
+    users.change_group("guest", llm={"provider": "openrouter", "model": "m",
+                                     "timeout": 180})
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n"})
+    env, _ = serve.session_identity(users, "guest:abc", [])
+    assert json.loads(env[serve.ASSISTANT_ENV])["timeout"] == 180.0
+    with pytest.raises(ValueError, match="timeout"):
+        users.change_group("guest", llm={"provider": "openrouter",
+                                         "timeout": -1})
     # The sign-in of whoever runs the server is not for guests.
     users.change_group("guest", claude_code=True)
     assert not users.claude_code("guest:abc")

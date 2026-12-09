@@ -124,3 +124,12 @@ def test_the_anthropic_preset_leaves_room_for_thinking():
     assert browser_config("openai", "key").provider().max_tokens == (
         ProviderConfig.max_tokens
     )
+
+
+def test_the_timeout_of_a_request_is_the_given_one():
+    from ..config import AssistantConfig
+
+    assert browser_config("openai", "key", timeout=180).assistant.timeout \
+        == 180
+    assert browser_config("openai", "key").assistant.timeout \
+        == AssistantConfig().timeout

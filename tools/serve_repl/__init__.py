@@ -2269,7 +2269,8 @@ def read_users_file(path: Path, new: bool = False) -> tuple:
 def _read_assistant(path, owner: str, entry: dict) -> None:
     """Check the assistants of *entry*: ``llm``, its ``provider``,
     ``model``, ``base_url``, ``key`` and ``price`` (its ``input`` and
-    ``output``, in dollars a million tokens) and ``effort``, and ``llms``,
+    ``output``, in dollars a million tokens), ``effort`` and ``timeout``
+    (seconds a request to the model may take), and ``llms``,
     more of them by
     name (``llm`` is the one named ``default``), ``llm_default``, the name
     of the one its users have unless they choose; ``own_key``, whether its
@@ -2294,6 +2295,13 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
         except (TypeError, KeyError, ValueError):
             sys.exit(f"{path}: the price of the {what} of {owner} is its "
                      "input and output, in dollars a million tokens")
+        if llm.get("timeout") is not None:
+            try:
+                kept["timeout"] = float(llm["timeout"])
+                assert kept["timeout"] > 0
+            except (TypeError, ValueError, AssertionError):
+                sys.exit(f"{path}: the timeout of the {what} of {owner} is "
+                         "its seconds a request, above 0")
         return kept
 
     if entry.get("llm") is not None:
@@ -3125,6 +3133,13 @@ def _assistant_of(llm: dict, old: dict) -> dict:
         "provider": provider,
         "model": llm.get("model") or ("sonnet" if claude else None),
         "base_url": base_url, "key": key, "effort": effort}.items() if v}
+    timeout = llm.get("timeout") or old.get("timeout")  # not on the form
+    if timeout:
+        try:
+            kept["timeout"] = float(timeout)
+            assert kept["timeout"] > 0
+        except (TypeError, ValueError, AssertionError):
+            raise ValueError("A timeout is its seconds a request, above 0")
     price = llm.get("price") or old.get("price")
     if price:
         try:
