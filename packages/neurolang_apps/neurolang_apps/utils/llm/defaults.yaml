@@ -23,10 +23,10 @@ assistant:
   query_memory_mb: 4096.0 # memory a query the agent runs may take
   verify_rounds: 1        # ReAct: final answers its check may reject
   comment_rules: true     # one more request: a comment line on each rule
-  # ReAct: the predicates (entity, label) of the labels of the entities;
-  # a final answer naming a labelled entity by its identifier or IRI is
-  # rejected, to be written with its label, which its reader can check.
-  label_predicates: ["neurolang:label", "rdf-schema:label"]
+  # The stored relations (entity, label) of the labels of the entities: a
+  # query naming a labelled entity by its identifier or IRI gets a note
+  # to name it by its label, which its reader can check.
+  label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
 
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the

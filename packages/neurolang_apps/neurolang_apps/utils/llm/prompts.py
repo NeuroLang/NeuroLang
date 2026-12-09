@@ -162,7 +162,7 @@ REACT_INSTRUCTIONS = """\
 Work in steps:
 1. Find how the entities and values the question names are stored:
    search_values with a word of the question shows the facts holding it,
-   with the IRIs of their entities, in every stored relation.
+   in every stored relation.
 2. Write the query with these constants and the classes of the answers
    the question names, and run it with run_query: check that it gives
    the kind of rows the question asks for, and correct it otherwise.
@@ -213,8 +213,8 @@ TOOLS = [
     {
         "name": "search_values",
         "description": "Find the stored facts with a value containing a "
-        "word, ignoring case, with the IRIs of their entities: use it to "
-        "write constants and IRIs as they are stored. All the stored "
+        "word, ignoring case: use it to write constants as they are "
+        "stored, and names rather than identifiers. All the stored "
         "relations are searched, or only the predicate given (and its "
         "column, by name or number).",
         "parameters": {
@@ -343,7 +343,11 @@ question's: a word of the question that a predicate stands for means
 that predicate, with the thresholds of its description (e.g. "mention"
 is the predicate mentions), and constants written as the engine stores
 them (e.g. coordinates converted to its grid) are the question's, and
-so is the form of answer its guidance asks for. Judge the conditions
+so is the form of answer its guidance asks for. An entity that has a
+name is selected by its name, joined through the predicate holding
+names: a query selecting it by an identifier or IRI, which its reader
+cannot check, does not answer, whatever its rows, unless the question
+gives that identifier. Judge the conditions
 from what the query returns, never from the text of its rows: the
 engine applied its definitions, so a title containing a word is no
 evidence that its study mentions it. "How likely is a study that does B to do A" asks for the
@@ -412,24 +416,6 @@ def verification_rejection(english: str, reason: str) -> str:
         f"returns: {english}\nThis does not answer the question: {reason}\n"
         "Correct the query, check it with run_query and call final_answer "
         "again."
-    )
-
-
-def identifier_rejection(labels: dict) -> str:
-    """
-    Return the observation rejecting a final answer naming entities by
-    identifier: *labels* are their (label, predicate of the label), by
-    identifier.
-    """
-    named = "; ".join(
-        f"{v!r} is {p}({v!r}, {l!r})" for v, (l, p) in labels.items()
-    )
-    return (
-        "The answer is rejected: the query names entities by identifier, "
-        f"which its reader cannot check: {named}. Name each by its label "
-        "instead, through the predicate of its labels, return the labels "
-        "of the answers, check the query with run_query and call "
-        "final_answer again."
     )
 
 

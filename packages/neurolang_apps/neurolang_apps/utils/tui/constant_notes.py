@@ -13,6 +13,7 @@ their values those of the relations of the engine declaring them.
 """
 
 import difflib
+import re
 from collections import Counter
 
 from nl_expr.expression_walker import expression_iterator
@@ -39,6 +40,59 @@ def _column_values(rows, position: int) -> frozenset:
         cached = rows, frozenset(v for v in values if isinstance(v, str))
         _COLUMN_VALUES[id(rows), position] = cached
     return cached[1]
+
+
+def _entity_labels(rows) -> dict:
+    """Return the (entity: label) strings of the relation *rows* (cached)."""
+    cached = _COLUMN_VALUES.get((id(rows), "labels"))
+    if cached is None or cached[0] is not rows:
+        pairs = rows.itervalues()
+        cached = rows, {
+            e: l for e, l in pairs if isinstance(e, str) and isinstance(l, str)
+        }
+        _COLUMN_VALUES[id(rows), "labels"] = cached
+    return cached[1]
+
+
+def _local(name: str) -> str:
+    """Return *name* after the last ``/`` or ``#``: that of an IRI."""
+    return re.split("[/#]", name.strip("<>"))[-1]
+
+
+def identifier_notes(nl, program: str, label_predicates) -> list:
+    """
+    Return the notes on the entities *program* names by identifier.
+
+    A string constant of *program* is an identifier when it is, or has the
+    local name of, an entity of a stored relation (entity, label) of the
+    predicates *label_predicates* whose label is another string. Only
+    stored relations are read: a rule defining a predicate is not run.
+    """
+    rules, queries = _datalog_queries(nl, program)
+    constants = {
+        e.value for formula in (*rules, *queries.values())
+        for _, e in expression_iterator(formula)
+        if isinstance(e, Constant) and isinstance(e.value, str)
+    }
+    symbol_table = nl.program_ir.symbol_table
+    notes = []
+    for name in label_predicates:
+        rows = relation_rows(symbol_table.get(Symbol(name)))
+        if rows is None or rows.arity != 2:
+            continue
+        labels = _entity_labels(rows)
+        named = set(labels.values())
+        by_local = {_local(e): l for e, l in labels.items()}
+        for constant in sorted(constants - named):
+            label = labels.get(constant) or by_local.get(_local(constant))
+            if label and label.lower() != constant.lower():
+                notes.append(
+                    f"{constant!r} is an identifier, labelled {label!r} in "
+                    f"{name}: name it by its label, e.g. "
+                    f"{name}(x, {label!r}), so the query can be checked "
+                    "by reading it."
+                )
+    return notes
 
 
 def _sort_values(nl, declared: dict, sort: str) -> frozenset:

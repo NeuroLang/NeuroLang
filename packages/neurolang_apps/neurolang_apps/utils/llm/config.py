@@ -162,9 +162,9 @@ class AssistantConfig:
     *verify_provider* (a name in the file), if any, else to the agent's:
     a smaller model checks faster than the one writing the query.
     *label_predicates* name the relations (entity, label) of the labels
-    of the entities: a final answer of the ReAct agent naming a labelled
-    entity by its identifier or IRI is rejected, within *verify_rounds*,
-    to be written with its label, which its reader can check.
+    of the entities: a query naming a labelled entity by its identifier
+    or IRI gets a note, to name it with its label, which its reader can
+    check (only stored relations are read).
     """
 
     # Their defaults are those of defaults.yaml.

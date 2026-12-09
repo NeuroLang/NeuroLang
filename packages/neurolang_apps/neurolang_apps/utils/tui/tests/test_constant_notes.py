@@ -132,3 +132,54 @@ def test_a_final_answer_with_notes_is_confirmed_first(terms):
     assert "Note: pain in mentions(...) is a variable" in observation
     observation, answer = toolbox.tool_final_answer(query)
     assert observation == "Accepted." and answer[0] == query
+
+
+LABELS = ["neurolang:label", "rdf-schema:label"]
+
+
+@pytest.mark.parametrize("entity, constant", [
+    ("T_1", "'T_1'"),
+    ("http://example.org/T_1", "<http://example.org/T_1>"),
+    ("http://example.org/T_1", "'T_1'"),
+    ("T_1", "<http://example.org/T_1>"),
+])
+def test_a_query_naming_an_entity_by_identifier_is_noted(entity, constant):
+    from neurolang.frontend import NeurolangPDL
+
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(entity, "pain")], name="neurolang:label")
+    nl.add_tuple_set([(1, entity)], name="mentions")
+    assert notes.identifier_notes(
+        nl, f"ans(s) :- mentions(s, {constant})", LABELS
+    ) == [
+        f"{constant.strip('<>\'')!r} is an identifier, labelled 'pain' in "
+        "neurolang:label: name it by its label, e.g. "
+        "neurolang:label(x, 'pain'), so the query can be checked by "
+        "reading it."
+    ]
+    by_label = "ans(s) :- neurolang:label(t, 'pain'), mentions(s, t)"
+    assert notes.identifier_notes(nl, by_label, LABELS) == []
+    assert notes.identifier_notes(
+        nl, "ans(s) :- mentions(s, 'PAIN')", LABELS
+    ) == []
+
+
+def test_the_identifiers_of_an_ontology_are_noted_without_the_chase():
+    import time
+
+    from neurolang.frontend import NeurolangPDL
+    from neurolang_apps.utils import conftest
+
+    nl = NeurolangPDL()
+    nl.load_ontology(str(conftest.MINI_COGAT), names="prefixed")
+    start = time.time()
+    named = notes.identifier_notes(
+        nl, "ans(x) :- neurolang:subClassOf(x, 'CAO_00001')", LABELS
+    )
+    by_label = notes.identifier_notes(
+        nl, "ans(x) :- neurolang:label(c, 'Memory'), "
+        "neurolang:subClassOf(x, c)", LABELS + ["rdfs:label"],
+    )
+    assert time.time() - start < 5
+    assert len(named) == 1 and "labelled 'Memory'" in named[0]
+    assert by_label == []
