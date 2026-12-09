@@ -1751,8 +1751,12 @@ class LocalHandler(Handler):
                       and i["running"]}  # one stopped keeps no place
             if (self.user, tab) not in guests and \
                     len(guests) >= self.max_guest_sessions:
-                raise RuntimeError("The sessions of the guests are all at "
-                                   "work: come back later")
+                raise RuntimeError(
+                    f"All {self.max_guest_sessions} places for guests are "
+                    "taken, one for each tab of a guest: a place frees when "
+                    "a guest closes theirs, logs out or leaves it unused "
+                    "for a while. Come back later, or sign in with an "
+                    "account.")
         return self.backend.session(self.user, tab)
 
     def do_GET(self):

@@ -3,6 +3,8 @@
 
 export function explainStartError(message) {
   const text = String(message ?? "");
+  const taken = text.match(/All \d+ places for guests[^]*/); // the guests' cap, said as the server does
+  if (taken) return { summary: taken[0], detail: text };
   if (/<!doctype|not valid json|unexpected token '</i.test(text)) {
     return { summary: "The files of the engine were not found on the server: this is a problem of the site, not of your query.", detail: text };
   }

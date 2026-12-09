@@ -2172,7 +2172,8 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
         urllib.request.urlopen(request, timeout=10)
     with refused.value:
         assert refused.value.code == 500
-        assert "guests are all at work" in json.load(refused.value)["error"]
+        assert "All 1 places for guests are taken" in json.load(
+            refused.value)["error"]
     assert len(sessions.asked) == 1  # the second guest got no session
     # a session stopped keeps no place: the second guest starts now
     sessions.stopped.add(sessions.asked[0])

@@ -32,5 +32,7 @@ test("a start failure is told in plain words, with the message kept", () => {
   assert.match(missing.detail, /DOCTYPE/);
   assert.match(explainStartError("Failed to fetch").summary, /connection/);
   assert.match(explainStartError("out of memory").summary, /memory/);
+  const taken = explainStartError("RuntimeError: All 2 places for guests are taken, one for each tab. Come back later.");
+  assert.equal(taken.summary, "All 2 places for guests are taken, one for each tab. Come back later.");
   assert.match(explainStartError(undefined).summary, /could not start/);
 });
