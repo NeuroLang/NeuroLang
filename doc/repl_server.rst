@@ -719,7 +719,8 @@ nothing else of their record).
          orcid_name: Josiah Carberry
 
 - An iD of no user may **ask for an account**, with a message for the
-  admins.  The requests wait in :file:`users.yaml.requests.json`, next to the
+  admins and, if they wish, their e-mail address, which only the admins
+  see and which goes with the request when it is approved or declined.  The requests wait in :file:`users.yaml.requests.json`, next to the
   users file; the console lists them under *Account requests*, where an
   admin approves one, adding the user named by the iD to the groups given,
   or declines it.  Until then, the iD has no access.  With
@@ -799,8 +800,10 @@ has no account page, no console, and their ratings are signed by their
 guest's name and the group ``guest``.  A guest has at most
 ``--max-guest-sessions`` sessions at once, one for each tab of their
 browser, and all the guests at most ``--max-all-guest-sessions``; a visitor
-who is over either is told which, and what frees a place.  Only the sessions
-that run count, and the server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
+who is over either is told which, and what frees a place: the guest logging
+out, which ends their sessions, or a session left unused for
+``--idle-minutes``.  Only the sessions that run or start count, and the
+server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
 days, and when the server restarts; a guest who logs in again is another
 guest, with sessions of their own.
 

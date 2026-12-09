@@ -28,8 +28,11 @@ ORCID_ID = re.compile(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]\Z")
 # Where ORCID is, and its sandbox, for testing a client of its own.
 ORCID_URL = "https://orcid.org"
 SANDBOX_URL = "https://sandbox.orcid.org"
-# The longest message of a request, and the most requests that wait.
+# The longest message and e-mail address of a request, and the most requests
+# that wait.
 LONGEST_MESSAGE = 1000
+LONGEST_EMAIL = 254
+EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+\Z")
 MOST_REQUESTS = 500
 # How long the mail server may take to take a mail, in seconds.
 MAIL_TIMEOUT = 30
@@ -139,7 +142,8 @@ class AccountRequests:
     """
     The requests of an account, by ORCID iD, in the JSON file *path*
     (readable by its owner only): the name ORCID gave, the message of the
-    request and when it was made. At most :data:`MOST_REQUESTS` wait.
+    request, the e-mail address they gave, if any, to be written to, and
+    when it was made. At most :data:`MOST_REQUESTS` wait.
     :meth:`add` tells whether the request is new or replaces one.
     """
 
@@ -159,13 +163,18 @@ class AccountRequests:
         return [{"orcid": orcid, **entry} for orcid, entry in sorted(
             self.current().items(), key=lambda item: item[1].get("when", 0))]
 
-    def add(self, orcid: str, name: str, message: str):
+    def add(self, orcid: str, name: str, message: str, contact: str = ""):
         """
         Store the request of *orcid* and return the entry stored (name,
-        message, when), or None if it replaces a request already waiting.
+        message, contact, when), or None if it replaces a request already
+        waiting.
         """
         if not is_orcid(orcid):
             raise ValueError(f"{orcid!r} is not an ORCID iD")
+        contact = str(contact).strip()
+        if contact and not (len(contact) <= LONGEST_EMAIL
+                            and EMAIL.match(contact)):
+            raise ValueError("That is not an e-mail address")
         with self._lock:
             requests = self.current()
             if orcid not in requests and len(requests) >= MOST_REQUESTS:
@@ -174,6 +183,7 @@ class AccountRequests:
             requests[orcid] = entry = {
                 "name": str(name)[:200],
                 "message": str(message).strip()[:LONGEST_MESSAGE],
+                "email": contact,
                 "when": time.time(),
             }
             self._write(requests)
@@ -216,16 +226,18 @@ def requests_path(users_path: Path) -> Path:
 
 
 def mail_request(host: str, port: int, address: str, orcid_id: str,
-                 name: str, message: str) -> None:
+                 name: str, message: str, contact: str = "") -> None:
     """Mail *address*, through the mail server *host*:*port*, the request of
-    an account of *orcid_id*, named *name* by ORCID, with their *message*."""
+    an account of *orcid_id*, named *name* by ORCID, with their *message* and
+    the e-mail address they gave, *contact*, if any."""
     mail = email.message.EmailMessage()
     who = " ".join(name.split()) or orcid_id  # a header is one line
     mail["Subject"] = f"{who} asks for an account on the REPL"
     mail["From"] = mail["To"] = address
     mail.set_content(
         f"{who} (https://orcid.org/{orcid_id}) asks for an account.\n\n"
-        f"{message or '(no message)'}\n\nAdd them to groups, or decline "
-        "the request, in the admin console.")
+        f"{message or '(no message)'}\n\n"
+        f"Their e-mail address: {contact or '(none given)'}\n\n"
+        "Add them to groups, or decline the request, in the admin console.")
     with smtplib.SMTP(host, port, timeout=MAIL_TIMEOUT) as smtp:
         smtp.send_message(mail)

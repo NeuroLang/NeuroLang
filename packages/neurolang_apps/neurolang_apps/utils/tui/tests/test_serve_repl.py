@@ -1357,7 +1357,8 @@ def test_an_unknown_user_is_checked_as_long_as_a_user(serve, monkeypatch):
 def test_the_sessions_options_are_checked(serve):
     for options in (["--max-sessions", "0"], ["--idle-minutes", "0"],
                     ["--idle-minutes", "-1"], ["--max-running", "0"],
-                    ["--query-minutes", "-1"]):
+                    ["--query-minutes", "-1"], ["--max-guest-sessions", "0"],
+                    ["--max-all-guest-sessions", "0"]):
         with pytest.raises(SystemExit):
             serve.parse_args(["--local", "--users", "u", *options])
 
@@ -2281,9 +2282,15 @@ def guests(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     sessions = _FakeSessions()
     sessions.stopped = set()  # those whose process ended
-    sessions.info = lambda: [{"user": u, "tab": t,
-                              "running": (u, t) not in sessions.stopped}
-                             for u, t in dict.fromkeys(sessions.asked)]
+    sessions.starting = set()  # those with no process yet
+    sessions.info = lambda: [
+        {"user": u, "tab": t, "busy": (u, t) in sessions.starting,
+         "running": (u, t) not in sessions.stopped | sessions.starting}
+        for u, t in dict.fromkeys(sessions.asked)
+        if (u, t) not in sessions.ended]
+    sessions.ended = set()
+    sessions.end = lambda user, reason: sessions.ended.update(
+        k for k in sessions.asked if k[0] == user)
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users, guests=True,
                                max_guest_sessions=1, max_all_guest_sessions=2)
@@ -2334,15 +2341,23 @@ def test_a_guest_comes_in_without_an_account(serve, guests):
                 return error.code, json.load(error)["error"]
 
     status, why = start(cookie, "t2")  # a second tab of the first guest
-    assert status == 500 and "A guest has at most 1 sessions" in why
+    assert status == 503 and "A guest has at most 1 sessions" in why
     assert start(other, "t1")[0] == 200
     _, third = _guest(port)
     status, why = start(third, "t1")  # all the places are taken
-    assert status == 500 and "All 2 places for guests are taken" in why
+    assert status == 503 and "All 2 places for guests are taken" in why
     assert len(sessions.asked) == 2  # the refused got no session
     # a session stopped keeps no place: the third guest starts now
     sessions.stopped.add(sessions.asked[0])
     assert start(third, "t1")[0] == 200
+    # one that starts has no process yet, and keeps its place
+    sessions.starting.add(sessions.asked[-1])
+    assert start(third, "t2")[0] == 503
+    # a guest who logs out leaves their places
+    assert start(other, "t2")[0] == 503
+    _http(port, "GET", "/logout", {"Cookie": other})
+    assert {user for user, _ in sessions.ended} == {sessions.asked[1][0]}
+    assert start(_guest(port)[1], "t1")[0] == 200  # their place is free
 
 
 def test_without_guests_there_are_none(serve, console):
@@ -2926,7 +2941,7 @@ def test_a_sign_in_with_orcid_needs_its_state(orcid_server):
     assert back["Location"] == "/login?orcid=cancelled"
 
 
-def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
+def test_an_unknown_orcid_id_asks_for_an_account(serve, orcid_server):
     port, users = orcid_server
     status, back = _sign_in(port, "c-new")
     assert back["Location"] == "/login?orcid=request"
@@ -2934,8 +2949,13 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     asking = {"Cookie": _cookie_of(back, "neurolang_request")}
     assert _json_at(port, "GET", "/login/request", asking)[1] == {
         "orcid": ORCID_NEW, "name": "Sofia Garcia", "requested": False}
-    assert _json_at(port, "POST", "/login/request", asking,
-                    {"message": "PhD student of the lab"})[0] == 200
+    # an address, if given, is one
+    for bad in ("not an address", "a@b.c\r\nBcc: x@y.z", "a@b.c" * 60):
+        assert _json_at(port, "POST", "/login/request", asking, {
+            "message": "x", "email": bad})[0] == 400
+    assert _json_at(port, "POST", "/login/request", asking, {
+        "message": "PhD student of the lab",
+        "email": " sofia@example.org "})[0] == 200
     assert _json_at(port, "GET", "/login/request", asking)[1]["requested"]
     assert _json_at(port, "GET", "/login/request")[0] == 403  # no sign-in
     # the admins see it, and approve it in a group
@@ -2943,10 +2963,13 @@ def test_an_unknown_orcid_id_asks_for_an_account(orcid_server, tmp_path):
     state = _json_at(port, "GET", "/admin/api/state", admin)[1]
     assert state["orcid"] is True
     [asked] = state["requests"]
-    assert (asked["orcid"], asked["name"], asked["message"]) == (
-        ORCID_NEW, "Sofia Garcia", "PhD student of the lab")
+    assert (asked["orcid"], asked["name"], asked["message"],
+            asked["email"]) == (ORCID_NEW, "Sofia Garcia",
+                                "PhD student of the lab", "sofia@example.org")
     assert _json_at(port, "POST", "/admin/api/approve-request", admin,
                     {"name": ORCID_NEW, "groups": ["lab"]})[0] == 200
+    for kept in (users.path, serve.orcid.requests_path(users.path)):
+        assert "sofia@example.org" not in kept.read_text()  # gone with it
     assert users.groups(ORCID_NEW) == ["lab"]
     assert users.current()[ORCID_NEW]["orcid_name"] == "Sofia Garcia"
     assert _json_at(port, "GET", "/admin/api/state", admin)[1][
@@ -2970,8 +2993,10 @@ def test_the_admins_are_mailed_a_request_of_an_account(serve, tmp_path):
     try:
         _, back = _sign_in(port, "c-new")
         asking = {"Cookie": _cookie_of(back, "neurolang_request")}
-        _json_at(port, "POST", "/login/request", asking, {"message": "hi"})
-        assert mails.get(timeout=5) == (ORCID_NEW, "Sofia\nGarcia", "hi")
+        _json_at(port, "POST", "/login/request", asking,
+                 {"message": "hi", "email": "s@example.org"})
+        assert mails.get(timeout=5) == (
+            ORCID_NEW, "Sofia\nGarcia", "hi", "s@example.org")
         _json_at(port, "POST", "/login/request", asking, {"message": "me"})
         time.sleep(0.2)
         assert mails.empty()
@@ -3018,13 +3043,18 @@ def test_a_mail_tells_who_asks_for_an_account(serve, monkeypatch):
 
     monkeypatch.setattr(serve.orcid.smtplib, "SMTP", Smtp)
     serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
-                             ORCID_NEW, "Sofia\nGarcia", "PhD student")
+                             ORCID_NEW, "Sofia\nGarcia", "PhD student",
+                             "sofia@example.org")
     assert sent[0] == ("smtp.example.org", 25)
     assert sent[1]["To"] == "admin@example.org"
     assert sent[1]["Subject"] == \
         "Sofia Garcia asks for an account on the REPL"
     text = sent[1].get_content()
     assert ORCID_NEW in text and "PhD student" in text
+    assert "sofia@example.org" in text
+    serve.orcid.mail_request("smtp.example.org", 25, "admin@example.org",
+                             ORCID_NEW, "Sofia", "hi")
+    assert "(none given)" in sent[-1].get_content()
 
 
 def test_a_guest_is_asked_to_sign_in_after_their_questions(serve, tmp_path):

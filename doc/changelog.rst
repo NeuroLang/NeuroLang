@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL login page: a request of an account may give an e-mail address,
+  optional and seen by the admins only, in the console's *Account requests*
+  and in the mail of each request, so that they can write to the person
+  (it goes with the request when it is approved or declined).
 - The REPL page's *SPARQL endpoint* form has a *Live* box: it runs
   ``.ontology ENDPOINT --query '…' --live``, so that the session asks the
   endpoint at each query, instead of uploading a copy.  The admin console's
@@ -78,7 +82,8 @@ Unreleased
   when an admin sets one (the console's *Guests* section), with no key to
   bring and none of the server's but that one; its *Budgets* cap each
   guest. The same section edits a welcome message that the login page
-  shows above its form (``welcome`` of the group ``guest``).
+  shows above its form (``welcome`` of the group ``guest``).  A guest who
+  logs out ends their sessions.
 
 - The REPL page: a predicate of the query box under the pointer shows its
   documentation in a balloon (what it holds, its columns, where it comes
