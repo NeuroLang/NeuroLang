@@ -177,6 +177,8 @@ import yaml
 DOC = Path(__file__).resolve().parents[2] / "doc"
 BUNDLE_SCRIPT = DOC / "make_repl_bundle.py"
 PAGE = DOC / "_static" / "repl"
+#: The page's settings (settings.yaml, sparql) the admin console may change.
+SPARQL_RECORDS = ("records", "max_records")
 LOGO = DOC / "_static" / "logo"
 # The defaults of the options, the one place they are written.
 DEFAULTS_FILE = Path(__file__).with_name("defaults.yaml")
@@ -544,7 +546,9 @@ class EngineChoice:
     The engines the page offers, in its ``bundle.json``, which it reads when
     it opens: of the *engines* the server prepared, those the admin console
     did not turn off, and the one it starts with, *default* (the bundle's if
-    None) unless the console chose another. The console's choice is kept in
+    None) unless the console chose another; and the records a load from a
+    SPARQL endpoint asks by default and at most (``sparql``), which the
+    console may change from those of the page's ``settings.yaml``. The console's choice is kept in
     the file *saved* if given (:func:`engines_path`), which a restart reads
     again; the engines it does not name (added to ``--engine`` since) are
     offered. The server starts no session on an engine turned off.
@@ -576,6 +580,15 @@ class EngineChoice:
         off = {str(name) for name in kept.get("off", [])} & set(self.entries)
         if off != set(self.entries):  # one at least stays
             self.off = off
+        #: The records of a SPARQL endpoint's load: the console's, over the
+        #: page's settings.yaml.
+        self.sparql = {key: yaml.safe_load(
+            (PAGE / "settings.yaml").read_text())["sparql"][key]
+            for key in SPARQL_RECORDS}
+        if isinstance(kept.get("sparql"), dict):
+            self.sparql.update({key: kept["sparql"][key]
+                                for key in SPARQL_RECORDS
+                                if key in kept["sparql"]})
         if kept.get("default") in self.on():
             self.default = kept["default"]
         elif self.default in self.off:
@@ -600,7 +613,7 @@ class EngineChoice:
         return {"engines": [{"name": name, "label": entry["label"],
                              "on": name not in self.off}
                             for name, entry in self.entries.items()],
-                "default": self.default,
+                "default": self.default, "sparql": self.sparql,
                 "saved": self.saved and str(self.saved)}
 
     def change(self, on, default) -> None:
@@ -618,16 +631,35 @@ class EngineChoice:
             raise ValueError("The default engine is one of those offered")
         with self.lock:
             self.off, self.default = set(self.entries) - set(on), default
-            if self.saved:
-                write_json(self.saved, {"off": sorted(self.off),
-                                        "default": default})
-            self._write_bundle()
+            self._save()
+
+    def change_sparql(self, records, max_records) -> None:
+        """Have a load from a SPARQL endpoint ask *records* by default, and
+        at most *max_records*; keep it in the file ``saved``."""
+        try:
+            records, max_records = int(records), int(max_records)
+        except (TypeError, ValueError):
+            raise ValueError("The records are whole numbers") from None
+        if not 0 < records <= max_records:
+            raise ValueError("The default records are at least 1, and at "
+                             "most the maximum")
+        with self.lock:
+            self.sparql = {"records": records, "max_records": max_records}
+            self._save()
+
+    def _save(self) -> None:
+        if self.saved:
+            write_json(self.saved, {"off": sorted(self.off),
+                                    "default": self.default,
+                                    "sparql": self.sparql})
+        self._write_bundle()
 
     def _write_bundle(self) -> None:
         write_json(self.page.parent / "bundle.json", {
             "backend": "local",
             "engines": {name: self.entries[name] for name in self.on()},
             "default": self.default,
+            "sparql": self.sparql,
             **({"users": True} if self.users else {}),
         })
 
@@ -1373,6 +1405,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             print(f"{self.user} set the engines of the page: "
                   f"{', '.join(self.engines.on())}, starting with "
                   f"{self.engines.default}", flush=True)
+            return {"ok": True}
+        if path == "/admin/api/sparql":
+            if self.engines is None:
+                raise ValueError("No page here: the server runs no REPL of "
+                                 "its own (--local)")
+            self.engines.change_sparql(body.get("records"),
+                                       body.get("max_records"))
+            print(f"{self.user} set the records of a SPARQL endpoint's "
+                  f"load: {self.engines.sparql}", flush=True)
             return {"ok": True}
         if path == "/admin/api/update":  # and restart, if master moved
             check = update()

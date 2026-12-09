@@ -48,8 +48,10 @@ undo:                   # the history of the question and query boxes
 
 sparql:                 # the triples of a SPARQL endpoint, loaded as an ontology
   timeout_s: 120        # seconds the endpoint has to answer
+  records: 10000        # the solutions a load asks by default (its LIMIT), which the visitor may change...
+  max_records: 100000   # ...up to these; the admin console of a server sets both
   q_step: 0.1           # the weight each accepted format loses to the one before it
-  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d } WHERE { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) } LIMIT 100000"   # asked when the page gives only the address: the class hierarchy, never the whole endpoint
+  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d } WHERE { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) }"   # asked when the page gives only the address: the class hierarchy, up to the records asked
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl

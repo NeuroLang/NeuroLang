@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { acceptHeader, constructTriples, endpointFileName } from "../../../../../../../doc/_static/repl/sparql.js";
+import { acceptHeader, limitedQuery, constructTriples, endpointFileName } from "../../../../../../../doc/_static/repl/sparql.js";
 
 const answering = (status, type, body = "") => async (url, init) => {
   answering.asked = { url, init };
@@ -46,7 +46,18 @@ test("the Accept header weighs each format less than the one before", () => {
   assert.equal(acceptHeader({ "a/b": ".a", "c/d": ".c", "e/f": ".e" }), "a/b, c/d;q=0.9, e/f;q=0.8");
 });
 
-test("the query asked when the page gives only an address is a CONSTRUCT, bounded", async () => {
+test("the query asked when the page gives only an address is a CONSTRUCT, which a load bounds", async () => {
   const { SETTINGS } = await import("../../../../../../../doc/_static/repl/settings.js");
-  assert.match(SETTINGS.sparql.default_query, /^CONSTRUCT .* LIMIT \d+$/);
+  assert.match(SETTINGS.sparql.default_query, /^CONSTRUCT /);
+  assert.ok(1 <= SETTINGS.sparql.records && SETTINGS.sparql.records <= SETTINGS.sparql.max_records);
+});
+
+test("a load asks the records given, up to the most, unless the query has its LIMIT", async () => {
+  const { SETTINGS } = await import("../../../../../../../doc/_static/repl/settings.js");
+  const most = SETTINGS.sparql.max_records;
+  assert.equal(limitedQuery("CONSTRUCT {} WHERE {}", 5), "CONSTRUCT {} WHERE {} LIMIT 5");
+  assert.equal(limitedQuery("CONSTRUCT {} WHERE {} limit 7", 5), "CONSTRUCT {} WHERE {} limit 7");
+  assert.throws(() => limitedQuery("CONSTRUCT {} WHERE {}", most + 1), /records are 1 to/);
+  assert.throws(() => limitedQuery("CONSTRUCT {} WHERE {}", 0), /records are 1 to/);
+  assert.throws(() => limitedQuery(`CONSTRUCT {} WHERE {} LIMIT ${most + 1}`, 5), /over/);
 });

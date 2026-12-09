@@ -299,6 +299,13 @@
 <p><button type="submit">Save</button></p>
 </form>
 <p class="note" id="engines-note"></p>
+<h3>SPARQL endpoint loads</h3>
+<form id="sparql-form">
+  <label>Records by default <input id="sparql-records" name="records" type="number" min="1" step="1" required></label>
+  <label>At most <input id="sparql-max-records" name="max_records" type="number" min="1" step="1" required></label>
+  <button type="submit">Save</button>
+</form>
+<p class="note">The solutions (the LIMIT) a load from a SPARQL endpoint asks, in the page's SPARQL endpoint form: by default, and the most a visitor may ask. For the pages opened from now on; kept with the choice of the engines.</p>
 </section>
 
 <h2 id="sessions-h">Sessions</h2>
@@ -625,7 +632,16 @@ function showEngines(choice) {
   $("engines-note").textContent = "The engines the server prepared (--engine), those its page offers and the one it starts with (--default-engine), "
     + "for the pages opened from now on; the sessions running keep theirs. "
     + (choice.saved ? `The choice is kept in ${choice.saved}, and holds over the configuration's at the next start.` : "The choice ends with the server.");
+  $("sparql-records").value = choice.sparql.records;
+  $("sparql-max-records").value = choice.sparql.max_records;
 }
+
+$("sparql-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { records, max_records } = Object.fromEntries(new FormData(event.target));
+  change("/admin/api/sparql", { records: Number(records), max_records: Number(max_records) },
+    `A SPARQL endpoint's load asks ${records} records by default, ${max_records} at most.`);
+});
 
 $("engines-form").addEventListener("submit", (event) => {
   event.preventDefault();
