@@ -372,7 +372,7 @@ class McpSession:
             answers.append(answer)
         page = self.store.root / "index.html"
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(_index_page(answers, self.store), encoding="utf-8")
+        page.write_text(_index_page(answers), encoding="utf-8")
         return self.store.link(page)
 
     def earlier_answers(self, most: int) -> list:
@@ -652,11 +652,19 @@ class McpSession:
         """Show the accepted answer in the session, keep it, and return
         what it gives."""
         app = repl.app
+        before = repl.max_rows, app.agent_run
         frames, orders = _by_value(tools.answer_frames)
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
         repl.max_rows = self.limits["answer_rows"]
         reply = repl.submit(commented)
+        if reply.failed:  # app.results are those of an earlier query
+            repl.max_rows, app.agent_run = before
+            return _text(
+                "The answer is rejected: running it in the session "
+                f"failed:\n{reply.html.strip()}\n"
+                "Correct it and call final_answer again.", True
+            )
         answer = Answer(
             f"a{len(self.answers) + 1}", question,
             commented, commented, explanation,
@@ -694,10 +702,6 @@ class McpSession:
             *(_markdown_table(table, orders[n] if n < len(orders) else "")
               for n, table in enumerate(reply.tables)),
         ]
-        if reply.failed:
-            text.append(
-                f"**Running it failed:**\n```\n{reply.html.strip()}\n```"
-            )
         text.append("### Files\n" + "\n".join(
             f"- [{_link_title(name)}]({link})" for name, link in links.items()
         ))
@@ -838,30 +842,23 @@ def _link_title(name: str) -> str:
     return title[0].upper() + title[1:] + (f": {part}" if part else "")
 
 
-def _index_page(answers, store) -> str:
+def _index_page(answers) -> str:
     """The page of the answers of a session: each with its question, its
     glass brain and the links to its files, relative to the page."""
     items = []
     for answer in reversed(answers):
-        folder = store.root / answer.id
-        brain = folder / "glass-brain.png"
         files = [
-            (name, path.name) for name, path in (
-                (name, folder / path) for name, path in (
-                    ("Interactive viewer", "view.html"),
-                    ("NIfTI image", "result.nii.gz"),
-                    ("Rows (CSV)", "rows.csv"),
-                    ("Graph of the query", "graph.html"),
-                    ("Query (Datalog)", "query.dl"),
-                )
-            ) if path.exists()
+            (_link_title(name), link.rpartition("/")[2])
+            for name, link in sorted(
+                answer.links.items(), key=lambda item: _link_rank(item[0])
+            ) if name != "index"
         ]
         items.append(
             f"<section><h2>{html.escape(answer.id)}: "
             f"{html.escape(answer.question or '(no question)')}</h2>"
             f"<p>{html.escape(answer.explanation)}</p>"
             + (f'<img src="{answer.id}/glass-brain.png" alt="">'
-               if brain.exists() else "")
+               if "glass-brain" in answer.links else "")
             + "<p>" + " · ".join(
                 f'<a href="{answer.id}/{file}">{html.escape(name)}</a>'
                 for name, file in files
