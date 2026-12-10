@@ -36,7 +36,15 @@ button.v.on.n{background:var(--no);color:#fff;border-color:var(--no)}
  <label>Status <select id="status"><option value="">all</option><option value="todo">unreviewed</option><option value="pertinent">pertinent</option><option value="not_pertinent">not pertinent</option></select></label>
  <input id="search" placeholder="search text / id">
 </div></header>
-<main><details id="tdoc" open><summary><b>What the H templates are</b></summary><div id="tbody"></div></details><p class="note" id="pnote"></p><div id="list"></div></main>
+<main><details id="gdoc" open><summary><b>How the gold answers were found</b></summary>
+<p class="note" style="color:var(--fg)">The gold answer is an exact probability computed by plain Python, without NeuroLang, pySDD or ProvSQL, so the engines being benchmarked never produce their own answer key.</p>
+<ol class="note" style="color:var(--fg)">
+<li><b>Model.</b> Tables are probabilistic: each uncertain row (a QTL <i>test_evidence</i> row, a dataset's <i>dataset_reliable</i> row, an <i>indication_success</i> row, a <i>snp_causal</i> row) holds independently with its own probability; certain rows (e.g. drug targets, MeSH parent links) always hold; a missing row never holds. A dataset's reliability row is shared by every gene using that dataset, which is what makes the events correlated.</li>
+<li><b>Event.</b> For each question instance, <code>gold_hard.py</code> builds the event as a tree over rows (any / all / not / at-least-k / counts compared), from the data only; the recursion templates follow <i>mesh_parent</i> links to collect a heading's subtree. For "given" questions (H12–H15) the answer is P(event and given) / P(given).</li>
+<li><b>Exact value.</b> Up to 20 uncertain rows, <code>gold.py</code> enumerates all 2<sup>m</sup> possible worlds. Beyond that, <code>hard_algebra.py</code> builds a reduced ordered BDD of the event (<code>dd</code> package) and sums it by Shannon expansion, P(f) = (1&minus;p<sub>v</sub>)P(low) + p<sub>v</sub>P(high).</li>
+<li><b>Checks.</b> Enumeration and BDD agree to 1e-9 on 20 instances per template; a Monte Carlo estimate with its standard error (shown on each question) is a third, independent check. Later, a hand-written NeuroLang program and a hand-written ProvSQL query per template matched the gold (within 1e-3) wherever the engine answered; none was ever wrong.</li>
+<li><b>Instance selection.</b> Instances were drawn with a fixed seed and kept only if the lineage has 2 to 80 uncertain rows, the gold lies in [0.02, 0.98], and it differs by more than 0.002 from the other instances of its template (so a constant guess cannot score).</li>
+</ol></details><details id="tdoc" open><summary><b>What the H templates are</b></summary><div id="tbody"></div></details><p class="note" id="pnote"></p><div id="list"></div></main>
 <script>
 let Q=[],FB={},T={};
 const $=id=>document.getElementById(id);
