@@ -23,7 +23,9 @@ Unreleased
   endpoints loaded without error, each with its query, records, file name,
   description and *Live* box, kept in the browser (``history.endpoints`` of
   ``settings.yaml``); choosing one refills the form, for *Load* to load it
-  again, and *Forget* removes it.
+  again, and *Forget* removes it.  The form shows its default query in the
+  box; with *Live* checked the query is required and *Records* is hidden (the
+  server's ``max_rows`` caps a live relation's rows).
 - ``.ontology … --description TEXT`` tells the query assistant what an
   ontology is about: the text, on one line and cut at
   ``ontology.description_chars`` characters, ends the ontology's line of the

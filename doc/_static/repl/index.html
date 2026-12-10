@@ -680,13 +680,13 @@
       <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
         <div id="endpoint-recent" hidden><label>Recent endpoints <select id="endpoint-recent-menu"><option value="">Choose one to fill the form</option></select></label> <button id="endpoint-forget" type="button" class="ghost" title="Forget the endpoint chosen in the menu">Forget</button></div>
         <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
-        <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="optional: without one, the endpoint's class hierarchy (its rdfs:subClassOf triples) is asked"></textarea></label>
+        <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="required for a live load; without one, a copy asks the endpoint's class hierarchy (its rdfs:subClassOf triples)"></textarea></label>
         <label>Records <input id="endpoint-records" type="number" min="1" step="1" required title="The solutions asked at most (the query's LIMIT, unless it has one)"></label>
         <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
         <label>Description for the assistant <textarea id="endpoint-description" rows="3" placeholder="optional, e.g. Anatomy of the human brain: its classes are regions, subClassOf nests them"></textarea><span class="note">The assistant reads it to know what the ontology is about and what its classes and properties mean.</span></label>
         <label class="check"><input id="endpoint-live" type="checkbox"> Live: the session asks the endpoint at each query, instead of a copy</label>
         <div class="toolbar"><button id="endpoint-load" class="primary">Load</button> <button id="endpoint-cancel" type="button" class="ghost">Cancel</button></div>
-        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: on a server, which asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow. <em>Records</em> limits the ontology's triples, while the rows of each live relation are capped by the server's <code>max_rows</code>.</p>
+        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: on a server, which asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow. <em>Records</em> limits the triples of a copy; a live load needs its query and has no <em>Records</em>: the server's <code>max_rows</code> caps the rows of each live relation.</p>
       </form>
     </section>
 

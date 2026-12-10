@@ -615,6 +615,7 @@ async function loadEngines() {
   Object.assign(SETTINGS.sparql, bundle.sparql);
   $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
   const engines = Object.entries(bundleEngines(bundle));
   engineSelect.replaceChildren(
     ...engines.map(([name, entry]) => Object.assign(document.createElement("option"), { value: name, textContent: entry.label })),
@@ -1424,7 +1425,12 @@ endpointForm.addEventListener("keydown", (event) => {
   if (event.key === "Escape") $("endpoint-cancel").click();
 });
 $("endpoint-live").addEventListener("change", (event) => {
-  $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
+  const live = event.target.checked;
+  $("endpoint-name").disabled = live; // a live load uploads no file
+  $("endpoint-query").required = live; // a live load has no default query
+  // nor a copy to limit: the server's max_rows caps the rows of its relations
+  $("endpoint-records").disabled = live;
+  $("endpoint-records").parentElement.hidden = live;
 });
 // The recent endpoints: one chosen refills the form, for its Load button.
 const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description"];
@@ -1454,10 +1460,9 @@ endpointForm.addEventListener("submit", async (event) => {
   if (document.body.hasAttribute("data-busy")) return;
   const [url, query, stem, records, description] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
   const loaded = { url, query, name: stem, records, description, live: $("endpoint-live").checked };
-  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   if (loaded.live) {
     try {
-      const command = liveCommand(url, asked, description);
+      const command = liveCommand(url, query, description);
       showEndpointForm(false);
       run(command, { remember: true, endpoint: loaded });
     } catch (error) {
@@ -1465,6 +1470,7 @@ endpointForm.addEventListener("submit", async (event) => {
     }
     return;
   }
+  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
   endpointAsk = new AbortController();

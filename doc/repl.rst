@@ -270,8 +270,8 @@ after ``sparql.timeout_s`` seconds.  With *Live* checked, the page runs
 ``.ontology ENDPOINT --query '…' --live`` instead, the query on one line:
 on a server, the session, not the browser, asks the endpoint (one its
 admins allow), for the classes and properties, then for their rows at each
-query.  *Records* limits the ontology's triples, while the rows of each live
-relation are capped by the server's ``max_rows``.
+query.  A live load needs its query and has no *Records*: the server's
+``max_rows`` caps the rows of each live relation.
 *Description for the assistant* is optional: the form adds it to the
 statement as ``--description``, so that the query assistant knows what the
 ontology is about (see above).
