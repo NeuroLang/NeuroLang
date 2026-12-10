@@ -24,7 +24,8 @@ from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import _body_atoms
 from neurolang_apps.utils.llm.context import datalog_name
-from neurolang_apps.utils.sparql_endpoint import iri_n3
+from neurolang_apps.utils.predicate_catalog import program_documentation
+from neurolang_apps.utils.sparql_endpoint import iri_n3, live_relations
 from .provenance import (
     _add_rule_sorts,
     _datalog_queries,
@@ -73,16 +74,26 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     local name of, an entity of a stored relation (entity, label) of the
     predicates *label_predicates* whose label is another string. Only
     stored relations are read: a rule defining a predicate is not run; a
-    live relation is asked for the labels of the IRIs of *program*.
+    live relation is asked for the labels of the IRIs of *program*. A
+    documented live relation *program* reads has its description noted.
     """
     rules, queries = _datalog_queries(nl, program)
-    constants = {
-        e.value for formula in (*rules, *queries.values())
+    expressions = [
+        e for formula in (*rules, *queries.values())
         for _, e in expression_iterator(formula)
+    ]
+    constants = {
+        e.value for e in expressions
         if isinstance(e, Constant) and isinstance(e.value, str)
     }
     symbol_table = nl.program_ir.symbol_table
-    notes = []
+    documentation = program_documentation(nl.program_ir)
+    notes = [
+        f"{name} is {documentation[name].description}"
+        for name in sorted(live_relations(nl) & documentation.keys() & {
+            e.name for e in expressions if isinstance(e, Symbol)
+        })
+    ]
     for name in label_predicates:
         rows = relation_rows(symbol_table.get(Symbol(name)))
         if isinstance(rows, OnDemandRelationalAlgebraSet):

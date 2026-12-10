@@ -250,6 +250,7 @@ ACCEPT_JSON = "application/sparql-results+json"
 #: What an atom of a live relation asks: its columns ``?v0``, ``?v1``…, the
 #: IRIs of the body in ``VALUES``, and the triples of the relation.
 LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
+LABEL_PREDICATE = "http://www.w3.org/2000/01/rdf-schema#label"
 LIVE_TRIPLES = {
     1: "?v0 a {iri} .",
     2: "?v0 {iri} ?v1 .",
@@ -633,3 +634,48 @@ def register_live_relations(nl, entry, before, bound_before=()):
         except KeyError:
             pass
         symbol_table[symbol.cast(marker.type)] = marker
+    document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
+                  LiveRelation(entry["endpoint"], "", 1, limits, unconfined))
+
+
+def document_live(nl, names, relation: LiveRelation) -> None:
+    """
+    Document the live relations *names*, ``(name, iri)`` pairs of the
+    endpoint of *relation*, with ``label (iri)``, as ``.document`` does:
+    the labels of their IRIs are asked ``batch_iris`` at a time, the
+    untagged one, else of a language of ``text_languages``. A relation
+    without such a label, or whose labels the endpoint does not give,
+    stays undocumented.
+    """
+    languages = _limits(relation)["text_languages"]
+    size = int(_limits(relation)["batch_iris"])
+    for start in range(0, len(names), size):
+        batch = names[start:start + size]
+        try:
+            bindings, most = run_select(relation, lambda limit:
+                                        LIVE_QUERY.format(
+                columns="?v0 ?v1",
+                values="VALUES ?v0 { " + " ".join(
+                    rdflib.URIRef(iri).n3() for _, iri in batch
+                ) + " } ",
+                triples=LIVE_TRIPLES[2].format(
+                    iri=rdflib.URIRef(LABEL_PREDICATE).n3()
+                ),
+                limit=limit,
+            ))
+        except Exception:  # a confined session asks no endpoint either
+            LOG.warning("The labels of %d live relations of %s were not "
+                        "fetched", len(batch), relation.endpoint,
+                        exc_info=True)
+            continue
+        labels = {}
+        for row in bindings[:most]:
+            tag = row["v1"].get("xml:lang")
+            if tag is None or tag in languages:
+                labels.setdefault(row["v0"]["value"], []).append(
+                    (tag is not None, row["v1"]["value"])
+                )
+        for name, iri in batch:
+            if iri in labels:
+                _, label = min(labels[iri])
+                nl.document_predicate(name, f"{label} ({iri})", replace=True)

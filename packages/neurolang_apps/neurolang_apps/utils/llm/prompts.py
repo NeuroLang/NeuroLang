@@ -168,7 +168,9 @@ Work in steps:
    the kind of rows the question asks for, and correct it otherwise.
    Name an entity that has a label by its label, through the predicate
    of its labels, never by its identifier or IRI, and return the labels
-   of the answers: the reader checks the query by reading it.
+   of the answers: the reader checks the query by reading it. A
+   predicate with an opaque name (BFO_0000050) is explained by its
+   description: write that label as a `%` comment after its atom.
 3. As soon as run_query shows the right rows, call final_answer with
    its explanation only: the query you ran last is the answer (give
    `query` only to answer with another one). Return what the question asks for and, as answers of

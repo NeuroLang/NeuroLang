@@ -55,11 +55,10 @@ Unreleased
   (``rdf-schema:label``).
   A query naming an entity of a live label relation by its IRI gets the
   note that names it by its label, asked of the endpoint by its full IRI.
-- ``.ontology --names label`` (``names: label`` of an engine's ontology)
-  names a class or property by its label made a name (``part_of`` for a
-  property labelled "part of"), if no other entity's label makes it, else
-  by its local name, so that a query reads as its labels: on Ubergraph,
-  ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)``.
+  A live relation with an opaque name (``BFO_0000050``) is documented
+  with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
+  asked of the endpoint once for all the new ones: the assistant's schema
+  and the note of a query reading it say what it is.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

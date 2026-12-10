@@ -1019,8 +1019,10 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         query = request.data.decode()
         if "CONSTRUCT" in query:
             return Reply(TRIPLES, "application/n-triples")
-        queries.append(query)
-        rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+        rows = []  # none are labelled
+        if "label" not in query:
+            queries.append(query)
+            rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
                      "application/sparql-results+json")
 

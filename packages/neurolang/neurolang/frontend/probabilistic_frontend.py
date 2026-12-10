@@ -372,10 +372,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             ``local`` names classes and properties by their local name
             (``Dean``, ``rdf-schema:label``); ``prefixed`` by the
             prefixes the files declare (``pv:name``, ``rdfs:label``)
-            and the ``prefixes``, else by their full IRI; ``label`` by
-            their label made an identifier (``part_of``) when it is
-            unique and no other entity's local name, else by their
-            local name.
+            and the ``prefixes``, else by their full IRI.
         prefixes : dict, optional
             more prefixes for ``names="prefixed"``, from prefix to
             namespace, such as ``{"cogat":

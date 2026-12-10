@@ -230,9 +230,7 @@ file, or downloads an address into the engines' data directory:
 
 ``--individuals`` also loads every triple as a fact, ``--names prefixed``
 names the predicates by the prefixes of the file (``pv:Employee``) rather
-than by their local name, ``--names label`` by their label made a name
-(``part_of`` for a property labelled "part of", if no other entity's label
-makes it), and ``--format`` gives the format of the file
+than by their local name, and ``--format`` gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
 SPARQL endpoint, of which only these triples are read
@@ -241,7 +239,12 @@ SPARQL endpoint, of which only these triples are read
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
 With ``--live``, only the ontology is read: its classes and properties are
-asked of the endpoint when a query reads them, and nothing is kept.
+asked of the endpoint when a query reads them, and nothing is kept.  A
+live predicate is documented with its ``rdfs:label`` and its IRI, asked
+once for all of them when the ontology is loaded (``part of
+(http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
+that the assistant and a reader of a query see what an opaque name stands
+for; a failed request leaves them undocumented.
 
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
@@ -399,7 +402,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
