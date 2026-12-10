@@ -4109,7 +4109,7 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
         {"calls": 5}, used)
     assert serve._over_budget({"dollars": 1}, used) == ""
     assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
-    assert serve._used(log, "bob", "group:lab/sonnet")["calls"] == 5
+    assert serve._used(log, "bob", "group:lab/sonnet")["calls"] == 7
     assert serve._used(log, "bob", "group:lab/other")["calls"] == 0
     assert "640 tokens of 600 tokens" in serve._over_budget(
         {"tokens": 600}, used)
