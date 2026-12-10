@@ -164,7 +164,13 @@ class AssistantConfig:
     *label_predicates* name the relations (entity, label) of the labels
     of the entities: a query naming a labelled entity by its identifier
     or IRI gets a note, to name it with its label, which its reader can
-    check (only stored relations are read).
+    check (only stored relations are read). *max_calls* is the most
+    requests to the model of one question, all included; none for no
+    limit. A question reaching it fails with its usage counted; the
+    verification and the comments of rules, which it also stops, are
+    skipped as for any other failure of the model. The turns of the
+    provider Claude Code are bounded by *max_steps* only (they still
+    count in the log, so in *monthly_calls*).
     """
 
     # Their defaults are those of defaults.yaml.
@@ -186,6 +192,7 @@ class AssistantConfig:
     label_predicates: list = field(
         default_factory=lambda: list(_ASSISTANT["label_predicates"])
     )
+    max_calls: Optional[int] = _ASSISTANT["max_calls"]
 
 
 @dataclass(frozen=True)
@@ -329,6 +336,17 @@ def _check_claude_code(provider: ProviderConfig) -> None:
         )
 
 
+def calls_of(calls) -> int:
+    """Return the number of *calls* to a model, a whole number above 0."""
+    number = calls
+    if isinstance(calls, float) and calls.is_integer():
+        number = int(calls)
+    if isinstance(number, bool) or not isinstance(number, int) \
+            or number < 1:
+        raise ValueError("is a whole number of calls, above 0")
+    return number
+
+
 def _assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
@@ -341,6 +359,11 @@ def _assistant(entry) -> AssistantConfig:
     assistant = AssistantConfig(**entry)
     _check_choice(assistant.strategy, STRATEGIES, "strategy")
     _check_choice(assistant.language, LANGUAGES, "language")
+    if assistant.max_calls is not None:
+        try:
+            assistant.max_calls = calls_of(assistant.max_calls)
+        except ValueError as error:
+            raise LLMConfigError(f"max_calls {error}.") from None
     return assistant
 
 

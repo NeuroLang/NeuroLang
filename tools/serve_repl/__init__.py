@@ -243,6 +243,9 @@ SIGN_UP_NOTE = ('<p><a href="/logout">Sign in with ORCID</a> and ask for an '
                 "account to go on with your own sessions.</p>")
 #: The characters of the welcome message of the login page, at most.
 WELCOME_MAX = 2000
+#: The limits of an assistant on the calls to its model, by question
+#: (``max_calls``) and by month of each of its users (``monthly_calls``).
+CALL_LIMITS = ("max_calls", "monthly_calls")
 BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
 # The variables of a session's process telling its user's assistant (JSON:
 # provider, model, base_url, key) and that they may not give their own key.
@@ -2065,8 +2068,16 @@ class LocalHandler(Handler):
             return self._json(backend.start(body["engine"]))
         if action == "submit":
             if self.users and _asks(body["text"]):
+                activity = getattr(self.sessions, "activity", None)
                 over = _over_budget(self.users.budget(self.user), _used(
-                    getattr(self.sessions, "activity", None), self.user))
+                    activity, self.user))
+                assistant = self.users.assistant(self.user) or {}
+                if not over and assistant.get("monthly_calls") \
+                        and not backend.page_key():  # not counted: theirs
+                    over = _over_budget(
+                        {"calls": assistant["monthly_calls"]},
+                        _used(activity, self.user, assistant["id"]),
+                        assistant["id"])
                 if over:
                     return self._json({
                         "html": f"<pre>{over}</pre>", "failed": True,
@@ -2428,7 +2439,9 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
     """Check the assistants of *entry*: ``llm``, its ``provider``,
     ``model``, ``base_url``, ``key`` and ``price`` (its ``input`` and
     ``output``, in dollars a million tokens), ``effort`` and ``timeout``
-    (seconds a request to the model may take), and ``llms``,
+    (seconds a request to the model may take), ``max_calls`` (the most
+    requests to the model a question makes) and ``monthly_calls`` (the
+    most a user makes a month through it), and ``llms``,
     more of them by
     name (``llm`` is the one named ``default``), ``llm_default``, the name
     of the one its users have unless they choose; ``own_key``, whether its
@@ -2459,6 +2472,15 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
             except ValueError as error:
                 sys.exit(f"{path}: the timeout of the {what} of {owner} "
                          f"{error}")
+        from neurolang_apps.utils.llm.config import calls_of
+
+        for limit in CALL_LIMITS:
+            if llm.get(limit) is not None:
+                try:
+                    kept[limit] = calls_of(_number(llm[limit]))
+                except ValueError as error:
+                    sys.exit(f"{path}: the {limit} of the {what} of {owner} "
+                             f"{error}")
         return kept
 
     if entry.get("llm") is not None:
@@ -2498,16 +2520,29 @@ def _timeout_of(timeout) -> float:
     return seconds
 
 
+def _number(text):
+    """Return *text*, a number of a form, as a number if it is one."""
+    try:
+        return float(text) if isinstance(text, str) else text
+    except ValueError:
+        return text
+
+
+#: What a monthly budget caps, with its unit as the refusal says it.
+BUDGET_UNITS = {"dollars": "$", "tokens": " tokens", "calls": " LLM calls"}
+
+
 def _budget_of(budget) -> dict:
     """Return the monthly *budget* a user or group may spend, its
-    ``dollars`` and its ``tokens`` (sent and received), each if given."""
-    if not isinstance(budget, dict) or set(budget) - {"dollars", "tokens"}:
-        raise ValueError("is its dollars and its tokens a month")
+    ``dollars``, its ``tokens`` (sent and received) and its ``calls`` to
+    the model, each if given."""
+    if not isinstance(budget, dict) or set(budget) - set(BUDGET_UNITS):
+        raise ValueError("is its dollars, its tokens and its calls a month")
     try:
         kept = {k: (float if k == "dollars" else int)(budget[k])
-                for k in ("dollars", "tokens") if budget.get(k) is not None}
+                for k in BUDGET_UNITS if budget.get(k) is not None}
     except (TypeError, ValueError):
-        raise ValueError("is numbers: dollars and tokens") from None
+        raise ValueError("is numbers: dollars, tokens and calls") from None
     if any(v < 0 for v in kept.values()):
         raise ValueError("is not negative")
     return kept
@@ -2704,9 +2739,9 @@ class Users:
             write_json(self.path.with_name("prices.json"), prices)
 
     def budget(self, name: str) -> dict:
-        """The most *name* may spend a month (``dollars``, ``tokens``): as
-        they say, else as the first of their groups, by name, that says;
-        none (``{}``) if no one does."""
+        """The most *name* may spend a month (``dollars``, ``tokens``,
+        ``calls``): as they say, else as the first of their groups, by name,
+        that says; none (``{}``) if no one does."""
         entry = self._entry(name)
         if entry.get("budget"):
             return entry["budget"]
@@ -2826,7 +2861,8 @@ class Users:
     def copy_assistants(self, source: str, targets, name: str = "",
                         replace: bool = False) -> list:
         """Copy the assistant *name* (all, if none) of *source* to each of
-        *targets*, with its model, key, effort and price; each one is a
+        *targets*, with its model, key, effort, price, limits and
+        timeout; each one is a
         user's name or ``group:NAME`` (a new group is made, as
         :meth:`change_group` does). One that a target has already by that
         name is kept, unless *replace*. Return the targets that changed."""
@@ -3128,21 +3164,29 @@ def _mcp_digest(token: str) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
 
-def _used(activity, user: str) -> dict:
-    """What *user* spent this month on a key but their own in the page:
-    ``tokens`` and ``dollars`` (those of the answers that have them)."""
+def _used(activity, user: str, assistant: str = "") -> dict:
+    """What *user* spent this month on a key but their own in the page, or
+    on the *assistant* (its id) if given: ``calls``, ``tokens`` and
+    ``dollars`` (those of the answers that have them)."""
     rows = [r for r in (activity.spend(_month_start(), user=user)
-                        if activity else []) if r["key"] != "page"]
-    return {"tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
+                        if activity else [])
+            if r["key"] == assistant or not assistant and r["key"] != "page"]
+    return {"calls": sum(r["calls"] or 0 for r in rows),
+            "tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
                           for r in rows),
             "dollars": round(sum(r["cost"] or 0 for r in rows), 4)}
 
 
-def _over_budget(budget: dict, used: dict) -> str:
+def _over_budget(budget: dict, used: dict, assistant: str = "") -> str:
     """Say what is over of the monthly *budget* by what is *used*, or
-    nothing."""
-    for key, unit in (("dollars", "$"), ("tokens", " tokens")):
+    nothing; *assistant* (its id) says the limit is the assistant's."""
+    for key, unit in BUDGET_UNITS.items():
         if key in budget and used[key] >= budget[key]:
+            if assistant:
+                return (f"The assistant {assistant} is at its limit of "
+                        f"the month for you: {used[key]:g} of "
+                        f"{budget[key]:g}{unit}. Ask an admin to raise it "
+                        "or to choose another assistant for you.")
             return (f"Your budget of the month is spent: {used[key]:g}"
                     f"{unit} of {budget[key]:g}{unit}. Ask an admin for "
                     "more, or give your own key in the AI assistant panel.")
@@ -3199,6 +3243,8 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
     ``custom``), ``key`` (the key it had kept if none is given, for the
     same provider and address only) and ``price`` (``input`` and
     ``output``, dollars a million tokens; the one it had if not given),
+    ``max_calls`` and ``monthly_calls`` (see :func:`_read_assistant`; the
+    ones it had if not given, 0 removes them),
     named ``name`` (``default``, the ``llm``, if none), or with
     ``remove`` to remove it, or False to remove the default, None to
     leave it; *own_key* and *claude_code* (whether the sessions may use the
@@ -3237,7 +3283,7 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
 
 def _change_budget(entry: dict, budget) -> None:
     """Change the monthly budget of a user's or group's *entry*:
-    *budget*'s ``dollars`` and ``tokens`` (one left out or empty is
+    *budget*'s ``dollars``, ``tokens`` and ``calls`` (one left out or empty is
     removed), or False to remove it, None to leave it."""
     if budget is None:
         return
@@ -3307,6 +3353,16 @@ def _assistant_of(llm: dict, old: dict) -> dict:
             kept["timeout"] = _timeout_of(timeout)
         except ValueError as error:
             raise ValueError(f"A timeout {error}") from None
+    for limit in CALL_LIMITS:  # 0 removes it, none keeps the old one
+        calls = old.get(limit) if llm.get(limit) in (None, "") \
+            else llm[limit]
+        if calls and calls not in ("0", "0.0", 0):
+            from neurolang_apps.utils.llm.config import calls_of
+
+            try:
+                kept[limit] = calls_of(_number(calls))
+            except ValueError as error:
+                raise ValueError(f"The {limit} {error}") from None
     price = llm.get("price") or old.get("price")
     if price:
         try:

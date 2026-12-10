@@ -13,6 +13,7 @@ assistant:
   strategy: react         # react: agent exploring the engine; icl: few-shot
   language: auto          # auto or datalog
   max_steps: 16           # ReAct: most tool calls until its final answer
+  max_calls: null         # ReAct and ICL: most requests of a question; null: no limit
   max_repairs: 3          # ICL: rounds of reprompting with the query error
   few_shot_k: 6           # example questions in the prompt
   samples: 1              # answers voted on (self-consistency)
