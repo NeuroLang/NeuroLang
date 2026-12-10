@@ -411,16 +411,17 @@ class ChaseNamedRelationalAlgebraMixin:
         and it is not on demand, or is, without constants, and its source
         gave no rows for it, asked already (:meth:`_source_rows`). The rule
         then derives nothing, and is neither translated nor solved."""
-        self._check_predicate_arities(predicates)
-        if not hasattr(self, "_builtins"):
-            self._builtins = self.datalog_program.builtins()
+        self._check_predicate_arities(
+            predicates, _RelationsOrEmpty(restriction_instance, instance)
+        )
+        builtins = self._builtin_symbols()
         sourced = self._sourced_relations()
         for atom in predicates:  # positive: a negated atom is not here
             functor = getattr(atom, "functor", None)
             if (
                 not isinstance(atom, FunctionApplication)
                 or not isinstance(functor, Symbol)
-                or functor in self._builtins
+                or functor in builtins
                 or functor in restriction_instance or functor in instance
             ):
                 continue
@@ -433,12 +434,23 @@ class ChaseNamedRelationalAlgebraMixin:
                 isinstance(arg, Constant) for arg in atom.args
             ):
                 continue
-            rows = self.__dict__.get("on_demand_batches", {}).get(
-                sourced[functor].source, {}
-            ).get(functor)  # only if asked already: never asked for this
+            rows = self._asked_rows(functor)
             if rows is not None and rows.value.is_empty():
                 return True
         return False
+
+    def _asked_rows(self, functor):
+        """The rows of the on-demand relation *functor* its source gave
+        in a batch, or None if it was not asked yet."""
+        source = self._sourced_relations()[functor].source
+        return self.__dict__.get("on_demand_batches", {}).get(
+            source, {}
+        ).get(functor)
+
+    def _builtin_symbols(self):
+        if not hasattr(self, "_builtins"):
+            self._builtins = self.datalog_program.builtins()
+        return self._builtins
 
     @_cached_in_chase
     def _sourced_relations(self):
@@ -486,6 +498,7 @@ class ChaseNamedRelationalAlgebraMixin:
                 for union in idb.values()
                 for rule in getattr(union, "formulas", ())
                 for atom in self._relational_atoms((rule.antecedent,))
+                if not any(isinstance(arg, Constant) for arg in atom.args)
             }
             relations = {
                 k: v for k, v in self._sourced_relations().items()
@@ -594,10 +607,7 @@ class ChaseNamedRelationalAlgebraMixin:
 
     @_cached_in_chase
     def translate_conjunction_to_named_ra(self, conjunction, columns=None):
-        if not hasattr(self, "_builtins"):
-            self._builtins = self.datalog_program.builtins()
-
-        builtin_symbols = self._builtins
+        builtin_symbols = self._builtin_symbols()
         rsw = ReplaceSymbolWalker(builtin_symbols)
         conjunction = rsw.walk(conjunction)
         traslator_to_named_ra = TranslateToNamedRAWithNaryJoins()
