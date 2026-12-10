@@ -278,8 +278,10 @@ def _cell(value):
     return cell_text(value)
 
 
-# The commands that end a terminal session, which a page cannot end.
-TERMINAL_COMMANDS = (".quit", ".exit")
+# The commands of a terminal that a page has no use for: those that end the
+# session, which a page cannot end, and the full-screen table viewer, which
+# the page has its own of.
+TERMINAL_COMMANDS = (".quit", ".exit", ".browse")
 
 # The sort of the studies of the engines whose studies are those of PubMed.
 STUDY_SORT = "study"
