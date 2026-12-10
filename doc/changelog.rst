@@ -54,7 +54,7 @@ Unreleased
   in a column, so that the assistant finds a class by its label
   (``rdf-schema:label``).
   A query naming an entity of a live label relation by its IRI gets the
-  note that names it by its label, asked of the endpoint for that IRI.
+  note that names it by its label, asked of the endpoint by its full IRI.
 - ``.ontology --names label`` (``names: label`` of an engine's ontology)
   names a class or property by its label made a name (``part_of`` for a
   property labelled "part of"), if no other entity's label makes it, else

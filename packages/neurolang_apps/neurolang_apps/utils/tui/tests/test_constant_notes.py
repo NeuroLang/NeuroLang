@@ -154,7 +154,7 @@ def test_a_query_naming_an_entity_by_identifier_is_noted(entity, constant):
     ) == [
         f"{constant.strip('<>\'')!r} is an identifier, labelled 'pain' in "
         "neurolang:label: name it by its label, e.g. "
-        "neurolang:label(x, 'pain'), so the query can be checked by "
+        "`neurolang:label`(x, 'pain'), so the query can be checked by "
         "reading it."
     ]
     by_label = "ans(s) :- neurolang:label(t, 'pain'), mentions(s, t)"
