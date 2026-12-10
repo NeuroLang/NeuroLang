@@ -305,7 +305,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         endpoint, read without constants: the IRIs of those of each arity
         asked together, ``batch_iris`` at a time (:func:`fetch_batch`)."""
         rows = {}
-        for arity in (1, 2):
+        for arity in LIVE_TRIPLES:
             of_arity = {
                 s: r.relation for s, r in relations.items()
                 if r.relation.arity == arity

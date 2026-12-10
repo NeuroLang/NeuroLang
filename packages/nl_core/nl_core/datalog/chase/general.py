@@ -612,6 +612,7 @@ class ChaseStratified(ChaseGeneral):
         self.chase_classes = chase_classes
         self.on_demand_rows = {}
         self.pushed_rows = {}
+        self.on_demand_batches = {}
         code = Union(tuple(self.rules))
         stratified_code, _ = stratify(code, self.datalog_program)
         self.stratified_code = stratified_code
@@ -626,6 +627,7 @@ class ChaseStratified(ChaseGeneral):
                 chase_instance.check_constraints(instance_update)
                 chase_instance.on_demand_rows = self.on_demand_rows
                 chase_instance.pushed_rows = self.pushed_rows
+                chase_instance.on_demand_batches = self.on_demand_batches
                 break
             except NeuroLangException:
                 chase_instance = None
