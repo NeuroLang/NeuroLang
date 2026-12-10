@@ -25,6 +25,10 @@ Unreleased
   the SPARQL queries its live relations sent to endpoints.  The
   steps of ``.ra`` whose rows an endpoint gave for part of a plan read
   ``from ENDPOINT (relations)``.
+  In the REPL the graph, the plans and the code are linked: clicking a node of
+  the graph marks the plans of its rule and selects the rule in the code box,
+  clicking a plan selects its node and rule, and the caret in a rule of the box
+  selects its node.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of

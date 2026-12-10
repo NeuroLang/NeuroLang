@@ -1,0 +1,36 @@
+// The rules of the code in the box, to relate each to the node of the graph and
+// the plan of the predicate it defines. A rule goes on while a bracket is open,
+// on a line that starts with a space, and after a line ending with a comma or
+// ":-", as the REPL's statements do (see layout.js); its head is the predicate
+// before the first bracket.
+
+const HEAD = /^`?([^`(\s:]+)`?\s*\(/;
+const CONTINUES = /(,|:-)\s*$/;
+
+// The [{ name, start, end }] of the rules of *text*, *end* being that of its last line.
+export function rules(text) {
+  const found = [];
+  let depth = 0, continued = false, offset = 0, current = null;
+  for (const line of text.split("\n")) {
+    if (depth <= 0 && !continued && !/^\s/.test(line) && line.trim()) {
+      const head = HEAD.exec(line); // a new statement: a rule, or a command and the like
+      current = head && !line.startsWith(".") ? { name: head[1], start: offset, end: offset } : null;
+      if (current) found.push(current);
+    }
+    if (current && line.trim()) current.end = offset + line.length;
+    for (const char of line) depth += "([{".includes(char) ? 1 : ")]}".includes(char) ? -1 : 0;
+    if (line.trim()) continued = CONTINUES.test(line);
+    offset += line.length + 1;
+  }
+  return found;
+}
+
+// The name of the predicate defined by the rule of *text* the caret at *caret* is in, or null.
+export function ruleAt(text, caret) {
+  return rules(text).find((rule) => caret >= rule.start && caret <= rule.end)?.name ?? null;
+}
+
+// The first rule of *text* defining the predicate *name*, as { start, end }, or null.
+export function ruleOf(text, name) {
+  return rules(text).find((rule) => rule.name === name) ?? null;
+}

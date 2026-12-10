@@ -24,7 +24,8 @@ import { logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { asksPlan, frameHeight, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, locateRequest, selectMessage, themeMessage, themed } from "./frames.js";
+import { ruleAt, ruleOf } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -1035,7 +1036,25 @@ let graphUrl = null; // the address of the page of the graph shown
 // they say, so that they have no scrollbars within the page, and have its theme.
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
+// The graph, the plans and the code of a query are one thing seen three ways: a node of the graph (or the
+// plan of its rule) selects its rule in the box, and the caret in a rule selects its node.
+let located = null; // the predicate the graph and the box last agreed on
+function locate(name) {
+  located = name;
+  const rule = ruleOf(editor.value, name);
+  if (!rule) return;
+  input.focus();
+  input.setSelectionRange(rule.start, rule.end);
+}
+["keyup", "click"].forEach((type) => input.addEventListener(type, () => {
+  const name = ruleAt(editor.value, input.selectionStart);
+  if (!name || name === located) return;
+  located = name;
+  document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
+}));
 window.addEventListener("message", (event) => {
+  const name = locateRequest(event, resultFrames());
+  if (name) return locate(name);
   if (asksPlan(event, resultFrames())) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;
@@ -1049,6 +1068,7 @@ window.addEventListener("message", (event) => {
 // The graph of the query a reply ran, in the graph tab, shown when the reply
 // has no table (.graph); a query that has no graph hides that of the last one.
 function showGraph({ graph, tables }) {
+  located = null; // nothing is selected in a new graph
   const shown = tables?.length > 0;
   if (!graph) {
     if (shown) $("tab-graph").hidden = true;

@@ -27,6 +27,9 @@ from neurolang_apps.utils.tui.session import no_last_query, rerun_last_query
 # What the plans printed by ``.ra`` are made of: the title of a block of
 # them, between rules.
 TITLE = ("── ", " ──")
+# The predicate a rule of a plan defines, as the graph names it: without the
+# adornment of the magic sets, nor the ``magic_`` of the filter of its rows.
+RULE = re.compile(r"^rule (?:magic_)?([^\s(^]+)")
 QUERY = re.compile(r"^(.*?): ((?:PREFIX|SELECT) .*)$")
 
 
@@ -60,9 +63,14 @@ def plans_html(text: str) -> str:
         if not body:
             parts.append(f"<h3>{html.escape(title)}</h3>")
             continue
+        rule = RULE.match(title)
+        predicate = (
+            f' data-predicate="{html.escape(rule[1])}"' if rule else ""
+        )
         parts.append(
-            f'<details class="step" open><summary><pre>{html.escape(title)}'
-            f"</pre></summary><pre>{html.escape(body)}</pre></details>"
+            f'<details class="step" open{predicate}><summary><pre>'
+            f"{html.escape(title)}</pre></summary>"
+            f"<pre>{html.escape(body)}</pre></details>"
         )
     return "".join(parts)
 
@@ -91,7 +99,32 @@ _STYLE = """
 .evaluation summary pre { display: inline; }
 .step { border: 1px solid var(--edge); border-radius: 6px; margin: .4rem 0;
   padding: .3rem .6rem; }
+.step[data-predicate] summary { cursor: pointer; }
+.step.selected { border: 2px solid var(--rule-b); padding: calc(.3rem - 1px)
+  calc(.6rem - 1px); }
 """
+
+# The blocks of the plans are the nodes of the graph: clicking a node marks the
+# plans of its rule, and clicking a plan selects the node (see query_graph.py,
+# whose page tells the selection, and its code in the REPL's box).
+_SCRIPT = """
+for (const block of document.querySelectorAll(".step[data-predicate]")) {
+  const node = () => document.querySelector(
+    `.node[data-id="${CSS.escape(block.dataset.predicate)}"]`);
+  // A click selects the block, open; on a selected one, it folds it as usual.
+  block.querySelector("summary").addEventListener("click", (event) => {
+    if (!node() || block.classList.contains("selected")) return;
+    event.preventDefault();
+    select(block.dataset.predicate);
+  });
+  document.addEventListener("graph-select", (event) => {
+    const on = event.detail === block.dataset.predicate;
+    block.classList.toggle("selected", on);
+    if (on) block.open = true;
+  });
+}
+"""
+
 
 def evaluation(plans: str, records: list) -> str:
     """Return the HTML of the *plans* printed and the SPARQL queries
@@ -107,7 +140,7 @@ def evaluation(plans: str, records: list) -> str:
             "answered the steps of the plans that read <code>from "
             f"ENDPOINT (…)</code>.</p>{sparql_html(records)}"
         )
-    return "".join(sections) + "</div>"
+    return "".join(sections) + f"</div><script>{_SCRIPT}</script>"
 
 
 def plan_page(app) -> Optional[str]:

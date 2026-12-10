@@ -1391,7 +1391,7 @@ function upstream(id) {
   }
   return seen;
 }
-function select(id) {
+function select(id, fromFrame = false) {
   const kept = id === null ? null : upstream(id);
   for (const n of svg.querySelectorAll(".node")) {
     n.classList.toggle("faded", kept !== null && !kept.has(n.dataset.id));
@@ -1403,7 +1403,17 @@ function select(id) {
   const node = nodes[id];
   detail.textContent = node
     ? `${node.label} (${node.kind})\\n\\n${node.detail}` : "";
+  document.dispatchEvent(new CustomEvent("graph-select", { detail: id }));
+  // Framed by the REPL, the node is shown in its code box, whose caret in a
+  // rule selects the node of its head in turn.
+  if (id !== null && !fromFrame && window.parent !== window)
+    parent.postMessage({ type: "neurolang-locate", predicate: id }, "*");
 }
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (event.source === window.parent && data && data.type === "neurolang-select"
+      && nodes[data.id]) select(data.id, true);
+});
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");
   select(node ? node.dataset.id : null);

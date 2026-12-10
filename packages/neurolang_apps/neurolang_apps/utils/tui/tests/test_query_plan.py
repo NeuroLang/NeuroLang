@@ -88,3 +88,27 @@ def test_plan_after_a_failing_query_shows_no_page():
     assert reply.failed
     assert not reply.graph
     assert "Error" in reply.html
+
+
+def test_a_block_of_a_rule_names_the_node_of_its_predicate():
+    """Its graph selects it, and it selects the graph's node: the head of the
+    rule without the adornment of the magic sets, nor the magic_ of its
+    filter; the blocks of strata and queries name none."""
+    page = evaluation(
+        "── deterministic stratum ──\n"
+        "── rule magic_mentions^bf_0(s) :-\n    activated(r, s) ──\n"
+        "activated(r, s) ‹4 rows›\n"
+        "── rule ans(r, t) :-\n    mentions^bf_0(s, t) ──\n"
+        "mentions^bf_0(s, t) ‹3 rows›", [],
+    )
+    assert page.count("data-predicate=") == 2
+    assert 'data-predicate="mentions"' in page and 'data-predicate="ans"' in page
+    assert "graph-select" in page
+
+
+def test_the_graph_tells_the_repl_its_selection_and_takes_it_from_it():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("A", 1)], name="activated")
+    repl = WebRepl(nl, html=True)
+    graph = repl.submit("ans(r) :- activated(r, s)").graph
+    assert '"neurolang-locate"' in graph and '"neurolang-select"' in graph

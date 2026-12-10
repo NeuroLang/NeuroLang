@@ -37,3 +37,14 @@ export function frameHeight(event, frames) {
 export function asksPlan(event, frames) {
   return event.data?.type === "neurolang-plan" && frames.some((frame) => frame.contentWindow === event.source);
 }
+
+// The predicate a message *event* of one of the *frames* (the graph of a query) asks to find in the code
+// box, one the page selected; null for any other message.
+export function locateRequest(event, frames) {
+  const data = event.data;
+  const asked = data?.type === "neurolang-locate" && typeof data.predicate === "string";
+  return asked && frames.some((frame) => frame.contentWindow === event.source) ? data.predicate : null;
+}
+
+// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in.
+export const selectMessage = (name) => ({ type: "neurolang-select", id: name });

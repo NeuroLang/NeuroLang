@@ -327,6 +327,10 @@ Results
        again, as ``.ra`` does (the *Explain how it was evaluated* button of
        the graph tab in the browser)
 
+In the browser the graph, the plans and the code are linked: a node of the
+graph (or the plan of its rule) selects its rule in the query box, and the
+caret in a rule of the box selects its node and plans.
+
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.
 Its *Plot* button draws the rows the filter keeps: bars of a column (a
