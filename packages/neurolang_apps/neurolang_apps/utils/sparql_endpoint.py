@@ -47,9 +47,7 @@ from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
 )
 from neurolang.frontend.probabilistic_frontend import only_constraints
-from nl_core.datalog.ontologies_parser import (
-    OntologyParser, term_value, uniform_columns,
-)
+from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
 )
@@ -615,8 +613,9 @@ def register_live_relations(
     the constraints of the ontology is refused; the rules the load itself
     made of a class (one per label, of the ontology's individuals) are
     replaced, as the individuals are the endpoint's. The relations are
-    documented with their *labels*, a dictionary from IRI to label, asked
-    of the endpoint (:func:`fetch_labels`) when None.
+    documented with their *labels*, a function from IRIs to a dictionary
+    from IRI to label (:func:`label_fetcher`), :func:`fetch_labels` of
+    the endpoint when None.
     """
     symbol_table = nl.program_ir.symbol_table
     live = []
@@ -657,23 +656,34 @@ def _primary(tag: str) -> str:
     return tag.lower().split("-")[0]
 
 
-def entity_labels(entry, path) -> Dict[str, str]:
-    """The labels (see :func:`fetch_labels`) of the classes and properties
-    of the file *path* of triples of the endpoint of the entry *entry*."""
-    parser = OntologyParser(str(path))
-    return fetch_labels(
-        endpoint_relation(entry),
-        [*parser.class_names(), *parser.property_names()],
-    )
+def label_fetcher(entry):
+    """A function from IRIs to a dictionary of their labels (see
+    :func:`fetch_labels`) from the endpoint of the entry *entry*, which
+    asks it for an IRI once."""
+    relation = endpoint_relation(entry)
+    asked, found = set(), {}
+
+    def labels(iris):
+        new = [iri for iri in iris if iri not in asked]
+        asked.update(new)
+        found.update(fetch_labels(
+            relation, new, "their names fell back to local names"
+        ))
+        return {iri: found[iri] for iri in iris if iri in found}
+
+    return labels
 
 
-def fetch_labels(relation: LiveRelation, iris) -> Dict[str, str]:
+def fetch_labels(
+    relation: LiveRelation, iris, consequence="they stay undocumented"
+) -> Dict[str, str]:
     """
     Return a label of each of the *iris* that has one, by IRI, asked of
     the endpoint of *relation* ``batch_iris`` at a time: the untagged
     label, else that of the first language of ``text_languages``. The
     first request that fails ends the search; a batch with more rows than
-    ``max_rows`` is left out, as :func:`fetch_batch` does.
+    ``max_rows`` is left out, as :func:`fetch_batch` does. A failure warns
+    that *consequence*.
     """
     languages = _limits(relation)["text_languages"]
     order = [_primary(tag) for tag in languages]
@@ -696,8 +706,9 @@ def fetch_labels(relation: LiveRelation, iris) -> Dict[str, str]:
                 limit=limit,
             ))
         except (EndpointError, OSError, ValueError, ConfinedError):
-            LOG.warning("The labels of %d IRIs of %s were not fetched",
-                        len(batch), relation.endpoint, exc_info=True)
+            LOG.warning("The labels of %d IRIs of %s were not fetched: %s",
+                        len(batch), relation.endpoint, consequence,
+                        exc_info=True)
             break
         if len(bindings) > most:
             LOG.warning("The labels of %d IRIs of %s are over %d rows "
@@ -718,13 +729,16 @@ def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
     """
     Document the live relations *names*, ``(name, iri)`` pairs of the
     endpoint of *relation*, with ``label (iri)``, as ``.document`` does
-    (the documentation of the user is kept): the *labels* of their IRIs,
-    from IRI to label, are those :func:`fetch_labels` gives when None. A
+    (the documentation of the user is kept): the labels of their IRIs are
+    those *labels*, a function from IRIs to a dictionary from IRI to
+    label, gives, else :func:`fetch_labels`. A
     relation without a label, or with a label that is its name (as an
     identifier, in any case), stays undocumented.
     """
-    if labels is None:
-        labels = fetch_labels(relation, [iri for _, iri in names])
+    iris = [iri for _, iri in names]
+    labels = (
+        labels(iris) if labels else fetch_labels(relation, iris)
+    )
     for name, iri in names:
         if iri in labels and (
             re.sub(r"\W", "_", labels[iri]).lower() != name.lower()

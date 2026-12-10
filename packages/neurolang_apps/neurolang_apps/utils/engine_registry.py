@@ -2150,7 +2150,8 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
     :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; with
     ``names: label`` the labels of the classes and properties of the
-    triples of an endpoint are asked of it first, in batches.  It returns
+    triples of an endpoint that the file has none for are asked of it,
+    in batches.  It returns
     the names of the predicates the ontology adds.
     """
     from . import sparql_endpoint
@@ -2174,7 +2175,7 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     ]
     labels = None
     if entry.get("endpoint") and options.get("names") == "label":
-        labels = sparql_endpoint.entity_labels(entry, paths[0])
+        labels = sparql_endpoint.label_fetcher(entry)
     known = set(getattr(nl, "ontology_predicates", ()))
     nl.load_ontology(
         paths if len(paths) > 1 else paths[0], labels=labels, **options

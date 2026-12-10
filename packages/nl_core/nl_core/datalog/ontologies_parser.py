@@ -26,13 +26,14 @@ from .constraints_representation import RightImplication
 
 NAMING_STYLES = ("local", "prefixed", "label")
 # The identifiers of the Datalog grammar (``CMD_IDENTIFIER`` of the
-# standard syntax, which nl_core cannot import) and the words it reserves.
+# standard syntax, which nl_core cannot import).
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-RESERVED_WORDS = (
-    "ans", "st", "exists", "EXISTS", "True", "False", "AGGREGATE"
-)
 # The local name of an OBO entity (``BFO_0000050``): its prefix, digits.
 OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
+# The language of the labels preferred, after the untagged ones.
+PREFERRED_LANGUAGE = "en"
+# The namespaces whose terms are named by their prefix and local name.
+BUILT_IN_NAMESPACES = tuple(str(ns) for ns in (RDF, RDFS, OWL))
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z.
 PROPERTY_AXIOMS = {
@@ -72,10 +73,17 @@ class OntologyParser:
     prefix to namespace, else the full IRI) or ``label``
     (``bfo_part_of`` for BFO_0000050 labelled "part of": the prefix of
     its OBO identifier, else the one of its namespace, and its label,
-    the untagged one, else the smallest, in lowercase, for a predicate
-    whose name no other entity has; else ``local``; the values stay
-    ``local``). *labels* is a dictionary from IRI to label, more labels
-    than those of the files, used for naming only.
+    in lowercase, for a predicate whose name no other entity has and is
+    not in *taken*, else ``local``; the values stay ``local``; the terms
+    of rdf, rdfs and owl are named by their prefix and local name:
+    ``rdfs_label``). The label is the one of *labels* first, then an
+    untagged one, one in English, the smallest. *labels* is a function
+    from the IRIs of the classes and properties with no ``rdfs:label``
+    in the files to a dictionary from IRI to label, called once when
+    the first name is needed, or such a dictionary; used for naming
+    only. *taken* is a dictionary from name to IRI (None for a name that
+    is no ontology's) of the names already used, that ``label`` does not
+    give to another IRI.
 
     With *individuals*, every triple is also a fact (see
     :meth:`parse_individuals`) and the annotations of classes are facts
@@ -85,6 +93,7 @@ class OntologyParser:
     def __init__(
         self, paths, connector_symbol=None, load_format=None,
         individuals=False, names="local", prefixes=None, labels=None,
+        taken=None,
     ):
         if names not in NAMING_STYLES:
             raise ValueError(
@@ -96,6 +105,7 @@ class OntologyParser:
         self.individuals = individuals
         self.names = names
         self.labels = labels or {}
+        self.taken = taken or {}
         if not isinstance(paths, (list, tuple)):
             paths = [paths]
         if load_format is None or isinstance(load_format, str):
@@ -237,9 +247,14 @@ class OntologyParser:
         """The name of the predicate of each property, by its IRI."""
         return {
             str(iri): self._parse_name(iri)
-            for kind in PROPERTY_TYPES
-            for iri in self._iris_of(kind)
+            for iri in self._get_all_properties()
         }
+
+    def _get_all_properties(self):
+        """The URIs of the properties of the ontology."""
+        return [
+            iri for kind in PROPERTY_TYPES for iri in self._iris_of(kind)
+        ]
 
     def object_properties(self):
         """The IRIs of the properties declared ``owl:ObjectProperty``,
@@ -474,55 +489,85 @@ class OntologyParser:
     def _label_names(self):
         """The name ``prefix_label`` of each entity with ``label``, for
         the entities whose name no other entity has, as label name or as
-        local name."""
+        local name, and is not taken."""
         if self.names != "label":
             return {}
         labels = defaultdict(list)
         for entity, label in self.rdfGraph.subject_objects(RDFS.label):
             if isinstance(entity, URIRef) and isinstance(label, Literal):
-                labels[entity].append((label.language is not None, label))
-        for iri, label in self.labels.items():
-            labels[URIRef(iri)].append((False, label))
+                labels[entity].append(label)
+        for entity in labels:
+            labels[entity].sort(key=self._label_rank)
+        missing = [
+            str(iri) for iri in (
+                *self._get_all_classes(), *self._get_all_properties()
+            ) if iri not in labels
+        ]
+        fetched = self.labels
+        if callable(fetched):
+            fetched = fetched(missing) if missing else {}
+        entities = {
+            n for triple in self.rdfGraph for n in triple
+            if isinstance(n, URIRef)
+        }
         first = {}
-        for entity, entity_labels in labels.items():
-            for _, label in sorted(entity_labels):
+        for entity in entities.union(map(URIRef, fetched), labels):
+            candidates = [
+                *([fetched[str(entity)]] if str(entity) in fetched else []),
+                *labels.get(entity, ()),
+            ]
+            built_in = str(entity).startswith(BUILT_IN_NAMESPACES)
+            if not candidates and not built_in:
+                continue
+            for label in candidates or [""]:
                 name = self._label_identifier(entity, str(label))
                 if name is not None:
                     first[entity] = name
                     break
         by_name = defaultdict(set)
-        for entity in {
-            n for triple in self.rdfGraph for n in triple
-            if isinstance(n, URIRef)
-        }:
+        for entity in entities:
             by_name[self._value_name(entity)].add(entity)
         for entity, name in first.items():
             by_name[name].add(entity)
         return {
             entity: name for entity, name in first.items()
             if len(by_name[name]) == 1
+            and self.taken.get(name, str(entity)) == str(entity)
         }
+
+    @staticmethod
+    def _label_rank(label):
+        """The order of the labels: untagged, English, then the others, by
+        their text."""
+        language = label.language
+        return (
+            language is not None,
+            language is not None
+            and language.split("-")[0].lower() != PREFERRED_LANGUAGE,
+            str(label),
+        )
 
     def _label_identifier(self, entity, label):
         """The lowercase ``prefix_label`` of *entity*, the label with its
         non-word characters as ``_``, or None if it has no prefix or is
-        not an identifier of the Datalog grammar or is a reserved word."""
+        not an identifier of the Datalog grammar."""
         obo = OBO_LOCAL_NAME.fullmatch(re.split("[#/]", entity)[-1])
         if obo:
             prefix = obo.group(1)
         else:
             try:
-                prefix, _, _ = self.rdfGraph.namespace_manager.compute_qname(
-                    entity, generate=False
+                prefix, _, local = (
+                    self.rdfGraph.namespace_manager.compute_qname(
+                        entity, generate=False
+                    )
                 )
-            except Exception:
+            except (KeyError, ValueError):
                 return None
+            if str(entity).startswith(BUILT_IN_NAMESPACES):
+                label = local
         word = re.sub(r"\W+", "_", label).strip("_")
         name = f"{prefix}_{word}".lower()
-        if (
-            prefix and word and IDENTIFIER.fullmatch(name)
-            and name not in RESERVED_WORDS
-        ):
+        if prefix and word and IDENTIFIER.fullmatch(name):
             return name
         return None
 

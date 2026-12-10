@@ -651,3 +651,77 @@ ex:Lobe2 a owl:Class ; rdfs:label "other lobe" .
     assert parser.class_names() == {f"{EX_NS}Lobe2": "ex_other_lobe"}
     text = repr(knowledge)
     assert "'Lobe2'" in text and "other_lobe" not in text
+
+
+def test_a_name_taken_by_another_iri_keeps_the_local_name():
+    text = 'obo:UBERON_2 a owl:Class ; rdfs:label "Lobe" .'
+    taken = {"uberon_lobe": f"{OBO_NS}UBERON_1"}
+    assert _label_parser(text, taken=taken).class_names() == {
+        f"{OBO_NS}UBERON_2": "UBERON_2"
+    }
+    taken = {"uberon_lobe": f"{OBO_NS}UBERON_2"}
+    assert _label_parser(text, taken=taken).class_names() == {
+        f"{OBO_NS}UBERON_2": "uberon_lobe"
+    }
+    assert _label_parser(text, taken={"uberon_lobe": None}).class_names() == {
+        f"{OBO_NS}UBERON_2": "UBERON_2"
+    }
+
+
+def test_the_labels_function_is_called_once_for_the_unlabelled_only():
+    calls = []
+
+    def labels(iris):
+        calls.append(sorted(iris))
+        return {iri: "fetched" for iri in iris}
+
+    parser = _label_parser("""
+obo:UBERON_1 a owl:Class ; rdfs:label "in graph" .
+obo:UBERON_2 a owl:Class .
+obo:BFO_0000050 a owl:ObjectProperty .
+""", labels=labels)
+    assert parser.class_names() == {
+        f"{OBO_NS}UBERON_1": "uberon_in_graph",
+        f"{OBO_NS}UBERON_2": "uberon_fetched",
+    }
+    assert parser.property_names() == {
+        f"{OBO_NS}BFO_0000050": "bfo_fetched"
+    }
+    assert calls == [[f"{OBO_NS}BFO_0000050", f"{OBO_NS}UBERON_2"]]
+
+
+def test_the_label_order_is_given_untagged_english_smallest():
+    def names(text, **kwargs):
+        return set(_label_parser(
+            "obo:A_1 a owl:Class ; " + text, **kwargs
+        ).class_names().values())
+
+    assert names('rdfs:label "z", "a"@fr, "b"@en .') == {"a_z"}
+    assert names('rdfs:label "z"@fr, "b"@en-GB, "a"@de .') == {"a_b"}
+    assert names('rdfs:label "z"@fr, "a"@de .') == {"a_a"}
+    assert names('rdfs:label "graph" .', labels={
+        f"{OBO_NS}A_1": "endpoint"
+    }) == {"a_endpoint"}
+
+
+def test_the_terms_of_rdf_rdfs_and_owl_are_named_by_prefix_and_local_name():
+    parser = _label_parser("""
+rdfs:label a owl:DatatypeProperty .
+ex:Zed a owl:Class ; rdfs:label "zed" ; ex:p ex:Zed .
+""")
+    assert set(parser.property_names().values()) == {"rdfs_label"}
+    assert parser.type_name() == "rdf_type"
+    assert parser.class_names() == {f"{EX_NS}Zed": "ex_zed"}
+
+
+def test_a_subclass_axiom_between_labelled_classes_uses_the_names():
+    parser = _label_parser("""
+obo:UBERON_1 a owl:Class ; rdfs:label "lobe" .
+obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
+    rdfs:subClassOf obo:UBERON_1 .
+""")
+    constraints, _, _ = parser.parse_ontology()
+    assert any(
+        "uberon_temporal_lobe(x) -> uberon_lobe(x)" in shape
+        for shape in _shapes(constraints)
+    )

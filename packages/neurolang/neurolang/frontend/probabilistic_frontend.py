@@ -383,9 +383,12 @@ class NeurolangPDL(QueryBuilderDatalog):
             namespace, such as ``{"cogat":
             "http://www.cognitiveatlas.org/ontology/cogat.owl#"}`` for a
             file that declares none for it.
-        labels : dict, optional
+        labels : dict or callable, optional
             more labels, from IRI to label, than the ``rdfs:label`` of
-            the files, used for ``names="label"`` only.
+            the files, used for ``names="label"`` only; or a function
+            from the IRIs of the classes and properties with no label
+            in the files to such a dictionary.  A label name that
+            another IRI of the session has gives the local name.
 
         Returns
         -------
@@ -403,7 +406,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         onto = OntologyParser(
             paths, connector_symbol=self.connector_symbol.expression,
             load_format=format, individuals=individuals, names=names,
-            prefixes=prefixes, labels=labels,
+            prefixes=prefixes, labels=labels, taken=self._taken_names(),
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
         if individuals:
@@ -528,6 +531,14 @@ class NeurolangPDL(QueryBuilderDatalog):
     def ontology_predicates(self):
         """The names of the predicates the loaded ontologies define."""
         return self._loaded_ontologies.predicates
+
+    def _taken_names(self):
+        """The IRI of each name of the loaded ontologies, None for the
+        other symbols of the program."""
+        taken = {s.name: None for s in self.program_ir.symbol_table}
+        for names in self.ontology_names:
+            taken.update({name: iri for iri, name in names.items()})
+        return taken
 
     @property
     def ontology_names(self):
