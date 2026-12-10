@@ -48,9 +48,12 @@ Unreleased
   ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
   labelled "part of", ``uberon_temporal_lobe``), from its labels in the
   file, those of the endpoint for an endpoint, so that a query reads as
-  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``.
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``
+  (the terms of rdf, rdfs and owl are ``<prefix>_<local name>``, labelled
+  or not).  The endpoint is asked only for the labels the file lacks.
   An entity with no prefix or label, with a name that is not an
-  identifier or that another entity has, keeps its local name.
+  identifier or that another entity of the file or of the session has
+  (``load_ontology`` of a second file), keeps its local name.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

@@ -823,3 +823,14 @@ def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
     assert nl.predicate_documentation()["bfo_part_of"].description == (
         f"part of ({obo}BFO_0000050)"
     )
+
+
+def test_a_failed_label_fetch_in_label_mode_warns_of_the_local_names(
+    endpoint, tmp_path, caplog
+):
+    endpoint.fail = True
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="label")
+    assert "fell back to local names" in caplog.text
+    assert "Manager" in live_relations(nl)

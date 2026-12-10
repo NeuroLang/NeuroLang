@@ -231,7 +231,8 @@ file, or downloads an address into the engines' data directory:
 ``--individuals`` also loads every triple as a fact, ``--names prefixed``
 names the predicates by the prefixes of the file (``pv:Employee``) rather
 than by their local name, ``--names label`` by their prefix and label
-(``bfo_part_of`` for BFO_0000050 labelled "part of"), and ``--format``
+(``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
+``rdfs:label``), and ``--format``
 gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
