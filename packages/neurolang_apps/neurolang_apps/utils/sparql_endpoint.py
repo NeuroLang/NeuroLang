@@ -347,13 +347,20 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         (:class:`SparqlPattern`), the constant of each atom bound in
         ``VALUES``; *plan* itself if the endpoint
         refuses it, or None if it is not asked (:class:`NotPushed`)."""
-        from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
+        from .sparql_pushdown import (
+            NotPushed, OfText, SparqlPattern, fetch_pattern,
+        )
 
         try:
-            rows = fetch_pattern(self.relation, SparqlPattern(
+            pattern = SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
                 _limits(self.relation)["text_languages"],
-            ).walk(plan))
+            ).walk(plan)
+            if len(pattern.triples) < 2 and not pattern.minus and not any(
+                isinstance(f, OfText) for _, f, _ in pattern.filters
+            ):  # an atom alone is asked with its constants, not as a plan
+                raise NotPushed("an atom with no condition on its text")
+            rows = fetch_pattern(self.relation, pattern)
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
                  self.relation.endpoint, error)

@@ -26,6 +26,7 @@ from nl_expr.expression_walker import ExpressionWalker, add_match
 from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Symbol,
 )
+from .engine_registry import BUILTIN_SYMBOLS
 from .sparql_endpoint import (
     EndpointError, LiveRelation, iri_n3, literal_n3, literals_n3,
     run_select, term_of, terms_n3,
@@ -59,8 +60,46 @@ SPARQL_OPERATORS = {
 }
 
 
+#: The SPARQL function of each string builtin of the engines
+#: (``engine_registry.BUILTIN_SYMBOLS``) that is applied to the text of a
+#: term, ``STR``, as in Python: a text of a column and one of a constant
+#: (``str_contains(label, 'gyrus')``), or a text function of a column
+#: (``lcase(label)``), compared with a constant or tested as the first
+#: argument of a predicate.  ``regex`` is not here: Python's regular
+#: expressions are not those of the endpoints.
+SPARQL_TEXT_PREDICATES = {
+    BUILTIN_SYMBOLS[name]: function for name, function in {
+        "str_contains": "CONTAINS", "strstarts": "STRSTARTS",
+        "strends": "STRENDS",
+    }.items()
+}
+SPARQL_TEXT_FUNCTIONS = {
+    BUILTIN_SYMBOLS[name]: function for name, function in {
+        "lcase": "LCASE", "ucase": "UCASE", "strlen": "STRLEN",
+    }.items()
+}
+#: The datatypes of the literals whose value is their text.
+TEXT_DATATYPES = ", ".join(
+    datatype.n3() for datatype in (rdflib.XSD.string, rdflib.RDF.langString)
+)
+
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
+
+
+class OfText(NamedTuple):
+    """A condition of the text of a column, as a filter of a
+    :class:`Pattern` (variable, condition, constant): its *functions*
+    (``lcase``, innermost first) applied to the value, then its *test*, a
+    comparison or a predicate (``str_contains``), with the constant."""
+
+    functions: tuple
+    test: object
+
+    def __call__(self, value, constant):
+        for function in self.functions:
+            value = function(value)
+        return self.test(value, constant)
 
 
 class NotPushed(Exception):
@@ -206,6 +245,42 @@ class SparqlPattern(ExpressionWalker):
                 (a.value for a in projection.attributes), variables
             ))
         return pattern._replace(columns=variables)
+
+    @add_match(
+        Selection(..., FunctionApplication(Constant, (..., Constant))),
+        lambda selection: (
+            selection.formula.functor.value in SPARQL_TEXT_PREDICATES
+            or selection.formula.functor.value in COMPARISONS
+            and isinstance(selection.formula.args[0], FunctionApplication)
+        ),
+    )
+    def text_condition(self, selection):
+        pattern = self.walk(selection.relation)
+        column, functions = self._text_of(selection.formula.args[0])
+        constant = selection.formula.args[1]
+        if constant.type in COLUMNS:
+            raise NotPushed("a condition of two columns")
+        return pattern._replace(filters=pattern.filters + ((
+            self._column(pattern, column),
+            OfText(functions, selection.formula.functor.value),
+            constant.value,
+        ),))
+
+    @staticmethod
+    def _text_of(expression):
+        """The column the string functions of *expression* apply to, and
+        those functions, innermost first."""
+        functions = ()
+        while isinstance(expression, FunctionApplication):
+            if not (
+                isinstance(expression.functor, Constant)
+                and expression.functor.value in SPARQL_TEXT_FUNCTIONS
+                and len(expression.args) == 1
+            ):
+                raise NotPushed("a condition of a function")
+            functions = (expression.functor.value,) + functions
+            (expression,) = expression.args
+        return expression, functions
 
     @add_match(
         Selection(..., FunctionApplication(Constant, (..., ...))),
@@ -394,6 +469,9 @@ def _where(pattern: Pattern) -> str:
     triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
     filters = ""
     for v, f, c in pattern.filters:
+        if isinstance(f, OfText):
+            filters += _text_filter(pattern, v, f, c)
+            continue
         if type(c) not in PUSHED_LITERALS:
             continue
         datatype, value, comparisons = PUSHED_LITERALS[type(c)]
@@ -409,3 +487,30 @@ def _where(pattern: Pattern) -> str:
     return clauses + triples + filters + "".join(
         f" MINUS {{ {_where(m)} }}" for m in pattern.minus
     )
+
+
+def _text_filter(pattern: Pattern, v: str, f: OfText, c) -> str:
+    """
+    The ``FILTER`` of the condition *f* of the text of the variable *v*
+    with the constant *c*, or none if SPARQL cannot judge it as Python
+    does: that of the text of an IRI (``STR``) or of a literal that is a
+    text, its value, never of another, whose value is not its text; a row
+    it cannot judge is kept (``COALESCE``), and filtered afterwards.
+    """
+    constant = literal_n3(rdflib.Literal(c))
+    if constant is None or isinstance(c, str) and f.test in COMPARISONS and (
+        f.test not in (operator.eq, operator.ne)
+    ):  # the order of texts is not the same at an endpoint
+        return ""
+    text = f"STR({v})"
+    for function in f.functions:
+        text = f"{SPARQL_TEXT_FUNCTIONS[function]}({text})"
+    if f.test in SPARQL_TEXT_PREDICATES:
+        if not isinstance(c, str):
+            return ""
+        condition = f"{SPARQL_TEXT_PREDICATES[f.test]}({text}, {constant})"
+    else:
+        condition = f"{text} {SPARQL_OPERATORS[f.test]} {constant}"
+    if not pattern.is_iri(v):
+        condition = f"!(datatype({v}) IN ({TEXT_DATATYPES})) || {condition}"
+    return f" FILTER(COALESCE({condition}, true))"

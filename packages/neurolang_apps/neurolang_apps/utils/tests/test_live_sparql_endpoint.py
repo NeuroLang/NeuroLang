@@ -1456,3 +1456,66 @@ def test_a_live_atom_with_a_constant_binds_the_values_of_another(
     ages = [q for q in endpoint.selects if f"<{EX}age>" in q]
     assert len(ages) == 1 and f"<{EX}e2>" in ages[0]
     assert f"<{EX}e1>" not in ages[0]
+
+
+@pytest.mark.parametrize("query, clause, answer", [
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'cm')",
+     "CONTAINS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'zz')",
+     "CONTAINS(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), strstarts(n, 'ac')",
+     "STRSTARTS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), strends(n, 'me')",
+     "STRENDS(STR(", {"e1", "e2"}),
+    # the text of an IRI
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(x, 'e1')",
+     "CONTAINS(STR(", {"e1"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) > 3)",
+     "STRLEN(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) >= 5)",
+     "STRLEN(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), (ucase(n) != 'ZED')",
+     "UCASE(STR(", {"e1", "e2"}),
+    # the order of texts is made here
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) > 'a')", None,
+     {"e1", "e2"}),
+    # a function of a function
+    ("ans(x) :- worksFor(x, c), name(x, n), "
+     "str_contains(ucase(lcase(n)), 'ACM')", "UCASE(LCASE(STR(",
+     {"e1", "e2"}),
+    # a number is not a text: its value is not its lexical form
+    ("ans(x) :- worksFor(x, c), age(x, a), str_contains(a, '5')",
+     "CONTAINS(STR(", {"e2"}),
+])
+def test_a_text_function_is_filtered_by_the_endpoint_as_here(
+    nl, endpoint, monkeypatch, query, clause, answer
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    for name in ("str_contains", "strstarts", "strends", "lcase", "ucase",
+                 "strlen"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    together = {x for (x, *_) in nl.execute_datalog_program(query)}
+    assert together == {EX + e for e in answer}
+    (asked,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert (clause is None) or clause in asked
+    assert clause or "FILTER" not in asked
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert {
+        x for (x, *_) in nl.execute_datalog_program(query)
+    } == together
+
+
+def test_a_text_condition_on_one_atom_is_asked_of_the_endpoint(nl, endpoint):
+    """An atom alone, whose rows a condition of its text keeps, is asked
+    with it, not for every row (the cap of its rows is the endpoint's
+    answer's)."""
+    nl.add_symbol(
+        engine_registry.BUILTIN_SYMBOLS["str_contains"], name="str_contains"
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- name(x, n), str_contains(n, 'cm')"
+    )
+    assert set(answer) == {(f"{EX}e1", "acme"), (f"{EX}e2", "acme")}
+    (query,) = endpoint.selects
+    assert "CONTAINS(STR(" in query

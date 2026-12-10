@@ -260,7 +260,9 @@ class PushToSources(ExpressionWalker):
         """The rows the source of *expression* gives for it, *expression*
         if it refuses it, or None."""
         source, atoms = self._source(expression), _relations_of(expression)
-        if source is None or len(atoms) < 2:
+        if source is None or len(atoms) < 2 and not isinstance(
+            expression, Selection
+        ):  # a condition on an atom is the source's, if it can ask it
             return None
         key = source, expression, self.atoms
         if key not in self.cache:

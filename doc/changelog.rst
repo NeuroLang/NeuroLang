@@ -46,6 +46,17 @@ Unreleased
   ``text_languages``), so that an entity named by its label is found by
   index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
   Ubergraph in 0.6 s.
+- Live SPARQL endpoints: the text functions of the engines are in the query
+  too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
+  (``STR``): ``str_contains``, ``strstarts`` and ``strends`` of a column
+  and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column (nested,
+  as ``str_contains(lcase(label), 'gyrus')``) compared with a constant (a
+  text only for ``==`` and ``!=``), alone on an atom or in a join; the
+  rows the endpoint cannot judge are kept and filtered here, so that the
+  answers are those of Python.  ``regex`` stays here: Python's regular
+  expressions are not those of the endpoints.  The genes of an anatomical
+  class named by its label, those whose IRI contains a text, on Bgee in
+  0.7 s.
 - Live SPARQL endpoints: a bind join.  A live atom without constants
   whose variable another atom of the body binds to at most
   ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
