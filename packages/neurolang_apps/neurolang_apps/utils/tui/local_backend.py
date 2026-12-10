@@ -472,7 +472,7 @@ class LocalBackend:
                          settings.get("model", ""),
                          settings.get("base_url", ""),
                          settings.get("price"), settings.get("effort", ""),
-                         settings.get("timeout"))
+                         settings.get("timeout"), settings.get("max_calls"))
             return
         state = repl.app.assistant
         state.provider = None

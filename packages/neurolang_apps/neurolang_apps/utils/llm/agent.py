@@ -518,6 +518,7 @@ class Agent:
         self.description = description
         self.guidance = guidance
         self.previous = None
+        self.asked = 0  # the requests to the model since :meth:`run` began
 
     def system_prompt(
         self, question: str, text_tools: bool = False,
@@ -563,6 +564,13 @@ class Agent:
         """
         client = client or self.client
         for _ in range(2):
+            limit = self.config.max_calls
+            if limit and self.asked >= limit:
+                raise LLMError(
+                    f"The assistant makes {limit} requests to the model at "
+                    "most for a question (max_calls)."
+                )
+            self.asked += 1
             reply = client.complete(
                 messages, tools, self.config.temperature
                 if temperature is None else temperature,
@@ -618,7 +626,7 @@ class Agent:
         ``commented`` (see :meth:`_comment`).
         """
         start = time.perf_counter()
-        self.previous = previous
+        self.previous, self.asked = previous, 0
         result = self._run(question)
         if result.valid and result.query and self.config.comment_rules:
             self._comment(result, question)

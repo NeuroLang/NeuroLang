@@ -164,7 +164,8 @@ class AssistantConfig:
     *label_predicates* name the relations (entity, label) of the labels
     of the entities: a query naming a labelled entity by its identifier
     or IRI gets a note, to name it with its label, which its reader can
-    check (only stored relations are read).
+    check (only stored relations are read). *max_calls* is the most
+    requests to the model of one question, all included; none for no limit.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -186,6 +187,7 @@ class AssistantConfig:
     label_predicates: list = field(
         default_factory=lambda: list(_ASSISTANT["label_predicates"])
     )
+    max_calls: Optional[int] = None
 
 
 @dataclass(frozen=True)

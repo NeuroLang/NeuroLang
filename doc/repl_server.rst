@@ -393,7 +393,10 @@ A user has:
    ``xhigh`` or ``max``: how hard the model thinks; the provider's default
    if left out), its ``timeout`` (the seconds a request to the model may
    take, above 0; 60 if left out, too short for a model that thinks at
-   length), and its ``price``, if given: its ``input`` and
+   length), its ``max_calls`` (the most requests to the model a question
+   makes, all included; it stops with an error at the last) and its
+   ``monthly_calls`` (the most a user makes through it a month, after which
+   their ``.ask`` is refused), no limit if left out, and its ``price``, if given: its ``input`` and
    ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
