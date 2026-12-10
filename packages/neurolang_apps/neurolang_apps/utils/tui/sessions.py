@@ -644,6 +644,7 @@ class Session:
             failed=bool(reply.get("failed")), seconds=round(seconds, 3),
             cpu=cpu, memory=memory, tokens_in=tokens.get("input"),
             tokens_out=tokens.get("output"),
+            llm_calls=tokens.get("calls"),
             llm=tokens and f"{tokens.get('provider')}/{tokens.get('model')}"
             or None, llm_key=tokens.get("key"), cost=tokens.get("cost"),
         )

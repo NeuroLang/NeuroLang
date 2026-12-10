@@ -401,9 +401,9 @@ A user has:
    More of their assistants, by name, each as ``llm`` (which is the one
    named ``default``).
 ``budget``
-   The most they may spend a month, in ``dollars`` and in ``tokens`` (sent
-   and received), either or both; theirs, else that of the first of their
-   groups, by name, that has one (see `Spend`_).
+   The most they may spend a month, in ``dollars``, in ``tokens`` (sent
+   and received) and in ``calls`` to the model, any of them; theirs, else
+   that of the first of their groups, by name, that has one (see `Spend`_).
 ``llm_choice``
    The assistant they answer with: the one they chose, on their account
    page or in the menu of the REPL page, or the admin console's *Answers
@@ -517,8 +517,9 @@ provider, then model), which is the one to keep up to date.  The invoice of the 
 Analytics API's (an admin key of Anthropic's); it is not read here.
 
 A user's or group's ``budget`` caps it: once a user has spent their
-dollars or their tokens of the month on the assistants of the server and
-of their groups (the key they give in the page is theirs, and not
+dollars, their tokens or their LLM calls (each request to the model; an
+answer makes several, as its tally says) of the month on the assistants of
+the server and of their groups (the key they give in the page is theirs, and not
 counted), their ``.ask`` and ``.llm QUESTION`` are refused until the next
 month, UTC, or until an admin raises it; the account page says how much
 is left, the console how much each user spent.  An answer in progress

@@ -2498,16 +2498,21 @@ def _timeout_of(timeout) -> float:
     return seconds
 
 
+#: What a monthly budget caps, with its unit as the refusal says it.
+BUDGET_UNITS = {"dollars": "$", "tokens": " tokens", "calls": " LLM calls"}
+
+
 def _budget_of(budget) -> dict:
     """Return the monthly *budget* a user or group may spend, its
-    ``dollars`` and its ``tokens`` (sent and received), each if given."""
-    if not isinstance(budget, dict) or set(budget) - {"dollars", "tokens"}:
-        raise ValueError("is its dollars and its tokens a month")
+    ``dollars``, its ``tokens`` (sent and received) and its ``calls`` to
+    the model, each if given."""
+    if not isinstance(budget, dict) or set(budget) - set(BUDGET_UNITS):
+        raise ValueError("is its dollars, its tokens and its calls a month")
     try:
         kept = {k: (float if k == "dollars" else int)(budget[k])
-                for k in ("dollars", "tokens") if budget.get(k) is not None}
+                for k in BUDGET_UNITS if budget.get(k) is not None}
     except (TypeError, ValueError):
-        raise ValueError("is numbers: dollars and tokens") from None
+        raise ValueError("is numbers: dollars, tokens and calls") from None
     if any(v < 0 for v in kept.values()):
         raise ValueError("is not negative")
     return kept
@@ -3130,10 +3135,12 @@ def _mcp_digest(token: str) -> str:
 
 def _used(activity, user: str) -> dict:
     """What *user* spent this month on a key but their own in the page:
-    ``tokens`` and ``dollars`` (those of the answers that have them)."""
+    ``calls``, ``tokens`` and ``dollars`` (those of the answers that have
+    them)."""
     rows = [r for r in (activity.spend(_month_start(), user=user)
                         if activity else []) if r["key"] != "page"]
-    return {"tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
+    return {"calls": sum(r["calls"] or 0 for r in rows),
+            "tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
                           for r in rows),
             "dollars": round(sum(r["cost"] or 0 for r in rows), 4)}
 
@@ -3141,7 +3148,7 @@ def _used(activity, user: str) -> dict:
 def _over_budget(budget: dict, used: dict) -> str:
     """Say what is over of the monthly *budget* by what is *used*, or
     nothing."""
-    for key, unit in (("dollars", "$"), ("tokens", " tokens")):
+    for key, unit in BUDGET_UNITS.items():
         if key in budget and used[key] >= budget[key]:
             return (f"Your budget of the month is spent: {used[key]:g}"
                     f"{unit} of {budget[key]:g}{unit}. Ask an admin for "
@@ -3237,7 +3244,7 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
 
 def _change_budget(entry: dict, budget) -> None:
     """Change the monthly budget of a user's or group's *entry*:
-    *budget*'s ``dollars`` and ``tokens`` (one left out or empty is
+    *budget*'s ``dollars``, ``tokens`` and ``calls`` (one left out or empty is
     removed), or False to remove it, None to leave it."""
     if budget is None:
         return
