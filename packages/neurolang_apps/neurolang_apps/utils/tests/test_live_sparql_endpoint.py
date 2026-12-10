@@ -428,17 +428,20 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
     # None: not asked at once; "": the join alone is; else the clause that
     # is pushed with it (of CLAUSES)
     ("ans(x, c) :- worksFor(x, c), name(x, n)", ""),
-    ("ans(x) :- worksFor(x, c), worksFor(y, c), name(y, 'acme')", None),
+    # worksFor is an owl:ObjectProperty: its objects are IRIs
+    ("ans(x) :- worksFor(x, c), worksFor(y, c), name(y, 'acme')", "VALUES"),
     (f"ans(x, a) :- worksFor(x, '{EX}acme'), age(x, a)", "VALUES"),
-    ("ans(x, y) :- worksFor(x, c), worksFor(y, c)", None),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c)", ""),
     ("ans(x) :- Manager(x), worksFor(x, c), name(x, n)", ""),
     (f"ans(x) :- Employee(x), worksFor('{EX}e1', '{EX}acme'), "
      f"worksFor('{EX}m1', '{EX}acme')", None),
     ("ans(x, y) :- name(x, n), name(y, n)", None),
-    ("ans(x) :- worksFor(x, c), worksFor(y, c), age(x, a), name(y, n)", None),
-    # a chain: the shared variable is an object on one side, so may be a literal
-    ("ans(x, n) :- worksFor(x, c), name(c, n)", None),
-    ("ans(x) :- worksFor(x, c), Manager(c)", None),
+    ("ans(x) :- worksFor(x, c), worksFor(y, c), age(x, a), name(y, n)", ""),
+    # a chain: the shared variable is an object of an owl:ObjectProperty
+    ("ans(x, n) :- worksFor(x, c), name(c, n)", ""),
+    ("ans(x) :- worksFor(x, c), Manager(c)", ""),
+    # of another property, which may be a literal
+    ("ans(x, y) :- name(x, n), worksFor(n, y)", None),
     # a cross product is not asked at once
     ("ans(x, y) :- worksFor(x, c), worksFor(y, d)", None),
     ("ans(x, a) :- Manager(x), age(y, a)", None),
@@ -460,7 +463,7 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
      "MINUS"),
     # a negation joined on a variable that is never a subject: the join only
     ("ans(x) :- worksFor(x, c), ~age(c, a), age(x, a)", ""),
-    ("ans(x) :- worksFor(x, c), ~worksFor(c, x)", None),
+    ("ans(x) :- worksFor(x, c), ~worksFor(c, x)", "MINUS"),
     # a body comparison of a text is by value, not bound in VALUES
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n == 'acme')", "FILTER"),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n == 'Zed')", "FILTER"),
@@ -939,7 +942,8 @@ def test_a_text_with_a_backslash_and_no_code_point_is_bound(
 def test_a_join_on_a_literal_of_the_text_of_an_iri_is_not_asked_at_once(
     endpoint, tmp_path, monkeypatch
 ):
-    """A join on a variable that is not a subject on both sides compares
+    """A join on a variable that is not an IRI on both sides (the object of
+    a property not declared owl:ObjectProperty) compares
     values here (the literal "…/acme" is the IRI <…/acme>), as the atoms
     asked one by one do."""
     from neurolang_apps.utils.sparql_endpoint import LiveSet
@@ -947,9 +951,9 @@ def test_a_join_on_a_literal_of_the_text_of_an_iri_is_not_asked_at_once(
     nl = _live(endpoint, tmp_path, [
         ("m1", "a", rdflib.URIRef(EX + "Manager")),
         ("acme", "a", rdflib.URIRef(EX + "Manager")),
-        ("m1", "worksFor", rdflib.Literal(EX + "acme")),
+        ("m1", "name", rdflib.Literal(EX + "acme")),
     ])
-    query = "ans(x, c) :- worksFor(x, c), Manager(x), ~Manager(c)"
+    query = "ans(x, c) :- name(x, c), Manager(x), ~Manager(c)"
     assert set(nl.execute_datalog_program(query)) == set()
     assert not any(" MINUS " in s for s in endpoint.selects)
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own

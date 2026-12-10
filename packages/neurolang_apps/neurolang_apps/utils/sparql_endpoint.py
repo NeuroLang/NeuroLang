@@ -261,13 +261,15 @@ class LiveRelation(NamedTuple):
     property *iri* of *endpoint*, seen as a predicate of *arity* columns,
     with the *limits* the entry changes, as pairs; *unconfined* if it was
     registered by the server (an engine's own), which a confinement of the
-    session does not bind."""
+    session does not bind; *iri_values* if it is a property declared
+    ``owl:ObjectProperty``, whose values are IRIs."""
 
     endpoint: str
     iri: str
     arity: int
     limits: tuple = ()
     unconfined: bool = False
+    iri_values: bool = False
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -617,7 +619,8 @@ def register_live_relations(nl, entry, before, bound_before=()):
     for arity, iri, symbol in live:
         marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
             LiveSet(relation=LiveRelation(
-                entry["endpoint"], iri, arity, limits, unconfined
+                entry["endpoint"], iri, arity, limits, unconfined,
+                arity == 2 and iri in nl.ontology_object_properties,
             )), auto_infer_type=False, verify_type=False,
         )
         try:  # the key of the ontology's constraints is typed as rules

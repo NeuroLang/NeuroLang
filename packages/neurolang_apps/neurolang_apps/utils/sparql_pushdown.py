@@ -76,8 +76,9 @@ class Pattern(NamedTuple):
     and IRIs, the IRIs a variable is bound to (*values*, pairs), and the
     comparisons of a variable with a constant, filtered afterwards
     (*filters*: variable, function, constant; a string or a number may be
-    a literal of any language or datatype), and the patterns of the rows
-    taken away from its own (*minus*).
+    a literal of any language or datatype), the patterns of the rows
+    taken away from its own (*minus*), and the variables that are values
+    of properties declared ``owl:ObjectProperty`` (*iris*).
     """
 
     columns: tuple
@@ -87,11 +88,15 @@ class Pattern(NamedTuple):
     named: bool = False
     merged: tuple = ()
     minus: tuple = ()
+    iris: tuple = ()
 
-    def is_subject(self, variable):
-        """Whether *variable* is the subject of a triple, which is an IRI
-        (or a blank node), not a literal."""
-        return any(triple[0] == variable for triple in self.triples)
+    def is_iri(self, variable):
+        """Whether *variable* is an IRI (or a blank node), not a literal:
+        the subject of a triple, or one of the *iris*, the values of
+        properties declared ``owl:ObjectProperty``."""
+        return variable in self.iris or any(
+            triple[0] == variable for triple in self.triples
+        )
 
     def renamed(self, old, new):
         """The pattern with the variable *old* written *new*, a variable
@@ -109,6 +114,7 @@ class Pattern(NamedTuple):
             self.named,
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
+            tuple(r(v) for v in self.iris),
         )
 
 
@@ -171,7 +177,9 @@ class SparqlPattern(ExpressionWalker):
         triple = (columns[0], "a", iri) if relation.arity == 1 else (
             columns[0], iri, columns[1]
         )
-        return Pattern(columns, (triple,))
+        return Pattern(columns, (triple,), iris=columns[1:] if (
+            relation.iri_values
+        ) else ())
 
     @staticmethod
     def _column(pattern, column):
@@ -245,7 +253,7 @@ class SparqlPattern(ExpressionWalker):
         pattern = self.walk(selection.relation)
         column, constant = selection.formula.args
         variable = self._column(pattern, column)
-        if constant.type in COLUMNS or pattern.is_subject(variable) and (
+        if constant.type in COLUMNS or pattern.is_iri(variable) and (
             not isinstance(constant.value, str)
         ):  # the atom refuses an IRI compared with a number
             raise NotPushed("a comparison of two columns, or of an IRI "
@@ -288,13 +296,14 @@ class SparqlPattern(ExpressionWalker):
                 True,
                 joined.merged + pattern.merged,
                 joined.minus + pattern.minus,
+                joined.iris + pattern.iris,
             )
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
                 right = both.columns[size + i][1]
                 if left is not None and left != right:
-                    if not (joined.is_subject(left)
-                            and pattern.is_subject(pattern.columns[i][1])):
+                    if not (joined.is_iri(left)
+                            and pattern.is_iri(pattern.columns[i][1])):
                         raise NotPushed("a join on a column that may hold "
                                         "a literal")
                     both = both.renamed(right, left)
@@ -310,7 +319,7 @@ class SparqlPattern(ExpressionWalker):
         if not (left.named and right.named) or not left.columns or (
             dict(left.columns).keys() != dict(right.columns).keys()
         ) or right.filters or not all(
-            map(right.is_subject, right.merged)
+            map(right.is_iri, right.merged)
         ):
             raise NotPushed("a negation with no column to compare, or "
                             "of a condition only made here")
@@ -318,7 +327,7 @@ class SparqlPattern(ExpressionWalker):
         if len(_negated(difference)) == len(flatten_joins(
             difference.relation_right
         )) and not all(
-            right.is_subject(v) and left.is_subject(variables[name])
+            right.is_iri(v) and left.is_iri(variables[name])
             for name, v in right.columns
         ):  # the atoms alone, whose terms are compared with the left's: a
             # literal may equal an IRI of its text, or another literal
@@ -342,7 +351,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     IRIs, which raise a ``TypeError`` for values Python does not compare.
     """
     names = [name for name, _ in pattern.columns]
-    if not names or not all(map(pattern.is_subject, pattern.merged)):
+    if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
     variables = list(dict.fromkeys(

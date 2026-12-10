@@ -226,6 +226,15 @@ class OntologyParser:
             if not isinstance(iri, BNode)
         }
 
+    def object_properties(self):
+        """The IRIs of the properties declared ``owl:ObjectProperty``,
+        whose values are IRIs, never literals."""
+        return frozenset(
+            str(iri) for iri in self.rdfGraph.subjects(
+                RDF.type, OWL.ObjectProperty
+            ) if not isinstance(iri, BNode)
+        )
+
     def _get_all_classes(self):
         """
         Function in charge of obtaining all the classes of the ontology

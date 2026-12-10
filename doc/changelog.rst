@@ -32,7 +32,8 @@ Unreleased
   subclasses from 245 s to 2.6 s).
 - Live SPARQL endpoints: the live atoms of a rule body that read one
   endpoint are asked in one ``SELECT DISTINCT`` of their join, on the
-  variables that are subjects in both atoms they join (never a literal),
+  variables that are IRIs in both atoms they join (a subject, or the
+  value of a property declared ``owl:ObjectProperty``; never a literal),
   instead of one query each joined here
   (``OnDemandRelationalAlgebraSet.rows_of_plan``, ``PushToSources`` in the
   chase).  A comparison with a constant is in that query too, as a

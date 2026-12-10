@@ -818,14 +818,17 @@ join is not asked if it compares a constant here, or a literal.  A negated
 atom with all the body's variables, ``p(x), ~q(x)``, is a ``MINUS`` of itself
 (``?x a <p> . MINUS { ?x a <q> . }``) if each variable is a subject in both,
 else it is compared here.  Atoms sharing no variable (a cross product) are
-not asked together, nor is a group joined on a variable that is not a subject
+not asked together, nor is a group joined on a variable that is not an IRI
 in both atoms it joins (``p(x, y), q(z, y)``, ``p(x, y), q(y)``), which may
-compare a literal with an IRI of its text; such a join is made here.  The rows of a pushed part,
+compare a literal with an IRI of its text; such a join is made here.  A
+variable is an IRI as a subject, or as the value of a property that the
+loaded ontology declares ``owl:ObjectProperty`` (``y`` above, if ``p`` is
+one), whose values are IRIs, never literals.  The rows of a pushed part,
 joined or filtered, are typed as a whole, so a column's type may differ from
 that of the same atoms asked one by one when its values mix types: those make
 a column of ``52`` and ``"x"`` texts, so that ``"52" != 52``, where the
 ``FILTER`` compares ``52`` as an integer and drops it.  A pushed
-join is on subjects, IRIs or blank nodes, never literals, so it compares terms as
+join is on IRIs or blank nodes, never literals, so it compares terms as
 the rows are compared (a variable twice in an atom, ``p(x, x)``, is the one case
 where a literal of the text of the subject's IRI is not kept), and
 a column of numbers joined with one of IRIs gives no rows rather than an error;
