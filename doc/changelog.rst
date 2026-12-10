@@ -53,7 +53,9 @@ Unreleased
   gyri by label on Bgee in 0.7 s, instead of every label refused at
   ``max_rows``.  Magic sets no longer takes a relation read on demand,
   which holds no rows until it is asked, for a small relation binding the
-  query's variables: the query answered nothing without asking.
+  query's variables: the query answered nothing without asking.  A test
+  of a column with a constant (``str_contains(g, 'ENSG')``) keeps a join
+  asked at once: its rows are filtered afterwards.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

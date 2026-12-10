@@ -1441,3 +1441,17 @@ def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
     assert set(answer) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}m1", f"{EX}acme")}
     (query,) = endpoint.selects
     assert f"<{EX}acme>" in query and f"<{EX}other>" in query
+
+
+def test_a_function_of_a_column_and_a_constant_filters_the_join_asked(
+    nl, endpoint
+):
+    """``has(n, 'cm')``, a function of a column and a constant, keeps the
+    join asked at once, its rows filtered afterwards, as asking each atom
+    would."""
+    nl.add_symbol(lambda text, part: part in text, name="has")
+    query = "ans(x, n) :- worksFor(x, c), name(x, n), has(n, 'cm')"
+    assert set(nl.execute_datalog_program(query)) == {
+        (f"{EX}e1", "acme"), (f"{EX}e2", "acme"),
+    }
+    assert sum("DISTINCT" in s for s in endpoint.selects) == 1

@@ -262,6 +262,31 @@ class SparqlPattern(ExpressionWalker):
             variable, selection.formula.functor.value, constant.value,
         ),))
 
+    @add_match(
+        Selection(..., FunctionApplication(Constant, (Constant, Constant))),
+        lambda selection: callable(selection.formula.functor.value),
+    )
+    def function(self, selection):
+        """A test of a column with a constant (``str_contains(s, 'x')``):
+        the rows of the endpoint filtered afterwards, as a comparison that
+        SPARQL does not compare is (:func:`fetch_pattern`)."""
+        if self.negated:
+            raise NotPushed("a function in a negation")
+        pattern = self.walk(selection.relation)
+        function = selection.formula.functor.value
+        first, second = selection.formula.args
+        if first.type in COLUMNS and second.type not in COLUMNS:
+            test = function
+        elif second.type in COLUMNS and first.type not in COLUMNS:
+            first, second = second, first
+            def test(value, constant):
+                return function(constant, value)
+        else:
+            raise NotPushed("a function of no column, or of two")
+        return pattern._replace(filters=pattern.filters + ((
+            self._column(pattern, first), test, second.value,
+        ),))
+
     @add_match(NameColumns)
     def name_columns(self, named):
         pattern = self.walk(named.relation)
