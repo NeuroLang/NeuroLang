@@ -742,7 +742,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
    max_rows: 100000        # the most rows a live relation asks of the endpoint
-   batch_iris: 200         # classes or properties asked together in one query
+   batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
