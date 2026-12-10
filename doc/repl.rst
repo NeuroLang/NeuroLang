@@ -426,6 +426,10 @@ Every command
    * - ``.datalog [PREDICATE]``
      - the Datalog of the last query, or the rules of a relation
      - both
+   * - ``.logic [on|off]``
+     - the last query, or the assistant's last answer, in logic notation;
+       on, the assistant's queries, ``.idb`` and ``.datalog`` show it too
+     - both
    * - ``.rewritten [on|off]``, ``.ra [on|off]``
      - the program as rewritten for the solver, and its relational algebra
        plans (see :ref:`appendix-b-datalog`)
