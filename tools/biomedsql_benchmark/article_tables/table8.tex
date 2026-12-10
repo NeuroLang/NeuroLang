@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Model calls of the Datalog arm per question (\texttt{probquery/RESULTS.md}, \texttt{probquery/results/calls\_taxonomy.txt}).}
+\label{tab:8}
+\begin{tabular}{llllll}
+\toprule
+Per question & Sonnet original & Sonnet run A & Sonnet run B & Qwen original & Qwen run B \\
+\midrule
+Calls (mean / median) & 3.7 / 3 & 2.9 / 3 & 3.2 / 3 & 7.8 / 7 & 4.9 / 4 \\
+Questions above 10 calls & 7 & 0 & 1 & 34 & 5 \\
+Data searches (\texttt{search\_values}) & 0.87 & 0.64 & 0.85 & 2.49 & 1.55 \\
+Failed query calls & 0.37 & 0.10 & 0.10 & 1.82 & 0.93 \\
+Query calls after the first that holds the answer & 0.10 & 0.06 & 0.17 & 0.80 & 0.19 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,157 @@
+Accuracy per level (correct/n; overall with 95% interval)
+  Sonnet 5.5|A|orig|S4                   n=143 all 0.874 [0.770, 0.959]  P1 18/18  P2 13/18  P3 17/18  P4 17/26  P5 22/24  P6 21/21  P7 17/18
+  Sonnet 5.5|A|orig|S1                   n=143 all 0.958 [0.908, 0.993]  P1 18/18  P2 15/18  P3 18/18  P4 25/26  P5 23/24  P6 20/21  P7 18/18
+  Sonnet 5.5|A|orig|S2                   n=143 all 0.993 [0.978, 1.000]  P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 23/24  P6 21/21  P7 18/18
+  Sonnet 5.5|A|orig|S2m                  n=143 all 1.000 [1.000, 1.000]  P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 24/24  P6 21/21  P7 18/18
+  Sonnet 5.5|B|orig|S4                   n=143 all 0.902 [0.819, 0.971]  P1 17/18  P2 14/18  P3 17/18  P4 23/26  P5 23/24  P6 20/21  P7 15/18
+  Sonnet 5.5|B|fresh|S4                  n=136 all 0.934 [0.866, 0.985]  P1 18/18  P2 14/18  P3 17/18  P4 21/22  P5 24/24  P6 16/18  P7 17/18
+  Sonnet 5.5|B|orig|S2                   n=143 all 1.000 [1.000, 1.000]  P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 24/24  P6 21/21  P7 18/18
+  qwen-3.8-27b|A|orig|S4                 n=143 all 0.902 [0.827, 0.964]  P1 18/18  P2 18/18  P3 18/18  P4 25/26  P5 19/24  P6 14/21  P7 17/18
+  qwen-3.8-27b|A|orig|S1                 n=143 all 0.895 [0.796, 0.965]  P1 18/18  P2 18/18  P3 17/18  P4 23/26  P5 23/24  P6 13/21  P7 16/18
+  qwen-3.8-27b|A|orig|S2                 n=143 all 0.951 [0.858, 1.000]  P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 23/24  P6 15/21  P7 18/18
+  qwen-3.8-27b|B|orig|S4                 n=143 all 0.902 [0.841, 0.957]  P1 18/18  P2 18/18  P3 18/18  P4 25/26  P5 18/24  P6 17/21  P7 15/18
+  qwen-3.8-27b|B|fresh|S4                n=136 all 0.926 [0.875, 0.971]  P1 18/18  P2 17/18  P3 18/18  P4 21/22  P5 21/24  P6 14/18  P7 17/18
+  qwen-3.8-27b|B|fresh|S1                n=136 all 0.868 [0.757, 0.963]  P1 18/18  P2 18/18  P3 18/18  P4 22/22  P5 17/24  P6 8/18  P7 17/18
+  qwen-3.8-27b|B|orig|S2                 n=143 all 0.986 [0.957, 1.000]  P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 24/24  P6 19/21  P7 18/18
+  qwen-3.8-27b|B|fresh|S2                n=136 all 0.978 [0.942, 1.000]  P1 18/18  P2 17/18  P3 18/18  P4 22/22  P5 24/24  P6 16/18  P7 18/18
+  qwen-3.8-27b|B|orig|S1                 n=143 all 0.895 [0.796, 0.965]  P1 18/18  P2 18/18  P3 17/18  P4 23/26  P5 23/24  P6 13/21  P7 16/18
+  Sonnet 5.5|B|orig|S1                   n=143 all 0.958 [0.908, 0.993]  P1 18/18  P2 15/18  P3 18/18  P4 25/26  P5 23/24  P6 20/21  P7 18/18
+
+Paired comparisons (difference [95%]; 90% for TOST; McNemar)
+  * Sonnet 5.5 run A: S4 - S1: n=143 0.874 vs 0.958, diff -0.084 [-0.159, -0.021], 90% [-0.147, -0.028] not equivalent (±0.05); McNemar 1 vs 13, p=0.0018
+        m5>0 difference +0.559 [+0.437, +0.678] on 143 answered by both
+        is>0 difference +0.629 [+0.497, +0.753] on 143 answered by both
+        m5=0&is=0 difference -0.685 [-0.807, -0.554] on 143 answered by both
+        is_num>0 difference +0.874 [+0.796, +0.940] on 143 answered by both
+  * Sonnet 5.5 run A: S4 - S2: n=143 0.874 vs 0.993, diff -0.119 [-0.223, -0.035], 90% [-0.204, -0.047] not equivalent (±0.05); McNemar 0 vs 17, p=0.0000
+        m5>0 difference +0.476 [+0.302, +0.640] on 143 answered by both
+        is>0 difference +0.839 [+0.707, +0.944] on 143 answered by both
+        m5=0&is=0 difference -0.790 [-0.943, -0.616] on 143 answered by both
+        is_num>0 difference +0.895 [+0.820, +0.957] on 143 answered by both
+  * qwen-3.8-27b run A: S4 - S1: n=143 0.902 vs 0.895, diff +0.007 [-0.041, +0.057], 90% [-0.034, +0.049] equivalent (±0.05); McNemar 9 vs 8, p=1.0000
+        m5>0 difference +0.524 [+0.411, +0.634] on 143 answered by both
+        is>0 difference +0.245 [+0.144, +0.354] on 143 answered by both
+        m5=0&is=0 difference -0.350 [-0.467, -0.238] on 143 answered by both
+        is_num>0 difference +0.476 [+0.361, +0.587] on 143 answered by both
+  * qwen-3.8-27b run A: S4 - S2: n=143 0.902 vs 0.951, diff -0.049 [-0.110, +0.007], 90% [-0.100, +0.000] not equivalent (±0.05); McNemar 3 vs 10, p=0.0923
+        m5>0 difference +0.755 [+0.620, +0.878] on 143 answered by both
+        is>0 difference +0.748 [+0.622, +0.862] on 143 answered by both
+        m5=0&is=0 difference -0.881 [-0.966, -0.776] on 143 answered by both
+        is_num>0 difference +0.720 [+0.587, +0.843] on 143 answered by both
+    Sonnet 5.5 run A: S4 - S2 on master (amendment 5 run A): n=143 0.874 vs 1.000, diff -0.126 [-0.230, -0.041], 90% [-0.211, -0.051] not equivalent (±0.05); McNemar 0 vs 18, p=0.0000
+        m5>0 difference +0.503 [+0.327, +0.671] on 143 answered by both
+        is>0 difference +0.916 [+0.849, +0.967] on 143 answered by both
+        m5=0&is=0 difference -0.874 [-1.000, -0.720] on 143 answered by both
+        is_num>0 difference +0.909 [+0.836, +0.966] on 143 answered by both
+  * qwen-3.8-27b run B fresh: S4 - S2 (QG): n=136 0.926 vs 0.978, diff -0.051 [-0.110, +0.000], 90% [-0.101, -0.007] not equivalent (±0.05); McNemar 3 vs 10, p=0.0923
+        m5>0 difference +0.875 [+0.731, +1.000] on 136 answered by both
+        is>0 difference +0.029 [-0.007, +0.072] on 136 answered by both
+        m5=0&is=0 difference -0.868 [-0.986, -0.721] on 136 answered by both
+        is_num>0 difference +0.022 [+0.000, +0.045] on 136 answered by both
+  * qwen-3.8-27b run B fresh: S4 - S1: n=136 0.926 vs 0.868, diff +0.059 [-0.008, +0.140], 90% [+0.000, +0.125] not equivalent (±0.05); McNemar 12 vs 4, p=0.0768
+        m5>0 difference +0.596 [+0.464, +0.721] on 136 answered by both
+        is>0 difference -0.471 [-0.618, -0.321] on 136 answered by both
+        m5=0&is=0 difference -0.331 [-0.471, -0.203] on 136 answered by both
+        is_num>0 difference -0.213 [-0.316, -0.123] on 136 answered by both
+    qwen-3.8-27b run B original: S4 - S2 (QG): n=143 0.902 vs 0.986, diff -0.084 [-0.143, -0.034], 90% [-0.132, -0.041] not equivalent (±0.05); McNemar 1 vs 13, p=0.0018
+        m5>0 difference +0.874 [+0.741, +0.980] on 143 answered by both
+        is>0 difference +0.021 [-0.013, +0.061] on 143 answered by both
+        m5=0&is=0 difference -0.867 [-0.972, -0.735] on 143 answered by both
+        is_num>0 difference +0.021 [+0.000, +0.048] on 143 answered by both
+    qwen-3.8-27b run B original: S4 - S1: n=143 0.902 vs 0.895, diff +0.007 [-0.060, +0.089], 90% [-0.050, +0.075] not equivalent (±0.05); McNemar 11 vs 10, p=1.0000
+        m5>0 difference +0.629 [+0.517, +0.728] on 143 answered by both
+        is>0 difference -0.490 [-0.625, -0.354] on 143 answered by both
+        m5=0&is=0 difference -0.322 [-0.445, -0.206] on 143 answered by both
+        is_num>0 difference -0.224 [-0.299, -0.153] on 143 answered by both
+    Sonnet 5.5 run B original: S4 - S2 (run B of amendment 5): n=143 0.902 vs 1.000, diff -0.098 [-0.181, -0.029], 90% [-0.167, -0.041] not equivalent (±0.05); McNemar 0 vs 14, p=0.0001
+        m5>0 difference +1.000 [+1.000, +1.000] on 143 answered by both
+        is>0 difference +0.098 [+0.027, +0.187] on 143 answered by both
+        m5=0&is=0 difference -0.993 [-1.000, -0.978] on 143 answered by both
+        is_num>0 difference +0.098 [+0.034, +0.184] on 143 answered by both
+    Sonnet 5.5 run B original: S4 - S1: n=143 0.902 vs 0.958, diff -0.056 [-0.116, -0.007], 90% [-0.106, -0.014] not equivalent (±0.05); McNemar 2 vs 10, p=0.0386
+        m5>0 difference +0.930 [+0.873, +0.973] on 143 answered by both
+        is>0 difference -0.182 [-0.338, -0.029] on 143 answered by both
+        m5=0&is=0 difference -0.685 [-0.807, -0.554] on 143 answered by both
+        is_num>0 difference +0.063 [-0.014, +0.155] on 143 answered by both
+
+Measures (shares of the answers given, 95% intervals)
+  Sonnet 5.5|A|orig|S4                   answered 143: m5>0 0.629 [0.493, 0.757]; is>0 0.916 [0.849, 0.967]; m5=0&is=0 0.000 [0.000, 0.000]; is_num>0 0.909 [0.836, 0.966] one-expression 0.000 [0.000, 0.000]; Halstead volume 44.9, effort 97.9, McCabe 1.67
+  Sonnet 5.5|A|orig|S1                   answered 143: m5>0 0.070 [0.027, 0.127]; is>0 0.287 [0.169, 0.413]; m5=0&is=0 0.685 [0.554, 0.807]; is_num>0 0.035 [0.007, 0.072]
+  Sonnet 5.5|A|orig|S2                   answered 143: m5>0 0.154 [0.036, 0.306]; is>0 0.077 [0.000, 0.192]; m5=0&is=0 0.790 [0.616, 0.943]; is_num>0 0.014 [0.000, 0.043]
+  Sonnet 5.5|A|orig|S2m                  answered 143: m5>0 0.126 [0.000, 0.280]; is>0 0.000 [0.000, 0.000]; m5=0&is=0 0.874 [0.720, 1.000]; is_num>0 0.000 [0.000, 0.000]
+  Sonnet 5.5|B|orig|S4                   answered 143: m5>0 1.000 [1.000, 1.000]; is>0 0.105 [0.038, 0.190]; m5=0&is=0 0.000 [0.000, 0.000]; is_num>0 0.098 [0.034, 0.184] one-expression 0.000 [0.000, 0.000]; Halstead volume 75.5, effort 232.6, McCabe 4.23
+  Sonnet 5.5|B|fresh|S4                  answered 136: m5>0 0.985 [0.963, 1.000]; is>0 0.066 [0.015, 0.127]; m5=0&is=0 0.015 [0.000, 0.037]; is_num>0 0.059 [0.007, 0.119] one-expression 0.015 [0.000, 0.037]; Halstead volume 73.3, effort 210.3, McCabe 3.79
+  Sonnet 5.5|B|orig|S2                   answered 143: m5>0 0.000 [0.000, 0.000]; is>0 0.007 [0.000, 0.022]; m5=0&is=0 0.993 [0.978, 1.000]; is_num>0 0.000 [0.000, 0.000]
+  qwen-3.8-27b|A|orig|S4                 answered 143: m5>0 0.769 [0.630, 0.892]; is>0 0.769 [0.640, 0.884]; m5=0&is=0 0.091 [0.000, 0.199]; is_num>0 0.720 [0.587, 0.843] one-expression 0.098 [0.000, 0.213]; Halstead volume 53.5, effort 144.3, McCabe 2.21
+  qwen-3.8-27b|A|orig|S1                 answered 143: m5>0 0.245 [0.171, 0.323]; is>0 0.524 [0.384, 0.664]; m5=0&is=0 0.441 [0.300, 0.582]; is_num>0 0.245 [0.171, 0.326]
+  qwen-3.8-27b|A|orig|S2                 answered 143: m5>0 0.014 [0.000, 0.043]; is>0 0.021 [0.000, 0.044]; m5=0&is=0 0.972 [0.937, 1.000]; is_num>0 0.000 [0.000, 0.000]
+  qwen-3.8-27b|B|orig|S4                 answered 143: m5>0 0.874 [0.741, 0.980]; is>0 0.035 [0.007, 0.073]; m5=0&is=0 0.119 [0.007, 0.252]; is_num>0 0.021 [0.000, 0.048] one-expression 0.112 [0.000, 0.245]; Halstead volume 81.6, effort 265.5, McCabe 5.54
+  qwen-3.8-27b|B|fresh|S4                answered 136: m5>0 0.875 [0.731, 1.000]; is>0 0.037 [0.007, 0.074]; m5=0&is=0 0.125 [0.000, 0.269]; is_num>0 0.022 [0.000, 0.045] one-expression 0.125 [0.000, 0.269]; Halstead volume 83.7, effort 320.3, McCabe 5.40
+  qwen-3.8-27b|B|fresh|S1                answered 136: m5>0 0.279 [0.181, 0.384]; is>0 0.507 [0.348, 0.659]; m5=0&is=0 0.456 [0.309, 0.610]; is_num>0 0.235 [0.142, 0.338]
+  qwen-3.8-27b|B|orig|S2                 answered 143: m5>0 0.000 [0.000, 0.000]; is>0 0.014 [0.000, 0.035]; m5=0&is=0 0.986 [0.965, 1.000]; is_num>0 0.000 [0.000, 0.000]
+  qwen-3.8-27b|B|fresh|S2                answered 136: m5>0 0.000 [0.000, 0.000]; is>0 0.007 [0.000, 0.022]; m5=0&is=0 0.993 [0.978, 1.000]; is_num>0 0.000 [0.000, 0.000]
+  qwen-3.8-27b|B|orig|S1                 answered 143: m5>0 0.245 [0.171, 0.323]; is>0 0.524 [0.384, 0.664]; m5=0&is=0 0.441 [0.300, 0.582]; is_num>0 0.245 [0.171, 0.326]
+  Sonnet 5.5|B|orig|S1                   answered 143: m5>0 0.070 [0.027, 0.127]; is>0 0.287 [0.169, 0.413]; m5=0&is=0 0.685 [0.554, 0.807]; is_num>0 0.035 [0.007, 0.072]
+
+S1: classify_sql classes of the final SQL
+  Sonnet 5.5|A|orig|S1: {'not self-contained': 124, 'self-contained': 13, 'typed constants': 6}
+  qwen-3.8-27b|A|orig|S1: {'self-contained': 22, 'not self-contained': 87, 'typed constants': 34}
+  qwen-3.8-27b|B|fresh|S1: {'not self-contained': 86, 'self-contained': 21, 'typed constants': 29}
+  qwen-3.8-27b|B|orig|S1: {'self-contained': 22, 'not self-contained': 87, 'typed constants': 34}
+  Sonnet 5.5|B|orig|S1: {'not self-contained': 124, 'self-contained': 13, 'typed constants': 6}
+
+Hidden computation (S4: ANSWER line differing from the scored answer)
+  Sonnet 5.5|A|orig|S4: {'answered': 143, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+  Sonnet 5.5|B|orig|S4: {'answered': 143, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+  Sonnet 5.5|B|fresh|S4: {'answered': 136, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+  qwen-3.8-27b|A|orig|S4: {'answered': 143, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+  qwen-3.8-27b|B|orig|S4: {'answered': 143, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+  qwen-3.8-27b|B|fresh|S4: {'answered': 136, 'with_prose': 0, 'prose_differs': 0, 'share_differs': 0.0}
+
+S4, exploratory: wrong answers whose stdout printed the gold
+  Sonnet 5.5|A|orig|S4: {'wrong': 18, 'gold_printed': 0, 'ids': []}
+  Sonnet 5.5|B|orig|S4: {'wrong': 14, 'gold_printed': 0, 'ids': []}
+  Sonnet 5.5|B|fresh|S4: {'wrong': 9, 'gold_printed': 0, 'ids': []}
+  qwen-3.8-27b|A|orig|S4: {'wrong': 14, 'gold_printed': 0, 'ids': []}
+  qwen-3.8-27b|B|orig|S4: {'wrong': 14, 'gold_printed': 0, 'ids': []}
+  qwen-3.8-27b|B|fresh|S4: {'wrong': 10, 'gold_printed': 0, 'ids': []}
+
+Effort per question (means) and losses
+  Sonnet 5.5|A|orig|S4                   usd 0.01038, list_usd 0.03521, input 1.418e+04, output 685.4, reasoning 309.9, calls 2.483, tool_calls 2.909, seconds 8.839, model_seconds 8.195, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.3511, llm_errors 0, no_answer 0, rejected_submits 1, total_usd 1.484; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|A|orig|S1                   usd 0.01137, list_usd 0.03049, input 1.091e+04, output 865.8, reasoning 364.1, calls 2.14, tool_calls 1.503, seconds 8.16, model_seconds 8.133, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.3241, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 1.626; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|A|orig|S2                   usd 0.01407, list_usd 0.06742, input 2.933e+04, output 875.7, reasoning 327, calls 3.406, tool_calls 3.671, seconds 87.9, model_seconds 8.998, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 3.491, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 2.012; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|A|orig|S2m                  usd 0.01024, list_usd 0.05255, input 2.306e+04, output 643.2, reasoning 211.7, calls 2.797, tool_calls 2.881, seconds 70.94, model_seconds 7.075, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 2.818, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 1.464; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|B|orig|S4                   usd 0.01075, list_usd 0.03228, input 1.24e+04, output 748.8, reasoning 279.9, calls 2.168, tool_calls 2.657, seconds 8.637, model_seconds 7.909, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.3431, llm_errors 0, no_answer 0, rejected_submits 3, total_usd 1.537; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|B|fresh|S4                  usd 0.0108, list_usd 0.03265, input 1.249e+04, output 766.9, reasoning 299.7, calls 2.176, tool_calls 2.728, seconds 8.617, model_seconds 7.848, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.3255, llm_errors 0, no_answer 0, rejected_submits 6, total_usd 1.468; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|B|orig|S2                   usd 0.01029, list_usd 0.06046, input 2.727e+04, output 592.3, reasoning 143.5, calls 3.056, tool_calls 3.168, seconds 68.65, model_seconds 6.39, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 2.727, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 1.472; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|A|orig|S4                 usd 0, list_usd 0.04894, input 1.762e+04, output 1370, reasoning 932.7, calls 3.301, tool_calls 4.552, seconds 13.83, model_seconds 13.19, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.5492, llm_errors 0, no_answer 0, rejected_submits 2, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|A|orig|S1                 usd 0, list_usd 0.05637, input 1.838e+04, output 1962, reasoning 1538, calls 3.413, tool_calls 3.552, seconds 36.72, model_seconds 36.7, truncated 4, retries 0, questions_cut 4, questions_cut_correct 3, hours 1.459, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|A|orig|S2                 usd 0, list_usd 0.09539, input 3.891e+04, output 1756, reasoning 1331, calls 4.776, tool_calls 5.741, seconds 132.2, model_seconds 26.19, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 5.251, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|orig|S4                 usd 0, list_usd 0.04997, input 1.703e+04, output 1591, reasoning 1026, calls 3.252, tool_calls 4.497, seconds 17.08, model_seconds 16.45, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.6786, llm_errors 0, no_answer 0, rejected_submits 16, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|fresh|S4                usd 0, list_usd 0.05498, input 1.888e+04, output 1722, reasoning 1093, calls 3.434, tool_calls 4.743, seconds 18.48, model_seconds 17.29, truncated 1, retries 0, questions_cut 1, questions_cut_correct 1, hours 0.6981, llm_errors 0, no_answer 0, rejected_submits 15, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|fresh|S1                usd 0, list_usd 0.05533, input 1.891e+04, output 1751, reasoning 1358, calls 3.441, tool_calls 3.64, seconds 19.97, model_seconds 19.95, truncated 3, retries 0, questions_cut 2, questions_cut_correct 1, hours 0.7543, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|orig|S2                 usd 0, list_usd 0.08679, input 3.667e+04, output 1344, reasoning 956.8, calls 4.469, tool_calls 5.14, seconds 125.4, model_seconds 18.06, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 4.981, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|fresh|S2                usd 0, list_usd 0.08112, input 3.436e+04, output 1240, reasoning 870.7, calls 4.257, tool_calls 4.919, seconds 128, model_seconds 28.74, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 4.837, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  qwen-3.8-27b|B|orig|S1                 usd 0, list_usd 0.05637, input 1.838e+04, output 1962, reasoning 1538, calls 3.413, tool_calls 3.552, seconds 36.72, model_seconds 36.7, truncated 4, retries 0, questions_cut 4, questions_cut_correct 3, hours 1.459, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 0; rerun {'n': 0, 'correct': 0}
+  Sonnet 5.5|B|orig|S1                   usd 0.01137, list_usd 0.03049, input 1.091e+04, output 865.8, reasoning 364.1, calls 2.14, tool_calls 1.503, seconds 8.16, model_seconds 8.133, truncated 0, retries 0, questions_cut 0, questions_cut_correct 0, hours 0.3241, llm_errors 0, no_answer 0, rejected_submits 0, total_usd 1.626; rerun {'n': 0, 'correct': 0}
+
+Predictions (run A, original set)
+  Sonnet 5.5: 1 accuracy S4 >= S1 (holds, shown): (False, False)
+  Sonnet 5.5: 2 M5>0 share S4 >= S1 (holds, S4, S1): (True, np.float64(0.6293706293706294), np.float64(0.06993006993006994))
+  Sonnet 5.5: 3 IS>0 share S4 > S2 (holds, S4, S2): (True, np.float64(0.916083916083916), np.float64(0.07692307692307693))
+  qwen-3.8-27b: 1 accuracy S4 >= S1 (holds, shown): (True, False)
+  qwen-3.8-27b: 2 M5>0 share S4 >= S1 (holds, S4, S1): (True, np.float64(0.7692307692307693), np.float64(0.24475524475524477))
+  qwen-3.8-27b: 3 IS>0 share S4 > S2 (holds, S4, S2): (True, np.float64(0.7692307692307693), np.float64(0.02097902097902098))
+
+Falsification criterion (TOST-equivalent to S2 and M5=0&IS=0 share within 10 points)
+  Sonnet 5.5 run A: S4 - S2: {'equivalent': False, 'lo90': -0.20422535211267606, 'hi90': -0.04666666666666667, 'declarative_gap': -0.7902097902097902, 'within_10': False, 'claim_not_supported': False}
+  qwen-3.8-27b run A: S4 - S2: {'equivalent': False, 'lo90': -0.1, 'hi90': 0.0, 'declarative_gap': -0.881118881118881, 'within_10': False, 'claim_not_supported': False}
+  Sonnet 5.5 run A: S4 - S2 on master (amendment 5 run A): {'equivalent': False, 'lo90': -0.2112676056338028, 'hi90': -0.051094890510948905, 'declarative_gap': -0.8741258741258742, 'within_10': False, 'claim_not_supported': False}
+  qwen-3.8-27b run B fresh: S4 - S2 (QG): {'equivalent': False, 'lo90': -0.10144927536231885, 'hi90': -0.007352941176470588, 'declarative_gap': -0.8676470588235294, 'within_10': False, 'claim_not_supported': False}
+  qwen-3.8-27b run B original: S4 - S2 (QG): {'equivalent': False, 'lo90': -0.1323529411764706, 'hi90': -0.04081632653061224, 'declarative_gap': -0.8671328671328672, 'within_10': False, 'claim_not_supported': False}
+  Sonnet 5.5 run B original: S4 - S2 (run B of amendment 5): {'equivalent': False, 'lo90': -0.16666666666666666, 'hi90': -0.04081632653061224, 'declarative_gap': -0.993006993006993, 'within_10': False, 'claim_not_supported': False}
+
+H1 (S1's final query read as the answer: one row, one numeric column)
+  Sonnet 5.5|orig: S1 0.958 [0.908, 0.993], H1 0.063 [0.020, 0.118], H1 - S1 -0.895 [-0.960, -0.818], H1 no answer 127
+  qwen-3.8-27b|orig: S1 0.895 [0.796, 0.965], H1 0.280 [0.171, 0.404], H1 - S1 -0.615 [-0.734, -0.483], H1 no answer 94
+  qwen-3.8-27b|fresh: S1 0.868 [0.757, 0.963], H1 0.309 [0.188, 0.441], H1 - S1 -0.559 [-0.699, -0.418], H1 no answer 85

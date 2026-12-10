@@ -1,0 +1,23 @@
+
+== Q0 fresh: 136 questions; not declarative 1; P7 18 questions, EXPECT[COUNT] in final program 18, per-element PROB sums 0
+  not declarative: P5d-1 class hybrid correct True: "brain_ev(g) :- test_evidence(d, g, 'PD'), dataset_organ(d, 'brain')\nnb(d, g) :- test_evidence(d, g, 'PD'), dataset_organ(d, o), (o != 'brain')\na(p) :- PROB[brain_ev('NSFP1')] = p\nb(p) :- PROB[COUNT(d) >= 2 | nb(d, 'NSFP1')] = p\nans(pa, pb, probability) :- a(pa), b(pb), (probability == (pa + pb - pa * pb))"
+  P4d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 1
+  P5d: 6 questions, correct 6, declarative 5, final programs with PROB/EXPECT 6, tool failures 5
+
+== QG fresh: 136 questions; not declarative 0; P7 18 questions, EXPECT[COUNT] in final program 18, per-element PROB sums 0
+  P4d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 1
+  P5d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 0
+
+== Q0 orig: 143 questions; not declarative 2; P7 18 questions, EXPECT[COUNT] in final program 18, per-element PROB sums 0
+  not declarative: P5d-1 class hybrid correct True: "brain(d) :- dataset_organ(d, 'brain')\nnonbrain(d) :- dataset_organ(d, o), ~brain(d)\nu(d) :- test_evidence(d, 'AP3B2', 'ALS'), nonbrain(d)\nbev(d) :- test_evidence(d, 'AP3B2', 'ALS'), brain(d)\npa(p) :- PROB[COUNT(d) >= 1 | bev(d)] = p\npb(p) :- PROB[COUNT(d) >= 2 | u(d)] = p\nans(p) :- pa(a), pb(b), (p == (a + (1 - a) * b))"
+  not declarative: P5d-2 class hybrid correct True: "brainev() :- test_evidence(d, 'LRRFIP2', 'AD'), dataset_organ(d, 'brain')\nnb(d) :- test_evidence(d, 'LRRFIP2', 'AD'), dataset_organ(d, o), (o != 'brain')\npa(p) :- PROB[brainev()] = p\npb(q) :- PROB[COUNT(d) >= 2 | nb(d)] = q\nans(r) :- pa(p), pb(q), (r == p + (1 - p) * q)"
+  P4d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 2
+  P5d: 6 questions, correct 6, declarative 4, final programs with PROB/EXPECT 6, tool failures 12
+  P6d: 3 questions, correct 3, declarative 3, final programs with PROB/EXPECT 3, tool failures 2
+  P4e: 2 questions, correct 2, declarative 2, final programs with PROB/EXPECT 2, tool failures 1
+
+== QG orig: 143 questions; not declarative 0; P7 18 questions, EXPECT[COUNT] in final program 18, per-element PROB sums 0
+  P4d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 2
+  P5d: 6 questions, correct 6, declarative 6, final programs with PROB/EXPECT 6, tool failures 0
+  P6d: 3 questions, correct 3, declarative 3, final programs with PROB/EXPECT 3, tool failures 0
+  P4e: 2 questions, correct 2, declarative 2, final programs with PROB/EXPECT 2, tool failures 1

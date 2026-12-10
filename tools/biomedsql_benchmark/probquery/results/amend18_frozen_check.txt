@@ -1,0 +1,6 @@
+# Frozen-harness check, Amendment 18 (before any scored call)
+# git diff --stat c8631dd66 HEAD -- arms.py sql_agent.py datalog_agent.py provsql_agent.py run.py score.py engine.py a16_devcheck.py classify_dup.py measures_code.py:
+# (empty if no harness file changed)
+# S1X prompt = S1E prompt with the last paragraph replaced by S3's answer text:
+answer text identical to provsql_agent.ANSWER: True
+prefix identical to S1E prompt: True

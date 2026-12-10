@@ -1,0 +1,89 @@
+{
+ "note": "Per the protocol records, every H1-H20 template was written by a blind AI author (amend18/author_report.md) and instantiated mechanically by draw_hard.py; no question in this corpus is human-written. Edit this file to relabel a template (author: 'human' or 'AI') and the page regroups.",
+ "default": {
+  "author": "AI",
+  "label": "AI-generated"
+ },
+ "templates": {
+  "H1": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H2": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H3": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H4": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H5": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H6": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H7": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H8": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H9": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H10": {
+   "author": "AI",
+   "label": "AI-generated (blind subagent; free-wording paraphrase template)"
+  },
+  "H11": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H12": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H13": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H14": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H15": {
+   "author": "AI",
+   "label": "AI-generated (blind subagent; free-wording paraphrase template)"
+  },
+  "H16": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H17": {
+   "author": "AI",
+   "label": "AI-generated (template written by a blind subagent, instantiated mechanically)"
+  },
+  "H18": {
+   "author": "AI",
+   "label": "AI-generated (blind subagent; free-wording paraphrase template)"
+  },
+  "H19": {
+   "author": "AI",
+   "label": "AI-generated (blind subagent; free-wording paraphrase template)"
+  },
+  "H20": {
+   "author": "AI",
+   "label": "AI-generated (blind subagent; free-wording paraphrase template)"
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"system": "neurolang", "query": "U2", "wall": 16.13621609285474, "max_rss_mb": 564.21875, "status": "ok", "data": "/scratch/dwasserm/nl_scaling/data/n100", "answers": [[[], 0.11230083424565905]], "n_answers": 1, "times": {"load": 0.03247489593923092, "infer": 13.999881418887526}, "info": {"solver": ["weighted_model_counting"]}, "size": 100, "repeat": 2}

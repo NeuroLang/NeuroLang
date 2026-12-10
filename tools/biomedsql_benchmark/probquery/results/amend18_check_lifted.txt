@@ -1,0 +1,261 @@
+H1-0: ok 0.702535399 gold 0.702535399 1.7s
+H1-1: ok 0.073151593 gold 0.073151593 1.7s
+H1-2: ok 0.199627826 gold 0.199627826 1.6s
+H1-3: ok 0.065847420 gold 0.065847420 1.7s
+H1-4: ok 0.041832306 gold 0.041832306 1.6s
+H1-5: ok 0.953791671 gold 0.953791671 1.7s
+H1-6: ok 0.029833530 gold 0.029833530 1.7s
+H1-7: ok 0.707326050 gold 0.707326050 1.7s
+H1-8: ok 0.361910819 gold 0.361910819 1.7s
+H1-9: ok 0.616104891 gold 0.616104891 1.7s
+H1-10: ok 0.083608051 gold 0.083608051 1.6s
+H1-11: ok 0.162741343 gold 0.162741343 1.6s
+H2-0: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{efd3f72a-f310-11f1-8e78-c7b122 0.2s
+H2-1: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{eff1c2aa-f310-11f1-8e78-c7b122 0.2s
+H2-2: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f00e3a98-f310-11f1-8e78-c7b122 0.2s
+H2-3: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f02fb6e6-f310-11f1-8e78-c7b122 0.2s
+H2-4: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f04b24da-f310-11f1-8e78-c7b122 0.2s
+H2-5: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f066d194-f310-11f1-8e78-c7b122 0.2s
+H2-6: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f08311ba-f310-11f1-8e78-c7b122 0.2s
+H2-7: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f09d7046-f310-11f1-8e78-c7b122 0.2s
+H2-8: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f0babec6-f310-11f1-8e78-c7b122 0.2s
+H2-9: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f0d7c160-f310-11f1-8e78-c7b122 0.2s
+H2-10: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f0f4f51e-f310-11f1-8e78-c7b122 0.2s
+H2-11: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f1111424-f310-11f1-8e78-c7b122 0.2s
+H3-0: ok 0.962535236 gold 0.962535236 0.8s
+H3-1: ok 0.133732967 gold 0.133732967 0.8s
+H3-2: ok 0.097046815 gold 0.097046815 0.8s
+H3-3: ok 0.068987483 gold 0.068987483 0.8s
+H3-4: ok 0.020356158 gold 0.020356158 0.9s
+H3-5: ok 0.319625376 gold 0.319625376 0.8s
+H3-6: ok 0.141451353 gold 0.141451353 0.8s
+H3-7: ok 0.077761102 gold 0.077761102 0.8s
+H3-8: ok 0.047568454 gold 0.047568454 0.8s
+H3-9: ok 0.025947347 gold 0.025947347 0.9s
+H3-10: ok 0.139336443 gold 0.139336443 0.9s
+H3-11: ok 0.315550001 gold 0.315550001 0.8s
+H4-0: ok 0.089561851 gold 0.089561851 0.2s
+H4-1: ok 0.973726811 gold 0.973726811 0.2s
+H4-2: ok 0.712137117 gold 0.712137117 0.2s
+H4-3: ok 0.837002854 gold 0.837002854 0.2s
+H4-4: ok 0.070190826 gold 0.070190826 0.2s
+H4-5: ok 0.565039967 gold 0.565039967 0.2s
+H4-6: ok 0.855468750 gold 0.855468750 0.2s
+H4-7: ok 0.266204005 gold 0.266204005 0.2s
+H4-8: ok 0.708371751 gold 0.708371751 0.2s
+H4-9: ok 0.903366715 gold 0.903366715 0.2s
+H4-10: ok 0.945680255 gold 0.945680255 0.2s
+H4-11: ok 0.421187500 gold 0.421187500 0.2s
+H5-0: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f8626336-f310-11f1-8e78-c7b122 0.3s
+H5-1: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f890ee2c-f310-11f1-8e78-c7b122 0.3s
+H5-2: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f8be4aa2-f310-11f1-8e78-c7b122 0.3s
+H5-3: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f8ed9cee-f310-11f1-8e78-c7b122 0.3s
+H5-4: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f91d3d64-f310-11f1-8e78-c7b122 0.3s
+H5-5: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f94c2494-f310-11f1-8e78-c7b122 0.3s
+H5-6: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f97b8d92-f310-11f1-8e78-c7b122 0.3s
+H5-7: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f9a9afc4-f310-11f1-8e78-c7b122 0.3s
+H5-8: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{f9d882d6-f310-11f1-8e78-c7b122 0.3s
+H5-9: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{fa0838b4-f310-11f1-8e78-c7b122 0.3s
+H5-10: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{fa36826e-f310-11f1-8e78-c7b122 0.3s
+H5-11: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{fa66b8b2-f310-11f1-8e78-c7b122 0.3s
+H6-0: ok 0.823600000 gold 0.823600000 0.6s
+H6-1: ok 0.097500000 gold 0.097500000 0.6s
+H6-2: ok 0.701800000 gold 0.701800000 0.6s
+H6-3: ok 0.652870000 gold 0.652870000 0.6s
+H6-4: ok 0.788278000 gold 0.788278000 0.6s
+H6-5: ok 0.846532000 gold 0.846532000 0.7s
+H6-6: ok 0.925912000 gold 0.925912000 0.6s
+H6-7: ok 0.911076760 gold 0.911076760 0.6s
+H6-8: ok 0.561433000 gold 0.561433000 0.6s
+H6-9: ok 0.642089000 gold 0.642089000 0.6s
+H6-10: ok 0.495900000 gold 0.495900000 0.6s
+H6-11: ok 0.243100000 gold 0.243100000 0.6s
+H7-0: ok 0.399398109 gold 0.399398109 0.7s
+H7-1: ok 0.287622000 gold 0.287622000 0.8s
+H7-2: ok 0.203522000 gold 0.203522000 0.7s
+H7-3: ok 0.168200000 gold 0.168200000 0.7s
+H7-4: ok 0.290000000 gold 0.290000000 0.7s
+H7-5: ok 0.037700000 gold 0.037700000 0.7s
+H7-6: ok 0.336400000 gold 0.336400000 0.7s
+H7-7: ok 0.580000000 gold 0.580000000 0.9s
+H7-8: ok 0.064467000 gold 0.064467000 0.7s
+H7-9: ok 0.325500000 gold 0.325500000 0.7s
+H7-10: ok 0.407044000 gold 0.407044000 0.7s
+H7-11: ok 0.934073460 gold 0.934073460 0.7s
+H8-0: ok 0.950000000 gold 0.950000000 1.0s
+H8-1: ok 0.420000000 gold 0.420000000 1.0s
+H8-2: ok 0.205900000 gold 0.205900000 1.0s
+H8-3: ok 0.021000000 gold 0.021000000 1.0s
+H8-4: ok 0.710000000 gold 0.710000000 1.0s
+H8-5: ok 0.411800000 gold 0.411800000 1.0s
+H8-6: ok 0.345912000 gold 0.345912000 1.1s
+H8-7: ok 0.870000000 gold 0.870000000 1.1s
+H8-8: ok 0.415930503 gold 0.415930503 1.0s
+H8-9: ok 0.243600000 gold 0.243600000 1.1s
+H8-10: ok 0.319901860 gold 0.319901860 1.0s
+H8-11: ok 0.271433000 gold 0.271433000 1.0s
+H9-0: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007712: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-1: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007743: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-2: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007774: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-3: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007805: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-4: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007836: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-5: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007867: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-6: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007898: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-7: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007929: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-8: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007960: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-9: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00007991: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-10: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00008022: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H9-11: REFUSED NotUnateException: Query ∃{S{d2: str} st ∃{S{d1: str} st ∀{S{fresh_00008053: Unknown} st ⋁(⋀(λ{S{test_evidence: Unknown 0.1s
+H10-0: REFUSED NotUnateException: Query ∃{S{fresh_00008099: Unknown} st ∃{S{fresh_00008097: Unknown} st ∀{S{fresh_00008105: Unknown} s 0.8s
+H10-1: REFUSED NotUnateException: Query ∃{S{fresh_00008173: Unknown} st ∃{S{fresh_00008171: Unknown} st ∀{S{fresh_00008179: Unknown} s 0.8s
+H10-2: REFUSED NotUnateException: Query ∃{S{fresh_00008247: Unknown} st ∃{S{fresh_00008245: Unknown} st ∀{S{fresh_00008253: Unknown} s 0.8s
+H10-3: REFUSED NotUnateException: Query ∃{S{fresh_00008321: Unknown} st ∃{S{fresh_00008319: Unknown} st ∀{S{fresh_00008327: Unknown} s 0.8s
+H10-4: REFUSED NotUnateException: Query ∃{S{fresh_00008395: Unknown} st ∃{S{fresh_00008393: Unknown} st ∀{S{fresh_00008401: Unknown} s 0.8s
+H10-5: REFUSED NotUnateException: Query ∃{S{fresh_00008469: Unknown} st ∃{S{fresh_00008467: Unknown} st ∀{S{fresh_00008475: Unknown} s 0.8s
+H10-6: REFUSED NotUnateException: Query ∃{S{fresh_00008543: Unknown} st ∃{S{fresh_00008541: Unknown} st ∀{S{fresh_00008549: Unknown} s 0.8s
+H10-7: REFUSED NotUnateException: Query ∃{S{fresh_00008617: Unknown} st ∃{S{fresh_00008615: Unknown} st ∀{S{fresh_00008623: Unknown} s 0.8s
+H10-8: REFUSED NotUnateException: Query ∃{S{fresh_00008691: Unknown} st ∃{S{fresh_00008689: Unknown} st ∀{S{fresh_00008697: Unknown} s 0.8s
+H10-9: REFUSED NotUnateException: Query ∃{S{fresh_00008765: Unknown} st ∃{S{fresh_00008763: Unknown} st ∀{S{fresh_00008771: Unknown} s 0.8s
+H10-10: REFUSED NotUnateException: Query ∃{S{fresh_00008839: Unknown} st ∃{S{fresh_00008837: Unknown} st ∀{S{fresh_00008845: Unknown} s 0.8s
+H10-11: REFUSED NotUnateException: Query ∃{S{fresh_00008913: Unknown} st ∃{S{fresh_00008911: Unknown} st ∀{S{fresh_00008919: Unknown} s 0.8s
+H11-0: REFUSED NotUnateException: Query ∃{S{fresh_00008980: Unknown} st ∃{S{fresh_00008979: Unknown} st ∃{S{g: str} st ∀{S{fresh_00008 0.2s
+H11-1: REFUSED NotUnateException: Query ∃{S{fresh_00009020: Unknown} st ∃{S{fresh_00009019: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-2: REFUSED NotUnateException: Query ∃{S{fresh_00009060: Unknown} st ∃{S{fresh_00009059: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-3: REFUSED NotUnateException: Query ∃{S{fresh_00009100: Unknown} st ∃{S{fresh_00009099: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-4: REFUSED NotUnateException: Query ∃{S{fresh_00009140: Unknown} st ∃{S{fresh_00009139: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-5: REFUSED NotUnateException: Query ∃{S{fresh_00009180: Unknown} st ∃{S{fresh_00009179: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-6: REFUSED NotUnateException: Query ∃{S{fresh_00009220: Unknown} st ∃{S{fresh_00009219: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.3s
+H11-7: REFUSED NotUnateException: Query ∃{S{fresh_00009260: Unknown} st ∃{S{fresh_00009259: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-8: REFUSED NotUnateException: Query ∃{S{fresh_00009300: Unknown} st ∃{S{fresh_00009299: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-9: REFUSED NotUnateException: Query ∃{S{fresh_00009340: Unknown} st ∃{S{fresh_00009339: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-10: REFUSED NotUnateException: Query ∃{S{fresh_00009380: Unknown} st ∃{S{fresh_00009379: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H11-11: REFUSED NotUnateException: Query ∃{S{fresh_00009420: Unknown} st ∃{S{fresh_00009419: Unknown} st ∃{S{g: str} st ∀{S{fresh_00009 0.2s
+H12-0: ok 0.027996961 gold 0.027996961 10.7s
+H12-1: ok 0.066340487 gold 0.066340487 10.8s
+H12-2: ok 0.037757094 gold 0.037757094 10.7s
+H12-3: ok 0.521413527 gold 0.521413527 10.8s
+H12-4: ok 0.143746645 gold 0.143746645 10.9s
+H12-5: ok 0.348985218 gold 0.348985218 10.7s
+H12-6: ok 0.031435882 gold 0.031435882 10.8s
+H12-7: ok 0.197667879 gold 0.197667879 10.7s
+H12-8: ok 0.023606355 gold 0.023606355 10.6s
+H12-9: ok 0.034029289 gold 0.034029289 10.7s
+H12-10: ok 0.475600549 gold 0.475600549 11.0s
+H12-11: ok 0.020358054 gold 0.020358054 10.8s
+H13-0: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{61313734-f311-11f1-8e78-c7b122b7 0.2s
+H13-1: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{61568a66-f311-11f1-8e78-c7b122b7 0.2s
+H13-2: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6178cc98-f311-11f1-8e78-c7b122b7 0.2s
+H13-3: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{619b651e-f311-11f1-8e78-c7b122b7 0.2s
+H13-4: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{61c04eba-f311-11f1-8e78-c7b122b7 0.2s
+H13-5: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{61e4f27e-f311-11f1-8e78-c7b122b7 0.1s
+H13-6: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{61fb6b44-f311-11f1-8e78-c7b122b7 0.1s
+H13-7: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6211c254-f311-11f1-8e78-c7b122b7 0.1s
+H13-8: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{62280ffa-f311-11f1-8e78-c7b122b7 0.1s
+H13-9: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{623dde02-f311-11f1-8e78-c7b122b7 0.2s
+H13-10: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{625f20e4-f311-11f1-8e78-c7b122b7 0.2s
+H13-11: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6284427a-f311-11f1-8e78-c7b122b7 0.2s
+H14-0: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{62ab8470-f311-11f1-8e78-c7b122b7 0.7s
+H14-1: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{631a2984-f311-11f1-8e78-c7b122b7 0.8s
+H14-2: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6390b5b8-f311-11f1-8e78-c7b122b7 0.8s
+H14-3: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6411f31c-f311-11f1-8e78-c7b122b7 0.7s
+H14-4: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6482dd98-f311-11f1-8e78-c7b122b7 0.7s
+H14-5: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{64f1b704-f311-11f1-8e78-c7b122b7 0.7s
+H14-6: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{655d5ea0-f311-11f1-8e78-c7b122b7 0.7s
+H14-7: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{65c77678-f311-11f1-8e78-c7b122b7 0.8s
+H14-8: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{663a4180-f311-11f1-8e78-c7b122b7 0.7s
+H14-9: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{66a520fe-f311-11f1-8e78-c7b122b7 0.7s
+H14-10: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{671724c4-f311-11f1-8e78-c7b122b7 0.7s
+H14-11: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{6787f2a8-f311-11f1-8e78-c7b122b7 0.7s
+H15-0: ok 0.945299697 gold 0.945299697 0.7s
+H15-1: ok 0.854307656 gold 0.854307656 0.6s
+H15-2: ok 0.078660000 gold 0.078660000 0.7s
+H15-3: ok 0.908922956 gold 0.908922956 0.7s
+H15-4: ok 0.694948501 gold 0.694948501 0.7s
+H15-5: ok 0.087400000 gold 0.087400000 0.7s
+H15-6: ok 0.737000586 gold 0.737000586 0.7s
+H15-7: ok 0.225323615 gold 0.225323615 0.7s
+H15-8: ok 0.817200000 gold 0.817200000 0.7s
+H15-9: ok 0.146426282 gold 0.146426282 0.7s
+H15-10: ok 0.075661343 gold 0.075661343 0.7s
+H15-11: ok 0.770029880 gold 0.770029880 0.6s
+H16-0: no program
+H16-1: no program
+H16-2: no program
+H16-3: no program
+H16-4: no program
+H16-5: no program
+H16-6: no program
+H16-7: no program
+H16-8: no program
+H16-9: no program
+H16-10: no program
+H16-11: no program
+H17-0: no program
+H17-1: no program
+H17-2: no program
+H17-3: no program
+H17-4: no program
+H17-5: no program
+H17-6: no program
+H17-7: no program
+H17-8: no program
+H17-9: no program
+H17-10: no program
+H17-11: no program
+H18-0: no program
+H18-1: no program
+H18-2: no program
+H18-3: no program
+H18-4: no program
+H18-5: no program
+H18-6: no program
+H18-7: no program
+H18-8: no program
+H18-9: no program
+H18-10: no program
+H18-11: no program
+H19-0: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6cb6c736-f311-11f1-8e78-c7b122 0.2s
+H19-1: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6cd1f056-f311-11f1-8e78-c7b122 0.2s
+H19-2: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6ced2ce0-f311-11f1-8e78-c7b122 0.2s
+H19-3: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d078c70-f311-11f1-8e78-c7b122 0.2s
+H19-4: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d22bc70-f311-11f1-8e78-c7b122 0.2s
+H19-5: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d3daf44-f311-11f1-8e78-c7b122 0.2s
+H19-6: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d584bb0-f311-11f1-8e78-c7b122 0.2s
+H19-7: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d73c44e-f311-11f1-8e78-c7b122 0.2s
+H19-8: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6d8ec866-f311-11f1-8e78-c7b122 0.2s
+H19-9: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6da90a0a-f311-11f1-8e78-c7b122 0.2s
+H19-10: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6dc423f8-f311-11f1-8e78-c7b122 0.2s
+H19-11: REFUSED NonLiftableException: ("Query %s not liftable, algorithm can't be applied", Implication{λ{S{6ddf9a16-f311-11f1-8e78-c7b122 0.2s
+H20-0: ok 0.020483185 gold 0.020483185 0.2s
+H20-1: ok 0.057138624 gold 0.057138624 0.2s
+H20-2: ok 0.537454631 gold 0.537454631 0.2s
+H20-3: ok 0.075682381 gold 0.075682381 0.2s
+H20-4: ok 0.062180228 gold 0.062180228 0.2s
+H20-5: ok 0.069920000 gold 0.069920000 0.2s
+H20-6: ok 0.534252672 gold 0.534252672 0.2s
+H20-7: ok 0.064280952 gold 0.064280952 0.2s
+H20-8: ok 0.134951194 gold 0.134951194 0.2s
+H20-9: ok 0.180712345 gold 0.180712345 0.2s
+H20-10: ok 0.116420555 gold 0.116420555 0.2s
+H20-11: ok 0.049996296 gold 0.049996296 0.2s
+SUMMARY (template: ok / wrong / refused / questions)
+H1: 12 / 0 / 0 / 12
+H2: 0 / 0 / 12 / 12
+H3: 12 / 0 / 0 / 12
+H4: 12 / 0 / 0 / 12
+H5: 0 / 0 / 12 / 12
+H6: 12 / 0 / 0 / 12
+H7: 12 / 0 / 0 / 12
+H8: 12 / 0 / 0 / 12
+H9: 0 / 0 / 12 / 12
+H10: 0 / 0 / 12 / 12
+H11: 0 / 0 / 12 / 12
+H12: 12 / 0 / 0 / 12
+H13: 0 / 0 / 12 / 12
+H14: 0 / 0 / 12 / 12
+H15: 12 / 0 / 0 / 12
+H16: 0 / 0 / 0 / 12
+H17: 0 / 0 / 0 / 12
+H18: 0 / 0 / 0 / 12
+H19: 0 / 0 / 12 / 12
+H20: 12 / 0 / 0 / 12

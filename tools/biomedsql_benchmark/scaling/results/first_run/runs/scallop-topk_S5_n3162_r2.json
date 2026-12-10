@@ -1,0 +1,1 @@
+{"system": "scallop-topk", "query": "S5", "wall": 0.9322163998149335, "max_rss_mb": 131.8046875, "status": "ok", "data": "/scratch/dwasserm/nl_scaling/data/n3162", "answers": [[[], 0.9001900536896823]], "n_answers": 1, "times": {"load": 0.05279558198526502, "infer": 0.03484760690480471}, "info": {"provenance": "topkproofs(k=3)"}, "size": 3162, "repeat": 2}

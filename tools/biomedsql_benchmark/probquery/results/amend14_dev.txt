@@ -1,0 +1,11 @@
+  S3 fresh dev (qwen-3.8-27b) P1 6/6  P2 6/6  P3 6/6  P4 6/6  P5 8/8  P6 5/6  P7 6/6  all 43/44
+  S3 fresh dev           declarative 32 (73%)  hybrid 12 (27%)
+  S3 fresh dev           per answer: model 13.2 s, tool 0.2 s, agent 13.4 s, wall 14.4 s; GPU (model) seconds per correct answer 13.5 (43 correct); calls 4.1
+
+  S3 fresh dev: questions with a ProvSQL refusal or a timeout
+    P4a-7 (P4): refused 1, timeouts 0; final correct
+       Error: argument of AND must be type boolean, not type uuid LINE 1: SELECT probability_evaluate(a AND b) AS prob                             
+    P5a-7 (P5): refused 1, timeouts 0; final correct
+       Error: ProvSQL: subquery over a provenance-tracked relation not supported here: the position it is in, or the correlation it carries, is not
+    P5c-6 (P5): refused 1, timeouts 0; final correct
+       Error: schema "te" does not exist LINE 5:     SELECT te.provenance() AS prov                    ^

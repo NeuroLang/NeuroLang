@@ -1,0 +1,27 @@
+items results/ladder_items.json; engine results/ladder_engine.json; LLM answers none (engine-only mode)
+
+1. Per rung: Brier [95% CI over loci] and skill vs base rate
+
+Q1: n = 300, base rate 0.000, loci 236; Brier of the base rate 0.0000
+  engine  Brier 0.0005 [0.0004, 0.0006] (n 300)  skill undefined (no positives)
+
+Q2: n = 300, base rate 0.007, loci 236; Brier of the base rate 0.0066
+  engine  Brier 0.0048 [0.0004, 0.0126] (n 300)  skill +0.274
+
+Q3: n = 300, base rate 0.000, loci 236; Brier of the base rate 0.0000
+  engine  Brier 0.0004 [0.0004, 0.0004] (n 300)  skill undefined (no positives)
+
+Q4: n = 300, base rate 0.003, loci 236; Brier of the base rate 0.0033
+  engine  Brier 0.0036 [0.0004, 0.0103] (n 300)  skill -0.087
+
+Q5: n = 150, base rate 0.000, loci 131; Brier of the base rate 0.0000
+  engine  Brier 0.0006 [0.0004, 0.0009] (n 150)  skill undefined (no positives)
+
+Q6: n = 150, base rate 0.000, loci 130; Brier of the base rate 0.0000
+  engine  Brier 0.0004 [0.0004, 0.0004] (n 150)  skill undefined (no positives)
+
+4. H3: share of the Q1-Q4 items violating P(Q3) <= P(Q4) <= P(Q2) or P(Q3) <= P(Q1) <= P(Q2) (tolerance 0.01)
+  engine  0.000 [0.000, 0.000] (0 of 300 items)
+
+5. Skill is Brier skill against each rung's base rate (1 - Brier / base-rate Brier), printed beside the Brier above.
+6. Every rung and system with answers is reported above.

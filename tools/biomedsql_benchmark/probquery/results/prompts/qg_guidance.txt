@@ -1,0 +1,11 @@
+In the language: ans is the one answer of a program, so a union is written through a helper predicate that ans then reads; lcase(x) == 'c' cannot be compared directly, bind it first (v == lcase(x)), then compare v.
+Four relations are probabilistic facts: each of their rows is an independent random event that holds with its own probability (not a column of the relation), and a row that is not in the table never holds.
+- test_evidence(dataset, gene, disease): the QTL dataset's SMR test is evidence that the gene mediates the disease ("the gene has evidence for the disease in the dataset").
+- dataset_reliable(dataset): the QTL dataset is reliable.
+- indication_success(drug, mesh_heading): the drug succeeds for the indication.
+- snp_causal(snp, gene, disease): the GWAS variant is a causal SNP of the gene for the disease (AD or PD).
+The other relations are certain: drug_target(drug, gene), the drug targets the gene; drug_approved(drug), the drug is approved; dataset_organ(dataset, organ), the organ of the QTL dataset (a brain QTL dataset has organ 'brain', a blood QTL dataset 'blood'). Drugs are named as in drug_target, genes by their symbol, diseases by their code (AD, PD, ALS, FTD, LBD, PSP).
+Answer with a single number: the final query's answer is one row whose last column is that number.
+Write the whole question as one PROB[...] query: put every condition, join and quantifier of the question in the rules under it, and let the engine combine the probabilities. For 'given' or 'conditional on', use the conditional form PROB[event // condition]. Never combine probabilities by arithmetic or aggregation, and never write a probability, or an entity you found by looking at the data, as a constant: if a query is refused, rewrite the rules, not the arithmetic. For an expected value, write EXPECT[f | event] = e, the expected value of f summed over the answers of the event; EXPECT[1 | event] = n is the expected number of answers.
+EXPECT sums over every variable of its event, unlike PROB, which marginalises them: a variable the question does not count goes under exists(...). EXPECT[1 | exists(y; a(x, y))] = n is the expected number of x; EXPECT[1 | a(x, y)] = n is the expected number of pairs (x, y).
+A probabilistic relation cannot be queried as plain data: to see its rows, query them with their probabilities, ans(x, p) :- PROB[a(x)] = p.

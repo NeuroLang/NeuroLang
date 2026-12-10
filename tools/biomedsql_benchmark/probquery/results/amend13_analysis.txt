@@ -1,0 +1,107 @@
+Cells (records found / expected):
+  S0         143 / 143
+  S2-orig    143 / 143
+  Q0         143 / 143
+  QG         143 / 143
+  S1         143 / 143
+  Q0 fresh   136 / 136
+  QG fresh   136 / 136
+
+============================================================
+Reading 1: S0 (the model alone), original set
+  accuracy, all: 0.056 [0.000, 0.126] on 143
+  P1: 0.222 (4/18)
+  P2: 0.000 (0/18)
+  P3: 0.000 (0/18)
+  P4: 0.000 (0/26)
+  P5: 0.000 (0/24)
+  P6: 0.190 (4/21)
+  P7: 0.000 (0/18)
+  no answer: 2
+
+============================================================
+Reading 2: S2-orig against Q0 (original set); QG against S2-orig
+
+Accuracy and declarative share per cell
+ S2-orig
+  accuracy: 0.867 [0.753, 0.959] on 143
+  declarative share: 0.657 [0.514, 0.790] on 143
+  classes: {'declarative': 94, 'hybrid': 28, 'hand-grounded': 17, 'none': 4}
+ Q0
+  accuracy: 0.951 [0.858, 1.000] on 143
+  declarative share: 0.972 [0.937, 1.000] on 143
+  classes: {'declarative': 139, 'hybrid': 2, 'hand-grounded': 2}
+ QG
+  accuracy: 0.986 [0.957, 1.000] on 143
+  declarative share: 0.986 [0.965, 1.000] on 143
+  classes: {'declarative': 141, 'hand-grounded': 2}
+ Q0 fresh
+  accuracy: 0.941 [0.846, 1.000] on 136
+  declarative share: 0.963 [0.926, 0.993] on 136
+  classes: {'declarative': 131, 'hand-grounded': 3, 'none': 1, 'hybrid': 1}
+ QG fresh
+  accuracy: 0.971 [0.934, 1.000] on 136
+  declarative share: 0.993 [0.978, 1.000] on 136
+  classes: {'declarative': 135, 'hand-grounded': 1}
+
+S2-orig - Q0 (original)
+  accuracy: -0.084 [-0.160, -0.021] on 143 questions (0 better, 12 worse)
+  McNemar exact: 0 only first right, 12 only second right, p = 0.0005
+  declarative share: -0.315 [-0.443, -0.197] on 143 questions (0 better, 45 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P4: +0.000 [+0.000, +0.000] on 26 questions (0 better, 0 worse)
+  accuracy P5: -0.125 [-0.375, +0.000] on 24 questions (0 better, 3 worse)
+  accuracy P6: -0.190 [-0.500, +0.000] on 21 questions (0 better, 4 worse)
+  accuracy P7: -0.222 [-0.333, -0.167] on 18 questions (0 better, 4 worse)
+
+QG - S2-orig (original)
+  accuracy: +0.119 [+0.040, +0.216] on 143 questions (17 better, 0 worse)
+  McNemar exact: 17 only first right, 0 only second right, p = 0.0000
+  declarative share: +0.329 [+0.208, +0.457] on 143 questions (47 better, 0 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  accuracy P4: +0.000 [+0.000, +0.000] on 26 questions (0 better, 0 worse)
+  accuracy P5: +0.167 [+0.000, +0.500] on 24 questions (4 better, 0 worse)
+  accuracy P6: +0.381 [+0.000, +0.667] on 21 questions (8 better, 0 worse)
+  accuracy P7: +0.222 [+0.167, +0.333] on 18 questions (4 better, 0 worse)
+
+============================================================
+Reading 3: Q0 fresh against QG fresh (amendment 12's cells; not run here)
+  Q0 fresh: 136 / 136 records
+  QG fresh: 136 / 136 records
+
+QG fresh - Q0 fresh
+  accuracy: +0.029 [-0.022, +0.103] on 136 questions (6 better, 2 worse)
+  McNemar exact: 6 only first right, 2 only second right, p = 0.2891
+  declarative share: +0.029 [+0.000, +0.066] on 136 questions (5 better, 1 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: +0.000 [+0.000, +0.000] on 22 questions (0 better, 0 worse)
+  accuracy P5: +0.042 [+0.000, +0.125] on 24 questions (1 better, 0 worse)
+  accuracy P6: +0.167 [-0.167, +0.667] on 18 questions (4 better, 1 worse)
+  accuracy P7: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+
+============================================================
+Reading 4: S1 original classes, and the 'by hand' share of S1, S2-orig, Q0, QG
+  S1 original: computed 22 (15%)  hidden 87 (61%)  plugged in 34 (24%)
+  by hand, S1: 0.832 [0.706, 0.933] on 143
+  by hand, S2-orig: 0.194 [0.087, 0.333] on 139
+  by hand, Q0: 0.014 [0.000, 0.043] on 143
+  by hand, QG: 0.000 [0.000, 0.000] on 143
+
+============================================================
+Reading 5: measures_code shares (M5 > 0, IS > 0, neither), original set
+  S2-orig (139 answers with a program): m5>0 0.194 [0.09,0.33]  is>0 0.187 [0.10,0.28]  m5=0&is=0 0.676 [0.54,0.80]
+  Q0 (143 answers with a program): m5>0 0.014 [0.00,0.04]  is>0 0.021 [0.00,0.04]  m5=0&is=0 0.972 [0.94,1.00]
+  QG (143 answers with a program): m5>0 0.000 [0.00,0.00]  is>0 0.014 [0.00,0.03]  m5=0&is=0 0.986 [0.97,1.00]
+  S1 (143 answers with a program): m5>0 0.245 [0.17,0.32]  is>0 0.524 [0.38,0.66]  m5=0&is=0 0.441 [0.30,0.58]
+
+============================================================
+Reading 6: P7, S2-orig answers that are expected counts written as one PROB per element
+  {"p7_questions": 18, "answered": 17, "right": 14, "not_declarative": 16, "per_element_sum": 16, "per_element_sum_right": 13, "hand_coded_class": 0, "ids_per_element": ["P7a-0", "P7a-1", "P7a-2", "P7a-3", "P7a-4", "P7a-5", "P7b-0", "P7b-2", "P7b-3", "P7b-4", "P7b-5", "P7c-0", "P7c-1", "P7c-2", "P7c-3", "P7c-4"]}
+
+wrote /Users/bot/Neurolang-neurosymbolic-probe/tools/biomedsql_benchmark/probquery/results/amend13_numbers.json
