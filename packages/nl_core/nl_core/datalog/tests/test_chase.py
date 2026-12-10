@@ -1194,3 +1194,95 @@ def test_a_relation_read_on_demand_is_bound_to_the_rows_of_its_atoms(
     })
     update = chase.chase_step(instance, datalog_program.formulas[1])
     assert update == MapInstance({T: C_({C_((C_(1),))})})
+
+
+def test_a_rule_reading_a_relation_with_no_rows_is_not_solved(
+    named_ra_chase_class
+):
+    """A positive atom of a relation neither instance holds makes the rule
+    derive nothing, so the on-demand relation it reads beside is not
+    asked."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        def rows(self, atoms):
+            asked.append(atoms)
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 2)]), verify_type=False,
+            )
+
+    P = S_('P')
+    datalog_program = DT.walk(Eb_((Imp_(T(x), S(x) & P(x, y)),)))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[P] = C_[AbstractSet[Tuple[int, int]]](
+        Source(), verify_type=False
+    )
+    chase = named_ra_chase_class(dl)
+    update = chase.chase_step(
+        MapInstance(dl.extensional_database()), datalog_program.formulas[0]
+    )
+    assert update == MapInstance()
+    assert not asked
+
+
+def test_arity_is_checked_before_a_rule_reading_no_rows_is_skipped(
+    named_ra_chase_class
+):
+    """A rule skipped for an atom reading no rows still raises for a
+    predicate used with the wrong number of arguments."""
+    P = S_('P')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))),
+        Imp_(S(x), Q(x) & P(x, x, y) & Q(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    instance = MapInstance(dl.extensional_database())
+    chase = named_ra_chase_class(dl)
+
+    with raises(WrongArgumentsInPredicateError):
+        chase.chase_step(instance, datalog_program.formulas[-1])
+
+
+def test_strata_share_the_batches_asked_of_a_source():
+    """The rows of a source are asked of it once for all the strata."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+    from ..chase import ChaseNamedStratified
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "source"
+
+        def rows(self, atoms):
+            raise AssertionError("asked for the rows of an atom")
+
+        def rows_of_source(self, relations):
+            asked.append(relations)
+            return {
+                s: C_[AbstractSet](
+                    WrappedRelationalAlgebraSet([(1,)]), verify_type=False
+                ) for s in relations
+            }
+
+    A, B, R1, R2 = S_('A'), S_('B'), S_('R1'), S_('R2')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))),
+        Imp_(R1(x), Q(x) & A(x)),
+        Imp_(R2(x), R1(x) & B(x)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    for symbol in (A, B):
+        dl.symbol_table[symbol] = C_[AbstractSet[Tuple[int]]](
+            Source(), verify_type=False
+        )
+    ChaseNamedStratified(dl).build_chase_solution()
+    assert len(asked) == 1

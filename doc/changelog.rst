@@ -19,6 +19,45 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: the IRIs and texts of a rule body are bound in
+  ``VALUES`` (a text as a plain literal, an ``xsd:string`` and a literal of
+  each of ``text_languages``), which the endpoint finds by index.  Each
+  query is logged (``log_level``), and the REPL shows it in the log of its
+  query: endpoint, rows or refusal, time and text (at most
+  ``log_characters``).  The live relations the rules read without
+  constants are asked together, ``batch_iris`` IRIs in a ``VALUES`` per
+  query (``rows_of_source``), not one query each.  The chase skips a rule
+  one of whose positive atoms reads a relation with no rows (Ubergraph:
+  the label query of Uberon from 321 s to 12 s, a class with 727
+  subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints and the assistant: a live relation is listed with
+  its columns, of kind ``live`` (not as a relation of no column and no
+  rows), described as one whose query gives some arguments, and
+  ``search_values`` on it asks its endpoint for the facts with that exact
+  value (a whole text or an IRI, also between ``<`` and ``>``)
+  in a column, so that the assistant finds a class by its label
+  (``rdf-schema:label``).
+  A query naming an entity of a live label relation by its IRI gets the
+  note that names it by its label, asked of the endpoint by its full IRI.
+  A live relation with an opaque name (``BFO_0000050``) is documented
+  with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
+  asked of the endpoint once for all the new ones: the assistant's schema
+  and the note of a query reading it say what it is.
+- A live ontology names its predicates by their labels by default
+  (``names: label`` in ``sparql_endpoint.yaml``); ``--names local`` gives
+  the names of the IRIs back; add ``--names local`` to replay older
+  transcripts that load a live ontology.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology,
+  ``labels`` of ``load_ontology``) names a class or property
+  ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
+  labelled "part of", ``uberon_temporal_lobe``), from its labels in the
+  file, those of the endpoint for an endpoint, so that a query reads as
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``
+  (the terms of rdf, rdfs and owl are ``<prefix>_<local name>``, labelled
+  or not).  The endpoint is asked only for the labels the file lacks.
+  An entity with no prefix or label, with a name that is not an
+  identifier or that another entity of the file or of the session has
+  (``load_ontology`` of a second file), keeps its local name.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
@@ -444,6 +483,17 @@ Unreleased
   ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
   ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
   parentheses.
+
+**Bug fixes:**
+
+- Live SPARQL endpoints: a class with a label loads live (it failed with
+  "is bound already": the load made a rule of it, which the live relation
+  replaces), and a live class with a subclass no longer crashes the REPL
+  (``'Constant' object has no attribute 'formulas'``).
+- Ontologies from an endpoint: ``classes_under`` also loads the object
+  properties of the classes (``part of``, with its label), which it
+  left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
+  ontology.
 
 **Performance:**
 

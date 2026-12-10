@@ -25,7 +25,7 @@ from ...utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
 from ..expression_processing import extract_logic_free_variables
 from ..expressions import Conjunction, Implication
 from ..instance import MapInstance
-from ..range_restriction import check_predicate_arity
+from ..range_restriction import check_predicate_arity, predicate_arity
 from ..translate_to_named_ra import TranslateToNamedRAWithNaryJoins
 from ..wrapped_collections import (OnDemandRelationalAlgebraSet,
                                    WrappedNamedRelationalAlgebraFrozenSet,
@@ -218,6 +218,9 @@ class ChaseNamedRelationalAlgebraMixin:
             else:
                 predicates = (rule.antecedent,)
 
+            if self._reads_no_rows(predicates, instance, restriction_instance):
+                return MapInstance()
+
             substitutions = self._rule_substitutions(
                 rule, predicates, instance, restriction_instance
             )
@@ -401,21 +404,121 @@ class ChaseNamedRelationalAlgebraMixin:
                 )
         return symbol_table
 
+    def _reads_no_rows(self, predicates, instance, restriction_instance):
+        """Whether a positive atom of the *predicates* of a body reads a
+        relation with no rows as :meth:`ra_symbol_table` binds it: neither
+        the delta nor the instance holds it (they hold no empty relation),
+        and it is not on demand, or is, without constants, and its source
+        gave no rows for it, asked already (:meth:`_source_rows`). The rule
+        then derives nothing, and is neither translated nor solved, once
+        its arities are checked as :meth:`obtain_substitutions` does."""
+        if not any(
+            self._no_rows(atom, instance, restriction_instance)
+            for atom in predicates  # positive: a negated atom is not here
+        ):
+            return False
+        self._check_predicate_arities(
+            predicates, _RelationsOrEmpty(restriction_instance, instance)
+        )
+        return True
+
+    def _no_rows(self, atom, instance, restriction_instance):
+        """Whether *atom* certainly has no rows, so its rule cannot fire."""
+        functor = getattr(atom, "functor", None)
+        if (
+            not isinstance(atom, FunctionApplication)
+            or not isinstance(functor, Symbol)
+            or functor in self._builtin_symbols()
+            or functor in restriction_instance or functor in instance
+        ):
+            return False
+        stored = self.datalog_program.symbol_table.get(functor)
+        if not (isinstance(stored, Constant) and isinstance(
+            stored.value, OnDemandRelationalAlgebraSet
+        )):
+            return True
+        if functor not in self._sourced_relations() or any(
+            isinstance(arg, Constant) for arg in atom.args
+        ):
+            return False
+        rows = self._asked_rows(functor)
+        return rows is not None and rows.value.is_empty()
+
+    def _asked_rows(self, functor):
+        """The rows of the on-demand relation *functor* its source gave
+        in a batch, or None if it was not asked yet."""
+        source = self._sourced_relations()[functor].source
+        return self._shared_cache("on_demand_batches").get(
+            source, {}
+        ).get(functor)
+
+    @_cached_in_chase
+    def _builtin_symbols(self):
+        return self.datalog_program.builtins()
+
+    def _shared_cache(self, name):
+        """The cache *name* of the chase: in the dict the stratified chase
+        set on it to share among its strata, or in a dict of its own."""
+        return self.__dict__.setdefault("shared_caches", {}).setdefault(
+            name, {}
+        )
+
+    @_cached_in_chase
+    def _sourced_relations(self):
+        """The on-demand sets of the program that have a source, by
+        symbol, found once per chase."""
+        return {
+            k: v.value
+            for k, v in self.datalog_program.symbol_table.items()
+            if isinstance(v, Constant) and isinstance(
+                v.value, OnDemandRelationalAlgebraSet
+            ) and v.value.source is not None
+        }
+
     def _on_demand_rows(self, functor, on_demand, atoms):
         """The rows of *on_demand*, the relation of *functor*, for the
         *atoms* of a body that read it. They are kept by the chase, and by
         the stratified chase for its strata: a query asks the source once,
         another query asks it again."""
         atoms = tuple(atom for atom in atoms if atom.functor == functor)
-        cache = self.__dict__.setdefault("on_demand_rows", {})
+        cache = self._shared_cache("on_demand_rows")
         key = functor, frozenset(
             tuple(arg if isinstance(arg, Constant) else None
                   for arg in atom.args)
             for atom in atoms
         )  # the variables do not change what the source gives
         if key not in cache:
-            cache[key] = on_demand.rows(atoms)
+            rows = None
+            if all(arg is None for args in key[1] for arg in args):
+                rows = self._source_rows(on_demand.source).get(functor)
+            cache[key] = on_demand.rows(atoms) if rows is None else rows
         return cache[key]
+
+    def _source_rows(self, source):
+        """The rows, by symbol, of the on-demand relations of *source* that
+        the rules of the program read, without constants, asked of it at
+        once the first time one of them is (:meth:`~..wrapped_collections.
+        OnDemandRelationalAlgebraSet.rows_of_source`)."""
+        batches = self._shared_cache("on_demand_batches")
+        if source is None:
+            return {}
+        if source not in batches:
+            idb = self.datalog_program.intensional_database()
+            read = {
+                atom.functor
+                for union in idb.values()
+                for rule in getattr(union, "formulas", ())
+                for atom in self._relational_atoms((rule.antecedent,))
+                if not any(isinstance(arg, Constant) for arg in atom.args)
+            }
+            relations = {
+                k: v for k, v in self._sourced_relations().items()
+                if v.source == source and k in read
+            }
+            batches[source] = relations and next(
+                iter(relations.values())
+            ).rows_of_source(relations) or {}
+        return batches[source]
 
     def _rule_substitutions(
         self, rule, predicates, instance, restriction_instance
@@ -461,6 +564,7 @@ class ChaseNamedRelationalAlgebraMixin:
         *columns* only if given (see :meth:`_head_columns`).
         """
         predicates = tuple(rule_predicates_iterator)
+        self._check_predicate_arities(predicates)  # before a source is asked
         symbol_table = self.ra_symbol_table(
             predicates, instance, restriction_instance
         )
@@ -489,24 +593,33 @@ class ChaseNamedRelationalAlgebraMixin:
     def _relational_atoms(self, predicates):
         return tuple(ExtractRelationalAtoms().walk(Conjunction(predicates)))
 
-    def _check_predicate_arities(self, predicates, symbol_table):
+    def _check_predicate_arities(self, predicates, symbol_table=None):
         """
         Raise `WrongArgumentsInPredicateError` for a predicate used with a
-        number of arguments other than the columns of its relation.
+        number of arguments other than the columns of its relation: that
+        an on-demand relation declares (before its source is asked), or
+        that of its rows in *symbol_table*.
         """
+        program_symbols = self.datalog_program.symbol_table
         for atom in self._relational_atoms(predicates):
-            check_predicate_arity(
-                atom.functor.name,
-                symbol_table[atom.functor].value.arity,
-                len(atom.args),
-            )
+            stored = program_symbols.get(atom.functor)
+            declared = (
+                predicate_arity(self.datalog_program, atom.functor)
+                if isinstance(stored, Constant) and isinstance(
+                    stored.value, OnDemandRelationalAlgebraSet
+                ) else None
+            )  # the arity a live relation types its marker with
+            if declared is not None:
+                arity = declared
+            elif symbol_table is None:
+                continue
+            else:
+                arity = symbol_table[atom.functor].value.arity
+            check_predicate_arity(atom.functor.name, arity, len(atom.args))
 
     @_cached_in_chase
     def translate_conjunction_to_named_ra(self, conjunction, columns=None):
-        if not hasattr(self, "_builtins"):
-            self._builtins = self.datalog_program.builtins()
-
-        builtin_symbols = self._builtins
+        builtin_symbols = self._builtin_symbols()
         rsw = ReplaceSymbolWalker(builtin_symbols)
         conjunction = rsw.walk(conjunction)
         traslator_to_named_ra = TranslateToNamedRAWithNaryJoins()

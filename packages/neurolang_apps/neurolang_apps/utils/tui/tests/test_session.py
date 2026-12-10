@@ -1019,8 +1019,10 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         query = request.data.decode()
         if "CONSTRUCT" in query:
             return Reply(TRIPLES, "application/n-triples")
-        queries.append(query)
-        rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+        rows = []  # none are labelled
+        if "label" not in query:
+            queries.append(query)
+            rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
                      "application/sparql-results+json")
 
@@ -1045,6 +1047,53 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
     with pytest.raises(PermissionError):
         _employees(app)
+
+
+def test_ontology_live_names_by_label_unless_names_local(
+    app, monkeypatch, tmp_path
+):
+    """With --live, the predicates are named by their labels, by default;
+    --names local keeps the names of the IRIs."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import Reply
+
+    obo = "http://purl.obolibrary.org/obo/"
+    triples = "".join(
+        f"<{obo}{name}> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> "
+        f"<http://www.w3.org/2002/07/owl#{kind}> .\n"
+        for name, kind in [("UBERON_2", "Class"), ("BFO_0000050",
+                                                   "ObjectProperty")]
+    ).encode()
+    labels = {f"{obo}UBERON_2": "brain", f"{obo}BFO_0000050": "part of"}
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(triples, "application/n-triples")
+        rows = [
+            {"v0": {"type": "uri", "value": iri},
+             "v1": {"type": "literal", "value": label}}
+            for iri, label in labels.items()
+        ] if "label" in query else []
+        return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    command = (
+        f".ontology https://example.org/sparql --classes-under {obo}UBERON_2"
+        " --live"
+    )
+    app._handle_dot_command(command + " --names local")
+    (local,) = app.loaded_ontologies.values()
+    assert {"UBERON_2", "BFO_0000050"} <= set(local)
+    app._handle_dot_command(".clear")
+    app._handle_dot_command(command)
+    (labelled,) = app.loaded_ontologies.values()
+    assert {"uberon_brain", "bfo_part_of"} <= set(labelled)
+    assert not {"UBERON_2", "BFO_0000050"} & set(labelled)
 
 
 def test_ontology_live_asks_an_endpoint(app):

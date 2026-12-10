@@ -13,13 +13,19 @@ their values those of the relations of the engine declaring them.
 """
 
 import difflib
+import logging
 import re
 from collections import Counter
 
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, Symbol
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
+from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import _body_atoms
+from neurolang_apps.utils.llm.context import datalog_name
+from neurolang_apps.utils.predicate_catalog import program_documentation
+from neurolang_apps.utils.sparql_endpoint import iri_n3, live_relations
 from .provenance import (
     _add_rule_sorts,
     _datalog_queries,
@@ -30,6 +36,7 @@ from .submission import relation_rows
 # The values of a column of a relation, by (id of the relation, column),
 # with the relation, so that the id is not reused while cached.
 _COLUMN_VALUES = {}
+LOGGER = logging.getLogger(__name__)
 
 
 def _column_values(rows, position: int) -> frozenset:
@@ -66,21 +73,36 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     A string constant of *program* is an identifier when it is, or has the
     local name of, an entity of a stored relation (entity, label) of the
     predicates *label_predicates* whose label is another string. Only
-    stored relations are read: a rule defining a predicate is not run.
+    stored relations are read: a rule defining a predicate is not run; a
+    live relation is asked for the labels of the IRIs of *program*. A
+    documented live relation *program* reads has its description noted.
     """
     rules, queries = _datalog_queries(nl, program)
-    constants = {
-        e.value for formula in (*rules, *queries.values())
+    expressions = [
+        e for formula in (*rules, *queries.values())
         for _, e in expression_iterator(formula)
+    ]
+    constants = {
+        e.value for e in expressions
         if isinstance(e, Constant) and isinstance(e.value, str)
     }
     symbol_table = nl.program_ir.symbol_table
-    notes = []
+    documentation = program_documentation(nl.program_ir)
+    notes = [
+        f"{name} is {documentation[name].description}: write its label "
+        "in a comment after the atom."
+        for name in sorted(live_relations(nl) & documentation.keys() & {
+            e.name for e in expressions if isinstance(e, Symbol)
+        })
+    ]
     for name in label_predicates:
         rows = relation_rows(symbol_table.get(Symbol(name)))
-        if rows is None or rows.arity != 2:
+        if isinstance(rows, OnDemandRelationalAlgebraSet):
+            labels = _live_labels(rows, name, constants)
+        elif rows is None or rows.arity != 2:
             continue
-        labels = _entity_labels(rows)
+        else:
+            labels = _entity_labels(rows)
         named = set(labels.values())
         by_local = {_local(e): l for e, l in labels.items()}
         for constant in sorted(constants - named):
@@ -89,10 +111,30 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
                 notes.append(
                     f"{constant!r} is an identifier, labelled {label!r} in "
                     f"{name}: name it by its label, e.g. "
-                    f"{name}(x, {label!r}), so the query can be checked "
-                    "by reading it."
+                    f"{datalog_name(name)}(x, {label!r}), so the query can "
+                    "be checked by reading it."
                 )
     return notes
+
+
+def _live_labels(rows, name: str, constants) -> dict:
+    """Return a label of each IRI of *constants* that has one in the live
+    relation *rows* (entity, label), asked of its source in one request
+    for these IRIs only. An endpoint that fails gives none."""
+    atoms = [
+        Symbol(name)(Constant[str](c), Symbol.fresh())
+        for c in sorted(constants) if iri_n3(c) is not None
+    ]
+    if not atoms or rows.relation.arity != 2:
+        return {}
+    try:
+        found = rows.rows(atoms).value.itervalues()
+        pairs = sorted(found, reverse=True)
+    except Exception:
+        LOGGER.warning("The labels of %s were not fetched", name,
+                       exc_info=True)
+        return {}
+    return {e: l for e, l in pairs if isinstance(l, str)}
 
 
 def _sort_values(nl, declared: dict, sort: str) -> frozenset:

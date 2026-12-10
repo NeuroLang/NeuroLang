@@ -2148,16 +2148,21 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     endpoint with ``endpoint`` and ``query``, ``graph`` or
     ``classes_under`` (see :mod:`~neurolang_apps.utils.sparql_endpoint`).
     ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
-    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.  It returns the
-    names of the predicates the ontology adds.
+    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; with
+    ``names: label`` the labels of the classes and properties of the
+    triples of an endpoint that the file has none for are asked of it,
+    in batches.  It returns
+    the names of the predicates the ontology adds.
     """
     from . import sparql_endpoint
 
     options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
     live = entry.get("live")
     if live:
+        options.setdefault("names", sparql_endpoint.DEFAULTS["names"])
         sparql_endpoint.check_live(entry, options)
         before = nl.ontology_names
+        bound_before = set(nl.program_ir.symbol_table)
     if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
@@ -2169,10 +2174,17 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         if isinstance(source, str) else source
         for source in sources
     ]
+    labels = None
+    if entry.get("endpoint") and options.get("names") == "label":
+        labels = sparql_endpoint.label_fetcher(entry)
     known = set(getattr(nl, "ontology_predicates", ()))
-    nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
+    nl.load_ontology(
+        paths if len(paths) > 1 else paths[0], labels=labels, **options
+    )
     if live:
-        sparql_endpoint.register_live_relations(nl, entry, before)
+        sparql_endpoint.register_live_relations(
+            nl, entry, before, bound_before, labels
+        )
     return sorted(set(nl.ontology_predicates) - known)
 
 

@@ -15,10 +15,13 @@ from collections import Counter
 from numbers import Number
 from typing import Optional
 
+import pandas as pd
 from pandas.api.types import is_object_dtype, is_string_dtype
 
 from nl_expr.exceptions import UnboundVariablesError
-from nl_expr.expressions import Symbol
+from nl_expr.expressions import Constant, Symbol
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
+from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import not_available, result_to_dataframe
 from neurolang_apps.utils.predicate_catalog import (
@@ -37,7 +40,7 @@ MAX_FACTS_PER_COLUMN = 50
 _STORED_FRAMES = {}
 MAX_CACHED_FRAMES = 512
 # Order in which the kinds of predicates are listed.
-KIND_ORDER = ("stored", "rule", "probabilistic", "loaded")
+KIND_ORDER = ("stored", "rule", "probabilistic", "loaded", "live")
 RULE_KINDS = frozenset({"derived", "session"})
 MAX_VALUES_SCANNED = 200_000
 # A column with at most this many values lists them all when none matches.
@@ -266,6 +269,8 @@ class EngineContext:
         except KeyError:
             return None
         inner = getattr(value, "value", None)
+        if isinstance(inner, OnDemandRelationalAlgebraSet):
+            return None  # empty here: its rows are read when asked
         unwrap = getattr(inner, "unwrap", None)
         return unwrap() if unwrap is not None else None
 
@@ -300,7 +305,7 @@ class EngineContext:
         if columns is None:
             raise ValueError(f"Unknown predicate {name!r}.")
         variables = ", ".join(f"V{i}" for i in range(len(columns)))
-        query = f"ans({variables}) :- {_datalog_name(name)}({variables})"
+        query = f"ans({variables}) :- {datalog_name(name)}({variables})"
         with self.nl.scope:
             result = self.nl.execute_datalog_program(query)
         frame = result_to_dataframe(result)
@@ -320,6 +325,11 @@ class EngineContext:
         text = self.predicate_line(info, self._size(name), whole=True)
         if info.kind == "function":
             return text
+        if info.kind == "live":
+            return (
+                f"{text}\n{self._bound_usage(name)} Call search_values with "
+                f"{name} to ask its endpoint for an exact value."
+            )
         try:
             return f"{text}\n{self.sample_rows(name, rows)}"
         except UnboundVariablesError:
@@ -327,8 +337,9 @@ class EngineContext:
 
     def _bound_usage(self, name: str) -> str:
         """
-        Tell that the rows of the rule *name* are only computed for some
-        arguments given, with an example query using it if one has.
+        Tell that the rows of the rule or live relation *name* are only
+        computed for some arguments given, with an example query using it
+        if one has.
         """
         text = (
             "Its rows are not listed: a query must give some of its "
@@ -398,6 +409,8 @@ class EngineContext:
         names = [name] if name else self._searched_predicates()
         if name and name not in self.catalog():
             return self.describe(name)
+        if name and self.catalog()[name].kind == "live":
+            return self._live_facts(name, pattern, limit, column)
         try:
             found = self._matching_facts(names, pattern, column)
         except ValueError as exc:
@@ -417,7 +430,90 @@ class EngineContext:
             return f"Facts with values containing {pattern!r}:\n{text}"
         if name:
             return self._closest_values(name, column, pattern, limit)
-        return f"No stored value contains {pattern!r}."
+        text = f"No stored value contains {pattern!r}."
+        live = [
+            n for n, info in sorted(self.catalog().items())
+            if info.kind == "live"
+        ]
+        if not name and live:
+            text += f" {self._live_hint(live)}"
+        return text
+
+    def _live_hint(self, names) -> str:
+        """Tell that the live relations *names* are searched by value."""
+        return (
+            f"The live predicates ({', '.join(names)}) are not searched: "
+            "call search_values with one of them to ask its endpoint for "
+            "an exact value."
+        )
+
+    def _live_facts(self, name: str, pattern: str, limit: int, column=None):
+        """
+        Return the facts of the live relation *name* that have *pattern*
+        as a value of its *column* (by default of each column in turn),
+        asked of its source with *pattern* as a constant: its rows are not
+        all read. An IRI may be given between ``<`` and ``>``.
+        """
+        from neurolang_apps.utils.sparql_endpoint import EndpointError
+
+        pattern = re.sub(r"^<(.*)>$", r"\1", pattern)
+        arity = self.catalog()[name].arity or 0
+        if column is None:
+            columns = range(arity)
+        else:
+            frame = pd.DataFrame(columns=self.columns(name))
+            try:
+                columns = [self._column(frame, column)]
+            except ValueError as exc:
+                return f"{name} has {exc}."
+        facts, refused = [], []
+        for index in columns:
+            try:
+                rows = self._live_rows(name, pattern, arity, index)
+            except EndpointError:
+                refused.append(
+                    f"column {index}: more than max_rows facts; give a "
+                    "query binding another column"
+                )
+                continue
+            facts += [
+                _fact(name, row[:index] + [pattern] + row[index:])
+                for row in rows
+            ]
+        if not facts and not refused:
+            return (
+                f"No fact of {name} has the value {pattern!r}: its rows are "
+                "read from its source by value, not searched for a part "
+                "of a text."
+            )
+        text = "\n".join(facts[:limit])
+        if len(facts) > limit:
+            text += f"\n… and {len(facts) - limit} more"
+        text = "\n".join(filter(None, [
+            f"Facts of {name} with the value {pattern!r}:\n{text}"
+            if facts else "", *refused
+        ]))
+        return text
+
+    def _live_rows(self, name: str, pattern: str, arity: int, index: int):
+        """
+        Return the rows of the other columns of the facts of the live
+        relation *name* with *pattern* in its column *index*.
+        """
+        with self.nl.scope:
+            variables = [
+                self.nl.new_symbol(name=f"V{i}")
+                for i in range(arity) if i != index
+            ]
+            arguments = list(variables)
+            arguments.insert(index, Expression(
+                self.nl, Constant[str](pattern)
+            ))
+            atom = self.nl.symbols[name](*arguments)
+            if not variables:
+                return [[]] if self.nl.query(atom) else []
+            result = self.nl.query(tuple(variables), atom)
+        return result_to_dataframe(result).values.tolist()
 
     def _matching_facts(self, names, pattern: str, column) -> list:
         """
@@ -514,7 +610,7 @@ def _is_iri(name: str) -> bool:
     return name.startswith(("http://", "https://"))
 
 
-def _datalog_name(name: str) -> str:
+def datalog_name(name: str) -> str:
     """Return the predicate *name* as written in Datalog: between
     backticks unless it is an identifier, as ``rdf-schema:label`` of an
     ontology."""

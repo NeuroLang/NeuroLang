@@ -716,7 +716,9 @@ the entry says which triples with one of
 - ``query``: a ``CONSTRUCT`` query of the endpoint;
 - ``graph``: the IRI of a named graph, all of its triples;
 - ``classes_under``: the IRI of a class, it and its subclasses at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties that they are the subject of, with their labels (``part of``,
+  named ``bfo_part_of`` by ``names: label``).
 
 .. code-block:: yaml
 
@@ -742,6 +744,11 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
    max_rows: 100000        # the most rows a live relation asks of the endpoint
+   batch_iris: 1000        # classes or properties asked together in one query
+   text_languages: [en]    # a text of a live query matches these language tags too
+   log_level: INFO         # the level of the log of each live query, shown by the REPL
+   log_characters: 2000    # the most characters of a live query's text in its log
+   names: label            # how a live ontology's predicates are named, unless the entry sets names
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
@@ -751,14 +758,34 @@ the ontology, its classes, properties and axioms, but not the instances:
 every class and property of the ontology is a relation that the endpoint
 answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
 ``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
-second query asks again, a query asks once.  The IRIs of the body of a rule
-are in the query (``VALUES``), the other conditions (a string, a number)
-filter the rows afterwards, as RDF terms of any language or datatype may
-match them; ``individuals`` and ``live`` exclude each other; more
+second query asks again, a query asks once.  The IRIs and texts of the body
+of a rule are in the query (``VALUES``, found by the endpoint's index), a
+text as a plain literal, an ``xsd:string`` and a literal of each language
+of ``text_languages`` (not found: a text in another language or with a
+region subtag, as ``@en-GB`` with ``[en]``, one of another datatype, as
+``xsd:date``, an IRI that is not a web address, as ``urn:``, and a blank
+node), but a column
+only if every atom of its relation in the body has a constant there (as
+``p(x, 'a'), p(y, 'b')`` has, not ``p(x, 'a'), p(y, z)``), for the rows are
+then compared with the constant by value, a literal of the text of an IRI, or
+a text of any language, matching it; the other
+conditions (a number) filter the rows afterwards, as literals of any
+datatype may match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a
 truncated answer; ``NEUROLANG_SPARQL_MAX_ROWS``, which the admin console
 of a REPL server sets in its sessions, changes the default ``max_rows``.
-Queries computing probabilities do not read live relations.
+Queries computing probabilities do not read live relations.  Each query
+asked is logged (``neurolang_apps.utils.sparql_endpoint``, at
+``log_level``) with its endpoint, rows or refusal, time and text, and the
+REPL shows it in the log of the query that asked it, the records at the
+default ``log_level`` and above.
+
+The live relations that the rules of a program read without a constant, as
+the classes and properties a rule reads on every row of the ontology, are
+asked together, ``batch_iris`` IRIs in a ``VALUES`` per query
+(``SELECT ?c ?v0 ?v1 WHERE { VALUES ?c { <p> <q> } ?v0 ?c ?v1 . }``), not one query
+each; a batch over ``max_rows`` or that the endpoint refuses is asked one by
+one.  A rule that reads a relation with no rows is not evaluated.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),

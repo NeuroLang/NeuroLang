@@ -340,10 +340,20 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
     <nl_core.datalog.chase.relational_algebra.ChaseNamedRelationalAlgebraMixin.ra_symbol_table>`).
     """
 
+    #: What the relations asked together share (their source), or None.
+    source = None
+
     def rows(self, atoms):
         """The relation, as a constant, for the *atoms* of a rule body that
         read it."""
         raise NotImplementedError
+
+    def rows_of_source(self, relations):
+        """The rows of each of the on-demand *relations* of this source (by
+        symbol), read without constants, asked of it at once, as constants
+        by symbol; a relation left out, or None, gives its own rows
+        (:meth:`rows`)."""
+        return None
 
 
 class WrappedNamedRelationalAlgebraFrozenSet(
