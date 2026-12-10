@@ -76,6 +76,10 @@ Unreleased
   of live relations of one endpoint is asked as a ``GROUP BY`` of the text
   of the terms, when all are IRIs or texts (else the rows are asked and
   counted here).
+- Documentation: *Live SPARQL: how a rule body becomes a query*
+  (``sparql_pushdown``) explains how ``PushToSources`` and ``SparqlPattern``
+  translate a plan of live relations to one query, what is refused, and
+  why the answers equal NeuroLang's.
 - The query assistant is told once to write the label of a live relation in
   a comment on the line of its atom (with an example), not at every query
   that reads it, and the label of an IRI of a query is asked of an endpoint
