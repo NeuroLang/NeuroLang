@@ -46,6 +46,7 @@ from .constraints_representation import (
     reachable_code,
 )
 from .range_restriction import unbound_variables_error
+from .wrapped_collections import OnDemandRelationalAlgebraSet
 from .expression_processing import (
     FlattenQueryInNonRecursiveUCQ,
     _body_predicates,
@@ -507,6 +508,8 @@ class LeftToRightSIPS(SIPS):
         if not self._stored(functor):
             return False
         relation = self.datalog.extensional_database()[functor].value
+        if isinstance(relation, OnDemandRelationalAlgebraSet):
+            return False  # its rows are not known, it holds none yet
         return len(relation) <= config.getint(
             "MAGIC_SETS", "seed_rows", fallback=100
         )

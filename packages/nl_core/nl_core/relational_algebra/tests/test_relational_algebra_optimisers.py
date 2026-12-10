@@ -23,7 +23,7 @@ from ..optimisers import (
     SimplifyExtendedProjectionsWithConstants,
     join_in_chunks,
     _estimated_size,
-    _ra_columns,
+    ra_columns,
     _sort_join_operands
 )
 from ..relational_algebra import (
@@ -1122,8 +1122,8 @@ def _has_cross_product(expr):
     if not (hasattr(expr, 'relation_left') and hasattr(expr, 'relation_right')):
         return False
     with contextlib.suppress(Exception):
-        lc = _ra_columns(expr.relation_left)
-        rc = _ra_columns(expr.relation_right)
+        lc = ra_columns(expr.relation_left)
+        rc = ra_columns(expr.relation_right)
         if len(lc & rc) == 0:
             return True
     return (
@@ -1215,7 +1215,7 @@ def test_push_projection_into_join_operands(r1, r2, str_columns):
     assert type(inner).__name__ == "Projection"
     assert type(inner.relation).__name__ == "NaturalJoin"
     assert all(
-        a not in _ra_columns(op)
+        a not in ra_columns(op)
         for op in (inner.relation.relation_left, inner.relation.relation_right)
     ), "Column a should have been pruned from R"
 
@@ -1352,8 +1352,8 @@ def test_greedy_join_ordering_reorders_mixed_product_join():
             ops = list(expr.relations)
             for i, op_i in enumerate(ops):
                 for op_j in ops[i + 1:]:
-                    lc = _ra_columns(op_i)
-                    rc = _ra_columns(op_j)
+                    lc = ra_columns(op_i)
+                    rc = ra_columns(op_j)
                     assert len(lc & rc) == 0, (
                         f"Cross product between operands that share columns: "
                         f"{lc} ∩ {rc} ≠ ∅"

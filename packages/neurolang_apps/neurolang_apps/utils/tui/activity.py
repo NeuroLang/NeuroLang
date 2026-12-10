@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS activity (
                              -- at its end)
     tokens_in INTEGER,       -- the tokens the assistant sent and received
     tokens_out INTEGER,      -- answering the input, if it did,
+    llm_calls INTEGER,       -- in so many requests to the model,
     llm TEXT,                -- with the provider/model,
     llm_key TEXT,            -- whose key: page (theirs), server (its
                              -- configuration's), or the id of the user's
@@ -137,10 +138,11 @@ class ActivityLog:
 
     COLUMNS = ("created", "user", "groups", "tab", "engine", "kind", "text",
                "response", "failed", "seconds", "cpu", "memory",
-               "tokens_in", "tokens_out", "llm", "llm_key", "cost")
+               "tokens_in", "tokens_out", "llm_calls", "llm", "llm_key",
+               "cost")
     #: The columns a log made before them lacks.
     ADDED = {"tokens_in": "INTEGER", "tokens_out": "INTEGER", "llm": "TEXT",
-             "llm_key": "TEXT", "cost": "REAL"}
+             "llm_key": "TEXT", "cost": "REAL", "llm_calls": "INTEGER"}
 
     def __init__(self, path):
         self.path = str(path)
@@ -223,14 +225,15 @@ class ActivityLog:
         return [dict(row) for row in rows]
 
     def spend(self, since=None, user=None) -> list:
-        """Return the tokens and dollars of the assistant from *since*, of
-        *user* if given, by key (``llm_key``), model and user, the most
+        """Return the calls, tokens and dollars of the assistant from *since*,
+        of *user* if given, by key (``llm_key``), model and user, the most
         first; ``priced``, the answers of them whose dollars are known."""
         where, params = self._where(since, user)
         with self._connect() as db:
             rows = db.execute(
                 "SELECT llm_key AS key, llm, user, COUNT(*) AS answers, "
-                "COUNT(cost) AS priced, SUM(tokens_in) AS tokens_in, "
+                "COUNT(cost) AS priced, SUM(llm_calls) AS calls, "
+                "SUM(tokens_in) AS tokens_in, "
                 "SUM(tokens_out) AS tokens_out, ROUND(SUM(cost), 4) AS cost "
                 f"FROM activity WHERE {where} AND llm IS NOT NULL "
                 "GROUP BY llm_key, llm, user "

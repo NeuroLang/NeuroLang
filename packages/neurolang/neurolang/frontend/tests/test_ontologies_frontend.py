@@ -1494,3 +1494,38 @@ def test_disjointness_of_an_ontology_follows_its_scope():
         )
         assert nl.program_ir.disjointness == {(1, ("A", "B"))}
     assert not nl.program_ir.disjointness
+
+
+LABELLED_OBO = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix obo: <http://purl.obolibrary.org/obo/> .
+"""
+
+
+def test_names_label_over_two_loads_keeps_the_names_apart():
+    nl = NeurolangPDL()
+    first = LABELLED_OBO + 'obo:UBERON_1 a owl:Class ; rdfs:label "lobe" .'
+    second = LABELLED_OBO + 'obo:UBERON_2 a owl:Class ; rdfs:label "Lobe" .'
+    nl.load_ontology(io.StringIO(first), format="turtle", names="label")
+    nl.load_ontology(io.StringIO(second), format="turtle", names="label")
+    assert {"uberon_lobe", "UBERON_2"} <= nl.ontology_predicates
+    nl.load_ontology(io.StringIO(first), format="turtle", names="label")
+    classes, _ = nl.ontology_names
+    assert classes == {
+        "http://purl.obolibrary.org/obo/UBERON_1": "uberon_lobe",
+        "http://purl.obolibrary.org/obo/UBERON_2": "UBERON_2",
+    }
+
+
+def test_names_label_subclass_instance_through_the_parent_name():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(LABELLED_OBO + """
+@prefix ex: <http://example.org/> .
+obo:UBERON_1 a owl:Class ; rdfs:label "lobe" .
+obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
+    rdfs:subClassOf obo:UBERON_1 .
+ex:a a obo:UBERON_2 .
+"""), format="turtle", names="label", individuals=True)
+    answer = nl.execute_datalog_program("ans(x) :- uberon_lobe(x)")
+    assert set(answer) == {("http://example.org/a",)}

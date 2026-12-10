@@ -158,3 +158,7 @@ test("an uploaded image has a Decode button that offers its decoding query again
   // Like the others, the row's buttons are icons with the name as label.
   assert.match(page, /#uploaded td\.upload-actions button \{[^}]*font-size: 0;/);
 });
+
+test("the recent endpoints menu takes the width of its column, not that of its longest address", () => {
+  assert.match(page, /#endpoint-recent select \{ min-width: 0; width: 100%; \}/);
+});

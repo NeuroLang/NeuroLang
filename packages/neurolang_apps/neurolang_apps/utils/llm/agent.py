@@ -79,6 +79,15 @@ def _normalise_keywords(text: str) -> str:
     return "\n".join(lines)
 
 
+class CallLimitError(LLMError):
+    """A question asked for more requests than ``max_calls``; *result*
+    keeps the usage of those it made."""
+
+    def __init__(self, message: str, result: "AgentResult"):
+        super().__init__(message)
+        self.result = result
+
+
 @dataclass
 class AgentStep:
     """
@@ -502,7 +511,7 @@ class Agent:
         on_step: Optional[Callable] = None, exclude_question: str = "",
         examples: Optional[list] = None, description: Optional[str] = None,
         guidance: Optional[str] = None, fallback_client=None,
-        ontologies=None,
+        ontologies=None, ontology_descriptions=None,
     ):
         self.nl = nl
         self.provider = provider
@@ -511,13 +520,16 @@ class Agent:
         self.engine_name = engine_name
         self.client = client or make_client(provider, config.timeout)
         self.fallback_client = fallback_client
-        self.context = EngineContext(nl, engine_name, loaded, ontologies)
+        self.context = EngineContext(
+            nl, engine_name, loaded, ontologies, ontology_descriptions
+        )
         self.on_step = on_step or (lambda step: None)
         self.exclude_question = exclude_question
         self.examples = examples
         self.description = description
         self.guidance = guidance
         self.previous = None
+        self.asked = 0  # the requests to the model since :meth:`run` began
 
     def system_prompt(
         self, question: str, text_tools: bool = False,
@@ -563,6 +575,13 @@ class Agent:
         """
         client = client or self.client
         for _ in range(2):
+            limit = self.config.max_calls
+            if limit and self.asked >= limit:
+                raise CallLimitError(
+                    f"The assistant has a limit of {limit} requests to the "
+                    "model for a question (max_calls).", result
+                )
+            self.asked += 1
             reply = client.complete(
                 messages, tools, self.config.temperature
                 if temperature is None else temperature,
@@ -618,8 +637,12 @@ class Agent:
         ``commented`` (see :meth:`_comment`).
         """
         start = time.perf_counter()
-        self.previous = previous
-        result = self._run(question)
+        self.previous, self.asked = previous, 0
+        try:
+            result = self._run(question)
+        except CallLimitError as exc:  # keep what it used
+            result = exc.result
+            result.error = str(exc)
         if result.valid and result.query and self.config.comment_rules:
             self._comment(result, question)
         result.seconds = time.perf_counter() - start
@@ -640,7 +663,10 @@ class Agent:
         chosen, majority = self._vote([
             self._sample(question, temperature) for _ in range(samples)
         ])
-        if majority or fallback is None:
+        spent = self.config.max_calls and (
+            self.asked >= self.config.max_calls
+        )
+        if majority or fallback is None or spent:
             return chosen
         self._step(chosen, AgentStep(
             "", "fallback", {
@@ -663,6 +689,9 @@ class Agent:
         """Return an answer to *question*, failed if the model failed."""
         try:
             return self._attempt(question, temperature)
+        except CallLimitError as exc:  # keep what it used
+            exc.result.error = str(exc)
+            return exc.result
         except LLMError as exc:
             return AgentResult(language=self.language, error=str(exc))
 
@@ -925,7 +954,8 @@ class ReactAgent(Agent):
         Translate *query* back into English and judge whether it answers
         *question*. Record the step and return the observation rejecting
         the answer, or None when it is judged to answer the question, or
-        cannot be judged (an error of the model).
+        cannot be judged (an error of the model; at the limit of calls,
+        the answer is marked in ``error`` as not verified).
         """
         from .providers import LLMError
 
@@ -949,6 +979,8 @@ class ReactAgent(Agent):
                 "", "verify", {"query": query},
                 f"The verification failed: {exc}",
             ))
+            if isinstance(exc, CallLimitError):  # as when it stops a run
+                result.error = f"The answer is not verified: {exc}"
             return None
         result.back_translation = english
         result.verified = verdict

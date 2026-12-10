@@ -1,8 +1,10 @@
 """Live relations of a SPARQL endpoint (sparql_endpoint): the classes and
 properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
+import logging
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import pytest
@@ -12,7 +14,9 @@ from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.sparql_endpoint import DEFAULTS, EndpointError
+from neurolang_apps.utils.sparql_endpoint import (
+    DEFAULTS, EndpointError, live_relations,
+)
 
 EX = "http://example.org/"
 RDFS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -40,6 +44,7 @@ for _s, _p, _o in [
     ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
     ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
     ("e1", "age", rdflib.Literal(31)),
+    ("e1", "age", rdflib.Literal(32)),
     ("e2", "age", rdflib.Literal(52, datatype=rdflib.XSD.int)),
     ("e1", "name", rdflib.Literal("acme", lang="en")),
     ("e2", "name", rdflib.Literal("acme")),
@@ -61,11 +66,29 @@ class Endpoint(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if query.lstrip().startswith(("CONSTRUCT", "PREFIX")):
-            kind, body = "application/n-triples", TBOX
+            kind = "application/n-triples"
+            body = getattr(self.server, "tbox", TBOX)
+        elif "DISTINCT" in query and getattr(self.server, "rejects", False):
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif "DISTINCT" in query and getattr(self.server, "drops", False):
+            self.close_connection = True  # no answer at all
+            return
+        elif "DISTINCT" in query and getattr(self.server, "slow", False):
+            time.sleep(self.server.slow)
+            return
+        elif getattr(self.server, "fail", False) and "label" in query:
+            self.send_error(500)
+            return
         else:
-            self.server.selects.append(query)
+            asked = "labels" if f"<{RDFS}label>" in query else "selects"
+            getattr(self.server, asked).append(query)
             kind = "application/sparql-results+json"
-            body = DATA.query(query).serialize(format="json")
+            body = getattr(self.server, "data", DATA).query(query).serialize(
+                format="json"
+            )
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -86,8 +109,9 @@ class Endpoint(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def endpoint():
-    server = HTTPServer(("127.0.0.1", 0), Endpoint)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
+    server.labels = []
     server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -125,15 +149,19 @@ def test_an_iri_is_bound_in_the_query(nl, endpoint):
     assert "VALUES ?v0" not in query
 
 
-def test_a_literal_is_filtered_here_not_bound(nl, endpoint):
-    """VALUES matches RDF terms exactly: "acme" would miss "acme"@en, and
-    52 "52"^^xsd:int."""
+def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
+    nl, endpoint
+):
+    """VALUES matches RDF terms exactly: a text is bound as a plain
+    literal, an xsd:string and one of each of ``text_languages`` ("acme"
+    and "acme"@en), a number is filtered here (52 is "52"^^xsd:int)."""
     answer = nl.execute_datalog_program('ans(x) :- name(x, "acme")')
     assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
+    assert '"acme"@en' in endpoint.selects[-1]
     assert set(nl.execute_datalog_program("ans(x) :- age(x, 52)")) == {
         (f"{EX}e2",)
     }
-    assert all("VALUES" not in query for query in endpoint.selects)
+    assert "VALUES" not in endpoint.selects[-1]
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
@@ -147,6 +175,17 @@ def test_the_subclasses_of_the_ontology_apply(nl, endpoint):
         (f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)
     }
     assert len(endpoint.selects) == 2  # Employee and Manager
+
+
+def test_the_relations_rules_read_are_asked_together(nl, endpoint):
+    """Rules reading live relations without constants ask them in one
+    query, the IRIs of each arity in ``VALUES``, not one query each."""
+    answer = nl.execute_datalog_program(
+        "p(x) :- worksFor(x, c)\np(x) :- name(x, n)\nans(x) :- p(x)"
+    )
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)}
+    (query,) = endpoint.selects
+    assert f"VALUES ?c {{ <{EX}name> <{EX}worksFor> }}" in query
 
 
 def test_too_many_rows_are_refused(endpoint, tmp_path):
@@ -169,6 +208,20 @@ def test_a_confined_session_asks_no_endpoint(endpoint, tmp_path, monkeypatch):
     with pytest.raises(ConfinedError):
         nl.execute_datalog_program("ans(x) :- Manager(x)")
     assert endpoint.selects == []
+
+
+def test_a_confined_join_is_refused_not_asked_atom_by_atom(
+    endpoint, tmp_path, monkeypatch, caplog
+):
+    """A refusal of the session is not one of the endpoint: the join does
+    not fall back to its atoms."""
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    nl = _live(endpoint, tmp_path, [])
+    with pytest.raises(ConfinedError):
+        nl.execute_datalog_program("ans(x, c) :- Manager(x), worksFor(x, c)")
+    assert endpoint.selects == []
+    assert "falls back" not in caplog.text
 
 
 def test_a_probabilistic_rule_cannot_read_a_live_relation(nl, endpoint):
@@ -292,7 +345,7 @@ def test_a_redirection_is_refused_with_its_address(
     assert endpoint.selects == []
 
 
-def test_a_curie_literal_is_filtered_here_not_bound(
+def test_a_curie_literal_is_bound_as_a_literal(
     endpoint, tmp_path, monkeypatch
 ):
     """"MESH:D001234" has a scheme as a CURIE has, and is no IRI."""
@@ -311,7 +364,7 @@ def test_a_curie_literal_is_filtered_here_not_bound(
     finally:
         DATA.remove((None, rdflib.URIRef(EX + "xref"), None))
     assert set(answer) == {(f"{EX}e1",)}
-    assert all("VALUES" not in query for query in endpoint.selects)
+    assert all("<MESH:D001234>" not in query for query in endpoint.selects)
 
 
 def test_the_rules_of_a_user_are_not_made_live(endpoint, tmp_path):
@@ -336,3 +389,1315 @@ def test_a_deterministic_rule_after_a_probabilistic_one_reads_it(
         "ans(y) :- P(x, p), Manager(y)"
     )
     assert set(answer) == {(f"{EX}m1",)}
+
+
+def test_a_join_of_live_relations_is_asked_in_one_query(nl, endpoint):
+    """The atoms of one endpoint are asked together: the join, its IRIs
+    and its shared variables are the endpoint's; a constant that is not an
+    IRI filters the rows afterwards. The answers are those of asking each
+    atom, which a local copy of the triples gives too."""
+    query = f"ans(x, n) :- worksFor(x, '{EX}acme'), name(x, n)"
+    assert set(nl.execute_datalog_program(query)) == {(f"{EX}e1", "acme")}
+    (select,) = endpoint.selects
+    assert select.startswith("SELECT DISTINCT ")
+    assert "VALUES ?" in select and f"<{EX}acme>" in select
+    assert select.count(" .") == 2
+    endpoint.selects.clear()
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- name(x, 'acme'), worksFor(x, y)"
+    )) == {(f"{EX}e1",), (f"{EX}e2",)}
+    assert len(endpoint.selects) == 1
+    # a class the ontology rewrites (Manager is an Employee) is a rule:
+    # its atoms are asked on their own, the others together
+    endpoint.selects.clear()
+    assert set(nl.execute_datalog_program(
+        f"ans(x) :- Employee(x), worksFor(x, '{EX}acme'), name(x, n)"
+    )) == {(f"{EX}e1",)}
+    assert sum("DISTINCT" in s for s in endpoint.selects) == 1
+
+
+def test_a_join_with_a_condition_sparql_is_not_asked_falls_back(
+    nl, endpoint
+):
+    """A condition of a function is not asked of the endpoint: each atom
+    is."""
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- worksFor(x, c), age(x, a), (a + 1 > 40)"
+    )) == {(f"{EX}e2",)}
+    assert len(endpoint.selects) >= 1
+    assert not any("DISTINCT" in s for s in endpoint.selects)
+
+
+CLAUSES = ("VALUES", "FILTER", "MINUS")
+
+
+@pytest.mark.parametrize("query, pushed", [
+    # None: not asked at once; "": the join alone is; else the clause that
+    # is pushed with it (of CLAUSES)
+    ("ans(x, c) :- worksFor(x, c), name(x, n)", ""),
+    # worksFor is an owl:ObjectProperty: its objects are IRIs
+    ("ans(x) :- worksFor(x, c), worksFor(y, c), name(y, 'acme')", "VALUES"),
+    (f"ans(x, a) :- worksFor(x, '{EX}acme'), age(x, a)", "VALUES"),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c)", ""),
+    ("ans(x) :- Manager(x), worksFor(x, c), name(x, n)", ""),
+    (f"ans(x) :- Employee(x), worksFor('{EX}e1', '{EX}acme'), "
+     f"worksFor('{EX}m1', '{EX}acme')", None),
+    ("ans(x, y) :- name(x, n), name(y, n)", None),
+    ("ans(x) :- worksFor(x, c), worksFor(y, c), age(x, a), name(y, n)", ""),
+    # a chain: the shared variable is an object of an owl:ObjectProperty
+    ("ans(x, n) :- worksFor(x, c), name(c, n)", ""),
+    ("ans(x) :- worksFor(x, c), Manager(c)", ""),
+    # of another property, which may be a literal
+    ("ans(x, y) :- name(x, n), worksFor(n, y)", None),
+    # a cross product is not asked at once
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, d)", None),
+    ("ans(x, a) :- Manager(x), age(y, a)", None),
+    # a selection of a column against a column
+    ("ans(x) :- worksFor(x, x), name(x, n)", ""),
+    ("ans(x, y) :- worksFor(x, c), name(y, n), (y == x)", ""),
+    # a comparison: a FILTER for an integer or for the equality of a text,
+    # compared here too; the order of a text, and a float, only here
+    ("ans(x) :- worksFor(x, c), age(x, a), (a > 40)", "FILTER"),
+    ("ans(x, a) :- worksFor(x, c), age(x, a), (a >= 52)", "FILTER"),
+    ("ans(x, a) :- worksFor(x, c), age(x, a), (a <= 31.5)", ""),
+    ("ans(x, n) :- worksFor(x, c), name(x, n), (n != 'acme')", "FILTER"),
+    ("ans(x, n) :- worksFor(x, c), name(x, n), (n < 'b')", ""),
+    # of two columns: of integers, a FILTER too
+    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", "FILTER"),
+    # a negation: a MINUS of the join of the body and its atom
+    ("ans(x) :- worksFor(x, c), ~Manager(x)", "MINUS"),
+    ("ans(x, n) :- name(x, n), ~worksFor(x, 'http://example.org/acme')",
+     "MINUS"),
+    # a negation joined on a variable that is never a subject: the join only
+    ("ans(x) :- worksFor(x, c), ~age(c, a), age(x, a)", ""),
+    ("ans(x) :- worksFor(x, c), ~worksFor(c, x)", "MINUS"),
+    # a body comparison of a text is by value, not bound in VALUES
+    ("ans(x, n) :- worksFor(x, c), name(x, n), (n == 'acme')", "FILTER"),
+    ("ans(x, n) :- worksFor(x, c), name(x, n), (n == 'Zed')", "FILTER"),
+    ("ans(x, n) :- worksFor(x, c), name(x, n), "
+     f"(n == '{EX}acme')", "FILTER"),
+    ("ans(x) :- name(x, 'acme'), worksFor(x, c)", "VALUES"),
+])
+def test_a_join_asked_at_once_answers_as_its_atoms_do(
+    nl, endpoint, monkeypatch, query, pushed
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    together = set(nl.execute_datalog_program(query))
+    asked = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert bool(asked) == (pushed is not None)
+    if pushed:
+        assert any(pushed in s for s in asked)
+    else:  # the join alone: none of the clauses
+        assert not any(c in s for c in CLAUSES for s in asked)
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == together
+
+
+@pytest.mark.parametrize("query", [
+    "ans(x) :- worksFor(x, c), name(x, n), (n > 40)",
+    # an IRI: not asked, even if the join has no rows
+    "ans(c) :- name(y, c), Manager(c), (y >= 7)",
+])
+def test_a_comparison_of_a_text_with_a_number_is_asked_atom_by_atom(
+    nl, endpoint, query
+):
+    """Python does not compare them: the atoms give their own error."""
+    with pytest.raises(TypeError):
+        nl.execute_datalog_program(query)
+    assert not endpoint.selects[-1].startswith("SELECT DISTINCT")
+
+
+def test_a_negation_is_a_minus_of_the_join_of_the_body(nl, endpoint):
+    """``MINUS`` compares terms: a row taken away is one of the body's,
+    joined with the negated atom on the terms of their subjects."""
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- worksFor(x, c), ~Manager(x)"
+    )) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex")}
+    (select,) = endpoint.selects
+    assert " MINUS { " in select and select.count(" .") == 3
+
+
+def _live(endpoint, tmp_path, triples, nl=None, **entry):
+    """A session whose live relations are those of an endpoint holding
+    *triples* (subject, property or ``a``, object) of example.org names,
+    with the limits *entry* changes."""
+    data = rdflib.Graph()
+    for s, p, o in triples:
+        data.add((s if isinstance(s, rdflib.BNode) else rdflib.URIRef(
+            EX + s
+        ), p if isinstance(p, rdflib.URIRef) else (
+            rdflib.RDF.type if p == "a" else rdflib.URIRef(EX + p)
+        ), o))
+    endpoint.data = data
+    nl = nl or NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, **entry}, tmp_path, "engine",
+    )
+    return nl
+
+
+BLANK = rdflib.BNode("b1")
+#: Adversarial rows: a blank-node subject, a literal whose text is an IRI
+#: (plain and language-tagged), an "040" xsd:integer.
+TRICKY = [
+    ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    (BLANK, "a", rdflib.URIRef(EX + "Manager")),
+    ("m2", "a", rdflib.URIRef(EX + "Manager")),
+    ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ("m1", "name", rdflib.Literal(EX + "acme")),
+    ("m2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("m2", "worksFor", rdflib.URIRef(EX + "m2")),
+    ("m2", "name", rdflib.Literal(EX + "globex", lang="en")),
+    (BLANK, "worksFor", rdflib.Literal(
+        "040", datatype=rdflib.XSD.integer, normalize=False
+    )),
+]
+
+
+@pytest.mark.parametrize("query, minus, wanted", [
+    # the negated atom alone, of the columns of the body: a MINUS of it
+    (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}acme')", True,
+     {(EX + "m2",), ("_:b1",)}),
+    ("ans(x) :- Manager(x), ~worksFor(x, x)", True,
+     {(EX + "m1",), ("_:b1",)}),
+    ("ans(x) :- Manager(x), ~Manager(x)", True, set()),
+    # on a column that is not an IRI: an IRI and a literal of its text
+    # are one value, two terms
+    ("ans(x, c) :- worksFor(x, c), ~name(x, c)", False,
+     {(EX + "m2", EX + "m2"), ("_:b1", "40")}),  # a column of texts
+])
+def test_a_negated_atom_of_the_columns_of_the_body_is_a_minus(
+    endpoint, tmp_path, monkeypatch, query, minus, wanted
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, TRICKY)
+    assert set(nl.execute_datalog_program(query)) == wanted
+    assert any(" MINUS " in s for s in endpoint.selects) == minus
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == wanted
+
+
+def test_a_join_the_endpoint_rejects_is_asked_atom_by_atom(
+    nl, endpoint, monkeypatch
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    query = "ans(x, n) :- worksFor(x, c), name(x, n)"
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    wanted = set(nl.execute_datalog_program(query))
+    monkeypatch.undo()
+    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    assert set(nl.execute_datalog_program(query)) == wanted
+    assert wanted
+
+
+def test_a_join_asked_at_once_is_asked_once_by_all_the_strata(nl, endpoint):
+    nl.execute_datalog_program(
+        "p(x, n) :- worksFor(x, c), name(x, n)\n"
+        "ans(x, n) :- p(x, n), ~Manager(x)\n"
+        "q(x, n) :- worksFor(x, c), name(x, n), ~Manager(x)"
+    )
+    assert sum("DISTINCT" in s for s in endpoint.selects) == 1
+
+
+def test_a_join_over_the_row_cap_is_asked_atom_by_atom(
+    nl, endpoint, monkeypatch
+):
+    from neurolang_apps.utils.sparql_endpoint import MAX_ROWS_ENV
+
+    query = "ans(x, a, b) :- age(x, a), age(x, b)"
+    wanted = set(nl.execute_datalog_program(query))
+    monkeypatch.setenv(MAX_ROWS_ENV, "3")
+    endpoint.selects.clear()
+    assert set(nl.execute_datalog_program(query)) == wanted
+    assert any("DISTINCT" in select for select in endpoint.selects)
+
+
+def test_a_wrong_arity_is_refused_before_the_endpoint_is_asked(nl, endpoint):
+    endpoint.selects.clear()
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program("ans(x) :- worksFor(x), name(x, n)")
+    assert not endpoint.selects
+
+
+def test_show_ra_analyze_shows_the_pushed_plan_with_its_rows(
+    nl, endpoint, capsys
+):
+    from neurolang.frontend.show_ra import ShowRAOptions
+
+    nl.execute_datalog_program(
+        f"ans(x, n) :- worksFor(x, '{EX}acme'), name(x, n)",
+        show_ra=ShowRAOptions(analyze=True),
+    )
+    assert any("DISTINCT" in s for s in endpoint.selects)
+    assert "‹1 row›" in capsys.readouterr().out
+
+
+def test_show_ra_logs_a_body_not_asked_in_one_query_as_the_query_does(
+    nl, endpoint, caplog
+):
+    """The plan shown and the query run share their pushed rows: the
+    reasons are logged once, not once for each."""
+    from neurolang.frontend.show_ra import ShowRAOptions
+
+    caplog.set_level(logging.INFO)
+    nl.execute_datalog_program(
+        "ans(x, y) :- name(x, n), name(y, n)", show_ra=ShowRAOptions(),
+    )
+    assert sum("not asked in one query" in m for m in caplog.messages) == 2
+
+
+def test_a_text_with_a_tab_is_compared_in_a_filter(endpoint, tmp_path):
+    data = rdflib.Graph()
+    for name in ("a\tb", "a b"):
+        for relation, value in (("name", rdflib.Literal(name)),
+                                ("worksFor", rdflib.URIRef(EX + "acme"))):
+            data.add((rdflib.URIRef(EX + name[1:]), rdflib.URIRef(
+                EX + relation), value))
+    endpoint.data = data
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    result = nl.execute_datalog_program(
+        "ans(x, n) :- name(x, n), worksFor(x, c), (n == 'a\tb')"
+    )
+    assert set(result) == {(f"{EX}\tb", "a\tb")}
+    assert any("DISTINCT" in q for q in endpoint.selects)
+
+
+def test_an_existential_axiom_gives_the_certain_answers(endpoint, tmp_path):
+    """Manager is a subclass of what works for a Company: a Manager that
+    the endpoint gives no worksFor triple for works for someone."""
+    endpoint.tbox = TBOX + (
+        f"_:r <{RDF}type> <{OWL}Restriction> .\n"
+        f"_:r <{OWL}onProperty> <{EX}worksFor> .\n"
+        f"_:r <{OWL}someValuesFrom> <{EX}Company> .\n"
+        f"<{EX}Company> <{RDF}type> <{OWL}Class> .\n"
+        f"<{EX}Manager> <{RDFS}subClassOf> _:r .\n"
+    ).encode()
+    data = rdflib.Graph()
+    data.add((rdflib.URIRef(EX + "m9"), rdflib.RDF.type,
+              rdflib.URIRef(EX + "Manager")))
+    data.add((rdflib.URIRef(EX + "m9"), rdflib.URIRef(EX + "age"),
+              rdflib.Literal(40)))
+    endpoint.data = data
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert set(nl.execute_datalog_program("ans(x) :- worksFor(x, y)")) == {
+        (f"{EX}m9",)
+    }
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- worksFor(x, y), age(x, a)"
+    )) == {(f"{EX}m9",)}
+    assert any("DISTINCT" in q for q in endpoint.selects)
+
+
+def test_the_log_of_a_repl_query_has_its_sparql_queries(endpoint, tmp_path):
+    """The log of a query in the REPL page (its reply's output, under its
+    last line) has each SPARQL query it asked: its endpoint, rows, time and
+    text; a join the endpoint rejects says so, and falls back to its
+    atoms."""
+    from neurolang_apps.utils.tui.web import WebRepl
+
+    # no subclass: the REPL shows the rows of a class with no rule
+    endpoint.tbox = b"".join(
+        line + b"\n" for line in TBOX.splitlines()
+        if b"subClassOf" not in line
+    )
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    repl = WebRepl(nl, html=False)
+
+    def log(query):
+        return " ".join(repl.submit(query).html.split())  # unwrapped
+
+    said = log("ans(x) :- Manager(x)")
+    (select,) = endpoint.selects
+    assert f"SPARQL {endpoint.url}: 1 rows in " in said
+    assert said.index(select) < said.index("Query completed")
+    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    said = log("ans(x, n) :- worksFor(x, c), name(x, n)")
+    assert f"SPARQL {endpoint.url}: refused in " in said
+    assert "the join falls back to its atoms" in said
+    assert "SELECT ?c ?v0 ?v1 WHERE" in said and "Query completed" in said
+    assert log("ans(x) :- Manager(x)").count("SPARQL ") == 1  # its own
+    endpoint.rejects = False
+    said = log("ans(x, c) :- worksFor(x, c), name(x, n)")  # pushed
+    assert "not asked in one query" not in said and "DISTINCT" in said
+    endpoint.selects.clear()
+    said = log("ans(x, y) :- name(x, n), name(y, n)")  # a literal joined
+    assert f"SPARQL {endpoint.url}: not asked in one query (" in said
+    assert "a column that may hold a literal)" in said
+    # once for each part of the plan tried: its projection, then its join
+    assert said.count("not asked in one query") == 2
+    assert len(endpoint.selects) == 1 and "DISTINCT" not in said  # its atom
+
+
+def test_the_repl_shows_a_live_class_with_a_subclass(endpoint, tmp_path):
+    """A class with a subclass is no rule of the session: its key in the
+    symbol table is the live relation's, not that of the ontology's
+    constraints (it was "'Constant' object has no attribute 'formulas'")."""
+    from neurolang_apps.utils.tui.web import WebRepl
+
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    said = WebRepl(nl, html=False).submit("ans(x) :- Employee(x)").html
+    assert "Internal error" not in said and "3 rows" in said
+
+
+def test_a_class_with_a_label_is_made_live(endpoint, tmp_path, monkeypatch):
+    """The load makes a rule of a class with a label (its individuals named
+    by it), which the live relation replaces: it was "Manager is bound
+    already" for every labelled class, as Uberon's."""
+    monkeypatch.setitem(globals(), "TBOX", TBOX + (
+        f'<{EX}Manager> <{RDFS}label> "manager" .\n'
+    ).encode())
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True}, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {
+        (f"{EX}m1",)
+    }
+
+
+@pytest.mark.parametrize("languages", [["de"], []])
+def test_text_languages_in_an_entry_make_live_queries(
+    endpoint, tmp_path, languages
+):
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True, "text_languages": languages,
+    }, tmp_path, "engine")
+    nl.execute_datalog_program("ans(x) :- worksFor(x, c), name(x, 'acme')")
+    assert ('"acme"@de' in endpoint.selects[-1]) == bool(languages)
+    assert '"acme"@en' not in endpoint.selects[-1]
+
+
+@pytest.mark.parametrize("entry, named", [
+    ({"text_languages": "de"}, "list"),
+    ({"log_level": "nonsense"}, "log_level"),
+    ({"text_languages": ["en", "en_GB"]}, "'en_GB'"),
+    ({"text_languages": [5]}, "5"),
+])
+def test_a_bad_limit_of_an_entry_is_refused(endpoint, tmp_path, entry, named):
+    with pytest.raises(EndpointError, match=named):
+        engine_registry.load_ontology_entry(NeurolangPDL(), {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True, **entry,
+        }, tmp_path, "engine")
+
+
+def test_a_log_level_is_named_in_any_case(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True, "log_level": "info",
+    }, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)"))
+
+
+def test_a_plan_the_chase_does_not_make_is_not_pushed():
+    """Odd plans are refused (NotPushed), never an error of the walk."""
+    import operator
+    from typing import AbstractSet as Set
+
+    from nl_core.relational_algebra import (
+        Difference, NameColumns, NaturalJoin, Product, Projection,
+        RenameColumn, Selection, Union, int2columnint_constant as ci,
+        str2columnstr_constant as cs,
+    )
+    from nl_core.utils.relational_algebra_set import (
+        NamedRelationalAlgebraFrozenSet,
+    )
+    from nl_expr.expressions import Constant, FunctionApplication, Symbol
+    from neurolang_apps.utils.sparql_endpoint import LiveRelation
+    from neurolang_apps.utils.sparql_pushdown import NotPushed, SparqlPattern
+
+    def named(name, columns, names):
+        return NameColumns(Projection(Symbol(name), tuple(map(ci, columns))),
+                           tuple(map(cs, names)))
+
+    w, m = named("w", (0, 1), "xc"), named("m", (0,), "x")
+    plans = [
+        RenameColumn(w, cs("x"), cs("y")), Union(w, w), Product((w, m)),
+        NaturalJoin(w, named("other", (0,), "x")),
+        NaturalJoin(Symbol("w"), Symbol("m")),
+        NameColumns(Projection(Symbol("w"), (ci(0), ci(1))), (cs("x"),)),
+        NameColumns(Symbol("w"), (cs("x"), cs("x"))),
+        NameColumns(w, (cs("a"), cs("b"))),
+        Projection(w, (cs("x"), cs("x"))), Projection(w, (cs("z"),)),
+        Selection(w, FunctionApplication(Constant(operator.lt),
+                                         (cs("z"), Constant(3)))),
+        Difference(m, NaturalJoin(m, w)),
+        Difference(w, NaturalJoin(w, named("other", (0,), "x"))),
+        NaturalJoin(w, Constant[Set](
+            NamedRelationalAlgebraFrozenSet(("x",), [(1,)])
+        )),
+    ]
+    relations = {
+        Symbol("w"): LiveRelation("http://e", EX + "w", 2),
+        Symbol("m"): LiveRelation("http://e", EX + "m", 1),
+    }
+    for plan in plans:
+        with pytest.raises(NotPushed):
+            SparqlPattern(relations).walk(plan)
+
+
+def test_a_join_on_the_iri_values_of_a_property_is_pushed():
+    """The object of an ``owl:ObjectProperty`` is an IRI, so a join of it
+    with the subject of a class is walked to one pattern."""
+    from nl_core.relational_algebra import (
+        NameColumns, NaturalJoin, Projection, int2columnint_constant as ci,
+        str2columnstr_constant as cs,
+    )
+    from nl_expr.expressions import Symbol
+    from neurolang_apps.utils.sparql_endpoint import LiveRelation
+    from neurolang_apps.utils.sparql_pushdown import Pattern, SparqlPattern
+
+    def named(name, columns, names):
+        return NameColumns(Projection(Symbol(name), tuple(map(ci, columns))),
+                           tuple(map(cs, names)))
+
+    relations = {
+        Symbol("w"): LiveRelation(
+            "http://e", EX + "worksFor", 2, iri_values=True
+        ),
+        Symbol("m"): LiveRelation("http://e", EX + "m", 1),
+    }
+    pattern = SparqlPattern(relations).walk(
+        NaturalJoin(named("w", (0, 1), "xy"), named("m", (0,), "y"))
+    )
+    assert isinstance(pattern, Pattern)
+    assert dict(pattern.columns)["y"] in pattern.merged
+
+
+@pytest.mark.parametrize("comparison, wanted", [
+    ("!=", {(EX + "m1",), (EX + "m2",)}), ("==", set()),
+])
+def test_an_ill_typed_integer_is_compared_here(
+    endpoint, tmp_path, monkeypatch, comparison, wanted
+):
+    """SPARQL errs comparing ``"abc"^^xsd:integer``: the row is kept for
+    the comparison here, as the atoms asked one by one compare its text.
+    (An order, ``<`` or ``>=``, of it raises a TypeError either way.)"""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "age", rdflib.Literal("abc", datatype=rdflib.XSD.integer)),
+        ("m2", "age", rdflib.Literal("x", lang="en")),
+    ])
+    query = f"ans(x) :- Manager(x), age(x, a), (a {comparison} 40)"
+    assert set(nl.execute_datalog_program(query)) == wanted
+    assert any("DISTINCT" in s and "FILTER" in s for s in endpoint.selects)
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == wanted
+
+
+@pytest.mark.parametrize("query", [
+    "ans(x) :- age(x, 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, a), (a == 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, a), (a != 'a\\u0041')",
+])
+def test_a_text_with_a_backslash_before_u_is_compared_here(
+    endpoint, tmp_path, monkeypatch, query
+):
+    """SPARQL reads ``\\u0041`` as ``A`` before the strings: such a text is
+    neither in VALUES nor in a FILTER, the rows are compared here."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "age", rdflib.Literal("a\\u0041")),
+        ("m2", "age", rdflib.Literal("aA")),
+    ])
+    together = set(nl.execute_datalog_program(query))
+    assert together == {(EX + ("m2" if "!=" in query else "m1"),)}
+    assert all("u0041" not in s for s in endpoint.selects)
+    assert any("DISTINCT" in s for s in endpoint.selects) == (
+        "Manager" in query
+    )
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == together
+
+
+def test_a_filter_on_a_column_mixing_types_is_pinned(
+    endpoint, tmp_path, monkeypatch
+):
+    """A divergence the docs state: the atoms asked one by one make a
+    column of an integer and a text texts ("52" != 52), the FILTER compares
+    the integer as one."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "age", rdflib.Literal(52)),
+        ("m2", "age", rdflib.Literal("x")),
+    ])
+    query = "ans(x) :- Manager(x), age(x, a), (a != 52)"
+    assert set(nl.execute_datalog_program(query)) == {(EX + "m2",)}
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == {
+        (EX + "m1",), (EX + "m2",)
+    }
+
+
+def test_a_text_with_a_backslash_and_no_code_point_is_bound(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "age", rdflib.Literal("C:\\users\\Ubu")),
+        ("m2", "age", rdflib.Literal("C:")),
+    ])
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- age(x, 'C:\\users\\Ubu')"
+    )) == {(EX + "m1",)}
+    (select,) = endpoint.selects
+    assert "VALUES" in select
+
+
+def test_a_join_on_a_literal_of_the_text_of_an_iri_is_not_asked_at_once(
+    endpoint, tmp_path, monkeypatch
+):
+    """A join on a variable that is not an IRI on both sides (the object of
+    a property not declared owl:ObjectProperty) compares
+    values here (the literal "…/acme" is the IRI <…/acme>), as the atoms
+    asked one by one do."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("acme", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "name", rdflib.Literal(EX + "acme")),
+    ])
+    query = "ans(x, c) :- name(x, c), Manager(x), ~Manager(c)"
+    assert set(nl.execute_datalog_program(query)) == set()
+    assert not any(" MINUS " in s for s in endpoint.selects)
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == set()
+
+
+#: A literal whose text is an IRI, a language-tagged text: terms a constant
+#: matches by value, not by term.
+BOUND = [
+    ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ("m2", "a", rdflib.URIRef(EX + "Manager")),
+    ("m3", "a", rdflib.URIRef(EX + "Manager")),
+    ("m1", "name", rdflib.Literal("bob", lang="fr")),
+    ("m1", "worksFor", rdflib.Literal(EX + "acme")),
+    ("m2", "name", rdflib.Literal("acme")),
+    ("m2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("m3", "name", rdflib.Literal("zed")),
+    ("m3", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("m1", "age", rdflib.Literal(EX + "acme")),
+]
+
+
+@pytest.mark.parametrize("query, wanted, alone, minus", [
+    # the constant of an atom is bound in VALUES: an IRI, or a text as the
+    # literals it may be (text_languages), and for a column that may be a
+    # literal an IRI as the literals of its text too; the atoms asked one
+    # by one, when another atom of the relation has no constant there, read
+    # it whole and compare by value ("bob"@fr is 'bob', "…/acme" is
+    # <…/acme>, which worksFor, an owl:ObjectProperty, never has)
+    (f"ans(x, c) :- worksFor(x, c), Manager(x), ~worksFor(x, '{EX}acme')",
+     {(EX + "m1", EX + "acme"), (EX + "m2", EX + "globex"),
+      (EX + "m3", EX + "globex")},
+     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}, True),
+    (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}globex')", {(EX + "m1",)},
+     None, True),
+    # a text in a negation is compared by value, not bound
+    ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')",
+     {(EX + "m2", "acme"), (EX + "m3", "zed")}, None, False),
+    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
+     {(EX + "m1",)}, False),
+    # a column all of whose atoms bind it: the same either way
+    ("ans(x) :- name(x, 'acme'), Manager(x)", {(EX + "m2",)}, None, False),
+    # an IRI for a column that may be a literal also matches the literals of
+    # its text (an atom asked alone binds the IRI only)
+    (f"ans(x) :- age(x, '{EX}acme'), Manager(x)", {(EX + "m1",)}, set(),
+     False),
+])
+def test_the_constant_of_an_atom_is_bound_in_values(
+    endpoint, tmp_path, monkeypatch, query, wanted, alone, minus
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, BOUND)
+    assert set(nl.execute_datalog_program(query)) == wanted
+    pushed = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert any(" MINUS " in s for s in pushed) == minus
+    assert not minus or any("VALUES" in s for s in pushed)
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == (
+        wanted if alone is None else alone
+    )
+
+
+@pytest.mark.parametrize("fault, entry", [
+    ("drops", {}), ("slow", {"timeout": 0.3}),
+])
+def test_a_join_the_endpoint_does_not_answer_is_asked_atom_by_atom(
+    endpoint, tmp_path, monkeypatch, fault, entry
+):
+    """A dropped connection or a time limit on the join (an OSError) is
+    not an error of the query: each atom is asked on its own."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ], **entry)
+    query = "ans(x, c) :- Manager(x), worksFor(x, c)"
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    wanted = set(nl.execute_datalog_program(query))
+    monkeypatch.undo()
+    assert wanted == {(EX + "m1", EX + "acme")}
+    endpoint.selects.clear()
+    setattr(endpoint, fault, 0.6 if fault == "slow" else True)
+    assert set(nl.execute_datalog_program(query)) == wanted
+    assert not any("DISTINCT" in s for s in endpoint.selects)
+    assert len(endpoint.selects) == 2  # the atoms
+
+
+@pytest.mark.parametrize("comparison", ["!=", "=="])
+def test_a_text_with_a_line_break_is_compared_here(
+    endpoint, tmp_path, comparison
+):
+    """rdflib writes a text with a line break as a long string, which a
+    backslash and a quote at its end escape out of: the text, given by the
+    Python API, is neither in a FILTER nor in VALUES, the rows are compared
+    here. (The atoms asked one by one raise for it, in pandas.)"""
+    text = 'x\n\\"'
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "name", rdflib.Literal("safe")),
+        ("m2", "name", rdflib.Literal(text)),
+    ])
+    with nl.scope as e:
+        e.ans[e.x] = e.Manager(e.x) & e.name(e.x, e.n) & (
+            e.n != text if comparison == "!=" else e.n == text
+        )
+        answer = set(nl.solve_all()["ans"].as_pandas_dataframe()
+                     .itertuples(index=False))
+    assert answer == {(EX + ("m1" if comparison == "!=" else "m2"),)}
+    pushed = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert pushed and not any("FILTER" in s or "VALUES" in s for s in pushed)
+
+
+@pytest.mark.parametrize("query, filtered", [
+    ("ans(x, n) :- Manager(x), name(x, n), (n < 'b')", False),
+    ("ans(x, n) :- Manager(x), name(x, n), (n >= 'b')", False),
+    ("ans(x, n) :- Manager(x), name(x, n), (n != 'b')", True),
+    ("ans(x, n) :- Manager(x), name(x, n), (n == 'b')", True),
+    ("ans(x, a) :- Manager(x), age(x, a), (a > 40)", True),
+])
+def test_an_order_of_texts_is_compared_here_not_filtered(
+    endpoint, tmp_path, monkeypatch, query, filtered
+):
+    """Endpoints order texts by code points or, Java ones, by UTF-16 code
+    units: only the equality of a text is a FILTER; a number's order is."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        (m, "a", rdflib.URIRef(EX + "Manager")) for m in ("m1", "m2", "m3")
+    ] + [
+        ("m1", "name", rdflib.Literal("a")),
+        ("m2", "name", rdflib.Literal("b")),
+        ("m3", "name", rdflib.Literal("\U0001f600")),  # above U+FFFF
+        ("m1", "age", rdflib.Literal(31)),
+        ("m2", "age", rdflib.Literal(52)),
+    ])
+    together = set(nl.execute_datalog_program(query))
+    assert together
+    pushed = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert pushed and any("FILTER" in s for s in pushed) == filtered
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == together
+
+
+def test_the_assistant_sees_a_live_relation_with_its_arity(nl, endpoint):
+    """Its relation is empty in the engine: the assistant is told its
+    columns and that a query gives its rows, and finds a value by asking
+    the endpoint for it, not by reading it whole."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    assert "- worksFor(c0, c1) [live]" in context.schema_summary()
+    assert "a query must give some of its arguments" in context.describe(
+        "worksFor"
+    )
+    found = context.search_values(f"{EX}acme", "worksFor")
+    assert f"worksFor(<{EX}e1>, <{EX}acme>)" in found
+    assert f"worksFor(<{EX}m1>, <{EX}acme>)" in found
+    assert all("VALUES" in s for s in endpoint.selects)
+    assert "No fact of worksFor" in context.search_values("acme", "worksFor")
+
+
+def test_a_live_class_is_searched_by_an_iri(nl):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    assert f"Manager(<{EX}m1>)" in context.search_values(
+        f"{EX}m1", "Manager"
+    )
+    assert f"Manager(<{EX}m1>)" in context.search_values(
+        f"<{EX}m1>", "Manager"
+    )
+    assert "No fact of Manager" in context.search_values(
+        f"{EX}e1", "Manager"
+    )
+
+
+def test_the_column_of_a_live_relation_is_searched(nl, endpoint):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    endpoint.selects.clear()
+    assert "No fact of worksFor" in context.search_values(
+        f"{EX}acme", "worksFor", column=0
+    )
+    found = context.search_values(f"{EX}acme", "worksFor", column="c1")
+    assert f"worksFor(<{EX}e1>, <{EX}acme>)" in found
+    assert "no column" in context.search_values(
+        f"{EX}acme", "worksFor", column=5
+    )
+
+
+def test_a_text_with_a_quote_and_a_backslash_is_found_exactly(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    label = "O'Brien \\ x"
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "name", rdflib.Literal(label)),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ])
+    found = EngineContext(nl).search_values(label, "name")
+    assert f"name(<{EX}e1>, " in found
+
+
+def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ], max_rows=1)
+    found = EngineContext(nl).search_values(f"{EX}acme", "worksFor")
+    assert "column 1: more than max_rows facts" in found
+
+
+def test_a_search_without_predicate_tells_of_the_live_ones(nl):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    found = context.search_values("zzz")
+    assert found.startswith("No stored value contains 'zzz'.")
+    assert "worksFor" in found and "not searched" in found
+    assert "search_values" in context.describe("worksFor")
+
+
+def test_an_iri_of_a_live_labelled_entity_gets_a_note(endpoint, tmp_path):
+    """A query naming an entity by its IRI is told its label, asked of
+    the endpoint for that IRI only."""
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "name", rdflib.Literal("Bob")),
+        ("m2", "name", rdflib.Literal("Zed")),
+        ("m3", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    program = (
+        f"ans(x) :- name(x, n), (x == '{EX}m1'), (x == '{EX}m2'), "
+        f"(x == '{EX}m3')"
+    )
+    del endpoint.selects[:]
+    notes = identifier_notes(nl, program, ["name"])
+    assert [n.split(" is an")[0] for n in notes] == [
+        f"'{EX}m1'", f"'{EX}m2'"
+    ]
+    assert notes[0].endswith(
+        "labelled 'Bob' in name: name it by its label, e.g. "
+        "name(x, 'Bob'), so the query can be checked by reading it."
+    )
+    assert len(endpoint.selects) == 1 and "VALUES" in endpoint.selects[0]
+
+
+def _labelled(endpoint, tmp_path):
+    """A session over an endpoint whose ``worksFor`` is labelled."""
+    return _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("works for")),
+        ("worksFor", rdflib.RDFS.label,
+         rdflib.Literal("travaille", lang="fr")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss", lang="en")),
+    ])
+
+
+def test_a_live_relation_is_documented_with_its_label(endpoint, tmp_path):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _labelled(endpoint, tmp_path)
+    documentation = nl.predicate_documentation()
+    assert documentation["worksFor"].description == f"works for ({EX}worksFor)"
+    assert documentation["Manager"].description == f"boss ({EX}Manager)"
+    assert "age" not in documentation
+    assert f"works for ({EX}worksFor)" in EngineContext(nl).schema_summary()
+    assert len(endpoint.labels) == 1 and "VALUES" in endpoint.labels[0]
+
+
+def test_a_failed_label_fetch_leaves_the_relations_undocumented(
+    endpoint, tmp_path
+):
+    endpoint.fail = True
+    nl = _labelled(endpoint, tmp_path)
+    assert not nl.predicate_documentation()
+
+
+def test_a_query_over_a_documented_relation_asks_no_label(endpoint, tmp_path):
+    nl = _labelled(endpoint, tmp_path)
+    del endpoint.labels[:]
+    answer = nl.execute_datalog_program("ans(x) :- worksFor(x, y)")
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
+    assert not endpoint.labels
+
+
+def test_a_query_reading_a_documented_relation_gets_its_note(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    notes = identifier_notes(nl, "ans(x) :- worksFor(x, y)", [])
+    assert notes == [
+        f"worksFor is works for ({EX}worksFor): write its label in a "
+        "comment on the line of the atom, e.g. worksFor(x0, x1)  "
+        f"% works for ({EX}worksFor)"
+    ]
+    commented = identifier_notes(
+        nl, f"ans(x) :- worksFor(x, y)  % works for ({EX}worksFor)", [],
+    )
+    assert commented == []  # said once: the note is not repeated
+
+
+def test_labels_over_max_rows_are_left_out(endpoint, tmp_path, caplog):
+    nl = _labelled(endpoint, tmp_path)
+    assert nl.predicate_documentation()
+    nl = _live(endpoint, tmp_path, [
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("works for")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], max_rows=1)
+    assert not nl.predicate_documentation()
+    assert "max_rows" in caplog.text
+
+
+def test_the_label_follows_the_order_of_the_text_languages(
+    endpoint, tmp_path
+):
+    triples = [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("chef", lang="fr")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss", lang="en")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("jefe", lang="es")),
+    ]
+    nl = _live(endpoint, tmp_path, triples, text_languages=["fr", "en"])
+    assert nl.predicate_documentation()["Manager"].description == (
+        f"chef ({EX}Manager)"
+    )
+    nl = _live(endpoint, tmp_path, triples, text_languages=["en", "fr"])
+    assert nl.predicate_documentation()["Manager"].description == (
+        f"boss ({EX}Manager)"
+    )
+
+
+def test_a_documentation_of_the_user_is_kept(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    nl.document_predicate("Manager", "mine")
+    _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], nl=nl)
+    description = nl.predicate_documentation()["Manager"].description
+    assert "mine" in description and "boss" in description
+
+
+def test_a_label_that_is_the_name_is_not_documented(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _live(endpoint, tmp_path, [
+        ("Employee", rdflib.RDFS.label, rdflib.Literal("employee")),
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("Works For")),
+    ])
+    assert "Employee" not in nl.predicate_documentation()
+    assert "worksFor" in nl.predicate_documentation()
+    assert not identifier_notes(nl, "ans(x) :- Employee(x)", [])
+
+
+def test_a_confined_session_logs_the_labels_and_loads(
+    endpoint, tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ])
+    assert not nl.predicate_documentation() and not endpoint.labels
+    assert "were not fetched" in caplog.text
+
+
+def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
+    endpoint, tmp_path
+):
+    obo = "http://purl.obolibrary.org/obo/"
+    endpoint.tbox = "".join(
+        f"<{obo}{name}> <{RDF}type> <{OWL}{kind}> .\n"
+        for name, kind in [
+            ("UBERON_1", "Class"), ("UBERON_2", "Class"),
+            ("BFO_0000050", "ObjectProperty"),
+        ]
+    ).encode()
+    endpoint.data = rdflib.Graph()
+    for name, label in [
+        ("UBERON_1", "temporal lobe"), ("UBERON_2", "brain"),
+        ("BFO_0000050", "part of"),
+    ]:
+        endpoint.data.add((rdflib.URIRef(obo + name), rdflib.RDFS.label,
+                           rdflib.Literal(label)))
+    for subject, kind in [("a", "UBERON_1"), ("b", "UBERON_2")]:
+        endpoint.data.add((rdflib.URIRef(EX + subject), rdflib.RDF.type,
+                           rdflib.URIRef(obo + kind)))
+    endpoint.data.add((rdflib.URIRef(EX + "a"),
+                       rdflib.URIRef(obo + "BFO_0000050"),
+                       rdflib.URIRef(EX + "b")))
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{obo}UBERON_2",
+             "live": True}, tmp_path, "engine",
+    )  # a live ontology is named by its labels by default
+    assert {"uberon_temporal_lobe", "uberon_brain", "bfo_part_of"} <= (
+        live_relations(nl)
+    )
+    assert len(endpoint.labels) == 1 and "VALUES" in endpoint.labels[0]
+    answer = nl.execute_datalog_program(
+        "ans(x) :- uberon_temporal_lobe(x) & bfo_part_of(x, y) "
+        "& uberon_brain(y)"
+    )
+    assert set(answer) == {(f"{EX}a",)}
+    assert len(endpoint.labels) == 1  # the documentation reused them
+    assert nl.predicate_documentation()["bfo_part_of"].description == (
+        f"part of ({obo}BFO_0000050)"
+    )
+
+
+def test_names_local_gives_the_names_of_the_iris_of_a_live_ontology(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="local")
+    assert "Manager" in live_relations(nl)
+    assert not any(name.endswith("_boss") for name in live_relations(nl))
+
+
+def test_a_failed_label_fetch_in_label_mode_warns_of_the_local_names(
+    endpoint, tmp_path, caplog
+):
+    endpoint.fail = True
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="label")
+    assert "fell back to local names" in caplog.text
+    assert "Manager" in live_relations(nl)
+
+
+def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
+    nl, endpoint
+):
+    """A bind join: the endpoint is asked for the IRIs the ``|`` lists,
+    not for every row of worksFor (nor taken, holding none, for empty)."""
+    answer = nl.execute_datalog_program(
+        f"ans(x, c) :- worksFor(x, c), (c == '{EX}acme' | c == '{EX}other')"
+    )
+    assert set(answer) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}m1", f"{EX}acme")}
+    (query,) = endpoint.selects
+    assert f"<{EX}acme>" in query and f"<{EX}other>" in query
+
+
+def test_a_live_atom_with_a_constant_binds_the_values_of_another(
+    nl, endpoint
+):
+    """A bind join by a live atom: the join is not asked at once (a
+    condition of a function), the atom with a constant is asked first and
+    the other only for the IRIs it gives, not for every row of age."""
+    answer = nl.execute_datalog_program(
+        f"ans(x, a) :- worksFor(x, '{EX}globex'), age(x, a), (a + 1 > 40)"
+    )
+    assert set(answer) == {(f"{EX}e2", 52)}
+    ages = [q for q in endpoint.selects if f"<{EX}age>" in q]
+    assert len(ages) == 1 and f"<{EX}e2>" in ages[0]
+    assert f"<{EX}e1>" not in ages[0]
+
+
+@pytest.mark.parametrize("query, clause, answer", [
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'cm')",
+     "CONTAINS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'zz')",
+     "CONTAINS(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), strstarts(n, 'ac')",
+     "STRSTARTS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), strends(n, 'me')",
+     "STRENDS(STR(", {"e1", "e2"}),
+    # the text of an IRI
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(x, 'e1')",
+     "CONTAINS(STR(", {"e1"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) > 3)",
+     "STRLEN(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) >= 5)",
+     "STRLEN(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), (ucase(n) != 'ZED')",
+     "UCASE(STR(", {"e1", "e2"}),
+    # the case functions are pre-filters (loose_text_functions)
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) != 'zed')",
+     "LCASE(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) < 5)", None,
+     {"e1", "e2"}),
+    # the order of texts is made here
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) > 'a')", None,
+     {"e1", "e2"}),
+    # a regular expression of the subset the endpoints read as Python
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?$')",
+     None, {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?')",
+     "REGEX(STR(", {"e1", "e2"}),
+    # a function of a function
+    ("ans(x) :- worksFor(x, c), name(x, n), "
+     "str_contains(ucase(lcase(n)), 'ACM')", "UCASE(LCASE(STR(",
+     {"e1", "e2"}),
+    # a class inside a class is read differently by the endpoints
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a[a-c[x]]')", None,
+     set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a[a-c]me')",
+     "REGEX(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '(?i)ACME')", None,
+     {"e1", "e2"}),
+    # a number is not a text: its value is not its lexical form
+    ("ans(x) :- worksFor(x, c), age(x, a), str_contains(a, '5')",
+     "CONTAINS(STR(", {"e2"}),
+])
+def test_a_text_function_is_filtered_by_the_endpoint_as_here(
+    nl, endpoint, monkeypatch, query, clause, answer
+):
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    for name in ("str_contains", "strstarts", "strends", "lcase", "ucase",
+                 "strlen", "regex"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    together = {x for (x, *_) in nl.execute_datalog_program(query)}
+    assert together == {EX + e for e in answer}
+    (asked,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert (clause is None) or clause in asked
+    assert clause or "FILTER" not in asked
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert {
+        x for (x, *_) in nl.execute_datalog_program(query)
+    } == together
+
+
+def test_a_text_condition_on_one_atom_is_asked_of_the_endpoint(nl, endpoint):
+    """An atom alone, whose rows a condition of its text keeps, is asked
+    with it, not for every row (the cap of its rows is the endpoint's
+    answer's)."""
+    nl.add_symbol(
+        engine_registry.BUILTIN_SYMBOLS["str_contains"], name="str_contains"
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- name(x, n), str_contains(n, 'cm')"
+    )
+    assert set(answer) == {(f"{EX}e1", "acme"), (f"{EX}e2", "acme")}
+    (query,) = endpoint.selects
+    assert "CONTAINS(STR(" in query
+
+
+@pytest.mark.parametrize("query, wanted, grouped", [
+    ("ans(c, count(x)) :- worksFor(x, c)",
+     {("acme", 2), ("globex", 1)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), age(x, a)",
+     {("acme", 1), ("globex", 1)}, True),
+    ("ans(x, count(n)) :- name(x, n)", {("e1", 1), ("e2", 1)}, True),
+    ("ans(count(x)) :- worksFor(x, c)", {(3,)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), name(x, 'acme')",
+     {("acme", 1), ("globex", 1)}, True),
+    # integers are not counted by their text: asked again, counted here
+    ("ans(x, count(a)) :- age(x, a)", {("e1", 2), ("e2", 1)}, True),
+    ("ans(c, max(a)) :- worksFor(x, c), age(x, a)",
+     {("acme", 32), ("globex", 52)}, False),
+])
+def test_a_count_is_a_group_by_of_the_endpoint(
+    nl, endpoint, query, wanted, grouped
+):
+    """A count of rows of live relations is asked grouped by the endpoint
+    where it counts as here (IRIs and texts); else the rows are asked."""
+    answer = nl.execute_datalog_program(query)
+    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
+            for row in answer} == wanted
+    asked = [s for s in endpoint.selects if "GROUP BY" in s or (
+        "COUNT(DISTINCT" in s
+    )]
+    assert bool(asked) == grouped
+    assert len(endpoint.selects) == 1 + ("count(a)" in query)
+
+
+def test_a_count_filtered_here_asks_the_rows(nl, endpoint):
+    """A condition of a text or of two columns is judged here, so the rows
+    are asked and counted here."""
+    nl.add_symbol(
+        engine_registry.BUILTIN_SYMBOLS["str_contains"], name="str_contains"
+    )
+    for body in ("name(x, n), str_contains(n, 'cm')",
+                 "age(x, a), age(x, b), (a < b)"):
+        endpoint.selects.clear()
+        answer = nl.execute_datalog_program(
+            f"ans(c, count(x)) :- worksFor(x, c), {body}"
+        )
+        assert {(c[len(EX):], n) for c, n in answer} <= {
+            ("acme", 1), ("globex", 1)
+        } and answer.is_empty() is False
+        assert not any("GROUP BY" in s for s in endpoint.selects)
+
+
+def test_a_count_with_a_negation_is_asked_with_its_minus(nl, endpoint):
+    answer = nl.execute_datalog_program(
+        "ans(c, count(x)) :- worksFor(x, c), ~Manager(x)"
+    )
+    assert {(c[len(EX):], n) for c, n in answer} == {
+        ("acme", 1), ("globex", 1)
+    }
+    (query,) = endpoint.selects
+    assert "GROUP BY" in query and " MINUS { " in query
+
+
+def test_a_column_of_different_types_is_asked_atom_by_atom(
+    endpoint, tmp_path, monkeypatch
+):
+    """A column of an integer and of a text is typed from the rows of each
+    atom: the pushed join falls back, and answers as the atoms do."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e1", "name", rdflib.Literal(5)),
+        ("e2", "name", rdflib.Literal("abc")),
+    ])
+    query = "ans(x) :- worksFor(x, c), name(x, n), (n == 5)"
+    together = set(nl.execute_datalog_program(query))
+    assert len([s for s in endpoint.selects if "DISTINCT" in s]) == 1
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == together
+
+
+@pytest.mark.parametrize("loose, pushed", [
+    (["lcase", "ucase"], True), ([], False),
+])
+def test_a_case_function_is_a_pre_filter_if_the_entry_allows_it(
+    endpoint, tmp_path, loose, pushed
+):
+    """``loose_text_functions`` lists the case functions asked of the
+    endpoint, the rows checked here too."""
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "loose_text_functions": loose},
+        tmp_path, "engine",
+    )
+    for name in ("str_contains", "lcase"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(lcase(n), 'acm')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert ("LCASE(STR(" in select) == pushed
+
+
+def test_a_live_load_adds_the_text_functions_it_does_not_replace(
+    endpoint, tmp_path
+):
+    """The ``live_builtins`` are in the engine after a live load, but a
+    name the program has bound already is left alone."""
+    nl = NeurolangPDL()
+    nl.add_symbol(lambda text: "mine", name="lcase")
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(ucase(n), 'ACM')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    assert nl.symbol_table["lcase"].value("Z") == "mine"
+
+
+@pytest.mark.parametrize("builtins", ["lcase", ["no_such_function"]])
+def test_live_builtins_are_names_of_builtins(endpoint, tmp_path, builtins):
+    with pytest.raises(EndpointError, match="live_builtins"):
+        engine_registry.load_ontology_entry(
+            NeurolangPDL(),
+            {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "live_builtins": builtins}, tmp_path, "engine",
+        )
+
+
+def test_the_label_of_an_iri_is_asked_once(endpoint, tmp_path):
+    """An IRI of a query is not asked again by the next one, with its
+    label or without."""
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    program = f"ans(x) :- worksFor(x, '{EX}nowhere'), name(x, '{EX}e1')"
+    first = identifier_notes(nl, program, ["rdfs_label"])
+    asked = len(endpoint.labels)
+    assert identifier_notes(nl, program, ["rdfs_label"]) == first
+    assert len(endpoint.labels) == asked
+
+
+def test_the_note_of_a_class_has_an_atom_of_one_variable(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    (note,) = identifier_notes(nl, "ans(x) :- Manager(x)", [])
+    assert "e.g. Manager(x0)  % " in note
+
+
+def test_a_comment_in_a_string_does_not_say_the_note(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    program = f"ans(x) :- worksFor(x, y), (x == 'a%works for ({EX}worksFor)')"
+    assert identifier_notes(nl, program, [])
