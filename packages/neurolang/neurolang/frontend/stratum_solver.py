@@ -81,11 +81,11 @@ def with_empty_relations(solution, prob_idb, program):
                         "cannot use it; derive a deterministic predicate "
                         "from it and use that"
                     )
-                relations[atom.functor] = _empty_relation(len(atom.args))
+                relations[atom.functor] = empty_relation(len(atom.args))
     return relations
 
 
-def _empty_relation(arity):
+def empty_relation(arity):
     """Return an empty relation of ``arity`` columns."""
     columns = tuple(str(i) for i in range(arity))
     return ir.Constant[AbstractSet](

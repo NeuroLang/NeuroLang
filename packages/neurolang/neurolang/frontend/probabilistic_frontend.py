@@ -44,6 +44,7 @@ from nl_core.datalog.constraints_representation import (
     DatalogConstraintsProgram,
     RightImplication,
     iter_implications,
+    open_world_negations,
 )
 from nl_core.datalog.exceptions import (
     InvalidMagicSetError,
@@ -67,6 +68,8 @@ from nl_core.datalog.ontologies_rewriter import (
     chase_rules,
     constraints_that_can_hold,
     projecting_rules,
+    open_world_partners,
+    rewrite_open_world_negations,
     valued_rules,
 )
 
@@ -82,7 +85,9 @@ from nl_expr.expression_walker import (
     TypedSymbolTableMixin,
 )
 from nl_expr.expressions import Constant
-from nl_expr.logic import TRUE, Conjunction, Implication, Union, Symbol
+from nl_expr.logic import (
+    TRUE, Conjunction, Implication, Negation, Union, Symbol,
+)
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
@@ -159,7 +164,9 @@ from .show_ra import (
     generated_query_symbol,
     show_ra_options,
 )
-from .stratum_solver import StratumSolver, with_empty_relations
+from .stratum_solver import (
+    StratumSolver, empty_relation, with_empty_relations,
+)
 
 
 def _symbol_names(symbols):
@@ -193,6 +200,11 @@ class LoadedOntologies(NamedTuple):
 
 # In the symbol table: what the ontologies loaded, by scope.
 LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
+
+# The meanings of the negation of the predicates of an ontology (see
+# NeurolangPDL.load_ontology), the first the default.
+ONTOLOGY_NEGATIONS = ("closed", "open")
+CLOSED_NEGATION, OPEN_NEGATION = ONTOLOGY_NEGATIONS
 
 
 def instance_lru_cache(key_fn, maxsize=128, valid_while=None):
@@ -345,6 +357,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         individuals=False,
         names="local",
         prefixes=None,
+        negation=CLOSED_NEGATION,
     ) -> None:
         """
         Loads and parses ontology stored at the specified paths, and
@@ -376,6 +389,14 @@ class NeurolangPDL(QueryBuilderDatalog):
             namespace, such as ``{"cogat":
             "http://www.cognitiveatlas.org/ontology/cogat.owl#"}`` for a
             file that declares none for it.
+        negation : str
+            what ``~P(x)`` means for a class or property ``P`` of the
+            ontology: ``closed``, the default, that ``P(x)`` is not
+            derived (negation as failure, as for any predicate);
+            ``open``, that the ontology entails that ``P(x)`` is false,
+            which only its disjoint classes and properties do: with no
+            disjointness axiom on ``P`` or on its superclasses, ``~P(x)``
+            holds of nothing.
 
         Returns
         -------
@@ -383,6 +404,11 @@ class NeurolangPDL(QueryBuilderDatalog):
             the new connector_symbol, to be used in
             the query program.
         """
+        if negation not in ONTOLOGY_NEGATIONS:
+            raise NeuroLangException(
+                f"negation is one of {', '.join(ONTOLOGY_NEGATIONS)}, "
+                f"not {negation!r}"
+            )
         # The ontologies loaded one after the other add up: they share
         # the connector symbol, and their constraints, rules and facts
         # are added to those of the ontologies loaded before.
@@ -428,6 +454,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             )
         self.program_ir.add_existential_rules(onto.existential_rules)
         self.program_ir.add_disjointness(onto.disjointness)
+        if negation == OPEN_NEGATION:
+            # its classes and properties, declared or in its axioms
+            arities = {
+                Symbol(name): arity for arity, names in (
+                    (1, onto.class_names()), (1, onto.class_axiom_names()),
+                    (2, onto.property_names()),
+                ) for name in names.values()
+            }
+            for arity, names in onto.disjointness:
+                for name in names:
+                    arities.setdefault(Symbol(name), arity)
+            for constraint in (c for cs in constraints.values() for c in cs):
+                for atom in extract_logic_atoms(constraint):
+                    if not atom.functor.is_fresh:
+                        arities.setdefault(atom.functor, len(atom.args))
+            self.program_ir.add_open_world_predicates(arities)
         for symbol, expressions in entity_rules.items():
             for e in expressions:
                 self.program_ir.walk(e)
@@ -762,6 +804,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         show_rewritten: bool = False,
         dry_run: bool = False,
         show_ra=False,
+        open_world_rewritten: bool = False,
     ) -> Tuple[AbstractSet, Optional[ir.Symbol]]:
         """
         [Internal usage - documentation for developers]
@@ -859,6 +902,26 @@ class NeurolangPDL(QueryBuilderDatalog):
                         )
                 finally:
                     self._bridging = False
+        # a conditional body is solved through a rule, rewritten then
+        open_world = (
+            self._open_world_rules(tuple(
+                rule for atom in extract_logic_atoms(predicate.expression)
+                for rule in iter_implications(
+                    self.program_ir.symbol_table.get(atom.functor)
+                )
+            ))
+            if self.program_ir.open_world_predicates
+            and not open_world_rewritten
+            and not isinstance(predicate, Condition) else ()
+        )
+        if open_world:
+            with self.scope:
+                self._rewrite_open_world_negations(open_world)
+                return self._execute_query(
+                    head, predicate, show_rewritten=show_rewritten,
+                    dry_run=dry_run, show_ra=show_ra,
+                    open_world_rewritten=True,
+                )
         if _has_probability(head):
             return self._execute_probabilistic_head_query(
                 head, predicate, show_rewritten=show_rewritten,
@@ -937,6 +1000,125 @@ class NeurolangPDL(QueryBuilderDatalog):
             return self._solve_query_rule(
                 head, query, query_pred_args, show_rewritten, dry_run, show_ra
             )
+
+    def _open_world_rules(self, query=None):
+        """The rules of the program with a negation of a predicate of an
+        open-world ontology, among those the rules ``query`` reach, or
+        all, none if it has no such ontology."""
+        open_world = self.program_ir.open_world_predicates
+        if not open_world:
+            return ()
+        rules = (
+            get_list_of_intensional_rules(self.program_ir) if query is None
+            else reachable_code(query, self.program_ir).formulas
+        )
+        return tuple(
+            rule for rule in rules if not isinstance(rule, RightImplication)
+            and (
+                open_world_negations(rule.antecedent, open_world)
+                or self._negates_open_world_formula(rule, open_world)
+            )
+        )
+
+    def _negates_open_world_formula(self, rule, open_world):
+        """The names of the predicates of ``open_world`` in the formulas
+        ``rule`` negates, other than its atoms: the rule of a fresh
+        predicate a formula is translated into (``~p(x, _)``,
+        ``~(A(x) | B(x))``) is negated, in the closed world."""
+        return sorted({
+            atom.functor.name
+            for literal in getattr(
+                rule.antecedent, "formulas", (rule.antecedent,)
+            )
+            if isinstance(literal, Negation)
+            and isinstance(literal.formula.functor, Symbol)
+            and literal.formula.functor.is_fresh
+            for helper in iter_implications(
+                self.program_ir.symbol_table.get(literal.formula.functor)
+            )
+            for atom in extract_logic_atoms(helper.antecedent)
+            if atom.functor in open_world
+        })
+
+    def _rewrite_open_world_negations(self, rules):
+        """
+        Replace, in the current scope, the ``rules`` by their rewriting
+        with the disjointness axioms of the open-world ontologies (see
+        :func:`~nl_core.datalog.ontologies_rewriter.rewrite_open_world_negations`),
+        with the rules of the auxiliary predicates they read, and an empty
+        relation for each one without rules. Done before the program is
+        stratified and rewritten with magic sets, these see the predicates
+        the negations read, probabilistic ones among them.
+        """
+        open_world = self.program_ir.open_world_predicates
+        symbol_table = self.program_ir.symbol_table
+        known = self.program_ir.constraints()._symbols
+        read = {
+            atom.functor for rule in rules
+            for atom in extract_logic_atoms(rule.antecedent)
+        }
+        # a disjoint predicate without facts, rules or constraints gives
+        # nothing
+        partners = {
+            functor: tuple(
+                (general, other) for general, other in pairs
+                if other.functor in symbol_table or other.functor in known
+            )
+            for functor, pairs in self._open_world_partners().items()
+            if functor in read
+        }
+        replaced, auxiliary_rules, empty = {}, [], []
+        for rule in rules:
+            negated = self._negates_open_world_formula(rule, open_world)
+            if negated:
+                raise NeuroLangException(
+                    "The negation of a formula with "
+                    f"{', '.join(negated)}, of an ontology loaded with "
+                    "negation 'open', as one with an anonymous variable, "
+                    "is not supported: negate atoms whose arguments are "
+                    "variables of the rule or constants"
+                )
+            replaced[rule], aux_rules, auxiliary = (
+                self._open_world_rewriting(rule, partners)
+            )
+            auxiliary_rules += aux_rules
+            if auxiliary is not None and not aux_rules:
+                empty.append(auxiliary)
+        for functor in {rule.consequent.functor for rule in replaced}:
+            symbol_table[functor] = Union(tuple(
+                replaced.get(rule, rule)
+                for rule in symbol_table[functor].formulas
+            ))
+        self.program_ir.walk(Union(tuple(auxiliary_rules)))
+        for auxiliary in empty:
+            self.program_ir.add_extensional_predicate_from_tuples(
+                auxiliary.functor, empty_relation(len(auxiliary.args)).value
+            )
+
+    @instance_lru_cache(
+        key_fn=lambda rule, partners: (rule, frozenset(
+            other.functor for pairs in partners.values()
+            for _, other in pairs
+        )),
+        maxsize=128, valid_while=_constraints_of,
+    )
+    def _open_world_rewriting(self, rule, partners):
+        """The rewriting of ``rule`` with ``partners``, the same while the
+        ontologies are and the predicates of the partners the program
+        knows: its auxiliary predicates are then those of the rewritten
+        program solved before, whose rewriting with the constraints is
+        cached."""
+        return rewrite_open_world_negations(
+            rule, self.program_ir.open_world_predicates, partners
+        )
+
+    @instance_lru_cache(
+        key_fn=lambda: None, maxsize=1, valid_while=_constraints_of
+    )
+    def _open_world_partners(self):
+        return open_world_partners(
+            self.program_ir.get_constraints(), self.program_ir.disjointness
+        )
 
     def _query_rule(self, symbol_entry, query_atom):
         """
@@ -1085,6 +1267,11 @@ class NeurolangPDL(QueryBuilderDatalog):
                     fresh.expression
                 ].formulas[0]
                 prepared.append((head, variables, rule))
+            open_world = self._open_world_rules(
+                tuple(rule for _, _, rule in prepared)
+            )
+            if open_world:
+                self._rewrite_open_world_negations(open_world)
             rewritten = [
                 self._rewrite_or_keep(rule) for _, _, rule in prepared
             ]
@@ -1378,6 +1565,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
+        open_world = self._open_world_rules()
+        if open_world:
+            with self.scope:
+                self._rewrite_open_world_negations(open_world)
+                return self.solve_all(show_ra=show_ra)
         solution_ir = self._solve(show_ra=show_ra)
         return self._solution_to_named_sets(solution_ir)
 

@@ -14,9 +14,10 @@ from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Implication, LogicOperator, Union
+from nl_expr.logic import Implication, LogicOperator, Negation, Union
 
 class RightImplication(LogicOperator):
     """
@@ -38,14 +39,16 @@ class RightImplication(LogicOperator):
 
 class DatalogConstraintsMixin(PatternWalker):
     """
-    The constraints of a program, its existential rules and its
-    disjointness axioms are in its symbol table, under ``__constraints__``,
-    ``__existential_rules__`` and ``__disjointness__``: they follow its
-    scopes, as its rules and facts do.
+    The constraints of a program, its existential rules, its disjointness
+    axioms and the predicates of its open-world ontologies are in
+    its symbol table, under ``__constraints__``, ``__existential_rules__``,
+    ``__disjointness__`` and ``__open_world_predicates__``: they
+    follow its scopes, as its rules and facts do.
     """
 
     protected_keywords = {
-        "__constraints__", "__existential_rules__", "__disjointness__",
+        "__constraints__", "__existential_rules__",
+        "__disjointness__", "__open_world_predicates__",
     }
 
     @add_match(RightImplication)
@@ -158,6 +161,23 @@ class DatalogConstraintsMixin(PatternWalker):
             auto_infer_type=False, verify_type=False,
         )
 
+    @property
+    def open_world_predicates(self):
+        """The predicates of the open-world ontologies of the program, with
+        their arities: a negation of one of them holds of what the disjointness
+        axioms entail (see ``rewrite_open_world_negations``)."""
+        return dict(self.symbol_table.get(
+            Symbol("__open_world_predicates__"), Constant(frozenset())
+        ).value)
+
+    def add_open_world_predicates(self, arities):
+        """Add the predicates of an open-world ontology, a mapping to their
+        arities, to those of the program."""
+        self.symbol_table[Symbol("__open_world_predicates__")] = Constant(
+            frozenset({**self.open_world_predicates, **arities}.items()),
+            auto_infer_type=False, verify_type=False,
+        )
+
 
 def iter_implications(expression):
     """
@@ -193,6 +213,18 @@ def get_list_of_intensional_rules(program):
         for exp in program.intensional_database().values()
         for rule in iter_implications(exp)
         if not isinstance(rule, RightImplication)
+    ]
+
+
+def open_world_negations(formula, open_world):
+    """The negations in ``formula`` of a formula with a predicate of
+    ``open_world``, those of the open-world ontologies of a program."""
+    return [
+        negation for _, negation in expression_iterator(formula)
+        if isinstance(negation, Negation) and any(
+            atom.functor in open_world
+            for atom in extract_logic_atoms(negation.formula)
+        )
     ]
 
 

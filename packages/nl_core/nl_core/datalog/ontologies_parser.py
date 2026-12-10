@@ -20,7 +20,7 @@ from nl_expr.expressions import (
     Symbol,
     sure_is_not_pattern,
 )
-from nl_expr.logic import Conjunction, Implication
+from nl_expr.logic import FALSE, Conjunction, Implication
 from .constraints_representation import RightImplication
 
 
@@ -49,6 +49,10 @@ DISJOINTNESS_AXIOMS = {OWL.disjointWith: 1, OWL.propertyDisjointWith: 2}
 ALL_DISJOINT_AXIOMS = {
     OWL.AllDisjointClasses: 1, OWL.AllDisjointProperties: 2,
 }
+# The axioms between classes.
+CLASS_AXIOMS = (
+    RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
+)
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
     RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
@@ -250,6 +254,17 @@ class OntologyParser:
         """The name of the predicate of each class, by its IRI."""
         return {
             str(iri): self._parse_name(iri) for iri in self._get_all_classes()
+        }
+
+    def class_axiom_names(self):
+        """The name of the predicate of each named class of a class axiom
+        (``CLASS_AXIOMS``), read or not, by its IRI: a class the file
+        does not declare is one of the ontology all the same."""
+        return {
+            str(iri): self._parse_name(iri)
+            for axiom in CLASS_AXIOMS
+            for pair in self.rdfGraph.subject_objects(axiom)
+            for iri in pair if not isinstance(iri, BNode)
         }
 
     def property_names(self):

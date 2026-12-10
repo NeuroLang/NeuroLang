@@ -9,6 +9,7 @@ from nl_expr.logic import (
     ExistentialPredicate,
     FunctionApplication,
     Implication,
+    Negation,
     Union,
 )
 from nl_expr.logic.transformations import CollapseConjunctions
@@ -19,8 +20,11 @@ from ..expression_processing import extract_logic_atoms
 from ..wrapped_collections import WrappedRelationalAlgebraSet
 from ..ontologies_rewriter import (
     OntologyRewriter,
+    RewriteOpenWorldNegation,
     chase_rules,
     constraints_that_can_hold,
+    open_world_partners,
+    rewrite_open_world_negations,
 )
 
 S_ = Symbol
@@ -724,3 +728,130 @@ def test_rewriting_a_rule_with_a_constant_relation():
         and project(b, y) in r.antecedent.formulas
         for r in rewrite
     )
+
+
+def _negative(p, q, arity=1):
+    return arity, (p.name, q.name)
+
+
+def _constraints(*sigmas):
+    """The constraints ``sigmas`` indexed as ``get_constraints`` does."""
+    indexed = {}
+    for sigma in sigmas:
+        indexed.setdefault(sigma.consequent.functor.name, set()).add(sigma)
+    return indexed
+
+
+def _rewrite(open_world, constraints, negatives, negation):
+    """The disjoint atoms ``negation`` is rewritten into."""
+    rewritten = RewriteOpenWorldNegation(
+        open_world, open_world_partners(constraints, negatives)
+    ).walk(negation)
+    if rewritten == C_(False):
+        return set()
+    return set(getattr(rewritten, "formulas", (rewritten,)))
+
+
+def test_open_world_negation_of_a_class_through_its_superclasses():
+    """¬A(x) ≡ B(x) ∨ D(x) for A open: A is disjoint with B, and A ⊑ C
+    with C disjoint with D; E, disjoint with D only, gives nothing; the
+    negation of a predicate that is not open is left as it is."""
+    A, B, C, D, E = (S_(name) for name in "ABCDE")
+    x, y = S_("x"), S_("y")
+    negatives = [_negative(A, B), _negative(D, C), _negative(E, D)]
+    constraints = _constraints(RI_(A(y), C(y)))
+    assert _rewrite({A: 1}, constraints, negatives, Negation(A(x))) == {
+        B(x), D(x)
+    }
+    assert _rewrite({A: 1}, {}, negatives, Negation(E(x))) == {
+        Negation(E(x))
+    }
+
+
+def test_open_world_negation_of_a_property():
+    """p ⊑ q⁻ and dom(p) = D, with q disjoint with r and D with E:
+    ¬p(x, a) ≡ r(a, x) ∨ E(x); ¬p(x, x) ≡ r(x, x) ∨ E(x)."""
+    p, q, r, D, E = (S_(name) for name in ("p", "q", "r", "D", "E"))
+    x, u, v, a = S_("x"), S_("u"), S_("v"), C_("a")
+    constraints = _constraints(RI_(p(u, v), q(v, u)), RI_(p(u, v), D(u)))
+    negatives = [_negative(r, q, 2), _negative(D, E)]
+    assert _rewrite({p: 2}, constraints, negatives, Negation(p(x, a))) == {
+        r(a, x), E(x)
+    }
+    assert _rewrite({p: 2}, constraints, negatives, Negation(p(x, x))) == {
+        r(x, x), E(x)
+    }
+
+
+def test_open_world_negation_through_an_existential():
+    """A ⊑ ∃y.p(x, y) and dom(p) = D, D disjoint with E: ¬A(x) ≡ E(x),
+    as ¬p(x, w); ¬E(x) ≡ D(x), whose rewriting gives A and p. Disjoint
+    with p, B gives nothing to ¬A(x): A(x) gives p(x, y) for an unknown
+    y only."""
+    A, D, E, p, B = S_("A"), S_("D"), S_("E"), S_("p"), S_("B")
+    x, y, z, w = S_("x"), S_("y"), S_("z"), S_("w")
+    constraints = _constraints(RI_(A(y), p(y, z)), RI_(p(y, z), D(y)))
+    open_world = {A: 1, E: 1, p: 2}
+    for negation, expected in (
+        (Negation(A(x)), {E(x)}), (Negation(p(x, w)), {E(x)}),
+        (Negation(E(x)), {D(x)}),
+    ):
+        assert _rewrite(
+            open_world, constraints, [_negative(D, E)], negation
+        ) == expected
+    assert _rewrite(
+        open_world, constraints, [_negative(p, B, 2)], Negation(A(x))
+    ) == set()
+
+
+def test_rewrite_open_world_negations_in_rules():
+    """With one disjoint atom, the rule is one conjunction; with more, or
+    none, it reads an auxiliary predicate of the variables of its head,
+    with a rule for each disjoint atom; a closed-world negation in the
+    same body stays; a variable only in the negation is refused, as in a
+    negation, and so are the negation of a formula and a wrong arity."""
+    import pytest
+    from nl_expr.exceptions import (
+        NegativeFormulaNotSafeRangeException,
+        NeuroLangException,
+    )
+
+    A, B, D, P, Q, R, p = (S_(name) for name in "ABDPQRp")
+    x, y = S_("x"), S_("y")
+    open_world = {A: 1, B: 1, D: 1, p: 2}
+    partners = open_world_partners(
+        _constraints(RI_(p(x, y), A(y))), [_negative(A, B), _negative(A, D)]
+    )
+    rule = I_(Q(x), Conjunction((P(x), Negation(R(x)), Negation(A(x)))))
+    rewritten, rules, aux = rewrite_open_world_negations(
+        rule, open_world, partners
+    )
+    assert rewritten == I_(Q(x), aux) and aux.args == (x,)
+    assert {r.antecedent for r in rules} == {
+        Conjunction((P(x), Negation(R(x)), B(x))),
+        Conjunction((P(x), Negation(R(x)), D(x))),
+    }
+    assert all(r.consequent == aux for r in rules)
+    assert rewrite_open_world_negations(
+        I_(Q(x), Conjunction((P(x), Negation(B(x))))), open_world, partners
+    ) == (I_(Q(x), Conjunction((P(x), A(x)))), (), None)
+    rewritten, rules, aux = rewrite_open_world_negations(
+        I_(Q(x, y), Conjunction((P(x, y), Negation(p(x, y))))),
+        open_world, partners,
+    )
+    assert rewritten == I_(Q(x, y), aux) and {
+        r.antecedent for r in rules
+    } == {Conjunction((P(x, y), B(y))), Conjunction((P(x, y), D(y)))}
+    rewritten, rules, aux = rewrite_open_world_negations(
+        I_(Q(x), Conjunction((P(x), Negation(A(x))))), open_world, ()
+    )
+    assert rewritten == I_(Q(x), aux) and rules == ()
+    unsafe = I_(Q(x), Conjunction((P(x), Negation(p(x, y)))))
+    with pytest.raises(NegativeFormulaNotSafeRangeException):
+        rewrite_open_world_negations(unsafe, open_world, partners)
+    formula = I_(Q(x), Conjunction((P(x), Negation(EP_(y, p(x, y))))))
+    with pytest.raises(NeuroLangException, match="applies to an atom"):
+        rewrite_open_world_negations(formula, open_world, partners)
+    arity = I_(Q(x), Conjunction((P(x), Negation(A(x, x)))))
+    with pytest.raises(NeuroLangException, match="has 1 arguments"):
+        rewrite_open_world_negations(arity, open_world, partners)
