@@ -374,7 +374,7 @@ def test_main_serves_the_downloaded_site(serve, gh, tmp_path, monkeypatch):
             pass
 
     monkeypatch.setattr(
-        serve, "make_server", lambda *a: served.append(a) or Server()
+        serve, "make_server", lambda *a, **k: served.append(a) or Server()
     )
     serve.main(["--pr", "7", "--site", str(tmp_path), "--no-browser"])
     assert served[0][0] == tmp_path / "pr-7"

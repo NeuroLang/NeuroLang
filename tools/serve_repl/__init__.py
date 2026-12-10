@@ -4942,7 +4942,7 @@ def main(argv=None) -> None:
                              args.smtp_port, args.notify_email)
                          if args.notify_email else None,
                          args.max_all_guest_sessions, endpoints,
-                         args.login_cookie)
+                         login_cookie=args.login_cookie)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"
