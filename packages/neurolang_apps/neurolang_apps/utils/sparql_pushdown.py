@@ -381,11 +381,13 @@ def _where(pattern: Pattern) -> str:
     triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
     filters = ""
     for v, f, c in pattern.filters:
-        datatype, value, comparisons = PUSHED_LITERALS.get(
-            type(c), (None, None, ())
-        )
+        if type(c) not in PUSHED_LITERALS:
+            continue
+        datatype, value, comparisons = PUSHED_LITERALS[type(c)]
+        if f not in comparisons:
+            continue
         constant = literal_n3(rdflib.Literal(c))
-        if f in comparisons and constant is not None:
+        if constant is not None:
             filters += PUSHED_FILTER.format(
                 v=v, datatype=datatype,
                 value=value.format(v=v, datatype=datatype),
