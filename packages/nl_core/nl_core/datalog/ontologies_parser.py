@@ -20,7 +20,7 @@ from nl_expr.expressions import (
     Symbol,
     sure_is_not_pattern,
 )
-from nl_expr.logic import FALSE, Conjunction, Implication
+from nl_expr.logic import Conjunction, Implication
 from .constraints_representation import RightImplication
 
 
