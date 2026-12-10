@@ -18,6 +18,8 @@ from collections import Counter
 
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, Symbol
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
+from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import _body_atoms
 from .provenance import (
@@ -30,6 +32,8 @@ from .submission import relation_rows
 # The values of a column of a relation, by (id of the relation, column),
 # with the relation, so that the id is not reused while cached.
 _COLUMN_VALUES = {}
+#: The schemes of the IRIs a live label relation is asked about.
+IRI_SCHEMES = ("http://", "https://")
 
 
 def _column_values(rows, position: int) -> frozenset:
@@ -66,7 +70,8 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     A string constant of *program* is an identifier when it is, or has the
     local name of, an entity of a stored relation (entity, label) of the
     predicates *label_predicates* whose label is another string. Only
-    stored relations are read: a rule defining a predicate is not run.
+    stored relations are read: a rule defining a predicate is not run; a
+    live relation is asked for the labels of the IRIs of *program*.
     """
     rules, queries = _datalog_queries(nl, program)
     constants = {
@@ -78,9 +83,12 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     notes = []
     for name in label_predicates:
         rows = relation_rows(symbol_table.get(Symbol(name)))
-        if rows is None or rows.arity != 2:
+        if isinstance(rows, OnDemandRelationalAlgebraSet):
+            labels = _live_labels(nl, name, constants)
+        elif rows is None or rows.arity != 2:
             continue
-        labels = _entity_labels(rows)
+        else:
+            labels = _entity_labels(rows)
         named = set(labels.values())
         by_local = {_local(e): l for e, l in labels.items()}
         for constant in sorted(constants - named):
@@ -93,6 +101,23 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
                     "by reading it."
                 )
     return notes
+
+
+def _live_labels(nl, name: str, constants) -> dict:
+    """Return a label of each IRI of *constants* that has one in the live
+    relation *name* (entity, label), asked of its source for these IRIs
+    only."""
+    labels = {}
+    for iri in sorted(c for c in constants if c.startswith(IRI_SCHEMES)):
+        with nl.scope:
+            label = nl.new_symbol(name="label")
+            result = nl.query((label,), nl.symbols[name](
+                Expression(nl, Constant[str](iri)), label
+            ))
+            found = sorted(str(row[0]) for row in result)
+        if found:
+            labels[iri] = found[0]
+    return labels
 
 
 def _sort_values(nl, declared: dict, sort: str) -> frozenset:

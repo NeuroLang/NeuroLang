@@ -53,6 +53,13 @@ Unreleased
   value (a whole text or an IRI, also between ``<`` and ``>``)
   in a column, so that the assistant finds a class by its label
   (``rdf-schema:label``).
+  A query naming an entity of a live label relation by its IRI gets the
+  note that names it by its label, asked of the endpoint for that IRI.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology)
+  names a class or property by its label made a name (``part_of`` for a
+  property labelled "part of"), if no other entity's label makes it, else
+  by its local name, so that a query reads as its labels: on Ubergraph,
+  ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)``.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
