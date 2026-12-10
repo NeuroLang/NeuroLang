@@ -222,7 +222,7 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
-_BUILTIN_SYMBOLS: Dict[str, object] = {
+BUILTIN_SYMBOLS: Dict[str, object] = {
     "exp": np.exp,
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
@@ -244,11 +244,6 @@ _BUILTIN_SYMBOLS: Dict[str, object] = {
     "float": _builtin_float,
     "str": _builtin_str,
 }
-
-
-def builtin_function(name: str):
-    """The function of the builtin *name* an engine may add, or None."""
-    return _BUILTIN_SYMBOLS.get(name)
 
 
 def _merge_predicate_metadata(
@@ -1757,7 +1752,7 @@ def _resolve_mask(
 
 def _phase_builtins(nl, cfg):
     for sym_name in cfg.get("builtins", []):
-        func = _BUILTIN_SYMBOLS.get(sym_name)
+        func = BUILTIN_SYMBOLS.get(sym_name)
         if func is not None:
             nl.add_symbol(func, name=sym_name)
 
