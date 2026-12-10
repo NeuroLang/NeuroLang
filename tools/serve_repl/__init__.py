@@ -2075,7 +2075,8 @@ class LocalHandler(Handler):
                 if not over and assistant.get("monthly_calls"):
                     over = _over_budget(
                         {"calls": assistant["monthly_calls"]},
-                        _used(activity, self.user, assistant["id"]))
+                        _used(activity, self.user, assistant["id"]),
+                        assistant["id"])
                 if over:
                     return self._json({
                         "html": f"<pre>{over}</pre>", "failed": True,
@@ -3176,11 +3177,16 @@ def _used(activity, user: str, assistant: str = "") -> dict:
             "dollars": round(sum(r["cost"] or 0 for r in rows), 4)}
 
 
-def _over_budget(budget: dict, used: dict) -> str:
+def _over_budget(budget: dict, used: dict, assistant: str = "") -> str:
     """Say what is over of the monthly *budget* by what is *used*, or
-    nothing."""
+    nothing; *assistant* (its id) says the limit is the assistant's."""
     for key, unit in BUDGET_UNITS.items():
         if key in budget and used[key] >= budget[key]:
+            if assistant:
+                return (f"The assistant {assistant} is at its limit of "
+                        f"the month for you: {used[key]:g} of "
+                        f"{budget[key]:g}{unit}. Ask an admin to raise it "
+                        "or to choose another assistant for you.")
             return (f"Your budget of the month is spent: {used[key]:g}"
                     f"{unit} of {budget[key]:g}{unit}. Ask an admin for "
                     "more, or give your own key in the AI assistant panel.")

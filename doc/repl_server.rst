@@ -394,9 +394,13 @@ A user has:
    if left out), its ``timeout`` (the seconds a request to the model may
    take, above 0; 60 if left out, too short for a model that thinks at
    length), its ``max_calls`` (the most requests to the model a question
-   makes, all included; it stops with an error at the last) and its
-   ``monthly_calls`` (the most a user makes through it a month, after which
-   their ``.ask`` is refused), no limit if left out, and its ``price``, if given: its ``input`` and
+   makes, all included; a question asking for one more stops with an
+   error, counted in the user's spend, while its verification and
+   comments of rules, if they reach it, are skipped) and its
+   ``monthly_calls`` (the most requests a user makes through it a month,
+   after which their ``.ask`` is refused; it counts each user, and each
+   guest login, a guest being a new user at each, so it is no global cap),
+   no limit if left out, and its ``price``, if given: its ``input`` and
    ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
@@ -489,7 +493,7 @@ the page remembers it with the other choices of the form).
 
 An assistant is copied to other users and groups with the console's *Copy
 assistants* form, or from the command line, all of a user's or group's, or
-the one named by ``--llm-name``, with its model, key, effort and price; the
+the one named by ``--llm-name``, with its model, key, effort, price, limits and timeout; the
 keys are not shown, each copy is the target's own, and one a target has by
 that name is kept unless ``--replace``::
 

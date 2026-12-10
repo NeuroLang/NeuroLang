@@ -4123,6 +4123,45 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
         assert not serve._asks(text)
 
 
+def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
+    serve, tmp_path
+):
+    from neurolang_apps.utils.tui.activity import ActivityLog
+
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, bob=("bobbobbob", ["lab"]))
+    users.change_group("lab", llm={"provider": "openai", "key": "k",
+                                   "monthly_calls": 3})
+    assistant = users.assistant("bob")["id"]
+    sessions = _FakeSessions()
+    sessions.info = lambda: []
+    sessions.activity = ActivityLog(tmp_path / "a.sqlite")
+    for key, calls in ((assistant, 2), ("group:lab/other", 9)):
+        sessions.activity.add("bob", "submit", llm_calls=calls, llm="openai/m",
+                                llm_key=key)
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
+                               users=users)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+
+    def ask():
+        return _json_at(port, "POST", "/api/submit",
+                        _basic("bobbobbob", "bob"),
+                        {"text": ".ask who?"})[1]
+
+    try:
+        assert not ask().get("failed")  # 2 of 3: the other's are not his
+        sessions.activity.add("bob", "submit", llm_calls=1, llm="openai/m",
+                                llm_key=assistant)
+        reply = ask()
+        assert reply["failed"]
+        assert assistant in reply["html"] and "3 of 3" in reply["html"]
+        assert "choose another assistant" in reply["html"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_an_admin_sets_prices_and_chooses_a_users_assistant(
     console, serve
 ):

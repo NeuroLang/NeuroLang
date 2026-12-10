@@ -204,7 +204,7 @@
   <button class="primary">Set their assistant</button>
 </form>
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
-<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does), and its limits on the calls to the model: a question makes so many at most (<em>Calls a question</em>; it stops with an error at the last) and each user, so many a month through it (<em>Calls a month</em>; their <code>.ask</code> is refused after).</p>
+<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does), and its limits on the calls to the model: a question makes so many at most (<em>Calls a question</em>; it stops with an error at the last) and each user, so many a month through it (<em>Calls a month</em>; their <code>.ask</code> is refused after; it counts each user, and each guest login, a guest being a new user at each, so it is no global cap).</p>
 
 <h2 id="groups-h">Groups</h2>
 <div class="scroll"><table>
@@ -244,7 +244,7 @@
   <datalist id="owners"></datalist>
   <button class="primary">Copy</button>
 </form>
-<p class="note">Copies the model, key, effort and price: the keys are not shown, and each copy is the target's own (changing one leaves the other). An assistant a target has by that name is kept unless you replace it.</p>
+<p class="note">Copies the model, key, effort, price, limits and timeout: the keys are not shown, and each copy is the target's own (changing one leaves the other). An assistant a target has by that name is kept unless you replace it.</p>
 <p class="note">The users of a group may choose its assistants; unless they chose, theirs answers first, then those of their groups, by name. A group may forbid its users their own key (a user's own setting wins).</p>
 <p class="note">Claude Code is the provider that runs on the sign-in to <code>claude</code> of whoever runs the server, not of the user. It is off for everyone unless you allow it, to a user or a group (a user's own setting wins); guests never have it. Allow it only where Anthropic's terms let you.</p>
 

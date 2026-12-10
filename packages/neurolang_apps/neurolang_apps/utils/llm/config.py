@@ -165,7 +165,10 @@ class AssistantConfig:
     of the entities: a query naming a labelled entity by its identifier
     or IRI gets a note, to name it with its label, which its reader can
     check (only stored relations are read). *max_calls* is the most
-    requests to the model of one question, all included; none for no limit.
+    requests to the model of one question, all included; none for no
+    limit. A question reaching it fails with its usage counted; the
+    verification and the comments of rules, which it also stops, are
+    skipped as for any other failure of the model.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -187,7 +190,7 @@ class AssistantConfig:
     label_predicates: list = field(
         default_factory=lambda: list(_ASSISTANT["label_predicates"])
     )
-    max_calls: Optional[int] = None
+    max_calls: Optional[int] = _ASSISTANT["max_calls"]
 
 
 @dataclass(frozen=True)
@@ -343,6 +346,13 @@ def _assistant(entry) -> AssistantConfig:
     assistant = AssistantConfig(**entry)
     _check_choice(assistant.strategy, STRATEGIES, "strategy")
     _check_choice(assistant.language, LANGUAGES, "language")
+    calls = assistant.max_calls
+    if calls is not None and (
+        isinstance(calls, bool) or not isinstance(calls, int) or calls < 1
+    ):
+        raise LLMConfigError(
+            f"max_calls must be an integer of 1 or more, not {calls!r}."
+        )
     return assistant
 
 

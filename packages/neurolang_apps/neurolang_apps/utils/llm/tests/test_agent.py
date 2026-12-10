@@ -400,13 +400,13 @@ def test_a_question_makes_the_requests_of_max_calls_at_most(nl):
     replies = ["Action: list_predicates\nAction Input: {}"] * 5
     react, _ = agent(nl, ReactAgent, replies, language="datalog",
                      max_calls=2)
-    with pytest.raises(LLMError, match="2 requests"):
-        react.run("Which studies?")
-    assert react.asked == 2
+    result = react.run("Which studies?")  # it fails, with what it used
+    assert not result.valid and "2 requests" in result.error
+    assert result.calls == 2 and react.asked == 2
+    assert result.usage["input"] > 0 and result.seconds > 0
     react.client = ScriptedClient(replies)
-    with pytest.raises(LLMError, match="2 requests"):  # a new question
-        react.run("Which others?")
-    assert react.asked == 2
+    result = react.run("Which others?")  # a new question
+    assert not result.valid and result.calls == 2 and react.asked == 2
 
 
 def test_final_answer_runs_the_query(nl):

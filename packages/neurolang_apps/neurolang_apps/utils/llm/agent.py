@@ -79,6 +79,15 @@ def _normalise_keywords(text: str) -> str:
     return "\n".join(lines)
 
 
+class CallLimitError(LLMError):
+    """A question asked for more requests than ``max_calls``; *result*
+    keeps the usage of those it made."""
+
+    def __init__(self, message: str, result: "AgentResult"):
+        super().__init__(message)
+        self.result = result
+
+
 @dataclass
 class AgentStep:
     """
@@ -566,9 +575,9 @@ class Agent:
         for _ in range(2):
             limit = self.config.max_calls
             if limit and self.asked >= limit:
-                raise LLMError(
+                raise CallLimitError(
                     f"The assistant makes {limit} requests to the model at "
-                    "most for a question (max_calls)."
+                    "most for a question (max_calls).", result
                 )
             self.asked += 1
             reply = client.complete(
@@ -627,7 +636,11 @@ class Agent:
         """
         start = time.perf_counter()
         self.previous, self.asked = previous, 0
-        result = self._run(question)
+        try:
+            result = self._run(question)
+        except CallLimitError as exc:  # keep what it used
+            result = exc.result
+            result.error = str(exc)
         if result.valid and result.query and self.config.comment_rules:
             self._comment(result, question)
         result.seconds = time.perf_counter() - start
@@ -671,6 +684,9 @@ class Agent:
         """Return an answer to *question*, failed if the model failed."""
         try:
             return self._attempt(question, temperature)
+        except CallLimitError as exc:  # keep what it used
+            exc.result.error = str(exc)
+            return exc.result
         except LLMError as exc:
             return AgentResult(language=self.language, error=str(exc))
 
