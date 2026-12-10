@@ -171,7 +171,8 @@ _OPTION_FORMS = {
     "--names": f"--names {'|'.join(NAMING_STYLES)}",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
-    "--live": "--live", "--description": "--description TEXT",
+    "--live": "--live", "--negation": "--negation closed|open",
+    "--description": "--description TEXT",
 }
 
 

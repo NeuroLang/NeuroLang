@@ -128,6 +128,19 @@ Unreleased
   An entity with no prefix or label, with a name that is not an
   identifier or that another entity of the file or of the session has
   (``load_ontology`` of a second file), keeps its local name.
+- Open-world negation of an ontology's predicates: an ontology loaded with
+  ``negation="open"`` (``.ontology … --negation open`` in the REPL,
+  ``negation: open`` in an engine's ``ontologies``) makes ``~C(x)``, for
+  its classes and properties, hold when its disjointness axioms
+  (``disjointWith``, ``AllDisjointClasses``, ``complementOf`` of a named
+  class, ``propertyDisjointWith``, ``AllDisjointProperties``) entail that
+  ``x`` is not a ``C``; without such an axiom it holds of nothing.  A
+  disjoint class with probabilistic facts makes the negation probabilistic,
+  and the negation of a formula on such a predicate, as ``~p(x, _)``, is
+  refused.  The default, ``closed``, keeps negation as failure; the other
+  negations of a body stay closed world (see
+  :ref:`ontologies-open-negation`, which gives the rewriting and the
+  references).
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

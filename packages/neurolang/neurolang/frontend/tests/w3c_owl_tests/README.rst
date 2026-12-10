@@ -18,11 +18,20 @@ non-entailment tests whose premises use only what NeuroLang reads
 ``owl:hasValue`` restrictions; ``owl:intersectionOf`` as a superclass;
 ``rdfs:subPropertyOf``, ``rdfs:domain``, ``rdfs:range``, ``owl:inverseOf``,
 ``owl:equivalentProperty``, ``owl:SymmetricProperty`` and
-``owl:TransitiveProperty``, on named classes and properties;
-``rdf:type`` of a named class; labels and comments) and whose conclusion is
-a set of facts on individuals, read as a boolean query whose blank nodes
-are existential variables.  A positive entailment test passes if the query
-is true (its atoms are certain answers), a negative one if it is false.
+``owl:TransitiveProperty``, ``owl:disjointWith``, on named classes and
+properties; ``rdf:type`` of a named class; labels and comments) and whose
+conclusion is a set of facts on individuals, read as a boolean query whose
+blank nodes are existential variables, ``owl:differentFrom`` being read
+with the open-world negation of the classes.  A positive entailment test
+passes if the query is true (its atoms are certain answers), a negative one
+if it is false.
+
+The other disjointness axioms NeuroLang reads, ``owl:AllDisjointClasses``,
+``owl:propertyDisjointWith`` and ``owl:AllDisjointProperties`` (OWL 2) and
+``owl:complementOf`` of a named class, are not verified against W3C test
+cases: the two archives have no entailment test on them with a conclusion
+on individuals, and the OWL 2 test cases are not available.  The unit tests
+of the parser and of the open-world negation cover them.
 
 ``skipped.tsv`` lists every other test of the two archives with the reason it
 is left out: its type, or the first construct that the test module's
@@ -30,6 +39,6 @@ is left out: its type, or the first construct that the test module's
 to the full archives.  In short: NeuroLang does not
 check consistency; it does not read ``owl:imports``, cardinalities,
 functional and inverse functional properties, ``owl:samePropertyAs``,
-equality of individuals or classes, ``unionOf``,
-``complementOf``, ``oneOf`` or ``disjointWith``; and a conclusion that is an
-axiom on classes or properties is not a query on individuals.
+equality of individuals or classes, ``unionOf``, ``complementOf`` of a
+class expression or ``oneOf``; and a conclusion that is an axiom on classes
+or properties is not a query on individuals.

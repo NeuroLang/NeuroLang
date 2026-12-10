@@ -309,6 +309,60 @@ def test_ontologies_declare_prefixes(tmp_path):
     )) == {("Rex",)}
 
 
+def test_ontologies_negation(tmp_path):
+    """``negation: open`` makes ``~`` of the classes of that ontology the
+    entailed negation, by its disjointness axioms; the other ontology,
+    ``closed`` by default, keeps negation as failure. Another value is
+    refused."""
+    from nl_expr.exceptions import NeuroLangException
+    from neurolang_apps.utils import engine_registry
+
+    (tmp_path / "pets.ttl").write_text(
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix ex: <http://example.org/> .\n"
+        "ex:Dog a owl:Class ; owl:disjointWith ex:Cat .\n"
+        "ex:Cat a owl:Class .\n"
+        "ex:rex a ex:Dog . ex:tom a ex:Cat .\n"
+    )
+    (tmp_path / "farm.ttl").write_text(
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix ex: <http://example.org/> .\n"
+        "ex:Cow a owl:Class ; owl:disjointWith ex:Hen .\n"
+        "ex:Hen a owl:Class .\n"
+        "ex:daisy a ex:Cow .\n"
+    )
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n"
+        "  pets:\n"
+        "    ontologies:\n"
+        "      - url: pets.ttl\n"
+        "        individuals: true\n"
+        "        negation: open\n"
+        "      - url: farm.ttl\n"
+        "        individuals: true\n"
+        "  wrong:\n"
+        "    ontologies:\n"
+        "      - url: pets.ttl\n"
+        "        negation: certain\n"
+    )
+    nl = engine_registry.build_engine(
+        "pets", tmp_path / "cache", yaml_path=config
+    )
+    animals = [f"http://example.org/{name}" for name in ("rex", "tom", "kit")]
+    nl.add_tuple_set([(a,) for a in animals], name="animal")
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- animal(x), ~Cat(x)"
+    )) == {(animals[0],)}
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- animal(x), ~Cow(x)"
+    )) == {(a,) for a in animals}
+    with pytest.raises(NeuroLangException, match="closed, open"):
+        engine_registry.build_engine(
+            "wrong", tmp_path / "cache", yaml_path=config
+        )
+
+
 def test_sparql_builtins(tmp_path):
     """The SPARQL-like builtins apply to strings and numbers."""
     from neurolang_apps.utils import engine_registry
