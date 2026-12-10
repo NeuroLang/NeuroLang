@@ -479,6 +479,23 @@ Unreleased
   ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
   ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
   parentheses.
+- In the meta-analysis engines (``neurosynth``, ``neurostore``), a study
+  reports the voxels within 6 mm of its peaks: ``reports(s, i, j, k)``
+  is ``activated``, as the predefined probabilities are; ``peak_reported``
+  keeps the peaks alone.  New predicates: ``association_z`` and
+  ``uniformity_z``, the z-scores of Neurosynth's association and uniformity
+  tests (``association_z('prefrontal', ...)`` overlaps Neurosynth's map with a
+  Dice of 0.824 on its 5% largest voxels); ``ale``, the activation likelihood
+  estimate of the studies of a term, from ``ma(i, j, k, s)``, the modelled
+  activation of each study, a probabilistic fact, for the ALE of any studies;
+  their ``_llm`` versions; ``voxel_size``.  See
+  :doc:`tutorial_neurosynth_tests`.
+- ``.datalog PREDICATE`` in the REPL prints the program computing the
+  predicate, such as ``lift``: its rules after those of the predicates they
+  use, as written in the engine or the session, a bounded ``EUCLIDEAN``
+  distance included, rather than as compiled.  The Datalog pretty-printer
+  puts operands in parentheses where needed, prints ``**``, and prints a
+  probabilistic rule as ``head :: p :- body``.
 
 **Performance:**
 
@@ -812,6 +829,10 @@ Unreleased
   join without common columns and ``|=`` onto an empty set no longer copy
   the rows when no write reaches them (a write copies the column it
   changes). Before pandas 3, the copies are deep as before.
+- NeuroLang's ``max``, ``min``, ``sum`` and ``mean`` aggregations, numpy's
+  functions, run as pandas' reductions on numbers: pandas 3 runs numpy's
+  once per group in Python, and ``max(v)`` over 2 M rows took 64 s instead of
+  0.3 s.
 
 **Bug fixes:**
 
@@ -825,6 +846,11 @@ Unreleased
   their relation of the session or of the engine, for good (twice, after
   both): they now go to a copy, discarded with the query, as when it ran.
 
+- A built-in function of constant expressions in a rule, such as
+  ``v == x / (2 * exp(1.0))``, failed with an ``AttributeError``: it was
+  translated as a relation.
+- ``EUCLIDEAN`` within arithmetic, ``d == 2 * EUCLIDEAN(...)``, failed with an
+  ``AttributeError`` instead of asking for a bound on the distance.
 - The viewer finds the region labels and voxels of a result again when a
   rule computes it with ``PROB``, ``EXPECT`` or ``REL_RISK``: the sorts of
   the columns are read inside those constructs, which are expression nodes
