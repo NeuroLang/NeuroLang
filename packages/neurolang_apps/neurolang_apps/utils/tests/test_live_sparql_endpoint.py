@@ -462,8 +462,9 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
     ("ans(x, a) :- worksFor(x, c), age(x, a), (a <= 31.5)", ""),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n != 'acme')", "FILTER"),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n < 'b')", ""),
-    # of two columns: made here, the join under it asked at once
-    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", ""),
+    # of two columns: a FILTER for integers, or the inequality of IRIs
+    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", "FILTER"),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)", "FILTER"),
     # a negation: a MINUS of the join of the body and its atom
     ("ans(x) :- worksFor(x, c), ~Manager(x)", "MINUS"),
     ("ans(x, n) :- name(x, n), ~worksFor(x, 'http://example.org/acme')",
@@ -1485,3 +1486,23 @@ def test_a_string_builtin_of_a_column_is_a_filter_of_the_join(
     assert {x[len(EX):] for (x,) in answer} == wanted
     (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
     assert sparql in select if sparql else "FILTER" not in select
+
+
+@pytest.mark.parametrize("query, wanted", [
+    ("ans(x, a, b) :- age(x, a), worksFor(x, c), age(x, b), (a < b)",
+     {("e1", 31, 32)}),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)",
+     {("e1", "m1"), ("m1", "e1")}),
+    ("ans(x, n, m) :- worksFor(x, c), name(x, n), name(y, m), "
+     "worksFor(y, c), (n != m)", set()),  # "acme"@en is "acme" here
+])
+def test_a_comparison_of_two_columns_filters_the_join_asked(
+    nl, endpoint, query, wanted
+):
+    """A comparison of two columns is a FILTER of the join asked, where
+    SPARQL compares as here, its rows compared here too."""
+    answer = nl.execute_datalog_program(query)
+    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
+            for row in answer} == wanted
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert "FILTER" in select

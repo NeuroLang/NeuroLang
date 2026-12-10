@@ -74,6 +74,26 @@ NOT_TEXT = (
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
 
+#: A comparison of two variables (*a*, *b*), for the terms SPARQL compares
+#: as the rows are compared here: integers by any comparison, IRIs and
+#: texts with no language by ``!=`` (as by ``=``, a shared variable); the
+#: others pass, compared here only, as do those whose comparison is an error.
+PUSHED_COLUMNS = " FILTER(COALESCE(!({same}) || {a} {operator} {b}, true))"
+#: The terms of *a* and *b* that SPARQL compares as here, by the comparison.
+SAME_TERMS = {
+    function: " || ".join(
+        f"datatype({{a}}) = {datatype} && datatype({{b}}) = {datatype}"
+        for datatype in [rdflib.XSD.integer.n3()]
+        + ([rdflib.XSD.string.n3()] if function is operator.ne else [])
+    ) + (" || isIRI({a}) && isIRI({b})" if function is operator.ne else "")
+    for function in COMPARISONS if function is not operator.eq
+}
+
+
+class Column(str):
+    """The variable a filter compares its variable with, in place of a
+    constant (:meth:`SparqlPattern.comparison`)."""
+
 
 class NotPushed(Exception):
     """A part of a plan that is not asked of the endpoint; the message says
@@ -124,7 +144,8 @@ class Pattern(NamedTuple):
             else tuple(r(v) for v in self.columns),
             tuple(tuple(r(t) for t in triple) for triple in self.triples),
             tuple((r(v), i) for v, i in self.values),
-            tuple((r(v), f, c) for v, f, c in self.filters),
+            tuple((r(v), f, Column(r(c)) if isinstance(c, Column) else c)
+                  for v, f, c in self.filters),
             self.named,
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
@@ -274,11 +295,13 @@ class SparqlPattern(ExpressionWalker):
         pattern = self.walk(selection.relation)
         column, constant = selection.formula.args
         variable = self._column(pattern, column)
-        if constant.type in COLUMNS or pattern.is_iri(variable) and (
-            not isinstance(constant.value, str)
-        ):  # the atom refuses an IRI compared with a number
-            raise NotPushed("a comparison of two columns, or of an IRI "
-                            "with a number")
+        if constant.type in COLUMNS:  # of two columns, as a negation is not
+            if self.negated:
+                raise NotPushed("a comparison of two columns in a negation")
+            constant = Constant(Column(self._column(pattern, constant)))
+        elif pattern.is_iri(variable) and not isinstance(constant.value, str):
+            # the atom refuses an IRI compared with a number
+            raise NotPushed("a comparison of an IRI with a number")
         return pattern._replace(filters=pattern.filters + ((
             variable, selection.formula.functor.value, constant.value,
         ),))
@@ -472,6 +495,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
                         "hold a literal")
     variables = list(dict.fromkeys(
         [v for _, v in pattern.columns] + [v for v, _, _ in pattern.filters]
+        + [c for _, _, c in pattern.filters if isinstance(c, Column)]
     ))
     bindings, most = run_select(
         relation,
@@ -489,7 +513,9 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
-        if all(f(row[position[v]], c) for v, f, c in pattern.filters)
+        if all(f(row[position[v]], row[position[c]] if isinstance(
+            c, Column
+        ) else c) for v, f, c in pattern.filters)
     }
     return NamedRelationalAlgebraFrozenSet(names, {
         tuple(row[position[v]] for _, v in pattern.columns) for row in rows
@@ -506,6 +532,12 @@ def _where(pattern: Pattern) -> str:
     triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
     filters = ""
     for v, f, c in pattern.filters:
+        if isinstance(c, Column) and f in SAME_TERMS:
+            filters += PUSHED_COLUMNS.format(
+                same=SAME_TERMS[f].format(a=v, b=c), a=v, b=c,
+                operator=SPARQL_OPERATORS[f],
+            )
+            continue
         if type(c) not in PUSHED_LITERALS:
             continue
         datatype, value, comparisons = PUSHED_LITERALS[type(c)]

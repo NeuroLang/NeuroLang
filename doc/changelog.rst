@@ -60,7 +60,9 @@ Unreleased
   (``str_contains``, ``strstarts``, ``strends``, ``startswith`` as
   ``CONTAINS``, ``STRSTARTS``, ``STRENDS``; ``strlen`` above a number),
   a literal that is not a text
-  passing to be tested here only.
+  passing to be tested here only.  A comparison of two columns of a join
+  asked at once is a ``FILTER`` too, for two integers or the inequality
+  of two IRIs or texts with no language, and compared here as well.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and
