@@ -6,6 +6,7 @@ one ``SELECT DISTINCT`` (:class:`SparqlPattern`) and asked of it
 """
 
 import operator
+import re
 from typing import NamedTuple
 
 import rdflib
@@ -65,19 +66,25 @@ SPARQL_OPERATORS = {
 #: term, ``STR``, as in Python: a text of a column and one of a constant
 #: (``str_contains(label, 'gyrus')``), or a text function of a column
 #: (``lcase(label)``), compared with a constant or tested as the first
-#: argument of a predicate.  ``regex`` is not here: Python's regular
-#: expressions are not those of the endpoints.
+#: argument of a predicate.
 SPARQL_TEXT_PREDICATES = {
     BUILTIN_SYMBOLS[name]: function for name, function in {
         "str_contains": "CONTAINS", "strstarts": "STRSTARTS",
-        "strends": "STRENDS",
+        "strends": "STRENDS", "regex": "REGEX",
     }.items()
 }
+#: The regular expressions Python and the endpoints read alike: characters,
+#: classes, groups, alternatives, repetitions and ``^``, but no ``.``
+#: (Python's matches a carriage return, the endpoints' does not), no ``$``
+#: (nor flags and escapes, which they write differently).
+SAFE_REGEX = re.compile(r"[A-Za-z0-9 _^|()*+?\[\]-]*")
 SPARQL_TEXT_FUNCTIONS = {
     BUILTIN_SYMBOLS[name]: function for name, function in {
         "lcase": "LCASE", "ucase": "UCASE", "strlen": "STRLEN",
     }.items()
 }
+#: The datatype of the numbers compared as the rows' are (:func:`_columns_filter`).
+INTEGER = rdflib.XSD.integer.n3()
 #: The datatypes of the literals whose value is their text.
 TEXT_DATATYPES = ", ".join(
     datatype.n3() for datatype in (rdflib.XSD.string, rdflib.RDF.langString)
@@ -100,6 +107,13 @@ class OfText(NamedTuple):
         for function in self.functions:
             value = function(value)
         return self.test(value, constant)
+
+
+class OtherColumn(NamedTuple):
+    """The column a filter of a :class:`Pattern` compares its variable with,
+    instead of a constant."""
+
+    variable: str
 
 
 class NotPushed(Exception):
@@ -149,7 +163,11 @@ class Pattern(NamedTuple):
             else tuple(r(v) for v in self.columns),
             tuple(tuple(r(t) for t in triple) for triple in self.triples),
             tuple((r(v), i) for v, i in self.values),
-            tuple((r(v), f, c) for v, f, c in self.filters),
+            tuple(
+                (r(v), f, OtherColumn(r(c.variable))
+                 if isinstance(c, OtherColumn) else c)
+                for v, f, c in self.filters
+            ),
             self.named,
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
@@ -328,13 +346,14 @@ class SparqlPattern(ExpressionWalker):
         pattern = self.walk(selection.relation)
         column, constant = selection.formula.args
         variable = self._column(pattern, column)
-        if constant.type in COLUMNS or pattern.is_iri(variable) and (
-            not isinstance(constant.value, str)
-        ):  # the atom refuses an IRI compared with a number
-            raise NotPushed("a comparison of two columns, or of an IRI "
-                            "with a number")
+        if constant.type in COLUMNS:
+            value = OtherColumn(self._column(pattern, constant))
+        elif pattern.is_iri(variable) and not isinstance(constant.value, str):
+            raise NotPushed("a comparison of an IRI with a number")
+        else:  # the atom refuses an IRI compared with a number
+            value = constant.value
         return pattern._replace(filters=pattern.filters + ((
-            variable, selection.formula.functor.value, constant.value,
+            variable, selection.formula.functor.value, value,
         ),))
 
     @add_match(NameColumns)
@@ -434,7 +453,10 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
     variables = list(dict.fromkeys(
-        [v for _, v in pattern.columns] + [v for v, _, _ in pattern.filters]
+        [v for _, v in pattern.columns] + [
+            u for v, _, c in pattern.filters
+            for u in (v, c.variable if isinstance(c, OtherColumn) else v)
+        ]
     ))
     bindings, most = run_select(
         relation,
@@ -452,7 +474,11 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
-        if all(f(row[position[v]], c) for v, f, c in pattern.filters)
+        if all(
+            f(row[position[v]], row[position[c.variable]]
+              if isinstance(c, OtherColumn) else c)
+            for v, f, c in pattern.filters
+        )
     }
     return NamedRelationalAlgebraFrozenSet(names, {
         tuple(row[position[v]] for _, v in pattern.columns) for row in rows
@@ -471,6 +497,9 @@ def _where(pattern: Pattern) -> str:
     for v, f, c in pattern.filters:
         if isinstance(f, OfText):
             filters += _text_filter(pattern, v, f, c)
+            continue
+        if isinstance(c, OtherColumn):
+            filters += _columns_filter(v, f, c)
             continue
         if type(c) not in PUSHED_LITERALS:
             continue
@@ -500,6 +529,9 @@ def _text_filter(pattern: Pattern, v: str, f: OfText, c) -> str:
     constant = literal_n3(rdflib.Literal(c))
     if constant is None or isinstance(c, str) and f.test in COMPARISONS and (
         f.test not in (operator.eq, operator.ne)
+    ) or f.test is BUILTIN_SYMBOLS["regex"] and not (
+        SAFE_REGEX.fullmatch(str(c))
+        and not any(r in c for r in ("(?", "[]", "[^]"))
     ):  # the order of texts is not the same at an endpoint
         return ""
     text = f"STR({v})"
@@ -514,3 +546,14 @@ def _text_filter(pattern: Pattern, v: str, f: OfText, c) -> str:
     if not pattern.is_iri(v):
         condition = f"!(datatype({v}) IN ({TEXT_DATATYPES})) || {condition}"
     return f" FILTER(COALESCE({condition}, true))"
+
+
+def _columns_filter(v: str, f, c: OtherColumn) -> str:
+    """The ``FILTER`` of the comparison *f* of the variable *v* with
+    another, of two integers as the rows are compared here; the rows of
+    another datatype are kept, and compared afterwards."""
+    return (
+        f" FILTER(COALESCE(!(datatype({v}) = {INTEGER} && "
+        f"datatype({c.variable}) = {INTEGER}) || "
+        f"{v} {SPARQL_OPERATORS[f]} {c.variable}, true))"
+    )

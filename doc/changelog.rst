@@ -48,13 +48,15 @@ Unreleased
   Ubergraph in 0.6 s.
 - Live SPARQL endpoints: the text functions of the engines are in the query
   too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
-  (``STR``): ``str_contains``, ``strstarts`` and ``strends`` of a column
-  and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column (nested,
+  (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
+  a column and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column (nested,
   as ``str_contains(lcase(label), 'gyrus')``) compared with a constant (a
   text only for ``==`` and ``!=``), alone on an atom or in a join; the
   rows the endpoint cannot judge are kept and filtered here, so that the
-  answers are those of Python.  ``regex`` stays here: Python's regular
-  expressions are not those of the endpoints.  The genes of an anatomical
+  answers are those of Python.  A ``regex`` is asked only if Python and the
+  endpoints read it alike (characters, classes, groups, ``|``, repetitions
+  and ``^``: no ``.``, ``$``, flags or escapes).  A comparison of two
+  columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
   class named by its label, those whose IRI contains a text, on Bgee in
   0.7 s.
 - Live SPARQL endpoints: a bind join.  A live atom without constants

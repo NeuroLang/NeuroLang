@@ -462,8 +462,8 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
     ("ans(x, a) :- worksFor(x, c), age(x, a), (a <= 31.5)", ""),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n != 'acme')", "FILTER"),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n < 'b')", ""),
-    # of two columns: made here, the join under it asked at once
-    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", ""),
+    # of two columns: of integers, a FILTER too
+    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", "FILTER"),
     # a negation: a MINUS of the join of the body and its atom
     ("ans(x) :- worksFor(x, c), ~Manager(x)", "MINUS"),
     ("ans(x, n) :- name(x, n), ~worksFor(x, 'http://example.org/acme')",
@@ -1479,6 +1479,11 @@ def test_a_live_atom_with_a_constant_binds_the_values_of_another(
     # the order of texts is made here
     ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) > 'a')", None,
      {"e1", "e2"}),
+    # a regular expression of the subset the endpoints read as Python
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?$')",
+     None, {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?')",
+     "REGEX(STR(", {"e1", "e2"}),
     # a function of a function
     ("ans(x) :- worksFor(x, c), name(x, n), "
      "str_contains(ucase(lcase(n)), 'ACM')", "UCASE(LCASE(STR(",
@@ -1493,7 +1498,7 @@ def test_a_text_function_is_filtered_by_the_endpoint_as_here(
     from neurolang_apps.utils.sparql_endpoint import LiveSet
 
     for name in ("str_contains", "strstarts", "strends", "lcase", "ucase",
-                 "strlen"):
+                 "strlen", "regex"):
         nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
     together = {x for (x, *_) in nl.execute_datalog_program(query)}
     assert together == {EX + e for e in answer}
