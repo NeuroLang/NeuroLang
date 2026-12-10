@@ -89,7 +89,8 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     symbol_table = nl.program_ir.symbol_table
     documentation = program_documentation(nl.program_ir)
     notes = [
-        f"{name} is {documentation[name].description}"
+        f"{name} is {documentation[name].description}: write its label "
+        "in a comment after the atom."
         for name in sorted(live_relations(nl) & documentation.keys() & {
             e.name for e in expressions if isinstance(e, Symbol)
         })
