@@ -1298,7 +1298,7 @@ def test_a_query_reading_a_documented_relation_gets_its_note(
     notes = identifier_notes(nl, "ans(x) :- worksFor(x, y)", [])
     assert notes == [
         f"worksFor is works for ({EX}worksFor): write its label in a "
-        "comment on the line of the atom, e.g. worksFor(x, y), "
+        "comment on the line of the atom, e.g. worksFor(x0, x1)  "
         f"% works for ({EX}worksFor)"
     ]
     commented = identifier_notes(
@@ -1675,14 +1675,29 @@ def test_live_builtins_are_names_of_builtins(endpoint, tmp_path, builtins):
 
 
 def test_the_label_of_an_iri_is_asked_once(endpoint, tmp_path):
-    """An IRI of a query that has no label is not asked again by the
-    next one."""
-    from neurolang_apps.utils.tui import constant_notes
+    """An IRI of a query is not asked again by the next one, with its
+    label or without."""
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
 
     nl = _labelled(endpoint, tmp_path)
-    program = f"ans(x) :- worksFor(x, '{EX}nowhere')"
-    constant_notes.LIVE_LABELS.clear()
-    constant_notes.identifier_notes(nl, program, ["rdfs_label"])
+    program = f"ans(x) :- worksFor(x, '{EX}nowhere'), name(x, '{EX}e1')"
+    first = identifier_notes(nl, program, ["rdfs_label"])
     asked = len(endpoint.labels)
-    constant_notes.identifier_notes(nl, program, ["rdfs_label"])
+    assert identifier_notes(nl, program, ["rdfs_label"]) == first
     assert len(endpoint.labels) == asked
+
+
+def test_the_note_of_a_class_has_an_atom_of_one_variable(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    (note,) = identifier_notes(nl, "ans(x) :- Manager(x)", [])
+    assert "e.g. Manager(x0)  % " in note
+
+
+def test_a_comment_in_a_string_does_not_say_the_note(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    program = f"ans(x) :- worksFor(x, y), (x == 'a%works for ({EX}worksFor)')"
+    assert identifier_notes(nl, program, [])

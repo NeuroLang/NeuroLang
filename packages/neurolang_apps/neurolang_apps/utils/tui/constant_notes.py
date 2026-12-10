@@ -22,6 +22,7 @@ from nl_expr.expressions import Constant, Symbol
 from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
 from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
+from neurolang.frontend.datalog.standard_syntax import strip_comment
 from neurolang_apps.utils.cli import _body_atoms
 from neurolang_apps.utils.llm.context import datalog_name
 from neurolang_apps.utils.predicate_catalog import program_documentation
@@ -36,9 +37,6 @@ from .submission import relation_rows
 # The values of a column of a relation, by (id of the relation, column),
 # with the relation, so that the id is not reused while cached.
 _COLUMN_VALUES = {}
-# The label of an IRI at an endpoint, by (endpoint, predicate, IRI), None
-# for an IRI that has none: asked once per process, not at each query.
-LIVE_LABELS = {}
 LOGGER = logging.getLogger(__name__)
 
 
@@ -92,14 +90,15 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     symbol_table = nl.program_ir.symbol_table
     documentation = program_documentation(nl.program_ir)
     notes = [
-        f"{name} is {documentation[name].description}: write its label "
-        f"in a comment on the line of the atom, e.g. {datalog_name(name)}"
-        f"(x, y), % {documentation[name].description}"
+        f"{name} is {documentation[name].description}: write its label in a "
+        "comment on the line of the atom, e.g. "
+        f"{_example_atom(symbol_table, name)}  "
+        f"% {documentation[name].description}"
         for name in sorted(live_relations(nl) & documentation.keys() & {
             e.name for e in expressions if isinstance(e, Symbol)
         })
         if not any(  # not noted again once a comment says it
-            documentation[name].description in line.partition("%")[2]
+            documentation[name].description in line[len(strip_comment(line)):]
             for line in program.splitlines()
         )
     ]
@@ -125,34 +124,40 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     return notes
 
 
+def _example_atom(symbol_table, name: str) -> str:
+    """Return an atom of the relation *name* with variables, as many as it
+    has columns."""
+    arity = relation_rows(symbol_table.get(Symbol(name))).relation.arity
+    return f"{datalog_name(name)}({', '.join(f'x{i}' for i in range(arity))})"
+
+
 def _live_labels(rows, name: str, constants) -> dict:
     """Return a label of each IRI of *constants* that has one in the live
     relation *rows* (entity, label), asked of its source in one request
-    for the IRIs not asked before (:data:`LIVE_LABELS`). An endpoint that
-    fails gives none."""
+    for the IRIs not asked of *rows* before (cached with it, as the values
+    of a column are: an IRI without label too). An endpoint that fails
+    gives none for these."""
     if rows.relation.arity != 2:
         return {}
-    key = rows.relation.endpoint, name
-    asked = [
-        c for c in sorted(constants)
-        if iri_n3(c) is not None and (*key, c) not in LIVE_LABELS
-    ]
-    atoms = [Symbol(name)(Constant[str](c), Symbol.fresh()) for c in asked]
-    if atoms:
+
+    def cached(iri):
+        found = _COLUMN_VALUES.get((id(rows), "label", iri))
+        return found if found is not None and found[0] is rows else None
+
+    iris = [c for c in sorted(constants) if iri_n3(c) is not None]
+    asked = [c for c in iris if cached(c) is None]
+    if asked:
+        atoms = [Symbol(name)(Constant[str](c), Symbol.fresh()) for c in asked]
         try:
-            found = rows.rows(atoms).value.itervalues()
-            pairs = sorted(found, reverse=True)
+            pairs = sorted(rows.rows(atoms).value.itervalues(), reverse=True)
         except Exception:
             LOGGER.warning("The labels of %s were not fetched", name,
                            exc_info=True)
-            return {}
-        labels = {e: l for e, l in pairs if isinstance(l, str)}
-        for c in asked:
-            LIVE_LABELS[(*key, c)] = labels.get(c)
-    return {
-        c: LIVE_LABELS[(*key, c)] for c in sorted(constants)
-        if LIVE_LABELS.get((*key, c)) is not None
-    }
+        else:
+            labels = {e: l for e, l in pairs if isinstance(l, str)}
+            for c in asked:
+                _COLUMN_VALUES[id(rows), "label", c] = rows, labels.get(c)
+    return {c: cached(c)[1] for c in iris if cached(c) and cached(c)[1]}
 
 
 def _sort_values(nl, declared: dict, sort: str) -> frozenset:
