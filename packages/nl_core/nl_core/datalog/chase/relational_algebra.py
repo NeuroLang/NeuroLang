@@ -523,34 +523,38 @@ class ChaseNamedRelationalAlgebraMixin:
         the delta nor the instance holds it (they hold no empty relation),
         and it is not on demand, or is, without constants, and its source
         gave no rows for it, asked already (:meth:`_source_rows`). The rule
-        then derives nothing, and is neither translated nor solved."""
+        then derives nothing, and is neither translated nor solved, once
+        its arities are checked as :meth:`obtain_substitutions` does."""
+        if not any(
+            self._no_rows(atom, instance, restriction_instance)
+            for atom in predicates  # positive: a negated atom is not here
+        ):
+            return False
         self._check_predicate_arities(
             predicates, _RelationsOrEmpty(restriction_instance, instance)
         )
-        builtins = self._builtin_symbols()
-        sourced = self._sourced_relations()
-        for atom in predicates:  # positive: a negated atom is not here
-            functor = getattr(atom, "functor", None)
-            if (
-                not isinstance(atom, FunctionApplication)
-                or not isinstance(functor, Symbol)
-                or functor in builtins
-                or functor in restriction_instance or functor in instance
-            ):
-                continue
-            stored = self.datalog_program.symbol_table.get(functor)
-            if not (isinstance(stored, Constant) and isinstance(
-                stored.value, OnDemandRelationalAlgebraSet
-            )):
-                return True
-            if functor not in sourced or any(
-                isinstance(arg, Constant) for arg in atom.args
-            ):
-                continue
-            rows = self._asked_rows(functor)
-            if rows is not None and rows.value.is_empty():
-                return True
-        return False
+        return True
+
+    def _no_rows(self, atom, instance, restriction_instance):
+        functor = getattr(atom, "functor", None)
+        if (
+            not isinstance(atom, FunctionApplication)
+            or not isinstance(functor, Symbol)
+            or functor in self._builtin_symbols()
+            or functor in restriction_instance or functor in instance
+        ):
+            return False
+        stored = self.datalog_program.symbol_table.get(functor)
+        if not (isinstance(stored, Constant) and isinstance(
+            stored.value, OnDemandRelationalAlgebraSet
+        )):
+            return True
+        if functor not in self._sourced_relations() or any(
+            isinstance(arg, Constant) for arg in atom.args
+        ):
+            return False
+        rows = self._asked_rows(functor)
+        return rows is not None and rows.value.is_empty()
 
     def _push_to_sources(self, ra_code, predicates):
         """*ra_code*, the plan of the *predicates*, with each part reading
@@ -685,6 +689,7 @@ class ChaseNamedRelationalAlgebraMixin:
         if len(predicates) == 0:
             return [{}]
 
+        self._check_predicate_arities(predicates)  # before a source is asked
         ra_code = self._push_to_sources(
             self.translate_conjunction_to_named_ra(
                 Conjunction(predicates), columns
@@ -693,6 +698,7 @@ class ChaseNamedRelationalAlgebraMixin:
         symbol_table = self.ra_symbol_table(
             predicates, instance, restriction_instance, ra_code
         )
+        self._check_predicate_arities(predicates, symbol_table)
         LOG.info('About to execute RA query %s', ra_code)
         result = RelationalAlgebraSolver(symbol_table).walk(ra_code)
 
