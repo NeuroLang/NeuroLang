@@ -440,6 +440,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 symbol, self._loaded_rows(symbol.name, loaded) | rows
             )
         self.program_ir.add_existential_rules(onto.existential_rules)
+        self.program_ir.add_disjointness(onto.disjointness)
         for symbol, expressions in entity_rules.items():
             for e in expressions:
                 self.program_ir.walk(e)

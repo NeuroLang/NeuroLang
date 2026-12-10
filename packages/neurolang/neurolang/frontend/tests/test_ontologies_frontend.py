@@ -1480,6 +1480,22 @@ def test_an_ontology_loaded_in_a_scope_goes_with_it():
         assert state() == before
 
 
+def test_disjointness_of_an_ontology_follows_its_scope():
+    """The disjointness axioms of an ontology loaded in a scope go with it."""
+    nl = NeurolangPDL()
+    with nl.scope:
+        nl.load_ontology(
+            io.StringIO(
+                "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+                "@prefix : <http://ex.org/> .\n"
+                ":A a owl:Class ; owl:disjointWith :B .\n"
+            ),
+            format="turtle",
+        )
+        assert nl.program_ir.disjointness == {(1, ("A", "B"))}
+    assert not nl.program_ir.disjointness
+
+
 LABELLED_OBO = """
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
