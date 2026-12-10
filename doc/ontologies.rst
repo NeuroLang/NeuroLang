@@ -553,17 +553,24 @@ then
 
 .. math::
 
-   \mathord{\sim} C(x) \;\equiv\; \bigvee_{D \sqcap E \sqsubseteq \bot \,\in\, \mathcal{T}}
+   \neg C(x) \;\Leftarrow\; \bigvee_{D \sqcap E \sqsubseteq \bot \,\in\, \mathcal{T}}
    \bigl[\, C(x) \in \mathrm{rew}_{\mathcal{T}}(D(x)) \,\bigr]\; E(x)
 
 with the symmetric reading of each axiom, and :math:`E(x)` answered with the
-ontology as any atom.  This is a *strong* (classical) negation of an atomic
-concept, :math:`\neg C(x)` entailed by the ontology and the facts, as in the
-queries with negated atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under
-existential rules in [MatosAlfonso2023]_.  It differs from the negation as
-failure ``~`` of the default ``closed`` mode, where :math:`\mathord{\sim}C(x)`
-holds when :math:`C(x)` is not derived: :math:`\neg C(x)` implies
-:math:`\mathord{\sim}C(x)`, not the converse.
+ontology as any atom.  The definition is written for classes: the
+disjointness of properties is not covered by this equation.  The rewriting
+makes it *sound*: each answer is a certain one, :math:`\neg C(x)` entailed
+by the ontology and the facts; it is *complete* in the DL-Lite-like case
+above, constraints with a body of one atom and :math:`C` satisfiable, and
+not an equivalence with entailment in general (the exclusions reached
+through a constraint of several atoms are lost).  This is a *strong*
+(classical) negation of an atomic concept, as in the queries with negated
+atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under existential rules in
+[MatosAlfonso2023]_.  It differs from the negation as failure ``~`` of the
+default ``closed`` mode, where :math:`\mathord{\sim}C(x)` holds when
+:math:`C(x)` is not derived: for a consistent ontology and facts,
+:math:`\neg C(x)` implies :math:`\mathord{\sim}C(x)`, not the converse.
+In ``open`` mode ``~C(x)`` of a rule is answered by this :math:`\neg C(x)`.
 
 The rewriting is done before the program is stratified: a rule with
 ``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
@@ -1073,18 +1080,18 @@ ends.
    and disjunctive existential rules*, 2023 (query rewriting of
    :math:`\mathrm{UCQ}^{\neg}` with universally quantified negation, under
    existential and disjunctive existential rules).
-   https://www.alphaxiv.org/abs/2310.12884
+   https://arxiv.org/abs/2310.12884 (https://www.alphaxiv.org/abs/2310.12884)
 
 .. [Gottlob2011] G. Gottlob, G. Orsi and A. Pieris. *Ontological queries:
    Rewriting and optimization*. In Proceedings of the 27th IEEE
    International Conference on Data Engineering (ICDE), 2–13, 2011.
    doi:10.1109/ICDE.2011.5767965
-   https://www.alphaxiv.org/abs/1112.0343
+   https://arxiv.org/abs/1112.0343 (https://www.alphaxiv.org/abs/1112.0343)
 
 .. [Gottlob2014] G. Gottlob, G. Orsi and A. Pieris. *Query rewriting and
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
-   https://www.alphaxiv.org/abs/1405.2848
+   https://arxiv.org/abs/1405.2848 (https://www.alphaxiv.org/abs/1405.2848)
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.
