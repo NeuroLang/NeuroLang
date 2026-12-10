@@ -1536,9 +1536,9 @@ def last_query_page(
 )
 def cmd_graph(app, arg: str) -> None:
     """Show the graph of the last query."""
-    from neurolang_apps.utils.tui.session import _no_last_query
+    from neurolang_apps.utils.tui.session import no_last_query
 
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     try:
         page = last_query_page(app)

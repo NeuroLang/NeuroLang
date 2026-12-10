@@ -7,7 +7,7 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    evaluation, plan_blocks, plan_steps
+    evaluation, plan_blocks
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -32,15 +32,17 @@ def test_the_output_of_ra_is_split_by_its_titles():
     assert blocks[0][1] == [] and len(blocks[1][1]) == 6
 
 
-def test_a_plan_is_a_tree_of_steps_with_their_rows():
-    (_, lines), = plan_blocks(PLAN)[1:]
-    (root,), notes = plan_steps(lines)
-    assert notes == ["[solver: a note]", "(fixpoint reached after 2 iterations)"]
-    assert (root.text, root.rows) == ("⋈ ‹3 rows›", 3)
-    first, second = root.children
-    assert first.children == [] and first.text == "activated(r, s) ‹3 rows›"
-    (leaf,) = second.children
-    assert leaf.rows == 1200 and leaf.children == []
+def test_the_lines_of_a_block_stay_in_it_as_printed():
+    text = PLAN.replace(
+        "[solver: a note]", "‹1,500 rows from 1,500›\nnumerator:"
+    )
+    (_, first), (_, second) = plan_blocks(text)
+    assert first == []
+    assert second[:2] == ["‹1,500 rows from 1,500›", "numerator:"]
+    assert second[-1] == "(fixpoint reached after 2 iterations)"
+    page = evaluation(text, [])
+    assert "<pre>‹1,500 rows from 1,500›\nnumerator:\n⋈ ‹3 rows›" in page
+    assert "(fixpoint reached after 2 iterations)</pre></details>" in page
 
 
 def test_a_page_has_the_plans_and_the_sparql_queries():
@@ -48,7 +50,8 @@ def test_a_page_has_the_plans_and_the_sparql_queries():
         "http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
         "refused in 1 s",
     ])
-    assert page.count("<details") == 2 + 2 + 1  # rule, ⋈ and σ, sparql
+    assert page.count("<details") == 1 + 2  # rule, two sparql
+    assert "<h3>deterministic stratum</h3>" in page
     assert "<pre>SELECT ?x WHERE { ?x a &lt;C&gt; }</pre>" in page
     assert "<summary>http://e/sparql: 2 rows in 0.10 s</summary>" in page
     assert "<summary>refused in 1 s</summary>" in page
@@ -74,3 +77,14 @@ def test_plan_runs_the_last_query_and_shows_its_plan():
 def test_plan_with_no_query_says_so():
     reply = WebRepl(NeurolangPDL(), html=False).submit(".plan")
     assert "No query has been run yet." in reply.html
+
+
+def test_plan_after_a_failing_query_shows_no_page():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("A", 1)], name="activated")
+    repl = WebRepl(nl, html=True)
+    assert repl.submit("ans(x) :- activated(x)").failed
+    reply = repl.submit(".plan")
+    assert reply.failed
+    assert not reply.graph
+    assert "Error" in reply.html
