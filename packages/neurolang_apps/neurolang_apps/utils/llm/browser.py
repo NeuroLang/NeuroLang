@@ -109,20 +109,21 @@ CLAUDE_CODE = "claude-code"
 def browser_config(
     provider_id: str, api_key: str = "", model: str = "", base_url: str = "",
     price: Optional[dict] = None, effort: str = "",
-    timeout: Optional[float] = None,
+    timeout: Optional[float] = None, max_calls: Optional[int] = None,
 ) -> LLMConfig:
     """
     Return the configuration of the assistant using *provider_id* with
     *api_key*, its *model* and *base_url* defaulting to the provider's, and
-    its requests taking *timeout* seconds at most, if given.
+    its requests taking *timeout* seconds at most, and a question making
+    *max_calls* of them at most, if given.
 
     Raise ValueError for an unknown provider, or a custom one without
     the address of its API.
     """
     from .config import check_effort
 
-    assistant = AssistantConfig(timeout=timeout) if timeout \
-        else AssistantConfig()
+    given = {"timeout": timeout, "max_calls": max_calls}
+    assistant = AssistantConfig(**{k: v for k, v in given.items() if v})
     if provider_id == CLAUDE_CODE:  # the sign-in of the server: no key
         provider = ProviderConfig(
             name=CLAUDE_CODE, api=CLAUDE_CODE, model=model or "sonnet",

@@ -35,6 +35,10 @@ from nl_expr.expressions import (
     Symbol,
 )
 from nl_expr.type_system import get_generic_type
+from ..relational_algebra import (
+    FunctionApplicationListMember, GroupByAggregation,
+    str2columnstr_constant,
+)
 from ..utils.relational_algebra_set import (
     RelationalAlgebraStringExpression, count_distinct
 )
@@ -57,6 +61,7 @@ from .range_restriction import (
 
 FA2L = FunctionApplicationToPythonLambda()
 
+
 AGG_MAX = Symbol("max")
 AGG_MEAN = Symbol("mean")
 AGG_COUNT = Symbol("count")
@@ -64,6 +69,13 @@ AGG_SUM = Symbol("sum")
 AGG_STD = Symbol("std")
 AGG_MIN = Symbol("min")
 AGG_AVG = Symbol("avg")
+
+
+def aggregated_column(position):
+    """The column of the aggregation at *position* in the head of a rule,
+    of its :class:`GroupByAggregation` (``ChaseAggregationMixin.
+    aggregation_plan``)."""
+    return f"aggregation_{position}"
 
 
 def is_builtin_aggregation_functor(functor):
@@ -250,6 +262,20 @@ class ChaseAggregationMixin:
         if restriction_instance is None:
             restriction_instance = dict()
 
+        aggregated = [
+            aggregated_column(i) for i, arg in enumerate(rule.consequent.args)
+            if isinstance(arg, AggregationApplication)
+        ]
+        if set(aggregated) <= set(getattr(substitutions, "columns", ())):
+            # aggregated by the plan of the body (aggregation_plan)
+            new_tuples = substitutions.projection_to_unnamed(*(
+                arg.name if isinstance(arg, Symbol) else aggregated_column(i)
+                for i, arg in enumerate(rule.consequent.args)
+            ))
+            return self.compute_instance_update(
+                rule, self.datalog_program.new_set(new_tuples), instance,
+                restriction_instance
+            )
         group_vars, output_args = self._get_groups_and_aggregations(rule)
         new_tuples = (
             substitutions
@@ -260,6 +286,37 @@ class ChaseAggregationMixin:
         return self.compute_instance_update(
             rule, new_tuples, instance, restriction_instance
         )
+
+    def aggregation_plan(self, rule):
+        """
+        A :class:`GroupByAggregation` of the plan of the body of *rule*, if
+        each aggregation of its head is a function of a variable (``count(
+        x)``), its column named by its position (:func:`aggregated_column`);
+        else None (see :meth:`ChaseNamedRelationalAlgebraMixin.
+        aggregation_plan`).
+        """
+        if not is_aggregation_rule(rule) or not all(
+            isinstance(arg, Symbol) or isinstance(arg, AggregationApplication)
+            and len(arg.args) == 1 and isinstance(arg.args[0], Symbol)
+            for arg in rule.consequent.args
+        ):
+            return None
+        groupby = tuple(
+            str2columnstr_constant(arg.name) for arg in rule.consequent.args
+            if isinstance(arg, Symbol)
+        )
+        members = tuple(
+            FunctionApplicationListMember(
+                FunctionApplication(
+                    Constant(self._obtain_aggregations(arg)[1]),
+                    (str2columnstr_constant(arg.args[0].name),),
+                ),
+                str2columnstr_constant(aggregated_column(i)),
+            )
+            for i, arg in enumerate(rule.consequent.args)
+            if isinstance(arg, AggregationApplication)
+        )
+        return lambda plan: GroupByAggregation(plan, groupby, members)
 
     def _get_groups_and_aggregations(self, rule):
         output_args = []

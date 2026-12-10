@@ -60,13 +60,22 @@ export function endpointFileName(endpoint, extension, query, stem = "") {
   return base.endsWith(extension) ? base : `${base}${extension}`;
 }
 
+const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
+
+// The statement *statement* of an .ontology telling the assistant *description*
+// (on one line, quoted), if there is one.
+export function withDescription(statement, description) {
+  const text = description.replace(/\s+/g, " ").trim();
+  if (text.startsWith("--")) throw new Error("the description cannot start with --");
+  return text ? `${statement} --description ${quote(text)}` : statement;
+}
+
 // The statement loading the endpoint *endpoint* live: its classes and
 // properties of *query* (one line), asked again at each query by the session.
-export function liveCommand(endpoint, query) {
+export function liveCommand(endpoint, query, description = "") {
   // a # outside <IRI>s and "strings" starts a comment, which one line would swallow with the rest
   if (/^(?:<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^#<"'])*#/.test(query)) {
     throw new Error("remove the # comments of the query for a live load");
   }
-  const quote = (text) => `'${text.replaceAll("'", `'"'"'`)}'`;
-  return `.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live`;
+  return withDescription(`.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live`, description);
 }

@@ -27,7 +27,7 @@ from ..relational_algebra import (
     eq_,
     str2columnstr_constant
 )
-from .columns import _project_onto_operand, _ra_columns
+from .columns import _project_onto_operand, ra_columns
 from .join_ordering import _has_join_operand
 
 
@@ -480,8 +480,8 @@ def _push_projection_through_join(expression):
     B = join.relation_right
 
     cols_set = OrderedSet(cols)
-    A_cols = _ra_columns(A)
-    B_cols = _ra_columns(B)
+    A_cols = ra_columns(A)
+    B_cols = ra_columns(B)
 
     # Columns each child must provide:
     #   (a) columns needed in the projection output
@@ -547,7 +547,7 @@ class PushProjectionsDown(ew.PatternWalker):
         cols = expression.attributes
         cols_set = OrderedSet(cols)
         operands = expression.relation.relations
-        col_sets = [_ra_columns(op) for op in operands]
+        col_sets = [ra_columns(op) for op in operands]
         new_operands = tuple(
             _project_if_narrower(
                 op, op_cols, (cols_set & op_cols) | (shared & op_cols)

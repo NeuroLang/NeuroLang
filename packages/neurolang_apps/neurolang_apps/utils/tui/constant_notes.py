@@ -13,13 +13,20 @@ their values those of the relations of the engine declaring them.
 """
 
 import difflib
+import logging
 import re
 from collections import Counter
 
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, Symbol
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
+from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
+from neurolang.frontend.datalog.standard_syntax import strip_comment
 from neurolang_apps.utils.cli import _body_atoms
+from neurolang_apps.utils.llm.context import datalog_name
+from neurolang_apps.utils.predicate_catalog import program_documentation
+from neurolang_apps.utils.sparql_endpoint import iri_n3, live_relations
 from .provenance import (
     _add_rule_sorts,
     _datalog_queries,
@@ -30,6 +37,7 @@ from .submission import relation_rows
 # The values of a column of a relation, by (id of the relation, column),
 # with the relation, so that the id is not reused while cached.
 _COLUMN_VALUES = {}
+LOGGER = logging.getLogger(__name__)
 
 
 def _column_values(rows, position: int) -> frozenset:
@@ -66,21 +74,42 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     A string constant of *program* is an identifier when it is, or has the
     local name of, an entity of a stored relation (entity, label) of the
     predicates *label_predicates* whose label is another string. Only
-    stored relations are read: a rule defining a predicate is not run.
+    stored relations are read: a rule defining a predicate is not run; a
+    live relation is asked for the labels of the IRIs of *program*. A
+    documented live relation *program* reads has its description noted.
     """
     rules, queries = _datalog_queries(nl, program)
-    constants = {
-        e.value for formula in (*rules, *queries.values())
+    expressions = [
+        e for formula in (*rules, *queries.values())
         for _, e in expression_iterator(formula)
+    ]
+    constants = {
+        e.value for e in expressions
         if isinstance(e, Constant) and isinstance(e.value, str)
     }
     symbol_table = nl.program_ir.symbol_table
-    notes = []
+    documentation = program_documentation(nl.program_ir)
+    notes = [
+        f"{name} is {documentation[name].description}: write its label in a "
+        "comment on the line of the atom, e.g. "
+        f"{_example_atom(symbol_table, name)}  "
+        f"% {documentation[name].description}"
+        for name in sorted(live_relations(nl) & documentation.keys() & {
+            e.name for e in expressions if isinstance(e, Symbol)
+        })
+        if not any(  # not noted again once a comment says it
+            documentation[name].description in line[len(strip_comment(line)):]
+            for line in program.splitlines()
+        )
+    ]
     for name in label_predicates:
         rows = relation_rows(symbol_table.get(Symbol(name)))
-        if rows is None or rows.arity != 2:
+        if isinstance(rows, OnDemandRelationalAlgebraSet):
+            labels = _live_labels(rows, name, constants)
+        elif rows is None or rows.arity != 2:
             continue
-        labels = _entity_labels(rows)
+        else:
+            labels = _entity_labels(rows)
         named = set(labels.values())
         by_local = {_local(e): l for e, l in labels.items()}
         for constant in sorted(constants - named):
@@ -89,10 +118,46 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
                 notes.append(
                     f"{constant!r} is an identifier, labelled {label!r} in "
                     f"{name}: name it by its label, e.g. "
-                    f"{name}(x, {label!r}), so the query can be checked "
-                    "by reading it."
+                    f"{datalog_name(name)}(x, {label!r}), so the query can "
+                    "be checked by reading it."
                 )
     return notes
+
+
+def _example_atom(symbol_table, name: str) -> str:
+    """Return an atom of the relation *name* with variables, as many as it
+    has columns."""
+    arity = relation_rows(symbol_table.get(Symbol(name))).relation.arity
+    return f"{datalog_name(name)}({', '.join(f'x{i}' for i in range(arity))})"
+
+
+def _live_labels(rows, name: str, constants) -> dict:
+    """Return a label of each IRI of *constants* that has one in the live
+    relation *rows* (entity, label), asked of its source in one request
+    for the IRIs not asked of *rows* before (cached with it, as the values
+    of a column are: an IRI without label too). An endpoint that fails
+    gives none for these."""
+    if rows.relation.arity != 2:
+        return {}
+
+    def cached(iri):
+        found = _COLUMN_VALUES.get((id(rows), "label", iri))
+        return found if found is not None and found[0] is rows else None
+
+    iris = [c for c in sorted(constants) if iri_n3(c) is not None]
+    asked = [c for c in iris if cached(c) is None]
+    if asked:
+        atoms = [Symbol(name)(Constant[str](c), Symbol.fresh()) for c in asked]
+        try:
+            pairs = sorted(rows.rows(atoms).value.itervalues(), reverse=True)
+        except Exception:
+            LOGGER.warning("The labels of %s were not fetched", name,
+                           exc_info=True)
+        else:
+            labels = {e: l for e, l in pairs if isinstance(l, str)}
+            for c in asked:
+                _COLUMN_VALUES[id(rows), "label", c] = rows, labels.get(c)
+    return {c: cached(c)[1] for c in iris if cached(c) and cached(c)[1]}
 
 
 def _sort_values(nl, declared: dict, sort: str) -> frozenset:

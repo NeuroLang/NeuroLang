@@ -81,6 +81,22 @@ def _retry_delay(response, attempt: int) -> float:
     return min(max(delay, 1.0), MAX_RETRY_SECONDS)
 
 
+def one_system_message(messages: list) -> list:
+    """The *messages* with the system messages that start them made one:
+    the chat templates of many open models (Qwen behind LiteLLM, vLLM)
+    refuse a system message that is not the first, or a second one. Those
+    that come later in the conversation are left as they are."""
+    count = 0
+    while count < len(messages) and messages[count]["role"] == "system":
+        count += 1
+    if count < 2:
+        return messages
+    system = {"role": "system", "content": "\n\n".join(
+        message["content"] for message in messages[:count]
+    )}
+    return [system] + messages[count:]
+
+
 class ChatClient:
     """
     Base of the chat clients: HTTP session, errors and request loop.
@@ -208,6 +224,8 @@ class OpenAIChatClient(ChatClient):
             "temperature": temperature,
             "max_tokens": self.provider.max_tokens,
         }
+        if not self.provider.model.startswith("anthropic/"):
+            payload["messages"] = one_system_message(payload["messages"])
         if self.provider.effort:  # look-alikes may reject it: only if asked
             payload["reasoning_effort"] = self.provider.effort
         if tools:

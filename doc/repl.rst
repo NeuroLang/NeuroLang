@@ -230,7 +230,10 @@ file, or downloads an address into the engines' data directory:
 
 ``--individuals`` also loads every triple as a fact, ``--names prefixed``
 names the predicates by the prefixes of the file (``pv:Employee``) rather
-than by their local name, and ``--format`` gives the format of the file
+than by their local name, ``--names label`` by their prefix and label
+(``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
+``rdfs:label``), and ``--format``
+gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
 SPARQL endpoint, of which only these triples are read
@@ -238,8 +241,20 @@ SPARQL endpoint, of which only these triples are read
 
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
-With ``--live``, only the ontology is read: its classes and properties are
-asked of the endpoint when a query reads them, and nothing is kept.
+With ``--live``, only the ontology is read, and the default naming is
+``label`` (``--names local`` for the names of the IRIs): its classes and properties are
+asked of the endpoint when a query reads them, and nothing is kept.  A
+live predicate is documented with its ``rdfs:label`` and its IRI, asked
+once for all of them when the ontology is loaded (``part of
+(http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
+that the assistant and a reader of a query see what an opaque name stands
+for; a failed request leaves them undocumented.
+
+``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
+ontology is about and what its classes and properties mean: the text, put
+on one line and cut at 500 characters (``ontology.description_chars`` of
+the assistant's ``defaults.yaml``), ends the line of the ontology in the
+schema the assistant reads, until ``.clear``.
 
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
@@ -253,8 +268,9 @@ included, under one item, ``ontology NAME``, that a click opens; it counts
 as one of the Guide's 200 items, and has a filter box of its own.
 **SPARQL endpoint**, next to Upload data, asks an
 endpoint from the browser (the endpoint must allow the page, CORS): the
-triples of a ``CONSTRUCT`` query, or, without one, the class hierarchy of
-the endpoint (``sparql.default_query`` of ``settings.yaml``), are uploaded
+triples of a ``CONSTRUCT`` query, or, without one, the object properties and
+the class hierarchy of the endpoint, in this order (``sparql.default_query`` of
+``settings.yaml``; the records asked may cut the last ones), are uploaded
 as an ontology file named after the host and the query, which
 ``.ontology NAME`` loads.  *Records* is the most solutions asked (the
 query's ``LIMIT``, unless it has its own): ``sparql.records`` by default,
@@ -264,8 +280,20 @@ after ``sparql.timeout_s`` seconds.  With *Live* checked, the page runs
 ``.ontology ENDPOINT --query '…' --live`` instead, the query on one line:
 on a server, the session, not the browser, asks the endpoint (one its
 admins allow), for the classes and properties, then for their rows at each
-query.  *Records* limits the ontology's triples, while the rows of each live
-relation are capped by the server's ``max_rows``.
+query.  A live load needs its query and has no *Records*: the server's
+``max_rows`` caps the rows of each live relation.
+*Description for the assistant* is optional: the form adds it to the
+statement as ``--description``, so that the query assistant knows what the
+ontology is about (see above).
+The endpoints loaded without error are kept in your browser (the last
+``history.endpoints`` of ``settings.yaml``): the form's *Recent endpoints*
+menu refills all its fields from one, for *Load* to load it again (a file
+still uploaded in the same session is a duplicate: remove it first), and
+*Forget* removes the chosen one.
+The *Preset* menu fills the form the same way from the ``sparql.presets`` of
+``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
+``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
+expression) and *Ubergraph* (Uberon and the BFO relations), both live.
 
 
 Results
@@ -397,10 +425,11 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
-       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
+       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);
+       under ``--live`` the default naming is ``label``
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,

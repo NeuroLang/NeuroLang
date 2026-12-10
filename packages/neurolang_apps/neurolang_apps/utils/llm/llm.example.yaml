@@ -114,6 +114,7 @@ assistant:
   strategy: react      # react: agent exploring the engine; icl: few-shot
   language: auto       # auto or datalog
   max_steps: 16        # ReAct: maximum number of tool calls
+  # max_calls: 40      # most requests to the model of a question
   max_repairs: 3       # ICL: rounds of reprompting with the query error
   few_shot_k: 6        # number of example questions in the prompt
   samples: 1           # answers voted on (self-consistency)
@@ -125,7 +126,8 @@ assistant:
   comment_rules: true  # one more request: a comment line on each rule
   verify_rounds: 1     # ReAct: final answers its back-translation check
                        # may reject (0: no check)
-  label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
+  label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label",
+                      "rdfs_label"]
                        # a query naming a labelled entity by its
                        # identifier gets a note
   # verify_provider: openrouter-haiku   # the provider of that check, if
