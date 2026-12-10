@@ -157,8 +157,8 @@ and text-to-SPARQL systems.
     runs of the agent, asking to name it by its label, so that the
     reader can check the query by reading it. The predicates (entity,
     label) of the labels are ``label_predicates`` (``neurolang:label``,
-    ``rdf-schema:label`` and ``rdfs:label``, those of the ontologies, by
-    default); rules are not run to find them.
+    ``rdf-schema:label``, ``rdfs:label`` and ``label``, those of the
+    ontologies, by default); rules are not run to find them.
 
 With ``samples`` above 1, either strategy answers that many times, at a
 temperature of at least 0.7, and the answer whose rows most of them give
@@ -287,7 +287,7 @@ order:
       timeout: 60
       preview_rows: 10
       verify_rounds: 1       # ReAct: answers back-translation may reject
-      label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
+      label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label", "label"]
       # verify_provider: anthropic   # the provider of that check
       comment_rules: true    # a comment line on each rule of the query
 

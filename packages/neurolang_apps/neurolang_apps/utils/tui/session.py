@@ -748,10 +748,11 @@ def cmd_load(app, arg: str) -> None:
         app.uploads.loaded(words[0], name)
 
 
+ONTOLOGY_NAMES = "|".join(NAMING_STYLES)
 ONTOLOGY_USAGE = (
-    ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] "
+    f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
     "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--live] [--individuals] [--names local|prefixed|label]"
+    f"--classes-under IRI [--live] [--individuals] [--names {ONTOLOGY_NAMES}]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its

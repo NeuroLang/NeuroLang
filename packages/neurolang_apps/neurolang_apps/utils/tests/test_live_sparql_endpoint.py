@@ -638,12 +638,19 @@ def test_an_iri_of_a_live_labelled_entity_gets_a_note(endpoint, tmp_path):
         ("m1", "a", rdflib.URIRef(EX + "Manager")),
         ("m1", "name", rdflib.Literal("Bob")),
         ("m2", "name", rdflib.Literal("Zed")),
+        ("m3", "a", rdflib.URIRef(EX + "Manager")),
     ])
-    notes = identifier_notes(nl, f"ans(x) :- name(x, n), (x == '{EX}m1')",
-                             ["name"])
-    assert notes == [
-        f"'{EX}m1' is an identifier, labelled 'Bob' in name: name it by "
-        "its label, e.g. name(x, 'Bob'), so the query can be checked by "
-        "reading it."
+    program = (
+        f"ans(x) :- name(x, n), (x == '{EX}m1'), (x == '{EX}m2'), "
+        f"(x == '{EX}m3')"
+    )
+    del endpoint.selects[:]
+    notes = identifier_notes(nl, program, ["name"])
+    assert [n.split(" is an")[0] for n in notes] == [
+        f"'{EX}m1'", f"'{EX}m2'"
     ]
-    assert all("VALUES" in s for s in endpoint.selects)
+    assert notes[0].endswith(
+        "labelled 'Bob' in name: name it by its label, e.g. "
+        "name(x, 'Bob'), so the query can be checked by reading it."
+    )
+    assert len(endpoint.selects) == 1 and "VALUES" in endpoint.selects[0]

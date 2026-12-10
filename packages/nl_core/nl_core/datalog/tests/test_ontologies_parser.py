@@ -569,3 +569,42 @@ ex:UBERON_3 a owl:Class .
     assert set(parser.class_names().values()) == {
         "UBERON_1", "EMAPA_1", "UBERON_2", "UBERON_3",
     }
+
+
+EX_NS = "http://example.org/"
+LABEL_NAMES_TTL = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+"""
+
+
+def test_a_label_name_is_not_the_local_name_of_another_entity():
+    parser = OntologyParser(io.StringIO(LABEL_NAMES_TTL + """
+ex:Zed a owl:Class ; rdfs:label "Other" .
+ex:Other a owl:Class .
+ex:P1 a owl:ObjectProperty ; rdfs:label "part of" .
+"""), load_format="turtle", names="label")
+    assert set(parser.class_names().values()) == {"Zed", "Other"}
+    assert set(parser.property_names().values()) == {"part_of"}
+
+
+def test_a_label_name_is_an_ascii_identifier_and_no_reserved_word():
+    parser = OntologyParser(io.StringIO(LABEL_NAMES_TTL + """
+ex:A a owl:Class ; rdfs:label "café" .
+ex:B a owl:Class ; rdfs:label "ans" .
+ex:C a owl:Class ; rdfs:label "tagged"@fr, "untagged", "another" .
+"""), load_format="turtle", names="label")
+    assert set(parser.class_names().values()) == {"A", "B", "another"}
+
+
+def test_names_label_keeps_the_values_of_the_annotations():
+    parser = OntologyParser(io.StringIO(LABEL_NAMES_TTL + """
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+ex:i1 a owl:NamedIndividual ; skos:related ex:Lobe2 .
+ex:Lobe2 a owl:Class ; rdfs:label "other lobe" .
+"""), load_format="turtle", names="label", individuals=True)
+    _, knowledge, _ = parser.parse_ontology()
+    assert parser.class_names() == {f"{EX_NS}Lobe2": "other_lobe"}
+    text = repr(knowledge)
+    assert "'Lobe2'" in text and "other_lobe" not in text
