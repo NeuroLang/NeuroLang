@@ -250,7 +250,6 @@ ACCEPT_JSON = "application/sparql-results+json"
 #: What an atom of a live relation asks: its columns ``?v0``, ``?v1``…, the
 #: IRIs of the body in ``VALUES``, and the triples of the relation.
 LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
-LABEL_PREDICATE = "http://www.w3.org/2000/01/rdf-schema#label"
 LIVE_TRIPLES = {
     1: "?v0 a {iri} .",
     2: "?v0 {iri} ?v1 .",
@@ -622,11 +621,13 @@ def register_live_relations(nl, entry, before, bound_before=()):
                     f"{name} is bound already: it cannot be a live relation"
                 )
             live.append((arity, iri, symbol))
+    # the relation of each IRI, and the endpoint's (its IRI is not read)
+    endpoint = LiveRelation(entry["endpoint"], "", 1, limits, unconfined)
     for arity, iri, symbol in live:
         marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-            LiveSet(relation=LiveRelation(
-                entry["endpoint"], iri, arity, limits, unconfined,
-                arity == 2 and iri in nl.ontology_object_properties,
+            LiveSet(relation=endpoint._replace(
+                iri=iri, arity=arity,
+                iri_values=arity == 2 and iri in nl.ontology_object_properties,
             )), auto_infer_type=False, verify_type=False,
         )
         try:  # the key of the ontology's constraints is typed as rules
@@ -635,19 +636,28 @@ def register_live_relations(nl, entry, before, bound_before=()):
             pass
         symbol_table[symbol.cast(marker.type)] = marker
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
-                  LiveRelation(entry["endpoint"], "", 1, limits, unconfined))
+                  endpoint)
+
+
+def _primary(tag: str) -> str:
+    """The primary subtag of the language tag *tag*, in lower case."""
+    return tag.lower().split("-")[0]
 
 
 def document_live(nl, names, relation: LiveRelation) -> None:
     """
     Document the live relations *names*, ``(name, iri)`` pairs of the
-    endpoint of *relation*, with ``label (iri)``, as ``.document`` does:
-    the labels of their IRIs are asked ``batch_iris`` at a time, the
-    untagged one, else of a language of ``text_languages``. A relation
-    without such a label, or whose labels the endpoint does not give,
-    stays undocumented.
+    endpoint of *relation*, with ``label (iri)``, as ``.document`` does
+    (the documentation of the user is kept): the labels of their IRIs are
+    asked ``batch_iris`` at a time, the untagged one first, else that of
+    the first language of ``text_languages``. A relation without such a
+    label, with a label that is its name (as an identifier, in any case),
+    or whose labels the endpoint does not give, stays undocumented. The
+    first request that fails ends the search; a batch with more rows than
+    ``max_rows`` is left out, as :func:`fetch_batch` does.
     """
     languages = _limits(relation)["text_languages"]
+    order = [_primary(tag) for tag in languages]
     size = int(_limits(relation)["batch_iris"])
     for start in range(0, len(names), size):
         batch = names[start:start + size]
@@ -659,23 +669,32 @@ def document_live(nl, names, relation: LiveRelation) -> None:
                     rdflib.URIRef(iri).n3() for _, iri in batch
                 ) + " } ",
                 triples=LIVE_TRIPLES[2].format(
-                    iri=rdflib.URIRef(LABEL_PREDICATE).n3()
-                ),
+                    iri=rdflib.RDFS.label.n3()
+                ) + ' FILTER(lang(?v1) = "" || lang(?v1) IN ('
+                + ", ".join(rdflib.Literal(tag).n3() for tag in languages)
+                + "))",
                 limit=limit,
             ))
-        except Exception:  # a confined session asks no endpoint either
+        except (EndpointError, OSError, ValueError, ConfinedError):
             LOG.warning("The labels of %d live relations of %s were not "
                         "fetched", len(batch), relation.endpoint,
                         exc_info=True)
+            return
+        if len(bindings) > most:
+            LOG.warning("The labels of %d live relations of %s are over "
+                        "%d rows (max_rows): left out", len(batch),
+                        relation.endpoint, most)
             continue
         labels = {}
-        for row in bindings[:most]:
+        for row in bindings:
             tag = row["v1"].get("xml:lang")
-            if tag is None or tag in languages:
+            if tag is None or _primary(tag) in order:
+                rank = 0 if tag is None else 1 + order.index(_primary(tag))
                 labels.setdefault(row["v0"]["value"], []).append(
-                    (tag is not None, row["v1"]["value"])
+                    (rank, row["v1"]["value"])
                 )
         for name, iri in batch:
             if iri in labels:
                 _, label = min(labels[iri])
-                nl.document_predicate(name, f"{label} ({iri})", replace=True)
+                if re.sub(r"\W", "_", label).lower() != name.lower():
+                    nl.document_predicate(name, f"{label} ({iri})")

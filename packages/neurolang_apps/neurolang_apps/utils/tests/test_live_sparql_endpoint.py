@@ -516,7 +516,7 @@ def test_a_negation_is_a_minus_of_the_join_of_the_body(nl, endpoint):
     assert " MINUS { " in select and select.count(" .") == 3
 
 
-def _live(endpoint, tmp_path, triples, **entry):
+def _live(endpoint, tmp_path, triples, nl=None, **entry):
     """A session whose live relations are those of an endpoint holding
     *triples* (subject, property or ``a``, object) of example.org names,
     with the limits *entry* changes."""
@@ -528,7 +528,7 @@ def _live(endpoint, tmp_path, triples, **entry):
             rdflib.RDF.type if p == "a" else rdflib.URIRef(EX + p)
         ), o))
     endpoint.data = data
-    nl = NeurolangPDL()
+    nl = nl or NeurolangPDL()
     engine_registry.load_ontology_entry(
         nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
              "live": True, **entry}, tmp_path, "engine",
@@ -1295,4 +1295,69 @@ def test_a_query_reading_a_documented_relation_gets_its_note(
 
     nl = _labelled(endpoint, tmp_path)
     notes = identifier_notes(nl, "ans(x) :- worksFor(x, y)", [])
-    assert notes == [f"worksFor is works for ({EX}worksFor)"]
+    assert notes == [
+        f"worksFor is works for ({EX}worksFor): write its label in a "
+        "comment after the atom."
+    ]
+
+
+def test_labels_over_max_rows_are_left_out(endpoint, tmp_path, caplog):
+    nl = _labelled(endpoint, tmp_path)
+    assert nl.predicate_documentation()
+    nl = _live(endpoint, tmp_path, [
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("works for")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], max_rows=1)
+    assert not nl.predicate_documentation()
+    assert "max_rows" in caplog.text
+
+
+def test_the_label_follows_the_order_of_the_text_languages(
+    endpoint, tmp_path
+):
+    triples = [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("chef", lang="fr")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss", lang="en")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("jefe", lang="es")),
+    ]
+    nl = _live(endpoint, tmp_path, triples, text_languages=["fr", "en"])
+    assert nl.predicate_documentation()["Manager"].description == (
+        f"chef ({EX}Manager)"
+    )
+    nl = _live(endpoint, tmp_path, triples, text_languages=["en", "fr"])
+    assert nl.predicate_documentation()["Manager"].description == (
+        f"boss ({EX}Manager)"
+    )
+
+
+def test_a_documentation_of_the_user_is_kept(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    nl.document_predicate("Manager", "mine")
+    _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], nl=nl)
+    description = nl.predicate_documentation()["Manager"].description
+    assert "mine" in description and "boss" in description
+
+
+def test_a_label_that_is_the_name_is_not_documented(endpoint, tmp_path):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _live(endpoint, tmp_path, [
+        ("Employee", rdflib.RDFS.label, rdflib.Literal("employee")),
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("Works For")),
+    ])
+    assert "Employee" not in nl.predicate_documentation()
+    assert "worksFor" in nl.predicate_documentation()
+    assert not identifier_notes(nl, "ans(x) :- Employee(x)", [])
+
+
+def test_a_confined_session_logs_the_labels_and_loads(
+    endpoint, tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ])
+    assert not nl.predicate_documentation() and not endpoint.labels
+    assert "were not fetched" in caplog.text
