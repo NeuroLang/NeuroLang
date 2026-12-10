@@ -59,6 +59,16 @@ Unreleased
   with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
   asked of the endpoint once for all the new ones: the assistant's schema
   and the note of a query reading it say what it is.
+- The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
+  endpoints loaded without error, each with its query, records, file name,
+  description and *Live* box, kept in the browser (``history.endpoints`` of
+  ``settings.yaml``); choosing one refills the form, for *Load* to load it
+  again, and *Forget* removes it.
+- ``.ontology … --description TEXT`` tells the query assistant what an
+  ontology is about: the text, on one line and cut at
+  ``ontology.description_chars`` characters, ends the ontology's line of the
+  schema the assistant reads. The SPARQL endpoint form has a *Description for
+  the assistant* field that adds it to the statement it runs.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

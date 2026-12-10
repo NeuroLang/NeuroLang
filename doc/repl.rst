@@ -246,6 +246,12 @@ once for all of them when the ontology is loaded (``part of
 that the assistant and a reader of a query see what an opaque name stands
 for; a failed request leaves them undocumented.
 
+``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
+ontology is about and what its classes and properties mean: the text, put
+on one line and cut at 500 characters (``ontology.description_chars`` of
+the assistant's ``defaults.yaml``), ends the line of the ontology in the
+schema the assistant reads, until ``.clear``.
+
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
 ``.n3``, ``.jsonld``) and loads it with ``.ontology NAME``: a server loads
@@ -271,6 +277,14 @@ on a server, the session, not the browser, asks the endpoint (one its
 admins allow), for the classes and properties, then for their rows at each
 query.  *Records* limits the ontology's triples, while the rows of each live
 relation are capped by the server's ``max_rows``.
+*Description for the assistant* is optional: the form adds it to the
+statement as ``--description``, so that the query assistant knows what the
+ontology is about (see above).
+The endpoints loaded without error are kept in your browser (the last
+``history.endpoints`` of ``settings.yaml``): the form's *Recent endpoints*
+menu refills all its fields from one, for *Load* to load it again (a file
+still uploaded in the same session is a duplicate: remove it first), and
+*Forget* removes the chosen one.
 
 
 Results
@@ -402,7 +416,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)

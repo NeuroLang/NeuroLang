@@ -171,7 +171,7 @@ _OPTION_FORMS = {
     "--names": f"--names {'|'.join(NAMING_STYLES)}",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
-    "--live": "--live",
+    "--live": "--live", "--description": "--description TEXT",
 }
 
 
@@ -228,7 +228,7 @@ def _option_values(option: str, tokens: list, widths: dict) -> list:
     if len(values) < width or any(v.startswith("--") for v in values):
         unit = "column" if option in _SAVE_OPTIONS else "value"
         count = f"1 {unit}" if width == 1 else f"{width} {unit}s"
-        raise SaveError(f"{option} takes {count}.")
+        raise SaveError(f"{option} takes {count}, none starting with --.")
     del tokens[:width]
     return values
 
