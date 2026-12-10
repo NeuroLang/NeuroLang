@@ -423,6 +423,7 @@ class ChaseNamedRelationalAlgebraMixin:
         return True
 
     def _no_rows(self, atom, instance, restriction_instance):
+        """Whether *atom* certainly has no rows, so its rule cannot fire."""
         functor = getattr(atom, "functor", None)
         if (
             not isinstance(atom, FunctionApplication)
@@ -456,9 +457,11 @@ class ChaseNamedRelationalAlgebraMixin:
         return self.datalog_program.builtins()
 
     def _shared_cache(self, name):
-        """The dict *name* of the chase: the one the stratified chase set
-        on it to share it among its strata, or a dict of its own."""
-        return self.__dict__.setdefault(name, {})
+        """The cache *name* of the chase: in the dict the stratified chase
+        set on it to share among its strata, or in a dict of its own."""
+        return self.__dict__.setdefault("shared_caches", {}).setdefault(
+            name, {}
+        )
 
     @_cached_in_chase
     def _sourced_relations(self):
