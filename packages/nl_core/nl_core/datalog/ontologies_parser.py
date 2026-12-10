@@ -2,7 +2,8 @@ import datetime
 import decimal
 import re
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
+from functools import cached_property
 from pathlib import Path
 
 import rdflib
@@ -23,7 +24,7 @@ from nl_expr.logic import Conjunction, Implication
 from .constraints_representation import RightImplication
 
 
-NAMING_STYLES = ("local", "prefixed")
+NAMING_STYLES = ("local", "prefixed", "label")
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z.
 PROPERTY_AXIOMS = {
@@ -60,7 +61,9 @@ class OntologyParser:
     classes and properties are named: ``local`` (``Dean``,
     ``rdf-schema:label``) or ``prefixed`` (``pv:Employee``, from the
     prefixes the files declare and the *prefixes*, a dictionary from
-    prefix to namespace, else the full IRI).
+    prefix to namespace, else the full IRI) or ``label`` (``part_of``
+    for a property labelled "part of": the label as an identifier, for
+    an entity whose label no other entity's makes, else ``local``).
 
     With *individuals*, every triple is also a fact (see
     :meth:`parse_individuals`) and the annotations of classes are facts
@@ -412,6 +415,8 @@ class OntologyParser:
 
         if self.names == "prefixed":
             return self._prefixed_name(obj)
+        if self.names == "label" and obj in self._label_names:
+            return self._label_names[obj]
 
         obj_split = obj.split("#")
         if len(obj_split) == 2:
@@ -434,6 +439,23 @@ class OntologyParser:
             res = obj_split[-1]
 
         return res
+
+    @cached_property
+    def _label_names(self):
+        """The identifier of the first label of each entity (``part of``
+        becomes ``part_of``), for the entities whose identifier no other
+        entity has."""
+        first = {}
+        for entity, label in sorted(
+            self.rdfGraph.subject_objects(RDFS.label), reverse=True
+        ):
+            if isinstance(entity, URIRef) and isinstance(label, Literal):
+                first[entity] = re.sub(r"\W+", "_", str(label)).strip("_")
+        names = Counter(first.values())
+        return {
+            entity: name for entity, name in first.items()
+            if names[name] == 1 and name.isidentifier()
+        }
 
     def _prefixed_name(self, iri):
         """

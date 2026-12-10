@@ -166,7 +166,7 @@ _OPTION_FORMS = {
     "--one-sided": "--one-sided", "--fill": "--fill V",
     "--name": "--name NAME", "--zscore": "--zscore", "--mask": "--mask",
     "--cortex": "--cortex", "--radius": "--radius MM",
-    "--individuals": "--individuals", "--names": "--names local|prefixed",
+    "--individuals": "--individuals", "--names": "--names local|prefixed|label",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
     "--live": "--live",

@@ -551,3 +551,21 @@ def test_property_axioms_are_constraints():
         "knows(x, y) -> knows(y, x)",
         "knows(x, y) & knows(y, z) -> knows(x, z)",
     }
+
+
+def test_names_label_names_an_entity_by_its_label():
+    """A label no other entity's makes is the name; else the local one."""
+    parser = OntologyParser(io.StringIO("""
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+ex:BFO_0000050 a owl:ObjectProperty ; rdfs:label "part of" .
+ex:UBERON_1 a owl:Class ; rdfs:label "temporal lobe" .
+ex:EMAPA_1 a owl:Class ; rdfs:label "temporal lobe" .
+ex:UBERON_2 a owl:Class ; rdfs:label "2nd lobe" .
+ex:UBERON_3 a owl:Class .
+"""), load_format="turtle", names="label")
+    assert set(parser.property_names().values()) == {"part_of"}
+    assert set(parser.class_names().values()) == {
+        "UBERON_1", "EMAPA_1", "UBERON_2", "UBERON_3",
+    }

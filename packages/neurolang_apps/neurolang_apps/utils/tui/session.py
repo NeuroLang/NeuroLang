@@ -34,6 +34,7 @@ from rich.table import Table
 from nl_core.datalog import Union as DatalogUnion
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
@@ -748,9 +749,9 @@ def cmd_load(app, arg: str) -> None:
 
 
 ONTOLOGY_USAGE = (
-    ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
+    ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] "
     "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--live] [--individuals] [--names local|prefixed]"
+    "--classes-under IRI [--live] [--individuals] [--names local|prefixed|label]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -789,7 +790,7 @@ def cmd_ontology(app, arg: str) -> None:
         _load_failed(app, str(exc))
         return
     names = options.get("--names", ["local"])[0]
-    if len(words) != 1 or names not in ("local", "prefixed"):
+    if len(words) != 1 or names not in NAMING_STYLES:
         _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
         return
     entry = {"url": words[0], "names": names,
