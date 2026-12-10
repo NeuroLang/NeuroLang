@@ -506,6 +506,10 @@ Unreleased
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
   (``'Constant' object has no attribute 'formulas'``).
+- Ontologies from an endpoint: ``classes_under`` also loads the object
+  properties of the classes (``part of``, with its label), which it
+  left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
+  ontology.
 
 **Performance:**
 

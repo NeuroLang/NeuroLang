@@ -716,7 +716,9 @@ the entry says which triples with one of
 - ``query``: a ``CONSTRUCT`` query of the endpoint;
 - ``graph``: the IRI of a named graph, all of its triples;
 - ``classes_under``: the IRI of a class, it and its subclasses at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties that they are the subject of, with their labels (``part of``,
+  named ``bfo_part_of`` by ``names: label``).
 
 .. code-block:: yaml
 
