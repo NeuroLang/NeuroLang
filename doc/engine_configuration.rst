@@ -775,7 +775,9 @@ Queries computing probabilities do not read live relations.  Each query
 asked is logged (``neurolang_apps.utils.sparql_endpoint``, at
 ``log_level``) with its endpoint, rows or refusal, time and text, and the
 REPL shows it in the log of the query that asked it, the records at the
-default ``log_level`` and above.
+default ``log_level`` and above. A part of a body that is not asked in one
+query is logged too, with the reason (*not asked in one query (a join of
+columns by position, or a cross product)*), before its atoms are asked.
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are
@@ -783,6 +785,54 @@ asked together, ``batch_iris`` IRIs in a ``VALUES`` per query
 (``SELECT ?c ?v0 ?v1 WHERE { VALUES ?c { <p> <q> } ?v0 ?c ?v1 . }``), not one query
 each; a batch over ``max_rows`` or that the endpoint refuses is asked one by
 one.  A rule that reads a relation with no rows is not evaluated.
+
+The live atoms of a rule body that read one endpoint are asked together,
+in one query of their join: ``p(x, y), q(y, z)`` asks
+``SELECT DISTINCT ?x ?y ?z WHERE { ?x <p> ?y . ?y <q> ?z . }``, the
+endpoint joining them on their shared variables, with the IRIs of the body
+in ``VALUES`` as asked above.  The chase translates the body into
+relational algebra as always; each largest part of the plan reading live
+relations of one endpoint that SPARQL is asked becomes one query, else its
+joins of them do (``PushToSources`` in ``nl_core``, ``SparqlPattern`` in
+``sparql_pushdown``), and the rest runs here.  A comparison of a column
+with a constant (``<``, ``<=``, ``>``, ``>=``, ``!=``, ``==``) is a
+``FILTER`` that keeps the rows SPARQL does not compare as Python does (an
+order of texts excepted, made here: endpoints collate them differently, Java
+ones by UTF-16 code units): an
+integer constant filters the ``xsd:integer`` literals, a text the
+``xsd:string`` ones (an integer by the cast of its text, so that an ill-typed
+``"abc"^^xsd:integer``, an error in SPARQL, is kept), and the rows are compared
+here too, as are those of the other datatypes (a date, a decimal, a double);
+a text with a code point escape (``\u0041``), which SPARQL reads first, or a
+line break is neither in ``VALUES`` nor in a ``FILTER``; values Python does
+not compare (a text and a number) have each atom asked on its own, as a comparison
+of an IRI with a number or a condition of a function do, and a class that the
+ontology's axioms make a rule (the subclasses of a class).  A comparison of two
+columns is not pushed, but the join under it is.  A negated atom whose
+variables are the body's is a ``MINUS`` of the join of the body and that atom:
+``p(x, y), ~q(x)`` asks ``?x <p> ?y . MINUS { ?x <p> ?y . ?x a <q> . }``.  A
+row taken away has the terms of a row of the body, so comparing terms takes
+away the rows that comparing values does, but for the join itself (a literal
+of the text of an IRI of the negated atom is not taken away, see below); that
+join is not asked if it compares a constant here, or a literal.  A negated
+atom with all the body's variables, ``p(x), ~q(x)``, is a ``MINUS`` of itself
+(``?x a <p> . MINUS { ?x a <q> . }``) if each variable is a subject in both,
+else it is compared here.  Atoms sharing no variable (a cross product) are
+not asked together, nor is a group joined on a variable that is not a subject
+in both atoms it joins (``p(x, y), q(z, y)``, ``p(x, y), q(y)``), which may
+compare a literal with an IRI of its text; such a join is made here.  The rows of a pushed part,
+joined or filtered, are typed as a whole, so a column's type may differ from
+that of the same atoms asked one by one when its values mix types: those make
+a column of ``52`` and ``"x"`` texts, so that ``"52" != 52``, where the
+``FILTER`` compares ``52`` as an integer and drops it.  A pushed
+join is on subjects, IRIs or blank nodes, never literals, so it compares terms as
+the rows are compared (a variable twice in an atom, ``p(x, x)``, is the one case
+where a literal of the text of the subject's IRI is not kept), and
+a column of numbers joined with one of IRIs gives no rows rather than an error;
+likewise, a comparison is made on the rows of the join only, so a text compared
+with a number is an error only if the join keeps it, and a number beyond
+64 bits compared with a column that is not of numbers answers, where the atoms
+asked one by one raise ``OverflowError``.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),

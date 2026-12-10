@@ -30,6 +30,17 @@ Unreleased
   one of whose positive atoms reads a relation with no rows (Ubergraph:
   the label query of Uberon from 321 s to 12 s, a class with 727
   subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints: the live atoms of a rule body that read one
+  endpoint are asked in one ``SELECT DISTINCT`` of their join, on the
+  variables that are subjects in both atoms they join (never a literal),
+  instead of one query each joined here
+  (``OnDemandRelationalAlgebraSet.rows_of_plan``, ``PushToSources`` in the
+  chase).  A comparison with a constant is in that query too, as a
+  ``FILTER`` of the literals SPARQL compares as NeuroLang does, and a
+  negated atom, as a ``MINUS`` (of its join with the body, or of itself if
+  it has the body's variables, all subjects).  A join that the endpoint
+  rejects or does not answer in time is asked atom by atom; the log of the
+  query says why a part of a body is not asked in one query.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

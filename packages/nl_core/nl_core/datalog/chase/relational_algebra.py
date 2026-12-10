@@ -10,16 +10,23 @@ from nl_expr.exceptions import (
     UnboundVariablesError,
     WrongArgumentsInPredicateError,
 )
-from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.expression_walker import ExpressionWalker, ReplaceSymbolWalker
+from nl_expr.expressions import (
+    Constant, Expression, FunctionApplication, Symbol,
+)
+from nl_expr.expression_walker import (
+    ExpressionWalker, ReplaceSymbolWalker, add_match,
+)
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
-from ...relational_algebra import (ColumnInt, Product, Projection,
+from ...relational_algebra import (ColumnInt, NaryNaturalJoin,
+                                   Product, Projection,
                                    RelationalAlgebraOptimiser,
-                                   PushInSelections,
-                                   RelationalAlgebraSolver, Selection, eq_,
-                                   str2columnstr_constant)
-from ...relational_algebra.optimisers.columns import _ra_columns
+                                   PushInSelections, RelationalAlgebraSolver,
+                                   Selection, eq_, str2columnstr_constant)
+from ...relational_algebra.optimisers.columns import ra_columns
+from ...relational_algebra.optimisers.join_ordering import (
+    connected_components, flatten_joins, is_join,
+)
 from nl_expr.type_system import Unknown, is_leq_informative
 from ...utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
 from ..expression_processing import extract_logic_free_variables
@@ -184,6 +191,34 @@ class NamedRelationalAlgebraOptimiser(
     pass
 
 
+class _RelationsOf(ExpressionWalker):
+    """The relations an expression reads, by occurrence: its symbols and
+    its constant sets, whose rows are not searched."""
+
+    def __init__(self):
+        self.relations = []
+
+    @add_match(Symbol)
+    def symbol(self, symbol):
+        self.relations.append(symbol)
+        return symbol
+
+    @add_match(Constant[AbstractSet])
+    def relation(self, relation):
+        self.relations.append(relation)
+        return relation
+
+    @add_match(Constant)
+    def constant(self, constant):
+        return constant
+
+
+def _relations_of(expression):
+    walker = _RelationsOf()
+    walker.walk(expression)
+    return walker.relations
+
+
 class _RelationsOrEmpty(ChainMap):
     """The relations of its mappings, the first holding them first, and
     an empty relation for a symbol of none."""
@@ -192,6 +227,75 @@ class _RelationsOrEmpty(ChainMap):
         return Constant[AbstractSet](
             WrappedRelationalAlgebraSet(), verify_type=False
         )
+
+
+class PushToSources(ExpressionWalker):
+    """
+    Replace each largest part of a plan reading on-demand relations of one
+    source only, two atoms at least, by the rows the source gives for it
+    (:meth:`OnDemandRelationalAlgebraSet.rows_of_plan
+    <..wrapped_collections.OnDemandRelationalAlgebraSet.rows_of_plan>`),
+    kept in *cache* for the query. A part the source cannot ask has its
+    parts asked instead; those of a join are its operands of one source
+    linked by shared columns, a cross product being not asked at once.
+    """
+
+    def __init__(self, on_demand, cache, atoms):
+        self.on_demand = on_demand
+        self.cache = cache
+        self.atoms = atoms  # of the rule body, which bind constants
+
+    def _source(self, expression):
+        """The source of the on-demand relations *expression* reads only,
+        or None."""
+        sources = {
+            self.on_demand[r].source
+            if isinstance(r, Symbol) and r in self.on_demand else None
+            for r in _relations_of(expression)
+        }
+        return sources.pop() if len(sources) == 1 else None
+
+    def _rows(self, expression):
+        """The rows the source of *expression* gives for it, *expression*
+        if it refuses it, or None."""
+        source, atoms = self._source(expression), _relations_of(expression)
+        if source is None or len(atoms) < 2:
+            return None
+        key = source, expression, self.atoms
+        if key not in self.cache:
+            self.cache[key] = self.on_demand[atoms[0]].rows_of_plan(
+                expression, {s: self.on_demand[s] for s in atoms}, self.atoms
+            )
+        return self.cache[key]
+
+    @add_match(Expression, is_join)
+    def join(self, join):
+        operands = flatten_joins(join)
+        sources = [self._source(o) for o in operands]
+        parts = {}
+        for component in connected_components([
+            set() if s is None else {(s, c) for c in ra_columns(o)}
+            for s, o in zip(sources, operands)
+        ]):
+            plan = NaryNaturalJoin(tuple(operands[i] for i in component))
+            rows = self._rows(plan)
+            if rows is None:
+                parts.update((i, self.walk(operands[i])) for i in component)
+            elif rows == plan:  # refused: its atoms are asked one by one
+                parts.update((i, operands[i]) for i in component)
+            else:
+                parts[component[0]] = rows
+        parts = [parts[i] for i in sorted(parts)]
+        if len(parts) == len(operands) and all(
+            map(operator.is_, parts, operands)
+        ):
+            return join
+        return parts[0] if len(parts) == 1 else NaryNaturalJoin(tuple(parts))
+
+    @add_match(Expression)
+    def part(self, expression):
+        rows = self._rows(expression)
+        return self.process_expression(expression) if rows is None else rows
 
 
 class ChaseNamedRelationalAlgebraMixin:
@@ -350,7 +454,8 @@ class ChaseNamedRelationalAlgebraMixin:
 
         return res
 
-    def ra_symbol_table(self, predicates, instance, restriction_instance):
+    def ra_symbol_table(self, predicates, instance, restriction_instance,
+                        plan=None):
         """
         Return the symbol table the RA plan of ``predicates`` runs on.
 
@@ -364,7 +469,8 @@ class ChaseNamedRelationalAlgebraMixin:
         A predicate whose value in the program is a constant holding an
         :class:`~..wrapped_collections.OnDemandRelationalAlgebraSet` is
         bound to the rows that set gives for the atoms reading it, kept
-        by the chase for the whole query (:meth:`_on_demand_rows`).
+        by the chase for the whole query (:meth:`_on_demand_rows`), unless
+        the RA *plan* no longer reads it (:meth:`_push_to_sources`).
         """
         symbol_table = _RelationsOrEmpty({}, instance)
         positive = {
@@ -393,12 +499,19 @@ class ChaseNamedRelationalAlgebraMixin:
                     symbol_table[k].value | v.value,
                     auto_infer_type=False, verify_type=False,
                 )
+        read = None
+        if plan is not None and used & self._sourced_relations().keys():
+            read = {r for r in _relations_of(plan) if isinstance(r, Symbol)}
         program_symbols = self.datalog_program.symbol_table
         for k in used:
             stored = program_symbols.get(k)
-            if isinstance(stored, Constant) and isinstance(
+            if not (isinstance(stored, Constant) and isinstance(
                 stored.value, OnDemandRelationalAlgebraSet
-            ):
+            )):
+                continue
+            if read is not None and k not in read:
+                symbol_table[k] = stored  # asked with its source's others
+            else:
                 symbol_table[k] = self._on_demand_rows(
                     k, stored.value, self._relational_atoms(predicates)
                 )
@@ -439,6 +552,18 @@ class ChaseNamedRelationalAlgebraMixin:
             if rows is not None and rows.value.is_empty():
                 return True
         return False
+
+    def _push_to_sources(self, ra_code, predicates):
+        """*ra_code*, the plan of the *predicates*, with each part reading
+        on-demand relations of one source replaced by the rows the source
+        gives for it, once per query (:class:`PushToSources`)."""
+        on_demand = self._sourced_relations()
+        if not on_demand:
+            return ra_code
+        cache = self.__dict__.setdefault("pushed_rows", {})
+        return PushToSources(
+            on_demand, cache, self._relational_atoms(predicates)
+        ).walk(ra_code)
 
     @_cached_in_chase
     def _sourced_relations(self):
@@ -540,18 +665,19 @@ class ChaseNamedRelationalAlgebraMixin:
         *columns* only if given (see :meth:`_head_columns`).
         """
         predicates = tuple(rule_predicates_iterator)
-        symbol_table = self.ra_symbol_table(
-            predicates, instance, restriction_instance
-        )
-
         if len(predicates) == 0:
             return [{}]
 
-        self._check_predicate_arities(predicates, symbol_table)
-
-        ra_code = self.translate_conjunction_to_named_ra(
-            Conjunction(predicates), columns
+        self._check_predicate_arities(predicates)
+        ra_code = self._push_to_sources(
+            self.translate_conjunction_to_named_ra(
+                Conjunction(predicates), columns
+            ), predicates
         )
+        symbol_table = self.ra_symbol_table(
+            predicates, instance, restriction_instance, ra_code
+        )
+        self._check_predicate_arities(predicates, symbol_table)
 
         LOG.info('About to execute RA query %s', ra_code)
         result = RelationalAlgebraSolver(symbol_table).walk(ra_code)
@@ -617,7 +743,7 @@ class ChaseNamedRelationalAlgebraMixin:
         """
         if not columns:
             return ra_code
-        available = _ra_columns(ra_code)
+        available = ra_columns(ra_code)
         kept = tuple(map(str2columnstr_constant, columns))
         # An operation may not tell all its columns (a region destroyed in
         # points): the projection is only made when it has all of the head's.

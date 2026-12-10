@@ -340,7 +340,9 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
     <nl_core.datalog.chase.relational_algebra.ChaseNamedRelationalAlgebraMixin.ra_symbol_table>`).
     """
 
-    #: What the relations asked together share (their source), or None.
+    #: What the relations asked together share (their source), or None:
+    #: a join of relations of one source is asked of it at once
+    #: (:meth:`rows_of_plan`).
     source = None
 
     def rows(self, atoms):
@@ -353,6 +355,15 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
         symbol), read without constants, asked of it at once, as constants
         by symbol; a relation left out, or None, gives its own rows
         (:meth:`rows`)."""
+        return None
+
+    def rows_of_plan(self, plan, relations, atoms):
+        """The rows of the relational algebra *plan*, reading the on-demand
+        *relations* of this source only (by symbol), for the *atoms* of the
+        rule body that read them (:meth:`rows`), as a constant; *plan*
+        itself if the source refuses it, each relation giving then its rows
+        (:meth:`rows`); or None if the source cannot ask it, its parts
+        being asked instead."""
         return None
 
 

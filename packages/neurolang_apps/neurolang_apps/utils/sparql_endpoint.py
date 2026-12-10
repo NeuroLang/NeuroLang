@@ -319,10 +319,43 @@ class LiveSet(OnDemandRelationalAlgebraSet):
 
     @property
     def source(self):
-        """The endpoint and its limits: the live relations that are asked
-        together (:meth:`rows_of_source`)."""
+        """The endpoint and its limits: the live relations asked together
+        in a query of their join (:meth:`rows_of_plan`)."""
         relation = self.relation
         return relation.endpoint, relation.limits, relation.unconfined
+
+    def rows_of_plan(self, plan, relations, atoms):
+        """The rows of the *plan* of the live *relations* (LiveSets, by
+        symbol), asked of their endpoint in one ``SELECT``
+        (:class:`SparqlPattern`), with the constants bound as the *atoms* of
+        the body bind them (:meth:`bound`); *plan* itself if the endpoint
+        refuses it, or None if it is not asked (:class:`NotPushed`)."""
+        from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
+
+        try:
+            rows = fetch_pattern(self.relation, SparqlPattern(
+                {s: r.relation for s, r in relations.items()},
+                _limits(self.relation)["text_languages"],
+                {s: r.bound([a for a in atoms if a.functor == s])
+                 for s, r in relations.items()},
+            ).walk(plan))
+        except NotPushed as error:
+            _log(self.relation, "SPARQL %s: not asked in one query (%s)",
+                 self.relation.endpoint, error)
+            return None
+        except ConfinedError:
+            raise  # an OSError the session is refused, not one of the asking
+        except (EndpointError, OSError, TypeError) as error:
+            # too big, rejected by the endpoint, or not answering (a time
+            # limit, a dropped connection), or of values Python does not
+            # compare (a text and a number): each atom is asked alone, and
+            # gives its own error, if any
+            _log(self.relation, "SPARQL %s: the join falls back to its atoms "
+                 "(%s)", self.relation.endpoint, error)
+            return plan
+        return Constant[AbstractSet[Tuple[(Unknown,) * rows.arity]]](
+            rows, auto_infer_type=False, verify_type=False,
+        )
 
 
 def column_terms(constants, languages):

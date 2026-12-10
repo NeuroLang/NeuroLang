@@ -752,11 +752,16 @@ class ShowRAChaseMixin:
         predicates = tuple(rule_predicates_iterator)
         if not predicates:
             return []
+        translated = self.translate_conjunction_to_named_ra(
+            Conjunction(predicates), columns
+        )
+        pushed = self._push_to_sources(translated, predicates)
         symbol_table = self.ra_symbol_table(
-            predicates, instance, restriction_instance
+            predicates, instance, restriction_instance, pushed
         )
         plan = self._record_show_ra_plan(
-            predicates, symbol_table, restriction_instance
+            predicates, symbol_table, restriction_instance,
+            None if pushed is translated else pushed,
         )
         substitutions = super().obtain_substitutions(
             iter(predicates), instance, restriction_instance, columns=columns
@@ -817,10 +822,12 @@ class ShowRAChaseMixin:
         )
 
     def _record_show_ra_plan(
-        self, predicates, symbol_table, restriction_instance
+        self, predicates, symbol_table, restriction_instance, body_code=None
     ):
         """
-        Record the plan of the current rule evaluated on ``predicates``.
+        Record the plan of the current rule evaluated on ``predicates``,
+        whose body is ``body_code`` (the plan the chase evaluates, with
+        its joins pushed to their sources) if given.
 
         The :class:`RulePlan` recorded, or found recorded for the same
         delta bindings, is returned.
@@ -840,7 +847,8 @@ class ShowRAChaseMixin:
                 plan.iterations.append(iteration)
                 return plan
         conjunction = Conjunction(predicates)
-        body_code = self.translate_conjunction_to_named_ra(conjunction)
+        if body_code is None:
+            body_code = self.translate_conjunction_to_named_ra(conjunction)
         ra_code = body_code
         if rule is not None and is_aggregation_rule(rule):
             ra_code = aggregation_plan(rule, body_code)

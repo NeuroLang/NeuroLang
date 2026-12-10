@@ -18,7 +18,7 @@ from ..relational_algebra import (
 )
 from .columns import (
     _project_onto_operand,
-    _ra_columns,
+    ra_columns,
     _ra_columns_or_none,
 )
 
@@ -40,7 +40,7 @@ def _projection_distributes(operands, attributes):
     with other operands.
     """
     attributes = set(attributes)
-    col_sets = [set(_ra_columns(op)) for op in operands]
+    col_sets = [set(ra_columns(op)) for op in operands]
     return all(cols & attributes for cols in col_sets) and all(
         a & b <= attributes for a, b in combinations(col_sets, 2)
     )
@@ -54,7 +54,7 @@ def _distributed_projection_operands(projection):
     when there are several and the projection distributes over them,
     ``None`` otherwise.
     """
-    inner = _flatten_joins(projection.relation, with_products=True)
+    inner = flatten_joins(projection.relation, with_products=True)
     if len(inner) <= 1 or not _projection_distributes(
         inner, projection.attributes
     ):
@@ -62,7 +62,7 @@ def _distributed_projection_operands(projection):
     return inner
 
 
-def _flatten_joins(expr, with_products=False):
+def flatten_joins(expr, with_products=False):
     """
     Collect all join operands into a flat list.
 
@@ -90,7 +90,7 @@ def _flatten_joins(expr, with_products=False):
     else:
         children = expr.relations
     return [
-        op for child in children for op in _flatten_joins(child, with_products)
+        op for child in children for op in flatten_joins(child, with_products)
     ]
 
 
@@ -352,11 +352,11 @@ def _sort_join_operands(operands, sizes=()):
     """
     if len(operands) <= 2:
         return operands
-    col_sets = [_ra_columns(op) for op in operands]
+    col_sets = [ra_columns(op) for op in operands]
     return [operands[i] for i in _greedy_chain(col_sets, sizes, max, True)]
 
 
-def _connected_components(col_sets):
+def connected_components(col_sets):
     """
     Group indices of ``col_sets`` into components of the overlap graph.
 
@@ -396,14 +396,14 @@ def _group_operands_by_overlap(operands, sizes):
     column sets intersect. Estimated operand ``sizes`` are used as
     described in :func:`_greedy_chain`.
     """
-    col_sets = [set(_ra_columns(op)) for op in operands]
+    col_sets = [set(ra_columns(op)) for op in operands]
     return [
         _order_component_greedily(
             [operands[i] for i in component],
             [col_sets[i] for i in component],
             [sizes[i] for i in component],
         )
-        for component in _connected_components(col_sets)
+        for component in connected_components(col_sets)
     ]
 
 
@@ -422,7 +422,7 @@ def _order_component_greedily(operands, col_sets, sizes):
     return [operands[i] for i in _greedy_chain(col_sets, sizes, min, False)]
 
 
-def _is_join(expression):
+def is_join(expression):
     """Whether ``expression`` is a binary or an n-ary natural join."""
     return isinstance(expression, (NaturalJoin, NaryNaturalJoin))
 
@@ -430,8 +430,8 @@ def _is_join(expression):
 def _has_join_operand(expression):
     """Guard: True if a NaturalJoin has a join operand to flatten."""
     return (
-        _is_join(expression.relation_left)
-        or _is_join(expression.relation_right)
+        is_join(expression.relation_left)
+        or is_join(expression.relation_right)
     )
 
 
@@ -442,7 +442,7 @@ def _has_single_operand(expression):
 
 def _has_nested_join(expression):
     """Guard: True if an NaryNaturalJoin has a join operand to flatten."""
-    return any(_is_join(op) for op in expression.relations)
+    return any(is_join(op) for op in expression.relations)
 
 
 def _sorted_by_estimated_size(operands):
@@ -508,7 +508,7 @@ class FlattenAndReorderJoins(ew.PatternWalker):
         ))
 
     def _flatten_and_sort(self, expression):
-        operands = _sorted_by_estimated_size(_flatten_joins(expression))
+        operands = _sorted_by_estimated_size(flatten_joins(expression))
         return self.walk(NaryNaturalJoin(tuple(operands)))
 
 
@@ -538,7 +538,7 @@ def _has_eliminable_cross_product(operands):
     If all operands share columns with each other, FlattenAndReorderJoins
     already handles it. If no operands share columns, reordering won't help.
     """
-    col_sets = [set(_ra_columns(op)) for op in operands]
+    col_sets = [set(ra_columns(op)) for op in operands]
     overlaps = [bool(a & b) for a, b in combinations(col_sets, 2)]
     return any(overlaps) and not all(overlaps)
 
@@ -559,8 +559,8 @@ def _same_join_tree(expression, other):
 
 def _degenerate_natural_join(expression):
     """Guard: True if NaturalJoin(A, B) where A and B share no columns."""
-    left_cols = _ra_columns(expression.relation_left)
-    right_cols = _ra_columns(expression.relation_right)
+    left_cols = ra_columns(expression.relation_left)
+    right_cols = ra_columns(expression.relation_right)
     return bool(left_cols) and bool(right_cols) and not (left_cols & right_cols)
 
 
@@ -582,9 +582,9 @@ class DegenerateNaturalJoinToProduct(ew.PatternWalker):
 
 def _join_spine_has_product(expr):
     """
-    Check whether a Product is flattened by ``_flatten_joins``.
+    Check whether a Product is flattened by ``flatten_joins``.
 
-    Follow the nodes that :func:`_flatten_joins` recurses through when
+    Follow the nodes that :func:`flatten_joins` recurses through when
     ``with_products`` is set, that is joins, products, and projections
     distributing over several operands, and look for a Product among
     them.
@@ -615,7 +615,7 @@ def _join_with_eliminable_product(expression):
     """
     return _join_spine_has_product(expression) and (
         _has_eliminable_cross_product(
-            _flatten_joins(expression, with_products=True)
+            flatten_joins(expression, with_products=True)
         )
     )
 
@@ -624,7 +624,7 @@ def _is_product_free_join_chain(expression):
     """Guard: True if a NaturalJoin chains 3+ operands and no Product."""
     return (
         not _tree_contains_product(expression)
-        and len(_flatten_joins(expression)) > 2
+        and len(flatten_joins(expression)) > 2
     )
 
 
@@ -688,7 +688,7 @@ class GreedyJoinOrdering(ew.PatternWalker):
     @ew.add_match(NaturalJoin, _join_with_eliminable_product)
     def reorder_join(self, expression):
         return self._build_reordered(
-            _flatten_joins(expression, with_products=True)
+            flatten_joins(expression, with_products=True)
         )
 
     # Changes the expression: operands sharing columns are joined.
@@ -697,7 +697,7 @@ class GreedyJoinOrdering(ew.PatternWalker):
     )
     def reorder_product(self, expression):
         return self._build_reordered(
-            _flatten_joins(expression, with_products=True)
+            flatten_joins(expression, with_products=True)
         )
 
     # Sizes are resolved by the walker, out of reach of the guard. When
@@ -714,7 +714,7 @@ class GreedyJoinOrdering(ew.PatternWalker):
         when they are many (:func:`join_in_chunks`). Otherwise, only its operands are
         walked.
         """
-        operands = _flatten_joins(expression)
+        operands = flatten_joins(expression)
         sizes = self._sizes(operands)
         if not _sizes_known(sizes):
             return _walk_join_chain_operands(self, expression)
