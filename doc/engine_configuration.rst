@@ -848,6 +848,9 @@ with a number is an error only if the join keeps it, and a number beyond
 64 bits compared with a column that is not of numbers answers, where the atoms
 asked one by one raise ``OverflowError``.
 
+How a body is translated to SPARQL, and why the answers are exact, is
+described in :doc:`sparql_pushdown`.
+
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),
 whole addresses, kept next to the users file and given to the sessions,

@@ -103,6 +103,7 @@ See :doc:`repl` for the REPL, :doc:`tutorial` for a first walkthrough, and
    probabilistic_lifting
    inclusion_exclusion
    engine_configuration
+   sparql_pushdown
    query_assistant
    repl_server
    tutorial_python
