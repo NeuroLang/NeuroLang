@@ -58,8 +58,8 @@ Unreleased
   asked at once: its rows are filtered afterwards, and by the endpoint
   too for the string builtins of ``functions`` in ``sparql_endpoint.yaml``
   (``str_contains``, ``strstarts``, ``strends``, ``startswith`` as
-  ``CONTAINS``, ``STRSTARTS``, ``STRENDS``; ``lcase``, ``ucase`` and
-  ``strlen`` compared with a constant), a literal that is not a text
+  ``CONTAINS``, ``STRSTARTS``, ``STRENDS``; ``strlen`` above a number),
+  a literal that is not a text
   passing to be tested here only.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no

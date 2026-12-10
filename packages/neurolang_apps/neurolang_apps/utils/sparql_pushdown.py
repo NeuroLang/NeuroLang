@@ -301,7 +301,7 @@ class SparqlPattern(ExpressionWalker):
         if len(columns) != 1:
             raise NotPushed("a function of no column, or of two")
         variable = self._column(pattern, columns[0])
-        at = args.index(columns[0])
+        at = next(i for i, a in enumerate(args) if a.type in COLUMNS)
 
         def test(value, constant):
             return function(*(value if i == at else constant
@@ -334,10 +334,11 @@ class SparqlPattern(ExpressionWalker):
             return compare(function(value), constant)
         sparql = self._sparql(function, applied.args, variable)
         literal = literal_n3(rdflib.Literal(constant.value))
-        if sparql is not None and literal is not None and (
-            not isinstance(constant.value, str)
-            or compare in (operator.eq, operator.ne)  # texts: as SPARQL
-        ):  # orders them (PUSHED_LITERALS)
+        if sparql is not None and literal is not None and isinstance(
+            constant.value, (int, float)
+        ) and not isinstance(constant.value, bool) and compare in (
+            operator.gt, operator.ge  # a length of UTF-16 units or bytes,
+        ):  # as some endpoints count, is at least Python's: a superset
             sparql = (f"{sparql[0]} {SPARQL_OPERATORS[compare]} "
                       + literal.replace("{", "{{").replace("}", "}}"),
                       sparql[1])

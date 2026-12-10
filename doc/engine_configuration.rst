@@ -754,8 +754,6 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
      strstarts: STRSTARTS({0}, {1})
      strends: STRENDS({0}, {1})
      startswith: STRSTARTS({1}, {0})
-     lcase: LCASE({0})
-     ucase: UCASE({0})
      strlen: STRLEN({0})
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or

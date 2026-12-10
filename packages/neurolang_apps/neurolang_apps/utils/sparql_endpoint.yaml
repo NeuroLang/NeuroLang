@@ -2,8 +2,9 @@
 # engine's ontologies with `endpoint`, or the REPL's .ontology ENDPOINT
 # --query/--graph/--classes-under; `live` too, for max_rows and timeout),
 # how the predicates of a live one are named (`names`), and the SPARQL of
-# the string builtins of a live query (`functions`; REGEX is not one: its
-# regular expressions are XPath's, not Python's).
+# the string builtins of a live query (`functions`; not REGEX, LCASE or
+# UCASE: their regular expressions and case mappings are the endpoint's,
+# not Python's; STRLEN with > and >= only).
 # They are read by sparql_endpoint.py, the one place they are written; an
 # entry may change them, and doc/engine_configuration.rst quotes them, which
 # the tests check.
@@ -21,6 +22,4 @@ functions:               # the SPARQL of a builtin of a column in a live query (
   strstarts: STRSTARTS({0}, {1})
   strends: STRENDS({0}, {1})
   startswith: STRSTARTS({1}, {0})
-  lcase: LCASE({0})
-  ucase: UCASE({0})
   strlen: STRLEN({0})

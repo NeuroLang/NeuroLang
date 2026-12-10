@@ -1462,7 +1462,8 @@ def test_a_function_of_a_column_and_a_constant_filters_the_join_asked(
     ("strstarts(n, 'ac')", 'STRSTARTS(STR(?', {"e1", "e2"}),
     ("strends(n, 'me')", 'STRENDS(STR(?', {"e1", "e2"}),
     ("startswith('ac', n)", 'STRSTARTS(STR(?', {"e1", "e2"}),
-    ("(ucase(n) != 'ACME')", 'UCASE(STR(?', set()),
+    ("(ucase(n) != 'ACME')", None, set()),  # case mappings differ
+    ("strstarts(acmex, 'acmex')", 'STRSTARTS(STR(?', set()),
     ("(strlen(n) > 3)", 'STRLEN(STR(?', {"e1", "e2"}),
     ("(strlen(n) > 4)", 'STRLEN(STR(?', set()),
 ])
@@ -1477,8 +1478,10 @@ def test_a_string_builtin_of_a_column_is_a_filter_of_the_join(
                  "ucase", "strlen"):
         nl.add_symbol(engine_registry.builtin_function(name), name=name)
     answer = nl.execute_datalog_program(
-        f"ans(x) :- worksFor(x, c), name(x, n), {condition}"
+        f"ans(x) :- worksFor(x, c), name(x, n), {condition}".replace(
+            "strstarts(acmex", "name(x, acmex), strstarts(acmex"
+        )
     )
     assert {x[len(EX):] for (x,) in answer} == wanted
     (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
-    assert sparql in select
+    assert sparql in select if sparql else "FILTER" not in select
