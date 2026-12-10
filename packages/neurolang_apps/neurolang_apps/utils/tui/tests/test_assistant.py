@@ -672,6 +672,32 @@ def test_explain_without_a_query_or_with_an_arg_says_the_usage(app):
     assert "Usage: .explain" in output(app)
 
 
+def test_describe_puts_the_last_query_in_words(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    events = []
+    app.agent_events = events.append
+    client = script(
+        app, "The studies that mention the term pain.",
+        '["The studies mentioning pain"]',
+    )
+    app._run_line(".describe")
+    assert not app.failed and len(client.requests) == 2
+    assert "The studies that mention the term pain." in output(app)
+    assert app.pending_input == (
+        "% The studies mentioning pain\nans(s) :- mentions(s, 'pain')"
+    )
+    (done,) = events
+    assert done["event"] == "done" and done["valid"]
+    assert done["explanation"] == "The studies that mention the term pain."
+
+
+def test_describe_without_a_query_or_with_an_arg_says_the_usage(app):
+    app._run_line(".describe")
+    assert app.failed and "Run a query first" in output(app)
+    app._run_line(".describe ans(s) :- study(s)")
+    assert "Usage: .describe" in output(app)
+
+
 def test_explain_reports_provider_errors(app):
     from neurolang_apps.utils.llm import LLMError
 

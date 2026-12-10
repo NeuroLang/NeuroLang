@@ -334,6 +334,9 @@ Under an answer of the assistant, *In plain words* lists the rules of the
 query in words (the comment line above each, else how the graph says the rule
 combines its atoms); selecting one selects its rule in the box and its node in
 the graph, and selecting those marks it.
+The *Describe* button (``.describe``) does the same for any query, one the
+assistant did not write: it asks the assistant for the query in English and
+for a comment line on each rule, which it puts in the query box.
 
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.
@@ -374,7 +377,8 @@ The query assistant
 -------------------
 
 ``.ask QUESTION`` writes a query answering a question in English with a
-large language model, and ``.explain`` reads the last query in English; see
+large language model, ``.explain`` reads the last query in English, and
+``.describe`` also writes a comment line on each of its rules; see
 :doc:`query_assistant`. In the browser, the box above the code takes the
 question, with your own API key; *Past questions*, under it, keeps each
 question with the query it gave, to put that query back in the box or ask
@@ -466,7 +470,7 @@ Every command
      - the program as rewritten for the solver, and its relational algebra
        plans (see :ref:`appendix-b-datalog`)
      - both
-   * - ``.ask``, ``.explain``, ``.llm``, ``.rate``, ``.refine``
+   * - ``.ask``, ``.explain``, ``.describe``, ``.llm``, ``.rate``, ``.refine``
      - the query assistant (see :doc:`query_assistant`)
      - both
    * - ``.transcript PATH``

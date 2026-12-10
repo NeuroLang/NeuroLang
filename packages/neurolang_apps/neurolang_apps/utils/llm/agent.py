@@ -618,6 +618,19 @@ class Agent:
             ),
         ).text.strip()
 
+    def describe(self, query: str, question: str = "") -> AgentResult:
+        """
+        Return the *query* in words, in a result whose ``explanation`` is
+        the query in English (:meth:`explain`) and whose ``commented`` is
+        the query with a comment line on each rule (:meth:`_comment`, for
+        the *question* it answers, if known; empty if that failed).
+        """
+        self.asked = 0
+        result = AgentResult(language=self.language, query=query, valid=True)
+        result.explanation = self.explain(query)
+        self._comment(result, question)
+        return result
+
     def _user_message(self, question: str) -> str:
         """Return the message asking for *question*, or, if a previous
         attempt is to be refined, for the change of its query."""

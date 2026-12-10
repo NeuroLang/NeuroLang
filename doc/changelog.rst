@@ -33,6 +33,8 @@ Unreleased
   rules in words (the comment line above each rule, else how the graph says the
   rule combines its atoms), linked to the rule in the box and the node of the
   graph the same way.
+  The new ``.describe`` command, and the page's *Describe* button, put the last
+  query in words, a summary and a comment line on each rule, for any query.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of

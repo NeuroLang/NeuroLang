@@ -601,25 +601,16 @@ def _run_assistant(
         )
 
 
-@command(
-    ".explain", "Read the last query in English with the assistant",
-    ".explain",
-)
-def cmd_explain(app, arg: str) -> None:
-    """Print the last query that ran, translated into English."""
+def _with_agent(app, use):
+    """
+    Return ``use(agent)``, the agent of the session's assistant answering
+    for the last query, or None, after telling why, if it could not: no
+    assistant, a failed request, an interruption.
+    """
     from neurolang_apps.utils.llm import LLMConfigError, LLMError
 
-    if arg.strip():
-        app.failed = True
-        app.console.print("[yellow]Usage: .explain[/yellow]")
-        return
-    if app.last_query is None:
-        app.failed = True
-        app.console.print("[yellow]Run a query first.[/yellow]")
-        return
     if not _llm_available(app):
-        return
-    (program,) = app.last_query
+        return None
     state = app.assistant
     try:
         config = state.config()
@@ -628,18 +619,66 @@ def cmd_explain(app, arg: str) -> None:
             app, provider, config.assistant, "datalog", state.strategy,
             client=state.client,
         )
-        english = call_interruptibly(
-            lambda: agent.explain(program), app._print_stuck_hint
-        )
+        return call_interruptibly(lambda: use(agent), app._print_stuck_hint)
     except KeyboardInterrupt:
         app.failed = True
         app.console.print("[yellow]Interrupted[/yellow]")
-        return
     except (LLMConfigError, LLMError) as exc:
         app.failed = True
         app.console.print(f"[red]{escape(str(exc))}[/red]")
+    return None
+
+
+def _last_query_or_usage(app, arg: str, usage: str):
+    """Return the last query, or None after telling why not: *arg* is not
+    empty, or no query has run."""
+    if arg.strip():
+        app.failed = True
+        app.console.print(f"[yellow]Usage: {usage}[/yellow]")
+    elif app.last_query is None:
+        app.failed = True
+        app.console.print("[yellow]Run a query first.[/yellow]")
+    else:
+        return app.last_query[0]
+    return None
+
+
+@command(
+    ".explain", "Read the last query in English with the assistant",
+    ".explain",
+)
+def cmd_explain(app, arg: str) -> None:
+    """Print the last query that ran, translated into English."""
+    program = _last_query_or_usage(app, arg, ".explain")
+    if program is None:
         return
-    app.console.print(Text("Reads as: " + english, style="dim italic"))
+    english = _with_agent(app, lambda agent: agent.explain(program))
+    if english is not None:
+        app.console.print(Text("Reads as: " + english, style="dim italic"))
+
+
+@command(
+    ".describe", "Put the last query in words with the assistant: what it "
+    "does, and a comment line on each rule", ".describe",
+)
+def cmd_describe(app, arg: str) -> None:
+    """Show the last query in words: its summary, and its rules under a
+    comment line each, in the prompt."""
+    program = _last_query_or_usage(app, arg, ".describe")
+    if program is None:
+        return
+    state = app.assistant
+    question = state.last_run[0] if state.last_ran == app.last_query else ""
+    result = _with_agent(
+        app, lambda agent: agent.describe(program, question)
+    )
+    if result is None:
+        return
+    if app.agent_events:
+        app.agent_events(_done_event(result))
+    _show_summary(app, result)
+    if result.commented:
+        app.pending_input = result.commented
 
 
 def _say(app):

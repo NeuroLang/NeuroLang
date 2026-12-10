@@ -1367,7 +1367,7 @@ $("format").addEventListener("click", () => {
   formatQuery();
   $("format").closest("details").open = false;
 });
-$("explain").addEventListener("click", () => run(".explain"));
+$("explain").addEventListener("click", () => run(SETTINGS.summary.describe_command));
 // A menu (Docs, More, the Download of a table) closes with Escape, which gives the focus back to its
 // button, and with a click anywhere else.
 const openMenus = () => document.querySelectorAll("details.nav-menu[open], details.menu[open], details.rt-menu[open]");
