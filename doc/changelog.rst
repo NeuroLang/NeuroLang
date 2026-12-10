@@ -46,27 +46,36 @@ Unreleased
   ``text_languages``), so that an entity named by its label is found by
   index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
   Ubergraph in 0.6 s.
+- Live SPARQL endpoints: the text functions of the engines are in the query
+  too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
+  (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
+  a column and a text, and ``strlen`` of a column compared with a number
+  (only ``>`` and ``>=``, as an endpoint's length is never less than
+  Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
+  in the query as a pre-filter, as listed in ``loose_text_functions`` of
+  ``sparql_endpoint.yaml`` (an endpoint may map the case of some letters
+  otherwise than Python: ``[]`` pushes none), their rows filtered here too; the rows the endpoint
+  cannot judge are kept and filtered here, so that the answers are those of
+  Python.  A ``regex`` is asked only if Python and the endpoints read it
+  alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no
+  ``.``, ``$``, flags or escapes).  A comparison of two
+  columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
+  class named by its label, those whose IRI contains a text, on Bgee in
+  0.7 s.
 - Live SPARQL endpoints: a bind join.  A live atom without constants
   whose variable another atom of the body binds to at most
   ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
-  a derived relation) is asked for those values only, in ``VALUES``: ten
-  gyri by label on Bgee in 0.7 s, instead of every label refused at
-  ``max_rows``.  Magic sets no longer takes a relation read on demand,
-  which holds no rows until it is asked, for a small relation binding the
-  query's variables: the query answered nothing without asking.  A test
-  of a column with a constant (``str_contains(g, 'ENSG')``) keeps a join
-  asked at once: its rows are filtered afterwards, and by the endpoint
-  too for the string builtins of ``functions`` in ``sparql_endpoint.yaml``
-  (``str_contains``, ``strstarts``, ``strends``, ``startswith`` as
-  ``CONTAINS``, ``STRSTARTS``, ``STRENDS``; ``strlen`` above a number),
-  a literal that is not a text
-  passing to be tested here only.  A comparison of two columns of a join
-  asked at once is a ``FILTER`` too, for two integers or the inequality
-  of two IRIs or texts with no language, and compared here as well.
-  An aggregation rule is evaluated as a ``GroupByAggregation`` of the plan
-  of its body; a ``count`` of live relations of one endpoint is asked as
-  a ``GROUP BY`` of the text of the terms, when all are IRIs or texts
-  (else the rows are asked and counted here).
+  a derived relation, a live atom with a constant, asked first) is asked
+  for those values only, in ``VALUES``: ten gyri by label on Bgee in 0.7 s,
+  instead of every label refused at ``max_rows``; the genes expressed in a
+  gyrus named by its label, under a condition of a function, in 1 s.
+  Magic sets no longer takes a relation read on demand, which holds no rows
+  until it is asked, for a small relation binding the query's variables:
+  the query answered nothing without asking.  An aggregation rule is
+  evaluated as a ``GroupByAggregation`` of the plan of its body; a ``count``
+  of live relations of one endpoint is asked as a ``GROUP BY`` of the text
+  of the terms, when all are IRIs or texts (else the rows are asked and
+  counted here).
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

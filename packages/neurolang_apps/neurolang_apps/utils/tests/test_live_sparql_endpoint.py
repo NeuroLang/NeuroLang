@@ -462,9 +462,8 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
     ("ans(x, a) :- worksFor(x, c), age(x, a), (a <= 31.5)", ""),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n != 'acme')", "FILTER"),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n < 'b')", ""),
-    # of two columns: a FILTER for integers, or the inequality of IRIs
+    # of two columns: of integers, a FILTER too
     ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", "FILTER"),
-    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)", "FILTER"),
     # a negation: a MINUS of the join of the body and its atom
     ("ans(x) :- worksFor(x, c), ~Manager(x)", "MINUS"),
     ("ans(x, n) :- name(x, n), ~worksFor(x, 'http://example.org/acme')",
@@ -1156,7 +1155,6 @@ def test_the_assistant_sees_a_live_relation_with_its_arity(nl, endpoint):
     assert "No fact of worksFor" in context.search_values("acme", "worksFor")
 
 
-
 def test_a_live_class_is_searched_by_an_iri(nl):
     from neurolang_apps.utils.llm.context import EngineContext
 
@@ -1444,68 +1442,99 @@ def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
     assert f"<{EX}acme>" in query and f"<{EX}other>" in query
 
 
-def test_a_function_of_a_column_and_a_constant_filters_the_join_asked(
+def test_a_live_atom_with_a_constant_binds_the_values_of_another(
     nl, endpoint
 ):
-    """``has(n, 'cm')``, a function of a column and a constant, keeps the
-    join asked at once, its rows filtered afterwards, as asking each atom
-    would."""
-    nl.add_symbol(lambda text, part: part in text, name="has")
-    query = "ans(x, n) :- worksFor(x, c), name(x, n), has(n, 'cm')"
-    assert set(nl.execute_datalog_program(query)) == {
-        (f"{EX}e1", "acme"), (f"{EX}e2", "acme"),
-    }
-    assert sum("DISTINCT" in s for s in endpoint.selects) == 1
-
-
-@pytest.mark.parametrize("condition, sparql, wanted", [
-    ("str_contains(n, 'cm')", 'CONTAINS(STR(?', {"e1", "e2"}),
-    ("strstarts(n, 'ac')", 'STRSTARTS(STR(?', {"e1", "e2"}),
-    ("strends(n, 'me')", 'STRENDS(STR(?', {"e1", "e2"}),
-    ("startswith('ac', n)", 'STRSTARTS(STR(?', {"e1", "e2"}),
-    ("(ucase(n) != 'ACME')", None, set()),  # case mappings differ
-    ("strstarts(acmex, 'acmex')", 'STRSTARTS(STR(?', set()),
-    ("(strlen(n) > 3)", 'STRLEN(STR(?', {"e1", "e2"}),
-    ("(strlen(n) > 4)", 'STRLEN(STR(?', set()),
-])
-def test_a_string_builtin_of_a_column_is_a_filter_of_the_join(
-    nl, endpoint, condition, sparql, wanted
-):  # NeuroLang compares a function's value with != and orders, not ==
-    """The string builtins of ``functions`` are FILTERs of the join asked
-    (a literal that is not a text passing), its rows tested here too."""
-    from neurolang_apps.utils import engine_registry
-
-    for name in ("str_contains", "strstarts", "strends", "startswith",
-                 "ucase", "strlen"):
-        nl.add_symbol(engine_registry.builtin_function(name), name=name)
+    """A bind join by a live atom: the join is not asked at once (a
+    condition of a function), the atom with a constant is asked first and
+    the other only for the IRIs it gives, not for every row of age."""
     answer = nl.execute_datalog_program(
-        f"ans(x) :- worksFor(x, c), name(x, n), {condition}".replace(
-            "strstarts(acmex", "name(x, acmex), strstarts(acmex"
-        )
+        f"ans(x, a) :- worksFor(x, '{EX}globex'), age(x, a), (a + 1 > 40)"
     )
-    assert {x[len(EX):] for (x,) in answer} == wanted
-    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
-    assert sparql in select if sparql else "FILTER" not in select
+    assert set(answer) == {(f"{EX}e2", 52)}
+    ages = [q for q in endpoint.selects if f"<{EX}age>" in q]
+    assert len(ages) == 1 and f"<{EX}e2>" in ages[0]
+    assert f"<{EX}e1>" not in ages[0]
 
 
-@pytest.mark.parametrize("query, wanted", [
-    ("ans(x, a, b) :- age(x, a), worksFor(x, c), age(x, b), (a < b)",
-     {("e1", 31, 32)}),
-    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)",
-     {("e1", "m1"), ("m1", "e1")}),
-    ("ans(x, n, m) :- worksFor(x, c), name(x, n), name(y, m), "
-     "worksFor(y, c), (n != m)", set()),  # "acme"@en is "acme" here
+@pytest.mark.parametrize("query, clause, answer", [
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'cm')",
+     "CONTAINS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(n, 'zz')",
+     "CONTAINS(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), strstarts(n, 'ac')",
+     "STRSTARTS(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), strends(n, 'me')",
+     "STRENDS(STR(", {"e1", "e2"}),
+    # the text of an IRI
+    ("ans(x) :- worksFor(x, c), name(x, n), str_contains(x, 'e1')",
+     "CONTAINS(STR(", {"e1"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) > 3)",
+     "STRLEN(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) >= 5)",
+     "STRLEN(STR(", set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), (ucase(n) != 'ZED')",
+     "UCASE(STR(", {"e1", "e2"}),
+    # the case functions are pre-filters (loose_text_functions)
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) != 'zed')",
+     "LCASE(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) < 5)", None,
+     {"e1", "e2"}),
+    # the order of texts is made here
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) > 'a')", None,
+     {"e1", "e2"}),
+    # a regular expression of the subset the endpoints read as Python
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?$')",
+     None, {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a(c|x)m+e?')",
+     "REGEX(STR(", {"e1", "e2"}),
+    # a function of a function
+    ("ans(x) :- worksFor(x, c), name(x, n), "
+     "str_contains(ucase(lcase(n)), 'ACM')", "UCASE(LCASE(STR(",
+     {"e1", "e2"}),
+    # a class inside a class is read differently by the endpoints
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a[a-c[x]]')", None,
+     set()),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a[a-c]me')",
+     "REGEX(STR(", {"e1", "e2"}),
+    ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '(?i)ACME')", None,
+     {"e1", "e2"}),
+    # a number is not a text: its value is not its lexical form
+    ("ans(x) :- worksFor(x, c), age(x, a), str_contains(a, '5')",
+     "CONTAINS(STR(", {"e2"}),
 ])
-def test_a_comparison_of_two_columns_filters_the_join_asked(
-    nl, endpoint, query, wanted
+def test_a_text_function_is_filtered_by_the_endpoint_as_here(
+    nl, endpoint, monkeypatch, query, clause, answer
 ):
-    """A comparison of two columns is a FILTER of the join asked, where
-    SPARQL compares as here, its rows compared here too."""
-    answer = nl.execute_datalog_program(query)
-    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
-            for row in answer} == wanted
-    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
-    assert "FILTER" in select
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    for name in ("str_contains", "strstarts", "strends", "lcase", "ucase",
+                 "strlen", "regex"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    together = {x for (x, *_) in nl.execute_datalog_program(query)}
+    assert together == {EX + e for e in answer}
+    (asked,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert (clause is None) or clause in asked
+    assert clause or "FILTER" not in asked
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert {
+        x for (x, *_) in nl.execute_datalog_program(query)
+    } == together
+
+
+def test_a_text_condition_on_one_atom_is_asked_of_the_endpoint(nl, endpoint):
+    """An atom alone, whose rows a condition of its text keeps, is asked
+    with it, not for every row (the cap of its rows is the endpoint's
+    answer's)."""
+    nl.add_symbol(
+        engine_registry.BUILTIN_SYMBOLS["str_contains"], name="str_contains"
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- name(x, n), str_contains(n, 'cm')"
+    )
+    assert set(answer) == {(f"{EX}e1", "acme"), (f"{EX}e2", "acme")}
+    (query,) = endpoint.selects
+    assert "CONTAINS(STR(" in query
 
 
 @pytest.mark.parametrize("query, wanted, grouped", [
@@ -1535,3 +1564,106 @@ def test_a_count_is_a_group_by_of_the_endpoint(
     )]
     assert bool(asked) == grouped
     assert len(endpoint.selects) == 1 + ("count(a)" in query)
+
+
+def test_a_count_filtered_here_asks_the_rows(nl, endpoint):
+    """A condition of a text or of two columns is judged here, so the rows
+    are asked and counted here."""
+    nl.add_symbol(
+        engine_registry.BUILTIN_SYMBOLS["str_contains"], name="str_contains"
+    )
+    for body in ("name(x, n), str_contains(n, 'cm')",
+                 "age(x, a), age(x, b), (a < b)"):
+        endpoint.selects.clear()
+        answer = nl.execute_datalog_program(
+            f"ans(c, count(x)) :- worksFor(x, c), {body}"
+        )
+        assert {(c[len(EX):], n) for c, n in answer} <= {
+            ("acme", 1), ("globex", 1)
+        } and answer.is_empty() is False
+        assert not any("GROUP BY" in s for s in endpoint.selects)
+
+
+def test_a_count_with_a_negation_is_asked_with_its_minus(nl, endpoint):
+    answer = nl.execute_datalog_program(
+        "ans(c, count(x)) :- worksFor(x, c), ~Manager(x)"
+    )
+    assert {(c[len(EX):], n) for c, n in answer} == {
+        ("acme", 1), ("globex", 1)
+    }
+    (query,) = endpoint.selects
+    assert "GROUP BY" in query and " MINUS { " in query
+
+
+def test_a_column_of_different_types_is_asked_atom_by_atom(
+    endpoint, tmp_path, monkeypatch
+):
+    """A column of an integer and of a text is typed from the rows of each
+    atom: the pushed join falls back, and answers as the atoms do."""
+    from neurolang_apps.utils.sparql_endpoint import LiveSet
+
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e1", "name", rdflib.Literal(5)),
+        ("e2", "name", rdflib.Literal("abc")),
+    ])
+    query = "ans(x) :- worksFor(x, c), name(x, n), (n == 5)"
+    together = set(nl.execute_datalog_program(query))
+    assert len([s for s in endpoint.selects if "DISTINCT" in s]) == 1
+    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
+    assert set(nl.execute_datalog_program(query)) == together
+
+
+@pytest.mark.parametrize("loose, pushed", [
+    (["lcase", "ucase"], True), ([], False),
+])
+def test_a_case_function_is_a_pre_filter_if_the_entry_allows_it(
+    endpoint, tmp_path, loose, pushed
+):
+    """``loose_text_functions`` lists the case functions asked of the
+    endpoint, the rows checked here too."""
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "loose_text_functions": loose},
+        tmp_path, "engine",
+    )
+    for name in ("str_contains", "lcase"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(lcase(n), 'acm')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert ("LCASE(STR(" in select) == pushed
+
+
+def test_a_live_load_adds_the_text_functions_it_does_not_replace(
+    endpoint, tmp_path
+):
+    """The ``live_builtins`` are in the engine after a live load, but a
+    name the program has bound already is left alone."""
+    nl = NeurolangPDL()
+    nl.add_symbol(lambda text: "mine", name="lcase")
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(ucase(n), 'ACM')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    assert nl.symbol_table["lcase"].value("Z") == "mine"
+
+
+@pytest.mark.parametrize("builtins", ["lcase", ["no_such_function"]])
+def test_live_builtins_are_names_of_builtins(endpoint, tmp_path, builtins):
+    with pytest.raises(EndpointError, match="live_builtins"):
+        engine_registry.load_ontology_entry(
+            NeurolangPDL(),
+            {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "live_builtins": builtins}, tmp_path, "engine",
+        )

@@ -262,8 +262,9 @@ class PushToSources(ExpressionWalker):
         if it refuses it, or None."""
         source, atoms = self._source(expression), _relations_of(expression)
         if source is None or len(atoms) < 2 and not isinstance(
-            expression, GroupByAggregation
-        ):  # an atom alone is asked as it is, unless aggregated
+            expression, (GroupByAggregation, Selection)
+        ):  # an atom alone is asked as it is, unless aggregated or with a
+            # condition, which the source may ask (the walker refuses it)
             return None
         key = source, expression, self.atoms
         if key not in self.cache:
@@ -531,7 +532,11 @@ class ChaseNamedRelationalAlgebraMixin:
         if plan is not None and used & self._sourced_relations().keys():
             read = {r for r in _relations_of(plan) if isinstance(r, Symbol)}
         program_symbols = self.datalog_program.symbol_table
-        for k in used:
+        with_constants = {  # asked first: they bind the others' variables
+            atom.functor for atom in self._relational_atoms(predicates)
+            if any(isinstance(arg, Constant) for arg in atom.args)
+        }
+        for k in sorted(used, key=lambda k: k not in with_constants):
             stored = program_symbols.get(k)
             if not (isinstance(stored, Constant) and isinstance(
                 stored.value, OnDemandRelationalAlgebraSet
@@ -565,11 +570,15 @@ class ChaseNamedRelationalAlgebraMixin:
         best = None
         for other in predicates:  # positive: a negated atom binds nothing
             if other not in atoms or other.functor == functor or (
-                other.functor in sourced
+                other.functor in sourced and not any(
+                    isinstance(arg, Constant) for arg in other.args
+                )
             ):
                 continue
             relation = symbol_table[other.functor].value
-            if relation.is_empty() or len(relation) > most:
+            if isinstance(relation, OnDemandRelationalAlgebraSet) or (
+                relation.is_empty() or len(relation) > most
+            ):  # (not asked: the plan pushed its atom to its source)
                 continue
             for column, variable in enumerate(own[0].args):
                 if variable not in other.args:

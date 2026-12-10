@@ -384,7 +384,7 @@ def vocabulary_engine():
     from neurolang_apps.utils import conftest, engine_registry
 
     for builtin in ("lcase", "startswith"):
-        nl.add_symbol(engine_registry._BUILTIN_SYMBOLS[builtin], name=builtin)
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[builtin], name=builtin)
 
     nl.load_ontology(
         str(conftest.MINI_COGAT), individuals=True, names="prefixed"

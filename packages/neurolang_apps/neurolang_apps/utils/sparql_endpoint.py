@@ -347,14 +347,23 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         (:class:`SparqlPattern`), the constant of each atom bound in
         ``VALUES``; *plan* itself if the endpoint
         refuses it, or None if it is not asked (:class:`NotPushed`)."""
-        from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
+        from .sparql_pushdown import (
+            NotPushed, OfText, SparqlPattern, fetch_pattern,
+        )
 
         try:
             limits = _limits(self.relation)
-            rows = fetch_pattern(self.relation, SparqlPattern(
+            pattern = SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
-                limits["text_languages"], limits["functions"],
-            ).walk(plan))
+                limits["text_languages"], limits["loose_text_functions"],
+            ).walk(plan)
+            if len(pattern.triples) < 2 and not pattern.minus and not (
+                pattern.group
+            ) and not any(
+                isinstance(f, OfText) for _, f, _ in pattern.filters
+            ):  # an atom alone is asked with its constants, not as a plan
+                raise NotPushed("an atom with no condition on its text")
+            rows = fetch_pattern(self.relation, pattern)
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
                  self.relation.endpoint, error)
@@ -600,6 +609,16 @@ def check_live(entry, options):
             raise EndpointError(
                 f"text_languages has {tag!r}, which is not a language tag"
             ) from None
+    from .engine_registry import BUILTIN_SYMBOLS
+
+    builtins = entry.get("live_builtins", ())
+    if isinstance(builtins, str) or not set(builtins) <= set(
+        BUILTIN_SYMBOLS
+    ):
+        raise EndpointError(
+            "live_builtins is a list of builtins of the engines "
+            f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
+        )
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
@@ -611,7 +630,8 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(entry[name]) if isinstance(entry[name], list)
          else entry[name]) for name in DEFAULTS
-        if name in entry and name not in ("names", "functions")  # not limits
+        if name in entry and name not in ("names", "live_builtins")
+        # how it is named, what a load adds: not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
