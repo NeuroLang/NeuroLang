@@ -285,6 +285,7 @@ order:
       # fallback_provider: anthropic
       temperature: 0.0
       timeout: 60
+      # max_calls: 40        # the most requests to the model of a question
       preview_rows: 10
       verify_rounds: 1       # ReAct: answers back-translation may reject
       label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]

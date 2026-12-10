@@ -243,6 +243,9 @@ SIGN_UP_NOTE = ('<p><a href="/logout">Sign in with ORCID</a> and ask for an '
                 "account to go on with your own sessions.</p>")
 #: The characters of the welcome message of the login page, at most.
 WELCOME_MAX = 2000
+#: The limits of an assistant on the calls to its model, by question
+#: (``max_calls``) and by month of each of its users (``monthly_calls``).
+CALL_LIMITS = ("max_calls", "monthly_calls")
 BRING_KEY_ENV = "NEUROLANG_REPL_BRING_KEY"
 # The variables of a session's process telling its user's assistant (JSON:
 # provider, model, base_url, key) and that they may not give their own key.
@@ -2065,8 +2068,14 @@ class LocalHandler(Handler):
             return self._json(backend.start(body["engine"]))
         if action == "submit":
             if self.users and _asks(body["text"]):
+                activity = getattr(self.sessions, "activity", None)
                 over = _over_budget(self.users.budget(self.user), _used(
-                    getattr(self.sessions, "activity", None), self.user))
+                    activity, self.user))
+                assistant = self.users.assistant(self.user) or {}
+                if not over and assistant.get("monthly_calls"):
+                    over = _over_budget(
+                        {"calls": assistant["monthly_calls"]},
+                        _used(activity, self.user, assistant["id"]))
                 if over:
                     return self._json({
                         "html": f"<pre>{over}</pre>", "failed": True,
@@ -2428,7 +2437,9 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
     """Check the assistants of *entry*: ``llm``, its ``provider``,
     ``model``, ``base_url``, ``key`` and ``price`` (its ``input`` and
     ``output``, in dollars a million tokens), ``effort`` and ``timeout``
-    (seconds a request to the model may take), and ``llms``,
+    (seconds a request to the model may take), ``max_calls`` (the most
+    requests to the model a question makes) and ``monthly_calls`` (the
+    most a user makes a month through it), and ``llms``,
     more of them by
     name (``llm`` is the one named ``default``), ``llm_default``, the name
     of the one its users have unless they choose; ``own_key``, whether its
@@ -2459,6 +2470,13 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
             except ValueError as error:
                 sys.exit(f"{path}: the timeout of the {what} of {owner} "
                          f"{error}")
+        for limit in CALL_LIMITS:
+            if llm.get(limit) is not None:
+                try:
+                    kept[limit] = _calls_of(llm[limit])
+                except ValueError as error:
+                    sys.exit(f"{path}: the {limit} of the {what} of {owner} "
+                             f"{error}")
         return kept
 
     if entry.get("llm") is not None:
@@ -2496,6 +2514,18 @@ def _timeout_of(timeout) -> float:
     if isinstance(timeout, bool) or not 0 < seconds < math.inf:
         raise ValueError("is its seconds a request, above 0")
     return seconds
+
+
+def _calls_of(calls) -> int:
+    """Return the number of *calls* to a model, a whole number above 0."""
+    try:
+        number = int(calls)
+        whole = number == float(calls) and not isinstance(calls, bool)
+    except (TypeError, ValueError):
+        whole = False
+    if not whole or number < 1:
+        raise ValueError("is a whole number of calls, above 0")
+    return number
 
 
 #: What a monthly budget caps, with its unit as the refusal says it.
@@ -3133,12 +3163,13 @@ def _mcp_digest(token: str) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
 
-def _used(activity, user: str) -> dict:
-    """What *user* spent this month on a key but their own in the page:
-    ``calls``, ``tokens`` and ``dollars`` (those of the answers that have
-    them)."""
+def _used(activity, user: str, assistant: str = "") -> dict:
+    """What *user* spent this month on a key but their own in the page, or
+    on the *assistant* (its id) if given: ``calls``, ``tokens`` and
+    ``dollars`` (those of the answers that have them)."""
     rows = [r for r in (activity.spend(_month_start(), user=user)
-                        if activity else []) if r["key"] != "page"]
+                        if activity else [])
+            if r["key"] == assistant or not assistant and r["key"] != "page"]
     return {"calls": sum(r["calls"] or 0 for r in rows),
             "tokens": sum((r["tokens_in"] or 0) + (r["tokens_out"] or 0)
                           for r in rows),
@@ -3206,6 +3237,8 @@ def _change_assistant(entry: dict, llm, own_key, claude_code=None,
     ``custom``), ``key`` (the key it had kept if none is given, for the
     same provider and address only) and ``price`` (``input`` and
     ``output``, dollars a million tokens; the one it had if not given),
+    ``max_calls`` and ``monthly_calls`` (see :func:`_read_assistant`; the
+    ones it had if not given, 0 removes them),
     named ``name`` (``default``, the ``llm``, if none), or with
     ``remove`` to remove it, or False to remove the default, None to
     leave it; *own_key* and *claude_code* (whether the sessions may use the
@@ -3314,6 +3347,14 @@ def _assistant_of(llm: dict, old: dict) -> dict:
             kept["timeout"] = _timeout_of(timeout)
         except ValueError as error:
             raise ValueError(f"A timeout {error}") from None
+    for limit in CALL_LIMITS:  # 0 removes it, none keeps the old one
+        calls = old.get(limit) if llm.get(limit) in (None, "") \
+            else llm[limit]
+        if calls and calls not in ("0", 0):
+            try:
+                kept[limit] = _calls_of(calls)
+            except ValueError as error:
+                raise ValueError(f"The {limit} {error}") from None
     price = llm.get("price") or old.get("price")
     if price:
         try:

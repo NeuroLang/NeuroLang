@@ -198,11 +198,13 @@
     <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
+  <label>Calls a question <input name="max_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
+  <label>Calls a month, each user <input name="monthly_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
   <label><span><input name="drop" type="checkbox"> remove</span></label>
   <button class="primary">Set their assistant</button>
 </form>
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
-<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does).</p>
+<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does), and its limits on the calls to the model: a question makes so many at most (<em>Calls a question</em>; it stops with an error at the last) and each user, so many a month through it (<em>Calls a month</em>; their <code>.ask</code> is refused after).</p>
 
 <h2 id="groups-h">Groups</h2>
 <div class="scroll"><table>
@@ -223,6 +225,8 @@
   <label><span><input name="make_default" type="checkbox"> its users' default</span></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
+  <label>Calls a question <input name="max_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
+  <label>Calls a month, each user <input name="monthly_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
   <label><span><input name="drop" type="checkbox"> remove the assistant</span></label>
   <label>Its users' own key <select name="own_key">
     <option value="">unchanged</option><option value="yes">allowed</option><option value="no">not allowed</option></select></label>
@@ -258,6 +262,8 @@
     <option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
   <label>$ / M tokens in <input name="price_in" inputmode="decimal" size="6" placeholder="unchanged"></label>
   <label>out <input name="price_out" inputmode="decimal" size="6" placeholder="unchanged"></label>
+  <label>Calls a question <input name="max_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
+  <label>Calls a month, each user <input name="monthly_calls" inputmode="numeric" size="6" placeholder="unchanged; 0: no limit"></label>
   <label><span><input name="drop" type="checkbox"> remove the guests' assistant</span></label>
   <button class="primary">Set the guests</button>
 </form>
@@ -732,7 +738,8 @@ function llmOf(form) {
   const price = form.get("price_in").trim() || form.get("price_out").trim()
     ? { input: Number(form.get("price_in")), output: Number(form.get("price_out")) } : undefined;
   return { name, provider: form.get("provider"), model: form.get("model").trim(), base_url: form.get("base_url").trim(), key: form.get("key"), price,
-    effort: form.get("effort") || undefined, default: form.get("make_default") === "on" };
+    effort: form.get("effort") || undefined,
+    max_calls: form.get("max_calls").trim() || undefined, monthly_calls: form.get("monthly_calls").trim() || undefined, default: form.get("make_default") === "on" };
 }
 
 $("user-llm").addEventListener("submit", (event) => {
@@ -748,7 +755,7 @@ $("group").addEventListener("submit", (event) => {
   const form = new FormData(event.target);
   const name = form.get("name").trim();
   const body = { name };
-  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort", "make_default"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
+  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort", "max_calls", "monthly_calls", "make_default"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
   const own = form.get("own_key");
   if (own) body.own_key = own === "yes";
   const claude = form.get("claude_code");
@@ -775,7 +782,7 @@ $("guests").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   const body = { name: "guest", welcome: form.get("welcome") };
-  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
+  if (["drop", "key", "model", "base_url", "price_in", "price_out", "effort", "max_calls", "monthly_calls"].some((f) => String(form.get(f) ?? "").trim())) body.llm = llmOf(form);
   change("/admin/api/group", body, "The guests are set.").then(() => { event.target.key.value = ""; });
 });
 

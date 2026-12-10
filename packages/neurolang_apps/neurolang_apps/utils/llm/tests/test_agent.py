@@ -396,6 +396,19 @@ def test_react_answers_the_last_query_with_rows_when_out_of_steps(nl):
     assert "after 3 steps" in result.explanation
 
 
+def test_a_question_makes_the_requests_of_max_calls_at_most(nl):
+    replies = ["Action: list_predicates\nAction Input: {}"] * 5
+    react, _ = agent(nl, ReactAgent, replies, language="datalog",
+                     max_calls=2)
+    with pytest.raises(LLMError, match="2 requests"):
+        react.run("Which studies?")
+    assert react.asked == 2
+    react.client = ScriptedClient(replies)
+    with pytest.raises(LLMError, match="2 requests"):  # a new question
+        react.run("Which others?")
+    assert react.asked == 2
+
+
 def test_final_answer_runs_the_query(nl):
     replies = [
         'Action: final_answer\nAction Input: {"query": '

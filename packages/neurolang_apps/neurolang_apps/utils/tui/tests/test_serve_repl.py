@@ -2441,6 +2441,20 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
     with pytest.raises(ValueError, match="timeout"):
         users.change_group("guest", llm={"provider": "openrouter",
                                          "timeout": -1})
+    # the calls to its model, by question and by month of each user: kept
+    # by a change that does not say them, and 0 removes them
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n",
+                                     "max_calls": "9", "monthly_calls": 40})
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n"})
+    limits = users.assistant("guest:abc")
+    assert (limits["max_calls"], limits["monthly_calls"]) == (9, 40)
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n",
+                                     "monthly_calls": "0"})
+    assert "monthly_calls" not in users.assistant("guest:abc")
+    for wrong in ("many", "-1", 1.5, True):
+        with pytest.raises(ValueError, match="max_calls"):
+            users.change_group("guest", llm={"provider": "openrouter",
+                                             "max_calls": wrong})
     # The sign-in of whoever runs the server is not for guests.
     users.change_group("guest", claude_code=True)
     assert not users.claude_code("guest:abc")
@@ -2464,6 +2478,15 @@ def test_the_users_file_has_a_timeout_for_an_assistant(serve, tmp_path):
         users.path.write_text(text + llm % bad)
         with pytest.raises(SystemExit, match="timeout"):
             serve.read_users_file(users.path)
+    calls = "groups:\n  guest:\n    llm: {provider: openai, key: k, %s: %s}\n"
+    for limit in serve.CALL_LIMITS:
+        users.path.write_text(text + calls % (limit, "30"))
+        assert serve.read_users_file(users.path)[1]["guest"]["llm"][limit] \
+            == 30
+        for bad in ("0", "-5", "x", "2.5", "true"):
+            users.path.write_text(text + calls % (limit, bad))
+            with pytest.raises(SystemExit, match=limit):
+                serve.read_users_file(users.path)
 
 
 def test_the_welcome_message_is_the_guest_groups(serve, tmp_path):
@@ -4086,6 +4109,8 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
         {"calls": 5}, used)
     assert serve._over_budget({"dollars": 1}, used) == ""
     assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
+    assert serve._used(log, "bob", "group:lab/sonnet")["calls"] == 5
+    assert serve._used(log, "bob", "group:lab/other")["calls"] == 0
     assert "640 tokens of 600 tokens" in serve._over_budget(
         {"tokens": 600}, used)
     assert serve._over_budget({}, used) == ""
