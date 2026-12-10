@@ -4,11 +4,12 @@
 import { SETTINGS } from "./settings.js";
 import { History } from "./history.js";
 import { AskedHistory } from "./asked.js";
+import { EndpointHistory, endpointLabel } from "./endpoint_history.js";
 import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
-import { constructTriples, endpointFileName, limitedQuery, liveCommand } from "./sparql.js";
+import { constructTriples, endpointFileName, limitedQuery, liveCommand, withDescription } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -60,6 +61,7 @@ const store = (kind) => {
 const history = new History(store("localStorage"));
 // The questions asked to the assistant, each with the query it gave.
 const asked = new AskedHistory(store("localStorage"));
+const endpointHistory = new EndpointHistory(store("localStorage"));
 let asking = null; // the question being answered, and its language
 const llmSettings = new LlmSettings(store("localStorage"), store("sessionStorage"));
 let worker = null;
@@ -613,6 +615,7 @@ async function loadEngines() {
   Object.assign(SETTINGS.sparql, bundle.sparql);
   $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
   const engines = Object.entries(bundleEngines(bundle));
   engineSelect.replaceChildren(
     ...engines.map(([name, entry]) => Object.assign(document.createElement("option"), { value: name, textContent: entry.label })),
@@ -780,6 +783,10 @@ const workerMessages = {
     }
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
     if (!data.failed) session.add(lastRun);
+    if (!data.failed && lastEndpoint) {
+      endpointHistory.add(lastEndpoint);
+      showEndpoints();
+    }
     showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
     if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
@@ -1077,6 +1084,7 @@ function showLog(log, fold, failed = false) {
 const hasPeaks = () => guide.predicates.some((predicate) => predicate.name === "peak_reported");
 const pmc = new PmcLookup(); // the PubMed Central records of the studies shown, from Europe PMC
 let lastRun = ""; // what was last submitted
+let lastEndpoint = null; // the load of the endpoint form it was, if one
 // The guide the page opened for a first visit, to close at the first run so
 // that the result is not pushed below it; one opened by hand stays open.
 let guideForStart = false;
@@ -1154,7 +1162,8 @@ function replied(data) {
   afterReply = null;
   next?.(data);
 }
-function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
+// *endpoint* is the endpoint form's load this statement makes: kept in its history if the statement succeeds.
+function run(text, { remember = false, quiet = null, keepOffer = false, endpoint = null } = {}) {
   text = text.trim();
   if (!text) return;
   if (quiet) {
@@ -1174,6 +1183,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
   $("stop").hidden = false;
   $("failed").hidden = true;
   lastRun = text;
+  if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
   if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
@@ -1380,7 +1390,7 @@ $("upload-file").addEventListener("change", async (event) => {
 });
 // Upload the file *name* of the bytes *bytes* to the session, and run the
 // statement loading it.
-async function uploadBytes(name, bytes) {
+async function uploadBytes(name, bytes, endpoint = null) {
   setBusy(true);
   setStatus(`Uploading ${name}…`, "busy");
   const answer = await sendUpload(name, bytes);
@@ -1389,7 +1399,7 @@ async function uploadBytes(name, bytes) {
     return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
-  run(answer.statement, { remember: true });
+  run(withDescription(answer.statement, endpoint?.description ?? ""), { remember: true, endpoint });
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
@@ -1415,23 +1425,64 @@ endpointForm.addEventListener("keydown", (event) => {
   if (event.key === "Escape") $("endpoint-cancel").click();
 });
 $("endpoint-live").addEventListener("change", (event) => {
-  $("endpoint-name").disabled = event.target.checked; // a live load uploads no file
+  const live = event.target.checked;
+  $("endpoint-name").disabled = live; // a live load uploads no file
+  $("endpoint-query").required = live; // a live load has no default query
+  // nor a copy to limit: the server's max_rows caps the rows of its relations
+  $("endpoint-records").disabled = live;
+  $("endpoint-records").parentElement.hidden = live;
 });
+// The recent endpoints: one chosen refills the form, for its Load button.
+const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description"];
+const recentEndpoints = $("endpoint-recent-menu");
+function showEndpoints() {
+  const entries = endpointHistory.newest();
+  recentEndpoints.replaceChildren(recentEndpoints.options[0], ...entries.map((entry, index) => new Option(endpointLabel(entry), index)));
+  $("endpoint-recent").hidden = !entries.length;
+  $("endpoint-forget").disabled = true;
+}
+// Fill the form with *entry*, a recent endpoint or a preset (which has no file name nor records).
+function fillEndpointForm(entry) {
+  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
+  $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
+  $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
+  $("endpoint-live").dispatchEvent(new Event("change"));
+}
+recentEndpoints.addEventListener("change", () => {
+  $("endpoint-forget").disabled = !recentEndpoints.value;
+  const entry = endpointHistory.newest()[recentEndpoints.value];
+  if (entry) fillEndpointForm(entry);
+});
+// The presets of settings.yaml: one chosen fills the form the same way.
+const presets = Object.values(SETTINGS.sparql.presets);
+const presetMenu = $("endpoint-preset-menu");
+presetMenu.append(...presets.map((preset, index) => new Option(preset.label, index)));
+presetMenu.addEventListener("change", () => {
+  if (presetMenu.value) fillEndpointForm(presets[presetMenu.value]);
+});
+$("endpoint-forget").addEventListener("click", () => {
+  endpointHistory.forget(endpointHistory.newest()[recentEndpoints.value]);
+  showEndpoints();
+  (endpointHistory.entries.length ? recentEndpoints : $("endpoint-url")).focus();
+});
+showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem, records] = ["url", "query", "name", "records"].map((field) => $(`endpoint-${field}`).value.trim());
-  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
-  if ($("endpoint-live").checked) {
+  const [url, query, stem, records, description] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
+  const loaded = { url, query, name: stem, records, description, live: $("endpoint-live").checked };
+  if (loaded.live) {
     try {
-      const command = liveCommand(url, asked);
+      const command = liveCommand(url, query, description);
       showEndpointForm(false);
-      run(command, { remember: true });
+      run(command, { remember: true, endpoint: loaded });
     } catch (error) {
       setStatus(`${url} gave no triples: ${error.message}`, "error");
     }
     return;
   }
+  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
   setBusy(true);
   setStatus(`Asking ${url}…`, "busy");
   endpointAsk = new AbortController();
@@ -1440,7 +1491,7 @@ endpointForm.addEventListener("submit", async (event) => {
     const name = endpointFileName(url, extension, asked, stem);
     if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
     showEndpointForm(false);
-    await uploadBytes(name, bytes);
+    await uploadBytes(name, bytes, loaded);
   } catch (error) {
     setBusy(false);
     setStatus(`${url} gave no triples: ${error.message}`, "error");

@@ -19,6 +19,22 @@ Unreleased
 
 **New features:**
 
+- The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
+  endpoints loaded without error, each with its query, records and file name
+  (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
+  ``settings.yaml``); choosing one refills the form, for *Load* to load it
+  again, and *Forget* removes it.  The form shows its default query in the
+  box; with *Live* checked the query is required and *Records* is hidden (the
+  server's ``max_rows`` caps a live relation's rows).
+- The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
+  ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
+  query, description and *Live* box, as a recent endpoint does.  Two are
+  given: Bgee (gene expression) and Ubergraph (Uberon, BFO relations).
+- ``.ontology … --description TEXT`` tells the query assistant what an
+  ontology is about: the text, on one line and cut at
+  ``ontology.description_chars`` characters, ends the ontology's line of the
+  schema the assistant reads. The SPARQL endpoint form has a *Description for
+  the assistant* field that adds it to the statement it runs.
 - Live SPARQL endpoints: the IRIs and texts of a rule body are bound in
   ``VALUES`` (a text as a plain literal, an ``xsd:string`` and a literal of
   each of ``text_languages``), which the endpoint finds by index.  Each
@@ -130,7 +146,7 @@ Unreleased
   ``timeout``, the seconds a request to its model may take (60 by default),
   for a model that thinks at length.
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
-  (by default the class hierarchy) asked by the browser to an endpoint as an
+  (by default the object properties and the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the
   ``sparql`` entries of ``settings.yaml``.  The visitor chooses the records
   asked, up to a maximum; the default and the maximum are set in the admin

@@ -155,3 +155,20 @@ def test_the_sparql_settings_of_the_page_are_those_of_the_server():
     )["sparql"]
     assert settings["formats"] == sparql_endpoint.EXTENSIONS
     assert settings["timeout_s"] == sparql_endpoint.DEFAULTS["timeout"]
+
+
+def test_the_presets_of_the_endpoint_form_have_what_it_fills_in():
+    """Each preset gives the form's fields, and a description the assistant
+    reads whole (it keeps ``ontology.description_chars`` characters)."""
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    presets = yaml.safe_load(
+        (ROOT / "doc" / "_static" / "repl" / "settings.yaml").read_text()
+    )["sparql"]["presets"]
+    assert presets
+    for preset in presets.values():
+        assert set(preset) == {"label", "url", "query", "description", "live"}
+        assert preset["url"].startswith("https://")
+        assert preset["query"].lstrip().startswith(("PREFIX", "CONSTRUCT"))
+        assert isinstance(preset["live"], bool)
+        assert 0 < len(preset["description"]) <= DEFAULTS["ontology"]["description_chars"]

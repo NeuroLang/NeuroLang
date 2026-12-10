@@ -29,6 +29,7 @@ from neurolang_apps.utils.predicate_catalog import (
     program_documentation,
 )
 
+from .config import DEFAULTS
 from .examples import load_examples
 
 # Kinds of the predicates searched by search_values when none is given.
@@ -96,15 +97,19 @@ class EngineContext:
     gives the descriptions and columns of the predicates, and *loaded*
     the columns of the relations loaded in the REPL with ``.load``, and
     *ontologies* the predicates of the ontologies loaded with
-    ``.ontology``, by source.
+    ``.ontology``, by source, and *ontology_descriptions* the text that
+    describes them to the assistant (``--description``), by source.
     """
 
     def __init__(self, nl, engine_name: str = "", loaded=None,
-                 ontologies=None):
+                 ontologies=None, ontology_descriptions=None):
         self.nl = nl
         self.engine_name = engine_name
         self.loaded = {} if loaded is None else loaded
         self.ontologies = {} if ontologies is None else ontologies
+        self.ontology_descriptions = (
+            {} if ontology_descriptions is None else ontology_descriptions
+        )
         self.declared = declared_predicates(engine_name)
         self._frames = {}
         self.signatures = (
@@ -115,6 +120,13 @@ class EngineContext:
             engine_registry.get_sorts(engine_name)
             if engine_name in engine_registry.list_engine_names() else {}
         )
+
+    def _ontology_description(self, source: str) -> str:
+        """Return the description of the ontology *source*, cut at the
+        length of defaults.yaml, after a dash, or ""."""
+        text = self.ontology_descriptions.get(source, "")
+        return " \u2014 " + text[:DEFAULTS["ontology"]["description_chars"]] \
+            if text else ""
 
     def catalog(self) -> dict:
         """
@@ -227,6 +239,7 @@ class EngineContext:
         ] + [
             f"- ontology {source} (loaded in the session): "
             f"{len(predicates)} predicates"
+            + self._ontology_description(source)
             for source, predicates in self.ontologies.items()
         ]
         namespaces = Counter(

@@ -29,6 +29,11 @@ assistant:
   label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label",
                       "rdfs_label"]
 
+# The ontologies loaded in a session (.ontology ... --description TEXT): the
+# description of one the assistant reads is cut at that many characters.
+ontology:
+  description_chars: 500
+
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the
 # user's llm.yaml.
