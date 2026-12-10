@@ -320,6 +320,12 @@ Results
    * - ``.graph``
      - shows where the answer of the last query comes from: its data, rules
        and probabilities, as a graph
+   * - ``.plan``
+     - the graph with how the last query was evaluated: the plan of each
+       rule as a tree that folds, each step with its rows, and the SPARQL
+       queries sent to the endpoints of live relations; it runs the query
+       again, as ``.ra`` does (the *Explain how it was evaluated* button of
+       the graph tab in the browser)
 
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.
@@ -408,8 +414,8 @@ Every command
    * - ``.save PATH``
      - the last result in a file (see `Results`_)
      - terminal; the browser has its download menu
-   * - ``.view``, ``.graph``
-     - the last result in the brain viewer, or as a graph (see `Results`_)
+   * - ``.view``, ``.graph``, ``.plan``
+     - the last result in the brain viewer, as a graph, or with its plans (see `Results`_)
      - both
    * - ``.idb``, ``.drop``, ``.rename``, ``.clear``, ``.scope``
      - the session's rules (see `The session`_)

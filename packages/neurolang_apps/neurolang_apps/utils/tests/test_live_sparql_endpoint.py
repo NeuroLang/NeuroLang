@@ -633,7 +633,24 @@ def test_show_ra_analyze_shows_the_pushed_plan_with_its_rows(
         show_ra=ShowRAOptions(analyze=True),
     )
     assert any("DISTINCT" in s for s in endpoint.selects)
-    assert "‹1 row›" in capsys.readouterr().out
+    # the rows the endpoint gave for the join are named after it
+    assert f"from {endpoint.url} (name, worksFor) ‹1 row›" in (
+        capsys.readouterr().out
+    )
+
+
+def test_plan_page_shows_the_sparql_a_query_sent(nl, endpoint):
+    """The page of the plan of a query has its plan, whose pushed part reads
+    from the endpoint, and the SELECT the endpoint was sent."""
+    from neurolang_apps.utils.tui.web import WebRepl
+
+    repl = WebRepl(nl, html=True)
+    repl.submit(f"ans(x, n) :- worksFor(x, '{EX}acme'), name(x, n)")
+    endpoint.selects.clear()
+    page = repl.submit(".plan").graph
+    assert f"from {endpoint.url} (name, worksFor) ‹1 row›" in page
+    assert "SPARQL queries sent to endpoints" in page
+    assert page.count("SELECT DISTINCT") == 1 and len(endpoint.selects) == 1
 
 
 def test_show_ra_logs_a_body_not_asked_in_one_query_as_the_query_does(

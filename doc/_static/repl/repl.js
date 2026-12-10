@@ -24,7 +24,7 @@ import { logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { frameHeight, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, themeMessage, themed } from "./frames.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -1036,6 +1036,7 @@ let graphUrl = null; // the address of the page of the graph shown
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
 window.addEventListener("message", (event) => {
+  if (asksPlan(event, resultFrames())) return run(SETTINGS.graph.plan_command);
   const asked = frameHeight(event, resultFrames());
   if (!asked) return;
   const { frame, height } = asked;
