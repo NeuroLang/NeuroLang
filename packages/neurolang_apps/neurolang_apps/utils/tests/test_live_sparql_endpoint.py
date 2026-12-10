@@ -1441,3 +1441,18 @@ def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
     assert set(answer) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}m1", f"{EX}acme")}
     (query,) = endpoint.selects
     assert f"<{EX}acme>" in query and f"<{EX}other>" in query
+
+
+def test_a_live_atom_with_a_constant_binds_the_values_of_another(
+    nl, endpoint
+):
+    """A bind join by a live atom: the join is not asked at once (a
+    condition of a function), the atom with a constant is asked first and
+    the other only for the IRIs it gives, not for every row of age."""
+    answer = nl.execute_datalog_program(
+        f"ans(x, a) :- worksFor(x, '{EX}globex'), age(x, a), (a + 1 > 40)"
+    )
+    assert set(answer) == {(f"{EX}e2", 52)}
+    ages = [q for q in endpoint.selects if f"<{EX}age>" in q]
+    assert len(ages) == 1 and f"<{EX}e2>" in ages[0]
+    assert f"<{EX}e1>" not in ages[0]

@@ -49,11 +49,13 @@ Unreleased
 - Live SPARQL endpoints: a bind join.  A live atom without constants
   whose variable another atom of the body binds to at most
   ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
-  a derived relation) is asked for those values only, in ``VALUES``: ten
-  gyri by label on Bgee in 0.7 s, instead of every label refused at
-  ``max_rows``.  Magic sets no longer takes a relation read on demand,
-  which holds no rows until it is asked, for a small relation binding the
-  query's variables: the query answered nothing without asking.
+  a derived relation, a live atom with a constant, asked first) is asked
+  for those values only, in ``VALUES``: ten gyri by label on Bgee in 0.7 s,
+  instead of every label refused at ``max_rows``; the genes expressed in a
+  gyrus named by its label, under a condition of a function, in 1 s.
+  Magic sets no longer takes a relation read on demand, which holds no rows
+  until it is asked, for a small relation binding the query's variables:
+  the query answered nothing without asking.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and
