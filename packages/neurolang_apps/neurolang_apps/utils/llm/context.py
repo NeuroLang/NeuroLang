@@ -19,6 +19,7 @@ from pandas.api.types import is_object_dtype, is_string_dtype
 
 from nl_expr.exceptions import UnboundVariablesError
 from nl_expr.expressions import Symbol
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import not_available, result_to_dataframe
 from neurolang_apps.utils.predicate_catalog import (
@@ -37,7 +38,7 @@ MAX_FACTS_PER_COLUMN = 50
 _STORED_FRAMES = {}
 MAX_CACHED_FRAMES = 512
 # Order in which the kinds of predicates are listed.
-KIND_ORDER = ("stored", "rule", "probabilistic", "loaded")
+KIND_ORDER = ("stored", "rule", "probabilistic", "loaded", "live")
 RULE_KINDS = frozenset({"derived", "session"})
 MAX_VALUES_SCANNED = 200_000
 # A column with at most this many values lists them all when none matches.
@@ -266,6 +267,8 @@ class EngineContext:
         except KeyError:
             return None
         inner = getattr(value, "value", None)
+        if isinstance(inner, OnDemandRelationalAlgebraSet):
+            return None  # empty here: its rows are read when asked
         unwrap = getattr(inner, "unwrap", None)
         return unwrap() if unwrap is not None else None
 
@@ -320,6 +323,8 @@ class EngineContext:
         text = self.predicate_line(info, self._size(name), whole=True)
         if info.kind == "function":
             return text
+        if info.kind == "live":
+            return f"{text}\n{self._bound_usage(name)}"
         try:
             return f"{text}\n{self.sample_rows(name, rows)}"
         except UnboundVariablesError:
@@ -398,6 +403,8 @@ class EngineContext:
         names = [name] if name else self._searched_predicates()
         if name and name not in self.catalog():
             return self.describe(name)
+        if name and self.catalog()[name].kind == "live":
+            return self._live_facts(name, pattern, limit)
         try:
             found = self._matching_facts(names, pattern, column)
         except ValueError as exc:
@@ -418,6 +425,41 @@ class EngineContext:
         if name:
             return self._closest_values(name, column, pattern, limit)
         return f"No stored value contains {pattern!r}."
+
+    def _live_facts(self, name: str, pattern: str, limit: int) -> str:
+        """
+        Return the facts of the live relation *name* that have *pattern*
+        as one of their values, asked of its source with *pattern* as a
+        constant of each column in turn: its rows are not all read.
+        """
+        arity = self.catalog()[name].arity
+        facts = []
+        for column in range(arity):
+            variables = [f"V{i}" for i in range(arity) if i != column]
+            arguments = list(variables)
+            arguments.insert(column, repr(pattern))
+            query = (
+                f"ans({', '.join(variables)}) :- "
+                f"{_datalog_name(name)}({', '.join(arguments)})"
+            )
+            with self.nl.scope:
+                rows = result_to_dataframe(
+                    self.nl.execute_datalog_program(query)
+                ).values.tolist()
+            facts += [
+                _fact(name, row[:column] + [pattern] + row[column:])
+                for row in rows
+            ]
+        if not facts:
+            return (
+                f"No fact of {name} has the value {pattern!r}: its rows are "
+                "read from its source by value, not searched for a part "
+                "of a text."
+            )
+        text = "\n".join(facts[:limit])
+        if len(facts) > limit:
+            text += f"\n… and {len(facts) - limit} more"
+        return f"Facts of {name} with the value {pattern!r}:\n{text}"
 
     def _matching_facts(self, names, pattern: str, column) -> list:
         """

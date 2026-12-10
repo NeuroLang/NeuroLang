@@ -10,11 +10,13 @@ described by a :class:`PredicateInfo`. The completion and ``.predicates``
 share it.
 """
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, get_args
 
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
-from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
+from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+)
 from nl_core.probabilistic.expressions import ProbabilisticQuery
 from neurolang_apps.utils.cli import _is_generated_column
 
@@ -48,7 +50,8 @@ class PredicateInfo(NamedTuple):
     *kind* tells where it comes from: ``stored`` (EDB relation),
     ``derived`` (IDB predicate of the engine), ``session`` (rule defined
     in the session), ``loaded`` (relation loaded with ``.load``),
-    ``probabilistic`` (probabilistic fact or choice) or ``function``.
+    ``live`` (relation read from its source, such as a SPARQL endpoint,
+    when a query reads it), ``probabilistic`` (probabilistic fact or choice) or ``function``.
     *columns* are the names of its columns, or None when they are
     unknown, and *arity* its number of columns, or None when it is
     unknown. A *probabilistic* predicate has a probability column
@@ -96,7 +99,8 @@ class PredicateInfo(NamedTuple):
 
 # The kinds of predicates, in the order they are listed.
 KINDS = (
-    "session", "loaded", "stored", "derived", "probabilistic", "function"
+    "session", "loaded", "live", "stored", "derived", "probabilistic",
+    "function",
 )
 
 
@@ -288,6 +292,12 @@ class CatalogBuilder:
         if not is_user_symbol(symbol, self.protected):
             return None
         inner = getattr(value, "value", None)
+        if isinstance(inner, OnDemandRelationalAlgebraSet):
+            # empty here: its arity is that of the rows of its type
+            arity = len(get_args(get_args(symbol.type)[0]))
+            return PredicateInfo(symbol.name, "live", _fitting(
+                self.columns.get(symbol.name), arity
+            ), arity)
         if isinstance(inner, WrappedRelationalAlgebraSet):
             return _relation_info(
                 symbol.name, inner, self._relation_kind(symbol),

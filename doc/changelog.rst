@@ -30,6 +30,12 @@ Unreleased
   one of whose positive atoms reads a relation with no rows (Ubergraph:
   the label query of Uberon from 321 s to 12 s, a class with 727
   subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints and the assistant: a live relation is listed with
+  its columns, of kind ``live`` (not as a relation of no column and no
+  rows), described as one whose query gives some arguments, and
+  ``search_values`` on it asks its endpoint for the facts with that value
+  in a column, so that the assistant finds a class by its label
+  (``rdf-schema:label``).
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
