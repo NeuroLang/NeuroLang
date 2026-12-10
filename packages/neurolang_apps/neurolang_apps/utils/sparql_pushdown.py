@@ -138,11 +138,6 @@ def _negated(difference):
     return []
 
 
-def _negation(difference):
-    """Whether *difference* is a negation (:func:`_negated`)."""
-    return bool(_negated(difference))
-
-
 class SparqlPattern(ExpressionWalker):
     """
     The :class:`Pattern` of a plan of live relations, as the chase
@@ -152,7 +147,7 @@ class SparqlPattern(ExpressionWalker):
     shared variable, a comparison with another constant a filter of the
     rows (and a ``FILTER`` where SPARQL compares as here), a join the
     patterns of its operands sharing the variables of their common
-    columns, if they are linked, a negation (:func:`_negation`) a
+    columns, if they are linked, a negation (:func:`_negated`) a
     ``MINUS``. Anything else raises :class:`NotPushed`.
     """
 
@@ -308,7 +303,7 @@ class SparqlPattern(ExpressionWalker):
             )
         return joined
 
-    @add_match(Difference, _negation)
+    @add_match(Difference, _negated)
     def difference(self, difference):
         left = self.walk(difference.relation_left)
         right = self.walk(difference.relation_right)
@@ -384,18 +379,18 @@ def _where(pattern: Pattern) -> str:
     )  # one per pair: SPARQL joins them, two conditions on a variable are
     # both to hold
     triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
-    filters = "".join(
-        PUSHED_FILTER.format(
-            v=v, datatype=PUSHED_LITERALS[type(c)][0],
-            value=PUSHED_LITERALS[type(c)][1].format(
-                v=v, datatype=PUSHED_LITERALS[type(c)][0]
-            ),
-            operator=SPARQL_OPERATORS[f],
-            constant=literal_n3(rdflib.Literal(c)),
-        ) for v, f, c in pattern.filters if type(c) in PUSHED_LITERALS
-        and f in PUSHED_LITERALS[type(c)][2]
-        and literal_n3(rdflib.Literal(c)) is not None
-    )
+    filters = ""
+    for v, f, c in pattern.filters:
+        datatype, value, comparisons = PUSHED_LITERALS.get(
+            type(c), (None, None, ())
+        )
+        constant = literal_n3(rdflib.Literal(c))
+        if f in comparisons and constant is not None:
+            filters += PUSHED_FILTER.format(
+                v=v, datatype=datatype,
+                value=value.format(v=v, datatype=datatype),
+                operator=SPARQL_OPERATORS[f], constant=constant,
+            )
     return clauses + triples + filters + "".join(
         f" MINUS {{ {_where(m)} }}" for m in pattern.minus
     )
