@@ -62,12 +62,6 @@ from .range_restriction import (
 FA2L = FunctionApplicationToPythonLambda()
 
 
-def aggregated_column(position):
-    """The column of the aggregation at *position* in the head of a rule,
-    of its :class:`GroupByAggregation` (``ChaseAggregationMixin.
-    aggregation_plan``)."""
-    return f"aggregation_{position}"
-
 AGG_MAX = Symbol("max")
 AGG_MEAN = Symbol("mean")
 AGG_COUNT = Symbol("count")
@@ -75,6 +69,13 @@ AGG_SUM = Symbol("sum")
 AGG_STD = Symbol("std")
 AGG_MIN = Symbol("min")
 AGG_AVG = Symbol("avg")
+
+
+def aggregated_column(position):
+    """The column of the aggregation at *position* in the head of a rule,
+    of its :class:`GroupByAggregation` (``ChaseAggregationMixin.
+    aggregation_plan``)."""
+    return f"aggregation_{position}"
 
 
 def is_builtin_aggregation_functor(functor):

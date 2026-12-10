@@ -12,7 +12,7 @@ from typing import NamedTuple
 import rdflib
 from neurolang.frontend.datalog.standard_syntax import OPERATOR
 from nl_core.datalog.expression_processing import COMPARISONS
-from nl_core.datalog.ontologies_parser import term_value, uniform_columns
+from nl_core.datalog.ontologies_parser import term_value
 from nl_core.relational_algebra import (
     ColumnInt, ColumnStr, Difference, GroupByAggregation, NameColumns,
     Projection, Selection, eq_,
@@ -76,8 +76,12 @@ SPARQL_TEXT_PREDICATES = {
 #: The regular expressions Python and the endpoints read alike: characters,
 #: classes, groups, alternatives, repetitions and ``^``, but no ``.``
 #: (Python's matches a carriage return, the endpoints' does not), no ``$``
-#: (nor flags and escapes, which they write differently).
-SAFE_REGEX = re.compile(r"[A-Za-z0-9 _^|()*+?\[\]-]*")
+#: (nor flags and escapes, which they write differently), and no ``(?``;
+#: a class is flat and not empty (the endpoints subtract or nest the
+#: classes inside a class).
+SAFE_REGEX = re.compile(
+    r"(?:(?!\(\?)[A-Za-z0-9 _^|()*+?-]|\[\^?[A-Za-z0-9 _-]+\])*"
+)
 SPARQL_TEXT_FUNCTIONS = {
     BUILTIN_SYMBOLS[name]: function for name, function in {
         "lcase": "LCASE", "ucase": "UCASE", "strlen": "STRLEN",
@@ -145,7 +149,10 @@ class Pattern(NamedTuple):
     (*filters*: variable, function, constant; a string or a number may be
     a literal of any language or datatype), the patterns of the rows
     taken away from its own (*minus*), and the variables that are values
-    of properties declared ``owl:ObjectProperty`` (*iris*).
+    of properties declared ``owl:ObjectProperty`` (*iris*); a filter may
+    be of the text of a variable (:class:`OfText`) or compare it with
+    another variable (:class:`OtherColumn`); the *group* of the counts of
+    an aggregation (its groups and counts, as (name, variable) pairs).
     """
 
     columns: tuple
@@ -156,7 +163,7 @@ class Pattern(NamedTuple):
     merged: tuple = ()
     minus: tuple = ()
     iris: tuple = ()
-    group: tuple = ()  # the (name, variable) of the groups, of the counts
+    group: tuple = ()
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -170,7 +177,8 @@ class Pattern(NamedTuple):
         """The pattern with the variable *old* written *new*, a variable
         of a join: SPARQL compares RDF terms exactly, where the rows are
         compared by value, so such a variable has to be an IRI, never a
-        literal (a subject, or the value of an owl:ObjectProperty), in the end (:func:`fetch_pattern`)."""
+        literal (a subject, or the value of an owl:ObjectProperty), in the
+        end (:func:`fetch_pattern`)."""
         def r(term):
             return new if term == old else term
         return Pattern(
@@ -252,6 +260,13 @@ class SparqlPattern(ExpressionWalker):
         )
         return Pattern(columns, (triple,), iris=columns[1:] if relation.iri_values else ())
 
+    def _plain(self, relation):
+        """The pattern of *relation*, if it is not aggregated yet."""
+        pattern = self.walk(relation)
+        if pattern.group:
+            raise NotPushed("an operation on an aggregation")
+        return pattern
+
     @staticmethod
     def _column(pattern, column):
         """The variable of *column* of *pattern*: by position, or by name
@@ -267,7 +282,7 @@ class SparqlPattern(ExpressionWalker):
 
     @add_match(Projection(..., ...))
     def projection(self, projection):
-        pattern = self.walk(projection.relation)
+        pattern = self._plain(projection.relation)
         variables = tuple(
             self._column(pattern, a) for a in projection.attributes
         )
@@ -288,7 +303,7 @@ class SparqlPattern(ExpressionWalker):
         ),
     )
     def text_condition(self, selection):
-        pattern = self.walk(selection.relation)
+        pattern = self._plain(selection.relation)
         column, functions = self._text_of(selection.formula.args[0])
         constant = selection.formula.args[1]
         if constant.type in COLUMNS:
@@ -320,7 +335,7 @@ class SparqlPattern(ExpressionWalker):
         lambda selection: selection.formula.functor.value is eq_.value,
     )
     def selection(self, selection):
-        pattern = self.walk(selection.relation)
+        pattern = self._plain(selection.relation)
         left, right = selection.formula.args
         if not isinstance(left, Constant) or not isinstance(right, Constant):
             raise NotPushed("a condition of a function")
@@ -358,14 +373,15 @@ class SparqlPattern(ExpressionWalker):
         lambda selection: selection.formula.functor.value in COMPARISONS,
     )
     def comparison(self, selection):
-        pattern = self.walk(selection.relation)
+        pattern = self._plain(selection.relation)
         column, constant = selection.formula.args
         variable = self._column(pattern, column)
         if constant.type in COLUMNS:
             value = OtherColumn(self._column(pattern, constant))
         elif pattern.is_iri(variable) and not isinstance(constant.value, str):
+            # the atom refuses an IRI compared with a number
             raise NotPushed("a comparison of an IRI with a number")
-        else:  # the atom refuses an IRI compared with a number
+        else:
             value = constant.value
         return pattern._replace(filters=pattern.filters + ((
             variable, selection.formula.functor.value, value,
@@ -425,10 +441,10 @@ class SparqlPattern(ExpressionWalker):
 
     @add_match(Difference, _negated)
     def difference(self, difference):
-        left = self.walk(difference.relation_left)
+        left = self._plain(difference.relation_left)
         self.negated = True
         try:
-            right = self.walk(difference.relation_right)
+            right = self._plain(difference.relation_right)
         finally:
             self.negated = False
         if not (left.named and right.named) or not left.columns or (
@@ -505,12 +521,12 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     filtered afterwards by the comparisons with constants that are not
     IRIs, which raise a ``TypeError`` for values Python does not compare.
     """
-    if pattern.group:
-        return _fetch_aggregation(relation, pattern)
     names = [name for name, _ in pattern.columns]
     if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
+    if pattern.group:
+        return _fetch_aggregation(relation, pattern)
     variables = list(dict.fromkeys(
         [v for _, v in pattern.columns] + [
             u for v, _, c in pattern.filters
@@ -526,10 +542,14 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     )
     if len(bindings) > most:  # each atom may still be within the cap
         raise EndpointError(f"more than {most} rows (max_rows)")
-    rows = uniform_columns({
+    rows = {
         tuple(term_value(term_of(row[v[1:]])) for v in variables)
         for row in bindings
-    })
+    }
+    if any(len({type(row[i]) for row in rows}) > 1
+           for i in range(len(variables))):
+        # atom by atom, the column is typed from the rows of each atom
+        raise EndpointError("a column of values of different types")
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
@@ -552,21 +572,28 @@ def _fetch_aggregation(relation, pattern):
     groups, counts = pattern.group
     keys = [f"?g{i}" for i in range(len(groups))]
     terms = [v for _, v in groups + counts]
-    bindings, most = run_select(relation, lambda limit: PUSHED_AGGREGATION.format(
-        columns=" ".join(keys + [
-            f"(COUNT(DISTINCT STR({v})) AS ?c{i})"
-            for i, (_, v) in enumerate(counts)
-        ]),
-        odd=" || ".join(NOT_ITS_TEXT.format(v=v) for v in terms),
-        where=_where(pattern),
-        group=" ".join(["GROUP BY"] * bool(groups) + [
-            f"(STR({v}) AS {k})" for k, (_, v) in zip(keys, groups)
-        ]),
-        limit=limit,
-    ))
+    bindings, most = run_select(
+        relation,
+        lambda limit: PUSHED_AGGREGATION.format(
+            columns=" ".join(keys + [
+                f"(COUNT(DISTINCT STR({v})) AS ?c{i})"
+                for i, (_, v) in enumerate(counts)
+            ]),
+            odd=" || ".join(NOT_ITS_TEXT.format(v=v) for v in terms),
+            where=_where(pattern),
+            group=" ".join(["GROUP BY"] * bool(groups) + [
+                f"(STR({v}) AS {k})" for k, (_, v) in zip(keys, groups)
+            ]),
+            limit=limit,
+        ),
+    )
     if len(bindings) > most:
         raise EndpointError(f"more than {most} groups (max_rows)")
-    if any(term_value(term_of(row["odd"])) for row in bindings if "odd" in row):
+    if any(
+        "odd" not in row or term_value(term_of(row["odd"]))
+        for row in bindings
+        if all(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
+    ):  # a row of no count is no group, whatever its ?odd
         raise EndpointError("a term that is neither an IRI nor a text")
     rows = {
         tuple(term_value(term_of(row[k[1:]])) for k in keys)
@@ -620,20 +647,30 @@ def _text_filter(pattern: Pattern, v: str, f: OfText, c) -> str:
     text, its value, never of another, whose value is not its text; a row
     it cannot judge is kept (``COALESCE``), and filtered afterwards.
     """
+    lcase, ucase, strlen = (
+        BUILTIN_SYMBOLS[name] for name in ("lcase", "ucase", "strlen")
+    )
+    if lcase in f.functions or ucase in f.functions:
+        return ""  # the endpoints map the cases of some letters otherwise
+    if strlen in f.functions:
+        # its length is never less than Python's: only ``>`` selects more
+        pushed = f.functions[-1] is strlen and f.test in (
+            operator.gt, operator.ge
+        ) and isinstance(c, (int, float)) and not isinstance(c, bool)
+    else:
+        pushed = isinstance(c, str) and not (
+            f.test in COMPARISONS
+            and f.test not in (operator.eq, operator.ne)
+        )  # the order of texts is not the same at an endpoint
+        if f.test is BUILTIN_SYMBOLS["regex"]:
+            pushed = pushed and SAFE_REGEX.fullmatch(c) is not None
     constant = literal_n3(rdflib.Literal(c))
-    if constant is None or isinstance(c, str) and f.test in COMPARISONS and (
-        f.test not in (operator.eq, operator.ne)
-    ) or f.test is BUILTIN_SYMBOLS["regex"] and not (
-        SAFE_REGEX.fullmatch(str(c))
-        and not any(r in c for r in ("(?", "[]", "[^]"))
-    ):  # the order of texts is not the same at an endpoint
+    if not pushed or constant is None:
         return ""
     text = f"STR({v})"
     for function in f.functions:
         text = f"{SPARQL_TEXT_FUNCTIONS[function]}({text})"
     if f.test in SPARQL_TEXT_PREDICATES:
-        if not isinstance(c, str):
-            return ""
         condition = f"{SPARQL_TEXT_PREDICATES[f.test]}({text}, {constant})"
     else:
         condition = f"{text} {SPARQL_OPERATORS[f.test]} {constant}"

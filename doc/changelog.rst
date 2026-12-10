@@ -49,14 +49,15 @@ Unreleased
 - Live SPARQL endpoints: the text functions of the engines are in the query
   too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
   (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
-  a column and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column
-  (nested,
-  as ``str_contains(lcase(label), 'gyrus')``) compared with a constant (a
-  text only for ``==`` and ``!=``), alone on an atom or in a join; the
-  rows the endpoint cannot judge are kept and filtered here, so that the
-  answers are those of Python.  A ``regex`` is asked only if Python and the
-  endpoints read it alike (characters, classes, groups, ``|``, repetitions
-  and ``^``: no ``.``, ``$``, flags or escapes).  A comparison of two
+  a column and a text, and ``strlen`` of a column compared with a number
+  (only ``>`` and ``>=``, as an endpoint's length is never less than
+  Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
+  not in the query, as the endpoints map the case of some letters
+  otherwise, and their rows are filtered here; the rows the endpoint
+  cannot judge are kept and filtered here, so that the answers are those of
+  Python.  A ``regex`` is asked only if Python and the endpoints read it
+  alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no
+  ``.``, ``$``, flags or escapes).  A comparison of two
   columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
   class named by its label, those whose IRI contains a text, on Bgee in
   0.7 s.
@@ -69,15 +70,11 @@ Unreleased
   gyrus named by its label, under a condition of a function, in 1 s.
   Magic sets no longer takes a relation read on demand, which holds no rows
   until it is asked, for a small relation binding the query's variables:
-  the query answered nothing without asking.  A condition on the text of a
-  column (``str_contains``, ``strstarts``, ``strends``, ``regex`` of a
-  pattern read alike, ``lcase``, ``ucase``, ``strlen``) and a comparison of
-  two columns are a ``FILTER`` of the query, also on a single atom, the
-  rows filtered here as well.  An aggregation rule is evaluated as a
-  ``GroupByAggregation`` of the plan of its body; a ``count`` of live
-  relations of one endpoint is asked as a ``GROUP BY`` of the text of the
-  terms, when all are IRIs or texts (else the rows are asked and counted
-  here).
+  the query answered nothing without asking.  An aggregation rule is
+  evaluated as a ``GroupByAggregation`` of the plan of its body; a ``count``
+  of live relations of one endpoint is asked as a ``GROUP BY`` of the text
+  of the terms, when all are IRIs or texts (else the rows are asked and
+  counted here).
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and
