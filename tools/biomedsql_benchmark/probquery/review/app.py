@@ -3,7 +3,7 @@
 Read-only on the corpus (questions_hard.json, gold_hard.json, results/amend18_capability.txt);
 the only file it writes is feedback_a18.json, keyed by question id.
 
-    python3 review/app.py [port]        # then open http://127.0.0.1:8765
+    python3 review/app.py [port] [host]  # default 127.0.0.1:8765; host 0.0.0.0 serves the LAN (no auth)
 """
 import json
 import os
@@ -105,5 +105,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    print(f"Review interface on http://127.0.0.1:{port}  (feedback -> {FEEDBACK})")
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
+    print(f"Review interface on http://{host}:{port}  (feedback -> {FEEDBACK})")
+    ThreadingHTTPServer((host, port), H).serve_forever()
