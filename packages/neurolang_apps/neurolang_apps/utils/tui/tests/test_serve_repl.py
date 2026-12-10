@@ -398,6 +398,9 @@ class _FakeBackend:
     def stop(self):
         return False
 
+    def page_key(self):
+        return False
+
     def start(self, engine):
         self.listener.put(json.dumps({"type": "status", "message": "built"}))
         return {"banner": f"<b>{engine}</b>"}
@@ -4098,29 +4101,41 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
 ):
     from neurolang_apps.utils.tui.activity import ActivityLog
 
-    log = ActivityLog(tmp_path / "a.sqlite")
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, bob=("bobbobbob", []))
+    sessions = _FakeSessions()
+    sessions.info = lambda: []
+    sessions.activity = log = ActivityLog(tmp_path / "a.sqlite")
     for key, cost in (("group:lab/sonnet", 0.75), ("page", 9.0)):
         log.add("bob", "submit", tokens_in=600, tokens_out=40, llm_calls=7,
                 llm="openrouter/m", llm_key=key, cost=cost)
-    used = serve._used(log, "bob")  # his own key in the page is not counted
-    assert used == {"calls": 7, "tokens": 640, "dollars": 0.75}
-    assert serve._over_budget({"calls": 8}, used) == ""
-    assert "7 LLM calls of 5 LLM calls" in serve._over_budget(
-        {"calls": 5}, used)
-    assert serve._over_budget({"dollars": 1}, used) == ""
-    assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
-    assert serve._used(log, "bob", "group:lab/sonnet")["calls"] == 7
-    assert serve._used(log, "bob", "group:lab/other")["calls"] == 0
-    assert "640 tokens of 600 tokens" in serve._over_budget(
-        {"tokens": 600}, used)
-    assert serve._over_budget({}, used) == ""
-    assert serve._used(None, "bob") == {"calls": 0, "tokens": 0,
-                                        "dollars": 0}
-    for text in (".ask who?", ".llm who?", ".llm --steps 3 who?"):
-        assert serve._asks(text)
-    for text in (".llm", ".llm provider x", ".llm steps 4", "ans(x) :- p(x)",
-                 ".asked"):
-        assert not serve._asks(text)
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
+                               users=users)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+
+    def ask(text=".ask who?"):
+        return _json_at(port, "POST", "/api/submit",
+                        _basic("bobbobbob", "bob"), {"text": text})[1]
+
+    try:
+        # His own key in the page is not counted: 7 calls, 0.75$, 640 tokens.
+        for budget, spent in (({"calls": 5}, "7 LLM calls of 5 LLM calls"),
+                              ({"dollars": 0.5}, "0.75$ of 0.5$"),
+                              ({"tokens": 600}, "640 tokens of 600 tokens")):
+            users.change("bob", budget=budget)
+            for text in (".ask who?", ".llm who?", ".llm --steps 3 who?"):
+                reply = ask(text)
+                assert reply["failed"] and spent in reply["html"]
+            for text in (".llm", ".llm provider x", ".llm steps 4",
+                         "ans(x) :- p(x)", ".asked"):
+                assert not ask(text).get("failed")
+        for budget in ({"calls": 8}, {"dollars": 1}, {"tokens": 700}, {}):
+            users.change("bob", budget=budget or False)
+            assert not ask().get("failed")
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
@@ -4135,6 +4150,8 @@ def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
     assistant = users.assistant("bob")["id"]
     sessions = _FakeSessions()
     sessions.info = lambda: []
+    backend = _FakeBackend()
+    sessions.session = lambda user, tab: backend
     sessions.activity = ActivityLog(tmp_path / "a.sqlite")
     for key, calls in ((assistant, 2), ("group:lab/other", 9)):
         sessions.activity.add("bob", "submit", llm_calls=calls, llm="openai/m",
@@ -4157,6 +4174,9 @@ def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
         assert reply["failed"]
         assert assistant in reply["html"] and "3 of 3" in reply["html"]
         assert "choose another assistant" in reply["html"]
+        backend.page_key = lambda: True  # his own key: not counted
+        assert not ask().get("failed")
+        del backend.page_key
         users.change("bob", budget={"calls": 1})  # both over: his budget
         reply = ask()
         assert reply["failed"] and "Your budget" in reply["html"]

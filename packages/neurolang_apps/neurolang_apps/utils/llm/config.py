@@ -336,6 +336,17 @@ def _check_claude_code(provider: ProviderConfig) -> None:
         )
 
 
+def calls_of(calls) -> int:
+    """Return the number of *calls* to a model, a whole number above 0."""
+    number = calls
+    if isinstance(calls, float) and calls.is_integer():
+        number = int(calls)
+    if isinstance(number, bool) or not isinstance(number, int) \
+            or number < 1:
+        raise ValueError("is a whole number of calls, above 0")
+    return number
+
+
 def _assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
@@ -348,13 +359,11 @@ def _assistant(entry) -> AssistantConfig:
     assistant = AssistantConfig(**entry)
     _check_choice(assistant.strategy, STRATEGIES, "strategy")
     _check_choice(assistant.language, LANGUAGES, "language")
-    calls = assistant.max_calls
-    if calls is not None and (
-        isinstance(calls, bool) or not isinstance(calls, int) or calls < 1
-    ):
-        raise LLMConfigError(
-            f"max_calls must be an integer of 1 or more, not {calls!r}."
-        )
+    if assistant.max_calls is not None:
+        try:
+            assistant.max_calls = calls_of(assistant.max_calls)
+        except ValueError as error:
+            raise LLMConfigError(f"max_calls {error}.") from None
     return assistant
 
 

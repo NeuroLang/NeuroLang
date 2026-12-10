@@ -2072,7 +2072,8 @@ class LocalHandler(Handler):
                 over = _over_budget(self.users.budget(self.user), _used(
                     activity, self.user))
                 assistant = self.users.assistant(self.user) or {}
-                if not over and assistant.get("monthly_calls"):
+                if not over and assistant.get("monthly_calls") \
+                        and not backend.page_key():  # not counted: theirs
                     over = _over_budget(
                         {"calls": assistant["monthly_calls"]},
                         _used(activity, self.user, assistant["id"]),
@@ -2471,10 +2472,12 @@ def _read_assistant(path, owner: str, entry: dict) -> None:
             except ValueError as error:
                 sys.exit(f"{path}: the timeout of the {what} of {owner} "
                          f"{error}")
+        from neurolang_apps.utils.llm.config import calls_of
+
         for limit in CALL_LIMITS:
             if llm.get(limit) is not None:
                 try:
-                    kept[limit] = _calls_of(llm[limit])
+                    kept[limit] = calls_of(_number(llm[limit]))
                 except ValueError as error:
                     sys.exit(f"{path}: the {limit} of the {what} of {owner} "
                              f"{error}")
@@ -2517,16 +2520,12 @@ def _timeout_of(timeout) -> float:
     return seconds
 
 
-def _calls_of(calls) -> int:
-    """Return the number of *calls* to a model, a whole number above 0."""
+def _number(text):
+    """Return *text*, a number of a form, as a number if it is one."""
     try:
-        number = int(calls)
-        whole = number == float(calls) and not isinstance(calls, bool)
-    except (TypeError, ValueError):
-        whole = False
-    if not whole or number < 1:
-        raise ValueError("is a whole number of calls, above 0")
-    return number
+        return float(text) if isinstance(text, str) else text
+    except ValueError:
+        return text
 
 
 #: What a monthly budget caps, with its unit as the refusal says it.
@@ -3357,9 +3356,11 @@ def _assistant_of(llm: dict, old: dict) -> dict:
     for limit in CALL_LIMITS:  # 0 removes it, none keeps the old one
         calls = old.get(limit) if llm.get(limit) in (None, "") \
             else llm[limit]
-        if calls and calls not in ("0", 0):
+        if calls and calls not in ("0", "0.0", 0):
+            from neurolang_apps.utils.llm.config import calls_of
+
             try:
-                kept[limit] = _calls_of(calls)
+                kept[limit] = calls_of(_number(calls))
             except ValueError as error:
                 raise ValueError(f"The {limit} {error}") from None
     price = llm.get("price") or old.get("price")

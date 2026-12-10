@@ -652,6 +652,9 @@ class Session:
     def set_llm(self, **options) -> None:
         return self._call("set_llm", **options)
 
+    def page_key(self) -> bool:
+        return self._call("page_key")
+
     def rate(self, **options) -> dict:
         return self._call("rate", **options)
 

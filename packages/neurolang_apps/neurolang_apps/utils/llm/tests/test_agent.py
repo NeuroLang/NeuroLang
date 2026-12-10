@@ -648,6 +648,18 @@ def test_react_verification_off_or_failing(nl):
     assert "verification failed: fake: HTTP 503" in steps[-1].observation
 
 
+def test_the_call_limit_reached_in_verification_marks_the_answer(nl):
+    react, steps = agent(
+        nl, ReactAgent, [answer(PAIN_DATALOG)], language="datalog",
+        verify_rounds=1, max_calls=1,
+    )
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == PAIN_DATALOG
+    assert result.verified is None
+    assert "not verified" in result.error and "max_calls" in result.error
+    assert "verification failed" in steps[-1].observation
+
+
 def test_react_unclear_verdict_accepts(nl):
     react, _ = agent(nl, ReactAgent, [
         answer(PAIN_DATALOG), "Studies about pain.", "Hard to say.",

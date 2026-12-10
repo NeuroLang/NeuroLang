@@ -952,7 +952,8 @@ class ReactAgent(Agent):
         Translate *query* back into English and judge whether it answers
         *question*. Record the step and return the observation rejecting
         the answer, or None when it is judged to answer the question, or
-        cannot be judged (an error of the model).
+        cannot be judged (an error of the model; at the limit of calls,
+        the answer is marked in ``error`` as not verified).
         """
         from .providers import LLMError
 
@@ -976,6 +977,8 @@ class ReactAgent(Agent):
                 "", "verify", {"query": query},
                 f"The verification failed: {exc}",
             ))
+            if isinstance(exc, CallLimitError):  # as when it stops a run
+                result.error = f"The answer is not verified: {exc}"
             return None
         result.back_translation = english
         result.verified = verdict
