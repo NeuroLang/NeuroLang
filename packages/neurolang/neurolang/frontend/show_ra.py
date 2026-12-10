@@ -796,7 +796,7 @@ class ShowRAChaseMixin:
         names = {}
         for node in plan_nodes(pushed):
             if id(node) in asked:
-                (source, *_), part, _ = asked[id(node)]
+                source, part, _ = asked[id(node)]
                 relations = sorted({
                     self.show_ra_display.symbol_name(leaf)
                     for leaf in plan_nodes(part) if isinstance(leaf, Symbol)
