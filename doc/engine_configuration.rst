@@ -761,11 +761,13 @@ text as a plain literal, an ``xsd:string`` and a literal of each language
 of ``text_languages`` (not found: a text in another language or with a
 region subtag, as ``@en-GB`` with ``[en]``, one of another datatype, as
 ``xsd:date``, an IRI that is not a web address, as ``urn:``, and a blank
-node), but a column
-only if every atom of its relation in the body has a constant there (as
-``p(x, 'a'), p(y, 'b')`` has, not ``p(x, 'a'), p(y, z)``), for the rows are
-then compared with the constant by value, a literal of the text of an IRI, or
-a text of any language, matching it; the other
+node).  An atom asked alone binds a column only if every atom of its
+relation in the body has a constant there (as ``p(x, 'a'), p(y, 'b')`` has,
+not ``p(x, 'a'), p(y, z)``), for the rows are then compared with the
+constant by value, a literal of the text of an IRI, or a text of any
+language, matching it; a join asked at once (below) binds the constant of
+each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
+by index; the other
 conditions (a number) filter the rows afterwards, as literals of any
 datatype may match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a

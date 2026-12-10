@@ -41,7 +41,11 @@ Unreleased
   negated atom, as a ``MINUS`` (of its join with the body, or of itself if
   it has the body's variables, all IRIs).  A join that the endpoint
   rejects or does not answer in time is asked atom by atom; the log of the
-  query says why a part of a body is not asked in one query.
+  query says why a part of a body is not asked in one query.  The constant
+  of each atom is bound in ``VALUES`` (a text as the literals of
+  ``text_languages``), so that an entity named by its label is found by
+  index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
+  Ubergraph in 0.6 s.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

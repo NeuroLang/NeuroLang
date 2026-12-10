@@ -27,7 +27,7 @@ from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Symbol,
 )
 from .sparql_endpoint import (
-    EndpointError, LiveRelation, column_terms, iri_n3, literal_n3,
+    EndpointError, LiveRelation, iri_n3, literal_n3,
     run_select, term_of, terms_n3,
 )
 
@@ -157,10 +157,9 @@ class SparqlPattern(ExpressionWalker):
     ``MINUS``. Anything else raises :class:`NotPushed`.
     """
 
-    def __init__(self, relations, languages=(), bound=None):
+    def __init__(self, relations, languages=()):
         self.relations = relations
         self.languages = languages
-        self.bound = bound or {}  # the constants of each relation's columns
         self.fresh = 0
 
     def _variable(self):
@@ -206,18 +205,6 @@ class SparqlPattern(ExpressionWalker):
             ))
         return pattern._replace(columns=variables)
 
-    def _is_bound(self, relation, column):
-        """Whether the atoms of the body bind the *column* of *relation*
-        (a relation under selections) in ``VALUES``, as the atoms asked
-        alone do (:func:`live_values`): every atom of it has a constant
-        there; the others are compared here only."""
-        while isinstance(relation, Selection):
-            relation = relation.relation
-        constants = self.bound.get(relation, ())
-        return column.type is ColumnInt and bool(constants) and column_terms(
-            constants[column.value], self.languages
-        ) is not None
-
     @add_match(
         Selection(..., FunctionApplication(Constant, (..., ...))),
         lambda selection: selection.formula.functor.value is eq_.value,
@@ -232,11 +219,13 @@ class SparqlPattern(ExpressionWalker):
         variable = self._column(pattern, left)
         if right.type in COLUMNS:
             return pattern.renamed(self._column(pattern, right), variable)
-        if self._is_bound(selection.relation, left):
+        terms = terms_n3(right.value, self.languages)
+        if left.type is ColumnInt and terms is not None:
             # the constant of an atom: an IRI, or the literals a text may be
-            pattern = pattern._replace(values=pattern.values + (
-                (variable, terms_n3(right.value, self.languages)),
-            ))
+            # (``text_languages``), as an atom asked alone binds it
+            pattern = pattern._replace(
+                values=pattern.values + ((variable, terms),)
+            )
             if iri_n3(right.value) is not None:
                 return pattern
         return pattern._replace(

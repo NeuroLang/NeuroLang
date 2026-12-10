@@ -329,8 +329,8 @@ class LiveSet(OnDemandRelationalAlgebraSet):
     def rows_of_plan(self, plan, relations, atoms):
         """The rows of the *plan* of the live *relations* (LiveSets, by
         symbol), asked of their endpoint in one ``SELECT``
-        (:class:`SparqlPattern`), with the constants bound as the *atoms* of
-        the body bind them (:meth:`bound`); *plan* itself if the endpoint
+        (:class:`SparqlPattern`), the constant of each atom bound in
+        ``VALUES``; *plan* itself if the endpoint
         refuses it, or None if it is not asked (:class:`NotPushed`)."""
         from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
 
@@ -338,8 +338,6 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             rows = fetch_pattern(self.relation, SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
                 _limits(self.relation)["text_languages"],
-                {s: r.bound([a for a in atoms if a.functor == s])
-                 for s, r in relations.items()},
             ).walk(plan))
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",

@@ -1003,34 +1003,38 @@ BOUND = [
 ]
 
 
-@pytest.mark.parametrize("query, values, wanted", [
-    # a constant is bound in VALUES as the atoms asked alone bind it: when
-    # every atom of its relation has a constant there; else the rows are
-    # compared by value ("bob"@fr is 'bob', "…/acme" is <…/acme>)
-    ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')", False,
+@pytest.mark.parametrize("query, wanted, alone", [
+    # the constant of an atom is bound in VALUES: an IRI, or a text as the
+    # literals it may be (text_languages); the atoms asked one by one, when
+    # another atom of the relation has no constant there, read it whole and
+    # compare by value ("bob"@fr is 'bob', "…/acme" is <…/acme>)
+    ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')",
+     {(EX + "m1", "bob"), (EX + "m2", "acme"), (EX + "m3", "zed")},
      {(EX + "m2", "acme"), (EX + "m3", "zed")}),
     (f"ans(x, c) :- worksFor(x, c), Manager(x), ~worksFor(x, '{EX}acme')",
-     False, {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}),
-    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", False,
+     {(EX + "m1", EX + "acme"), (EX + "m2", EX + "globex"),
+      (EX + "m3", EX + "globex")},
+     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}),
+    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
      {(EX + "m1",)}),
-    # a column all of whose atoms bind it
-    ("ans(x) :- name(x, 'acme'), Manager(x)", True, {(EX + "m2",)}),
-    (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}globex')", True,
-     {(EX + "m1",)}),
+    # a column all of whose atoms bind it: the same either way
+    ("ans(x) :- name(x, 'acme'), Manager(x)", {(EX + "m2",)}, None),
+    (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}globex')", {(EX + "m1",)},
+     None),
 ])
-def test_a_constant_is_bound_as_the_atoms_asked_alone_bind_it(
-    endpoint, tmp_path, monkeypatch, query, values, wanted
+def test_the_constant_of_an_atom_is_bound_in_values(
+    endpoint, tmp_path, monkeypatch, query, wanted, alone
 ):
     from neurolang_apps.utils.sparql_endpoint import LiveSet
 
     nl = _live(endpoint, tmp_path, BOUND)
     assert set(nl.execute_datalog_program(query)) == wanted
     pushed = [s for s in endpoint.selects if "DISTINCT" in s]
-    assert pushed
-    assert any("VALUES" in s for s in pushed) == values
-    assert any("MINUS" in s for s in pushed) == (values and "~" in query)
+    assert pushed and any("VALUES" in s for s in pushed)
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
-    assert set(nl.execute_datalog_program(query)) == wanted
+    assert set(nl.execute_datalog_program(query)) == (
+        wanted if alone is None else alone
+    )
 
 
 @pytest.mark.parametrize("fault, entry", [
