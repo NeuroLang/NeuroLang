@@ -71,10 +71,9 @@ MAX_ROWS_ENV = "NEUROLANG_SPARQL_MAX_ROWS"
 SELECTORS = ("query", "graph", "classes_under")
 
 # The formats asked for, N-Triples first (its triples are its lines), and
-# the extension of the file of each, from which rdflib guesses it.
-ACCEPT = (
-    "application/n-triples, text/turtle;q=0.9, application/rdf+xml;q=0.8"
-)
+# the extension of the file of each, from which rdflib guesses it; no
+# Turtle, which some endpoints (Bgee) answer with an error when it is asked.
+ACCEPT = "application/n-triples, application/rdf+xml;q=0.8"
 EXTENSIONS = {
     "application/n-triples": ".nt",
     "text/plain": ".nt",
