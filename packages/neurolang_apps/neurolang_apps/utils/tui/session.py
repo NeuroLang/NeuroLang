@@ -790,12 +790,13 @@ def cmd_ontology(app, arg: str) -> None:
     except SaveError as exc:
         _load_failed(app, str(exc))
         return
-    names = options.get("--names", ["local"])[0]
-    if len(words) != 1 or names not in NAMING_STYLES:
+    names = options.get("--names", [None])[0]
+    if len(words) != 1 or names not in NAMING_STYLES + (None,):
         _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
         return
-    entry = {"url": words[0], "names": names,
-             "individuals": "--individuals" in options}
+    entry = {"url": words[0], "individuals": "--individuals" in options}
+    if names is not None:  # else the default, label for a live ontology
+        entry["names"] = names
     if "--format" in options:
         entry["format"] = options["--format"][0]
     for option, key in _ENDPOINT_OPTIONS.items():

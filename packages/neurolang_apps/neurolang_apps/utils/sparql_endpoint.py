@@ -594,7 +594,8 @@ def endpoint_relation(entry):
     limits, from which the other relations of the endpoint are made."""
     limits = tuple(sorted(
         (name, tuple(entry[name]) if isinstance(entry[name], list)
-         else entry[name]) for name in DEFAULTS if name in entry
+         else entry[name]) for name in DEFAULTS
+        if name in entry and name != "names"  # how it is named, not a limit
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None

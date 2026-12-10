@@ -2159,6 +2159,7 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
     live = entry.get("live")
     if live:
+        options.setdefault("names", sparql_endpoint.DEFAULTS["names"])
         sparql_endpoint.check_live(entry, options)
         before = nl.ontology_names
         bound_before = set(nl.program_ir.symbol_table)
