@@ -1048,6 +1048,7 @@ def test_the_tokens_of_an_answer_are_logged(tmp_path):
                 if e["kind"] == "submit"]
     assert (answer["tokens_in"], answer["tokens_out"], answer["llm"],
             answer["llm_key"]) == (10, 3, "albert/m", "server")
+    assert answer["llm_calls"] == 1
 
 
 def test_the_text_embeddings_are_loaded_once_before_the_sessions_fork(

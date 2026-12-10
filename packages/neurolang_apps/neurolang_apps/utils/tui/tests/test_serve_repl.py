@@ -2441,6 +2441,20 @@ def test_the_guests_answer_with_the_assistant_of_their_group(serve, tmp_path):
     with pytest.raises(ValueError, match="timeout"):
         users.change_group("guest", llm={"provider": "openrouter",
                                          "timeout": -1})
+    # the calls to its model, by question and by month of each user: kept
+    # by a change that does not say them, and 0 removes them
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n",
+                                     "max_calls": "9", "monthly_calls": 40})
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n"})
+    limits = users.assistant("guest:abc")
+    assert (limits["max_calls"], limits["monthly_calls"]) == (9, 40)
+    users.change_group("guest", llm={"provider": "openrouter", "model": "n",
+                                     "monthly_calls": "0"})
+    assert "monthly_calls" not in users.assistant("guest:abc")
+    for wrong in ("many", "-1", 1.5, True):
+        with pytest.raises(ValueError, match="max_calls"):
+            users.change_group("guest", llm={"provider": "openrouter",
+                                             "max_calls": wrong})
     # The sign-in of whoever runs the server is not for guests.
     users.change_group("guest", claude_code=True)
     assert not users.claude_code("guest:abc")
@@ -2464,6 +2478,15 @@ def test_the_users_file_has_a_timeout_for_an_assistant(serve, tmp_path):
         users.path.write_text(text + llm % bad)
         with pytest.raises(SystemExit, match="timeout"):
             serve.read_users_file(users.path)
+    calls = "groups:\n  guest:\n    llm: {provider: openai, key: k, %s: %s}\n"
+    for limit in serve.CALL_LIMITS:
+        users.path.write_text(text + calls % (limit, "30"))
+        assert serve.read_users_file(users.path)[1]["guest"]["llm"][limit] \
+            == 30
+        for bad in ("0", "-5", "x", "2.5", "true"):
+            users.path.write_text(text + calls % (limit, bad))
+            with pytest.raises(SystemExit, match=limit):
+                serve.read_users_file(users.path)
 
 
 def test_the_welcome_message_is_the_guest_groups(serve, tmp_path):
@@ -4056,9 +4079,9 @@ def test_a_user_has_a_monthly_budget_of_their_own_or_their_groups(
     users.change_group("zoo", budget={"dollars": "2.5"})
     users.change_group("lab", budget={"tokens": 1000})
     assert users.budget("bob") == {"tokens": 1000}  # lab, first by name
-    users.change("bob", budget={"dollars": 1, "tokens": ""})
-    assert users.budget("bob") == {"dollars": 1.0}  # his own wins
-    assert users.status("bob")["own_budget"] == {"dollars": 1.0}
+    users.change("bob", budget={"dollars": 1, "tokens": "", "calls": "30"})
+    assert users.budget("bob") == {"dollars": 1.0, "calls": 30}  # his own wins
+    assert users.status("bob")["own_budget"] == {"dollars": 1.0, "calls": 30}
     assert users.group_status("zoo")["budget"] == {"dollars": 2.5}
     users.change("bob", budget=False)  # removed: his groups' again
     assert users.budget("bob") == {"tokens": 1000}
@@ -4077,21 +4100,70 @@ def test_a_user_who_spent_their_budget_may_not_ask_the_assistant(
 
     log = ActivityLog(tmp_path / "a.sqlite")
     for key, cost in (("group:lab/sonnet", 0.75), ("page", 9.0)):
-        log.add("bob", "submit", tokens_in=600, tokens_out=40,
+        log.add("bob", "submit", tokens_in=600, tokens_out=40, llm_calls=7,
                 llm="openrouter/m", llm_key=key, cost=cost)
     used = serve._used(log, "bob")  # his own key in the page is not counted
-    assert used == {"tokens": 640, "dollars": 0.75}
+    assert used == {"calls": 7, "tokens": 640, "dollars": 0.75}
+    assert serve._over_budget({"calls": 8}, used) == ""
+    assert "7 LLM calls of 5 LLM calls" in serve._over_budget(
+        {"calls": 5}, used)
     assert serve._over_budget({"dollars": 1}, used) == ""
     assert "0.75$ of 0.5$" in serve._over_budget({"dollars": 0.5}, used)
+    assert serve._used(log, "bob", "group:lab/sonnet")["calls"] == 7
+    assert serve._used(log, "bob", "group:lab/other")["calls"] == 0
     assert "640 tokens of 600 tokens" in serve._over_budget(
         {"tokens": 600}, used)
     assert serve._over_budget({}, used) == ""
-    assert serve._used(None, "bob") == {"tokens": 0, "dollars": 0}
+    assert serve._used(None, "bob") == {"calls": 0, "tokens": 0,
+                                        "dollars": 0}
     for text in (".ask who?", ".llm who?", ".llm --steps 3 who?"):
         assert serve._asks(text)
     for text in (".llm", ".llm provider x", ".llm steps 4", "ans(x) :- p(x)",
                  ".asked"):
         assert not serve._asks(text)
+
+
+def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
+    serve, tmp_path
+):
+    from neurolang_apps.utils.tui.activity import ActivityLog
+
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, bob=("bobbobbob", ["lab"]))
+    users.change_group("lab", llm={"provider": "openai", "key": "k",
+                                   "monthly_calls": 3})
+    assistant = users.assistant("bob")["id"]
+    sessions = _FakeSessions()
+    sessions.info = lambda: []
+    sessions.activity = ActivityLog(tmp_path / "a.sqlite")
+    for key, calls in ((assistant, 2), ("group:lab/other", 9)):
+        sessions.activity.add("bob", "submit", llm_calls=calls, llm="openai/m",
+                              llm_key=key)
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
+                               users=users)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+
+    def ask():
+        return _json_at(port, "POST", "/api/submit",
+                        _basic("bobbobbob", "bob"),
+                        {"text": ".ask who?"})[1]
+
+    try:
+        assert not ask().get("failed")  # 2 of 3: the other's are not his
+        sessions.activity.add("bob", "submit", llm_calls=1, llm="openai/m",
+                              llm_key=assistant)
+        reply = ask()
+        assert reply["failed"]
+        assert assistant in reply["html"] and "3 of 3" in reply["html"]
+        assert "choose another assistant" in reply["html"]
+        users.change("bob", budget={"calls": 1})  # both over: his budget
+        reply = ask()
+        assert reply["failed"] and "Your budget" in reply["html"]
+        assert "choose another assistant" not in reply["html"]
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_an_admin_sets_prices_and_chooses_a_users_assistant(
@@ -4270,7 +4342,8 @@ def test_assistants_are_copied_across_users_and_groups(serve, tmp_path):
                                    "price": {"input": 1, "output": 2}})
     users.change_group("lab", llm={"name": "cheap", "provider": "openrouter",
                                    "model": "m", "key": "k-2"})
-    # one assistant, with its key, effort and price, to a user and a group
+    # one assistant, with its key, effort, price, limits and timeout, to a
+    # user and a group
     assert users.copy_assistants("group:lab", ["cy", "group:new"], "deep") \
         == ["cy", "group:new"]
     users = serve.Users(users.path)

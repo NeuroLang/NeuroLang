@@ -158,9 +158,13 @@ Unreleased
   provider tells them, else by the price) and the assistant that paid;
   the admin console shows the spend of the month by key, model and user,
   the account page a user's own.  An admin may set a monthly budget, in
-  dollars and tokens, for a user or a group: once spent, their ``.ask`` is
-  refused.  The REPL tells the tokens and dollars of each answer; the
-  Anthropic models have their list prices in the assistant's defaults.
+  dollars, tokens and LLM calls (each request to the model, logged with
+  the answer), for a user or a group: once spent, their ``.ask`` is
+  refused.  An assistant may limit the calls to its model, by question
+  (``max_calls``, also a setting of ``llm.yaml``'s assistant) and by month
+  of each user (``monthly_calls``).  The REPL tells the tokens and dollars
+  of each answer; the Anthropic models have their list prices in the
+  assistant's defaults.
 - When the budget of the normal forms declines a query whose body asserts
   a tuple :math:`C(a)` of a probabilistic choice (or of an intermediate
   predicate planned as one), the Dalvi–Suciu solver solves it again on the
