@@ -7,6 +7,7 @@ from pytest import fixture, mark, raises, skip
 
 from nl_expr import expression_walker as ew
 from nl_expr import expressions
+from nl_expr.config import config
 from nl_expr.exceptions import WrongArgumentsInPredicateError
 from ..basic_representation import DatalogProgram
 from ..chase import (ChaseGeneral, ChaseMGUMixin, ChaseNaive,
@@ -1301,8 +1302,9 @@ def test_arity_is_checked_before_a_rule_reading_no_rows_is_skipped(
         chase.chase_step(instance, datalog_program.formulas[-1])
 
 
-def test_strata_share_the_batches_asked_of_a_source():
+def test_strata_share_the_batches_asked_of_a_source(monkeypatch):
     """The rows of a source are asked of it once for all the strata."""
+    monkeypatch.setitem(config["CHASE"], "bind_rows", "0")  # no bind join
     from ..wrapped_collections import (
         OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
     )
@@ -1338,3 +1340,37 @@ def test_strata_share_the_batches_asked_of_a_source():
         )
     ChaseNamedStratified(dl).build_chase_solution()
     assert len(asked) == 1
+
+
+def test_a_relation_on_demand_is_asked_for_the_values_another_atom_binds():
+    """A bind join: the source of A is asked for the values of Q only."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+    from ..chase import ChaseNamedStratified
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "source"
+
+        def rows(self, atoms):
+            asked.append({atom.args[0].value for atom in atoms})
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 'a'), (2, 'b')]),
+                verify_type=False,
+            )
+
+    A, R = S_('A'), S_('R')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))), F_(Q(C_(2))),
+        Imp_(R(x, y), Q(x) & A(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[A] = C_[AbstractSet[Tuple[int, str]]](
+        Source(), verify_type=False
+    )
+    solution = ChaseNamedStratified(dl).build_chase_solution()
+    assert asked == [{1, 2}]
+    assert set(solution[R].value.unwrap()) == {(1, 'a'), (2, 'b')}

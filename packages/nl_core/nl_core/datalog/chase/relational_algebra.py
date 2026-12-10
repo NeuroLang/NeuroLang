@@ -5,6 +5,7 @@ from functools import wraps
 from typing import AbstractSet, Callable
 
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     ProjectionOverMissingColumnsError,
     UnboundVariablesError,
@@ -524,10 +525,51 @@ class ChaseNamedRelationalAlgebraMixin:
             if read is not None and k not in read:
                 symbol_table[k] = stored  # asked with its source's others
             else:
-                symbol_table[k] = self._on_demand_rows(
-                    k, stored.value, self._relational_atoms(predicates)
-                )
+                symbol_table[k] = self._on_demand_rows(k, stored.value, (
+                    self._bound_by_others(k, predicates, symbol_table)
+                ))
         return symbol_table
+
+    def _bound_by_others(self, functor, predicates, symbol_table):
+        """The relational atoms of *predicates*, those of the on-demand
+        *functor* with no constant bound by another positive atom (a bind
+        join): a variable of it another atom, of a relation of
+        *symbol_table* not on demand, has at most ``[CHASE] bind_rows``
+        values of, is each of these values, an atom for each value, so that
+        the source is asked for the rows of those values only."""
+        atoms = self._relational_atoms(predicates)
+        own = [atom for atom in atoms if atom.functor == functor]
+        if len(own) != 1 or any(
+            isinstance(a, Constant) for a in own[0].args
+        ) or functor in self._sourced_relations() and (
+            self._asked_rows(functor) is not None  # its source gave them
+        ):
+            return atoms
+        on_demand = self._sourced_relations()
+        for column, variable in enumerate(own[0].args):
+            for other in predicates:
+                if not isinstance(other, FunctionApplication) or (
+                    other.functor == functor or other.functor in on_demand
+                    or other not in atoms or variable not in other.args
+                ):
+                    continue
+                relation = symbol_table[other.functor].value
+                if len(relation) > config.getint(
+                    "CHASE", "bind_rows", fallback=1000
+                ) or relation.is_empty():
+                    continue
+                values = relation.unwrap().projection(
+                    other.args.index(variable)
+                )
+                return tuple(
+                    atom for atom in atoms if atom.functor != functor
+                ) + tuple(
+                    own[0].functor(*(
+                        own[0].args[:column] + (Constant(value),)
+                        + own[0].args[column + 1:]
+                    )) for (value,) in values
+                )
+        return atoms
 
     def _reads_no_rows(self, predicates, instance, restriction_instance):
         """Whether a positive atom of the *predicates* of a body reads a

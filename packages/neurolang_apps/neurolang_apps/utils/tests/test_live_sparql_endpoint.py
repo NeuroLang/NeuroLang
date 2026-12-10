@@ -1428,3 +1428,16 @@ def test_a_failed_label_fetch_in_label_mode_warns_of_the_local_names(
     ], names="label")
     assert "fell back to local names" in caplog.text
     assert "Manager" in live_relations(nl)
+
+
+def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
+    nl, endpoint
+):
+    """A bind join: the endpoint is asked for the IRIs the ``|`` lists,
+    not for every row of worksFor (nor taken, holding none, for empty)."""
+    answer = nl.execute_datalog_program(
+        f"ans(x, c) :- worksFor(x, c), (c == '{EX}acme' | c == '{EX}other')"
+    )
+    assert set(answer) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}m1", f"{EX}acme")}
+    (query,) = endpoint.selects
+    assert f"<{EX}acme>" in query and f"<{EX}other>" in query
