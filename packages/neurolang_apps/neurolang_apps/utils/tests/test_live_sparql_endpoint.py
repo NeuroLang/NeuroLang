@@ -808,8 +808,8 @@ def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
     nl = NeurolangPDL()
     engine_registry.load_ontology_entry(
         nl, {"endpoint": endpoint.url, "classes_under": f"{obo}UBERON_2",
-             "live": True, "names": "label"}, tmp_path, "engine",
-    )
+             "live": True}, tmp_path, "engine",
+    )  # a live ontology is named by its labels by default
     assert {"uberon_temporal_lobe", "uberon_brain", "bfo_part_of"} <= (
         live_relations(nl)
     )
@@ -823,6 +823,16 @@ def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
     assert nl.predicate_documentation()["bfo_part_of"].description == (
         f"part of ({obo}BFO_0000050)"
     )
+
+
+def test_names_local_gives_the_names_of_the_iris_of_a_live_ontology(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="local")
+    assert "Manager" in live_relations(nl)
+    assert not any(name.endswith("_boss") for name in live_relations(nl))
 
 
 def test_a_failed_label_fetch_in_label_mode_warns_of_the_local_names(
