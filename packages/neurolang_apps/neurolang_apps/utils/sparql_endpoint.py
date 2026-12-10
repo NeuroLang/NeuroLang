@@ -9,7 +9,8 @@ An entry with ``endpoint`` (its address) says which triples with one of:
 * ``query``: a ``CONSTRUCT`` query;
 * ``graph``: the IRI of a named graph, all of its triples;
 * ``classes_under``: the IRI of a class, it and its subclasses, at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties (``part of``) that they are the subject of, with their labels.
 
 An endpoint is never read whole. A reply of more than ``max_triples``
 triples, or ``max_megabytes`` megabytes, is refused, and the endpoint has
@@ -87,10 +88,18 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 CONSTRUCT {{
   ?c a owl:Class ; rdfs:subClassOf ?d ; rdfs:label ?label .
+  ?p a owl:ObjectProperty ; rdfs:label ?plabel .
 }} WHERE {{
-  ?c rdfs:subClassOf* <{iri}> .
-  OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
-  OPTIONAL {{ ?c rdfs:label ?label }}
+  {{
+    ?c rdfs:subClassOf* <{iri}> .
+    OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
+    OPTIONAL {{ ?c rdfs:label ?label }}
+  }} UNION {{
+    {{ SELECT DISTINCT ?p WHERE {{
+      ?c rdfs:subClassOf* <{iri}> . ?c ?p ?o . ?p a owl:ObjectProperty
+    }} }}
+    OPTIONAL {{ ?p rdfs:label ?plabel }}
+  }}
 }}"""
 
 
