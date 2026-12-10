@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 import pytest
+import rdflib
 import yaml
 
 from neurolang.frontend import NeurolangPDL
@@ -65,6 +66,34 @@ def _query(request):
 ])
 def test_the_query_of_an_entry(entry, expected):
     assert expected in construct_query({"endpoint": ENDPOINT, **entry})
+
+
+def test_classes_under_gives_the_properties_of_the_classes(tmp_path):
+    """The query, run on a graph as Ubergraph's: the classes under the root
+    and the properties they have, labelled, no other property."""
+    obo = "http://purl.obolibrary.org/obo/"
+    part_of, other = f"{obo}BFO_0000050", f"{obo}RO_0002202"
+    graph = rdflib.Graph()
+    for subject, predicate, value in [
+        (f"{obo}UBERON_1", f"{RDFS}subClassOf", f"{obo}UBERON_2"),
+        (f"{obo}UBERON_1", part_of, f"{obo}UBERON_3"),
+        (f"{obo}UBERON_4", other, f"{obo}UBERON_3"),  # not under the root
+        (part_of, TYPE, "http://www.w3.org/2002/07/owl#ObjectProperty"),
+        (other, TYPE, "http://www.w3.org/2002/07/owl#ObjectProperty"),
+    ]:
+        graph.add((rdflib.URIRef(subject), rdflib.URIRef(predicate),
+                   rdflib.URIRef(value)))
+    graph.add((rdflib.URIRef(part_of), rdflib.RDFS.label,
+               rdflib.Literal("part of")))
+    graph.add((rdflib.URIRef(obo + "UBERON_1"), rdflib.RDFS.label,
+               rdflib.Literal("brain")))
+    entry = {"endpoint": ENDPOINT, "classes_under": f"{obo}UBERON_2"}
+    triples = graph.query(construct_query(entry)).graph
+    path = tmp_path / "triples.nt"
+    triples.serialize(path, format="nt")
+    nl = NeurolangPDL()
+    nl.load_ontology(path, names="label")
+    assert set(nl.ontology_names[1].values()) == {"bfo_part_of"}
 
 
 @pytest.mark.parametrize("entry", [{}, {"graph": "g", "query": "q"}])

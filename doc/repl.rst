@@ -230,7 +230,10 @@ file, or downloads an address into the engines' data directory:
 
 ``--individuals`` also loads every triple as a fact, ``--names prefixed``
 names the predicates by the prefixes of the file (``pv:Employee``) rather
-than by their local name, and ``--format`` gives the format of the file
+than by their local name, ``--names label`` by their prefix and label
+(``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
+``rdfs:label``), and ``--format``
+gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
 SPARQL endpoint, of which only these triples are read
@@ -238,8 +241,14 @@ SPARQL endpoint, of which only these triples are read
 
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
-With ``--live``, only the ontology is read: its classes and properties are
-asked of the endpoint when a query reads them, and nothing is kept.
+With ``--live``, only the ontology is read, and the default naming is
+``label`` (``--names local`` for the names of the IRIs): its classes and properties are
+asked of the endpoint when a query reads them, and nothing is kept.  A
+live predicate is documented with its ``rdfs:label`` and its IRI, asked
+once for all of them when the ontology is loaded (``part of
+(http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
+that the assistant and a reader of a query see what an opaque name stands
+for; a failed request leaves them undocumented.
 
 ``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
 ontology is about and what its classes and properties mean: the text, put
@@ -416,10 +425,11 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--description TEXT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
-       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
+       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);
+       under ``--live`` the default naming is ``label``
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,

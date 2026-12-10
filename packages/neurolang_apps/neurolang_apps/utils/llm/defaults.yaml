@@ -26,7 +26,8 @@ assistant:
   # The stored relations (entity, label) of the labels of the entities: a
   # query naming a labelled entity by its identifier or IRI gets a note
   # to name it by its label, which its reader can check.
-  label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label"]
+  label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label",
+                      "rdfs_label"]
 
 # The ontologies loaded in a session (.ontology ... --description TEXT): the
 # description of one the assistant reads is cut at that many characters.

@@ -34,6 +34,7 @@ from rich.table import Table
 from nl_core.datalog import Union as DatalogUnion
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
@@ -748,11 +749,12 @@ def cmd_load(app, arg: str) -> None:
         app.uploads.loaded(words[0], name)
 
 
+ONTOLOGY_NAMES = "|".join(NAMING_STYLES)
 ONTOLOGY_USAGE = (
-    ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
+    f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
     "[--format FORMAT] [--description 'TEXT'] | .ontology ENDPOINT "
     "--query CONSTRUCT|--graph IRI|--classes-under IRI [--live] "
-    "[--individuals] [--names local|prefixed] [--description 'TEXT']"
+    f"[--individuals] [--names {ONTOLOGY_NAMES}] [--description 'TEXT']"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -792,12 +794,13 @@ def cmd_ontology(app, arg: str) -> None:
     except SaveError as exc:
         _load_failed(app, str(exc))
         return
-    names = options.get("--names", ["local"])[0]
-    if len(words) != 1 or names not in ("local", "prefixed"):
+    names = options.get("--names", [None])[0]
+    if len(words) != 1 or names not in NAMING_STYLES + (None,):
         _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
         return
-    entry = {"url": words[0], "names": names,
-             "individuals": "--individuals" in options}
+    entry = {"url": words[0], "individuals": "--individuals" in options}
+    if names is not None:  # else the default, label for a live ontology
+        entry["names"] = names
     if "--format" in options:
         entry["format"] = options["--format"][0]
     for option, key in _ENDPOINT_OPTIONS.items():

@@ -716,7 +716,9 @@ the entry says which triples with one of
 - ``query``: a ``CONSTRUCT`` query of the endpoint;
 - ``graph``: the IRI of a named graph, all of its triples;
 - ``classes_under``: the IRI of a class, it and its subclasses at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties that they are the subject of, with their labels (``part of``,
+  named ``bfo_part_of`` by ``names: label``).
 
 .. code-block:: yaml
 
@@ -742,6 +744,13 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
    max_rows: 100000        # the most rows a live relation asks of the endpoint
+   batch_iris: 1000        # classes or properties asked together in one query
+   text_languages: [en]    # a text of a live query matches these language tags too
+   log_level: INFO         # the level of the log of each live query, shown by the REPL
+   log_characters: 2000    # the most characters of a live query's text in its log
+   names: label            # how a live ontology's predicates are named, unless the entry sets names
+   live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
+   loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
@@ -751,14 +760,93 @@ the ontology, its classes, properties and axioms, but not the instances:
 every class and property of the ontology is a relation that the endpoint
 answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
 ``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
-second query asks again, a query asks once.  The IRIs of the body of a rule
-are in the query (``VALUES``), the other conditions (a string, a number)
-filter the rows afterwards, as RDF terms of any language or datatype may
-match them; ``individuals`` and ``live`` exclude each other; more
+second query asks again, a query asks once.  The IRIs and texts of the body
+of a rule are in the query (``VALUES``, found by the endpoint's index), a
+text as a plain literal, an ``xsd:string`` and a literal of each language
+of ``text_languages`` (not found: a text in another language or with a
+region subtag, as ``@en-GB`` with ``[en]``, one of another datatype, as
+``xsd:date``, an IRI that is not a web address, as ``urn:``, and a blank
+node).  An atom asked alone binds a column only if every atom of its
+relation in the body has a constant there (as ``p(x, 'a'), p(y, 'b')`` has,
+not ``p(x, 'a'), p(y, z)``), for the rows are then compared with the
+constant by value, a literal of the text of an IRI, or a text of any
+language, matching it; a join asked at once (below) binds the constant of
+each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
+by index, except in a negation (a text there is compared by value, so
+the join is not asked at once); when a join falls back to its atoms
+(an endpoint error or timeout), a text constant of an atom whose
+relation another atom reads without a constant is compared by value, so
+that a literal in another language may then match; the other
+conditions (a number) filter the rows afterwards, as literals of any
+datatype may match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a
 truncated answer; ``NEUROLANG_SPARQL_MAX_ROWS``, which the admin console
 of a REPL server sets in its sessions, changes the default ``max_rows``.
-Queries computing probabilities do not read live relations.
+Queries computing probabilities do not read live relations.  Each query
+asked is logged (``neurolang_apps.utils.sparql_endpoint``, at
+``log_level``) with its endpoint, rows or refusal, time and text, and the
+REPL shows it in the log of the query that asked it, the records at the
+default ``log_level`` and above. A part of a body that is not asked in one
+query is logged too, with the reason (*not asked in one query (a join of
+columns by position, or a cross product)*), before its atoms are asked.
+
+The live relations that the rules of a program read without a constant, as
+the classes and properties a rule reads on every row of the ontology, are
+asked together, ``batch_iris`` IRIs in a ``VALUES`` per query
+(``SELECT ?c ?v0 ?v1 WHERE { VALUES ?c { <p> <q> } ?v0 ?c ?v1 . }``), not one query
+each; a batch over ``max_rows`` or that the endpoint refuses is asked one by
+one.  A rule that reads a relation with no rows is not evaluated.
+
+The live atoms of a rule body that read one endpoint are asked together,
+in one query of their join: ``p(x, y), q(y, z)`` asks
+``SELECT DISTINCT ?x ?y ?z WHERE { ?x <p> ?y . ?y <q> ?z . }``, the
+endpoint joining them on their shared variables, with the IRIs of the body
+in ``VALUES`` as asked above.  The chase translates the body into
+relational algebra as always; each largest part of the plan reading live
+relations of one endpoint that SPARQL is asked becomes one query, else its
+joins of them do (``PushToSources`` in ``nl_core``, ``SparqlPattern`` in
+``sparql_pushdown``), and the rest runs here.  A comparison of a column
+with a constant (``<``, ``<=``, ``>``, ``>=``, ``!=``, ``==``) is a
+``FILTER`` that keeps the rows SPARQL does not compare as Python does (an
+order of texts excepted, made here: endpoints collate them differently, Java
+ones by UTF-16 code units): an
+integer constant filters the ``xsd:integer`` literals, a text the
+``xsd:string`` ones (an integer by the cast of its text, so that an ill-typed
+``"abc"^^xsd:integer``, an error in SPARQL, is kept), and the rows are compared
+here too, as are those of the other datatypes (a date, a decimal, a double);
+a text with a code point escape (``\u0041``), which SPARQL reads first, or a
+line break is neither in ``VALUES`` nor in a ``FILTER``; values Python does
+not compare (a text and a number) have each atom asked on its own, as a comparison
+of an IRI with a number or a condition of a function do, and a class that the
+ontology's axioms make a rule (the subclasses of a class).  A comparison of two
+columns is not pushed, but the join under it is.  A negated atom whose
+variables are the body's is a ``MINUS`` of the join of the body and that atom:
+``p(x, y), ~q(x)`` asks ``?x <p> ?y . MINUS { ?x <p> ?y . ?x a <q> . }``.  A
+row taken away has the terms of a row of the body, so comparing terms takes
+away the rows that comparing values does, but for the join itself (a literal
+of the text of an IRI of the negated atom is not taken away, see below); that
+join is not asked if it compares a constant here, or a literal.  A negated
+atom with all the body's variables, ``p(x), ~q(x)``, is a ``MINUS`` of itself
+(``?x a <p> . MINUS { ?x a <q> . }``) if each variable is an IRI in both,
+else it is compared here.  Atoms sharing no variable (a cross product) are
+not asked together, nor is a group joined on a variable that is not an IRI
+in both atoms it joins (``p(x, y), q(z, y)``, ``p(x, y), q(y)``), which may
+compare a literal with an IRI of its text; such a join is made here.  A
+variable is an IRI as a subject, or as the value of a property that the
+loaded ontology declares ``owl:ObjectProperty`` (``y`` above, if each property whose value ``y`` is is
+one), whose values are IRIs, never literals.  The rows of a pushed part,
+joined or filtered, are typed as a whole, so a column's type may differ from
+that of the same atoms asked one by one when its values mix types: those make
+a column of ``52`` and ``"x"`` texts, so that ``"52" != 52``, where the
+``FILTER`` compares ``52`` as an integer and drops it.  A pushed
+join is on IRIs or blank nodes, never literals, so it compares terms as
+the rows are compared (a variable twice in an atom, ``p(x, x)``, is the one case
+where a literal of the text of the subject's IRI is not kept), and
+a column of numbers joined with one of IRIs gives no rows rather than an error;
+likewise, a comparison is made on the rows of the join only, so a text compared
+with a number is an error only if the join keeps it, and a number beyond
+64 bits compared with a column that is not of numbers answers, where the atoms
+asked one by one raise ``OverflowError``.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*),
