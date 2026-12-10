@@ -51,7 +51,8 @@ class PredicateInfo(NamedTuple):
     ``derived`` (IDB predicate of the engine), ``session`` (rule defined
     in the session), ``loaded`` (relation loaded with ``.load``),
     ``live`` (relation read from its source, such as a SPARQL endpoint,
-    when a query reads it), ``probabilistic`` (probabilistic fact or choice) or ``function``.
+    when a query reads it), ``probabilistic`` (probabilistic fact or
+    choice) or ``function``.
     *columns* are the names of its columns, or None when they are
     unknown, and *arity* its number of columns, or None when it is
     unknown. A *probabilistic* predicate has a probability column
@@ -294,7 +295,8 @@ class CatalogBuilder:
         inner = getattr(value, "value", None)
         if isinstance(inner, OnDemandRelationalAlgebraSet):
             # empty here: its arity is that of the rows of its type
-            arity = len(get_args(get_args(symbol.type)[0]))
+            rows = get_args(value.type)[:1]
+            arity = len(get_args(rows[0])) or None if rows else None
             return PredicateInfo(symbol.name, "live", _fitting(
                 self.columns.get(symbol.name), arity
             ), arity)

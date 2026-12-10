@@ -1132,3 +1132,70 @@ def test_the_assistant_sees_a_live_relation_with_its_arity(nl, endpoint):
     assert f"worksFor(<{EX}m1>, <{EX}acme>)" in found
     assert all("VALUES" in s for s in endpoint.selects)
     assert "No fact of worksFor" in context.search_values("acme", "worksFor")
+
+
+
+def test_a_live_class_is_searched_by_an_iri(nl):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    assert f"Manager(<{EX}m1>)" in context.search_values(
+        f"{EX}m1", "Manager"
+    )
+    assert f"Manager(<{EX}m1>)" in context.search_values(
+        f"<{EX}m1>", "Manager"
+    )
+    assert "No fact of Manager" in context.search_values(
+        f"{EX}e1", "Manager"
+    )
+
+
+def test_the_column_of_a_live_relation_is_searched(nl, endpoint):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    endpoint.selects.clear()
+    assert "No fact of worksFor" in context.search_values(
+        f"{EX}acme", "worksFor", column=0
+    )
+    found = context.search_values(f"{EX}acme", "worksFor", column="c1")
+    assert f"worksFor(<{EX}e1>, <{EX}acme>)" in found
+    assert "no column" in context.search_values(
+        f"{EX}acme", "worksFor", column=5
+    )
+
+
+def test_a_text_with_a_quote_and_a_backslash_is_found_exactly(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    label = "O'Brien \\ x"
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "name", rdflib.Literal(label)),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ])
+    found = EngineContext(nl).search_values(label, "name")
+    assert f"name(<{EX}e1>, " in found
+
+
+def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ], max_rows=1)
+    found = EngineContext(nl).search_values(f"{EX}acme", "worksFor")
+    assert "column 1: more than max_rows facts" in found
+
+
+def test_a_search_without_predicate_tells_of_the_live_ones(nl):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    found = context.search_values("zzz")
+    assert found.startswith("No stored value contains 'zzz'.")
+    assert "worksFor" in found and "not searched" in found
+    assert "search_values" in context.describe("worksFor")
