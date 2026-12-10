@@ -239,7 +239,12 @@ SPARQL endpoint, of which only these triples are read
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
 With ``--live``, only the ontology is read: its classes and properties are
-asked of the endpoint when a query reads them, and nothing is kept.
+asked of the endpoint when a query reads them, and nothing is kept.  A
+live predicate is documented with its ``rdfs:label`` and its IRI, asked
+once for all of them when the ontology is loaded (``part of
+(http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
+that the assistant and a reader of a query see what an opaque name stands
+for; a failed request leaves them undocumented.
 
 On the page,
 **Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,

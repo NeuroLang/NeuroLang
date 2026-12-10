@@ -64,8 +64,12 @@ class Endpoint(BaseHTTPRequestHandler):
         if query.lstrip().startswith(("CONSTRUCT", "PREFIX")):
             kind = "application/n-triples"
             body = getattr(self.server, "tbox", TBOX)
+        elif getattr(self.server, "fail", False) and "label" in query:
+            self.send_error(500)
+            return
         else:
-            self.server.selects.append(query)
+            asked = "labels" if f"<{RDFS}label>" in query else "selects"
+            getattr(self.server, asked).append(query)
             kind = "application/sparql-results+json"
             body = getattr(self.server, "data", DATA).query(query).serialize(
                 format="json"
@@ -92,6 +96,7 @@ class Endpoint(BaseHTTPRequestHandler):
 def endpoint():
     server = HTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
+    server.labels = []
     server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -365,7 +370,9 @@ def _live(endpoint, tmp_path, triples, **entry):
     for s, p, o in triples:
         data.add((s if isinstance(s, rdflib.BNode) else rdflib.URIRef(
             EX + s
-        ), rdflib.RDF.type if p == "a" else rdflib.URIRef(EX + p), o))
+        ), p if isinstance(p, rdflib.URIRef) else (
+            rdflib.RDF.type if p == "a" else rdflib.URIRef(EX + p)
+        ), o))
     endpoint.data = data
     nl = NeurolangPDL()
     engine_registry.load_ontology_entry(
@@ -654,3 +661,54 @@ def test_an_iri_of_a_live_labelled_entity_gets_a_note(endpoint, tmp_path):
         "name(x, 'Bob'), so the query can be checked by reading it."
     )
     assert len(endpoint.selects) == 1 and "VALUES" in endpoint.selects[0]
+
+
+def _labelled(endpoint, tmp_path):
+    """A session over an endpoint whose ``worksFor`` is labelled."""
+    return _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+        ("worksFor", rdflib.RDFS.label, rdflib.Literal("works for")),
+        ("worksFor", rdflib.RDFS.label,
+         rdflib.Literal("travaille", lang="fr")),
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss", lang="en")),
+    ])
+
+
+def test_a_live_relation_is_documented_with_its_label(endpoint, tmp_path):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _labelled(endpoint, tmp_path)
+    documentation = nl.predicate_documentation()
+    assert documentation["worksFor"].description == f"works for ({EX}worksFor)"
+    assert documentation["Manager"].description == f"boss ({EX}Manager)"
+    assert "age" not in documentation
+    assert f"works for ({EX}worksFor)" in EngineContext(nl).schema_summary()
+    assert len(endpoint.labels) == 1 and "VALUES" in endpoint.labels[0]
+
+
+def test_a_failed_label_fetch_leaves_the_relations_undocumented(
+    endpoint, tmp_path
+):
+    endpoint.fail = True
+    nl = _labelled(endpoint, tmp_path)
+    assert not nl.predicate_documentation()
+
+
+def test_a_query_over_a_documented_relation_asks_no_label(endpoint, tmp_path):
+    nl = _labelled(endpoint, tmp_path)
+    del endpoint.labels[:]
+    answer = nl.execute_datalog_program("ans(x) :- worksFor(x, y)")
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
+    assert not endpoint.labels
+
+
+def test_a_query_reading_a_documented_relation_gets_its_note(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    notes = identifier_notes(nl, "ans(x) :- worksFor(x, y)", [])
+    assert notes == [f"worksFor is works for ({EX}worksFor)"]

@@ -39,6 +39,10 @@ Unreleased
   (``rdf-schema:label``).
   A query naming an entity of a live label relation by its IRI gets the
   note that names it by its label, asked of the endpoint by its full IRI.
+  A live relation with an opaque name (``BFO_0000050``) is documented
+  with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
+  asked of the endpoint once for all the new ones: the assistant's schema
+  and the note of a query reading it say what it is.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
