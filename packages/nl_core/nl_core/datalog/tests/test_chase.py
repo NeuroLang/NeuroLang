@@ -7,6 +7,7 @@ from pytest import fixture, mark, raises, skip
 
 from nl_expr import expression_walker as ew
 from nl_expr import expressions
+from nl_expr.config import config
 from nl_expr.exceptions import WrongArgumentsInPredicateError
 from ..basic_representation import DatalogProgram
 from ..chase import (ChaseGeneral, ChaseMGUMixin, ChaseNaive,
@@ -1196,12 +1197,15 @@ def test_a_relation_read_on_demand_is_bound_to_the_rows_of_its_atoms(
     assert update == MapInstance({T: C_({C_((C_(1),))})})
 
 
-def test_a_rule_reading_a_relation_with_no_rows_is_not_solved(
+def test_a_join_of_relations_of_one_source_is_asked_of_it(
     named_ra_chase_class
 ):
-    """A positive atom of a relation neither instance holds makes the rule
-    derive nothing, so the on-demand relation it reads beside is not
-    asked."""
+    """The atoms of on-demand relations of one source are asked together,
+    their join (rows_of_plan); a source that refuses it gives each
+    relation's rows instead."""
+    from ...utils.relational_algebra_set import (
+        NamedRelationalAlgebraFrozenSet,
+    )
     from ..wrapped_collections import (
         OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
     )
@@ -1209,25 +1213,74 @@ def test_a_rule_reading_a_relation_with_no_rows_is_not_solved(
     asked = []
 
     class Source(OnDemandRelationalAlgebraSet):
+        source = "the source"
+        answers = True
+
         def rows(self, atoms):
-            asked.append(atoms)
+            asked.append("rows")
             return C_[AbstractSet](
-                WrappedRelationalAlgebraSet([(1, 2)]), verify_type=False,
+                WrappedRelationalAlgebraSet([(1, 2), (2, 3)]),
+                verify_type=False,
+            )
+
+        def rows_of_plan(self, plan, relations, atoms):
+            asked.append(set(relations))
+            if not self.answers:
+                return plan
+            return C_[AbstractSet[Tuple[int, int, int]]](
+                NamedRelationalAlgebraFrozenSet(("x", "y", "z"), [(1, 2, 3)]),
+                verify_type=False,
             )
 
     P = S_('P')
-    datalog_program = DT.walk(Eb_((Imp_(T(x), S(x) & P(x, y)),)))
-    dl = Datalog()
-    dl.walk(datalog_program)
-    dl.symbol_table[P] = C_[AbstractSet[Tuple[int, int]]](
-        Source(), verify_type=False
+    rule = Imp_(T(x, z), P(x, y) & Q(y, z))
+    for answers in (True, False):
+        asked.clear()
+        Source.answers = answers
+        program = DT.walk(Eb_((rule,)))
+        dl = Datalog()
+        dl.walk(program)
+        for symbol in (P, Q):
+            dl.symbol_table[symbol] = C_[AbstractSet[Tuple[int, int]]](
+                Source(), verify_type=False
+            )
+        chase = named_ra_chase_class(dl)
+        update = chase.chase_step(
+            MapInstance(dl.extensional_database()), program.formulas[0]
+        )
+        assert update == MapInstance({T: C_({C_((C_(1), C_(3)))})})
+        assert asked[0] == {P, Q}
+        assert asked[1:] == ([] if answers else ["rows", "rows"])
+
+
+def test_a_refused_plan_stays_refused_on_a_cache_hit():
+    from nl_core.datalog.chase.relational_algebra import PushToSources
+    from nl_core.datalog.wrapped_collections import (
+        OnDemandRelationalAlgebraSet,
     )
-    chase = named_ra_chase_class(dl)
-    update = chase.chase_step(
-        MapInstance(dl.extensional_database()), datalog_program.formulas[0]
+    from nl_core.relational_algebra import (
+        NameColumns, NaturalJoin, str2columnstr_constant as column,
     )
-    assert update == MapInstance()
-    assert not asked
+
+    class Refusing(OnDemandRelationalAlgebraSet):
+        source = "refusing"
+
+        def rows_of_plan(self, plan, relations, atoms):
+            return plan
+
+    def named(symbol, *names):
+        return NameColumns(symbol, tuple(column(n) for n in names))
+
+    p, q, r = S_("P"), S_("Q"), S_("R")
+    plan = NaturalJoin(
+        NaturalJoin(named(p, "x", "y"), named(q, "y", "z")),
+        named(r, "z", "w"),
+    )
+    relations, cache = {p: Refusing(), q: Refusing()}, {}
+    first = PushToSources(relations, cache, ()).walk(plan)
+    second = PushToSources(relations, cache, ()).walk(plan)
+    assert first is plan
+    assert second is plan
 
 
 def test_arity_is_checked_before_a_rule_reading_no_rows_is_skipped(
@@ -1249,8 +1302,9 @@ def test_arity_is_checked_before_a_rule_reading_no_rows_is_skipped(
         chase.chase_step(instance, datalog_program.formulas[-1])
 
 
-def test_strata_share_the_batches_asked_of_a_source():
+def test_strata_share_the_batches_asked_of_a_source(monkeypatch):
     """The rows of a source are asked of it once for all the strata."""
+    monkeypatch.setitem(config["CHASE"], "bind_rows", "0")  # no bind join
     from ..wrapped_collections import (
         OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
     )
@@ -1286,3 +1340,37 @@ def test_strata_share_the_batches_asked_of_a_source():
         )
     ChaseNamedStratified(dl).build_chase_solution()
     assert len(asked) == 1
+
+
+def test_a_relation_on_demand_is_asked_for_the_values_another_atom_binds():
+    """A bind join: the source of A is asked for the values of Q only."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+    from ..chase import ChaseNamedStratified
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "source"
+
+        def rows(self, atoms):
+            asked.append({atom.args[0].value for atom in atoms})
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 'a'), (2, 'b')]),
+                verify_type=False,
+            )
+
+    A, R = S_('A'), S_('R')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))), F_(Q(C_(2))),
+        Imp_(R(x, y), Q(x) & A(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[A] = C_[AbstractSet[Tuple[int, str]]](
+        Source(), verify_type=False
+    )
+    solution = ChaseNamedStratified(dl).build_chase_solution()
+    assert asked == [{1, 2}]
+    assert set(solution[R].value.unwrap()) == {(1, 'a'), (2, 'b')}

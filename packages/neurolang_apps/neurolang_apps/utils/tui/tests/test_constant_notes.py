@@ -69,7 +69,7 @@ def test_the_values_found_before_a_query_are_not_found_again(terms):
     of a query, in a session forked from there, read them."""
     notes.prepare(terms, "neurosynth")
     found = dict(notes._COLUMN_VALUES)
-    assert any("pain" in values for _, values in found.values())
+    assert any("pain" in values for _, values in found.values() if values)
     assert constant_notes(
         terms, "neurosynth", "ans(s) :- mentions(s, 'pian')"
     ) == ["'pian' is not a term of the engine: mentions(...) matches no "

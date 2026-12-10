@@ -553,6 +553,18 @@ def test_property_axioms_are_constraints():
     }
 
 
+def test_object_properties_are_the_iris_declared_so():
+    graph = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+ex:worksFor a owl:ObjectProperty .
+ex:age a owl:DatatypeProperty .
+[] a owl:ObjectProperty .
+"""
+    parser = OntologyParser(io.StringIO(graph), load_format="turtle")
+    assert parser.object_properties() == {"http://example.org/worksFor"}
+
+
 EX_NS = "http://example.org/"
 OBO_NS = "http://purl.obolibrary.org/obo/"
 LABEL_NAMES_TTL = """

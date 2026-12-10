@@ -269,13 +269,15 @@ class LiveRelation(NamedTuple):
     property *iri* of *endpoint*, seen as a predicate of *arity* columns,
     with the *limits* the entry changes, as pairs; *unconfined* if it was
     registered by the server (an engine's own), which a confinement of the
-    session does not bind."""
+    session does not bind; *iri_values* if it is a property declared
+    ``owl:ObjectProperty``, whose values are IRIs."""
 
     endpoint: str
     iri: str
     arity: int
     limits: tuple = ()
     unconfined: bool = False
+    iri_values: bool = False
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -297,6 +299,13 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             ) else None
             for column in range(self.relation.arity)
         )
+
+    def binds(self, values):
+        """Whether the *values* of a column can be asked in ``VALUES``
+        (:func:`column_terms`): else the relation is asked whole."""
+        return column_terms(
+            values, _limits(self.relation)["text_languages"]
+        ) is not None
 
     def rows(self, atoms):
         """The relation for the *atoms* of a body that read it, as a
@@ -327,10 +336,51 @@ class LiveSet(OnDemandRelationalAlgebraSet):
 
     @property
     def source(self):
-        """The endpoint and its limits: the live relations that are asked
-        together (:meth:`rows_of_source`)."""
+        """The endpoint and its limits: the live relations asked together
+        in a query of their join (:meth:`rows_of_plan`)."""
         relation = self.relation
         return relation.endpoint, relation.limits, relation.unconfined
+
+    def rows_of_plan(self, plan, relations, atoms):
+        """The rows of the *plan* of the live *relations* (LiveSets, by
+        symbol), asked of their endpoint in one ``SELECT``
+        (:class:`SparqlPattern`), the constant of each atom bound in
+        ``VALUES``; *plan* itself if the endpoint
+        refuses it, or None if it is not asked (:class:`NotPushed`)."""
+        from .sparql_pushdown import (
+            NotPushed, OfText, SparqlPattern, fetch_pattern,
+        )
+
+        try:
+            limits = _limits(self.relation)
+            pattern = SparqlPattern(
+                {s: r.relation for s, r in relations.items()},
+                limits["text_languages"], limits["loose_text_functions"],
+            ).walk(plan)
+            if len(pattern.triples) < 2 and not pattern.minus and not (
+                pattern.group
+            ) and not any(
+                isinstance(f, OfText) for _, f, _ in pattern.filters
+            ):  # an atom alone is asked with its constants, not as a plan
+                raise NotPushed("an atom with no condition on its text")
+            rows = fetch_pattern(self.relation, pattern)
+        except NotPushed as error:
+            _log(self.relation, "SPARQL %s: not asked in one query (%s)",
+                 self.relation.endpoint, error)
+            return None
+        except ConfinedError:
+            raise  # an OSError the session is refused, not one of the asking
+        except (EndpointError, OSError, TypeError) as error:
+            # too big, rejected by the endpoint, or not answering (a time
+            # limit, a dropped connection), or of values Python does not
+            # compare (a text and a number): each atom is asked alone, and
+            # gives its own error, if any
+            _log(self.relation, "SPARQL %s: the join falls back to its atoms "
+                 "(%s)", self.relation.endpoint, error)
+            return plan
+        return Constant[AbstractSet[Tuple[(Unknown,) * rows.arity]]](
+            rows, auto_infer_type=False, verify_type=False,
+        )
 
 
 def column_terms(constants, languages):
@@ -365,14 +415,21 @@ def terms_n3(constant, languages):
     for another constant, or a text a query cannot write
     (:func:`literal_n3`)."""
     iri = iri_n3(constant)
-    if iri is not None or not isinstance(constant, str) or literal_n3(
-        rdflib.Literal(constant)
-    ) is None:
+    if iri is not None or not isinstance(constant, str):
         return iri
+    return literals_n3(constant, languages)
+
+
+def literals_n3(text, languages):
+    """The N3 of the literals the *text* is at an endpoint (see
+    :func:`terms_n3`), or None for a text a query cannot write
+    (:func:`literal_n3`)."""
+    if literal_n3(rdflib.Literal(text)) is None:
+        return None
     return " ".join(map(literal_n3, (
-        rdflib.Literal(constant),
-        rdflib.Literal(constant, datatype=rdflib.XSD.string),
-        *(rdflib.Literal(constant, lang=tag) for tag in languages),
+        rdflib.Literal(text),
+        rdflib.Literal(text, datatype=rdflib.XSD.string),
+        *(rdflib.Literal(text, lang=tag) for tag in languages),
     )))
 
 
@@ -552,6 +609,16 @@ def check_live(entry, options):
             raise EndpointError(
                 f"text_languages has {tag!r}, which is not a language tag"
             ) from None
+    from .engine_registry import BUILTIN_SYMBOLS
+
+    builtins = entry.get("live_builtins", ())
+    if isinstance(builtins, str) or not set(builtins) <= set(
+        BUILTIN_SYMBOLS
+    ):
+        raise EndpointError(
+            "live_builtins is a list of builtins of the engines "
+            f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
+        )
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
@@ -563,7 +630,8 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(entry[name]) if isinstance(entry[name], list)
          else entry[name]) for name in DEFAULTS
-        if name in entry and name != "names"  # how it is named, not a limit
+        if name in entry and name not in ("names", "live_builtins")
+        # how it is named, what a load adds: not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
@@ -606,8 +674,10 @@ def register_live_relations(
     endpoint = endpoint_relation(entry)
     for arity, iri, symbol in live:
         marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-            LiveSet(relation=endpoint._replace(iri=iri, arity=arity)),
-            auto_infer_type=False, verify_type=False,
+            LiveSet(relation=endpoint._replace(
+                iri=iri, arity=arity,
+                iri_values=arity == 2 and iri in nl.ontology_object_properties,
+            )), auto_infer_type=False, verify_type=False,
         )
         try:  # the key of the ontology's constraints is typed as rules
             del symbol_table[symbol]

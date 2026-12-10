@@ -30,6 +30,60 @@ Unreleased
   one of whose positive atoms reads a relation with no rows (Ubergraph:
   the label query of Uberon from 321 s to 12 s, a class with 727
   subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints: the live atoms of a rule body that read one
+  endpoint are asked in one ``SELECT DISTINCT`` of their join, on the
+  variables that are IRIs in both atoms they join (a subject, or the
+  value of a property declared ``owl:ObjectProperty``; never a literal),
+  instead of one query each joined here
+  (``OnDemandRelationalAlgebraSet.rows_of_plan``, ``PushToSources`` in the
+  chase).  A comparison with a constant is in that query too, as a
+  ``FILTER`` of the literals SPARQL compares as NeuroLang does, and a
+  negated atom, as a ``MINUS`` (of its join with the body, or of itself if
+  it has the body's variables, all IRIs).  A join that the endpoint
+  rejects or does not answer in time is asked atom by atom; the log of the
+  query says why a part of a body is not asked in one query.  The constant
+  of each atom is bound in ``VALUES`` (a text as the literals of
+  ``text_languages``), so that an entity named by its label is found by
+  index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
+  Ubergraph in 0.6 s.
+- Live SPARQL endpoints: the text functions of the engines are in the query
+  too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
+  (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
+  a column and a text, and ``strlen`` of a column compared with a number
+  (only ``>`` and ``>=``, as an endpoint's length is never less than
+  Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
+  in the query as a pre-filter, as listed in ``loose_text_functions`` of
+  ``sparql_endpoint.yaml`` (an endpoint may map the case of some letters
+  otherwise than Python: ``[]`` pushes none), their rows filtered here too; the rows the endpoint
+  cannot judge are kept and filtered here, so that the answers are those of
+  Python.  A ``regex`` is asked only if Python and the endpoints read it
+  alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no
+  ``.``, ``$``, flags or escapes).  A comparison of two
+  columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
+  class named by its label, those whose IRI contains a text, on Bgee in
+  0.7 s.
+- Live SPARQL endpoints: a bind join.  A live atom without constants
+  whose variable another atom of the body binds to at most
+  ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
+  a derived relation, a live atom with a constant, asked first) is asked
+  for those values only, in ``VALUES``: ten gyri by label on Bgee in 0.7 s,
+  instead of every label refused at ``max_rows``; the genes expressed in a
+  gyrus named by its label, under a condition of a function, in 1 s.
+  Magic sets no longer takes a relation read on demand, which holds no rows
+  until it is asked, for a small relation binding the query's variables:
+  the query answered nothing without asking.  An aggregation rule is
+  evaluated as a ``GroupByAggregation`` of the plan of its body; a ``count``
+  of live relations of one endpoint is asked as a ``GROUP BY`` of the text
+  of the terms, when all are IRIs or texts (else the rows are asked and
+  counted here).
+- Documentation: *Live SPARQL: how a rule body becomes a query*
+  (``sparql_pushdown``) explains how ``PushToSources`` and ``SparqlPattern``
+  translate a plan of live relations to one query, what is refused, and
+  why the answers equal NeuroLang's.
+- The query assistant is told once to write the label of a live relation in
+  a comment on the line of its atom (with an example), not at every query
+  that reads it, and the label of an IRI of a query is asked of an endpoint
+  once for a live relation, not at each query.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

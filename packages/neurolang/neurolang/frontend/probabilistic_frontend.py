@@ -187,6 +187,8 @@ class LoadedOntologies(NamedTuple):
     class_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each property, by its IRI
     property_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRIs of their properties declared owl:ObjectProperty
+    object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
     stated_types: FrozenSet[Tuple[str, str]] = frozenset()
 
@@ -449,6 +451,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                 **self._loaded_ontologies.property_names,
                 **onto.property_names()
             }),
+            object_properties=self._loaded_ontologies.object_properties
+            | onto.object_properties(),
         )
         if individuals:
             self._set_loaded_ontologies(type_predicate=onto.type_name())
@@ -542,6 +546,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         ontologies, each by its IRI."""
         loaded = self._loaded_ontologies
         return loaded.class_names, loaded.property_names
+
+    @property
+    def ontology_object_properties(self):
+        """The IRIs of the properties of the loaded ontologies declared
+        ``owl:ObjectProperty``."""
+        return self._loaded_ontologies.object_properties
 
     @property
     def connector_symbol(self):

@@ -222,7 +222,7 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
-_BUILTIN_SYMBOLS: Dict[str, object] = {
+BUILTIN_SYMBOLS: Dict[str, object] = {
     "exp": np.exp,
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
@@ -1752,7 +1752,7 @@ def _resolve_mask(
 
 def _phase_builtins(nl, cfg):
     for sym_name in cfg.get("builtins", []):
-        func = _BUILTIN_SYMBOLS.get(sym_name)
+        func = BUILTIN_SYMBOLS.get(sym_name)
         if func is not None:
             nl.add_symbol(func, name=sym_name)
 
@@ -2151,9 +2151,12 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; with
     ``names: label`` the labels of the classes and properties of the
     triples of an endpoint that the file has none for are asked of it,
-    in batches.  It returns
-    the names of the predicates the ontology adds.
+    in batches.  A ``live`` load also adds the engine's ``live_builtins``
+    (the text functions), those whose name is not bound already.  It
+    returns the names of the predicates the ontology adds.
     """
+    from nl_expr.expressions import Symbol
+
     from . import sparql_endpoint
 
     options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
@@ -2185,6 +2188,12 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         sparql_endpoint.register_live_relations(
             nl, entry, before, bound_before, labels
         )
+        symbol_table = nl.program_ir.symbol_table
+        _phase_builtins(nl, {"builtins": [  # the text functions its labels
+            name for name in sparql_endpoint.limits_of(entry)[
+                "live_builtins"
+            ] if Symbol(name) not in symbol_table  # are searched with
+        ]})
     return sorted(set(nl.ontology_predicates) - known)
 
 
