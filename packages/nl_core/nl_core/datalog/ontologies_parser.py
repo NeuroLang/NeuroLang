@@ -3,6 +3,7 @@ import decimal
 import re
 import warnings
 from collections import defaultdict
+from functools import cached_property
 from pathlib import Path
 
 import rdflib
@@ -23,7 +24,15 @@ from nl_expr.logic import Conjunction, Implication
 from .constraints_representation import RightImplication
 
 
-NAMING_STYLES = ("local", "prefixed")
+NAMING_STYLES = ("local", "prefixed", "label")
+# The identifiers of the Datalog grammar (``CMD_IDENTIFIER`` of the
+# standard syntax, which nl_core cannot import) and the words it reserves.
+IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+RESERVED_WORDS = (
+    "ans", "st", "exists", "EXISTS", "True", "False", "AGGREGATE"
+)
+# The local name of an OBO entity (``BFO_0000050``): its prefix, digits.
+OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z.
 PROPERTY_AXIOMS = {
@@ -60,7 +69,13 @@ class OntologyParser:
     classes and properties are named: ``local`` (``Dean``,
     ``rdf-schema:label``) or ``prefixed`` (``pv:Employee``, from the
     prefixes the files declare and the *prefixes*, a dictionary from
-    prefix to namespace, else the full IRI).
+    prefix to namespace, else the full IRI) or ``label``
+    (``bfo_part_of`` for BFO_0000050 labelled "part of": the prefix of
+    its OBO identifier, else the one of its namespace, and its label,
+    the untagged one, else the smallest, in lowercase, for a predicate
+    whose name no other entity has; else ``local``; the values stay
+    ``local``). *labels* is a dictionary from IRI to label, more labels
+    than those of the files, used for naming only.
 
     With *individuals*, every triple is also a fact (see
     :meth:`parse_individuals`) and the annotations of classes are facts
@@ -69,7 +84,7 @@ class OntologyParser:
 
     def __init__(
         self, paths, connector_symbol=None, load_format=None,
-        individuals=False, names="local", prefixes=None,
+        individuals=False, names="local", prefixes=None, labels=None,
     ):
         if names not in NAMING_STYLES:
             raise ValueError(
@@ -80,6 +95,7 @@ class OntologyParser:
         )
         self.individuals = individuals
         self.names = names
+        self.labels = labels or {}
         if not isinstance(paths, (list, tuple)):
             paths = [paths]
         if load_format is None or isinstance(load_format, str):
@@ -407,6 +423,12 @@ class OntologyParser:
         -------
         String with the new name associated to the entity.
         """
+        return self._label_names.get(obj) or self._value_name(obj)
+
+    def _value_name(self, obj):
+        """The name of *obj* as a value or in a ``neurolang:`` name: the
+        prefixed one with ``prefixed``, else the local one, never its
+        label."""
         if isinstance(obj, Literal):
             return str(obj)
 
@@ -434,6 +456,62 @@ class OntologyParser:
             res = obj_split[-1]
 
         return res
+
+    @cached_property
+    def _label_names(self):
+        """The name ``prefix_label`` of each entity with ``label``, for
+        the entities whose name no other entity has, as label name or as
+        local name."""
+        if self.names != "label":
+            return {}
+        labels = defaultdict(list)
+        for entity, label in self.rdfGraph.subject_objects(RDFS.label):
+            if isinstance(entity, URIRef) and isinstance(label, Literal):
+                labels[entity].append((label.language is not None, label))
+        for iri, label in self.labels.items():
+            labels[URIRef(iri)].append((False, label))
+        first = {}
+        for entity, entity_labels in labels.items():
+            for _, label in sorted(entity_labels):
+                name = self._label_identifier(entity, str(label))
+                if name is not None:
+                    first[entity] = name
+                    break
+        by_name = defaultdict(set)
+        for entity in {
+            n for triple in self.rdfGraph for n in triple
+            if isinstance(n, URIRef)
+        }:
+            by_name[self._value_name(entity)].add(entity)
+        for entity, name in first.items():
+            by_name[name].add(entity)
+        return {
+            entity: name for entity, name in first.items()
+            if len(by_name[name]) == 1
+        }
+
+    def _label_identifier(self, entity, label):
+        """The lowercase ``prefix_label`` of *entity*, the label with its
+        non-word characters as ``_``, or None if it has no prefix or is
+        not an identifier of the Datalog grammar or is a reserved word."""
+        obo = OBO_LOCAL_NAME.fullmatch(re.split("[#/]", entity)[-1])
+        if obo:
+            prefix = obo.group(1)
+        else:
+            try:
+                prefix, _, _ = self.rdfGraph.namespace_manager.compute_qname(
+                    entity, generate=False
+                )
+            except Exception:
+                return None
+        word = re.sub(r"\W+", "_", label).strip("_")
+        name = f"{prefix}_{word}".lower()
+        if (
+            prefix and word and IDENTIFIER.fullmatch(name)
+            and name not in RESERVED_WORDS
+        ):
+            return name
+        return None
 
     def _prefixed_name(self, iri):
         """
@@ -658,7 +736,7 @@ class OntologyParser:
         x = Symbol.fresh()
         ent = Symbol(self._parse_name(entity))
         onProp = Symbol(self._parse_name(prop))
-        value = self._parse_name(nodes[0])
+        value = self._value_name(nodes[0])
         return [
             RightImplication(
                 ent(x), onProp(
@@ -755,7 +833,7 @@ class OntologyParser:
         with sure_is_not_pattern():
             entity = Symbol(self._parse_name(entity))
             entity_name = Constant[str](
-                self._parse_name(value), verify_type=False
+                self._value_name(value), verify_type=False
             )
             x = Symbol.fresh()
             ant = FunctionApplication[bool](
@@ -772,7 +850,7 @@ class OntologyParser:
 
             if prop == RDFS.label:
                 x = Symbol.fresh()
-                lower_name = self._parse_name(value).lower()
+                lower_name = self._value_name(value).lower()
                 rule = Implication(
                     FunctionApplication[bool](
                         entity,
@@ -801,7 +879,7 @@ class OntologyParser:
                 )
                 self._categorize_structural_knowledge([connector_est])
 
-            prop_name = label.name.split(":")[-1]
+            prop_name = self._value_name(prop).split(":")[-1]
             neurolang_prop = Symbol(
                 self.structural_knowledge_namespace + prop_name
             )
@@ -817,10 +895,10 @@ class OntologyParser:
 
     def _parse_individual_related(self, entity, prop, value):
         entity = Symbol(self._parse_name(entity))
-        entity_name = Constant[str](self._parse_name(value), verify_type=False)
+        entity_name = Constant[str](self._value_name(value), verify_type=False)
         label = Symbol(self._parse_name(prop))
 
-        prop_name = label.name.split(":")[-1]
+        prop_name = self._value_name(prop).split(":")[-1]
         neurolang_prop = Symbol(
             self.structural_knowledge_namespace + prop_name
         )

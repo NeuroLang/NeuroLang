@@ -43,6 +43,14 @@ Unreleased
   with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
   asked of the endpoint once for all the new ones: the assistant's schema
   and the note of a query reading it say what it is.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology,
+  ``labels`` of ``load_ontology``) names a class or property
+  ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
+  labelled "part of", ``uberon_temporal_lobe``), from its labels in the
+  file, those of the endpoint for an endpoint, so that a query reads as
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``.
+  An entity with no prefix or label, with a name that is not an
+  identifier or that another entity has, keeps its local name.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

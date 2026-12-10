@@ -345,6 +345,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         individuals=False,
         names="local",
         prefixes=None,
+        labels=None,
     ) -> None:
         """
         Loads and parses ontology stored at the specified paths, and
@@ -370,12 +371,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             ``local`` names classes and properties by their local name
             (``Dean``, ``rdf-schema:label``); ``prefixed`` by the
             prefixes the files declare (``pv:name``, ``rdfs:label``)
-            and the ``prefixes``, else by their full IRI.
+            and the ``prefixes``, else by their full IRI; ``label`` by
+            ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for
+            BFO_0000050 labelled "part of"), the prefix being that of
+            their OBO identifier, else of their namespace, when it is
+            an identifier no other entity has, else by their local name.
         prefixes : dict, optional
             more prefixes for ``names="prefixed"``, from prefix to
             namespace, such as ``{"cogat":
             "http://www.cognitiveatlas.org/ontology/cogat.owl#"}`` for a
             file that declares none for it.
+        labels : dict, optional
+            more labels, from IRI to label, than the ``rdfs:label`` of
+            the files, used for ``names="label"`` only.
 
         Returns
         -------
@@ -393,7 +401,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         onto = OntologyParser(
             paths, connector_symbol=self.connector_symbol.expression,
             load_format=format, individuals=individuals, names=names,
-            prefixes=prefixes,
+            prefixes=prefixes, labels=labels,
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
         if individuals:

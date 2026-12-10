@@ -12,7 +12,9 @@ from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.sparql_endpoint import DEFAULTS, EndpointError
+from neurolang_apps.utils.sparql_endpoint import (
+    DEFAULTS, EndpointError, live_relations,
+)
 
 EX = "http://example.org/"
 RDFS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -777,3 +779,47 @@ def test_a_confined_session_logs_the_labels_and_loads(
     ])
     assert not nl.predicate_documentation() and not endpoint.labels
     assert "were not fetched" in caplog.text
+
+
+def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
+    endpoint, tmp_path
+):
+    obo = "http://purl.obolibrary.org/obo/"
+    endpoint.tbox = "".join(
+        f"<{obo}{name}> <{RDF}type> <{OWL}{kind}> .\n"
+        for name, kind in [
+            ("UBERON_1", "Class"), ("UBERON_2", "Class"),
+            ("BFO_0000050", "ObjectProperty"),
+        ]
+    ).encode()
+    endpoint.data = rdflib.Graph()
+    for name, label in [
+        ("UBERON_1", "temporal lobe"), ("UBERON_2", "brain"),
+        ("BFO_0000050", "part of"),
+    ]:
+        endpoint.data.add((rdflib.URIRef(obo + name), rdflib.RDFS.label,
+                           rdflib.Literal(label)))
+    for subject, kind in [("a", "UBERON_1"), ("b", "UBERON_2")]:
+        endpoint.data.add((rdflib.URIRef(EX + subject), rdflib.RDF.type,
+                           rdflib.URIRef(obo + kind)))
+    endpoint.data.add((rdflib.URIRef(EX + "a"),
+                       rdflib.URIRef(obo + "BFO_0000050"),
+                       rdflib.URIRef(EX + "b")))
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{obo}UBERON_2",
+             "live": True, "names": "label"}, tmp_path, "engine",
+    )
+    assert {"uberon_temporal_lobe", "uberon_brain", "bfo_part_of"} <= (
+        live_relations(nl)
+    )
+    assert len(endpoint.labels) == 1 and "VALUES" in endpoint.labels[0]
+    answer = nl.execute_datalog_program(
+        "ans(x) :- uberon_temporal_lobe(x) & bfo_part_of(x, y) "
+        "& uberon_brain(y)"
+    )
+    assert set(answer) == {(f"{EX}a",)}
+    assert len(endpoint.labels) == 1  # the documentation reused them
+    assert nl.predicate_documentation()["bfo_part_of"].description == (
+        f"part of ({obo}BFO_0000050)"
+    )
