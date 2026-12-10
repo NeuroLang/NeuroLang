@@ -5,6 +5,7 @@ the only file it writes is feedback_a18.json, keyed by question id.
 
     python3 review/app.py [port] [host]  # default 127.0.0.1:8765; host 0.0.0.0 serves the LAN (no auth)
 """
+import ast
 import json
 import os
 import re
@@ -19,6 +20,9 @@ HERE = Path(__file__).resolve().parent
 PQ = HERE.parent
 FEEDBACK = HERE / "feedback_a18.json"
 LOCK = threading.Lock()
+LEVER_NAMES = {1: "shared lineage", 2: "large lineage", 3: "recursion through mesh_parent only",
+               4: "negation and quantifier alternation", 5: "conditionals whose events overlap",
+               6: "comparison (counts)", 7: "paraphrase / free wording"}   # PROTOCOL.md, Amendment 18
 
 
 def load():
@@ -30,6 +34,17 @@ def load():
         m = re.match(r"(H\d+)\s+([\d,]+)\s+([ABC])\s", line)
         if m:
             strata[m.group(1)] = m.group(3)
+    lever = {}   # template -> (levers, description), read from the literal LEVER dict
+    for node in ast.parse((PQ / "questions_hard.py").read_text()).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "LEVER":
+            lever = ast.literal_eval(node.value)
+    tpl = {}
+    for q in qs:
+        if q["template"] not in tpl:
+            tpl[q["template"]] = {"levers": q["levers"], "stratum": strata.get(q["template"], "?"),
+                                  "what": lever.get(q["template"], ((), ""))[1], "example": q["question"],
+                                  "n": 0}
+        tpl[q["template"]]["n"] += 1
     out = []
     for q in qs:
         g = gold.get(q["id"], {})
@@ -41,7 +56,7 @@ def load():
             "gold": g.get("gold"), "lineage": g.get("lineage"),
             "mc": g.get("mc"), "provenance": p,
         })
-    return {"questions": out, "provenance_note": prov["note"]}
+    return {"templates": tpl, "levers": LEVER_NAMES, "questions": out, "provenance_note": prov["note"]}
 
 
 def read_feedback():

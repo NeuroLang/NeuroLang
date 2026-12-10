@@ -36,20 +36,26 @@ button.v.on.n{background:var(--no);color:#fff;border-color:var(--no)}
  <label>Status <select id="status"><option value="">all</option><option value="todo">unreviewed</option><option value="pertinent">pertinent</option><option value="not_pertinent">not pertinent</option></select></label>
  <input id="search" placeholder="search text / id">
 </div></header>
-<main><p class="note" id="pnote"></p><div id="list"></div></main>
+<main><details id="tdoc" open><summary><b>What the H templates are</b></summary><div id="tbody"></div></details><p class="note" id="pnote"></p><div id="list"></div></main>
 <script>
-let Q=[],FB={};
+let Q=[],FB={},T={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SDESC={A:'A: lifted NeuroLang reference answers',B:'B: lifted NeuroLang reference refuses (NonLiftable / NotUnate)',C:'C: no reference program (strict "more than")','?':'?'};
 async function init(){
- const c=await (await fetch('/api/corpus')).json(); Q=c.questions; FB=await (await fetch('/api/feedback')).json();
+ const c=await (await fetch('/api/corpus')).json(); Q=c.questions;T=c.templates;tdoc(c.levers); FB=await (await fetch('/api/feedback')).json();
  $('pnote').textContent=c.provenance_note;
  const ts=[...new Set(Q.map(q=>q.template))].sort((a,b)=>a.slice(1)-b.slice(1));
  $('tpl').innerHTML='<option value="">all</option>'+ts.map(t=>`<option>${t}</option>`).join('');
  for(const id of ['gb','split','stratum','tpl','status','search'])$(id).addEventListener('input',render);
  render();
 }
+function tdoc(L){
+ let h='<p class="note">Each template is a question shape with slots (genes, drugs, diseases, MeSH headings) filled by 12 instances (6 dev, 6 scored). Levers: '+Object.entries(L).map(([k,v])=>k+' = '+v).join('; ')+'. Stratum: '+Object.values(SDESC).slice(0,3).join('; ')+'.</p>';
+ for(const t of Object.keys(T).sort((a,b)=>a.slice(1)-b.slice(1))){const d=T[t];
+  h+=`<div class="card"><div class="meta"><b>${t}</b><span class="tag">stratum ${d.stratum}</span><span class="tag">levers ${d.levers.join(', ')}</span><span class="tag">${d.n} questions</span></div>
+  <div>${esc(d.what)}</div><div class="note">e.g. ${esc(d.example)}</div></div>`;}
+ $('tbody').innerHTML=h}
 function keyOf(q,gb){return gb==='prov'?q.provenance.author:gb==='stratum'?q.stratum:q.template}
 function render(){
  const gb=$('gb').value,sp=$('split').value,st=$('stratum').value,tp=$('tpl').value,ss=$('status').value,s=$('search').value.toLowerCase();
