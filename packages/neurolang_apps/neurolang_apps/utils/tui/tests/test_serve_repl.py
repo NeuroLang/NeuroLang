@@ -4138,7 +4138,7 @@ def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
     sessions.activity = ActivityLog(tmp_path / "a.sqlite")
     for key, calls in ((assistant, 2), ("group:lab/other", 9)):
         sessions.activity.add("bob", "submit", llm_calls=calls, llm="openai/m",
-                                llm_key=key)
+                              llm_key=key)
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
                                users=users)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -4152,11 +4152,15 @@ def test_a_user_at_the_monthly_calls_of_their_assistant_may_not_ask(
     try:
         assert not ask().get("failed")  # 2 of 3: the other's are not his
         sessions.activity.add("bob", "submit", llm_calls=1, llm="openai/m",
-                                llm_key=assistant)
+                              llm_key=assistant)
         reply = ask()
         assert reply["failed"]
         assert assistant in reply["html"] and "3 of 3" in reply["html"]
         assert "choose another assistant" in reply["html"]
+        users.change("bob", budget={"calls": 1})  # both over: his budget
+        reply = ask()
+        assert reply["failed"] and "Your budget" in reply["html"]
+        assert "choose another assistant" not in reply["html"]
     finally:
         server.shutdown()
         server.server_close()
@@ -4338,7 +4342,8 @@ def test_assistants_are_copied_across_users_and_groups(serve, tmp_path):
                                    "price": {"input": 1, "output": 2}})
     users.change_group("lab", llm={"name": "cheap", "provider": "openrouter",
                                    "model": "m", "key": "k-2"})
-    # one assistant, with its key, effort and price, to a user and a group
+    # one assistant, with its key, effort, price, limits and timeout, to a
+    # user and a group
     assert users.copy_assistants("group:lab", ["cy", "group:new"], "deep") \
         == ["cy", "group:new"]
     users = serve.Users(users.path)

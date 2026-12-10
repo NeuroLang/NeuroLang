@@ -168,7 +168,9 @@ class AssistantConfig:
     requests to the model of one question, all included; none for no
     limit. A question reaching it fails with its usage counted; the
     verification and the comments of rules, which it also stops, are
-    skipped as for any other failure of the model.
+    skipped as for any other failure of the model. The turns of the
+    provider Claude Code are bounded by *max_steps* only (they still
+    count in the log, so in *monthly_calls*).
     """
 
     # Their defaults are those of defaults.yaml.

@@ -113,8 +113,8 @@ Unreleased
   refused.  An assistant may limit the calls to its model, by question
   (``max_calls``, also a setting of ``llm.yaml``'s assistant) and by month
   of each user (``monthly_calls``).  The REPL tells the tokens and dollars
-  of each answer; the
-  Anthropic models have their list prices in the assistant's defaults.
+  of each answer; the Anthropic models have their list prices in the
+  assistant's defaults.
 - When the budget of the normal forms declines a query whose body asserts
   a tuple :math:`C(a)` of a probabilistic choice (or of an intermediate
   predicate planned as one), the Dalvi–Suciu solver solves it again on the

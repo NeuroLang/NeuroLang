@@ -576,8 +576,8 @@ class Agent:
             limit = self.config.max_calls
             if limit and self.asked >= limit:
                 raise CallLimitError(
-                    f"The assistant makes {limit} requests to the model at "
-                    "most for a question (max_calls).", result
+                    f"The assistant has a limit of {limit} requests to the "
+                    "model for a question (max_calls).", result
                 )
             self.asked += 1
             reply = client.complete(
@@ -661,7 +661,10 @@ class Agent:
         chosen, majority = self._vote([
             self._sample(question, temperature) for _ in range(samples)
         ])
-        if majority or fallback is None:
+        spent = self.config.max_calls and (
+            self.asked >= self.config.max_calls
+        )
+        if majority or fallback is None or spent:
             return chosen
         self._step(chosen, AgentStep(
             "", "fallback", {

@@ -242,7 +242,7 @@ function showMe() {
 function showSpend() {
   return fetch("/account/api/spend").then((response) => response.json()).then((rows) => {
     $("spend").replaceChildren(...(rows.length ? rows.map((r) => Object.assign(document.createElement("li"), {
-      textContent: `${r.key ?? "?"}, ${r.llm}: ${r.answers} answers, ${r.tokens_in ?? 0} / ${r.tokens_out ?? 0} tokens in / out, `
+      textContent: `${r.key ?? "?"}, ${r.llm}: ${r.answers} answers, ${r.tokens_in ?? 0} / ${r.tokens_out ?? 0} tokens in / out, ${r.calls ?? 0} calls, `
         + (r.cost == null ? "no price" : `$${r.cost.toFixed(2)}${r.priced < r.answers ? ` (${r.answers - r.priced} answers without a price)` : ""}`),
     })) : [Object.assign(document.createElement("li"), { textContent: "Nothing yet." })]));
   }).catch(() => {});

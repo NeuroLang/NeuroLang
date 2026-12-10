@@ -400,8 +400,13 @@ A user has:
    ``monthly_calls`` (the most requests a user makes through it a month,
    after which their ``.ask`` is refused; it counts each user, and each
    guest login, a guest being a new user at each, so it is no global cap),
-   no limit if left out, and its ``price``, if given: its ``input`` and
-   ``output``, in dollars a million tokens (see `Spend`_).  A change that
+   no limit if left out; an answer in progress is not stopped, so a user
+   may pass ``monthly_calls`` by one answer (up to ``max_calls`` requests
+   more, several tabs at once too), and the calls logged before this
+   feature count as 0 in the month it is deployed; the turns of the
+   provider ``claude-code`` are bounded by ``max_steps`` only (they still
+   count in the log, so in ``monthly_calls``), and its ``price``, if
+   given: its ``input`` and ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
 ``llms``
@@ -493,8 +498,8 @@ the page remembers it with the other choices of the form).
 
 An assistant is copied to other users and groups with the console's *Copy
 assistants* form, or from the command line, all of a user's or group's, or
-the one named by ``--llm-name``, with its model, key, effort, price, limits and timeout; the
-keys are not shown, each copy is the target's own, and one a target has by
+the one named by ``--llm-name``, with its model, key, effort, price,
+limits and timeout; the keys are not shown, each copy is the target's own, and one a target has by
 that name is kept unless ``--replace``::
 
    neurolang-repl-serve --users users.yaml --copy-llm group:lab ann bob group:visitors

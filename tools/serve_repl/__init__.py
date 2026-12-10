@@ -2862,7 +2862,8 @@ class Users:
     def copy_assistants(self, source: str, targets, name: str = "",
                         replace: bool = False) -> list:
         """Copy the assistant *name* (all, if none) of *source* to each of
-        *targets*, with its model, key, effort and price; each one is a
+        *targets*, with its model, key, effort, price, limits and
+        timeout; each one is a
         user's name or ``group:NAME`` (a new group is made, as
         :meth:`change_group` does). One that a target has already by that
         name is kept, unless *replace*. Return the targets that changed."""

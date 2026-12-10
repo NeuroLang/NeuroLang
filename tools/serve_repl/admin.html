@@ -204,7 +204,7 @@
   <button class="primary">Set their assistant</button>
 </form>
 <p class="note" id="orcid-note" hidden>A user named by an ORCID iD (0000-0002-1825-0097) signs in with ORCID, and needs no password. Merged into a user of a name of their own (<em>merge into…</em> in the list above), that user signs in with the iD too; <em>Separate ORCID</em> makes it a user of its own again.</p>
-<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does), and its limits on the calls to the model: a question makes so many at most (<em>Calls a question</em>; it stops with an error at the last) and each user, so many a month through it (<em>Calls a month</em>; their <code>.ask</code> is refused after; it counts each user, and each guest login, a guest being a new user at each, so it is no global cap).</p>
+<p class="note">A user's assistant: the key their page gives (if allowed), else the one they chose on their account page among theirs (set here or there) and their groups', else the first of them, else the server's, else none: they give theirs in the page. Each user or group may have several assistants, by name (<em>default</em> if none is given), each a provider, model and key, and its price, which reckons the spend of a provider that does not tell it (OpenRouter does), and its limits on the calls to the model: a question makes so many at most (<em>Calls a question</em>; it stops with an error at the last) and each user, so many a month through it (<em>Calls a month</em>; their <code>.ask</code> is refused after; it counts each user, and each guest login, a guest being a new user at each, so it is no global cap). An answer in progress is not stopped, so a user may pass <em>Calls a month</em> by one answer (up to <em>Calls a question</em> requests more, several tabs at once too); calls logged before this feature count as 0 in the month it is deployed.</p>
 
 <h2 id="groups-h">Groups</h2>
 <div class="scroll"><table>
@@ -354,9 +354,9 @@
 </table></div>
 
 <h2 id="spend-h">Spend this month</h2>
-<p class="note">The assistant's tokens and dollars by key (<em>page</em>: the user's own, given in the page; <em>server</em>: the server's configuration; else the id of a user's or a group's assistant), model and user, from the log: as the provider told them (OpenRouter), else by the price set, else none.</p>
+<p class="note">The assistant's tokens, calls and dollars by key (<em>page</em>: the user's own, given in the page; <em>server</em>: the server's configuration; else the id of a user's or a group's assistant), model and user, from the log: as the provider told them (OpenRouter), else by the price set, else none.</p>
 <div class="scroll"><table>
-  <thead><tr><th scope="col">Key</th><th scope="col">Model</th><th scope="col">User</th><th scope="col">Answers</th><th scope="col">Tokens (in / out)</th><th scope="col">Dollars</th></tr></thead>
+  <thead><tr><th scope="col">Key</th><th scope="col">Model</th><th scope="col">User</th><th scope="col">Answers</th><th scope="col">Tokens (in / out), calls</th><th scope="col">Dollars</th></tr></thead>
   <tbody id="spend"></tbody>
 </table></div>
 
@@ -701,7 +701,7 @@ async function showUsage(logged) {
     Object.assign(document.createElement("a"), { href: "/admin/activity", textContent: "Activity" }), ".");
   const spend = await call("/admin/api/spend");
   $("spend").replaceChildren(...(spend.length ? spend.map((s) => row([
-    s.key ?? "-", s.llm, s.user, s.answers, `${s.tokens_in ?? 0} / ${s.tokens_out ?? 0}`,
+    s.key ?? "-", s.llm, s.user, s.answers, `${s.tokens_in ?? 0} / ${s.tokens_out ?? 0}, ${s.calls ?? 0} calls`,
     s.cost == null ? "no price" : `$${s.cost.toFixed(2)}` + (s.priced < s.answers ? ` (${s.answers - s.priced} without a price)` : ""),
   ])) : [row(["Nothing this month."])]));
   const users = await call("/admin/api/usage");
