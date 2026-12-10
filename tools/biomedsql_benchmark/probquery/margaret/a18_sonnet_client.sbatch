@@ -33,6 +33,9 @@ fi
 export PQ_SET=hard PQ_MESH=E
 RUN=S3; TAG=s3
 if [ "$ARM" = S1E ]; then RUN=S1; TAG=s1e; export PQ_SQL_RULES=explicit
+  # S1 needs duckdb, which the venv lacks: installed beside it, not in it
+  [ -d $A/pylib/duckdb ] || /home/mind/dwasserm/.guix-profile/bin/uv pip install -q --python $B/venv/bin/python --target $A/pylib duckdb
+  export PYTHONPATH=$A/pylib:$PYTHONPATH
 elif [ "$ARM" != S3 ]; then echo "ARM must be S1E or S3"; exit 1; fi
 [ "$RERUN" = 1 ] && SUFFIX=-rerun
 export PQ_RESULTS_TAG=sonnet55-anthropic-a18-$TAG$SUFFIX
