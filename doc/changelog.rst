@@ -19,6 +19,17 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: the IRIs and texts of a rule body are bound in
+  ``VALUES`` (a text as a plain literal, an ``xsd:string`` and a literal of
+  each of ``text_languages``), which the endpoint finds by index.  Each
+  query is logged (``log_level``), and the REPL shows it in the log of its
+  query: endpoint, rows or refusal, time and text (at most
+  ``log_characters``).  The live relations the rules read without
+  constants are asked together, ``batch_iris`` IRIs in a ``VALUES`` per
+  query (``rows_of_source``), not one query each.  The chase skips a rule
+  one of whose positive atoms reads a relation with no rows (Ubergraph:
+  the label query of Uberon from 321 s to 12 s, a class with 727
+  subclasses from 245 s to 2.6 s).
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
@@ -444,6 +455,13 @@ Unreleased
   ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
   ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
   parentheses.
+
+**Bug fixes:**
+
+- Live SPARQL endpoints: a class with a label loads live (it failed with
+  "is bound already": the load made a rule of it, which the live relation
+  replaces), and a live class with a subclass no longer crashes the REPL
+  (``'Constant' object has no attribute 'formulas'``).
 
 **Performance:**
 

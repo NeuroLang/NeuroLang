@@ -40,6 +40,7 @@ for _s, _p, _o in [
     ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
     ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
     ("e1", "age", rdflib.Literal(31)),
+    ("e1", "age", rdflib.Literal(32)),
     ("e2", "age", rdflib.Literal(52, datatype=rdflib.XSD.int)),
     ("e1", "name", rdflib.Literal("acme", lang="en")),
     ("e2", "name", rdflib.Literal("acme")),
@@ -61,11 +62,14 @@ class Endpoint(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if query.lstrip().startswith(("CONSTRUCT", "PREFIX")):
-            kind, body = "application/n-triples", TBOX
+            kind = "application/n-triples"
+            body = getattr(self.server, "tbox", TBOX)
         else:
             self.server.selects.append(query)
             kind = "application/sparql-results+json"
-            body = DATA.query(query).serialize(format="json")
+            body = getattr(self.server, "data", DATA).query(query).serialize(
+                format="json"
+            )
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -125,15 +129,19 @@ def test_an_iri_is_bound_in_the_query(nl, endpoint):
     assert "VALUES ?v0" not in query
 
 
-def test_a_literal_is_filtered_here_not_bound(nl, endpoint):
-    """VALUES matches RDF terms exactly: "acme" would miss "acme"@en, and
-    52 "52"^^xsd:int."""
+def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
+    nl, endpoint
+):
+    """VALUES matches RDF terms exactly: a text is bound as a plain
+    literal, an xsd:string and one of each of ``text_languages`` ("acme"
+    and "acme"@en), a number is filtered here (52 is "52"^^xsd:int)."""
     answer = nl.execute_datalog_program('ans(x) :- name(x, "acme")')
     assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
+    assert '"acme"@en' in endpoint.selects[-1]
     assert set(nl.execute_datalog_program("ans(x) :- age(x, 52)")) == {
         (f"{EX}e2",)
     }
-    assert all("VALUES" not in query for query in endpoint.selects)
+    assert "VALUES" not in endpoint.selects[-1]
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
@@ -147,6 +155,17 @@ def test_the_subclasses_of_the_ontology_apply(nl, endpoint):
         (f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)
     }
     assert len(endpoint.selects) == 2  # Employee and Manager
+
+
+def test_the_relations_rules_read_are_asked_together(nl, endpoint):
+    """Rules reading live relations without constants ask them in one
+    query, the IRIs of each arity in ``VALUES``, not one query each."""
+    answer = nl.execute_datalog_program(
+        "p(x) :- worksFor(x, c)\np(x) :- name(x, n)\nans(x) :- p(x)"
+    )
+    assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)}
+    (query,) = endpoint.selects
+    assert f"VALUES ?c {{ <{EX}name> <{EX}worksFor> }}" in query
 
 
 def test_too_many_rows_are_refused(endpoint, tmp_path):
@@ -292,7 +311,7 @@ def test_a_redirection_is_refused_with_its_address(
     assert endpoint.selects == []
 
 
-def test_a_curie_literal_is_filtered_here_not_bound(
+def test_a_curie_literal_is_bound_as_a_literal(
     endpoint, tmp_path, monkeypatch
 ):
     """"MESH:D001234" has a scheme as a CURIE has, and is no IRI."""
@@ -311,7 +330,7 @@ def test_a_curie_literal_is_filtered_here_not_bound(
     finally:
         DATA.remove((None, rdflib.URIRef(EX + "xref"), None))
     assert set(answer) == {(f"{EX}e1",)}
-    assert all("VALUES" not in query for query in endpoint.selects)
+    assert all("<MESH:D001234>" not in query for query in endpoint.selects)
 
 
 def test_the_rules_of_a_user_are_not_made_live(endpoint, tmp_path):
@@ -336,3 +355,190 @@ def test_a_deterministic_rule_after_a_probabilistic_one_reads_it(
         "ans(y) :- P(x, p), Manager(y)"
     )
     assert set(answer) == {(f"{EX}m1",)}
+
+
+def _live(endpoint, tmp_path, triples, **entry):
+    """A session whose live relations are those of an endpoint holding
+    *triples* (subject, property or ``a``, object) of example.org names,
+    with the limits *entry* changes."""
+    data = rdflib.Graph()
+    for s, p, o in triples:
+        data.add((s if isinstance(s, rdflib.BNode) else rdflib.URIRef(
+            EX + s
+        ), rdflib.RDF.type if p == "a" else rdflib.URIRef(EX + p), o))
+    endpoint.data = data
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, **entry}, tmp_path, "engine",
+    )
+    return nl
+
+
+def test_a_wrong_arity_is_refused_before_the_endpoint_is_asked(nl, endpoint):
+    endpoint.selects.clear()
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program("ans(x) :- worksFor(x), name(x, n)")
+    assert not endpoint.selects
+
+
+def test_an_existential_axiom_gives_the_certain_answers(endpoint, tmp_path):
+    """Manager is a subclass of what works for a Company: a Manager that
+    the endpoint gives no worksFor triple for works for someone."""
+    endpoint.tbox = TBOX + (
+        f"_:r <{RDF}type> <{OWL}Restriction> .\n"
+        f"_:r <{OWL}onProperty> <{EX}worksFor> .\n"
+        f"_:r <{OWL}someValuesFrom> <{EX}Company> .\n"
+        f"<{EX}Company> <{RDF}type> <{OWL}Class> .\n"
+        f"<{EX}Manager> <{RDFS}subClassOf> _:r .\n"
+    ).encode()
+    data = rdflib.Graph()
+    data.add((rdflib.URIRef(EX + "m9"), rdflib.RDF.type,
+              rdflib.URIRef(EX + "Manager")))
+    data.add((rdflib.URIRef(EX + "m9"), rdflib.URIRef(EX + "age"),
+              rdflib.Literal(40)))
+    endpoint.data = data
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert set(nl.execute_datalog_program("ans(x) :- worksFor(x, y)")) == {
+        (f"{EX}m9",)
+    }
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- worksFor(x, y), age(x, a)"
+    )) == {(f"{EX}m9",)}
+
+
+def test_the_log_of_a_repl_query_has_its_sparql_queries(endpoint, tmp_path):
+    """The log of a query in the REPL page (its reply's output, under its
+    last line) has each SPARQL query it asked: its endpoint, rows, time and
+    text."""
+    from neurolang_apps.utils.tui.web import WebRepl
+
+    # no subclass: the REPL shows the rows of a class with no rule
+    endpoint.tbox = b"".join(
+        line + b"\n" for line in TBOX.splitlines()
+        if b"subClassOf" not in line
+    )
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    repl = WebRepl(nl, html=False)
+
+    def log(query):
+        return " ".join(repl.submit(query).html.split())  # unwrapped
+
+    said = log("ans(x) :- Manager(x)")
+    (select,) = endpoint.selects
+    assert f"SPARQL {endpoint.url}: 1 rows in " in said
+    assert said.index(select) < said.index("Query completed")
+    assert log("ans(x) :- Manager(x)").count("SPARQL ") == 1  # its own
+
+
+def test_the_repl_shows_a_live_class_with_a_subclass(endpoint, tmp_path):
+    """A class with a subclass is no rule of the session: its key in the
+    symbol table is the live relation's, not that of the ontology's
+    constraints (it was "'Constant' object has no attribute 'formulas'")."""
+    from neurolang_apps.utils.tui.web import WebRepl
+
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    said = WebRepl(nl, html=False).submit("ans(x) :- Employee(x)").html
+    assert "Internal error" not in said and "3 rows" in said
+
+
+def test_a_class_with_a_label_is_made_live(endpoint, tmp_path, monkeypatch):
+    """The load makes a rule of a class with a label (its individuals named
+    by it), which the live relation replaces: it was "Manager is bound
+    already" for every labelled class, as Uberon's."""
+    monkeypatch.setitem(globals(), "TBOX", TBOX + (
+        f'<{EX}Manager> <{RDFS}label> "manager" .\n'
+    ).encode())
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True}, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)")) == {
+        (f"{EX}m1",)
+    }
+
+
+@pytest.mark.parametrize("languages", [["de"], []])
+def test_text_languages_in_an_entry_make_live_queries(
+    endpoint, tmp_path, languages
+):
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True, "text_languages": languages,
+    }, tmp_path, "engine")
+    nl.execute_datalog_program("ans(x) :- worksFor(x, c), name(x, 'acme')")
+    asked = " ".join(endpoint.selects)
+    assert ('"acme"@de' in asked) == bool(languages)
+    assert '"acme"@en' not in asked
+
+
+@pytest.mark.parametrize("entry, named", [
+    ({"text_languages": "de"}, "list"),
+    ({"log_level": "nonsense"}, "log_level"),
+    ({"text_languages": ["en", "en_GB"]}, "'en_GB'"),
+    ({"text_languages": [5]}, "5"),
+])
+def test_a_bad_limit_of_an_entry_is_refused(endpoint, tmp_path, entry, named):
+    with pytest.raises(EndpointError, match=named):
+        engine_registry.load_ontology_entry(NeurolangPDL(), {
+            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            "live": True, **entry,
+        }, tmp_path, "engine")
+
+
+def test_a_log_level_is_named_in_any_case(endpoint, tmp_path):
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True, "log_level": "info",
+    }, tmp_path, "engine")
+    assert set(nl.execute_datalog_program("ans(x) :- Manager(x)"))
+
+
+@pytest.mark.parametrize("query", [
+    "ans(x) :- age(x, 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, a), (a == 'a\\u0041')",
+    "ans(x) :- Manager(x), age(x, a), (a != 'a\\u0041')",
+])
+def test_a_text_with_a_backslash_before_u_is_compared_here(
+    endpoint, tmp_path, query
+):
+    """SPARQL reads ``\\u0041`` as ``A`` before the strings: such a text is
+    neither in VALUES nor in a FILTER, the rows are compared here."""
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "age", rdflib.Literal("a\\u0041")),
+        ("m2", "age", rdflib.Literal("aA")),
+    ])
+    together = set(nl.execute_datalog_program(query))
+    assert together == {(EX + ("m2" if "!=" in query else "m1"),)}
+    assert all("u0041" not in s for s in endpoint.selects)
+
+
+def test_a_text_with_a_backslash_and_no_code_point_is_bound(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "age", rdflib.Literal("C:\\users\\Ubu")),
+        ("m2", "age", rdflib.Literal("C:")),
+    ])
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- age(x, 'C:\\users\\Ubu')"
+    )) == {(EX + "m1",)}
+    (select,) = endpoint.selects
+    assert "VALUES" in select

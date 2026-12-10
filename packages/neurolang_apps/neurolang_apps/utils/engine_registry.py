@@ -2158,6 +2158,7 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     if live:
         sparql_endpoint.check_live(entry, options)
         before = nl.ontology_names
+        bound_before = set(nl.program_ir.symbol_table)
     if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
@@ -2172,7 +2173,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     known = set(getattr(nl, "ontology_predicates", ()))
     nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
     if live:
-        sparql_endpoint.register_live_relations(nl, entry, before)
+        sparql_endpoint.register_live_relations(
+            nl, entry, before, bound_before
+        )
     return sorted(set(nl.ontology_predicates) - known)
 
 
