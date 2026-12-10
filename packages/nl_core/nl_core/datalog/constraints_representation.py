@@ -38,12 +38,15 @@ class RightImplication(LogicOperator):
 
 class DatalogConstraintsMixin(PatternWalker):
     """
-    The constraints of a program, and its existential rules, are in its
-    symbol table, under ``__constraints__`` and ``__existential_rules__``:
-    they follow its scopes, as its rules and facts do.
+    The constraints of a program, its existential rules and its
+    disjointness axioms are in its symbol table, under ``__constraints__``,
+    ``__existential_rules__`` and ``__disjointness__``: they follow its
+    scopes, as its rules and facts do.
     """
 
-    protected_keywords = {"__constraints__", "__existential_rules__"}
+    protected_keywords = {
+        "__constraints__", "__existential_rules__", "__disjointness__",
+    }
 
     @add_match(RightImplication)
     def add_logic_constraint(self, expression):
@@ -137,6 +140,22 @@ class DatalogConstraintsMixin(PatternWalker):
             merged[entity] = merged.get(entity, ()) + tuple(entity_rules)
         self.symbol_table[Symbol("__existential_rules__")] = Constant[Tuple](
             tuple(merged.items()), auto_infer_type=False, verify_type=False
+        )
+
+    @property
+    def disjointness(self):
+        """The disjointness axioms of the program, those of the disjoint
+        classes and properties of its ontologies: the pairs ``(arity,
+        (p, q))`` of names of predicates with ``p(x) ∧ q(x) → ⊥``."""
+        return self.symbol_table.get(
+            Symbol("__disjointness__"), Constant(frozenset())
+        ).value
+
+    def add_disjointness(self, axioms):
+        """Add disjointness axioms to those of the program."""
+        self.symbol_table[Symbol("__disjointness__")] = Constant(
+            self.disjointness | frozenset(axioms),
+            auto_infer_type=False, verify_type=False,
         )
 
 
