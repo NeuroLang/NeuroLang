@@ -1958,6 +1958,9 @@ def test_the_admin_console_lists_the_presets_of_the_endpoint_form(
     try:
         for wrong in ({**mine, "label": ""}, {**mine, "url": "example.org"},
                       {**mine, "url": ""}, {**mine, "query": " "},
+                      {**mine, "query": "SELECT * WHERE { ?s ?p ?o }"},
+                      {**mine, "label": "x" * (
+                          LLM["ontology"]["label_chars"] + 1)},
                       {**mine, "description": "x" * (
                           LLM["ontology"]["description_chars"] + 1)}, "Mine"):
             assert _status(port, change, _basic("ann-pw", "ann"), "POST",

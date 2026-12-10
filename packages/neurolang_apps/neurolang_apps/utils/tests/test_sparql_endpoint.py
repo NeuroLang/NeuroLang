@@ -144,6 +144,19 @@ def test_rdf_xml_called_plain_text_is_read_as_rdf_xml(endpoint, tmp_path):
     endpoint["data"] = TRIPLES  # N-Triples are still N-Triples
     assert fetch_triples({"endpoint": ENDPOINT, "graph": "h"},
                          tmp_path).suffix == ".nt"
+    endpoint["data"] = b"\xef\xbb\xbf \n" + (
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+    ).encode()
+    assert fetch_triples({"endpoint": ENDPOINT, "graph": "i"},
+                         tmp_path).suffix == ".rdf"  # after a BOM
+
+
+@pytest.mark.parametrize("starts", ["<?xml", [1]])
+def test_xml_starts_is_a_list_of_strings(endpoint, tmp_path, starts):
+    endpoint["kind"] = "text/plain"
+    entry = {"endpoint": ENDPOINT, "graph": "g", "xml_starts": starts}
+    with pytest.raises(EndpointError, match="xml_starts is a list"):
+        fetch_triples(entry, tmp_path)
 
 
 @pytest.mark.parametrize("limits, kind, message", [

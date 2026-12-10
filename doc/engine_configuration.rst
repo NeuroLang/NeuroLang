@@ -749,6 +749,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
    xml_starts: ["<?xml", "<rdf:RDF"]  # a reply of type text/plain starting so is RDF/XML (the NLM's MeSH endpoint calls it text/plain)
+   xml_head_bytes: 1024      # the bytes of the start of a reply looked at for xml_starts
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none

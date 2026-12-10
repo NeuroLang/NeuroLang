@@ -34,6 +34,8 @@ assistant:
 # description of one the assistant reads is cut at that many characters.
 ontology:
   description_chars: 500
+  label_chars: 100        # the label of a SPARQL preset of the REPL server's console
+  query_chars: 5000       # the query of such a preset
 
 # The ratings of the answers (.rate in the REPL) when they are not shared
 # with a feedback server: one JSON line each, in this file beside the

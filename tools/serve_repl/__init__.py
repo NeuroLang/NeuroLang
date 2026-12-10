@@ -745,7 +745,8 @@ class AllowedEndpoints:
     def default_presets() -> list:
         """The presets of the page's ``settings.yaml``."""
         settings = yaml.safe_load((PAGE / "settings.yaml").read_text())
-        return AllowedEndpoints._presets(settings["sparql"]["presets"].values())
+        presets = settings.get("sparql", {}).get("presets") or {}
+        return AllowedEndpoints._presets(presets.values())
 
     @property
     def allowed(self) -> list:
@@ -774,12 +775,14 @@ class AllowedEndpoints:
     def _presets(presets) -> list:
         """The presets *presets*, each with the fields of
         :data:`PRESET_FIELDS`: a label (one each), the address of an
-        endpoint, a query, a description of at most
-        ``ontology.description_chars`` characters, and whether it is
-        live."""
+        endpoint, a ``CONSTRUCT`` query, a description of at most
+        ``ontology.description_chars`` characters, and whether it is live;
+        the label and the query have ``ontology.label_chars`` and
+        ``ontology.query_chars`` characters at most."""
         from neurolang_apps.utils.llm.config import DEFAULTS
 
-        most = DEFAULTS["ontology"]["description_chars"]
+        limits = DEFAULTS["ontology"]
+        most = limits["description_chars"]
         kept = []
         for preset in presets or ():
             if not isinstance(preset, dict):
@@ -790,6 +793,16 @@ class AllowedEndpoints:
             description = str(preset.get("description", "")).strip()
             if not label or not query:
                 raise ValueError("A preset has a label and a query")
+            for name, text in (("label", label), ("query", query)):
+                if len(text) > limits[f"{name}_chars"]:
+                    raise ValueError(
+                        f"The {name} of {label} has {len(text)} "
+                        f"characters, {limits[f'{name}_chars']} at most")
+            if not re.match(
+                    r"(?:\s*(?:PREFIX\s+[^\s<]*\s*|BASE\s*)<[^>]*>)*"
+                    r"\s*CONSTRUCT\b", query, re.IGNORECASE):
+                raise ValueError(f"The query of {label} is not a CONSTRUCT "
+                                 "query")
             if any(label == other["label"] for other in kept):
                 raise ValueError(f"Two presets are named {label}")
             if len(description) > most:
@@ -844,7 +857,7 @@ class AllowedEndpoints:
             write_json(self.saved, {"addresses": addresses,
                                     "max_rows": max_rows,
                                     "presets": presets})
-        self.offer()
+            self.offer()
 
     def offer(self) -> None:
         """Give the presets to the page."""

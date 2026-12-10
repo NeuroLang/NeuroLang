@@ -677,7 +677,9 @@ refusal (403).  It shows:
   ``settings.yaml``, which the page keeps if the server gives no list).  A
   preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
   that loads its ontology, a description for the query assistant (at most
-  ``ontology.description_chars`` characters) and whether it loads live; the
+  ``ontology.description_chars`` characters) and whether it loads live (the
+  label and the query have ``ontology.label_chars`` and
+  ``ontology.query_chars`` at most); the
   console adds, edits and removes them.  The address of a preset is an
   endpoint the sessions of a confined server may ask, live or not, as the
   *other addresses* below it are, and the rows a live relation asks at most.
