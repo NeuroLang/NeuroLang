@@ -357,6 +357,11 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
         (:meth:`rows`)."""
         return None
 
+    def binds(self, values):
+        """Whether the source can be asked for the rows whose value of a
+        column is one of *values* (a bind join of the chase)."""
+        return True
+
     def rows_of_plan(self, plan, relations, atoms):
         """The rows of the relational algebra *plan*, reading the on-demand
         *relations* of this source only (by symbol), for the *atoms* of the

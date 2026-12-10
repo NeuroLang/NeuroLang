@@ -300,6 +300,13 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             for column in range(self.relation.arity)
         )
 
+    def binds(self, values):
+        """Whether the *values* of a column can be asked in ``VALUES``
+        (:func:`column_terms`): else the relation is asked whole."""
+        return column_terms(
+            values, _limits(self.relation)["text_languages"]
+        ) is not None
+
     def rows(self, atoms):
         """The relation for the *atoms* of a body that read it, as a
         constant: the constants of the atoms are asked in the query, the

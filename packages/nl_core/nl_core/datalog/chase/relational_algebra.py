@@ -531,45 +531,52 @@ class ChaseNamedRelationalAlgebraMixin:
         return symbol_table
 
     def _bound_by_others(self, functor, predicates, symbol_table):
-        """The relational atoms of *predicates*, those of the on-demand
-        *functor* with no constant bound by another positive atom (a bind
-        join): a variable of it another atom, of a relation of
-        *symbol_table* not on demand, has at most ``[CHASE] bind_rows``
-        values of, is each of these values, an atom for each value, so that
-        the source is asked for the rows of those values only."""
+        """The relational atoms of *predicates*, with a bind join for the
+        atom of the on-demand *functor* if it has no constant: the values
+        of one of its variables in another positive atom of the body, of a
+        relation not on demand, at most ``[CHASE] bind_rows`` of them, the
+        fewest, are each the constant of an atom of *functor*, so that its
+        source is asked for the rows of those values only."""
         atoms = self._relational_atoms(predicates)
         own = [atom for atom in atoms if atom.functor == functor]
+        sourced = self._sourced_relations()
         if len(own) != 1 or any(
             isinstance(a, Constant) for a in own[0].args
-        ) or functor in self._sourced_relations() and (
+        ) or functor in sourced and (
             self._asked_rows(functor) is not None  # its source gave them
         ):
             return atoms
-        on_demand = self._sourced_relations()
-        for column, variable in enumerate(own[0].args):
-            for other in predicates:
-                if not isinstance(other, FunctionApplication) or (
-                    other.functor == functor or other.functor in on_demand
-                    or other not in atoms or variable not in other.args
-                ):
+        most = config.getint("CHASE", "bind_rows")
+        best = None
+        for other in predicates:  # positive: a negated atom binds nothing
+            if other not in atoms or other.functor == functor or (
+                other.functor in sourced
+            ):
+                continue
+            relation = symbol_table[other.functor].value
+            if relation.is_empty() or len(relation) > most:
+                continue
+            for column, variable in enumerate(own[0].args):
+                if variable not in other.args:
                     continue
-                relation = symbol_table[other.functor].value
-                if len(relation) > config.getint(
-                    "CHASE", "bind_rows", fallback=1000
-                ) or relation.is_empty():
-                    continue
-                values = relation.unwrap().projection(
+                values = {value for (value,) in relation.unwrap().projection(
                     other.args.index(variable)
-                )
-                return tuple(
-                    atom for atom in atoms if atom.functor != functor
-                ) + tuple(
-                    own[0].functor(*(
-                        own[0].args[:column] + (Constant(value),)
-                        + own[0].args[column + 1:]
-                    )) for (value,) in values
-                )
-        return atoms
+                )}
+                if (best is None or len(values) < len(best[1])) and (
+                    self.datalog_program.symbol_table[functor].value.binds(
+                        values
+                    )
+                ):
+                    best = column, values
+        if best is None:
+            return atoms
+        column, values = best
+        return tuple(a for a in atoms if a.functor != functor) + tuple(
+            functor(*(
+                own[0].args[:column] + (Constant(value),)
+                + own[0].args[column + 1:]
+            )) for value in values
+        )
 
     def _reads_no_rows(self, predicates, instance, restriction_instance):
         """Whether a positive atom of the *predicates* of a body reads a
