@@ -1114,3 +1114,21 @@ def test_an_order_of_texts_is_compared_here_not_filtered(
     assert pushed and any("FILTER" in s for s in pushed) == filtered
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
     assert set(nl.execute_datalog_program(query)) == together
+
+
+def test_the_assistant_sees_a_live_relation_with_its_arity(nl, endpoint):
+    """Its relation is empty in the engine: the assistant is told its
+    columns and that a query gives its rows, and finds a value by asking
+    the endpoint for it, not by reading it whole."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    context = EngineContext(nl)
+    assert "- worksFor(c0, c1) [live]" in context.schema_summary()
+    assert "a query must give some of its arguments" in context.describe(
+        "worksFor"
+    )
+    found = context.search_values(f"{EX}acme", "worksFor")
+    assert f"worksFor(<{EX}e1>, <{EX}acme>)" in found
+    assert f"worksFor(<{EX}m1>, <{EX}acme>)" in found
+    assert all("VALUES" in s for s in endpoint.selects)
+    assert "No fact of worksFor" in context.search_values("acme", "worksFor")
