@@ -241,7 +241,8 @@ SPARQL endpoint, of which only these triples are read
 
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
-With ``--live``, only the ontology is read: its classes and properties are
+With ``--live``, only the ontology is read, and the default naming is
+``label`` (``--names local`` for the names of the IRIs): its classes and properties are
 asked of the endpoint when a query reads them, and nothing is kept.  A
 live predicate is documented with its ``rdfs:label`` and its IRI, asked
 once for all of them when the ontology is loaded (``part of
@@ -408,7 +409,8 @@ Every command
    * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
-       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)
+       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);
+       under ``--live`` the default naming is ``label``
      - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,

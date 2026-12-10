@@ -45,7 +45,8 @@ Unreleased
   and the note of a query reading it say what it is.
 - A live ontology names its predicates by their labels by default
   (``names: label`` in ``sparql_endpoint.yaml``); ``--names local`` gives
-  the names of the IRIs back.
+  the names of the IRIs back; add ``--names local`` to replay older
+  transcripts that load a live ontology.
 - ``.ontology --names label`` (``names: label`` of an engine's ontology,
   ``labels`` of ``load_ontology``) names a class or property
   ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050

@@ -746,7 +746,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    text_languages: [en]    # a text of a live query matches these language tags too
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
-   names: label            # the predicates of a live ontology, unless it says
+   names: label            # how a live ontology's predicates are named, unless the entry sets names
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
