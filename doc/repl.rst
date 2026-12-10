@@ -293,7 +293,10 @@ still uploaded in the same session is a duplicate: remove it first), and
 The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
 ``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
-expression) and *Ubergraph* (Uberon and the BFO relations), both live.
+expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
+relations) and *MeSH* (the NLM's medical subject headings), all live: choose
+one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
+console instead, which its admins edit.
 
 
 Results

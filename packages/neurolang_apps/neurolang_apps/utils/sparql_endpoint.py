@@ -221,6 +221,10 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         raise EndpointError(
             f"{entry['endpoint']} answered {kind}, not RDF triples"
         )
+    if kind == "text/plain" and data.lstrip().startswith(
+        tuple(start.encode() for start in limits_of(entry)["xml_starts"])
+    ):
+        extension = EXTENSIONS["application/rdf+xml"]  # as MeSH's does
     triples = _count_triples(data, extension)
     most = limits_of(entry)["max_triples"]
     if triples > int(most):

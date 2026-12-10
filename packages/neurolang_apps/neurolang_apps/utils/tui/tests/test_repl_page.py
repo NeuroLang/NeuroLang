@@ -172,3 +172,18 @@ def test_the_presets_of_the_endpoint_form_have_what_it_fills_in():
         assert preset["query"].lstrip().startswith(("PREFIX", "CONSTRUCT"))
         assert isinstance(preset["live"], bool)
         assert 0 < len(preset["description"]) <= DEFAULTS["ontology"]["description_chars"]
+
+
+def test_the_presets_are_bgee_uberon_and_mesh_and_the_page_reads_the_servers():
+    """The page offers the presets of settings.yaml, unless the server's
+    ``bundle.json`` (the admin console's list) gives its own."""
+    page = ROOT / "doc" / "_static" / "repl"
+    presets = yaml.safe_load((page / "settings.yaml").read_text())[
+        "sparql"]["presets"]
+    assert {p["url"] for p in presets.values()} == {
+        "https://www.bgee.org/sparql/",
+        "https://ubergraph.apps.renci.org/sparql",
+        "https://id.nlm.nih.gov/mesh/sparql",
+    } and all(p["live"] for p in presets.values())
+    script = (page / "repl.js").read_text()
+    assert "bundle.presets ?? Object.values(SETTINGS.sparql.presets)" in script

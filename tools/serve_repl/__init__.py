@@ -182,6 +182,8 @@ BUNDLE_SCRIPT = DOC / "make_repl_bundle.py"
 PAGE = DOC / "_static" / "repl"
 #: The page's settings (settings.yaml, sparql) the admin console may change.
 SPARQL_RECORDS = ("records", "max_records")
+#: The fields of a preset of the endpoint form (settings.yaml, sparql.presets).
+PRESET_FIELDS = ("label", "url", "query", "description", "live")
 LOGO = DOC / "_static" / "logo"
 # The defaults of the options, the one place they are written.
 DEFAULTS_FILE = Path(__file__).with_name("defaults.yaml")
@@ -585,6 +587,9 @@ class EngineChoice:
         default = default or getattr(script, "DEFAULT_ENGINE", None)
         self.default = default if default in self.entries else engines[0]
         self.off = set()
+        #: The presets of the endpoint form the server offers
+        #: (:class:`AllowedEndpoints`), None for those of settings.yaml.
+        self.presets = None
         self.lock = threading.Lock()
         try:
             kept = json.loads(self.saved.read_text()) if self.saved else {}
@@ -664,6 +669,13 @@ class EngineChoice:
             self.sparql = {"records": records, "max_records": max_records}
             self._save()
 
+    def set_presets(self, presets) -> None:
+        """Offer the presets *presets* in the endpoint form of the pages
+        opened from now on (the page reads them in its ``bundle.json``)."""
+        with self.lock:
+            self.presets = presets
+            self._write_bundle()
+
     def _save(self) -> None:
         if self.saved:
             write_json(self.saved, {"off": sorted(self.off),
@@ -677,23 +689,34 @@ class EngineChoice:
             "engines": {name: self.entries[name] for name in self.on()},
             "default": self.default,
             "sparql": self.sparql,
+            **({"presets": self.presets} if self.presets is not None else {}),
             **({"users": True} if self.users else {}),
         })
 
 
 class AllowedEndpoints:
     """
-    The addresses of the SPARQL endpoints the sessions of a confined server
-    may ask, which the admin console lists, adds and removes, and the rows a
-    live relation asks at most (*max_rows*, None for the default of
+    The SPARQL endpoints the sessions of a confined server may ask, which
+    the admin console lists, adds and removes, and the rows a live relation
+    asks at most (*max_rows*, None for the default of
     ``sparql_endpoint.yaml``), kept in the file *saved*
     (:func:`endpoints_path`) for the next start, and in the identity of the
     sessions (:func:`session_identity`), which the running ones take at
-    once. None at first.
+    once.
+
+    The endpoints are the *presets* of the page's endpoint form (a label, the
+    address, the CONSTRUCT query, a description for the assistant, whether
+    the load is live: ``sparql.presets`` of the page's ``settings.yaml``,
+    which the server starts with: Bgee, Uberon and MeSH), and other
+    *addresses* only allowed. The address of a preset is allowed
+    (:attr:`allowed`). The presets are given to the page by *publish*, a
+    function of the list, when they change, and at the start (None: the page
+    keeps those of its ``settings.yaml``).
     """
 
-    def __init__(self, saved: Path):
+    def __init__(self, saved: Path, publish=None):
         self.saved = Path(saved)
+        self.publish = publish
         self.lock = threading.Lock()
         try:
             kept = json.loads(self.saved.read_text())
@@ -702,6 +725,7 @@ class AllowedEndpoints:
         if isinstance(kept, list):  # the addresses only, as first kept
             kept = {"addresses": kept}
         self.addresses, self.max_rows = [], None
+        self.presets = self.default_presets()
         if isinstance(kept, dict):
             try:
                 self.addresses = self._clean(kept.get("addresses", []))
@@ -711,6 +735,24 @@ class AllowedEndpoints:
                 self.max_rows = self._rows(kept.get("max_rows"))
             except ValueError:
                 pass  # the default, the addresses are valid
+            if "presets" in kept:  # even none: the console emptied them
+                try:
+                    self.presets = self._presets(kept["presets"])
+                except ValueError:
+                    pass  # those of the settings, the others are valid
+
+    @staticmethod
+    def default_presets() -> list:
+        """The presets of the page's ``settings.yaml``."""
+        settings = yaml.safe_load((PAGE / "settings.yaml").read_text())
+        return AllowedEndpoints._presets(settings["sparql"]["presets"].values())
+
+    @property
+    def allowed(self) -> list:
+        """The addresses the sessions may ask: those of the presets, then
+        the others."""
+        return list(dict.fromkeys(
+            [preset["url"] for preset in self.presets] + self.addresses))
 
     @staticmethod
     def _clean(addresses) -> list:
@@ -729,6 +771,40 @@ class AllowedEndpoints:
         return list(kept)
 
     @staticmethod
+    def _presets(presets) -> list:
+        """The presets *presets*, each with the fields of
+        :data:`PRESET_FIELDS`: a label (one each), the address of an
+        endpoint, a query, a description of at most
+        ``ontology.description_chars`` characters, and whether it is
+        live."""
+        from neurolang_apps.utils.llm.config import DEFAULTS
+
+        most = DEFAULTS["ontology"]["description_chars"]
+        kept = []
+        for preset in presets or ():
+            if not isinstance(preset, dict):
+                raise ValueError("A preset gives its "
+                                 + ", ".join(PRESET_FIELDS))
+            label = str(preset.get("label", "")).strip()
+            query = str(preset.get("query", "")).strip()
+            description = str(preset.get("description", "")).strip()
+            if not label or not query:
+                raise ValueError("A preset has a label and a query")
+            if any(label == other["label"] for other in kept):
+                raise ValueError(f"Two presets are named {label}")
+            if len(description) > most:
+                raise ValueError(f"The description of {label} has "
+                                 f"{len(description)} characters, {most} "
+                                 "at most")
+            urls = AllowedEndpoints._clean([preset.get("url", "")])
+            if not urls:
+                raise ValueError(f"{label} has no address")
+            kept.append({"label": label, "url": urls[0], "query": query,
+                         "description": description,
+                         "live": bool(preset.get("live"))})
+        return kept
+
+    @staticmethod
     def _rows(max_rows):
         """*max_rows* as a whole number of 1 at least, or None."""
         if max_rows in (None, ""):
@@ -740,24 +816,40 @@ class AllowedEndpoints:
         return int(max_rows)
 
     def state(self) -> dict:
-        """The addresses, the rows of a live relation (None when not set) and
-        the default, and the file keeping them, for the admin console."""
+        """The presets, the other addresses, the rows of a live relation
+        (None when not set) and the default, and the file keeping them, for
+        the admin console."""
+        from neurolang_apps.utils.llm.config import DEFAULTS as LLM
         from neurolang_apps.utils.sparql_endpoint import DEFAULTS
 
         return {"addresses": self.addresses,
+                "presets": self.presets,
+                "description_chars": LLM["ontology"]["description_chars"],
                 "max_rows": self.max_rows,
                 "default_max_rows": DEFAULTS["max_rows"],
                 "saved": str(self.saved)}
 
-    def change(self, addresses, max_rows=None) -> None:
-        """Allow the endpoints *addresses* only, a live relation asking
+    def change(self, addresses, max_rows=None, presets=None) -> None:
+        """Allow the endpoints of the presets *presets* (those kept if
+        None) and the addresses *addresses* only, a live relation asking
         *max_rows* rows at most; keep them in the file."""
         addresses = self._clean(addresses or ())
         max_rows = self._rows(max_rows)
+        if presets is None:
+            presets = self.presets
+        presets = self._presets(presets)
         with self.lock:
             self.addresses, self.max_rows = addresses, max_rows
+            self.presets = presets
             write_json(self.saved, {"addresses": addresses,
-                                    "max_rows": max_rows})
+                                    "max_rows": max_rows,
+                                    "presets": presets})
+        self.offer()
+
+    def offer(self) -> None:
+        """Give the presets to the page."""
+        if self.publish is not None:
+            self.publish(self.presets)
 
 
 def feedback_target() -> tuple:
@@ -1513,9 +1605,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 raise ValueError("No endpoints here: the server confines no "
                                  "session of its own (--local, --users)")
             self.endpoints.change(body.get("addresses"),
-                                  body.get("max_rows"))
+                                  body.get("max_rows"), body.get("presets"))
             print(f"{self.user} set the SPARQL endpoints the sessions may "
-                  f"ask: {', '.join(self.endpoints.addresses) or 'none'}, "
+                  f"ask: {', '.join(self.endpoints.allowed) or 'none'}, "
                   f"{self.endpoints.max_rows or 'the default'} rows a live "
                   "relation at most", flush=True)
             return {"ok": True}
@@ -3410,7 +3502,7 @@ def session_identity(users: "Users", name: str, strip=(),
     if endpoints is not None:
         from neurolang.confine import ENDPOINTS_ENV
 
-        env = {**env, ENDPOINTS_ENV: "\n".join(endpoints.addresses)}
+        env = {**env, ENDPOINTS_ENV: "\n".join(endpoints.allowed)}
         if endpoints.max_rows:
             from neurolang_apps.utils.sparql_endpoint import MAX_ROWS_ENV
 
@@ -4884,6 +4976,9 @@ def main(argv=None) -> None:
             args.site, args.engines, bool(users), args.default_engine,
             users and engines_path(users.path))
         page = engines.page
+        if endpoints is not None:  # the form's presets are the console's
+            endpoints.publish = engines.set_presets
+            endpoints.offer()
         print(f"The page offers the engines {', '.join(engines.on())}, "
               f"starting with {engines.default}"
               + (f": the admin console's choice, kept in {engines.saved}, "

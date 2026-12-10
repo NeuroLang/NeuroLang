@@ -748,6 +748,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    text_languages: [en]    # a text of a live query matches these language tags too
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
+   xml_starts: ["<?xml", "<rdf:RDF"]  # a reply of type text/plain starting so is RDF/XML (the NLM's MeSH endpoint calls it text/plain)
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
@@ -852,10 +853,11 @@ How a body is translated to SPARQL, and why the answers are exact, is
 described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
-the endpoints of the list of the admin console only (*SPARQL endpoints*),
-whole addresses, kept next to the users file and given to the sessions,
-the running ones too, in ``NEUROLANG_CONFINE_ENDPOINTS``; the list is
-empty at first.  A redirection to another address is followed only if the
+the endpoints of the list of the admin console only (*SPARQL endpoints*):
+the addresses of its presets (Bgee, Uberon and MeSH at first, see the
+REPL page's *Preset* menu) and the other whole addresses added, kept next to
+the users file and given to the sessions, the running ones too, in
+``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the
 session may ask that one.  The live relations of an engine's own
 ``ontologies`` are the server's, not bound by it.
 

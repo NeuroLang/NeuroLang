@@ -1833,6 +1833,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     from neurolang.confine import (
         CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
     )
+    from neurolang_apps.utils.llm.config import DEFAULTS as LLM
     from neurolang_apps.utils.sparql_endpoint import DEFAULTS, MAX_ROWS_ENV
 
     monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
@@ -1841,10 +1842,13 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
+    # the presets the server ships (Bgee, Uberon, MeSH) are allowed
+    shipped = [preset["url"] for preset in endpoints.default_presets()]
+    assert len(shipped) == 3 and endpoints.allowed == shipped
     assert endpoints.addresses == []
     assert ENDPOINTS_ENV not in os.environ  # not the server's own
     assert serve.session_identity(
-        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV] == ""
+        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV].split() == shipped
     sessions = _FakeSessions()
     refreshed = []
     sessions.refresh = refreshed.append
@@ -1858,7 +1862,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     try:
         state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
         assert state["endpoints"] == {
-            "addresses": [], "max_rows": None,
+            "addresses": [], "presets": endpoints.default_presets(),
+            "description_chars": LLM["ontology"]["description_chars"],
+            "max_rows": None,
             "default_max_rows": DEFAULTS["max_rows"], "saved": str(saved)}
         body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
         assert _status(port, change, _basic("bob-pw", "bob"), "POST",
@@ -1878,11 +1884,13 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
             check_read(address, "endpoint")
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert json.loads(saved.read_text()) == {
-            "addresses": [address, "https://b.org/q"], "max_rows": None}
+            "addresses": [address, "https://b.org/q"], "max_rows": None,
+            "presets": endpoints.default_presets()}
         assert ENDPOINTS_ENV not in os.environ
         assert refreshed == [None]  # all the running sessions, guests too
         env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
-        assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+        assert env[ENDPOINTS_ENV].split() == [
+            *shipped, address, "https://b.org/q"]
         assert MAX_ROWS_ENV not in env  # the default of sparql_endpoint
         monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity
         check_read(address, "endpoint")
@@ -1890,7 +1898,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
             check_read(f"{address}/more", "endpoint")
         assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
             "endpoints"]["addresses"] == [address, "https://b.org/q"]
-        body = {"addresses": [address], "max_rows": 50}
+        body = {"addresses": [address], "max_rows": 50, "presets": []}
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert serve.session_identity(
             users, "bob", endpoints=endpoints)[0][MAX_ROWS_ENV] == "50"
@@ -1902,6 +1910,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     # a restart keeps the list; a file the console did not write is none
     kept = serve.AllowedEndpoints(saved)
     assert (kept.addresses, kept.max_rows) == ([address], 50)
+    assert kept.presets == [] and kept.allowed == [address]  # emptied
     saved.write_text(json.dumps({"addresses": [address], "max_rows": 0}))
     kept = serve.AllowedEndpoints(saved)  # a bad max_rows keeps the addresses
     assert (kept.addresses, kept.max_rows) == ([address], None)
@@ -1909,7 +1918,63 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     assert serve.AllowedEndpoints(saved).addresses == [address]
     for text in ("{}", "nonsense"):
         saved.write_text(text)
-        assert serve.AllowedEndpoints(saved).addresses == []
+        kept = serve.AllowedEndpoints(saved)
+        assert kept.addresses == [] and kept.allowed == shipped
+
+
+def test_the_admin_console_lists_the_presets_of_the_endpoint_form(
+    serve, tmp_path
+):
+    """The presets of the page's endpoint form are a list the admin console
+    edits, shipped as the page's settings.yaml gives them (Bgee, Uberon,
+    MeSH); the page reads the list in its bundle.json, a restart keeps it,
+    and the address of a preset is an allowed endpoint."""
+    from neurolang_apps.utils.llm.config import DEFAULTS as LLM
+
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    saved = serve.endpoints_path(users.path)
+    engines = serve.prepare_local_site(
+        tmp_path, ["neurosynth"], True, None, serve.engines_path(users.path))
+    bundle = engines.page.parent / "bundle.json"
+    assert "presets" not in json.loads(bundle.read_text())  # settings.yaml's
+    endpoints = serve.AllowedEndpoints(saved, publish=engines.set_presets)
+    endpoints.offer()
+    shipped = json.loads(bundle.read_text())["presets"]
+    settings = yaml.safe_load(
+        (serve.PAGE / "settings.yaml").read_text())["sparql"]["presets"]
+    assert shipped == list(settings.values())
+    assert [p["label"] for p in shipped] == [
+        "Bgee (gene expression), live", "Uberon (Ubergraph), live",
+        "MeSH (NLM medical subject headings), live"]
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
+                               users=users, engines=engines,
+                               endpoints=endpoints)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    change = "/admin/api/endpoints"
+    mine = {"label": "Mine", "url": "https://example.org/sparql",
+            "query": "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }",
+            "description": "My endpoint.", "live": False}
+    try:
+        for wrong in ({**mine, "label": ""}, {**mine, "url": "example.org"},
+                      {**mine, "url": ""}, {**mine, "query": " "},
+                      {**mine, "description": "x" * (
+                          LLM["ontology"]["description_chars"] + 1)}, "Mine"):
+            assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                           {"addresses": [], "presets": [wrong]}) == 400
+        assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                       {"addresses": [], "presets": [mine, mine]}) == 400
+        body = {"addresses": [], "presets": [*shipped[:1], mine]}
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert json.loads(bundle.read_text())["presets"] == body["presets"]
+        assert json.loads(saved.read_text())["presets"] == body["presets"]
+        assert endpoints.allowed == [shipped[0]["url"], mine["url"]]
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["presets"] == body["presets"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert serve.AllowedEndpoints(saved).presets == body["presets"]
 
 
 def test_a_server_of_users_lists_its_allowed_endpoints(
