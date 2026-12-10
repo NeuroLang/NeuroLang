@@ -252,6 +252,7 @@ function showBudget() {
     const parts = [];
     if (limit.dollars != null) parts.push("$" + used.dollars.toFixed(2) + " of $" + limit.dollars);
     if (limit.tokens != null) parts.push(used.tokens + " of " + limit.tokens + " tokens");
+    if (limit.calls != null) parts.push(used.calls + " of " + limit.calls + " calls");
     $("budget").hidden = !parts.length;
     $("budget").textContent = "Your budget this month: " + parts.join(", ") + ". Once it is spent, the assistants of the server answer no more (a key you give in the page is not counted).";
   }).catch(() => {});

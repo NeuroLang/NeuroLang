@@ -269,9 +269,10 @@
   <label><span class="sr-only">For</span><select name="kind" aria-label="For a user or a group"><option value="user">a user</option><option value="group">a group</option></select></label>
   <label>Dollars a month <input name="dollars" inputmode="decimal" size="8" placeholder="no limit"></label>
   <label>Tokens a month <input name="tokens" inputmode="numeric" size="10" placeholder="no limit"></label>
+  <label>LLM calls a month <input name="calls" inputmode="numeric" size="8" placeholder="no limit"></label>
   <button class="primary">Set the budget</button>
 </form>
-<p class="note">The most a user may spend a month, on the assistants of the server and of their groups (the key they give in the page is theirs): the dollars as the log counts them, and the tokens sent and received. Once it is spent, their <code>.ask</code> is refused until next month. A user's own budget wins over their groups'; a group's is for each of its users. Leave both empty to remove it. The users table says how much is spent.</p>
+<p class="note">The most a user may spend a month, on the assistants of the server and of their groups (the key they give in the page is theirs): the dollars as the log counts them, the tokens sent and received, and the calls to the model (a question takes several). Once it is spent, their <code>.ask</code> is refused until next month. A user's own budget wins over their groups'; a group's is for each of its users. Leave all empty to remove it. The users table says how much is spent.</p>
 
 <h2 id="prices-h">Model prices</h2>
 <div class="scroll"><table>
@@ -533,11 +534,12 @@ function showUploads(uploads) {
   $("uploads").replaceChildren(...(rows.length ? rows : [row(["No uploads."])]));
 }
 
-// "$1.20 of $5, 4000 of 200000 tokens", or "none".
+// "$1.20 of $5, 4000 of 200000 tokens, 12 of 50 calls", or "none".
 function budgetText(budget, used) {
   const parts = [];
   if (budget?.dollars != null) parts.push((used ? "$" + used.dollars.toFixed(2) + " of " : "") + "$" + budget.dollars);
   if (budget?.tokens != null) parts.push((used ? used.tokens + " of " : "") + budget.tokens + " tokens");
+  if (budget?.calls != null) parts.push((used ? used.calls + " of " : "") + budget.calls + " calls");
   return parts.join(", ") || "none";
 }
 
@@ -789,8 +791,8 @@ $("budget").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   const name = form.get("name").trim();
-  const budget = { dollars: form.get("dollars").trim(), tokens: form.get("tokens").trim() };
-  change("/admin/api/" + form.get("kind"), { name, budget }, "The budget of " + name + " is " + (budget.dollars || budget.tokens ? "set" : "removed") + ".");
+  const budget = { dollars: form.get("dollars").trim(), tokens: form.get("tokens").trim(), calls: form.get("calls").trim() };
+  change("/admin/api/" + form.get("kind"), { name, budget }, "The budget of " + name + " is " + (Object.values(budget).some(Boolean) ? "set" : "removed") + ".");
 });
 
 // Update and restart, if master moved; then wait for the server to be back.

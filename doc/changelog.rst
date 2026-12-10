@@ -108,7 +108,7 @@ Unreleased
   provider tells them, else by the price) and the assistant that paid;
   the admin console shows the spend of the month by key, model and user,
   the account page a user's own.  An admin may set a monthly budget, in
-  dollars and tokens, for a user or a group: once spent, their ``.ask`` is
+  dollars, tokens and calls to the model, for a user or a group: once spent, their ``.ask`` is
   refused.  The REPL tells the tokens and dollars of each answer; the
   Anthropic models have their list prices in the assistant's defaults.
 - When the budget of the normal forms declines a query whose body asserts
