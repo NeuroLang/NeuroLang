@@ -352,9 +352,10 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         )
 
         try:
+            limits = _limits(self.relation)
             pattern = SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
-                _limits(self.relation)["text_languages"],
+                limits["text_languages"], limits["loose_text_functions"],
             ).walk(plan)
             if len(pattern.triples) < 2 and not pattern.minus and not (
                 pattern.group

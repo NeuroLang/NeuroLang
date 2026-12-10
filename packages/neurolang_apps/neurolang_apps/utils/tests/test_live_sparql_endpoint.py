@@ -1474,10 +1474,10 @@ def test_a_live_atom_with_a_constant_binds_the_values_of_another(
     ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) >= 5)",
      "STRLEN(STR(", set()),
     ("ans(x) :- worksFor(x, c), name(x, n), (ucase(n) != 'ZED')",
-     None, {"e1", "e2"}),
-    # the case of some letters is mapped otherwise by the endpoints
-    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) != 'zed')", None,
-     {"e1", "e2"}),
+     "UCASE(STR(", {"e1", "e2"}),
+    # the case functions are pre-filters (loose_text_functions)
+    ("ans(x) :- worksFor(x, c), name(x, n), (lcase(n) != 'zed')",
+     "LCASE(STR(", {"e1", "e2"}),
     ("ans(x) :- worksFor(x, c), name(x, n), (strlen(n) < 5)", None,
      {"e1", "e2"}),
     # the order of texts is made here
@@ -1490,7 +1490,8 @@ def test_a_live_atom_with_a_constant_binds_the_values_of_another(
      "REGEX(STR(", {"e1", "e2"}),
     # a function of a function
     ("ans(x) :- worksFor(x, c), name(x, n), "
-     "str_contains(ucase(lcase(n)), 'ACM')", None, {"e1", "e2"}),
+     "str_contains(ucase(lcase(n)), 'ACM')", "UCASE(LCASE(STR(",
+     {"e1", "e2"}),
     # a class inside a class is read differently by the endpoints
     ("ans(x) :- worksFor(x, c), name(x, n), regex(n, '^a[a-c[x]]')", None,
      set()),
@@ -1612,3 +1613,28 @@ def test_a_column_of_different_types_is_asked_atom_by_atom(
     assert len([s for s in endpoint.selects if "DISTINCT" in s]) == 1
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
     assert set(nl.execute_datalog_program(query)) == together
+
+
+@pytest.mark.parametrize("loose, pushed", [
+    (["lcase", "ucase"], True), ([], False),
+])
+def test_a_case_function_is_a_pre_filter_if_the_entry_allows_it(
+    endpoint, tmp_path, loose, pushed
+):
+    """``loose_text_functions`` lists the case functions asked of the
+    endpoint, the rows checked here too."""
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "loose_text_functions": loose},
+        tmp_path, "engine",
+    )
+    for name in ("str_contains", "lcase"):
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(lcase(n), 'acm')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert ("LCASE(STR(" in select) == pushed

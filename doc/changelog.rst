@@ -52,8 +52,9 @@ Unreleased
   a column and a text, and ``strlen`` of a column compared with a number
   (only ``>`` and ``>=``, as an endpoint's length is never less than
   Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
-  not in the query, as the endpoints map the case of some letters
-  otherwise, and their rows are filtered here; the rows the endpoint
+  in the query as a pre-filter, as listed in ``loose_text_functions`` of
+  ``sparql_endpoint.yaml`` (an endpoint may map the case of some letters
+  otherwise than Python: ``[]`` pushes none), their rows filtered here too; the rows the endpoint
   cannot judge are kept and filtered here, so that the answers are those of
   Python.  A ``regex`` is asked only if Python and the endpoints read it
   alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no

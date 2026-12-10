@@ -110,6 +110,8 @@ NOT_ITS_TEXT = (
 
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
+#: The builtins that change the case of a text.
+CASE_FUNCTIONS = tuple(BUILTIN_SYMBOLS[name] for name in ("lcase", "ucase"))
 
 
 class OfText(NamedTuple):
@@ -120,6 +122,7 @@ class OfText(NamedTuple):
 
     functions: tuple
     test: object
+    loose: bool = False  # the endpoint's case mappings are trusted
 
     def __call__(self, value, constant):
         for function in self.functions:
@@ -238,9 +241,10 @@ class SparqlPattern(ExpressionWalker):
     ``MINUS``. Anything else raises :class:`NotPushed`.
     """
 
-    def __init__(self, relations, languages=()):
+    def __init__(self, relations, languages=(), loose=()):
         self.relations = relations
         self.languages = languages
+        self.loose = tuple(BUILTIN_SYMBOLS[name] for name in loose)
         self.fresh = 0
         self.negated = False  # walking the operand a difference takes away
 
@@ -310,7 +314,10 @@ class SparqlPattern(ExpressionWalker):
             raise NotPushed("a condition of two columns")
         return pattern._replace(filters=pattern.filters + ((
             self._column(pattern, column),
-            OfText(functions, selection.formula.functor.value),
+            OfText(functions, selection.formula.functor.value, all(
+                function in self.loose for function in functions
+                if function in CASE_FUNCTIONS
+            )),
             constant.value,
         ),))
 
@@ -650,7 +657,7 @@ def _text_filter(pattern: Pattern, v: str, f: OfText, c) -> str:
     lcase, ucase, strlen = (
         BUILTIN_SYMBOLS[name] for name in ("lcase", "ucase", "strlen")
     )
-    if lcase in f.functions or ucase in f.functions:
+    if (lcase in f.functions or ucase in f.functions) and not f.loose:
         return ""  # the endpoints map the cases of some letters otherwise
     if strlen in f.functions:
         # its length is never less than Python's: only ``>`` selects more

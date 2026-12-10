@@ -14,3 +14,4 @@ text_languages: [en]    # a text of a live query matches these language tags too
 log_level: INFO         # the level of the log of each live query, shown by the REPL
 log_characters: 2000    # the most characters of a live query's text in its log
 names: label            # how a live ontology's predicates are named, unless the entry sets names
+loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
