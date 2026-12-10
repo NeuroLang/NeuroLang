@@ -1441,15 +1441,25 @@ function showEndpoints() {
   $("endpoint-recent").hidden = !entries.length;
   $("endpoint-forget").disabled = true;
 }
-recentEndpoints.addEventListener("change", () => {
-  $("endpoint-forget").disabled = !recentEndpoints.value;
-  const entry = endpointHistory.newest()[recentEndpoints.value];
-  if (!entry) return;
-  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field];
+// Fill the form with *entry*, a recent endpoint or a preset (which has no file name nor records).
+function fillEndpointForm(entry) {
+  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
   $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
   $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
   $("endpoint-live").dispatchEvent(new Event("change"));
+}
+recentEndpoints.addEventListener("change", () => {
+  $("endpoint-forget").disabled = !recentEndpoints.value;
+  const entry = endpointHistory.newest()[recentEndpoints.value];
+  if (entry) fillEndpointForm(entry);
+});
+// The presets of settings.yaml: one chosen fills the form the same way.
+const presets = Object.values(SETTINGS.sparql.presets);
+const presetMenu = $("endpoint-preset-menu");
+presetMenu.append(...presets.map((preset, index) => new Option(preset.label, index)));
+presetMenu.addEventListener("change", () => {
+  if (presetMenu.value) fillEndpointForm(presets[presetMenu.value]);
 });
 $("endpoint-forget").addEventListener("click", () => {
   endpointHistory.forget(endpointHistory.newest()[recentEndpoints.value]);

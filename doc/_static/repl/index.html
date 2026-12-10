@@ -678,6 +678,7 @@
         </details>
       </form>
       <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
+        <label>Preset <select id="endpoint-preset-menu"><option value="">Choose one to fill the form</option></select></label>
         <div id="endpoint-recent" hidden><label>Recent endpoints <select id="endpoint-recent-menu"><option value="">Choose one to fill the form</option></select></label> <button id="endpoint-forget" type="button" class="ghost" title="Forget the endpoint chosen in the menu">Forget</button></div>
         <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
         <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="required for a live load; without one, a copy asks the endpoint's object properties and class hierarchy (its rdfs:subClassOf triples)"></textarea></label>

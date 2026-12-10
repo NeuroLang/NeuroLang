@@ -281,6 +281,10 @@ The endpoints loaded without error are kept in your browser (the last
 menu refills all its fields from one, for *Load* to load it again (a file
 still uploaded in the same session is a duplicate: remove it first), and
 *Forget* removes the chosen one.
+The *Preset* menu fills the form the same way from the ``sparql.presets`` of
+``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
+``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
+expression) and *Ubergraph* (Uberon and the BFO relations), both live.
 
 
 Results

@@ -26,6 +26,10 @@ Unreleased
   again, and *Forget* removes it.  The form shows its default query in the
   box; with *Live* checked the query is required and *Records* is hidden (the
   server's ``max_rows`` caps a live relation's rows).
+- The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
+  ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
+  query, description and *Live* box, as a recent endpoint does.  Two are
+  given: Bgee (gene expression) and Ubergraph (Uberon, BFO relations).
 - ``.ontology … --description TEXT`` tells the query assistant what an
   ontology is about: the text, on one line and cut at
   ``ontology.description_chars`` characters, ends the ontology's line of the
