@@ -420,8 +420,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--description TEXT]``
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);
