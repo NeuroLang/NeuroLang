@@ -21,7 +21,8 @@ Unreleased
 
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
-  algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and the SPARQL queries its live relations sent to endpoints.  The
+  algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
+  the SPARQL queries its live relations sent to endpoints.  The
   steps of ``.ra`` whose rows an endpoint gave for part of a plan read
   ``from ENDPOINT (relations)``.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
