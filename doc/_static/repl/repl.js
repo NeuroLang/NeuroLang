@@ -1446,6 +1446,8 @@ recentEndpoints.addEventListener("change", () => {
   const entry = endpointHistory.newest()[recentEndpoints.value];
   if (!entry) return;
   for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field];
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
+  $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
   $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
   $("endpoint-live").dispatchEvent(new Event("change"));
 });

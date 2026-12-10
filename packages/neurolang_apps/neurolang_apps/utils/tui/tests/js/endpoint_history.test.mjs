@@ -47,7 +47,7 @@ test("an entry kept before the description existed still loads, with none", () =
   const storage = new Storage();
   const { description, ...legacy } = load("https://a.org", { query: "q", live: true });
   storage.setItem("neurolang-repl-endpoints", JSON.stringify([legacy]));
-  assert.deepEqual(new EndpointHistory(storage).entries, [load("https://a.org", { query: "q", live: true })]);
+  assert.deepEqual(new EndpointHistory(storage).entries, [load("https://a.org", { query: "q", live: true, records: "" })]);
 });
 
 test("a description that is not a text is not kept", () => {
@@ -71,11 +71,11 @@ test("one asked again at the limit moves to the front and keeps the others, the 
   assert.deepEqual(history.newest().map((entry) => entry.url), ["https://a.org", "https://c.org"]);
 });
 
-test("a live load is the same whatever file name the form held, and keeps none", () => {
+test("a live load is the same whatever file name or records the form held, and keeps none", () => {
   const history = new EndpointHistory(new Storage());
   history.add(load("https://a.org", { live: true, name: "" }));
-  history.add(load("https://a.org", { live: true, name: "stale" }));
-  assert.deepEqual(history.entries, [load("https://a.org", { live: true })]);
+  history.add(load("https://a.org", { live: true, name: "stale", records: "5" }));
+  assert.deepEqual(history.entries, [load("https://a.org", { live: true, records: "" })]);
   history.add(load("https://a.org", { name: "stale" }));
   assert.equal(history.entries.length, 2); // a file load keeps its name
 });

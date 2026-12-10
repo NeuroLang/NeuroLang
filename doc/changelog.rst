@@ -20,8 +20,8 @@ Unreleased
 **New features:**
 
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
-  endpoints loaded without error, each with its query, records, file name,
-  description and *Live* box, kept in the browser (``history.endpoints`` of
+  endpoints loaded without error, each with its query, records and file name
+  (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
   ``settings.yaml``); choosing one refills the form, for *Load* to load it
   again, and *Forget* removes it.  The form shows its default query in the
   box; with *Live* checked the query is required and *Records* is hidden (the
