@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { acceptHeader, limitedQuery, constructTriples, endpointFileName, liveCommand } from "../../../../../../../doc/_static/repl/sparql.js";
+import { acceptHeader, limitedQuery, constructTriples, endpointFileName, liveCommand, withDescription } from "../../../../../../../doc/_static/repl/sparql.js";
 
 const answering = (status, type, body = "") => async (url, init) => {
   answering.asked = { url, init };
@@ -49,6 +49,7 @@ test("the Accept header weighs each format less than the one before", () => {
 test("the query asked when the page gives only an address is a CONSTRUCT, which a load bounds", async () => {
   const { SETTINGS } = await import("../../../../../../../doc/_static/repl/settings.js");
   assert.match(SETTINGS.sparql.default_query, /^CONSTRUCT /);
+  assert.match(SETTINGS.sparql.default_query, /owl#ObjectProperty/); // the properties are predicates too
   assert.ok(1 <= SETTINGS.sparql.records && SETTINGS.sparql.records <= SETTINGS.sparql.max_records);
 });
 
@@ -67,6 +68,21 @@ test("a live load is the .ontology statement, its query on one line and quoted",
     liveCommand("https://e.org/sparql", "CONSTRUCT { ?c a <http://x#C> }\n WHERE { ?c ?p 'it''s' } LIMIT 5"),
     ".ontology 'https://e.org/sparql' --query 'CONSTRUCT { ?c a <http://x#C> } WHERE { ?c ?p '\"'\"'it'\"'\"''\"'\"'s'\"'\"' } LIMIT 5' --live",
   );
+});
+
+test("a live load with a description ends with it, on one line and quoted; none adds nothing", () => {
+  const live = ".ontology 'https://e.org/sparql' --query 'CONSTRUCT {} WHERE {}' --live";
+  assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", "  Brain\n anatomy: it's  nested. "), `${live} --description 'Brain anatomy: it'\"'\"'s nested.'`);
+  assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", " \n "), live);
+});
+
+test("a description starting with -- is refused, as the REPL could not read it", () => {
+  assert.throws(() => withDescription(".ontology 'a.ttl'", "  --x"), /cannot start with --/);
+});
+
+test("the statement of an uploaded copy takes the description the same way", () => {
+  assert.equal(withDescription(".ontology 'a.ttl'", "Staff."), ".ontology 'a.ttl' --description 'Staff.'");
+  assert.equal(withDescription(".ontology 'a.ttl'", ""), ".ontology 'a.ttl'");
 });
 
 test("a live load refuses a # comment, which one line would swallow, but keeps # in IRIs and strings", () => {

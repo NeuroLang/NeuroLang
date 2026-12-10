@@ -896,6 +896,69 @@ def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     )
 
 
+def _ontology_line(app, source):
+    """The line of the schema the assistant reads about *source*."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies,
+        app.ontology_descriptions,
+    ).schema_summary()
+    return next(
+        line for line in summary.splitlines()
+        if line.startswith(f"- ontology {source} (loaded in the session)")
+    )
+
+
+def test_ontology_description_is_told_to_the_assistant(app, ontology):
+    """``--description`` is kept for the session, on one line, and ends the
+    line of the ontology in the schema the assistant reads."""
+    app._handle_dot_command(
+        f".ontology {ontology} --description 'Staff of the lab.\n  Managers "
+        "are  employees.'"
+    )
+    text = "Staff of the lab. Managers are employees."
+    assert app.ontology_descriptions == {str(ontology): text}
+    assert _ontology_line(app, ontology).endswith(
+        f"2 predicates \u2014 {text}"
+    )
+
+
+def test_ontology_without_description_is_listed_as_before(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    assert _ontology_line(app, ontology).endswith("2 predicates")
+
+
+def test_ontology_description_is_cut(app, ontology):
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    chars = DEFAULTS["ontology"]["description_chars"]
+    app._handle_dot_command(f".ontology {ontology} --description {'x' * 2000}")
+    line = _ontology_line(app, ontology)
+    assert line.endswith("\u2014 " + "x" * chars)
+
+
+def test_clear_forgets_the_description_of_an_ontology(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description first")
+    app._handle_dot_command(".clear")
+    assert app.ontology_descriptions == {}
+    app._nl.add_tuple_set([("alice",)], name="Manager")
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "first" not in _ontology_line(app, ontology)
+
+
+def test_ontology_description_needs_a_text(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description")
+    assert "--description takes 1 value" in _said(app) and app.failed
+    assert app.loaded_ontologies == {}
+
+
+def test_ontology_description_cannot_start_with_dashes(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description '--x'")
+    assert "--description takes 1 value, none starting with --" in _said(app)
+    assert app.failed and app.loaded_ontologies == {}
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")
@@ -1030,8 +1093,10 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         query = request.data.decode()
         if "CONSTRUCT" in query:
             return Reply(TRIPLES, "application/n-triples")
-        queries.append(query)
-        rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+        rows = []  # none are labelled
+        if "label" not in query:
+            queries.append(query)
+            rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
                      "application/sparql-results+json")
 
@@ -1056,6 +1121,53 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
     with pytest.raises(PermissionError):
         _employees(app)
+
+
+def test_ontology_live_names_by_label_unless_names_local(
+    app, monkeypatch, tmp_path
+):
+    """With --live, the predicates are named by their labels, by default;
+    --names local keeps the names of the IRIs."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import Reply
+
+    obo = "http://purl.obolibrary.org/obo/"
+    triples = "".join(
+        f"<{obo}{name}> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> "
+        f"<http://www.w3.org/2002/07/owl#{kind}> .\n"
+        for name, kind in [("UBERON_2", "Class"), ("BFO_0000050",
+                                                   "ObjectProperty")]
+    ).encode()
+    labels = {f"{obo}UBERON_2": "brain", f"{obo}BFO_0000050": "part of"}
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(triples, "application/n-triples")
+        rows = [
+            {"v0": {"type": "uri", "value": iri},
+             "v1": {"type": "literal", "value": label}}
+            for iri, label in labels.items()
+        ] if "label" in query else []
+        return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    command = (
+        f".ontology https://example.org/sparql --classes-under {obo}UBERON_2"
+        " --live"
+    )
+    app._handle_dot_command(command + " --names local")
+    (local,) = app.loaded_ontologies.values()
+    assert {"UBERON_2", "BFO_0000050"} <= set(local)
+    app._handle_dot_command(".clear")
+    app._handle_dot_command(command)
+    (labelled,) = app.loaded_ontologies.values()
+    assert {"uberon_brain", "bfo_part_of"} <= set(labelled)
+    assert not {"UBERON_2", "BFO_0000050"} & set(labelled)
 
 
 def test_ontology_live_asks_an_endpoint(app):

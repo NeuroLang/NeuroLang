@@ -488,10 +488,12 @@ class WebRepl:
         self, provider: str, api_key: str, model: str = "",
         base_url: str = "", price: Optional[dict] = None,
         effort: str = "", timeout: Optional[float] = None,
+        max_calls: Optional[int] = None,
     ) -> None:
         """
         Make the assistant (``.ask``, ``.llm``) use *provider* with *api_key*,
-        a request to it taking *timeout* seconds at most, if given.
+        a request to it taking *timeout* seconds at most and a question
+        making *max_calls* of them at most, if given.
 
         The key is kept in memory, to be sent to the provider and to no
         one else. *model* and *base_url* default to the provider's (see
@@ -502,7 +504,8 @@ class WebRepl:
 
         state = self.app.assistant
         state._config = browser_config(
-            provider, api_key, model, base_url, price, effort, timeout)
+            provider, api_key, model, base_url, price, effort, timeout,
+            max_calls)
         state.provider = provider
 
     def clear_llm(self) -> None:

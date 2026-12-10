@@ -26,4 +26,5 @@ test("the page's settings are those of settings.yaml", () => {
   assert.equal(SETTINGS.plot.bars, 30);
   assert.equal(SETTINGS.layout.head_share, 0.45);
   assert.equal(SETTINGS.history.queries, 500);
+  assert.equal(SETTINGS.history.endpoints, 20);
 });

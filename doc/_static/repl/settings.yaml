@@ -29,6 +29,9 @@ history:
   questions: 100        # the past questions kept
   questions_shown: 50   # those listed
   question_width: 58    # characters of a past question's query on a line
+  endpoints: 20         # the SPARQL endpoints loaded that the form's Recent endpoints menu keeps
+  endpoint_width: 60    # characters of such an endpoint's address, and of its query, on a line of the menu
+  endpoint_live: live   # the word marking a live endpoint on a line of the menu
 
 guide:
   relations_shown: 200  # the relations listed, before the filter
@@ -51,7 +54,20 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
   records: 10000        # the solutions a load asks by default (its LIMIT), which the visitor may change...
   max_records: 100000   # ...up to these; the admin console of a server sets both
   q_step: 0.1           # the weight each accepted format loses to the one before it
-  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d } WHERE { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) }"   # asked when the page gives only the address: the class hierarchy, up to the records asked
+  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . ?p <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } WHERE { { ?p <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> . OPTIONAL { ?p <http://www.w3.org/2000/01/rdf-schema#label> ?l } } UNION { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) } }"   # asked when the page gives only the address: the object properties, then the class hierarchy, up to the records asked
+  presets:              # the endpoints the form's Preset menu fills in: its fields, by name (the description is cut at ontology.description_chars of llm/defaults.yaml)
+    bgee:
+      label: "Bgee (gene expression), live"
+      url: "https://www.bgee.org/sparql/"
+      live: true
+      query: 'PREFIX genex: <http://purl.org/genex#> PREFIX orth: <http://purl.org/net/orth#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { genex:isExpressedIn a owl:ObjectProperty . orth:organism a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE {}'
+      description: "Bgee, gene expression in anatomical entities (Uberon), many species. isExpressedIn(gene, entity): gene expressed in entity; organism(gene, species): species of a gene, human is <https://bgee.org/species/9606>. Unless the question names another species, restrict to human with organism(gene, <https://bgee.org/species/9606>), and say so; if there is no human data say that. rdfs_label(entity, text): English label of an entity (search it with str_contains(lcase(text), \"word\"))."
+    ubergraph:
+      label: "Ubergraph (Uberon, BFO relations), live"
+      url: "https://ubergraph.apps.renci.org/sparql"
+      live: true
+      query: 'PREFIX obo: <http://purl.obolibrary.org/obo/> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { ?p a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE { ?p a owl:ObjectProperty . FILTER(STRSTARTS(STR(?p), "http://purl.obolibrary.org/obo/BFO_") || STRSTARTS(STR(?p), "http://purl.obolibrary.org/obo/RO_")) }'
+      description: "Ubergraph: the Uberon anatomy ontology and the OBO relations (the predicates are named by their labels, e.g. bfo_part_of(part, whole), ro_...). rdfs_label(entity, text) is the English label of an entity; name an anatomical entity by its label, e.g. rdfs_label(whole, 'temporal lobe'), bfo_part_of(part, whole), rdfs_label(part, name). Ubergraph's part_of is already transitive."
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl

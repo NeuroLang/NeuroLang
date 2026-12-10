@@ -377,6 +377,11 @@ class LocalBackend:
             }
         return self._working(work, watched=True)
 
+    def page_key(self) -> bool:
+        """Whether the page gave the assistant's key: its calls are the
+        user's own, not counted in the limits of the month."""
+        return self._page_key
+
     def _whose(self, tokens: dict) -> None:
         """Tell in *tokens* whose key answered (``key``): the page's, the
         user's or their group's (its id), or the server's; and their
@@ -472,7 +477,7 @@ class LocalBackend:
                          settings.get("model", ""),
                          settings.get("base_url", ""),
                          settings.get("price"), settings.get("effort", ""),
-                         settings.get("timeout"))
+                         settings.get("timeout"), settings.get("max_calls"))
             return
         state = repl.app.assistant
         state.provider = None

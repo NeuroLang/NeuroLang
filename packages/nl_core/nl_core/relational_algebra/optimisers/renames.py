@@ -23,7 +23,7 @@ from ..relational_algebra import (
     Selection,
     get_expression_columns
 )
-from .columns import _ra_columns
+from .columns import ra_columns
 
 
 def _rename_past_projection_is_safe(expression):
@@ -34,7 +34,7 @@ def _rename_past_projection_is_safe(expression):
     would be duplicated. Relations of unknown columns are not checked.
     """
     try:
-        columns = _ra_columns(expression.relation.relation)
+        columns = ra_columns(expression.relation.relation)
     except NotImplementedError:
         return True
     sources = {src for src, _ in expression.renames}

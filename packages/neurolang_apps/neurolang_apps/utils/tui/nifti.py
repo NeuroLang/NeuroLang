@@ -45,6 +45,7 @@ import pandas as pd
 from neurolang.confine import (
     ConfinedError, check_read, check_write, confined_roots,
 )
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_expr.expressions import Symbol
 
 from neurolang_apps.utils import engine_registry
@@ -166,10 +167,12 @@ _OPTION_FORMS = {
     "--one-sided": "--one-sided", "--fill": "--fill V",
     "--name": "--name NAME", "--zscore": "--zscore", "--mask": "--mask",
     "--cortex": "--cortex", "--radius": "--radius MM",
-    "--individuals": "--individuals", "--names": "--names local|prefixed",
+    "--individuals": "--individuals",
+    "--names": f"--names {'|'.join(NAMING_STYLES)}",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
     "--live": "--live", "--negation": "--negation closed|open",
+    "--description": "--description TEXT",
 }
 
 
@@ -226,7 +229,7 @@ def _option_values(option: str, tokens: list, widths: dict) -> list:
     if len(values) < width or any(v.startswith("--") for v in values):
         unit = "column" if option in _SAVE_OPTIONS else "value"
         count = f"1 {unit}" if width == 1 else f"{width} {unit}s"
-        raise SaveError(f"{option} takes {count}.")
+        raise SaveError(f"{option} takes {count}, none starting with --.")
     del tokens[:width]
     return values
 
