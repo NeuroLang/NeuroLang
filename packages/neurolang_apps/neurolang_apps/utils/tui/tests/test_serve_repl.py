@@ -2193,10 +2193,15 @@ def test_the_login_page_needs_no_other_file(serve):
     assert all(f'id="{name}"' in page for name in set(ids))
 
 
-def test_the_login_cookie_has_the_name_of_the_option(serve, tmp_path):
+def test_the_service_keeps_the_name_of_the_login_cookie(serve):
     args = serve.parse_args(["--local", "--users", "u", "--login-cookie",
                              "dev_login", "--daemon", "install"])
-    assert "dev_login" in serve.service_command(args)
+    command = serve.service_command(args)
+    after = dict(zip(command, command[1:]))
+    assert after["--login-cookie"] == "dev_login"
+
+
+def test_the_login_cookie_has_the_name_of_the_option(serve, tmp_path):
     (tmp_path / "bundle.json").write_text("{}")
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
@@ -2206,6 +2211,9 @@ def test_the_login_cookie_has_the_name_of_the_option(serve, tmp_path):
         assert cookie.startswith("dev_login=")
         assert _http(port, "GET", "/bundle.json", {"Cookie": cookie})[0] \
             == 200
+        out = _http(port, "GET", "/logout", {"Cookie": cookie})[1]
+        assert "dev_login=" in out["Set-Cookie"]
+        assert "Max-Age=0" in out["Set-Cookie"]
         # The same login under the name of another server of the host (a
         # tunnel to localhost shares its cookies) is not one here.
         other = cookie.replace("dev_login", "neurolang_login", 1)

@@ -233,7 +233,7 @@ DASHBOARD_PREFIX = "/admin/logs/"
 # The name of the login cookie, which --login-cookie changes: the browser
 # shares the cookies of a host (localhost) among its ports, so two servers
 # of one host need a name each.
-LOGIN_COOKIE = "neurolang_login"
+LOGIN_COOKIE = DEFAULTS["login_cookie"]
 LOGIN_DAYS = 7
 # A guest (--guests): a name of its own, which no user has (theirs have no
 # ':'), in the group guest; they bring their own key, unless an admin gave
@@ -3906,9 +3906,9 @@ def service_command(args) -> list:
                         str(args.mcp_results_dir.resolve())]
         if args.max_running:
             command += ["--max-running", str(args.max_running)]
+        command += ["--login-cookie", args.login_cookie]
     if args.secure_cookie:
         command += ["--secure-cookie"]
-    command += ["--login-cookie", args.login_cookie]
     if args.dashboard:
         command += ["--dashboard"]
     if args.unconfined:
@@ -4207,7 +4207,7 @@ def parse_args(argv=None):
         "send the login cookie over HTTPS only",
     )
     parser.add_argument(
-        "--login-cookie", default=LOGIN_COOKIE, metavar="NAME",
+        "--login-cookie", default=DEFAULTS["login_cookie"], metavar="NAME",
         help="with --users, the name of the login cookie; one name for "
         "each server reached on the same host (localhost) by tunnels, as "
         "the browser shares its cookies among the ports (default: "

@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL server: ``--login-cookie NAME`` (``login_cookie`` of the
+  configuration file) names the login cookie (``neurolang_login`` by
+  default), so that two servers of one host, whose ports share the browser's
+  cookies, do not log each other out.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person

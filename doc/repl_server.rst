@@ -234,6 +234,10 @@ Who may use it
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
+``--login-cookie NAME``
+   With ``--users``: the name of the login cookie (``neurolang_login``); the
+   browser shares the cookies of a host among its ports, so two servers of
+   one host need a name each.
 ``--orcid orcid.yaml``
    With ``--users``: the users named by an ORCID iD sign in with ORCID, and
    an iD of no user may ask for an account (see `Signing in with ORCID`_).
