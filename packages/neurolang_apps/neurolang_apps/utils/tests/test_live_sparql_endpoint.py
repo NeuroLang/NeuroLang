@@ -627,3 +627,23 @@ def test_a_search_without_predicate_tells_of_the_live_ones(nl):
     assert found.startswith("No stored value contains 'zzz'.")
     assert "worksFor" in found and "not searched" in found
     assert "search_values" in context.describe("worksFor")
+
+
+def test_an_iri_of_a_live_labelled_entity_gets_a_note(endpoint, tmp_path):
+    """A query naming an entity by its IRI is told its label, asked of
+    the endpoint for that IRI only."""
+    from neurolang_apps.utils.tui.constant_notes import identifier_notes
+
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "name", rdflib.Literal("Bob")),
+        ("m2", "name", rdflib.Literal("Zed")),
+    ])
+    notes = identifier_notes(nl, f"ans(x) :- name(x, n), (x == '{EX}m1')",
+                             ["name"])
+    assert notes == [
+        f"'{EX}m1' is an identifier, labelled 'Bob' in name: name it by "
+        "its label, e.g. name(x, 'Bob'), so the query can be checked by "
+        "reading it."
+    ]
+    assert all("VALUES" in s for s in endpoint.selects)

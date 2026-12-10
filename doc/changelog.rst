@@ -37,6 +37,8 @@ Unreleased
   value (a whole text or an IRI, also between ``<`` and ``>``)
   in a column, so that the assistant finds a class by its label
   (``rdf-schema:label``).
+  A query naming an entity of a live label relation by its IRI gets the
+  note that names it by its label, asked of the endpoint for that IRI.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
