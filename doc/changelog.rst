@@ -76,6 +76,10 @@ Unreleased
   of live relations of one endpoint is asked as a ``GROUP BY`` of the text
   of the terms, when all are IRIs or texts (else the rows are asked and
   counted here).
+- The query assistant is told once to write the label of a live relation in
+  a comment on the line of its atom (with an example), not at every query
+  that reads it, and the label of an IRI of a query is asked of an endpoint
+  once, not at each query.
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

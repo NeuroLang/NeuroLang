@@ -1298,8 +1298,13 @@ def test_a_query_reading_a_documented_relation_gets_its_note(
     notes = identifier_notes(nl, "ans(x) :- worksFor(x, y)", [])
     assert notes == [
         f"worksFor is works for ({EX}worksFor): write its label in a "
-        "comment after the atom."
+        "comment on the line of the atom, e.g. worksFor(x, y), "
+        f"% works for ({EX}worksFor)"
     ]
+    commented = identifier_notes(
+        nl, f"ans(x) :- worksFor(x, y)  % works for ({EX}worksFor)", [],
+    )
+    assert commented == []  # said once: the note is not repeated
 
 
 def test_labels_over_max_rows_are_left_out(endpoint, tmp_path, caplog):
@@ -1667,3 +1672,17 @@ def test_live_builtins_are_names_of_builtins(endpoint, tmp_path, builtins):
             {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
              "live": True, "live_builtins": builtins}, tmp_path, "engine",
         )
+
+
+def test_the_label_of_an_iri_is_asked_once(endpoint, tmp_path):
+    """An IRI of a query that has no label is not asked again by the
+    next one."""
+    from neurolang_apps.utils.tui import constant_notes
+
+    nl = _labelled(endpoint, tmp_path)
+    program = f"ans(x) :- worksFor(x, '{EX}nowhere')"
+    constant_notes.LIVE_LABELS.clear()
+    constant_notes.identifier_notes(nl, program, ["rdfs_label"])
+    asked = len(endpoint.labels)
+    constant_notes.identifier_notes(nl, program, ["rdfs_label"])
+    assert len(endpoint.labels) == asked
