@@ -38,3 +38,11 @@ test("a rule has the comment lines above it", () => {
     ["mentions", "the studies, that mention pain, with a weight"], ["ans", ""],
   ]);
 });
+
+test("brackets in strings and comment lines, and the line endings of the grammar, are read as the rules are", () => {
+  const names = (text) => rules(text).map(({ name }) => name);
+  assert.deepEqual(names('ans(s) :- mentions(s, "pain (acute")\nq(x) :- p(x)'), ["ans", "q"]);
+  assert.deepEqual(names("ans(x) :- p(x)\n% note (\nq(x) :- p(x)"), ["ans", "q"]);
+  assert.deepEqual(names("ans(x) \u2190\np(x)"), ["ans"]);
+  assert.deepEqual(names("p(x) :- a(x) &\nb(x)"), ["p"]);
+});

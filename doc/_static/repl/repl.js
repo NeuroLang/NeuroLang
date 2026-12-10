@@ -745,7 +745,7 @@ const workerMessages = {
     if (data.event === "done") {
       showNoAnswer(noAnswer(data), asking?.question);
       showSummary(data, asking?.question);
-      showRating();
+      if (asking) showRating();
       if (asking) asked.add({ ...asking, query: data.query ?? "", valid: data.valid, explanation: data.explanation, out_of_steps: data.out_of_steps });
       asking = null;
       showAsked();
@@ -1048,7 +1048,8 @@ let rulesNote = {}; // what the graph says of each rule, for those that have no 
 function showRules() {
   if (summary.hidden) return;
   $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }) => {
-    const text = Object.assign(document.createElement("span"), { textContent: comment || rulesNote[name] || "", className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" });
+    const said = comment || rulesNote[name];
+    const text = said ? Object.assign(document.createElement("span"), { textContent: said, className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" }) : "";
     const button = Object.assign(document.createElement("button"), { type: "button" });
     button.dataset.name = name;
     button.setAttribute("aria-current", name === located);
@@ -1102,12 +1103,13 @@ window.addEventListener("message", (event) => {
 // The graph of the query a reply ran, in the graph tab, shown when the reply
 // has no table (.graph); a query that has no graph hides that of the last one.
 function showGraph({ graph, tables }) {
-  located = null; // nothing is selected in a new graph
+  rulesNote = {}; // the notes of the graph of the last query are not those of this one
   const shown = tables?.length > 0;
   if (!graph) {
     if (shown) $("tab-graph").hidden = true;
     return;
   }
+  located = null; // nothing is selected in a new graph
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });
   // The graph is often wider than the page: it can open in a tab of its own.
   if (graphUrl) URL.revokeObjectURL(graphUrl);

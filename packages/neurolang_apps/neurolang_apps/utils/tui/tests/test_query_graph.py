@@ -505,4 +505,9 @@ def test_the_graph_page_tells_the_notes_of_its_rules(nl):
     graph = query_graph(nl, "ans(s) :- mentions(s, t), selected_study(s)")
     page = graph_page(graph, "query")
     assert '"neurolang-notes"' in page
-    assert '"notes": "' in page
+    nodes = json.loads(
+        re.search(r'id="nodes">(.*?)</script>', page, re.S).group(1)
+    )
+    noted = {node.id: "; ".join(node.notes) for node in graph.nodes}
+    assert any(noted.values())
+    assert {id: node["notes"] for id, node in nodes.items()} == noted

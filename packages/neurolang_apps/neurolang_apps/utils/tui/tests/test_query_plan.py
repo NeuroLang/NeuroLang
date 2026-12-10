@@ -1,11 +1,15 @@
 """Tests for the page of how a query was evaluated."""
 
+import json
+import re
+
 import pytest
 
 pytest.importorskip("prompt_toolkit")
 pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
+from neurolang_apps.utils.tui.query_graph import query_graph  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
     evaluation, plan_blocks
 )
@@ -112,3 +116,11 @@ def test_the_graph_tells_the_repl_its_selection_and_takes_it_from_it():
     repl = WebRepl(nl, html=True)
     graph = repl.submit("ans(r) :- activated(r, s)").graph
     assert '"neurolang-locate"' in graph and '"neurolang-select"' in graph
+    page_nodes = json.loads(
+        re.search(r'id="nodes">(.*?)</script>', graph, re.S).group(1)
+    )
+    noted = {
+        node.id: "; ".join(node.notes)
+        for node in query_graph(nl, "ans(r) :- activated(r, s)").nodes
+    }
+    assert {id: node["notes"] for id, node in page_nodes.items()} == noted

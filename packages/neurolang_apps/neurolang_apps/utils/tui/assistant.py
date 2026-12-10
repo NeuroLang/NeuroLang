@@ -82,6 +82,9 @@ class AssistantState:
     # The REPL's last query when the last answer was made, to tell whether
     # a query ran since (see :func:`_previous`).
     last_ran: Optional[tuple] = None
+    # What the last request of the assistant used, answers and
+    # descriptions: (result, provider).
+    last_usage: Optional[tuple] = None
 
     def config(self):
         """Return the configuration, reading it the first time."""
@@ -330,6 +333,30 @@ def _show_verification(app, result) -> None:
         )
 
 
+def _show_usage(app, result) -> None:
+    """Print what the requests of the agent's *result* used."""
+    tokens = result.usage.get("input", 0) + result.usage.get("output", 0)
+    usage = f"{result.calls} LLM calls"
+    if tokens:
+        usage += f", {tokens} tokens"
+    if result.usage.get("cached"):
+        usage += f", {result.usage['cached']} read from the cache"
+    if result.usage.get("cost") is not None:
+        usage += f", ${result.usage['cost']:.4f}"
+    app.err_console.print(f"[dim]{usage}[/dim]")
+
+
+def _show_prompt_hint(app, shown: bool) -> None:
+    """Tell that the query is in the prompt, and what to do with it:
+    *shown* if its result is already displayed."""
+    app.console.print(
+        "[dim]The query is in the prompt: edit it to run it again, "
+        "or press Enter to see its result again.[/dim]" if shown else
+        "[dim]The query is in the prompt: edit it or press Enter to "
+        "run it.[/dim]"
+    )
+
+
 def _show_result(app, result) -> None:
     """
     Print the query of the agent's *result*, each rule under a comment
@@ -354,15 +381,7 @@ def _show_result(app, result) -> None:
                 query_text(result.query, result.language),
                 title="last attempt", border_style="red",
             ))
-    tokens = result.usage.get("input", 0) + result.usage.get("output", 0)
-    usage = f"{result.calls} LLM calls"
-    if tokens:
-        usage += f", {tokens} tokens"
-    if result.usage.get("cached"):
-        usage += f", {result.usage['cached']} read from the cache"
-    if result.usage.get("cost") is not None:
-        usage += f", ${result.usage['cost']:.4f}"
-    app.err_console.print(f"[dim]{usage}[/dim]")
+    _show_usage(app, result)
     if result.query:
         app.pending_input = runnable_query(result)
         shown = False
@@ -370,12 +389,7 @@ def _show_result(app, result) -> None:
             # The agent ran the query to accept it: its result, not a new run.
             app.show_agent_run(app.pending_input, result.frames)
             shown = app.agent_run is not None
-        app.console.print(
-            "[dim]The query is in the prompt: edit it to run it again, "
-            "or press Enter to see its result again.[/dim]" if shown else
-            "[dim]The query is in the prompt: edit it or press Enter to "
-            "run it.[/dim]"
-        )
+        _show_prompt_hint(app, shown)
 
 
 @command(".ask", "Write a query answering a question, with an LLM", ASK_USAGE)
@@ -586,6 +600,7 @@ def _run_assistant(
     _show_result(app, result)
     state.last_run = (question, result, provider, agent.strategy)
     state.last_ran = app.last_query
+    state.last_usage = (result, provider)
     feedback = state.feedback(_say(app))
     answer = feedback and feedback.share(
         question, result, provider, agent.strategy,
@@ -635,9 +650,13 @@ def _last_query_or_usage(app, arg: str, usage: str):
     if arg.strip():
         app.failed = True
         app.console.print(f"[yellow]Usage: {usage}[/yellow]")
-    elif app.last_query is None:
+    elif app.last_query is None or app.results_query is not app.last_query:
         app.failed = True
-        app.console.print("[yellow]Run a query first.[/yellow]")
+        app.console.print(
+            "[yellow]Run a query first"
+            + ("." if app.last_query is None else
+               " (the last one failed).") + "[/yellow]"
+        )
     else:
         return app.last_query[0]
     return None
@@ -668,7 +687,7 @@ def cmd_describe(app, arg: str) -> None:
     if program is None:
         return
     state = app.assistant
-    question = state.last_run[0] if state.last_ran == app.last_query else ""
+    question = state.last_run[0] if state.last_ran is app.last_query else ""
     result = _with_agent(
         app, lambda agent: agent.describe(program, question)
     )
@@ -677,8 +696,15 @@ def cmd_describe(app, arg: str) -> None:
     if app.agent_events:
         app.agent_events(_done_event(result))
     _show_summary(app, result)
+    _show_usage(app, result)
+    state.last_usage = (result, state.provider_config())
     if result.commented:
         app.pending_input = result.commented
+        _show_prompt_hint(app, False)
+    else:
+        app.console.print(
+            "[dim]No comment line could be written for the rules.[/dim]"
+        )
 
 
 def _say(app):

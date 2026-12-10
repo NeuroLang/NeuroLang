@@ -336,7 +336,8 @@ combines its atoms); selecting one selects its rule in the box and its node in
 the graph, and selecting those marks it.
 The *Describe* button (``.describe``) does the same for any query, one the
 assistant did not write: it asks the assistant for the query in English and
-for a comment line on each rule, which it puts in the query box.
+for a comment line on each rule, which it puts in the query box. Its summary
+is the query in English, which is why it has no *Reads back as* line.
 
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.

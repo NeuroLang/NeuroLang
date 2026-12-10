@@ -689,6 +689,16 @@ def test_describe_puts_the_last_query_in_words(app):
     (done,) = events
     assert done["event"] == "done" and done["valid"]
     assert done["explanation"] == "The studies that mention the term pain."
+    assert done["calls"] == 2
+
+
+def test_describe_refuses_a_query_that_did_not_run(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    app._run_line("ans(s) :- mentions(s,")
+    client = script(app, "unused")
+    app._run_line(".describe")
+    assert app.failed and not client.requests
+    assert "Run a query first (the last one failed)." in output(app)
 
 
 def test_describe_without_a_query_or_with_an_arg_says_the_usage(app):
