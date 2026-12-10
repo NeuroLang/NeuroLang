@@ -207,6 +207,18 @@ def test_no_majority_asks_the_fallback_provider(nl):
     assert step in result.steps
 
 
+def test_a_voted_answer_is_kept_when_max_calls_is_reached(nl):
+    react, steps = agent(
+        nl, ReactAgent, [react_answer(PAIN_DATALOG)] * 3,
+        language="datalog", samples=3, max_calls=1,
+        fallback_provider=provider(), max_steps=1,
+    )
+    react.fallback_client = ScriptedClient([react_answer(PAIN_DATALOG)])
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == PAIN_DATALOG
+    assert "fallback" not in [s.action for s in result.steps + steps]
+
+
 def test_a_failed_request_asks_the_fallback_provider(nl):
     react, steps = agent(
         nl, ReactAgent, [], language="datalog",
@@ -394,6 +406,19 @@ def test_react_answers_the_last_query_with_rows_when_out_of_steps(nl):
     assert result.out_of_steps
     assert result.explanation.startswith("Out of steps")
     assert "after 3 steps" in result.explanation
+
+
+def test_a_question_makes_the_requests_of_max_calls_at_most(nl):
+    replies = ["Action: list_predicates\nAction Input: {}"] * 5
+    react, _ = agent(nl, ReactAgent, replies, language="datalog",
+                     max_calls=2)
+    result = react.run("Which studies?")  # it fails, with what it used
+    assert not result.valid and "limit of 2 requests" in result.error
+    assert result.calls == 2
+    assert result.usage["input"] > 0 and result.seconds > 0
+    react.client = ScriptedClient(replies)
+    result = react.run("Which others?")  # a new question
+    assert not result.valid and result.calls == 2
 
 
 def test_final_answer_runs_the_query(nl):
@@ -621,6 +646,18 @@ def test_react_verification_off_or_failing(nl):
     result = react.run("Which studies mention pain?")
     assert result.valid and result.verified is None
     assert "verification failed: fake: HTTP 503" in steps[-1].observation
+
+
+def test_the_call_limit_reached_in_verification_marks_the_answer(nl):
+    react, steps = agent(
+        nl, ReactAgent, [answer(PAIN_DATALOG)], language="datalog",
+        verify_rounds=1, max_calls=1,
+    )
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == PAIN_DATALOG
+    assert result.verified is None
+    assert "not verified" in result.error and "max_calls" in result.error
+    assert "verification failed" in steps[-1].observation
 
 
 def test_react_unclear_verdict_accepts(nl):

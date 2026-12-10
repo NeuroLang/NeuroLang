@@ -26,7 +26,7 @@ from ..relational_algebra import (
     get_expression_columns,
     int2columnint_constant
 )
-from .columns import _ra_columns
+from .columns import ra_columns
 
 
 AND = Constant(operator.and_)
@@ -337,7 +337,7 @@ def _formula_misses_relation(formula, relation):
     """
     columns = get_expression_columns(relation)
     try:
-        columns = columns | _ra_columns(relation)
+        columns = columns | ra_columns(relation)
     except NotImplementedError:
         pass
     return not (get_expression_columns(formula) & columns)

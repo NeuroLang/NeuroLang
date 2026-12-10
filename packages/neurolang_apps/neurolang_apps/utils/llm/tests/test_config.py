@@ -204,3 +204,15 @@ def test_the_effort_of_a_provider_is_checked(entry, ok):
     else:
         with pytest.raises(LLMConfigError, match="effort"):
             parse_config(config)
+
+
+def test_max_calls_is_a_positive_integer_or_none():
+    def calls(value):
+        return parse_config(
+            {**PROVIDERS, "assistant": {"max_calls": value}}
+        ).assistant.max_calls
+
+    assert calls(None) is None and calls(3) == 3
+    for wrong in (0, -1, 2.5, "3", True):
+        with pytest.raises(LLMConfigError, match="max_calls"):
+            calls(wrong)

@@ -404,6 +404,7 @@ def _make_agent(app, provider, assistant, language, strategy, **options):
         app._nl, provider, assistant, language, strategy,
         engine_name=app.settings.engine_name, loaded=app.loaded_relations,
         ontologies=app.loaded_ontologies,
+        ontology_descriptions=app.ontology_descriptions,
         **_without_left_out(app), **options,
     )
 

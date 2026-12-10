@@ -187,6 +187,8 @@ class LoadedOntologies(NamedTuple):
     class_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each property, by its IRI
     property_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRIs of their properties declared owl:ObjectProperty
+    object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
     stated_types: FrozenSet[Tuple[str, str]] = frozenset()
 
@@ -345,6 +347,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         individuals=False,
         names="local",
         prefixes=None,
+        labels=None,
     ) -> None:
         """
         Loads and parses ontology stored at the specified paths, and
@@ -370,12 +373,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             ``local`` names classes and properties by their local name
             (``Dean``, ``rdf-schema:label``); ``prefixed`` by the
             prefixes the files declare (``pv:name``, ``rdfs:label``)
-            and the ``prefixes``, else by their full IRI.
+            and the ``prefixes``, else by their full IRI; ``label`` by
+            ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for
+            BFO_0000050 labelled "part of"), the prefix being that of
+            their OBO identifier, else of their namespace, when it is
+            an identifier no other entity has, else by their local name.
         prefixes : dict, optional
             more prefixes for ``names="prefixed"``, from prefix to
             namespace, such as ``{"cogat":
             "http://www.cognitiveatlas.org/ontology/cogat.owl#"}`` for a
             file that declares none for it.
+        labels : dict or callable, optional
+            more labels, from IRI to label, than the ``rdfs:label`` of
+            the files, used for ``names="label"`` only; or a function
+            from the IRIs of the classes and properties with no label
+            in the files to such a dictionary.  A label name that
+            another IRI of the session has gives the local name.
 
         Returns
         -------
@@ -393,7 +406,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         onto = OntologyParser(
             paths, connector_symbol=self.connector_symbol.expression,
             load_format=format, individuals=individuals, names=names,
-            prefixes=prefixes,
+            prefixes=prefixes, labels=labels, taken=self._taken_names(),
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
         if individuals:
@@ -438,6 +451,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                 **self._loaded_ontologies.property_names,
                 **onto.property_names()
             }),
+            object_properties=self._loaded_ontologies.object_properties
+            | onto.object_properties(),
         )
         if individuals:
             self._set_loaded_ontologies(type_predicate=onto.type_name())
@@ -517,12 +532,26 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The names of the predicates the loaded ontologies define."""
         return self._loaded_ontologies.predicates
 
+    def _taken_names(self):
+        """The IRI of each name of the loaded ontologies, None for the
+        other symbols of the program."""
+        taken = {s.name: None for s in self.program_ir.symbol_table}
+        for names in self.ontology_names:
+            taken.update({name: iri for iri, name in names.items()})
+        return taken
+
     @property
     def ontology_names(self):
         """The predicate of each class, and of each property, of the loaded
         ontologies, each by its IRI."""
         loaded = self._loaded_ontologies
         return loaded.class_names, loaded.property_names
+
+    @property
+    def ontology_object_properties(self):
+        """The IRIs of the properties of the loaded ontologies declared
+        ``owl:ObjectProperty``."""
+        return self._loaded_ontologies.object_properties
 
     @property
     def connector_symbol(self):

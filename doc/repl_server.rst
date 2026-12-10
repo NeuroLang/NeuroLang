@@ -397,17 +397,29 @@ A user has:
    ``xhigh`` or ``max``: how hard the model thinks; the provider's default
    if left out), its ``timeout`` (the seconds a request to the model may
    take, above 0; 60 if left out, too short for a model that thinks at
-   length), and its ``price``, if given: its ``input`` and
-   ``output``, in dollars a million tokens (see `Spend`_).  A change that
+   length), its ``max_calls`` (the most requests to the model a question
+   makes, all included; a question asking for one more stops with an
+   error, counted in the user's spend, while its verification and
+   comments of rules, if they reach it, are skipped) and its
+   ``monthly_calls`` (the most requests a user makes through it a month,
+   after which their ``.ask`` is refused; it counts each user, and each
+   guest login, a guest being a new user at each, so it is no global cap),
+   no limit if left out; an answer in progress is not stopped, so a user
+   may pass ``monthly_calls`` by one answer (up to ``max_calls`` requests
+   more, several tabs at once too), and the calls logged before this
+   feature count as 0 in the month it is deployed; the turns of the
+   provider ``claude-code`` are bounded by ``max_steps`` only (they still
+   count in the log, so in ``monthly_calls``), and its ``price``, if
+   given: its ``input`` and ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
 ``llms``
    More of their assistants, by name, each as ``llm`` (which is the one
    named ``default``).
 ``budget``
-   The most they may spend a month, in ``dollars`` and in ``tokens`` (sent
-   and received), either or both; theirs, else that of the first of their
-   groups, by name, that has one (see `Spend`_).
+   The most they may spend a month, in ``dollars``, in ``tokens`` (sent
+   and received) and in ``calls`` to the model, any of them; theirs, else
+   that of the first of their groups, by name, that has one (see `Spend`_).
 ``llm_choice``
    The assistant they answer with: the one they chose, on their account
    page or in the menu of the REPL page, or the admin console's *Answers
@@ -490,8 +502,8 @@ the page remembers it with the other choices of the form).
 
 An assistant is copied to other users and groups with the console's *Copy
 assistants* form, or from the command line, all of a user's or group's, or
-the one named by ``--llm-name``, with its model, key, effort and price; the
-keys are not shown, each copy is the target's own, and one a target has by
+the one named by ``--llm-name``, with its model, key, effort, price,
+limits and timeout; the keys are not shown, each copy is the target's own, and one a target has by
 that name is kept unless ``--replace``::
 
    neurolang-repl-serve --users users.yaml --copy-llm group:lab ann bob group:visitors
@@ -521,11 +533,12 @@ provider, then model), which is the one to keep up to date.  The invoice of the 
 Analytics API's (an admin key of Anthropic's); it is not read here.
 
 A user's or group's ``budget`` caps it: once a user has spent their
-dollars or their tokens of the month on the assistants of the server and
-of their groups (the key they give in the page is theirs, and not
-counted), their ``.ask`` and ``.llm QUESTION`` are refused until the next
-month, UTC, or until an admin raises it; the account page says how much
-is left, the console how much each user spent.  An answer in progress
+dollars, their tokens or their LLM calls (each request to the model; an
+answer makes several, as its tally says) of the month on the assistants of
+the server and of their groups (the key they give in the page is theirs,
+and not counted), their ``.ask`` and ``.llm QUESTION`` are refused until
+the next month, UTC, or until an admin raises it; the account page says how
+much is left, the console how much each user spent.  An answer in progress
 is not stopped, so a user may pass their budget by one answer; answers
 without a price count their tokens only.
 

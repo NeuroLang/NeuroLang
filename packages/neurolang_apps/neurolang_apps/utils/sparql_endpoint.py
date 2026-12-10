@@ -9,7 +9,8 @@ An entry with ``endpoint`` (its address) says which triples with one of:
 * ``query``: a ``CONSTRUCT`` query;
 * ``graph``: the IRI of a named graph, all of its triples;
 * ``classes_under``: the IRI of a class, it and its subclasses, at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties (``part of``) that they are the subject of, with their labels.
 
 An endpoint is never read whole. A reply of more than ``max_triples``
 triples, or ``max_megabytes`` megabytes, is refused, and the endpoint has
@@ -22,11 +23,18 @@ With ``live: true`` the entry's triples are only the ontology, whose classes
 and properties are *live relations*: a rule body reading one asks the
 endpoint (``SELECT``, the IRIs of the body in ``VALUES``, at most
 ``max_rows`` rows) when the chase evaluates it, and nothing is kept after
-the query (:func:`register_live_relations`, :class:`LiveSet`).
+the query (:func:`register_live_relations`, :class:`LiveSet`). Each
+``SELECT`` is logged (:data:`LOG`, at ``log_level``): its endpoint, rows or
+refusal, time and text, at most ``log_characters`` of it; the REPL shows
+these in the log of the query that ran it.
 """
 import hashlib
 import json
+import logging
 import os
+import re
+import textwrap
+import time
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
 from urllib.parse import urlencode
@@ -36,17 +44,24 @@ from urllib.request import (
 
 import rdflib
 import yaml
-from neurolang.confine import check_read, confined_roots, is_web_address
+from neurolang.confine import (
+    ConfinedError, check_read, confined_roots, is_web_address,
+)
 from neurolang.frontend.probabilistic_frontend import only_constraints
 from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
 )
-from nl_expr.expressions import Constant, Symbol
+from nl_expr.expressions import (
+    Constant, Symbol,
+)
 from nl_expr.type_system import Unknown
 
 DEFAULTS_FILE = Path(__file__).with_name("sparql_endpoint.yaml")
 DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
+
+#: The log of the queries live relations ask (:func:`run_select`).
+LOG = logging.getLogger(__name__)
 
 #: The variable giving the rows a live relation asks at most, over the
 #: defaults: set in its sessions by the admin console of a REPL server.
@@ -56,10 +71,9 @@ MAX_ROWS_ENV = "NEUROLANG_SPARQL_MAX_ROWS"
 SELECTORS = ("query", "graph", "classes_under")
 
 # The formats asked for, N-Triples first (its triples are its lines), and
-# the extension of the file of each, from which rdflib guesses it.
-ACCEPT = (
-    "application/n-triples, text/turtle;q=0.9, application/rdf+xml;q=0.8"
-)
+# the extension of the file of each, from which rdflib guesses it; no
+# Turtle, which some endpoints (Bgee) answer with an error when it is asked.
+ACCEPT = "application/n-triples, application/rdf+xml;q=0.8"
 EXTENSIONS = {
     "application/n-triples": ".nt",
     "text/plain": ".nt",
@@ -73,10 +87,18 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 CONSTRUCT {{
   ?c a owl:Class ; rdfs:subClassOf ?d ; rdfs:label ?label .
+  ?p a owl:ObjectProperty ; rdfs:label ?plabel .
 }} WHERE {{
-  ?c rdfs:subClassOf* <{iri}> .
-  OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
-  OPTIONAL {{ ?c rdfs:label ?label }}
+  {{
+    ?c rdfs:subClassOf* <{iri}> .
+    OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
+    OPTIONAL {{ ?c rdfs:label ?label }}
+  }} UNION {{
+    {{ SELECT DISTINCT ?p WHERE {{
+      ?c rdfs:subClassOf* <{iri}> . ?c ?p ?o . ?p a owl:ObjectProperty
+    }} }}
+    OPTIONAL {{ ?p rdfs:label ?plabel }}
+  }}
 }}"""
 
 
@@ -142,6 +164,15 @@ def limits_of(entry: Dict[str, Any]) -> Dict[str, Any]:
                 f"{os.environ[MAX_ROWS_ENV]!r}"
             ) from None
     return {name: entry.get(name, value) for name, value in defaults.items()}
+
+
+def log_level_of(level) -> int:
+    """The number of the logging level named *level* (``info`` or
+    ``INFO``); raise EndpointError for a name that is none."""
+    number = logging.getLevelName(str(level).upper())
+    if not isinstance(number, int):
+        raise EndpointError(f"log_level is not a logging level: {level!r}")
+    return number
 
 
 def ask(entry: Dict[str, Any], query: str, accept: str):
@@ -238,13 +269,15 @@ class LiveRelation(NamedTuple):
     property *iri* of *endpoint*, seen as a predicate of *arity* columns,
     with the *limits* the entry changes, as pairs; *unconfined* if it was
     registered by the server (an engine's own), which a confinement of the
-    session does not bind."""
+    session does not bind; *iri_values* if it is a property declared
+    ``owl:ObjectProperty``, whose values are IRIs."""
 
     endpoint: str
     iri: str
     arity: int
     limits: tuple = ()
     unconfined: bool = False
+    iri_values: bool = False
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -256,40 +289,167 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         super().__init__(iterable, **kwargs)
         self.relation = relation
 
-    def rows(self, atoms):
-        """The relation for the *atoms* of a body that read it, as a
-        constant: the constants of the atoms are asked in the query, the
-        other conditions filter the rows afterwards."""
+    def bound(self, atoms):
+        """The constants of each column of the *atoms* of a body that read
+        this relation, none for a column some atom leaves to a variable."""
         arguments = [atom.args for atom in atoms]
-        bound = tuple(
+        return tuple(
             frozenset(args[column].value for args in arguments) if all(
                 isinstance(args[column], Constant) for args in arguments
             ) else None
             for column in range(self.relation.arity)
         )
+
+    def binds(self, values):
+        """Whether the *values* of a column can be asked in ``VALUES``
+        (:func:`column_terms`): else the relation is asked whole."""
+        return column_terms(
+            values, _limits(self.relation)["text_languages"]
+        ) is not None
+
+    def rows(self, atoms):
+        """The relation for the *atoms* of a body that read it, as a
+        constant: the constants of the atoms are asked in the query, the
+        other conditions filter the rows afterwards."""
         return Constant[AbstractSet](
-            WrappedRelationalAlgebraSet(fetch_rows(self.relation, bound)),
-            verify_type=False,
+            WrappedRelationalAlgebraSet(
+                fetch_rows(self.relation, self.bound(atoms))
+            ), verify_type=False,
+        )
+
+    def rows_of_source(self, relations):
+        """The rows of the live *relations* (LiveSets, by symbol) of this
+        endpoint, read without constants: the IRIs of those of each arity
+        asked together, ``batch_iris`` at a time (:func:`fetch_batch`)."""
+        rows = {}
+        for arity in LIVE_TRIPLES:
+            of_arity = {
+                s: r.relation for s, r in relations.items()
+                if r.relation.arity == arity
+            }
+            rows.update(fetch_batch(of_arity))
+        return {
+            s: Constant[AbstractSet](
+                WrappedRelationalAlgebraSet(r), verify_type=False
+            ) for s, r in rows.items()
+        }
+
+    @property
+    def source(self):
+        """The endpoint and its limits: the live relations asked together
+        in a query of their join (:meth:`rows_of_plan`)."""
+        relation = self.relation
+        return relation.endpoint, relation.limits, relation.unconfined
+
+    def rows_of_plan(self, plan, relations, atoms):
+        """The rows of the *plan* of the live *relations* (LiveSets, by
+        symbol), asked of their endpoint in one ``SELECT``
+        (:class:`SparqlPattern`), the constant of each atom bound in
+        ``VALUES``; *plan* itself if the endpoint
+        refuses it, or None if it is not asked (:class:`NotPushed`)."""
+        from .sparql_pushdown import (
+            NotPushed, OfText, SparqlPattern, fetch_pattern,
+        )
+
+        try:
+            limits = _limits(self.relation)
+            pattern = SparqlPattern(
+                {s: r.relation for s, r in relations.items()},
+                limits["text_languages"], limits["loose_text_functions"],
+            ).walk(plan)
+            if len(pattern.triples) < 2 and not pattern.minus and not (
+                pattern.group
+            ) and not any(
+                isinstance(f, OfText) for _, f, _ in pattern.filters
+            ):  # an atom alone is asked with its constants, not as a plan
+                raise NotPushed("an atom with no condition on its text")
+            rows = fetch_pattern(self.relation, pattern)
+        except NotPushed as error:
+            _log(self.relation, "SPARQL %s: not asked in one query (%s)",
+                 self.relation.endpoint, error)
+            return None
+        except ConfinedError:
+            raise  # an OSError the session is refused, not one of the asking
+        except (EndpointError, OSError, TypeError) as error:
+            # too big, rejected by the endpoint, or not answering (a time
+            # limit, a dropped connection), or of values Python does not
+            # compare (a text and a number): each atom is asked alone, and
+            # gives its own error, if any
+            _log(self.relation, "SPARQL %s: the join falls back to its atoms "
+                 "(%s)", self.relation.endpoint, error)
+            return plan
+        return Constant[AbstractSet[Tuple[(Unknown,) * rows.arity]]](
+            rows, auto_infer_type=False, verify_type=False,
         )
 
 
-def live_values(bound) -> str:
+def column_terms(constants, languages):
+    """The N3 of the terms of the *constants* of a column (None for a
+    column the body does not bind), if *all* are web addresses or texts
+    (:func:`terms_n3`), else None: ``VALUES`` matches RDF terms exactly and
+    the other constants (a number) may be a literal of any datatype, which
+    the rows are filtered by afterwards."""
+    terms = [terms_n3(constant, languages) for constant in sorted(
+        constants or (), key=str
+    )]
+    return terms if terms and all(terms) else None
+
+
+def live_values(bound, languages) -> str:
     """The ``VALUES`` clauses binding the columns of *bound*, the constants
-    of each (None for a column the body does not bind): only a column all
-    of whose constants are web addresses, since ``VALUES`` matches RDF terms exactly
-    and the other constants (a string, a number) may be a literal of any
-    language or datatype, which the rows are filtered by afterwards."""
+    of each (None for a column the body does not bind), that have terms
+    (:func:`column_terms`)."""
     clauses = []
     for column, constants in enumerate(bound):
-        terms = [_iri_n3(constant) for constant in sorted(
-            constants or (), key=str
-        )]
-        if terms and all(terms):
+        terms = column_terms(constants, languages)
+        if terms is not None:
             clauses.append(f"VALUES ?v{column} {{ {' '.join(terms)} }} ")
     return "".join(clauses)
 
 
-def _iri_n3(constant):
+def terms_n3(constant, languages):
+    """The N3 of the RDF terms *constant* is at an endpoint: an IRI, or a
+    text as a plain literal, an ``xsd:string`` and a literal of each of the
+    language tags *languages* (``text_languages`` of the limits), which
+    ``VALUES`` finds by index where a ``FILTER`` reads every literal; None
+    for another constant, or a text a query cannot write
+    (:func:`literal_n3`)."""
+    iri = iri_n3(constant)
+    if iri is not None or not isinstance(constant, str):
+        return iri
+    return literals_n3(constant, languages)
+
+
+def literals_n3(text, languages):
+    """The N3 of the literals the *text* is at an endpoint (see
+    :func:`terms_n3`), or None for a text a query cannot write
+    (:func:`literal_n3`)."""
+    if literal_n3(rdflib.Literal(text)) is None:
+        return None
+    return " ".join(map(literal_n3, (
+        rdflib.Literal(text),
+        rdflib.Literal(text, datatype=rdflib.XSD.string),
+        *(rdflib.Literal(text, lang=tag) for tag in languages),
+    )))
+
+
+#: What a query cannot write in a text: a code point escape, as SPARQL reads
+#: ``\uXXXX`` (or ``\U``) as a code point before it reads the strings of a
+#: query, and a line break, with which rdflib writes a long string whose
+#: closing quotes a backslash and a quote at its end may escape.
+UNWRITABLE = re.compile(r"\\[uU][0-9A-Fa-f]{4}|[\n\r]")
+
+
+def literal_n3(literal):
+    """The N3 of *literal* in a query, its tabs escaped (a parser may expand
+    them to spaces), or None if its text has what a query cannot write
+    (:data:`UNWRITABLE`)."""
+    if UNWRITABLE.search(literal):
+        return None
+    return literal.n3().replace("\t", "\\t")
+
+
+def iri_n3(constant):
     """The N3 of the IRI *constant* is, or None if it is not one."""
     if not (isinstance(constant, str) and is_web_address(constant)):
         return None
@@ -305,38 +465,113 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     with the constants *bound* of its columns, as tuples of the values
     :func:`~nl_core.datalog.ontologies_parser.term_value` gives.
     """
-    entry = {"endpoint": relation.endpoint, **dict(relation.limits)}
-    if not relation.unconfined:
-        check_read(relation.endpoint, "endpoint")
-    limits = limits_of(entry)
-    most = int(limits["max_rows"])
-    query = LIVE_QUERY.format(
+    bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
-        values=live_values(bound),
+        values=live_values(bound, _limits(relation)["text_languages"]),
         triples=LIVE_TRIPLES[relation.arity].format(
             iri=rdflib.URIRef(relation.iri).n3()
         ),
-        limit=most + 1,
-    )
-    kind, data = ask(entry, query, ACCEPT_JSON)
-    if kind != ACCEPT_JSON:
-        raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
-                            "SPARQL results")
-    bindings = json.loads(data)["results"]["bindings"]
+        limit=limit,
+    ))
     if len(bindings) > most:
         raise EndpointError(
             f"<{relation.iri}> has more than {most} rows at "
-            f"{entry['endpoint']} (max_rows): bind a column to a constant "
+            f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )
     return uniform_columns({
         tuple(
-            term_value(_term_of(row[f"v{i}"])) for i in range(relation.arity)
+            term_value(term_of(row[f"v{i}"])) for i in range(relation.arity)
         ) for row in bindings
     })
 
 
-def _term_of(binding):
+def fetch_batch(relations) -> Dict[Symbol, set]:
+    """
+    Return the rows of the live *relations* (by symbol) of one endpoint and
+    arity, without constants, as :func:`fetch_rows` does, asking their IRIs
+    ``batch_iris`` at a time: a batch whose rows are over ``max_rows``, or
+    that the endpoint refuses, is left out, as is a relation alone.
+    """
+    if len(relations) < 2:
+        return {}
+    first = next(iter(relations.values()))
+    size = int(_limits(first)["batch_iris"])
+    by_iri = {}
+    for symbol, relation in relations.items():
+        by_iri.setdefault(relation.iri, []).append(symbol)
+    iris = sorted(by_iri)
+    rows = {}
+    for start in range(0, len(iris), size):
+        batch = iris[start:start + size]
+        try:
+            bindings, most = run_select(first, lambda limit: LIVE_QUERY.format(
+                columns=" ".join(
+                    ["?c"] + [f"?v{i}" for i in range(first.arity)]
+                ),
+                values="VALUES ?c { " + " ".join(
+                    rdflib.URIRef(iri).n3() for iri in batch
+                ) + " } ",
+                triples=LIVE_TRIPLES[first.arity].format(iri="?c"),
+                limit=limit,
+            ))
+        except ConfinedError:
+            raise
+        except (EndpointError, OSError):
+            continue  # each relation asks alone, and gives its own error
+        if len(bindings) > most:
+            continue
+        found = {iri: set() for iri in batch}
+        for row in bindings:
+            found[row["c"]["value"]].add(tuple(
+                term_value(term_of(row[f"v{i}"]))
+                for i in range(first.arity)
+            ))
+        for iri, values in found.items():
+            for symbol in by_iri[iri]:
+                rows[symbol] = uniform_columns(values)
+    return rows
+
+
+def run_select(relation: LiveRelation, query):
+    """The bindings the endpoint of *relation* gives for the ``SELECT``
+    *query*, a function of its limit, one row over its ``max_rows``, and
+    that ``max_rows``."""
+    entry = {"endpoint": relation.endpoint, **dict(relation.limits)}
+    if not relation.unconfined:
+        check_read(relation.endpoint, "endpoint")
+    limits = _limits(relation)
+    most = int(limits["max_rows"])
+    text = query(most + 1)
+    shown = textwrap.shorten(text, int(limits["log_characters"]))
+    start = time.perf_counter()
+    try:
+        kind, data = ask(entry, text, ACCEPT_JSON)
+        if kind != ACCEPT_JSON:
+            raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
+                                "SPARQL results")
+        bindings = json.loads(data)["results"]["bindings"]
+    except Exception as error:
+        _log(relation, "SPARQL %s: refused in %.2f s (%s): %s",
+             relation.endpoint, time.perf_counter() - start, error, shown)
+        raise
+    _log(relation, "SPARQL %s: %d rows in %.2f s: %s", relation.endpoint,
+         len(bindings), time.perf_counter() - start, shown)
+    return bindings, most
+
+
+def _log(relation: LiveRelation, message: str, *args) -> None:
+    """Log *message* with *args* at the ``log_level`` of *relation*."""
+    LOG.log(log_level_of(_limits(relation)["log_level"]),
+            message, *args)
+
+
+def _limits(relation: LiveRelation) -> Dict[str, Any]:
+    """The limits of the endpoint of *relation* (:func:`limits_of`)."""
+    return limits_of({"endpoint": relation.endpoint, **dict(relation.limits)})
+
+
+def term_of(binding):
     """The RDF term of a *binding* of a SPARQL JSON result."""
     if binding["type"] == "uri":
         return rdflib.URIRef(binding["value"])
@@ -363,24 +598,62 @@ def check_live(entry, options):
     if not entry.get("endpoint"):
         raise EndpointError("live: true asks a SPARQL endpoint: the entry "
                             "needs an endpoint")
+    log_level_of(limits_of(entry)["log_level"])
+    if isinstance(entry.get("text_languages"), str):
+        raise EndpointError("text_languages is a list of language tags, "
+                            "not a string")
+    for tag in entry.get("text_languages") or ():
+        try:
+            rdflib.Literal("", lang=tag)
+        except (TypeError, ValueError):
+            raise EndpointError(
+                f"text_languages has {tag!r}, which is not a language tag"
+            ) from None
+    from .engine_registry import BUILTIN_SYMBOLS
+
+    builtins = entry.get("live_builtins", ())
+    if isinstance(builtins, str) or not set(builtins) <= set(
+        BUILTIN_SYMBOLS
+    ):
+        raise EndpointError(
+            "live_builtins is a list of builtins of the engines "
+            f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
+        )
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
 
 
-def register_live_relations(nl, entry, before):
+def endpoint_relation(entry):
+    """The live relation of the endpoint of the entry *entry*, with its
+    limits, from which the other relations of the endpoint are made."""
+    limits = tuple(sorted(
+        (name, tuple(entry[name]) if isinstance(entry[name], list)
+         else entry[name]) for name in DEFAULTS
+        if name in entry and name not in ("names", "live_builtins")
+        # how it is named, what a load adds: not limits
+    ))
+    return LiveRelation(
+        entry["endpoint"], "", 1, limits, confined_roots() is None
+    )
+
+
+def register_live_relations(
+    nl, entry, before, bound_before=(), labels=None
+):
     """
     Make every class and property that the ontology just loaded into *nl*
     added to *before* (``nl.ontology_names`` as it was) a live relation of
     the endpoint of the entry *entry*, named as the ontology names it: the
     engine asks the endpoint for its rows when a query reads it. A name
-    that the program binds to something else than the constraints of the
-    ontology is refused.
+    that the program bound, among *bound_before*, to something else than
+    the constraints of the ontology is refused; the rules the load itself
+    made of a class (one per label, of the ontology's individuals) are
+    replaced, as the individuals are the endpoint's. The relations are
+    documented with their *labels*, a function from IRIs to a dictionary
+    from IRI to label (:func:`label_fetcher`), :func:`fetch_labels` of
+    the endpoint when None.
     """
-    limits = tuple(sorted(
-        (name, entry[name]) for name in DEFAULTS if name in entry
-    ))
-    unconfined = confined_roots() is None
     symbol_table = nl.program_ir.symbol_table
     live = []
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
@@ -389,7 +662,7 @@ def register_live_relations(nl, entry, before):
                 continue
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
-            if bound is not None and not only_constraints(bound) and not (
+            if symbol in bound_before and not only_constraints(bound) and not (
                 isinstance(bound, Constant)
                 and isinstance(bound.value, LiveSet)
             ):
@@ -397,10 +670,114 @@ def register_live_relations(nl, entry, before):
                     f"{name} is bound already: it cannot be a live relation"
                 )
             live.append((arity, iri, symbol))
+    # the relation of each IRI, and the endpoint's (its IRI is not read)
+    endpoint = endpoint_relation(entry)
     for arity, iri, symbol in live:
         marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-            LiveSet(relation=LiveRelation(
-                entry["endpoint"], iri, arity, limits, unconfined
+            LiveSet(relation=endpoint._replace(
+                iri=iri, arity=arity,
+                iri_values=arity == 2 and iri in nl.ontology_object_properties,
             )), auto_infer_type=False, verify_type=False,
         )
+        try:  # the key of the ontology's constraints is typed as rules
+            del symbol_table[symbol]
+        except KeyError:
+            pass
         symbol_table[symbol.cast(marker.type)] = marker
+    document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
+                  endpoint, labels)
+
+
+def _primary(tag: str) -> str:
+    """The primary subtag of the language tag *tag*, in lower case."""
+    return tag.lower().split("-")[0]
+
+
+def label_fetcher(entry):
+    """A function from IRIs to a dictionary of their labels (see
+    :func:`fetch_labels`) from the endpoint of the entry *entry*, which
+    asks it for an IRI once."""
+    relation = endpoint_relation(entry)
+    asked, found = set(), {}
+
+    def labels(iris):
+        new = [iri for iri in iris if iri not in asked]
+        asked.update(new)
+        found.update(fetch_labels(
+            relation, new, "their names fell back to local names"
+        ))
+        return {iri: found[iri] for iri in iris if iri in found}
+
+    return labels
+
+
+def fetch_labels(
+    relation: LiveRelation, iris, consequence="they stay undocumented"
+) -> Dict[str, str]:
+    """
+    Return a label of each of the *iris* that has one, by IRI, asked of
+    the endpoint of *relation* ``batch_iris`` at a time: the untagged
+    label, else that of the first language of ``text_languages``. The
+    first request that fails ends the search; a batch with more rows than
+    ``max_rows`` is left out, as :func:`fetch_batch` does. A failure warns
+    that *consequence*.
+    """
+    languages = _limits(relation)["text_languages"]
+    order = [_primary(tag) for tag in languages]
+    size = int(_limits(relation)["batch_iris"])
+    ranked = {}
+    for start in range(0, len(iris), size):
+        batch = iris[start:start + size]
+        try:
+            bindings, most = run_select(relation, lambda limit:
+                                        LIVE_QUERY.format(
+                columns="?v0 ?v1",
+                values="VALUES ?v0 { " + " ".join(
+                    rdflib.URIRef(iri).n3() for iri in batch
+                ) + " } ",
+                triples=LIVE_TRIPLES[2].format(
+                    iri=rdflib.RDFS.label.n3()
+                ) + ' FILTER(lang(?v1) = "" || lang(?v1) IN ('
+                + ", ".join(rdflib.Literal(tag).n3() for tag in languages)
+                + "))",
+                limit=limit,
+            ))
+        except (EndpointError, OSError, ValueError, ConfinedError):
+            LOG.warning("The labels of %d IRIs of %s were not fetched: %s",
+                        len(batch), relation.endpoint, consequence,
+                        exc_info=True)
+            break
+        if len(bindings) > most:
+            LOG.warning("The labels of %d IRIs of %s are over %d rows "
+                        "(max_rows): left out", len(batch),
+                        relation.endpoint, most)
+            continue
+        for row in bindings:
+            tag = row["v1"].get("xml:lang")
+            if tag is None or _primary(tag) in order:
+                rank = 0 if tag is None else 1 + order.index(_primary(tag))
+                ranked.setdefault(row["v0"]["value"], []).append(
+                    (rank, row["v1"]["value"])
+                )
+    return {iri: min(found)[1] for iri, found in ranked.items()}
+
+
+def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
+    """
+    Document the live relations *names*, ``(name, iri)`` pairs of the
+    endpoint of *relation*, with ``label (iri)``, as ``.document`` does
+    (the documentation of the user is kept): the labels of their IRIs are
+    those *labels*, a function from IRIs to a dictionary from IRI to
+    label, gives, else :func:`fetch_labels`. A
+    relation without a label, or with a label that is its name (as an
+    identifier, in any case), stays undocumented.
+    """
+    iris = [iri for _, iri in names]
+    labels = (
+        labels(iris) if labels else fetch_labels(relation, iris)
+    )
+    for name, iri in names:
+        if iri in labels and (
+            re.sub(r"\W", "_", labels[iri]).lower() != name.lower()
+        ):
+            nl.document_predicate(name, f"{labels[iri]} ({iri})")

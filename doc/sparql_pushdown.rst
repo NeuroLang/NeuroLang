@@ -1,0 +1,182 @@
+.. _sparql-pushdown:
+
+Live SPARQL: how a rule body becomes a query
+============================================
+
+A *live* ontology (see :ref:`ontologies-from-an-endpoint`) makes each class
+and property of a SPARQL endpoint a relation that is read when a query asks
+it.  This page describes how the plan of a rule body over such relations is
+translated to SPARQL.  Its answers are those NeuroLang gives when it reads
+every relation atom by atom and joins them itself; only the work moves.
+
+Where it sits
+-------------
+
+1. The chase translates the body of a rule into a relational algebra plan,
+   as for any other relation (``translate_conjunction_to_named_ra``).  A
+   rule with ``count(x)`` in its head also has the plan wrapped in a
+   ``GroupByAggregation`` (``aggregation_plan``, ``nl_core.datalog.aggregation``).
+2. ``PushToSources`` (``nl_core.datalog.chase.relational_algebra``) walks
+   the plan.  For the operands of a join it takes the groups of live
+   relations of *one* endpoint (same address and limits) that share columns;
+   a cross product is never one group.  A ``Difference`` or a
+   ``GroupByAggregation`` is offered whole first.
+3. ``LiveSet.rows_of_plan`` (``utils/sparql_endpoint.py``) has the
+   ``SparqlPattern`` walker (``utils/sparql_pushdown.py``) translate the
+   subtree to a ``Pattern``, and ``fetch_pattern`` sends it as one
+   ``SELECT DISTINCT`` (or one ``GROUP BY`` query).
+4. The rows are a constant relation that replaces the subtree in the plan;
+   the rest of the plan runs in NeuroLang.  Rows are cached for the query.
+
+If the walker raises ``NotPushed`` (the reason is logged: *not asked in one
+query (...)*), the part is not asked as a whole and its atoms are asked one
+by one, by ``LiveSet.rows``, with their constants in ``VALUES``.  The same
+happens if the endpoint errors, times out, answers more than ``max_rows``
+rows, or answers a column of values of different types; the log then says
+*the join falls back to its atoms*.  An atom alone is not a plan: it is
+asked with its constants unless it has a text condition, a negation or an
+aggregation.
+
+The translation
+---------------
+
+A live relation is a triple pattern: a class ``C`` is ``?s a <C>``, a
+property ``p`` is ``?s <p> ?o``, each column a fresh variable.  A join of
+atoms is the conjunctive query
+
+.. math::
+
+   q(\bar x) \leftarrow R_1(\bar y_1) \wedge \dots \wedge R_n(\bar y_n),
+   \qquad R_i = \{(s, o) : \texttt{?s <}p_i\texttt{> ?o}\},
+
+and SPARQL evaluates it, the endpoint joining on the shared variables.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Relational algebra
+     - SPARQL
+   * - live relation (leaf)
+     - one triple pattern, the predicate being an IRI; a column is a variable.
+   * - ``NaturalJoin``
+     - the shared columns are the same variable, only if each is an IRI on
+       both sides: a subject, or the value of a property declared
+       ``owl:ObjectProperty`` (``LiveRelation.iri_values``).  Else (a join on
+       a column that may hold a literal, by position, a cross product, an
+       aggregation) ``NotPushed``.
+   * - ``Selection`` ``col == const``
+     - ``VALUES ?v { ... }``: an IRI; a text as a plain literal, an
+       ``xsd:string`` and a literal of each of ``text_languages``.  The
+       endpoint finds them by index.  Another constant (a number, a
+       ``urn:`` address, a text with a line break) is not in ``VALUES``: a
+       filter of the rows, made here.  A text in a negation is
+       ``NotPushed``: it is compared by value there.
+   * - ``col < <= > >= != ==`` a constant
+     - an integer: ``FILTER`` of ``xsd:integer`` literals; a text, ``=`` and
+       ``!=`` only (endpoints order texts differently).  Others pass.
+       Python re-checks all of them.  An IRI against a number is
+       ``NotPushed``.
+   * - ``str_contains``, ``strstarts``, ``strends``, ``regex``,
+       ``strlen(col) > n`` or ``>=``, ``lcase`` / ``ucase`` (inside a
+       comparison or a predicate)
+     - a pre-filter on ``STR(?v)``, e.g. ``CONTAINS(STR(?v), "gyr")``,
+       guarded by ``datatype`` for a column that may hold a literal.
+       ``regex`` only for characters, flat classes, groups, ``|``,
+       repetitions and ``^`` (no ``.``, ``$``, flags, ``(?``).  ``lcase`` and
+       ``ucase`` only if in ``loose_text_functions``.  ``strlen`` only ``>``
+       and ``>=``, as an endpoint's length is never less than Python's.
+   * - ``col1 < col2``
+     - ``FILTER`` for two ``xsd:integer`` (other datatypes pass).
+   * - ``Difference`` (a negated atom)
+     - ``MINUS { ... }`` of the join of the body with the atom, or of the atom
+       alone if each shared column is an IRI on both sides; not if the
+       negation has a condition made only here.
+   * - ``GroupByAggregation`` ``count``
+     - ``GROUP BY (STR(?g) AS ?g0)`` with ``COUNT(DISTINCT STR(?v))``, if every
+       filter of the body is a ``VALUES`` constant.  Another aggregation
+       or an aggregation joined with something: ``NotPushed``.
+   * - ``Projection``
+     - the variables of ``SELECT DISTINCT``, plus those a filter reads.
+   * - ``Union``, anything else
+     - ``NotPushed``.
+
+A **bind join** (``_bound_by_others`` in the chase) helps a live atom without constants: if another positive atom of the body
+reads a relation that is not live, with at most ``[CHASE] bind_rows`` rows
+(1000), its values for a shared variable become constants of the atom, so
+that the atom is asked in ``VALUES`` for those only (the fewest are taken,
+if the column can be written, ``LiveSet.binds``).  Atoms with constants are
+asked first, so their rows are the values.
+
+Exactness
+---------
+
+A pre-filter never removes a row that Python keeps.  ``FILTER`` is wrapped in
+``COALESCE(..., true)``: a row SPARQL cannot judge (an error, as an ill-typed
+``"abc"^^xsd:integer`` compared as an integer) is kept.  The text of a
+literal is its value only for ``xsd:string`` and ``rdf:langString``; others
+pass.  Then ``fetch_pattern`` applies every filter again to the rows, as
+Python does, and compares typed values.  ``VALUES`` gives only a superset
+of the matching terms (the literals of the text); the rows are the same
+after the local check.
+
+``SELECT DISTINCT`` and the join on terms are exact only where terms are
+the values, i.e. for IRIs.  A literal could equal an IRI of its text, or
+another literal, by value; so a join is pushed only on subjects and on the
+values of properties declared ``owl:ObjectProperty``, which are IRIs by
+the ontology.  An aggregation counts by the text of terms
+(``COUNT(DISTINCT STR(?v))``), which equals counting the values for IRIs and
+texts; a flag ``?odd`` (``MAX(IF(isBlank(..) || isLiteral(..) && datatype
+not in (xsd:string, rdf:langString), 1, 0))``) says that some term is
+neither, and then the rows are asked and counted here.
+
+Worked examples
+---------------
+
+On Ubergraph (IRIs abbreviated; the query sends them whole),
+:code:`` `rdf-schema:label`(t, "temporal lobe") & BFO_0000050(c, t) & `rdf-schema:label`(c, part) ``
+(the parts of the temporal lobe with their labels) is one query, with
+the constant in ``VALUES`` for the index, and ``t`` and ``c`` joined as IRIs
+(they are subjects):
+
+.. code-block:: sparql
+
+   SELECT DISTINCT ?v1 ?v6 ?v4 WHERE {
+     VALUES ?v4 { "temporal lobe" "temporal lobe"^^xsd:string "temporal lobe"@en }
+     ?v1 obo:BFO_0000050 ?v2 .
+     ?v2 rdfs:label ?v4 .
+     ?v1 rdfs:label ?v6 .
+     FILTER(COALESCE(!(datatype(?v4) = xsd:string) || ?v4 = "temporal lobe", true))
+   } LIMIT 100001
+
+(``?v2`` is ``t``, ``?v1`` is ``c``, ``?v6`` is ``part``.)
+``LIMIT`` is ``max_rows + 1``: one row over is an error that asks for a
+constant, never a truncated answer.  The ``FILTER`` is the pre-filter of the
+selection; Python checks it again.
+
+A count of the same kind, ``ans(t, count(c)) :- BFO_0000050(c, t) &
+`rdf-schema:label`(t, "temporal lobe")``, groups on the endpoint (the
+``?odd`` flag shortened here):
+
+.. code-block:: sparql
+
+   SELECT ?g0 (COUNT(DISTINCT STR(?v1)) AS ?c0) (MAX(IF(<odd of ?v1, ?v2>, 1, 0)) AS ?odd) WHERE {
+     VALUES ?v4 { "temporal lobe" "temporal lobe"^^xsd:string "temporal lobe"@en }
+     ?v1 obo:BFO_0000050 ?v2 .
+     ?v2 rdfs:label ?v4 .
+   } GROUP BY (STR(?v2) AS ?g0) LIMIT 100001
+
+(On Bgee, counting the genes of each anatomical class named by its label has
+this shape.)  A negated atom ``~UBERON_2(c)`` in a body adds
+``MINUS { <the triples of the body> ?v1 a obo:UBERON_2 . }``.
+
+Configuration
+-------------
+
+``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
+functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
+``timeout``, ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
+or of ``sparql_endpoint.yaml``, are described, with their defaults, in
+:ref:`ontologies-from-an-endpoint`; ``[CHASE] bind_rows`` is a setting of the
+chase.  ``log_level`` shows each query asked and each refusal, in the REPL
+too.

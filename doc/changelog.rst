@@ -23,6 +23,115 @@ Unreleased
   configuration file) names the login cookie (``neurolang_login`` by
   default), so that two servers of one host, whose ports share the browser's
   cookies, do not log each other out.
+- The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
+  endpoints loaded without error, each with its query, records and file name
+  (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
+  ``settings.yaml``); choosing one refills the form, for *Load* to load it
+  again, and *Forget* removes it.  The form shows its default query in the
+  box; with *Live* checked the query is required and *Records* is hidden (the
+  server's ``max_rows`` caps a live relation's rows).
+- The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
+  ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
+  query, description and *Live* box, as a recent endpoint does.  Two are
+  given: Bgee (gene expression) and Ubergraph (Uberon, BFO relations).
+- ``.ontology … --description TEXT`` tells the query assistant what an
+  ontology is about: the text, on one line and cut at
+  ``ontology.description_chars`` characters, ends the ontology's line of the
+  schema the assistant reads. The SPARQL endpoint form has a *Description for
+  the assistant* field that adds it to the statement it runs.
+- Live SPARQL endpoints: the IRIs and texts of a rule body are bound in
+  ``VALUES`` (a text as a plain literal, an ``xsd:string`` and a literal of
+  each of ``text_languages``), which the endpoint finds by index.  Each
+  query is logged (``log_level``), and the REPL shows it in the log of its
+  query: endpoint, rows or refusal, time and text (at most
+  ``log_characters``).  The live relations the rules read without
+  constants are asked together, ``batch_iris`` IRIs in a ``VALUES`` per
+  query (``rows_of_source``), not one query each.  The chase skips a rule
+  one of whose positive atoms reads a relation with no rows (Ubergraph:
+  the label query of Uberon from 321 s to 12 s, a class with 727
+  subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints: the live atoms of a rule body that read one
+  endpoint are asked in one ``SELECT DISTINCT`` of their join, on the
+  variables that are IRIs in both atoms they join (a subject, or the
+  value of a property declared ``owl:ObjectProperty``; never a literal),
+  instead of one query each joined here
+  (``OnDemandRelationalAlgebraSet.rows_of_plan``, ``PushToSources`` in the
+  chase).  A comparison with a constant is in that query too, as a
+  ``FILTER`` of the literals SPARQL compares as NeuroLang does, and a
+  negated atom, as a ``MINUS`` (of its join with the body, or of itself if
+  it has the body's variables, all IRIs).  A join that the endpoint
+  rejects or does not answer in time is asked atom by atom; the log of the
+  query says why a part of a body is not asked in one query.  The constant
+  of each atom is bound in ``VALUES`` (a text as the literals of
+  ``text_languages``), so that an entity named by its label is found by
+  index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
+  Ubergraph in 0.6 s.
+- Live SPARQL endpoints: the text functions of the engines are in the query
+  too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
+  (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
+  a column and a text, and ``strlen`` of a column compared with a number
+  (only ``>`` and ``>=``, as an endpoint's length is never less than
+  Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
+  in the query as a pre-filter, as listed in ``loose_text_functions`` of
+  ``sparql_endpoint.yaml`` (an endpoint may map the case of some letters
+  otherwise than Python: ``[]`` pushes none), their rows filtered here too; the rows the endpoint
+  cannot judge are kept and filtered here, so that the answers are those of
+  Python.  A ``regex`` is asked only if Python and the endpoints read it
+  alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no
+  ``.``, ``$``, flags or escapes).  A comparison of two
+  columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
+  class named by its label, those whose IRI contains a text, on Bgee in
+  0.7 s.
+- Live SPARQL endpoints: a bind join.  A live atom without constants
+  whose variable another atom of the body binds to at most
+  ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
+  a derived relation, a live atom with a constant, asked first) is asked
+  for those values only, in ``VALUES``: ten gyri by label on Bgee in 0.7 s,
+  instead of every label refused at ``max_rows``; the genes expressed in a
+  gyrus named by its label, under a condition of a function, in 1 s.
+  Magic sets no longer takes a relation read on demand, which holds no rows
+  until it is asked, for a small relation binding the query's variables:
+  the query answered nothing without asking.  An aggregation rule is
+  evaluated as a ``GroupByAggregation`` of the plan of its body; a ``count``
+  of live relations of one endpoint is asked as a ``GROUP BY`` of the text
+  of the terms, when all are IRIs or texts (else the rows are asked and
+  counted here).
+- Documentation: *Live SPARQL: how a rule body becomes a query*
+  (``sparql_pushdown``) explains how ``PushToSources`` and ``SparqlPattern``
+  translate a plan of live relations to one query, what is refused, and
+  why the answers equal NeuroLang's.
+- The query assistant is told once to write the label of a live relation in
+  a comment on the line of its atom (with an example), not at every query
+  that reads it, and the label of an IRI of a query is asked of an endpoint
+  once for a live relation, not at each query.
+- Live SPARQL endpoints and the assistant: a live relation is listed with
+  its columns, of kind ``live`` (not as a relation of no column and no
+  rows), described as one whose query gives some arguments, and
+  ``search_values`` on it asks its endpoint for the facts with that exact
+  value (a whole text or an IRI, also between ``<`` and ``>``)
+  in a column, so that the assistant finds a class by its label
+  (``rdf-schema:label``).
+  A query naming an entity of a live label relation by its IRI gets the
+  note that names it by its label, asked of the endpoint by its full IRI.
+  A live relation with an opaque name (``BFO_0000050``) is documented
+  with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
+  asked of the endpoint once for all the new ones: the assistant's schema
+  and the note of a query reading it say what it is.
+- A live ontology names its predicates by their labels by default
+  (``names: label`` in ``sparql_endpoint.yaml``); ``--names local`` gives
+  the names of the IRIs back; add ``--names local`` to replay older
+  transcripts that load a live ontology.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology,
+  ``labels`` of ``load_ontology``) names a class or property
+  ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
+  labelled "part of", ``uberon_temporal_lobe``), from its labels in the
+  file, those of the endpoint for an endpoint, so that a query reads as
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``
+  (the terms of rdf, rdfs and owl are ``<prefix>_<local name>``, labelled
+  or not).  The endpoint is asked only for the labels the file lacks.
+  An entity with no prefix or label, with a name that is not an
+  identifier or that another entity of the file or of the session has
+  (``load_ontology`` of a second file), keeps its local name.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
@@ -41,7 +150,7 @@ Unreleased
   ``timeout``, the seconds a request to its model may take (60 by default),
   for a model that thinks at length.
 - The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
-  (by default the class hierarchy) asked by the browser to an endpoint as an
+  (by default the object properties and the class hierarchy) asked by the browser to an endpoint as an
   ontology file, for ``.ontology NAME``; its formats and time limit are the
   ``sparql`` entries of ``settings.yaml``.  The visitor chooses the records
   asked, up to a maximum; the default and the maximum are set in the admin
@@ -112,9 +221,13 @@ Unreleased
   provider tells them, else by the price) and the assistant that paid;
   the admin console shows the spend of the month by key, model and user,
   the account page a user's own.  An admin may set a monthly budget, in
-  dollars and tokens, for a user or a group: once spent, their ``.ask`` is
-  refused.  The REPL tells the tokens and dollars of each answer; the
-  Anthropic models have their list prices in the assistant's defaults.
+  dollars, tokens and LLM calls (each request to the model, logged with
+  the answer), for a user or a group: once spent, their ``.ask`` is
+  refused.  An assistant may limit the calls to its model, by question
+  (``max_calls``, also a setting of ``llm.yaml``'s assistant) and by month
+  of each user (``monthly_calls``).  The REPL tells the tokens and dollars
+  of each answer; the Anthropic models have their list prices in the
+  assistant's defaults.
 - When the budget of the normal forms declines a query whose body asserts
   a tuple :math:`C(a)` of a probabilistic choice (or of an intermediate
   predicate planned as one), the Dalvi–Suciu solver solves it again on the
@@ -448,6 +561,17 @@ Unreleased
   ``MARG[...]``, ``EXPECT[...]`` and ``exists(...)``. The head ``ans``,
   ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
   parentheses.
+
+**Bug fixes:**
+
+- Live SPARQL endpoints: a class with a label loads live (it failed with
+  "is bound already": the load made a rule of it, which the live relation
+  replaces), and a live class with a subclass no longer crashes the REPL
+  (``'Constant' object has no attribute 'formulas'``).
+- Ontologies from an endpoint: ``classes_under`` also loads the object
+  properties of the classes (``part of``, with its label), which it
+  left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
+  ontology.
 
 **Performance:**
 
