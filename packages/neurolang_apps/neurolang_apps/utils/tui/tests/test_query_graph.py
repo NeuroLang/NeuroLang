@@ -497,3 +497,12 @@ def test_the_page_draws_ontologies_apart_and_explains_them():
     # With no ontology in the query, its kind is not in the legend.
     plain = graph_page(query_graph(_engine(), "ans(s) :- tfidf(s, t, v)"), "q")
     assert "swatch ontology" not in plain
+
+
+def test_the_graph_page_tells_the_notes_of_its_rules(nl):
+    """Framed by the REPL, it sends how each rule combines its atoms, which
+    the REPL words where a rule has no description of its own."""
+    graph = query_graph(nl, "ans(s) :- mentions(s, t), selected_study(s)")
+    page = graph_page(graph, "query")
+    assert '"neurolang-notes"' in page
+    assert '"notes": "' in page

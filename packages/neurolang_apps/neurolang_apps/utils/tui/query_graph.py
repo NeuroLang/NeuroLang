@@ -1379,6 +1379,12 @@ zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
 const nodes = JSON.parse(document.getElementById("nodes").textContent);
 const svg = document.querySelector("svg");
 const detail = document.getElementById("detail");
+// Framed by the REPL, it is told how each rule combines its atoms, to put it
+// in words where the rule has no description of its own.
+if (window.parent !== window) parent.postMessage({
+  type: "neurolang-notes", notes: Object.fromEntries(Object.entries(nodes)
+    .filter(([, node]) => node.notes).map(([id, node]) => [id, node.notes])),
+}, "*");
 function upstream(id) {
   const seen = new Set([id]);
   for (let grew = true; grew;) {
@@ -1469,7 +1475,7 @@ def graph_page(
     details = {
         node.id: {
             "label": node.label, "kind": KINDS[node.kind][0].lower(),
-            "detail": node.detail,
+            "detail": node.detail, "notes": "; ".join(node.notes),
         } for node in graph.nodes
     }
     data = json.dumps(details).replace("<", "\\u003c")

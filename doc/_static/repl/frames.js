@@ -46,5 +46,13 @@ export function locateRequest(event, frames) {
   return asked && frames.some((frame) => frame.contentWindow === event.source) ? data.predicate : null;
 }
 
+// What the page of the graph says of its rules, a message *event* of one of the *frames*:
+// { predicate: note }, the notes it makes of how each rule combines its atoms; null for any other message.
+export function rulesNoted(event, frames) {
+  const notes = event.data?.type === "neurolang-notes" ? event.data.notes : null;
+  const fromFrame = frames.some((frame) => frame.contentWindow === event.source);
+  return fromFrame && notes && typeof notes === "object" ? notes : null;
+}
+
 // What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in.
 export const selectMessage = (name) => ({ type: "neurolang-select", id: name });

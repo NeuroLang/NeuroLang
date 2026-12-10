@@ -7,20 +7,28 @@
 const HEAD = /^`?([^`(\s:]+)`?\s*\(/;
 const CONTINUES = /(,|:-)\s*$/;
 
-// The [{ name, start, end }] of the rules of *text*, *end* being that of its last line.
+// The [{ name, comment, start, end }] of the rules of *text*, *end* being that of its last line and
+// *comment* the comment lines (% ...) just above it, as one text.
 export function rules(text) {
   const found = [];
-  let depth = 0, continued = false, offset = 0, current = null;
+  let depth = 0, continued = false, offset = 0, current = null, comment = [];
   for (const line of text.split("\n")) {
+    const start = offset;
+    offset += line.length + 1;
+    if (depth <= 0 && !continued && line.startsWith("%")) {
+      comment.push(line.replace(/^%+/, "").trim());
+      current = null;
+      continue;
+    }
     if (depth <= 0 && !continued && !/^\s/.test(line) && line.trim()) {
       const head = HEAD.exec(line); // a new statement: a rule, or a command and the like
-      current = head && !line.startsWith(".") ? { name: head[1], start: offset, end: offset } : null;
+      current = head && !line.startsWith(".") ? { name: head[1], comment: comment.join(" "), start, end: start } : null;
+      comment = [];
       if (current) found.push(current);
     }
-    if (current && line.trim()) current.end = offset + line.length;
+    if (current && line.trim()) current.end = start + line.length;
     for (const char of line) depth += "([{".includes(char) ? 1 : ")]}".includes(char) ? -1 : 0;
     if (line.trim()) continued = CONTINUES.test(line);
-    offset += line.length + 1;
   }
   return found;
 }

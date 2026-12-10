@@ -17,6 +17,7 @@ export class Editor {
     // The pointer is over the textarea, which is over the coloured text: the
     // predicate it is on is found by the boxes of the coloured text.
     this.hover = () => {};
+    this.changed = () => {}; // called with the text, once coloured
     textarea.addEventListener("mousemove", (event) => this.hover(this.predicateAt(event.clientX, event.clientY)));
     textarea.addEventListener("mouseleave", () => this.hover(null));
   }
@@ -55,6 +56,7 @@ export class Editor {
     // A last empty line has no height in a <pre>: a space gives it one.
     this.mirror.replaceChildren(...highlightNodes(text), text.endsWith("\n") ? " " : "");
     this.fit();
+    this.changed(text);
   }
 
   fit() {

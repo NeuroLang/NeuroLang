@@ -24,8 +24,8 @@ import { logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { asksPlan, frameHeight, locateRequest, selectMessage, themeMessage, themed } from "./frames.js";
-import { ruleAt, ruleOf } from "./rules.js";
+import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
+import { ruleAt, ruleOf, rules } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -82,6 +82,7 @@ const liveLog = $("live-log");
 const summary = $("summary");
 function hideSummary() {
   summary.hidden = true;
+  $("summary-rules").replaceChildren();
 }
 function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
@@ -90,6 +91,7 @@ function showSummary({ valid, explanation, back_translation: reads, verified, ve
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
   $("summary-warning").textContent = out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "";
   summary.hidden = false;
+  showRules();
 }
 
 // Rating the last query, or the assistant's answer: "Yes" sends it at once,
@@ -1039,8 +1041,34 @@ const theme = () => document.documentElement.dataset.theme;
 // The graph, the plans and the code of a query are one thing seen three ways: a node of the graph (or the
 // plan of its rule) selects its rule in the box, and the caret in a rule selects its node.
 let located = null; // the predicate the graph and the box last agreed on
+let rulesNote = {}; // what the graph says of each rule, for those that have no comment of their own
+
+// The rules of the box in words, under the summary: the comment lines above each (the assistant writes them),
+// else what the graph notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
+function showRules() {
+  if (summary.hidden) return;
+  $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }) => {
+    const text = Object.assign(document.createElement("span"), { textContent: comment || rulesNote[name] || "", className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" });
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    button.dataset.name = name;
+    button.setAttribute("aria-current", name === located);
+    button.append(text, Object.assign(document.createElement("code"), { textContent: name }));
+    button.addEventListener("click", () => {
+      locate(name);
+      document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
+    });
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  }));
+}
+editor.changed = showRules;
+function markRule(name) {
+  for (const button of $("summary-rules").querySelectorAll("button")) button.setAttribute("aria-current", button.dataset.name === name);
+}
 function locate(name) {
   located = name;
+  markRule(name);
   const rule = ruleOf(editor.value, name);
   if (!rule) return;
   input.focus();
@@ -1050,11 +1078,17 @@ function locate(name) {
   const name = ruleAt(editor.value, input.selectionStart);
   if (!name || name === located) return;
   located = name;
+  markRule(name);
   document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
 }));
 window.addEventListener("message", (event) => {
   const name = locateRequest(event, resultFrames());
   if (name) return locate(name);
+  const noted = rulesNoted(event, resultFrames());
+  if (noted) {
+    rulesNote = noted;
+    return showRules();
+  }
   if (asksPlan(event, resultFrames())) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;

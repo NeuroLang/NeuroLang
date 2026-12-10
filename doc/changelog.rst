@@ -29,6 +29,10 @@ Unreleased
   the graph marks the plans of its rule and selects the rule in the code box,
   clicking a plan selects its node and rule, and the caret in a rule of the box
   selects its node.
+  The *Summary* of an answer of the assistant, now *In plain words*, lists the
+  rules in words (the comment line above each rule, else how the graph says the
+  rule combines its atoms), linked to the rule in the box and the node of the
+  graph the same way.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
