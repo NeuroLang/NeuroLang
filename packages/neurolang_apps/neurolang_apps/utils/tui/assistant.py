@@ -634,7 +634,10 @@ def _with_agent(app, use):
             app, provider, config.assistant, "datalog", state.strategy,
             client=state.client,
         )
-        return call_interruptibly(lambda: use(agent), app._print_stuck_hint)
+        with app.console.status("Asking the assistant…"):
+            return call_interruptibly(
+                lambda: use(agent), app._print_stuck_hint
+            )
     except KeyboardInterrupt:
         app.failed = True
         app.console.print("[yellow]Interrupted[/yellow]")

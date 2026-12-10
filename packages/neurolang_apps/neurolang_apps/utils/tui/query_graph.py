@@ -1251,7 +1251,7 @@ svg { display: block; }
 .edge.probabilities path { stroke: var(--prob-b); stroke-width: 2.2; }
 .edge.given path { stroke-dasharray: 6 4; }
 .edge-label { font-size: 11px; fill: var(--neg); text-anchor: middle; }
-.faded { opacity: .15; }
+.faded { opacity: .35; }
 .selected .shape { stroke-width: 3; }
 ul { list-style: none; padding: 0; margin: .5rem 0; display: grid;
   gap: .2rem; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); }
@@ -1418,7 +1418,7 @@ function select(id, fromFrame = false) {
 window.addEventListener("message", (event) => {
   const data = event.data;
   if (event.source === window.parent && data && data.type === "neurolang-select"
-      && nodes[data.id]) select(data.id, true);
+      && Object.hasOwn(nodes, data.id)) select(data.id, true);
 });
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");

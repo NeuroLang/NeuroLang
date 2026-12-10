@@ -35,6 +35,8 @@ Unreleased
   graph the same way.
   The new ``.describe`` command, and the page's *Describe* button, put the last
   query in words, a summary and a comment line on each rule, for any query.
+  *In plain words* says it is written by the assistant and can be wrong, and a
+  failed *Describe* keeps the previous result in the page.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of

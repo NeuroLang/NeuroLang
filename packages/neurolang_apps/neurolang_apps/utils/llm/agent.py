@@ -604,18 +604,21 @@ class Agent:
         result.steps.append(step)
         self.on_step(step)
 
-    def explain(self, query: str, rows: str = "", result=None) -> str:
+    def explain(
+        self, query: str, rows: str = "", result=None, instruction: str = ""
+    ) -> str:
         """
         Return *query* in English, as the check of an answer reads it back
         (see :func:`~.prompts.back_translation_request`); *rows* are the
         first rows of its answer, if given. Its usage is counted in
-        *result*, if given.
+        *result*, if given; the *instruction* is added to the request.
         """
         return self._complete(
             result or AgentResult(language=self.language),
             prompts.back_translation_request(
                 query, self.language, self.context.schema_summary(), rows,
                 self._engine_text(self.description, "description"),
+                instruction,
             ),
         ).text.strip()
 
@@ -624,13 +627,17 @@ class Agent:
         Return the *query* in words, in a result whose ``explanation`` is
         the query in English (:meth:`explain`) and whose ``commented`` is
         the query with a comment line on each rule (:meth:`_comment`, for
-        the *question* it answers, if known; empty if that failed).
+        the *question* it answers, if known; empty if that failed, or if
+        the model explained nothing).
         """
         start = time.perf_counter()
         self.asked = 0
         result = AgentResult(language=self.language, query=query, valid=True)
-        result.explanation = self.explain(query, result=result)
-        self._comment(result, question)
+        result.explanation = self.explain(
+            query, result=result, instruction=prompts.DESCRIPTION
+        )
+        if result.explanation:
+            self._comment(result, question)
         result.seconds = time.perf_counter() - start
         return result
 

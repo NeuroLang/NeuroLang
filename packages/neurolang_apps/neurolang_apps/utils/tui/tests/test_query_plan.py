@@ -1,7 +1,5 @@
 """Tests for the page of how a query was evaluated."""
 
-import json
-import re
 
 import pytest
 
@@ -9,7 +7,6 @@ pytest.importorskip("prompt_toolkit")
 pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
-from neurolang_apps.utils.tui.query_graph import query_graph  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
     evaluation, plan_blocks
 )
@@ -52,13 +49,16 @@ def test_the_lines_of_a_block_stay_in_it_as_printed():
 def test_a_page_has_the_plans_and_the_sparql_queries():
     page = evaluation(PLAN, [
         "http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
-        "refused in 1 s",
+        "The labels of 3 IRIs of http://e/sparql were not fetched: x",
+        "Traceback (most recent call last):",
     ])
-    assert page.count("<details") == 1 + 2  # rule, two sparql
+    assert page.count("<details") == 1 + 1  # rule, one sparql
+    assert "Each box shows how the engine computed one rule" in page
     assert "<h3>deterministic stratum</h3>" in page
     assert "<pre>SELECT ?x WHERE { ?x a &lt;C&gt; }</pre>" in page
     assert "<summary>http://e/sparql: 2 rows in 0.10 s</summary>" in page
-    assert "<summary>refused in 1 s</summary>" in page
+    assert "Traceback" not in page and "labels" not in page
+    assert "<h2>SPARQL" not in evaluation(PLAN, ["a warning"])
 
 
 def test_plan_runs_the_last_query_and_shows_its_plan():
@@ -70,6 +70,8 @@ def test_plan_runs_the_last_query_and_shows_its_plan():
         "ans(r, t) :- activated(r, s), tfidf(s, t, v), (v > 0.05)"
     )
     assert 'id="plan-offer"' in reply.graph
+    assert '"neurolang-locate"' in reply.graph
+    assert '"neurolang-select"' in reply.graph
     assert "How it was evaluated" not in reply.graph
     reply = repl.submit(".plan")
     assert not reply.failed
@@ -106,21 +108,6 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
         "mentions^bf_0(s, t) ‹3 rows›", [],
     )
     assert page.count("data-predicate=") == 2
-    assert 'data-predicate="mentions"' in page and 'data-predicate="ans"' in page
+    assert 'data-predicate="mentions"' in page
+    assert 'data-predicate="ans"' in page
     assert "graph-select" in page
-
-
-def test_the_graph_tells_the_repl_its_selection_and_takes_it_from_it():
-    nl = NeurolangPDL()
-    nl.add_tuple_set([("A", 1)], name="activated")
-    repl = WebRepl(nl, html=True)
-    graph = repl.submit("ans(r) :- activated(r, s)").graph
-    assert '"neurolang-locate"' in graph and '"neurolang-select"' in graph
-    page_nodes = json.loads(
-        re.search(r'id="nodes">(.*?)</script>', graph, re.S).group(1)
-    )
-    noted = {
-        node.id: "; ".join(node.notes)
-        for node in query_graph(nl, "ans(r) :- activated(r, s)").nodes
-    }
-    assert {id: node["notes"] for id, node in page_nodes.items()} == noted

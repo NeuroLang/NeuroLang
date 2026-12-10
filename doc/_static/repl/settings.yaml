@@ -35,6 +35,10 @@ history:
 
 summary:                # the summary of the query, above its code
   describe_command: .describe  # what its Describe button runs: the query in words, and a line on each rule
+  describing: "Describing…"    # the label of that button while the assistant works
+  caveat: "Written by the assistant, it can be wrong."   # under the heading of the summary
+  rules_hint: "Rule by rule: click one to see it in the query and the graph"   # and what its list of rules is for
+  stale: "The query changed since this was written. Press Describe to update."   # shown when the box no longer holds the query the summary is of
 
 graph:                  # the page of the graph of a query, in the Graph tab
   plan_command: .plan  # what its button runs: the plans of the query and the SPARQL it sent

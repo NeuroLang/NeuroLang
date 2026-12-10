@@ -25,7 +25,7 @@ import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
 import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
-import { ruleAt, ruleOf, rules } from "./rules.js";
+import { codeOf, ruleAt, ruleOf, rules } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -84,11 +84,19 @@ function hideSummary() {
   summary.hidden = true;
   $("summary-rules").replaceChildren();
 }
-function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
+// The commands that keep the summary above the box: the assistant's, and the plan (the describe command puts a new one).
+const keepsSummary = (text) => /^\.(ask|llm)/.test(text) || [SETTINGS.graph.plan_command, SETTINGS.summary.describe_command].includes(text);
+// The commands of the assistant: a failure of one leaves the last result as it was.
+const ofAssistant = (text) => /^\.(ask|llm|explain|refine)\b/.test(text) || text === SETTINGS.summary.describe_command;
+const explainLabel = $("explain").textContent;
+let described = ""; // the code the summary was written for, its comment lines and spaces left out
+function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out, query }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
   $("summary-question").textContent = question ? `Asked: ${question}` : "";
   $("summary-text").textContent = out ? "" : explanation ?? "";
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
+  $("summary-about").textContent = `${SETTINGS.summary.caveat} ${SETTINGS.summary.rules_hint}`;
+  described = codeOf(query ?? editor.value);
   $("summary-warning").textContent = out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "";
   summary.hidden = false;
   showRules();
@@ -156,6 +164,7 @@ const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
   if (!busy) {
+    $("explain").textContent = explainLabel;
     $("stop").hidden = true;
     input.focus();
   }
@@ -794,8 +803,8 @@ const workerMessages = {
     if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
-    // A failure without a table hides the last result, not to be taken for its own.
-    if (data.failed && !data.tables?.length) results.classList.remove("has");
+    // A failure without a table hides the last result, not to be taken for its own; one of the assistant's leaves it.
+    if (data.failed && !data.tables?.length && !ofAssistant(lastRun.trim())) results.classList.remove("has");
     if (data.tables?.length) showTables(data);
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
@@ -1047,12 +1056,15 @@ let rulesNote = {}; // what the graph says of each rule, for those that have no 
 // else what the graph notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
 function showRules() {
   if (summary.hidden) return;
+  const stale = codeOf(editor.value) !== described; // the query is no longer the one the words are of
+  $("summary-stale").textContent = stale ? SETTINGS.summary.stale : "";
+  $("summary-text").classList.toggle("stale", stale);
   $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }) => {
-    const said = comment || rulesNote[name];
+    const said = comment || (Object.hasOwn(rulesNote, name) ? rulesNote[name] : "");
     const text = said ? Object.assign(document.createElement("span"), { textContent: said, className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" }) : "";
     const button = Object.assign(document.createElement("button"), { type: "button" });
     button.dataset.name = name;
-    button.setAttribute("aria-current", name === located);
+    markCurrent(button, name === located);
     button.append(text, Object.assign(document.createElement("code"), { textContent: name }));
     button.addEventListener("click", () => {
       locate(name);
@@ -1064,16 +1076,19 @@ function showRules() {
   }));
 }
 editor.changed = showRules;
+function markCurrent(button, on) {
+  if (on) button.setAttribute("aria-current", "true");
+  else button.removeAttribute("aria-current");
+}
 function markRule(name) {
-  for (const button of $("summary-rules").querySelectorAll("button")) button.setAttribute("aria-current", button.dataset.name === name);
+  for (const button of $("summary-rules").querySelectorAll("button")) markCurrent(button, button.dataset.name === name);
 }
 function locate(name) {
   located = name;
   markRule(name);
   const rule = ruleOf(editor.value, name);
   if (!rule) return;
-  input.focus();
-  input.setSelectionRange(rule.start, rule.end);
+  input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
 }
 ["keyup", "click"].forEach((type) => input.addEventListener(type, () => {
   const name = ruleAt(editor.value, input.selectionStart);
@@ -1103,12 +1118,16 @@ window.addEventListener("message", (event) => {
 // The graph of the query a reply ran, in the graph tab, shown when the reply
 // has no table (.graph); a query that has no graph hides that of the last one.
 function showGraph({ graph, tables }) {
-  rulesNote = {}; // the notes of the graph of the last query are not those of this one
   const shown = tables?.length > 0;
   if (!graph) {
-    if (shown) $("tab-graph").hidden = true;
+    if (shown) {
+      $("tab-graph").hidden = true;
+      rulesNote = {};
+      showRules();
+    }
     return;
   }
+  rulesNote = {}; // the notes of the graph of the last query are not those of this one
   located = null; // nothing is selected in a new graph
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });
   // The graph is often wider than the page: it can open in a tab of its own.
@@ -1121,6 +1140,7 @@ function showGraph({ graph, tables }) {
     $("graph").replaceChildren(...nodes);
     $("tab-graph").hidden = false;
   } else show("graph", ...nodes);
+  showRules();
 }
 
 // The log of a query, under its last line, which folds it: folded when the
@@ -1246,7 +1266,8 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
   if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
-  if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
+  if (text === SETTINGS.summary.describe_command) $("explain").textContent = SETTINGS.summary.describing;
+  if (!keepsSummary(text)) {
     hideSummary();
     showNoAnswer(null); // a query of one's own: the notice is of the past
   }

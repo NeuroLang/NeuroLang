@@ -48,3 +48,8 @@ export function ruleAt(text, caret) {
 export function ruleOf(text, name) {
   return rules(text).find((rule) => rule.name === name) ?? null;
 }
+
+// The code of *text*: without its comment lines (% ...) and its spaces, what a summary is of.
+export function codeOf(text) {
+  return text.split("\n").filter((line) => !/^\s*%/.test(line)).join("").replace(/\s+/g, "");
+}

@@ -692,6 +692,24 @@ def test_describe_puts_the_last_query_in_words(app):
     assert done["calls"] == 2
 
 
+def test_describe_asks_no_comments_when_nothing_was_explained(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    client = script(app, "", "")  # the empty reply is asked again, once
+    app._run_line(".describe")
+    assert len(client.requests) == 2
+    assert not client.replies
+
+
+def test_describe_asks_for_plain_words_and_explain_does_not(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    client = script(app, "Studies on pain.", '["Pain"]', "Studies on pain.")
+    app._run_line(".describe")
+    app._run_line(".explain")
+    described, _, explained = client.requests
+    assert "at most 3 sentences" in described["messages"][1]["content"]
+    assert "3 sentences" not in explained["messages"][1]["content"]
+
+
 def test_describe_refuses_a_query_that_did_not_run(app):
     app._run_line("ans(s) :- mentions(s, 'pain')")
     app._run_line("ans(s) :- mentions(s,")

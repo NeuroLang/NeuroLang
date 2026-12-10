@@ -771,7 +771,8 @@ class ShowRAChaseMixin:
             predicates, symbol_table, restriction_instance,
             None if pushed is translated else pushed,
         )
-        plan.sources.update(self._pushed_names(pushed))
+        if pushed is not translated:
+            plan.sources.update(self._pushed_names(pushed))
         substitutions = super().obtain_substitutions(
             iter(predicates), instance, restriction_instance, columns=columns,
             aggregation=aggregation,

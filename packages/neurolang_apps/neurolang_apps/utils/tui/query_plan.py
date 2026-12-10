@@ -31,6 +31,11 @@ TITLE = ("── ", " ──")
 # adornment of the magic sets, nor the ``magic_`` of the filter of its rows.
 RULE = re.compile(r"^rule (?:magic_)?([^\s(^]+)")
 QUERY = re.compile(r"^(.*?): ((?:PREFIX|SELECT) .*)$")
+# What the page tells of the plans, before them.
+PLANS_INTRO = (
+    "Each box shows how the engine computed one rule; the number is how "
+    "many rows each step produced."
+)
 
 
 def plan_blocks(text: str) -> list:
@@ -89,10 +94,17 @@ def sparql_html(records: list) -> str:
     return "".join(items)
 
 
+def sparql_queries(lines: list) -> list:
+    """Return the *lines* of the log of the endpoints that are SPARQL
+    queries sent: not the tracebacks and warnings logged with them."""
+    return [line for line in lines if QUERY.match(line)]
+
+
 _STYLE = """
 .evaluation { margin: 1rem 0; }
 .evaluation h2 { font-size: 1rem; margin: 1rem 0 .25rem; }
-.evaluation h3 { font-size: .8rem; color: var(--muted); margin: .75rem 0 .25rem; }
+.evaluation h3 { font-size: .8rem; color: var(--muted);
+  margin: .75rem 0 .25rem; }
 .evaluation summary { cursor: pointer; }
 .evaluation pre { margin: 0; white-space: pre-wrap;
   font: 12px/1.5 ui-monospace, Menlo, monospace; }
@@ -120,6 +132,8 @@ for (const block of document.querySelectorAll(".step[data-predicate]")) {
   document.addEventListener("graph-select", (event) => {
     const on = event.detail === block.dataset.predicate;
     block.classList.toggle("selected", on);
+    if (on) block.setAttribute("aria-current", "true");
+    else block.removeAttribute("aria-current");
     if (on) block.open = true;
   });
 }
@@ -132,8 +146,10 @@ def evaluation(plans: str, records: list) -> str:
     sections = [f"<style>{_STYLE}</style>", '<div class="evaluation">']
     sections.append(
         "<h2>How it was evaluated</h2>"
-        + (plans_html(plans) or "<p>No plan was printed.</p>")
+        + (f"<p>{PLANS_INTRO}</p>{plans_html(plans)}" if plans_html(plans)
+           else "<p>No plan was printed.</p>")
     )
+    records = sparql_queries(records)
     if records:
         sections.append(
             "<h2>SPARQL queries sent to endpoints</h2><p>The endpoint "
@@ -163,8 +179,8 @@ def plan_page(app) -> Optional[str]:
 
 
 @command(
-    ".plan", "The plan of the last query: how it was evaluated: the plan of each "
-    "rule with the rows of each step, and the SPARQL queries sent to "
+    ".plan", "The plan of the last query: how it was evaluated: the plan of "
+    "each rule with the rows of each step, and the SPARQL queries sent to "
     "endpoints, in a page in the browser",
 )
 def cmd_plan(app, arg: str) -> None:
