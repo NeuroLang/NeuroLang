@@ -49,7 +49,8 @@ Unreleased
 - Live SPARQL endpoints: the text functions of the engines are in the query
   too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
   (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
-  a column and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column (nested,
+  a column and a text, and ``lcase``, ``ucase`` and ``strlen`` of a column
+  (nested,
   as ``str_contains(lcase(label), 'gyrus')``) compared with a constant (a
   text only for ``==`` and ``!=``), alone on an atom or in a join; the
   rows the endpoint cannot judge are kept and filtered here, so that the

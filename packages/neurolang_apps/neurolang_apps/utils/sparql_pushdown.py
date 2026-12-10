@@ -83,7 +83,7 @@ SPARQL_TEXT_FUNCTIONS = {
         "lcase": "LCASE", "ucase": "UCASE", "strlen": "STRLEN",
     }.items()
 }
-#: The datatype of the numbers compared as the rows' are (:func:`_columns_filter`).
+#: The datatype of the numbers two columns are compared as the rows are.
 INTEGER = rdflib.XSD.integer.n3()
 #: The datatypes of the literals whose value is their text.
 TEXT_DATATYPES = ", ".join(
