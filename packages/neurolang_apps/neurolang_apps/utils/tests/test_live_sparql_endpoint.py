@@ -1506,3 +1506,32 @@ def test_a_comparison_of_two_columns_filters_the_join_asked(
             for row in answer} == wanted
     (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
     assert "FILTER" in select
+
+
+@pytest.mark.parametrize("query, wanted, grouped", [
+    ("ans(c, count(x)) :- worksFor(x, c)",
+     {("acme", 2), ("globex", 1)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), age(x, a)",
+     {("acme", 1), ("globex", 1)}, True),
+    ("ans(x, count(n)) :- name(x, n)", {("e1", 1), ("e2", 1)}, True),
+    ("ans(count(x)) :- worksFor(x, c)", {(3,)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), name(x, 'acme')",
+     {("acme", 1), ("globex", 1)}, True),
+    # integers are not counted by their text: asked again, counted here
+    ("ans(x, count(a)) :- age(x, a)", {("e1", 2), ("e2", 1)}, True),
+    ("ans(c, max(a)) :- worksFor(x, c), age(x, a)",
+     {("acme", 32), ("globex", 52)}, False),
+])
+def test_a_count_is_a_group_by_of_the_endpoint(
+    nl, endpoint, query, wanted, grouped
+):
+    """A count of rows of live relations is asked grouped by the endpoint
+    where it counts as here (IRIs and texts); else the rows are asked."""
+    answer = nl.execute_datalog_program(query)
+    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
+            for row in answer} == wanted
+    asked = [s for s in endpoint.selects if "GROUP BY" in s or (
+        "COUNT(DISTINCT" in s
+    )]
+    assert bool(asked) == grouped
+    assert len(endpoint.selects) == 1 + ("count(a)" in query)

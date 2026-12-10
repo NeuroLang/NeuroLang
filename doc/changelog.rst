@@ -63,6 +63,10 @@ Unreleased
   passing to be tested here only.  A comparison of two columns of a join
   asked at once is a ``FILTER`` too, for two integers or the inequality
   of two IRIs or texts with no language, and compared here as well.
+  An aggregation rule is evaluated as a ``GroupByAggregation`` of the plan
+  of its body; a ``count`` of live relations of one endpoint is asked as
+  a ``GROUP BY`` of the text of the terms, when all are IRIs or texts
+  (else the rows are asked and counted here).
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and

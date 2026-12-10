@@ -19,7 +19,8 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
-from ...relational_algebra import (ColumnInt, Difference, NaryNaturalJoin,
+from ...relational_algebra import (ColumnInt, Difference, GroupByAggregation,
+                                   NaryNaturalJoin,
                                    Product, Projection,
                                    RelationalAlgebraOptimiser,
                                    PushInSelections, RelationalAlgebraSolver,
@@ -260,7 +261,9 @@ class PushToSources(ExpressionWalker):
         """The rows the source of *expression* gives for it, *expression*
         if it refuses it, or None."""
         source, atoms = self._source(expression), _relations_of(expression)
-        if source is None or len(atoms) < 2:
+        if source is None or len(atoms) < 2 and not isinstance(
+            expression, GroupByAggregation
+        ):  # an atom alone is asked as it is, unless aggregated
             return None
         key = source, expression, self.atoms
         if key not in self.cache:
@@ -304,6 +307,18 @@ class PushToSources(ExpressionWalker):
                 return difference
             return Difference(left, difference.relation_right)
         return difference if rows == difference else rows
+
+    @add_match(GroupByAggregation)
+    def aggregation(self, aggregation):
+        rows = self._rows(aggregation)
+        if rows is not None and rows is not aggregation:
+            return rows
+        relation = self.walk(aggregation.relation)  # aggregated here
+        if relation is aggregation.relation:
+            return aggregation
+        return GroupByAggregation(
+            relation, aggregation.groupby, aggregation.aggregate_functions
+        )
 
     @add_match(Expression)
     def part(self, expression):
@@ -717,12 +732,22 @@ class ChaseNamedRelationalAlgebraMixin:
             return self.obtain_substitutions(
                 predicates, instance, restriction_instance,
                 columns=self._head_columns(rule),
+                aggregation=self.aggregation_plan(rule),
             )
         except UnboundVariablesError as error:
             functor = rule.consequent.functor
             if error.rule is not None or functor.is_fresh:
                 raise
             raise error.located(functor.name) from None
+
+    def aggregation_plan(self, rule):
+        """
+        Return a function of the plan of the body of *rule* that aggregates
+        its rows as its head does (a :class:`GroupByAggregation`), or None:
+        a rule with no aggregation, or one computed of the substitutions
+        (:meth:`compute_result_set`).
+        """
+        return None
 
     @staticmethod
     def _head_columns(rule):
@@ -743,22 +768,25 @@ class ChaseNamedRelationalAlgebraMixin:
 
     def obtain_substitutions(
         self, rule_predicates_iterator, instance, restriction_instance,
-        columns=None,
+        columns=None, aggregation=None,
     ):
         """
         Return the substitutions of the conjunction of the predicates, on
-        *columns* only if given (see :meth:`_head_columns`).
+        *columns* only if given (see :meth:`_head_columns`), aggregated by
+        *aggregation* if given (see :meth:`aggregation_plan`), which a
+        source may compute (:class:`PushToSources`).
         """
         predicates = tuple(rule_predicates_iterator)
         if len(predicates) == 0:
             return [{}]
 
         self._check_predicate_arities(predicates)  # before a source is asked
-        ra_code = self._push_to_sources(
-            self.translate_conjunction_to_named_ra(
-                Conjunction(predicates), columns
-            ), predicates
+        ra_code = self.translate_conjunction_to_named_ra(
+            Conjunction(predicates), columns
         )
+        if aggregation is not None:
+            ra_code = aggregation(ra_code)
+        ra_code = self._push_to_sources(ra_code, predicates)
         symbol_table = self.ra_symbol_table(
             predicates, instance, restriction_instance, ra_code
         )

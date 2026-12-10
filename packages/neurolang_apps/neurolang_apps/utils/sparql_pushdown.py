@@ -13,14 +13,14 @@ from neurolang.frontend.datalog.standard_syntax import OPERATOR
 from nl_core.datalog.expression_processing import COMPARISONS
 from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.relational_algebra import (
-    ColumnInt, ColumnStr, Difference, NameColumns, Projection, Selection,
-    eq_,
+    ColumnInt, ColumnStr, Difference, GroupByAggregation, NameColumns,
+    Projection, Selection, eq_,
 )
 from nl_core.relational_algebra.optimisers.join_ordering import (
     connected_components, flatten_joins, is_join,
 )
 from nl_core.utils.relational_algebra_set import (
-    NamedRelationalAlgebraFrozenSet,
+    NamedRelationalAlgebraFrozenSet, count_distinct,
 )
 from nl_expr.expression_walker import ExpressionWalker, add_match
 from nl_expr.expressions import (
@@ -70,6 +70,17 @@ NOT_TEXT = (
     "isLiteral({v}) && !(datatype({v}) IN "
     f"({rdflib.XSD.string.n3()}, {rdflib.RDF.langString.n3()})) || "
 )
+
+#: What an aggregation asks (:func:`fetch_pattern`): the groups by the text
+#: of their terms, the number of distinct texts of the terms counted, and
+#: whether a term is neither an IRI nor a text (``{odd}``), whose value is
+#: not its text: then the rows are asked and aggregated here.
+PUSHED_AGGREGATION = (
+    "SELECT {columns} (MAX(IF({odd}, 1, 0)) AS ?odd) WHERE {{ {where} }} "
+    "{group} LIMIT {limit}"
+)
+#: A term whose value here is not its text (:func:`term_value`).
+NOT_ITS_TEXT = "isBlank({v}) || " + NOT_TEXT[:-len(" || ")]
 
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
@@ -123,6 +134,7 @@ class Pattern(NamedTuple):
     minus: tuple = ()
     iris: tuple = ()
     tests: tuple = ()  # (SPARQL with {0}.. for variables, the variables)
+    group: tuple = ()  # the (name, variable) of the groups, of the counts
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -433,6 +445,8 @@ class SparqlPattern(ExpressionWalker):
                 joined.iris + pattern.iris,
                 joined.tests + pattern.tests,
             )
+            if joined.group or pattern.group:
+                raise NotPushed("a join of an aggregation")
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
                 right = both.columns[size + i][1]
@@ -475,6 +489,46 @@ class SparqlPattern(ExpressionWalker):
             right = right.renamed(dict(right.columns)[name], variable)
         return left._replace(minus=left.minus + (right,))
 
+    @add_match(GroupByAggregation)
+    def aggregation(self, aggregation):
+        """A ``count`` of the rows of a pattern grouped by columns, by the
+        text of their terms (:func:`fetch_pattern`), if its rows are
+        filtered by the endpoint only: a filter of a text bound in
+        ``VALUES`` is."""
+        pattern = self.walk(aggregation.relation)
+        if self.negated or not pattern.named or pattern.tests or not all(
+            f is eq_.value and self._bound(pattern, v, c)
+            for v, f, c in pattern.filters
+        ):
+            raise NotPushed("an aggregation of rows filtered here")
+        counts = []
+        for member in aggregation.aggregate_functions:
+            function = member.fun_exp
+            if not isinstance(function, FunctionApplication) or not (
+                isinstance(function.functor, Constant)
+                and function.functor.value is count_distinct
+                and len(function.args) == 1
+            ):
+                raise NotPushed("an aggregation other than count")
+            counts.append((member.dst_column.value,
+                           self._column(pattern, function.args[0])))
+        groups = tuple(
+            (c.value, self._column(pattern, c)) for c in aggregation.groupby
+        )
+        return pattern._replace(
+            columns=groups + tuple(counts), filters=(),
+            group=(groups, tuple(counts)),
+        )
+
+    def _bound(self, pattern, variable, text):
+        """Whether *variable* is bound in ``VALUES`` to the terms of
+        *text* (:meth:`selection`), each of which equals it."""
+        terms = terms_n3(text, self.languages)
+        return terms is not None and any(
+            v == variable and (t == terms or t.startswith(terms + " "))
+            for v, t in pattern.values
+        )
+
     @add_match(Expression)
     def other(self, expression):
         raise NotPushed(f"{type(expression).__name__}, which has no SPARQL "
@@ -489,6 +543,8 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     filtered afterwards by the comparisons with constants that are not
     IRIs, which raise a ``TypeError`` for values Python does not compare.
     """
+    if pattern.group:
+        return _fetch_aggregation(relation, pattern)
     names = [name for name, _ in pattern.columns]
     if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
@@ -520,6 +576,41 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     return NamedRelationalAlgebraFrozenSet(names, {
         tuple(row[position[v]] for _, v in pattern.columns) for row in rows
     })
+
+
+def _fetch_aggregation(relation, pattern):
+    """The rows of the aggregation of *pattern* (``group``): the terms of
+    the groups and those counted, by their text, are compared as here if
+    all are IRIs or texts; else :class:`EndpointError`, and the rows are
+    asked and aggregated here."""
+    groups, counts = pattern.group
+    keys = [f"?g{i}" for i in range(len(groups))]
+    terms = [v for _, v in groups + counts]
+    bindings, most = run_select(relation, lambda limit: PUSHED_AGGREGATION.format(
+        columns=" ".join(keys + [
+            f"(COUNT(DISTINCT STR({v})) AS ?c{i})"
+            for i, (_, v) in enumerate(counts)
+        ]),
+        odd=" || ".join(NOT_ITS_TEXT.format(v=v) for v in terms),
+        where=_where(pattern),
+        group=" ".join(["GROUP BY"] * bool(groups) + [
+            f"(STR({v}) AS {k})" for k, (_, v) in zip(keys, groups)
+        ]),
+        limit=limit,
+    ))
+    if len(bindings) > most:
+        raise EndpointError(f"more than {most} groups (max_rows)")
+    if any(term_value(term_of(row["odd"])) for row in bindings if "odd" in row):
+        raise EndpointError("a term that is neither an IRI nor a text")
+    rows = {
+        tuple(term_value(term_of(row[k[1:]])) for k in keys)
+        + tuple(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
+        for row in bindings
+    }
+    return NamedRelationalAlgebraFrozenSet(
+        [name for name, _ in groups + counts],
+        {row for row in rows if all(row[len(keys):])},  # no group: no rows
+    )
 
 
 def _where(pattern: Pattern) -> str:
