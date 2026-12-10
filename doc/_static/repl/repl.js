@@ -613,6 +613,7 @@ async function loadEngines() {
   }
   // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
   Object.assign(SETTINGS.sparql, bundle.sparql);
+  offerPresets();
   $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
@@ -1454,10 +1455,15 @@ recentEndpoints.addEventListener("change", () => {
   const entry = endpointHistory.newest()[recentEndpoints.value];
   if (entry) fillEndpointForm(entry);
 });
-// The presets of settings.yaml: one chosen fills the form the same way.
-const presets = Object.values(SETTINGS.sparql.presets);
+// The presets: those of the server's list (the admin console's, in bundle.json) if it gives one, else those of settings.yaml.
+// One chosen fills the form the same way.
+let presets = [];
 const presetMenu = $("endpoint-preset-menu");
-presetMenu.append(...presets.map((preset, index) => new Option(preset.label, index)));
+function offerPresets() {
+  presets = bundle.presets ?? Object.values(SETTINGS.sparql.presets);
+  presetMenu.replaceChildren(presetMenu.options[0], ...presets.map((preset, index) => new Option(preset.label, index)));
+  presetMenu.parentElement.hidden = !presets.length;
+}
 presetMenu.addEventListener("change", () => {
   if (presetMenu.value) fillEndpointForm(presets[presetMenu.value]);
 });

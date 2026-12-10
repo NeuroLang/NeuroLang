@@ -28,6 +28,7 @@ the query (:func:`register_live_relations`, :class:`LiveSet`). Each
 refusal, time and text, at most ``log_characters`` of it; the REPL shows
 these in the log of the query that ran it.
 """
+import codecs
 import hashlib
 import json
 import logging
@@ -221,6 +222,10 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         raise EndpointError(
             f"{entry['endpoint']} answered {kind}, not RDF triples"
         )
+    # "text/plain" is the type of N-Triples (EXTENSIONS) and of the MeSH
+    # endpoint's RDF/XML, told apart by what the reply starts with
+    if kind == "text/plain" and _is_xml(data, limits_of(entry)):
+        extension = EXTENSIONS["application/rdf+xml"]  # as MeSH's does
     triples = _count_triples(data, extension)
     most = limits_of(entry)["max_triples"]
     if triples > int(most):
@@ -232,6 +237,19 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
     path = cache_dir / f"{key}{extension}"
     path.write_bytes(data)
     return path
+
+
+def _is_xml(data: bytes, limits: Dict[str, Any]) -> bool:
+    """Whether the reply *data* starts, after a UTF-8 byte order mark and
+    blanks, with one of the ``xml_starts`` of the limits *limits*; only its
+    first ``xml_head_bytes`` are looked at."""
+    starts = limits["xml_starts"]
+    if isinstance(starts, str) or not all(isinstance(s, str) for s in starts):
+        raise EndpointError("xml_starts is a list of strings, not "
+                            f"{starts!r}")
+    head = data[:int(limits["xml_head_bytes"])]
+    head = head.removeprefix(codecs.BOM_UTF8).lstrip()
+    return head.startswith(tuple(start.encode() for start in starts))
 
 
 def _count_triples(data: bytes, extension: str) -> int:

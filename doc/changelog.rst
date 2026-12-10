@@ -28,8 +28,15 @@ Unreleased
   server's ``max_rows`` caps a live relation's rows).
 - The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
   ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
-  query, description and *Live* box, as a recent endpoint does.  Two are
-  given: Bgee (gene expression) and Ubergraph (Uberon, BFO relations).
+  query, description and *Live* box, as a recent endpoint does.  Three are
+  given: Bgee (gene expression), Uberon (Ubergraph, with the BFO relations)
+  and MeSH (NLM medical subject headings), all loaded live.  A REPL server's
+  admin console lists them in its *SPARQL endpoints* section, where the
+  admins edit the presets (label, address, query, description, live); the
+  page's menu shows that list, and the address of a preset is an endpoint
+  that the sessions of a confined server may ask.  An endpoint that answers
+  RDF/XML as ``text/plain`` (MeSH's) is read as RDF/XML (``xml_starts`` of
+  ``sparql_endpoint.yaml``).
 - ``.ontology … --description TEXT`` tells the query assistant what an
   ontology is about: the text, on one line and cut at
   ``ontology.description_chars`` characters, ends the ontology's line of the

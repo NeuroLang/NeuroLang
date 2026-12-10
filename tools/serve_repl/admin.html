@@ -318,7 +318,10 @@
 <section id="endpoints-box" hidden>
 <h2>SPARQL endpoints</h2>
 <form id="endpoints-form">
-<label>Addresses, one per line <textarea id="endpoints" name="addresses" rows="4" cols="60" spellcheck="false" placeholder="https://example.org/sparql"></textarea></label>
+<h3>Presets</h3>
+<div id="endpoint-presets"></div>
+<p><button type="button" id="endpoint-preset-add">Add a preset</button></p>
+<label>Other addresses, one per line <textarea id="endpoints" name="addresses" rows="4" cols="60" spellcheck="false" placeholder="https://example.org/sparql"></textarea></label>
 <label>Rows a live relation asks at most <input id="endpoints-max-rows" name="max_rows" type="number" min="1" step="1"></label>
 <p><button type="submit">Save</button></p>
 </form>
@@ -674,21 +677,56 @@ function showEndpoints(allowed) {
   $("endpoints-box").hidden = !allowed;
   if (!allowed) return;
   $("endpoints").value = allowed.addresses.join("\n");
+  descriptionChars = allowed.description_chars;
+  $("endpoint-presets").replaceChildren(...allowed.presets.map(presetFieldset));
   Object.assign($("endpoints-max-rows"), { value: allowed.max_rows ?? "", placeholder: allowed.default_max_rows });
-  $("endpoints-note").textContent = "The whole addresses of the endpoints that the statements of the sessions may ask (.ontology ENDPOINT, with or without --live), "
+  $("endpoints-note").textContent = "The presets are the endpoints of the Preset menu of the page's SPARQL endpoint form (for the pages opened from now on): "
+    + "its label, the address of the endpoint, the CONSTRUCT query that loads its ontology, a description for the assistant, and whether the load is live. "
+    + "The address of a preset is allowed too. "
+    + "The other addresses are the whole addresses of endpoints that the statements of the sessions may ask (.ontology ENDPOINT, with or without --live), "
     + "for all the sessions, the running ones too. "
     + "The admins' own sessions may fetch any http or https address (never a file of the server). "
     + "A live relation (.ontology ENDPOINT --live) asking more rows than the maximum fails, asking for a constant: its reply is never cut. "
     + `These are kept in ${allowed.saved}.`;
 }
 
+// A preset of the list: a fieldset of the fields of the endpoint form, and one to remove it.
+let descriptionChars;
+function presetFieldset(preset) {
+  const fieldset = document.createElement("fieldset");
+  fieldset.className = "preset";
+  const field = (name, label, control, attributes) => {
+    const input = Object.assign(document.createElement(control), { name, ...attributes });
+    const row = document.createElement("label");
+    row.append(Object.assign(document.createElement("span"), { textContent: label }), input);
+    fieldset.append(row);
+    return input;
+  };
+  field("label", "Label", "input", { value: preset.label, required: true });
+  field("url", "Address", "input", { type: "url", value: preset.url, required: true });
+  field("query", "CONSTRUCT query", "textarea", { value: preset.query, rows: 3, cols: 60, required: true, spellcheck: false });
+  field("description", "Description for the assistant", "textarea", { value: preset.description, rows: 3, cols: 60, maxLength: descriptionChars });
+  field("live", "Live", "input", { type: "checkbox", checked: preset.live });
+  fieldset.append(button("Remove", () => fieldset.remove()));
+  return fieldset;
+}
+
+$("endpoint-preset-add").addEventListener("click", () => {
+  $("endpoint-presets").append(presetFieldset({ label: "", url: "", query: "", description: "", live: true }));
+});
+
 $("endpoints-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   const addresses = form.get("addresses").split("\n").map((line) => line.trim()).filter(Boolean);
   const max_rows = form.get("max_rows") === "" ? null : Number(form.get("max_rows"));
-  change("/admin/api/endpoints", { addresses, max_rows },
-    `${addresses.length ? `The sessions may ask ${addresses.join(", ")}` : "The sessions may ask no endpoint"}, ${max_rows ?? "the default"} rows a live relation at most.`);
+  const presets = [...document.querySelectorAll("#endpoint-presets fieldset")].map((fieldset) => ({
+    ...Object.fromEntries(["label", "url", "query", "description"].map((name) => [name, fieldset.elements[name].value])),
+    live: fieldset.elements.live.checked,
+  }));
+  change("/admin/api/endpoints", { addresses, max_rows, presets },
+    `The page offers ${presets.length ? presets.map((preset) => preset.label).join(", ") : "no preset"}; `
+    + `the sessions may ask ${[...presets.map((preset) => preset.url), ...addresses].join(", ") || "no endpoint"}, ${max_rows ?? "the default"} rows a live relation at most.`);
 });
 
 // What each user ran (--activity-db), and their log.

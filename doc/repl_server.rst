@@ -670,6 +670,21 @@ refusal (403).  It shows:
   endpoint*) asks by default and at most, kept in the same file, over
   ``sparql.records`` and ``sparql.max_records`` of the page's
   ``settings.yaml``.
+- **SPARQL endpoints**: with ``--local`` and ``--users``, the list of the
+  *presets* of the page's *SPARQL endpoint* form, which it offers in its
+  *Preset* menu in the pages opened from now on (Bgee, Uberon through
+  Ubergraph and MeSH at first, those of ``sparql.presets`` of the page's
+  ``settings.yaml``, which the page keeps if the server gives no list).  A
+  preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
+  that loads its ontology, a description for the query assistant (at most
+  ``ontology.description_chars`` characters) and whether it loads live (the
+  label and the query have ``ontology.label_chars`` and
+  ``ontology.query_chars`` at most); the
+  console adds, edits and removes them.  The address of a preset is an
+  endpoint the sessions of a confined server may ask, live or not, as the
+  *other addresses* below it are, and the rows a live relation asks at most.
+  The list is kept next to the users file (``users.yaml.endpoints.json``);
+  remove the file to go back to the three.
 - **Sessions**: the user, tab and engine of each, how long it has been
   unused, whether it works, the CPU seconds and the memory of its process
   (see `Activity and usage`_); it ends one.  Above them, the memory of the

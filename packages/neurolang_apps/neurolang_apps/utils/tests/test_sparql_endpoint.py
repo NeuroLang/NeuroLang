@@ -131,6 +131,34 @@ def test_a_turtle_reply_is_counted_by_rdflib(endpoint, tmp_path):
     )
 
 
+def test_rdf_xml_called_plain_text_is_read_as_rdf_xml(endpoint, tmp_path):
+    """The MeSH endpoint of the NLM answers RDF/XML as text/plain."""
+    endpoint["data"] = (
+        f'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        f'<rdf:Description rdf:about="{EX}A">'
+        f'<rdf:type rdf:resource="{EX}B"/></rdf:Description></rdf:RDF>'
+    ).encode()
+    endpoint["kind"] = "text/plain"
+    entry = {"endpoint": ENDPOINT, "graph": "g", "max_triples": 1}
+    assert fetch_triples(entry, tmp_path).suffix == ".rdf"
+    endpoint["data"] = TRIPLES  # N-Triples are still N-Triples
+    assert fetch_triples({"endpoint": ENDPOINT, "graph": "h"},
+                         tmp_path).suffix == ".nt"
+    endpoint["data"] = b"\xef\xbb\xbf \n" + (
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+    ).encode()
+    assert fetch_triples({"endpoint": ENDPOINT, "graph": "i"},
+                         tmp_path).suffix == ".rdf"  # after a BOM
+
+
+@pytest.mark.parametrize("starts", ["<?xml", [1]])
+def test_xml_starts_is_a_list_of_strings(endpoint, tmp_path, starts):
+    endpoint["kind"] = "text/plain"
+    entry = {"endpoint": ENDPOINT, "graph": "g", "xml_starts": starts}
+    with pytest.raises(EndpointError, match="xml_starts is a list"):
+        fetch_triples(entry, tmp_path)
+
+
 @pytest.mark.parametrize("limits, kind, message", [
     ({"max_triples": 1}, "application/n-triples",
      "over the 1 of max_triples"),
