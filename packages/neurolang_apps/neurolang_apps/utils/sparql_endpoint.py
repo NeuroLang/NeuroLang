@@ -350,9 +350,10 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
 
         try:
+            limits = _limits(self.relation)
             rows = fetch_pattern(self.relation, SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
-                _limits(self.relation)["text_languages"],
+                limits["text_languages"], limits["functions"],
             ).walk(plan))
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
@@ -610,7 +611,7 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(entry[name]) if isinstance(entry[name], list)
          else entry[name]) for name in DEFAULTS
-        if name in entry and name != "names"  # how it is named, not a limit
+        if name in entry and name not in ("names", "functions")  # not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None

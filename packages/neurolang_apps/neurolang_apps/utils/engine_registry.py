@@ -246,6 +246,11 @@ _BUILTIN_SYMBOLS: Dict[str, object] = {
 }
 
 
+def builtin_function(name: str):
+    """The function of the builtin *name* an engine may add, or None."""
+    return _BUILTIN_SYMBOLS.get(name)
+
+
 def _merge_predicate_metadata(
     predicates: Dict[str, Dict[str, Any]],
     name: str,

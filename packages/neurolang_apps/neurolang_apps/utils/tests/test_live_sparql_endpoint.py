@@ -1455,3 +1455,30 @@ def test_a_function_of_a_column_and_a_constant_filters_the_join_asked(
         (f"{EX}e1", "acme"), (f"{EX}e2", "acme"),
     }
     assert sum("DISTINCT" in s for s in endpoint.selects) == 1
+
+
+@pytest.mark.parametrize("condition, sparql, wanted", [
+    ("str_contains(n, 'cm')", 'CONTAINS(STR(?', {"e1", "e2"}),
+    ("strstarts(n, 'ac')", 'STRSTARTS(STR(?', {"e1", "e2"}),
+    ("strends(n, 'me')", 'STRENDS(STR(?', {"e1", "e2"}),
+    ("startswith('ac', n)", 'STRSTARTS(STR(?', {"e1", "e2"}),
+    ("(ucase(n) != 'ACME')", 'UCASE(STR(?', set()),
+    ("(strlen(n) > 3)", 'STRLEN(STR(?', {"e1", "e2"}),
+    ("(strlen(n) > 4)", 'STRLEN(STR(?', set()),
+])
+def test_a_string_builtin_of_a_column_is_a_filter_of_the_join(
+    nl, endpoint, condition, sparql, wanted
+):  # NeuroLang compares a function's value with != and orders, not ==
+    """The string builtins of ``functions`` are FILTERs of the join asked
+    (a literal that is not a text passing), its rows tested here too."""
+    from neurolang_apps.utils import engine_registry
+
+    for name in ("str_contains", "strstarts", "strends", "startswith",
+                 "ucase", "strlen"):
+        nl.add_symbol(engine_registry.builtin_function(name), name=name)
+    answer = nl.execute_datalog_program(
+        f"ans(x) :- worksFor(x, c), name(x, n), {condition}"
+    )
+    assert {x[len(EX):] for (x,) in answer} == wanted
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert sparql in select

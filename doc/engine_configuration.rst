@@ -749,6 +749,14 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
    names: label            # how a live ontology's predicates are named, unless the entry sets names
+   functions:               # the SPARQL of a builtin of a column in a live query (its rows are tested here too)
+     str_contains: CONTAINS({0}, {1})
+     strstarts: STRSTARTS({0}, {1})
+     strends: STRENDS({0}, {1})
+     startswith: STRSTARTS({1}, {0})
+     lcase: LCASE({0})
+     ucase: UCASE({0})
+     strlen: STRLEN({0})
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).

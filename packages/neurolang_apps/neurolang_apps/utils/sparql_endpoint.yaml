@@ -1,7 +1,9 @@
 # The limits of the ontologies read from a SPARQL endpoint (an entry of an
 # engine's ontologies with `endpoint`, or the REPL's .ontology ENDPOINT
 # --query/--graph/--classes-under; `live` too, for max_rows and timeout),
-# and how the predicates of a live one are named (`names`).
+# how the predicates of a live one are named (`names`), and the SPARQL of
+# the string builtins of a live query (`functions`; REGEX is not one: its
+# regular expressions are XPath's, not Python's).
 # They are read by sparql_endpoint.py, the one place they are written; an
 # entry may change them, and doc/engine_configuration.rst quotes them, which
 # the tests check.
@@ -14,3 +16,11 @@ text_languages: [en]    # a text of a live query matches these language tags too
 log_level: INFO         # the level of the log of each live query, shown by the REPL
 log_characters: 2000    # the most characters of a live query's text in its log
 names: label            # how a live ontology's predicates are named, unless the entry sets names
+functions:               # the SPARQL of a builtin of a column in a live query (its rows are tested here too)
+  str_contains: CONTAINS({0}, {1})
+  strstarts: STRSTARTS({0}, {1})
+  strends: STRENDS({0}, {1})
+  startswith: STRSTARTS({1}, {0})
+  lcase: LCASE({0})
+  ucase: UCASE({0})
+  strlen: STRLEN({0})

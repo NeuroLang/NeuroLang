@@ -59,6 +59,18 @@ SPARQL_OPERATORS = {
 }
 
 
+#: The ``FILTER`` of a builtin of a column (*test*, of its variables
+#: ``{0}``...): a literal that is not a text passes, tested here only, as
+#: does one whose test is an error.
+PUSHED_TEST = (
+    " FILTER(COALESCE({guard}{test}, true))"
+)
+#: A variable that is a literal of a datatype other than a text.
+NOT_TEXT = (
+    "isLiteral({v}) && !(datatype({v}) IN "
+    f"({rdflib.XSD.string.n3()}, {rdflib.RDF.langString.n3()})) || "
+)
+
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
 
@@ -78,7 +90,8 @@ class Pattern(NamedTuple):
     (*filters*: variable, function, constant; a string or a number may be
     a literal of any language or datatype), the patterns of the rows
     taken away from its own (*minus*), and the variables that are values
-    of properties declared ``owl:ObjectProperty`` (*iris*).
+    of properties declared ``owl:ObjectProperty`` (*iris*), and the
+    ``FILTER`` of the string builtins of its filters (*tests*).
     """
 
     columns: tuple
@@ -89,6 +102,7 @@ class Pattern(NamedTuple):
     merged: tuple = ()
     minus: tuple = ()
     iris: tuple = ()
+    tests: tuple = ()  # (SPARQL with {0}.. for variables, the variables)
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -115,6 +129,7 @@ class Pattern(NamedTuple):
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
             tuple(r(v) for v in self.iris),
+            tuple((t, tuple(map(r, vs))) for t, vs in self.tests),
         )
 
 
@@ -158,9 +173,15 @@ class SparqlPattern(ExpressionWalker):
     ``MINUS``. Anything else raises :class:`NotPushed`.
     """
 
-    def __init__(self, relations, languages=()):
+    def __init__(self, relations, languages=(), functions=None):
+        from .engine_registry import builtin_function
+
         self.relations = relations
         self.languages = languages
+        self.functions = {  # the SPARQL of each builtin, by its function
+            builtin_function(name): sparql
+            for name, sparql in (functions or {}).items()
+        }
         self.fresh = 0
         self.negated = False  # walking the operand a difference takes away
 
@@ -269,23 +290,87 @@ class SparqlPattern(ExpressionWalker):
     def function(self, selection):
         """A test of a column with a constant (``str_contains(s, 'x')``):
         the rows of the endpoint filtered afterwards, as a comparison that
-        SPARQL does not compare is (:func:`fetch_pattern`)."""
+        SPARQL does not compare is (:func:`fetch_pattern`), and by the
+        endpoint too if the builtin has a SPARQL (``functions``)."""
         if self.negated:
             raise NotPushed("a function in a negation")
         pattern = self.walk(selection.relation)
         function = selection.formula.functor.value
-        first, second = selection.formula.args
-        if first.type in COLUMNS and second.type not in COLUMNS:
-            test = function
-        elif second.type in COLUMNS and first.type not in COLUMNS:
-            first, second = second, first
-            def test(value, constant):
-                return function(constant, value)
-        else:
+        args = selection.formula.args
+        columns = [a for a in args if a.type in COLUMNS]
+        if len(columns) != 1:
             raise NotPushed("a function of no column, or of two")
-        return pattern._replace(filters=pattern.filters + ((
-            self._column(pattern, first), test, second.value,
-        ),))
+        variable = self._column(pattern, columns[0])
+        at = args.index(columns[0])
+
+        def test(value, constant):
+            return function(*(value if i == at else constant
+                              for i in range(len(args))))
+        constant = args[1 - at].value
+        return self._tested(pattern, variable, test, constant,
+                            self._sparql(function, args, variable))
+
+    @add_match(
+        Selection(..., FunctionApplication(Constant, (
+            FunctionApplication(Constant, (Constant,)), Constant,
+        ))),
+        lambda selection: selection.formula.functor.value in COMPARISONS,
+    )
+    def compared_function(self, selection):
+        """A comparison of a builtin of a column with a constant
+        (``strlen(n) > 5``), filtered as :meth:`function`'s test."""
+        if self.negated:
+            raise NotPushed("a function in a negation")
+        pattern = self.walk(selection.relation)
+        compare = selection.formula.functor.value
+        applied, constant = selection.formula.args
+        (column,) = applied.args
+        if column.type not in COLUMNS or constant.type in COLUMNS:
+            raise NotPushed("a comparison of a function of no column")
+        variable = self._column(pattern, column)
+        function = applied.functor.value
+
+        def test(value, constant):
+            return compare(function(value), constant)
+        sparql = self._sparql(function, applied.args, variable)
+        literal = literal_n3(rdflib.Literal(constant.value))
+        if sparql is not None and literal is not None and (
+            not isinstance(constant.value, str)
+            or compare in (operator.eq, operator.ne)  # texts: as SPARQL
+        ):  # orders them (PUSHED_LITERALS)
+            sparql = (f"{sparql[0]} {SPARQL_OPERATORS[compare]} "
+                      + literal.replace("{", "{{").replace("}", "}}"),
+                      sparql[1])
+        else:
+            sparql = None
+        return self._tested(pattern, variable, test, constant.value, sparql)
+
+    def _sparql(self, function, args, variable):
+        """The SPARQL of the builtin *function* of *args*, its column the
+        text of *variable* (``{0}``), as ``functions`` writes it, and its
+        variables; or None."""
+        template = self.functions.get(function)
+        rendered = []
+        for arg in args:
+            if arg.type in COLUMNS:
+                rendered.append("STR({0})")
+                continue
+            literal = literal_n3(rdflib.Literal(arg.value))
+            if template is None or literal is None:
+                return None
+            rendered.append(literal.replace("{", "{{").replace("}", "}}"))
+        if template is None:
+            return None
+        return template.format(*rendered), (variable,)
+
+    @staticmethod
+    def _tested(pattern, variable, test, constant, sparql):
+        """*pattern* whose rows *test* filters, by *variable* and
+        *constant*, here, and at the endpoint by *sparql* if not None."""
+        return pattern._replace(
+            filters=pattern.filters + ((variable, test, constant),),
+            tests=pattern.tests + ((() if sparql is None else (sparql,))),
+        )
 
     @add_match(NameColumns)
     def name_columns(self, named):
@@ -322,6 +407,7 @@ class SparqlPattern(ExpressionWalker):
                 joined.merged + pattern.merged,
                 joined.minus + pattern.minus,
                 joined.iris + pattern.iris,
+                joined.tests + pattern.tests,
             )
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
@@ -431,6 +517,11 @@ def _where(pattern: Pattern) -> str:
                 value=value.format(v=v, datatype=datatype),
                 operator=SPARQL_OPERATORS[f], constant=constant,
             )
+    for test, variables in pattern.tests:
+        filters += PUSHED_TEST.format(
+            guard="".join(NOT_TEXT.format(v=v) for v in variables),
+            test=test.format(*variables),
+        )
     return clauses + triples + filters + "".join(
         f" MINUS {{ {_where(m)} }}" for m in pattern.minus
     )
