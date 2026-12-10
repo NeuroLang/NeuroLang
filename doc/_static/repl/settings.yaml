@@ -61,7 +61,7 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
       url: "https://www.bgee.org/sparql/"
       live: true
       query: 'PREFIX genex: <http://purl.org/genex#> PREFIX orth: <http://purl.org/net/orth#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { genex:isExpressedIn a owl:ObjectProperty . orth:organism a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE {}'
-      description: "Bgee gene expression. genex:isExpressedIn(gene, entity): the gene is expressed in an Uberon anatomical entity; rdfs_label(entity, text): its English label (find an entity with str_contains(lcase(text), 'word')); orth:organism(gene, species): the species IRI. Unless the question names another species, restrict to human: orth:organism(gene, 'https://bgee.org/species/9606'). If no human gene is found, say so and give the species that have some (10090 mouse, 9544 rhesus macaque, 7955 zebrafish)."
+      description: "Bgee, gene expression in anatomical entities (Uberon), many species. isExpressedIn(gene, entity): gene expressed in entity; organism(gene, species): species of a gene, human is <https://bgee.org/species/9606>. Unless the question names another species, restrict to human with organism(gene, <https://bgee.org/species/9606>), and say so; if there is no human data say that. rdfs_label(entity, text): English label of an entity (search it with str_contains(lcase(text), \"word\"))."
     ubergraph:
       label: "Ubergraph (Uberon, BFO relations), live"
       url: "https://ubergraph.apps.renci.org/sparql"
