@@ -322,7 +322,7 @@ Results
        and probabilities, as a graph
    * - ``.plan``
      - the graph with how the last query was evaluated: the plan of each
-       rule as a tree that folds, each step with its rows, and the SPARQL
+       rule, as ``.ra`` prints it, in blocks that fold, and the SPARQL
        queries sent to the endpoints of live relations; it runs the query
        again, as ``.ra`` does (the *Explain how it was evaluated* button of
        the graph tab in the browser)

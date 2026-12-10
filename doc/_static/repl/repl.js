@@ -1036,7 +1036,10 @@ let graphUrl = null; // the address of the page of the graph shown
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
 window.addEventListener("message", (event) => {
-  if (asksPlan(event, resultFrames())) return run(SETTINGS.graph.plan_command);
+  if (asksPlan(event, resultFrames())) {
+    if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
+    return;
+  }
   const asked = frameHeight(event, resultFrames());
   if (!asked) return;
   const { frame, height } = asked;
