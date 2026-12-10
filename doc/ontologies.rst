@@ -8,7 +8,10 @@ says what must exist beyond them?  The classical answer, a rewriting of the
 query into a union of conjunctive queries, is finite only for restricted
 ontology languages and can be exponential even there.  NeuroLang chases the
 axioms that create no value as Datalog rules, and rewrites the query with
-the others by XRewrite [Gottlob2014]_.
+the others by XRewrite [Gottlob2014]_ (the *query rewriting* of the
+ontology: a conjunctive query :math:`q` and constraints :math:`\Sigma` give a
+union of conjunctive queries :math:`q'` with :math:`\Sigma, D \models q`
+iff :math:`D \models q'` for every set of facts :math:`D`).
 
 This page states what that procedure computes, why it is split in two, for
 which ontologies its answers are complete, and what negation, aggregation
@@ -540,6 +543,28 @@ emptiness of an unsatisfiable class, as one disjoint with itself or with
 ``owl:Thing``: its negation holds of what the facts make its disjoint
 classes, not of everything.
 
+Written out, with :math:`\mathcal{T}` the constraints of the ontology: the
+disjointness axiom is the negative inclusion :math:`D \sqcap E \sqsubseteq
+\bot`, that is, :math:`D \sqsubseteq \neg E`, as in DL-Lite
+[Calvanese2007]_ [Artale2009]_.  For a class :math:`C`, let
+:math:`\mathrm{rew}_{\mathcal{T}}(D(x))` be the union of conjunctive queries
+that XRewrite [Gottlob2014]_ makes of :math:`D(x)` (the atoms that entail it);
+then
+
+.. math::
+
+   \mathord{\sim} C(x) \;\equiv\; \bigvee_{D \sqcap E \sqsubseteq \bot \,\in\, \mathcal{T}}
+   \bigl[\, C(x) \in \mathrm{rew}_{\mathcal{T}}(D(x)) \,\bigr]\; E(x)
+
+with the symmetric reading of each axiom, and :math:`E(x)` answered with the
+ontology as any atom.  This is a *strong* (classical) negation of an atomic
+concept, :math:`\neg C(x)` entailed by the ontology and the facts, as in the
+queries with negated atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under
+existential rules in [MatosAlfonso2023]_.  It differs from the negation as
+failure ``~`` of the default ``closed`` mode, where :math:`\mathord{\sim}C(x)`
+holds when :math:`C(x)` is not derived: :math:`\neg C(x)` implies
+:math:`\mathord{\sim}C(x)`, not the converse.
+
 The rewriting is done before the program is stratified: a rule with
 ``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
 them, which makes the negation probabilistic.  With one disjoint atom the
@@ -1038,14 +1063,28 @@ ends.
    exchange: semantics and query answering*. Theoretical Computer Science,
    336(1), 89–124, 2005. doi:10.1016/j.tcs.2004.10.033
 
+.. [Artale2009] A. Artale, D. Calvanese, R. Kontchakov and
+   M. Zakharyaschev. *The DL-Lite family and relations*. Journal of
+   Artificial Intelligence Research, 36, 1–69, 2009.
+   doi:10.1613/jair.2820 (role and concept disjointness, negative
+   inclusions)
+
+.. [MatosAlfonso2023] E. Matos Alfonso and G. Stamou. *Connected components
+   and disjunctive existential rules*, 2023 (query rewriting of
+   :math:`\mathrm{UCQ}^{\neg}` with universally quantified negation, under
+   existential and disjunctive existential rules).
+   https://www.alphaxiv.org/abs/2310.12884
+
 .. [Gottlob2011] G. Gottlob, G. Orsi and A. Pieris. *Ontological queries:
    Rewriting and optimization*. In Proceedings of the 27th IEEE
    International Conference on Data Engineering (ICDE), 2–13, 2011.
    doi:10.1109/ICDE.2011.5767965
+   https://www.alphaxiv.org/abs/1112.0343
 
 .. [Gottlob2014] G. Gottlob, G. Orsi and A. Pieris. *Query rewriting and
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
+   https://www.alphaxiv.org/abs/1405.2848
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.
