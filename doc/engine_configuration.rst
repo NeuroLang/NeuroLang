@@ -767,7 +767,11 @@ not ``p(x, 'a'), p(y, z)``), for the rows are then compared with the
 constant by value, a literal of the text of an IRI, or a text of any
 language, matching it; a join asked at once (below) binds the constant of
 each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
-by index; the other
+by index, except in a negation (a text there is compared by value, so
+the join is not asked at once); when a join falls back to its atoms
+(an endpoint error or timeout), a text constant of an atom whose
+relation another atom reads without a constant is compared by value, so
+that a literal in another language may then match; the other
 conditions (a number) filter the rows afterwards, as literals of any
 datatype may match them; ``individuals`` and ``live`` exclude each other; more
 than ``max_rows`` rows are an error that asks for a constant, never a

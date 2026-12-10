@@ -18,7 +18,7 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
-from ...relational_algebra import (ColumnInt, NaryNaturalJoin,
+from ...relational_algebra import (ColumnInt, Difference, NaryNaturalJoin,
                                    Product, Projection,
                                    RelationalAlgebraOptimiser,
                                    PushInSelections, RelationalAlgebraSolver,
@@ -291,6 +291,18 @@ class PushToSources(ExpressionWalker):
         ):
             return join
         return parts[0] if len(parts) == 1 else NaryNaturalJoin(tuple(parts))
+
+    @add_match(Difference)
+    def difference(self, difference):
+        rows = self._rows(difference)
+        if rows is None:  # not asked at once: the rows taken away are those
+            # of its atoms, not of a part of it asked with the constants
+            # of its atoms (a text is then compared by value)
+            left = self.walk(difference.relation_left)
+            if left is difference.relation_left:
+                return difference
+            return Difference(left, difference.relation_right)
+        return difference if rows == difference else rows
 
     @add_match(Expression)
     def part(self, expression):

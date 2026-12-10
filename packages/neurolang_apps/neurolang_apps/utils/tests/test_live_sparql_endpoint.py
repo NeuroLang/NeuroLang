@@ -1000,37 +1000,45 @@ BOUND = [
     ("m2", "worksFor", rdflib.URIRef(EX + "globex")),
     ("m3", "name", rdflib.Literal("zed")),
     ("m3", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("m1", "age", rdflib.Literal(EX + "acme")),
 ]
 
 
-@pytest.mark.parametrize("query, wanted, alone", [
+@pytest.mark.parametrize("query, wanted, alone, minus", [
     # the constant of an atom is bound in VALUES: an IRI, or a text as the
-    # literals it may be (text_languages); the atoms asked one by one, when
-    # another atom of the relation has no constant there, read it whole and
-    # compare by value ("bob"@fr is 'bob', "…/acme" is <…/acme>)
-    ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')",
-     {(EX + "m1", "bob"), (EX + "m2", "acme"), (EX + "m3", "zed")},
-     {(EX + "m2", "acme"), (EX + "m3", "zed")}),
+    # literals it may be (text_languages), and for a column that may be a
+    # literal an IRI as the literals of its text too; the atoms asked one
+    # by one, when another atom of the relation has no constant there, read
+    # it whole and compare by value ("bob"@fr is 'bob', "…/acme" is
+    # <…/acme>, which worksFor, an owl:ObjectProperty, never has)
     (f"ans(x, c) :- worksFor(x, c), Manager(x), ~worksFor(x, '{EX}acme')",
      {(EX + "m1", EX + "acme"), (EX + "m2", EX + "globex"),
       (EX + "m3", EX + "globex")},
-     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}),
-    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
-     {(EX + "m1",)}),
-    # a column all of whose atoms bind it: the same either way
-    ("ans(x) :- name(x, 'acme'), Manager(x)", {(EX + "m2",)}, None),
+     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}, True),
     (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}globex')", {(EX + "m1",)},
-     None),
+     None, True),
+    # a text in a negation is compared by value, not bound
+    ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')",
+     {(EX + "m2", "acme"), (EX + "m3", "zed")}, None, False),
+    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
+     {(EX + "m1",)}, False),
+    # a column all of whose atoms bind it: the same either way
+    ("ans(x) :- name(x, 'acme'), Manager(x)", {(EX + "m2",)}, None, False),
+    # an IRI for a column that may be a literal also matches the literals of
+    # its text (an atom asked alone binds the IRI only)
+    (f"ans(x) :- age(x, '{EX}acme'), Manager(x)", {(EX + "m1",)}, set(),
+     False),
 ])
 def test_the_constant_of_an_atom_is_bound_in_values(
-    endpoint, tmp_path, monkeypatch, query, wanted, alone
+    endpoint, tmp_path, monkeypatch, query, wanted, alone, minus
 ):
     from neurolang_apps.utils.sparql_endpoint import LiveSet
 
     nl = _live(endpoint, tmp_path, BOUND)
     assert set(nl.execute_datalog_program(query)) == wanted
     pushed = [s for s in endpoint.selects if "DISTINCT" in s]
-    assert pushed and any("VALUES" in s for s in pushed)
+    assert any(" MINUS " in s for s in pushed) == minus
+    assert not minus or any("VALUES" in s for s in pushed)
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
     assert set(nl.execute_datalog_program(query)) == (
         wanted if alone is None else alone

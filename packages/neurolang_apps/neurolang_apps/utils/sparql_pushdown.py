@@ -27,7 +27,7 @@ from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Symbol,
 )
 from .sparql_endpoint import (
-    EndpointError, LiveRelation, iri_n3, literal_n3,
+    EndpointError, LiveRelation, iri_n3, literal_n3, literals_n3,
     run_select, term_of, terms_n3,
 )
 
@@ -149,8 +149,9 @@ class SparqlPattern(ExpressionWalker):
     The :class:`Pattern` of a plan of live relations, as the chase
     translates a conjunction (:class:`~nl_core.datalog.translate_to_named_ra.
     TranslateToNamedRAWithNaryJoins`): a relation is a triple pattern, a
-    selection of a column by an IRI a ``VALUES``, by another column a
-    shared variable, a comparison with another constant a filter of the
+    selection of a column by an IRI, or by a text outside a negation (as
+    the literals of ``text_languages`` it may be), a ``VALUES``, by
+    another column a shared variable, a comparison with another constant a filter of the
     rows (and a ``FILTER`` where SPARQL compares as here), a join the
     patterns of its operands sharing the variables of their common
     columns, if they are linked, a negation (:func:`_negated`) a
@@ -161,6 +162,7 @@ class SparqlPattern(ExpressionWalker):
         self.relations = relations
         self.languages = languages
         self.fresh = 0
+        self.negated = False  # walking the operand a difference takes away
 
     def _variable(self):
         self.fresh += 1
@@ -219,10 +221,21 @@ class SparqlPattern(ExpressionWalker):
         variable = self._column(pattern, left)
         if right.type in COLUMNS:
             return pattern.renamed(self._column(pattern, right), variable)
+        if self.negated and isinstance(right.value, str) and (
+            iri_n3(right.value) is None
+        ):
+            raise NotPushed("a text in a negation, compared by value")
         terms = terms_n3(right.value, self.languages)
+        if terms is not None and not pattern.is_iri(variable) and (
+            iri_n3(right.value) is not None
+        ):  # a literal of the text of the IRI is the IRI by value
+            literals = literals_n3(right.value, self.languages)
+            if literals is None:
+                raise NotPushed("an IRI whose text a query cannot write")
+            terms += " " + literals
         if left.type is ColumnInt and terms is not None:
             # the constant of an atom: an IRI, or the literals a text may be
-            # (``text_languages``), as an atom asked alone binds it
+            # (``text_languages``), the terms a row may have for it
             pattern = pattern._replace(
                 values=pattern.values + ((variable, terms),)
             )
@@ -302,7 +315,11 @@ class SparqlPattern(ExpressionWalker):
     @add_match(Difference, _negated)
     def difference(self, difference):
         left = self.walk(difference.relation_left)
-        right = self.walk(difference.relation_right)
+        self.negated = True
+        try:
+            right = self.walk(difference.relation_right)
+        finally:
+            self.negated = False
         if not (left.named and right.named) or not left.columns or (
             dict(left.columns).keys() != dict(right.columns).keys()
         ) or right.filters or not all(

@@ -390,14 +390,21 @@ def terms_n3(constant, languages):
     for another constant, or a text a query cannot write
     (:func:`literal_n3`)."""
     iri = iri_n3(constant)
-    if iri is not None or not isinstance(constant, str) or literal_n3(
-        rdflib.Literal(constant)
-    ) is None:
+    if iri is not None or not isinstance(constant, str):
         return iri
+    return literals_n3(constant, languages)
+
+
+def literals_n3(text, languages):
+    """The N3 of the literals the *text* is at an endpoint (see
+    :func:`terms_n3`), or None for a text a query cannot write
+    (:func:`literal_n3`)."""
+    if literal_n3(rdflib.Literal(text)) is None:
+        return None
     return " ".join(map(literal_n3, (
-        rdflib.Literal(constant),
-        rdflib.Literal(constant, datatype=rdflib.XSD.string),
-        *(rdflib.Literal(constant, lang=tag) for tag in languages),
+        rdflib.Literal(text),
+        rdflib.Literal(text, datatype=rdflib.XSD.string),
+        *(rdflib.Literal(text, lang=tag) for tag in languages),
     )))
 
 
