@@ -6,6 +6,7 @@ Complements QueryBuilderDatalog class with probabilistic capabilities
 2- solve probabilistic queries
 """
 import collections
+import contextlib
 import functools
 import random
 import typing
@@ -804,7 +805,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         show_rewritten: bool = False,
         dry_run: bool = False,
         show_ra=False,
-        open_world_rewritten: bool = False,
     ) -> Tuple[AbstractSet, Optional[ir.Symbol]]:
         """
         [Internal usage - documentation for developers]
@@ -903,25 +903,23 @@ class NeurolangPDL(QueryBuilderDatalog):
                 finally:
                     self._bridging = False
         # a conditional body is solved through a rule, rewritten then
-        open_world = (
-            self._open_world_rules(tuple(
+        with self._open_world_scope(
+            () if isinstance(predicate, Condition) else tuple(
                 rule for atom in extract_logic_atoms(predicate.expression)
                 for rule in iter_implications(
                     self.program_ir.symbol_table.get(atom.functor)
                 )
-            ))
-            if self.program_ir.open_world_predicates
-            and not open_world_rewritten
-            and not isinstance(predicate, Condition) else ()
-        )
-        if open_world:
-            with self.scope:
-                self._rewrite_open_world_negations(open_world)
-                return self._execute_query(
-                    head, predicate, show_rewritten=show_rewritten,
-                    dry_run=dry_run, show_ra=show_ra,
-                    open_world_rewritten=True,
-                )
+            )
+        ):
+            return self._execute_rewritten_query(
+                head, predicate, show_rewritten, dry_run, show_ra
+            )
+
+    def _execute_rewritten_query(
+        self, head, predicate, show_rewritten, dry_run, show_ra
+    ):
+        """The query of :meth:`_execute_query`, after the negations of the
+        open-world ontologies are rewritten."""
         if _has_probability(head):
             return self._execute_probabilistic_head_query(
                 head, predicate, show_rewritten=show_rewritten,
@@ -1000,6 +998,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             return self._solve_query_rule(
                 head, query, query_pred_args, show_rewritten, dry_run, show_ra
             )
+
+    @contextlib.contextmanager
+    def _open_world_scope(self, query=None):
+        """Within a scope where the negations of open-world predicates of
+        the rules ``query`` reach, or all, are rewritten, none if there
+        are no such predicates (see ``_rewrite_open_world_negations``)."""
+        open_world = self._open_world_rules(query)
+        if not open_world:
+            yield
+            return
+        with self.scope:
+            self._rewrite_open_world_negations(open_world)
+            yield
 
     def _open_world_rules(self, query=None):
         """The rules of the program with a negation of a predicate of an
@@ -1267,29 +1278,27 @@ class NeurolangPDL(QueryBuilderDatalog):
                     fresh.expression
                 ].formulas[0]
                 prepared.append((head, variables, rule))
-            open_world = self._open_world_rules(
+            with self._open_world_scope(
                 tuple(rule for _, _, rule in prepared)
-            )
-            if open_world:
-                self._rewrite_open_world_negations(open_world)
-            rewritten = [
-                self._rewrite_or_keep(rule) for _, _, rule in prepared
-            ]
-            with self.scope:
-                self.program_ir.walk(
-                    self._union_of_rules(rules for _, rules in rewritten)
-                )
-                goals = [goal for goal, _ in rewritten]
-                if self._handle_rewritten_output(
-                    goals, show_rewritten, dry_run
-                ):
-                    return None
-                solution = self._solve(goals)
-            return [
-                self._joint_answer(head, variables, rule, goal, solution)
-                for (head, variables, rule), (goal, _)
-                in zip(prepared, rewritten)
-            ]
+            ):
+                rewritten = [
+                    self._rewrite_or_keep(rule) for _, _, rule in prepared
+                ]
+                with self.scope:
+                    self.program_ir.walk(
+                        self._union_of_rules(rules for _, rules in rewritten)
+                    )
+                    goals = [goal for goal, _ in rewritten]
+                    if self._handle_rewritten_output(
+                        goals, show_rewritten, dry_run
+                    ):
+                        return None
+                    solution = self._solve(goals)
+                return [
+                    self._joint_answer(head, variables, rule, goal, solution)
+                    for (head, variables, rule), (goal, _)
+                    in zip(prepared, rewritten)
+                ]
 
     def _rewrite_or_keep(self, query):
         """
@@ -1565,13 +1574,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
-        open_world = self._open_world_rules()
-        if open_world:
-            with self.scope:
-                self._rewrite_open_world_negations(open_world)
-                return self.solve_all(show_ra=show_ra)
-        solution_ir = self._solve(show_ra=show_ra)
-        return self._solution_to_named_sets(solution_ir)
+        with self._open_world_scope():
+            solution_ir = self._solve(show_ra=show_ra)
+            return self._solution_to_named_sets(solution_ir)
 
     def _solve(self, query=None, show_ra=False, stratum_solver=None):
         """
