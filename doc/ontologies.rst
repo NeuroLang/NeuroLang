@@ -134,10 +134,18 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``p(x, y) → p(y, x)``
    * - ``p a owl:TransitiveProperty``
      - ``p(x, y) ∧ p(y, z) → p(x, z)``
+   * - ``C owl:disjointWith D``, ``C ⊑ ¬D`` (``complementOf``), each
+       pair of an ``owl:AllDisjointClasses``
+     - ``C(x) ∧ D(x) → ⊥``, read for :ref:`ontologies-open-negation`
+       only
+   * - ``p owl:propertyDisjointWith q``, each pair of an
+       ``owl:AllDisjointProperties``
+     - ``p(x, y) ∧ q(x, y) → ⊥``, likewise
 
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
-query can walk the hierarchy itself.  ``unionOf``, ``complementOf``,
+query can walk the hierarchy itself.  ``unionOf``, ``complementOf`` of a
+class expression, disjointness of a class expression,
 ``equivalentClass``, enumerated classes and cardinality restrictions are
 read with a warning and dropped, as is a property axiom on a class
 expression, such as the range ``A ⊔ B`` or the anonymous inverse
@@ -496,6 +504,75 @@ rewritings of its body.  ``ans(count(x)) :- headOf(x, y)`` gives 2, Ana and
 Juan.  ``ans(x, count(y)) :- headOf(x, y)`` gives ``('Ana', 1)`` and no row
 for Juan, whose department is unnamed: a count over an ontology predicate
 is a lower bound on the count in any world of the ontology.
+
+.. _ontologies-open-negation:
+
+Open-world negation
+~~~~~~~~~~~~~~~~~~~
+
+An ontology loaded with ``--negation open`` (``negation="open"`` from
+Python, ``negation: open`` in an engine's ``ontologies``) changes what
+``~`` means for its classes and properties, those it declares and those
+its axioms name, and for them only: ``~C(x)`` holds when the ontology and
+the facts *entail* that ``x`` is not a ``C``, not when ``C(x)`` is merely
+missing.  The default, ``closed``, keeps the negation as failure above, so
+that existing programs do not change.  NeuroLang reads only the
+disjointness axioms for this, those that entail a negative fact on a named
+class.  For each axiom ``D ⊓ E ⊑ ⊥``,
+NeuroLang rewrites the query ``q(x) :- D(x)`` with the constraints whose
+body is one atom; each atom ``C(x)`` of a rewriting entails ``D(x)``, so
+that ``E(x)`` and ``C(x)`` cannot hold together.  ``~C(x)`` is then the
+disjunction of these atoms ``E(x)``, the classes disjoint with ``C``, with
+one of its superclasses, or with the domain of a property that ``C``
+makes its members have (``C ⊑ ∃p.B``), and likewise for a property
+through its superproperties, inverses, domains and ranges.  Each ``E(x)``
+is answered with the ontology as any atom, so the subclasses of ``E``
+count.  Every answer is certain, if the ontology is consistent: a world of
+the ontology in which ``x`` is an ``E`` cannot make it a ``C``.  An
+inconsistent ontology entails everything, which NeuroLang does not check.  The answers are all the certain ones when
+the constraints have a body of one atom, as in DL-Lite, and ``C`` is
+satisfiable: if the facts make ``x`` no such ``E``, a world adds ``C(x)``
+without contradiction.  An exclusion reached through a constraint whose
+body has several atoms, as ``allValuesFrom`` (``C ⊑ ∀p.B``, with ``B``
+disjoint with ``E`` and ``p(x, y) ∧ E(y)`` known) or a transitive
+property, is not used, which loses answers, never adds one.  So is the
+emptiness of an unsatisfiable class, as one disjoint with itself or with
+``owl:Thing``: its negation holds of what the facts make its disjoint
+classes, not of everything.
+
+The rewriting is done before the program is stratified: a rule with
+``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
+them, which makes the negation probabilistic.  With one disjoint atom the
+rule reads it in place of the negation; with several, its head reads an
+auxiliary predicate with a rule for each, so that an aggregation, or a
+probability, of the head is over their union.  With ``staff.ttl`` stating
+``:Staff owl:disjointWith :Student``, ``:Professor rdfs:subClassOf
+:Staff``, ``:Staff`` and ``:Student`` subclasses of ``:Person``, and the
+individuals ``:ann a :Staff``, ``:bob a :Professor``, ``:cid a :Student``
+and ``:dan a :Person``:
+
+.. nl-repl::
+    :norun:
+
+    .ontology staff.ttl --individuals --negation open
+    ans(x) :- Person(x), ~Student(x)
+
+returns ``http://ex.org/ann`` and ``http://ex.org/bob``, those the facts
+make Staff, and not ``http://ex.org/dan``, whom the facts say nothing of
+and ``closed`` would return.  In the same body, the negation of a stored
+relation, of a rule, even one reading the ontology, or of a class of an
+ontology loaded ``closed`` stays negation as failure; the disjointness
+axioms of every ontology loaded are read.  As any negation, every variable
+of ``~C(x)`` must occur in a positive atom of the body.  It negates an
+atom, of the arity of ``C``: the negation of a formula, such as
+``~p(x, _)`` with its anonymous variable, is refused.
+
+A class or property with no disjointness axiom on it, or on what it
+entails, gives *no row*: in an open world nothing entails that ``x`` is
+not a ``C``.  Most real ontologies state few disjointness axioms (the
+Cognitive Atlas states none), so ``open`` mostly answers nothing; it is
+meant for ontologies that state what their classes exclude.  For data
+that list every member of a class, a closed world, keep ``closed``.
 
 Ontologies and probabilities
 ----------------------------
@@ -899,22 +976,27 @@ What would confirm and what limits this
 The completeness claim rests on an argument and on 2,265 random queries,
 not on a mechanised proof.  The W3C OWL test cases [OWLTest2004]_ check
 the reading of OWL itself: of the 84 tests of the approved and proposed
-archives, the 8 entailment and non-entailment tests whose premises are in
+archives, the 10 entailment and non-entailment tests whose premises are in
 the fragment NeuroLang reads and whose conclusion is a set of facts on
 individuals (on ``allValuesFrom``, ``someValuesFrom``, ``inverseOf``,
-``SymmetricProperty``, ``TransitiveProperty`` and an unread
-``owl:imports``) pass, as ``test_w3c_owl_tests.py``.  The 76 others are
-skipped, each with its reason in
+``SymmetricProperty``, ``TransitiveProperty``, an unread ``owl:imports``,
+and ``disjointWith``, whose ``owl:differentFrom`` conclusion is checked
+with the open-world negation) pass, as ``test_w3c_owl_tests.py``.  The 74
+others are skipped, each with its reason in
 ``frontend/tests/w3c_owl_tests/skipped.tsv``: 13 consistency and
 inconsistency tests (NeuroLang does not check consistency), 7 on
-``owl:imports``, 5 not about an OWL feature, 44 whose premises use what
+``owl:imports``, 5 not about an OWL feature, 41 whose premises use what
 NeuroLang does not read (functional and inverse functional properties,
 ``owl:samePropertyAs``, cardinalities, equality of individuals and
-classes, ``unionOf``, ``complementOf``, ``oneOf``, ``disjointWith``,
-``intersectionOf`` other than as a superclass, a class expression as a
-subclass) and 7 whose conclusion is an axiom on classes or properties
-rather than a query.  The OWL 2 test repository no longer
-resolves.  A cross-check against an OWL reasoner, such as
+classes, ``unionOf``, ``oneOf``, ``intersectionOf`` other than as a
+superclass, a class expression as a subclass) and 8 whose conclusion is
+an axiom on classes or properties rather than a query.  The OWL 2 test
+repository no longer resolves: ``AllDisjointClasses``,
+``propertyDisjointWith``, ``AllDisjointProperties`` and the
+``complementOf`` of a named class, which no test of the two archives
+concludes on individuals from, are checked by NeuroLang's own tests only,
+as is that two classes without a disjointness axiom entail no negation.
+A cross-check against an OWL reasoner, such as
 HermiT or Konclude, on ontologies with instances of the Cognitive Atlas,
 would test it at scale.  The termination of the rewriting on recursive
 ``allValuesFrom`` is not guaranteed.  A Datalog rewriting of the anonymous

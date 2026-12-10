@@ -34,11 +34,9 @@ approved/cardinality/Manifest002	PositiveEntailmentTest	premises use owl:maxCard
 approved/cardinality/Manifest003	PositiveEntailmentTest	premises use owl:cardinality
 approved/cardinality/Manifest004	PositiveEntailmentTest	premises use owl:maxCardinality
 approved/cardinality/Manifest005	PositiveEntailmentTest	premises use owl:cardinality
-approved/complementOf/Manifest001	PositiveEntailmentTest	premises use owl:complementOf
+approved/complementOf/Manifest001	PositiveEntailmentTest	conclusion is an axiom on classes (TBox): B owl:complementOf A
 approved/differentFrom/Manifest001	PositiveEntailmentTest	premises use owl:differentFrom
 approved/differentFrom/Manifest002	PositiveEntailmentTest	premises use owl:AllDifferent
-approved/disjointWith/Manifest001	PositiveEntailmentTest	premises use owl:disjointWith
-approved/disjointWith/Manifest002	PositiveEntailmentTest	premises use owl:disjointWith
 approved/distinctMembers/Manifest001	PositiveEntailmentTest	premises use owl:distinctMembers
 approved/imports/Manifest001	ImportEntailmentTest	owl:imports is not read
 approved/imports/Manifest003	ImportEntailmentTest	owl:imports is not read

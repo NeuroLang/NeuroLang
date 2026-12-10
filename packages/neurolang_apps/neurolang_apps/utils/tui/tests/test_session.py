@@ -929,6 +929,17 @@ def test_drop_refuses_a_predicate_of_an_ontology(app, ontology):
     assert _employees(app) == {("alice",)}
 
 
+def test_ontology_negation_open(app, ontology):
+    """``--negation open`` makes the negation of the classes of the
+    ontology the entailed one; another value is refused."""
+    app._handle_dot_command(f".ontology {ontology} --negation certain")
+    assert "negation is one of closed, open" in _said(app) and app.failed
+    app._handle_dot_command(f".ontology {ontology} --negation open")
+    assert {"Employee", "Manager"} <= {
+        s.name for s in app._nl.program_ir.open_world_predicates
+    }
+
+
 @pytest.mark.parametrize(
     "arguments, message",
     [

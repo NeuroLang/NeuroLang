@@ -749,8 +749,9 @@ def cmd_load(app, arg: str) -> None:
 
 ONTOLOGY_USAGE = (
     ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
-    "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--live] [--individuals] [--names local|prefixed]"
+    "[--format FORMAT] [--negation closed|open] | .ontology ENDPOINT "
+    "--query CONSTRUCT|--graph IRI|--classes-under IRI [--live] "
+    "[--individuals] [--names local|prefixed] [--negation closed|open]"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -782,7 +783,8 @@ def cmd_ontology(app, arg: str) -> None:
     try:
         words, options = split_args(
             arg, {"--individuals": 0, "--live": 0, "--names": 1,
-                  "--format": 1, **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+                  "--format": 1, "--negation": 1,
+                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
@@ -794,8 +796,9 @@ def cmd_ontology(app, arg: str) -> None:
         return
     entry = {"url": words[0], "names": names,
              "individuals": "--individuals" in options}
-    if "--format" in options:
-        entry["format"] = options["--format"][0]
+    for option in ("--format", "--negation"):
+        if option in options:
+            entry[option[2:]] = options[option][0]
     for option, key in _ENDPOINT_OPTIONS.items():
         if option in options:
             entry[key] = options[option][0]

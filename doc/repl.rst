@@ -231,7 +231,10 @@ file, or downloads an address into the engines' data directory:
 ``--individuals`` also loads every triple as a fact, ``--names prefixed``
 names the predicates by the prefixes of the file (``pv:Employee``) rather
 than by their local name, and ``--format`` gives the format of the file
-(``turtle``, ``xml``...) when its extension does not.  With ``--query
+(``turtle``, ``xml``...) when its extension does not.  ``--negation
+open`` makes ``~`` of the ontology's classes and properties hold of what
+its disjointness axioms entail rather than of what is not derived
+(:ref:`ontologies-open-negation`).  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
 SPARQL endpoint, of which only these triples are read
 (:ref:`ontologies-from-an-endpoint`)::
@@ -397,7 +400,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] [--format FORMAT] [--negation closed|open]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_)

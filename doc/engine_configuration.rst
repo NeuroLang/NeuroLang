@@ -201,8 +201,12 @@ may specify the following keys, all of them optional:
 - ``ontologies`` — list of OWL/RDF ontologies to load: ``url`` (a URL or
   a local path), ``urls`` (several files loaded together), or the triples
   of a SPARQL endpoint (see :ref:`ontologies-from-an-endpoint` below), and
-  the ``format``, ``individuals`` and ``names`` options of
-  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`
+  the ``format``, ``individuals``, ``names`` and ``negation`` options of
+  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; ``negation:
+  open`` makes ``~`` of the ontology's classes and properties hold of what
+  its disjointness axioms entail, and of nothing without one, where the
+  default, ``closed``, is negation as failure (see
+  :ref:`ontologies-open-negation`); another value is refused
 - ``text_embeddings`` — semantic search over document texts, registered as
   a similarity function (see :ref:`text-embeddings-section` below)
 - ``predicates`` — schema metadata (arity, column names, description) used
