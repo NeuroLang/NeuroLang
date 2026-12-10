@@ -2185,6 +2185,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         sparql_endpoint.register_live_relations(
             nl, entry, before, bound_before, labels
         )
+        _phase_builtins(nl, {
+            "builtins": sparql_endpoint.limits_of(entry)["live_builtins"]
+        })  # the text functions its labels are searched with
     return sorted(set(nl.ontology_predicates) - known)
 
 

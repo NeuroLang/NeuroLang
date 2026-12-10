@@ -141,7 +141,9 @@ def test_openrouter_marks_each_system_message_of_claude_for_the_cache(
         [{"type": "text", "text": "The task.", "cache_control": cached}],
     ]
     assert bodies[0]["messages"][2]["content"] == "Go."
-    assert bodies[1]["messages"][0]["content"] == "The predicates."
+    assert bodies[1]["messages"][0]["content"] == (
+        "The predicates.\n\nThe task."
+    )  # one system message for the others (one_system_message)
 
 
 def test_anthropic_caches_each_system_message_apart(monkeypatch):
@@ -451,3 +453,36 @@ def test_effort_is_sent_only_when_set(monkeypatch, api, field, body_of):
     assert field not in bodies[0]
     assert body_of(bodies[1]) == ("high" if api == "openai"
                                   else {"effort": "high"})
+
+
+@pytest.mark.parametrize("model, system_messages", [
+    ("qwen-3.8-27b", 1), ("anthropic/claude-sonnet-5.5", 2),
+])
+def test_open_models_get_one_system_message(
+    monkeypatch, model, system_messages
+):
+    """Consecutive system messages that start a conversation are sent as
+    one to a model whose chat template takes no other (Qwen behind
+    LiteLLM); Claude's are kept apart for its cache."""
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "ok"}}],
+        })
+
+    monkeypatch.setenv("TEST_LLM_KEY", "secret")
+    provider = ProviderConfig(
+        "p", "openai", model, "https://llm.test/v1",
+        api_key_env="TEST_LLM_KEY",
+    )
+    llm = make_client(provider, transport=httpx.MockTransport(handler))
+    llm.complete([
+        {"role": "system", "content": "engine"},
+        {"role": "system", "content": "check"},
+        {"role": "user", "content": "question"},
+    ])
+    roles = [m["role"] for m in bodies[0]["messages"]]
+    assert roles.count("system") == system_messages
+    assert roles[-1] == "user"
