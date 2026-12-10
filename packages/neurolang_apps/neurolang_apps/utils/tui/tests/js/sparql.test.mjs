@@ -49,6 +49,7 @@ test("the Accept header weighs each format less than the one before", () => {
 test("the query asked when the page gives only an address is a CONSTRUCT, which a load bounds", async () => {
   const { SETTINGS } = await import("../../../../../../../doc/_static/repl/settings.js");
   assert.match(SETTINGS.sparql.default_query, /^CONSTRUCT /);
+  assert.match(SETTINGS.sparql.default_query, /owl#ObjectProperty/); // the properties are predicates too
   assert.ok(1 <= SETTINGS.sparql.records && SETTINGS.sparql.records <= SETTINGS.sparql.max_records);
 });
 

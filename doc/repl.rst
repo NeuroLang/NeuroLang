@@ -259,8 +259,9 @@ included, under one item, ``ontology NAME``, that a click opens; it counts
 as one of the Guide's 200 items, and has a filter box of its own.
 **SPARQL endpoint**, next to Upload data, asks an
 endpoint from the browser (the endpoint must allow the page, CORS): the
-triples of a ``CONSTRUCT`` query, or, without one, the class hierarchy of
-the endpoint (``sparql.default_query`` of ``settings.yaml``), are uploaded
+triples of a ``CONSTRUCT`` query, or, without one, the object properties and
+the class hierarchy of the endpoint, in this order (``sparql.default_query`` of
+``settings.yaml``; the records asked may cut the last ones), are uploaded
 as an ontology file named after the host and the query, which
 ``.ontology NAME`` loads.  *Records* is the most solutions asked (the
 query's ``LIMIT``, unless it has its own): ``sparql.records`` by default,
