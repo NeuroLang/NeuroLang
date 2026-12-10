@@ -1638,3 +1638,32 @@ def test_a_case_function_is_a_pre_filter_if_the_entry_allows_it(
     assert {n for _, n in answer} == {"acme"}
     (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
     assert ("LCASE(STR(" in select) == pushed
+
+
+def test_a_live_load_adds_the_text_functions_it_does_not_replace(
+    endpoint, tmp_path
+):
+    """The ``live_builtins`` are in the engine after a live load, but a
+    name the program has bound already is left alone."""
+    nl = NeurolangPDL()
+    nl.add_symbol(lambda text: "mine", name="lcase")
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    answer = nl.execute_datalog_program(
+        "ans(x, n) :- worksFor(x, c), name(x, n), "
+        "str_contains(ucase(n), 'ACM')"
+    )
+    assert {n for _, n in answer} == {"acme"}
+    assert nl.symbol_table["lcase"].value("Z") == "mine"
+
+
+@pytest.mark.parametrize("builtins", ["lcase", ["no_such_function"]])
+def test_live_builtins_are_names_of_builtins(endpoint, tmp_path, builtins):
+    with pytest.raises(EndpointError, match="live_builtins"):
+        engine_registry.load_ontology_entry(
+            NeurolangPDL(),
+            {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True, "live_builtins": builtins}, tmp_path, "engine",
+        )

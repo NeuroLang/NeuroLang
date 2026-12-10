@@ -84,7 +84,8 @@ def _retry_delay(response, attempt: int) -> float:
 def one_system_message(messages: list) -> list:
     """The *messages* with the system messages that start them made one:
     the chat templates of many open models (Qwen behind LiteLLM, vLLM)
-    refuse a system message that is not the first, or a second one."""
+    refuse a system message that is not the first, or a second one. Those
+    that come later in the conversation are left as they are."""
     count = 0
     while count < len(messages) and messages[count]["role"] == "system":
         count += 1

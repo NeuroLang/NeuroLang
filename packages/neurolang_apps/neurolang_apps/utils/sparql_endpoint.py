@@ -609,6 +609,16 @@ def check_live(entry, options):
             raise EndpointError(
                 f"text_languages has {tag!r}, which is not a language tag"
             ) from None
+    from .engine_registry import BUILTIN_SYMBOLS
+
+    builtins = entry.get("live_builtins", ())
+    if isinstance(builtins, str) or not set(builtins) <= set(
+        BUILTIN_SYMBOLS
+    ):
+        raise EndpointError(
+            "live_builtins is a list of builtins of the engines "
+            f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
+        )
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
@@ -620,7 +630,8 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(entry[name]) if isinstance(entry[name], list)
          else entry[name]) for name in DEFAULTS
-        if name in entry and name != "names"  # how it is named, not a limit
+        if name in entry and name not in ("names", "live_builtins")
+        # how it is named, what a load adds: not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
