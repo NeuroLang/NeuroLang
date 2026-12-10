@@ -534,12 +534,12 @@ function showUploads(uploads) {
   $("uploads").replaceChildren(...(rows.length ? rows : [row(["No uploads."])]));
 }
 
-// "$1.20 of $5, 4000 of 200000 tokens, 12 of 300 calls", or "none".
+// "$1.20 of $5, 4000 of 200000 tokens, 12 of 300 LLM calls", or "none".
 function budgetText(budget, used) {
   const parts = [];
   if (budget?.dollars != null) parts.push((used ? "$" + used.dollars.toFixed(2) + " of " : "") + "$" + budget.dollars);
   if (budget?.tokens != null) parts.push((used ? used.tokens + " of " : "") + budget.tokens + " tokens");
-  if (budget?.calls != null) parts.push((used ? used.calls + " of " : "") + budget.calls + " calls");
+  if (budget?.calls != null) parts.push((used ? used.calls + " of " : "") + budget.calls + " LLM calls");
   return parts.join(", ") || "none";
 }
 

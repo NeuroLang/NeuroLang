@@ -225,8 +225,8 @@ class ActivityLog:
         return [dict(row) for row in rows]
 
     def spend(self, since=None, user=None) -> list:
-        """Return the calls, tokens and dollars of the assistant from
-        *since*, of *user* if given, by key (``llm_key``), model and user, the most
+        """Return the calls, tokens and dollars of the assistant from *since*,
+        of *user* if given, by key (``llm_key``), model and user, the most
         first; ``priced``, the answers of them whose dollars are known."""
         where, params = self._where(since, user)
         with self._connect() as db:

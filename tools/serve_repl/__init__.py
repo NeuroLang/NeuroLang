@@ -2709,9 +2709,9 @@ class Users:
             write_json(self.path.with_name("prices.json"), prices)
 
     def budget(self, name: str) -> dict:
-        """The most *name* may spend a month (``dollars``, ``tokens``): as
-        they say, else as the first of their groups, by name, that says;
-        none (``{}``) if no one does."""
+        """The most *name* may spend a month (``dollars``, ``tokens``,
+        ``calls``): as they say, else as the first of their groups, by name,
+        that says; none (``{}``) if no one does."""
         entry = self._entry(name)
         if entry.get("budget"):
             return entry["budget"]

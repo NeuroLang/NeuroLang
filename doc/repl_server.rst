@@ -519,10 +519,10 @@ Analytics API's (an admin key of Anthropic's); it is not read here.
 A user's or group's ``budget`` caps it: once a user has spent their
 dollars, their tokens or their LLM calls (each request to the model; an
 answer makes several, as its tally says) of the month on the assistants of
-the server and of their groups (the key they give in the page is theirs, and not
-counted), their ``.ask`` and ``.llm QUESTION`` are refused until the next
-month, UTC, or until an admin raises it; the account page says how much
-is left, the console how much each user spent.  An answer in progress
+the server and of their groups (the key they give in the page is theirs,
+and not counted), their ``.ask`` and ``.llm QUESTION`` are refused until
+the next month, UTC, or until an admin raises it; the account page says how
+much is left, the console how much each user spent.  An answer in progress
 is not stopped, so a user may pass their budget by one answer; answers
 without a price count their tokens only.
 
