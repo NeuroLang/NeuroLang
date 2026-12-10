@@ -13,14 +13,14 @@ from neurolang.frontend.datalog.standard_syntax import OPERATOR
 from nl_core.datalog.expression_processing import COMPARISONS
 from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.relational_algebra import (
-    ColumnInt, ColumnStr, Difference, NameColumns, Projection, Selection,
-    eq_,
+    ColumnInt, ColumnStr, Difference, GroupByAggregation, NameColumns,
+    Projection, Selection, eq_,
 )
 from nl_core.relational_algebra.optimisers.join_ordering import (
     connected_components, flatten_joins, is_join,
 )
 from nl_core.utils.relational_algebra_set import (
-    NamedRelationalAlgebraFrozenSet,
+    NamedRelationalAlgebraFrozenSet, count_distinct,
 )
 from nl_expr.expression_walker import ExpressionWalker, add_match
 from nl_expr.expressions import (
@@ -59,8 +59,51 @@ SPARQL_OPERATORS = {
 }
 
 
+#: The ``FILTER`` of a builtin of a column (*test*, of its variables
+#: ``{0}``...): a literal that is not a text passes, tested here only, as
+#: does one whose test is an error.
+PUSHED_TEST = (
+    " FILTER(COALESCE({guard}{test}, true))"
+)
+#: A variable that is a literal of a datatype other than a text.
+NOT_TEXT = (
+    "isLiteral({v}) && !(datatype({v}) IN "
+    f"({rdflib.XSD.string.n3()}, {rdflib.RDF.langString.n3()})) || "
+)
+
+#: What an aggregation asks (:func:`fetch_pattern`): the groups by the text
+#: of their terms, the number of distinct texts of the terms counted, and
+#: whether a term is neither an IRI nor a text (``{odd}``), whose value is
+#: not its text: then the rows are asked and aggregated here.
+PUSHED_AGGREGATION = (
+    "SELECT {columns} (MAX(IF({odd}, 1, 0)) AS ?odd) WHERE {{ {where} }} "
+    "{group} LIMIT {limit}"
+)
+#: A term whose value here is not its text (:func:`term_value`).
+NOT_ITS_TEXT = "isBlank({v}) || " + NOT_TEXT[:-len(" || ")]
+
 #: The types of the constants naming a column, by position or by name.
 COLUMNS = (ColumnInt, ColumnStr)
+
+#: A comparison of two variables (*a*, *b*), for the terms SPARQL compares
+#: as the rows are compared here: integers by any comparison, IRIs and
+#: texts with no language by ``!=`` (as by ``=``, a shared variable); the
+#: others pass, compared here only, as do those whose comparison is an error.
+PUSHED_COLUMNS = " FILTER(COALESCE(!({same}) || {a} {operator} {b}, true))"
+#: The terms of *a* and *b* that SPARQL compares as here, by the comparison.
+SAME_TERMS = {
+    function: " || ".join(
+        f"datatype({{a}}) = {datatype} && datatype({{b}}) = {datatype}"
+        for datatype in [rdflib.XSD.integer.n3()]
+        + ([rdflib.XSD.string.n3()] if function is operator.ne else [])
+    ) + (" || isIRI({a}) && isIRI({b})" if function is operator.ne else "")
+    for function in COMPARISONS if function is not operator.eq
+}
+
+
+class Column(str):
+    """The variable a filter compares its variable with, in place of a
+    constant (:meth:`SparqlPattern.comparison`)."""
 
 
 class NotPushed(Exception):
@@ -78,7 +121,8 @@ class Pattern(NamedTuple):
     (*filters*: variable, function, constant; a string or a number may be
     a literal of any language or datatype), the patterns of the rows
     taken away from its own (*minus*), and the variables that are values
-    of properties declared ``owl:ObjectProperty`` (*iris*).
+    of properties declared ``owl:ObjectProperty`` (*iris*), and the
+    ``FILTER`` of the string builtins of its filters (*tests*).
     """
 
     columns: tuple
@@ -89,6 +133,8 @@ class Pattern(NamedTuple):
     merged: tuple = ()
     minus: tuple = ()
     iris: tuple = ()
+    tests: tuple = ()  # (SPARQL with {0}.. for variables, the variables)
+    group: tuple = ()  # the (name, variable) of the groups, of the counts
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -110,11 +156,13 @@ class Pattern(NamedTuple):
             else tuple(r(v) for v in self.columns),
             tuple(tuple(r(t) for t in triple) for triple in self.triples),
             tuple((r(v), i) for v, i in self.values),
-            tuple((r(v), f, c) for v, f, c in self.filters),
+            tuple((r(v), f, Column(r(c)) if isinstance(c, Column) else c)
+                  for v, f, c in self.filters),
             self.named,
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
             tuple(r(v) for v in self.iris),
+            tuple((t, tuple(map(r, vs))) for t, vs in self.tests),
         )
 
 
@@ -158,9 +206,15 @@ class SparqlPattern(ExpressionWalker):
     ``MINUS``. Anything else raises :class:`NotPushed`.
     """
 
-    def __init__(self, relations, languages=()):
+    def __init__(self, relations, languages=(), functions=None):
+        from .engine_registry import builtin_function
+
         self.relations = relations
         self.languages = languages
+        self.functions = {  # the SPARQL of each builtin, by its function
+            builtin_function(name): sparql
+            for name, sparql in (functions or {}).items()
+        }
         self.fresh = 0
         self.negated = False  # walking the operand a difference takes away
 
@@ -253,14 +307,106 @@ class SparqlPattern(ExpressionWalker):
         pattern = self.walk(selection.relation)
         column, constant = selection.formula.args
         variable = self._column(pattern, column)
-        if constant.type in COLUMNS or pattern.is_iri(variable) and (
-            not isinstance(constant.value, str)
-        ):  # the atom refuses an IRI compared with a number
-            raise NotPushed("a comparison of two columns, or of an IRI "
-                            "with a number")
+        if constant.type in COLUMNS:  # of two columns, as a negation is not
+            if self.negated:
+                raise NotPushed("a comparison of two columns in a negation")
+            constant = Constant(Column(self._column(pattern, constant)))
+        elif pattern.is_iri(variable) and not isinstance(constant.value, str):
+            # the atom refuses an IRI compared with a number
+            raise NotPushed("a comparison of an IRI with a number")
         return pattern._replace(filters=pattern.filters + ((
             variable, selection.formula.functor.value, constant.value,
         ),))
+
+    @add_match(
+        Selection(..., FunctionApplication(Constant, (Constant, Constant))),
+        lambda selection: callable(selection.formula.functor.value),
+    )
+    def function(self, selection):
+        """A test of a column with a constant (``str_contains(s, 'x')``):
+        the rows of the endpoint filtered afterwards, as a comparison that
+        SPARQL does not compare is (:func:`fetch_pattern`), and by the
+        endpoint too if the builtin has a SPARQL (``functions``)."""
+        if self.negated:
+            raise NotPushed("a function in a negation")
+        pattern = self.walk(selection.relation)
+        function = selection.formula.functor.value
+        args = selection.formula.args
+        columns = [a for a in args if a.type in COLUMNS]
+        if len(columns) != 1:
+            raise NotPushed("a function of no column, or of two")
+        variable = self._column(pattern, columns[0])
+        at = next(i for i, a in enumerate(args) if a.type in COLUMNS)
+
+        def test(value, constant):
+            return function(*(value if i == at else constant
+                              for i in range(len(args))))
+        constant = args[1 - at].value
+        return self._tested(pattern, variable, test, constant,
+                            self._sparql(function, args, variable))
+
+    @add_match(
+        Selection(..., FunctionApplication(Constant, (
+            FunctionApplication(Constant, (Constant,)), Constant,
+        ))),
+        lambda selection: selection.formula.functor.value in COMPARISONS,
+    )
+    def compared_function(self, selection):
+        """A comparison of a builtin of a column with a constant
+        (``strlen(n) > 5``), filtered as :meth:`function`'s test."""
+        if self.negated:
+            raise NotPushed("a function in a negation")
+        pattern = self.walk(selection.relation)
+        compare = selection.formula.functor.value
+        applied, constant = selection.formula.args
+        (column,) = applied.args
+        if column.type not in COLUMNS or constant.type in COLUMNS:
+            raise NotPushed("a comparison of a function of no column")
+        variable = self._column(pattern, column)
+        function = applied.functor.value
+
+        def test(value, constant):
+            return compare(function(value), constant)
+        sparql = self._sparql(function, applied.args, variable)
+        literal = literal_n3(rdflib.Literal(constant.value))
+        if sparql is not None and literal is not None and isinstance(
+            constant.value, (int, float)
+        ) and not isinstance(constant.value, bool) and compare in (
+            operator.gt, operator.ge  # a length of UTF-16 units or bytes,
+        ):  # as some endpoints count, is at least Python's: a superset
+            sparql = (f"{sparql[0]} {SPARQL_OPERATORS[compare]} "
+                      + literal.replace("{", "{{").replace("}", "}}"),
+                      sparql[1])
+        else:
+            sparql = None
+        return self._tested(pattern, variable, test, constant.value, sparql)
+
+    def _sparql(self, function, args, variable):
+        """The SPARQL of the builtin *function* of *args*, its column the
+        text of *variable* (``{0}``), as ``functions`` writes it, and its
+        variables; or None."""
+        template = self.functions.get(function)
+        rendered = []
+        for arg in args:
+            if arg.type in COLUMNS:
+                rendered.append("STR({0})")
+                continue
+            literal = literal_n3(rdflib.Literal(arg.value))
+            if template is None or literal is None:
+                return None
+            rendered.append(literal.replace("{", "{{").replace("}", "}}"))
+        if template is None:
+            return None
+        return template.format(*rendered), (variable,)
+
+    @staticmethod
+    def _tested(pattern, variable, test, constant, sparql):
+        """*pattern* whose rows *test* filters, by *variable* and
+        *constant*, here, and at the endpoint by *sparql* if not None."""
+        return pattern._replace(
+            filters=pattern.filters + ((variable, test, constant),),
+            tests=pattern.tests + ((() if sparql is None else (sparql,))),
+        )
 
     @add_match(NameColumns)
     def name_columns(self, named):
@@ -297,7 +443,10 @@ class SparqlPattern(ExpressionWalker):
                 joined.merged + pattern.merged,
                 joined.minus + pattern.minus,
                 joined.iris + pattern.iris,
+                joined.tests + pattern.tests,
             )
+            if joined.group or pattern.group:
+                raise NotPushed("a join of an aggregation")
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
                 right = both.columns[size + i][1]
@@ -340,6 +489,46 @@ class SparqlPattern(ExpressionWalker):
             right = right.renamed(dict(right.columns)[name], variable)
         return left._replace(minus=left.minus + (right,))
 
+    @add_match(GroupByAggregation)
+    def aggregation(self, aggregation):
+        """A ``count`` of the rows of a pattern grouped by columns, by the
+        text of their terms (:func:`fetch_pattern`), if its rows are
+        filtered by the endpoint only: a filter of a text bound in
+        ``VALUES`` is."""
+        pattern = self.walk(aggregation.relation)
+        if self.negated or not pattern.named or pattern.tests or not all(
+            f is eq_.value and self._bound(pattern, v, c)
+            for v, f, c in pattern.filters
+        ):
+            raise NotPushed("an aggregation of rows filtered here")
+        counts = []
+        for member in aggregation.aggregate_functions:
+            function = member.fun_exp
+            if not isinstance(function, FunctionApplication) or not (
+                isinstance(function.functor, Constant)
+                and function.functor.value is count_distinct
+                and len(function.args) == 1
+            ):
+                raise NotPushed("an aggregation other than count")
+            counts.append((member.dst_column.value,
+                           self._column(pattern, function.args[0])))
+        groups = tuple(
+            (c.value, self._column(pattern, c)) for c in aggregation.groupby
+        )
+        return pattern._replace(
+            columns=groups + tuple(counts), filters=(),
+            group=(groups, tuple(counts)),
+        )
+
+    def _bound(self, pattern, variable, text):
+        """Whether *variable* is bound in ``VALUES`` to the terms of
+        *text* (:meth:`selection`), each of which equals it."""
+        terms = terms_n3(text, self.languages)
+        return terms is not None and any(
+            v == variable and (t == terms or t.startswith(terms + " "))
+            for v, t in pattern.values
+        )
+
     @add_match(Expression)
     def other(self, expression):
         raise NotPushed(f"{type(expression).__name__}, which has no SPARQL "
@@ -354,12 +543,15 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     filtered afterwards by the comparisons with constants that are not
     IRIs, which raise a ``TypeError`` for values Python does not compare.
     """
+    if pattern.group:
+        return _fetch_aggregation(relation, pattern)
     names = [name for name, _ in pattern.columns]
     if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
     variables = list(dict.fromkeys(
         [v for _, v in pattern.columns] + [v for v, _, _ in pattern.filters]
+        + [c for _, _, c in pattern.filters if isinstance(c, Column)]
     ))
     bindings, most = run_select(
         relation,
@@ -377,11 +569,48 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
-        if all(f(row[position[v]], c) for v, f, c in pattern.filters)
+        if all(f(row[position[v]], row[position[c]] if isinstance(
+            c, Column
+        ) else c) for v, f, c in pattern.filters)
     }
     return NamedRelationalAlgebraFrozenSet(names, {
         tuple(row[position[v]] for _, v in pattern.columns) for row in rows
     })
+
+
+def _fetch_aggregation(relation, pattern):
+    """The rows of the aggregation of *pattern* (``group``): the terms of
+    the groups and those counted, by their text, are compared as here if
+    all are IRIs or texts; else :class:`EndpointError`, and the rows are
+    asked and aggregated here."""
+    groups, counts = pattern.group
+    keys = [f"?g{i}" for i in range(len(groups))]
+    terms = [v for _, v in groups + counts]
+    bindings, most = run_select(relation, lambda limit: PUSHED_AGGREGATION.format(
+        columns=" ".join(keys + [
+            f"(COUNT(DISTINCT STR({v})) AS ?c{i})"
+            for i, (_, v) in enumerate(counts)
+        ]),
+        odd=" || ".join(NOT_ITS_TEXT.format(v=v) for v in terms),
+        where=_where(pattern),
+        group=" ".join(["GROUP BY"] * bool(groups) + [
+            f"(STR({v}) AS {k})" for k, (_, v) in zip(keys, groups)
+        ]),
+        limit=limit,
+    ))
+    if len(bindings) > most:
+        raise EndpointError(f"more than {most} groups (max_rows)")
+    if any(term_value(term_of(row["odd"])) for row in bindings if "odd" in row):
+        raise EndpointError("a term that is neither an IRI nor a text")
+    rows = {
+        tuple(term_value(term_of(row[k[1:]])) for k in keys)
+        + tuple(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
+        for row in bindings
+    }
+    return NamedRelationalAlgebraFrozenSet(
+        [name for name, _ in groups + counts],
+        {row for row in rows if all(row[len(keys):])},  # no group: no rows
+    )
 
 
 def _where(pattern: Pattern) -> str:
@@ -394,6 +623,12 @@ def _where(pattern: Pattern) -> str:
     triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
     filters = ""
     for v, f, c in pattern.filters:
+        if isinstance(c, Column) and f in SAME_TERMS:
+            filters += PUSHED_COLUMNS.format(
+                same=SAME_TERMS[f].format(a=v, b=c), a=v, b=c,
+                operator=SPARQL_OPERATORS[f],
+            )
+            continue
         if type(c) not in PUSHED_LITERALS:
             continue
         datatype, value, comparisons = PUSHED_LITERALS[type(c)]
@@ -406,6 +641,11 @@ def _where(pattern: Pattern) -> str:
                 value=value.format(v=v, datatype=datatype),
                 operator=SPARQL_OPERATORS[f], constant=constant,
             )
+    for test, variables in pattern.tests:
+        filters += PUSHED_TEST.format(
+            guard="".join(NOT_TEXT.format(v=v) for v in variables),
+            test=test.format(*variables),
+        )
     return clauses + triples + filters + "".join(
         f" MINUS {{ {_where(m)} }}" for m in pattern.minus
     )

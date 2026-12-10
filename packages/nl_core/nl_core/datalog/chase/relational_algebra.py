@@ -5,6 +5,7 @@ from functools import wraps
 from typing import AbstractSet, Callable
 
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     ProjectionOverMissingColumnsError,
     UnboundVariablesError,
@@ -18,7 +19,8 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
-from ...relational_algebra import (ColumnInt, Difference, NaryNaturalJoin,
+from ...relational_algebra import (ColumnInt, Difference, GroupByAggregation,
+                                   NaryNaturalJoin,
                                    Product, Projection,
                                    RelationalAlgebraOptimiser,
                                    PushInSelections, RelationalAlgebraSolver,
@@ -259,7 +261,9 @@ class PushToSources(ExpressionWalker):
         """The rows the source of *expression* gives for it, *expression*
         if it refuses it, or None."""
         source, atoms = self._source(expression), _relations_of(expression)
-        if source is None or len(atoms) < 2:
+        if source is None or len(atoms) < 2 and not isinstance(
+            expression, GroupByAggregation
+        ):  # an atom alone is asked as it is, unless aggregated
             return None
         key = source, expression, self.atoms
         if key not in self.cache:
@@ -303,6 +307,18 @@ class PushToSources(ExpressionWalker):
                 return difference
             return Difference(left, difference.relation_right)
         return difference if rows == difference else rows
+
+    @add_match(GroupByAggregation)
+    def aggregation(self, aggregation):
+        rows = self._rows(aggregation)
+        if rows is not None and rows is not aggregation:
+            return rows
+        relation = self.walk(aggregation.relation)  # aggregated here
+        if relation is aggregation.relation:
+            return aggregation
+        return GroupByAggregation(
+            relation, aggregation.groupby, aggregation.aggregate_functions
+        )
 
     @add_match(Expression)
     def part(self, expression):
@@ -524,10 +540,58 @@ class ChaseNamedRelationalAlgebraMixin:
             if read is not None and k not in read:
                 symbol_table[k] = stored  # asked with its source's others
             else:
-                symbol_table[k] = self._on_demand_rows(
-                    k, stored.value, self._relational_atoms(predicates)
-                )
+                symbol_table[k] = self._on_demand_rows(k, stored.value, (
+                    self._bound_by_others(k, predicates, symbol_table)
+                ))
         return symbol_table
+
+    def _bound_by_others(self, functor, predicates, symbol_table):
+        """The relational atoms of *predicates*, with a bind join for the
+        atom of the on-demand *functor* if it has no constant: the values
+        of one of its variables in another positive atom of the body, of a
+        relation not on demand, at most ``[CHASE] bind_rows`` of them, the
+        fewest, are each the constant of an atom of *functor*, so that its
+        source is asked for the rows of those values only."""
+        atoms = self._relational_atoms(predicates)
+        own = [atom for atom in atoms if atom.functor == functor]
+        sourced = self._sourced_relations()
+        if len(own) != 1 or any(
+            isinstance(a, Constant) for a in own[0].args
+        ) or functor in sourced and (
+            self._asked_rows(functor) is not None  # its source gave them
+        ):
+            return atoms
+        most = config.getint("CHASE", "bind_rows")
+        best = None
+        for other in predicates:  # positive: a negated atom binds nothing
+            if other not in atoms or other.functor == functor or (
+                other.functor in sourced
+            ):
+                continue
+            relation = symbol_table[other.functor].value
+            if relation.is_empty() or len(relation) > most:
+                continue
+            for column, variable in enumerate(own[0].args):
+                if variable not in other.args:
+                    continue
+                values = {value for (value,) in relation.unwrap().projection(
+                    other.args.index(variable)
+                )}
+                if (best is None or len(values) < len(best[1])) and (
+                    self.datalog_program.symbol_table[functor].value.binds(
+                        values
+                    )
+                ):
+                    best = column, values
+        if best is None:
+            return atoms
+        column, values = best
+        return tuple(a for a in atoms if a.functor != functor) + tuple(
+            functor(*(
+                own[0].args[:column] + (Constant(value),)
+                + own[0].args[column + 1:]
+            )) for value in values
+        )
 
     def _reads_no_rows(self, predicates, instance, restriction_instance):
         """Whether a positive atom of the *predicates* of a body reads a
@@ -668,12 +732,22 @@ class ChaseNamedRelationalAlgebraMixin:
             return self.obtain_substitutions(
                 predicates, instance, restriction_instance,
                 columns=self._head_columns(rule),
+                aggregation=self.aggregation_plan(rule),
             )
         except UnboundVariablesError as error:
             functor = rule.consequent.functor
             if error.rule is not None or functor.is_fresh:
                 raise
             raise error.located(functor.name) from None
+
+    def aggregation_plan(self, rule):
+        """
+        Return a function of the plan of the body of *rule* that aggregates
+        its rows as its head does (a :class:`GroupByAggregation`), or None:
+        a rule with no aggregation, or one computed of the substitutions
+        (:meth:`compute_result_set`).
+        """
+        return None
 
     @staticmethod
     def _head_columns(rule):
@@ -694,22 +768,25 @@ class ChaseNamedRelationalAlgebraMixin:
 
     def obtain_substitutions(
         self, rule_predicates_iterator, instance, restriction_instance,
-        columns=None,
+        columns=None, aggregation=None,
     ):
         """
         Return the substitutions of the conjunction of the predicates, on
-        *columns* only if given (see :meth:`_head_columns`).
+        *columns* only if given (see :meth:`_head_columns`), aggregated by
+        *aggregation* if given (see :meth:`aggregation_plan`), which a
+        source may compute (:class:`PushToSources`).
         """
         predicates = tuple(rule_predicates_iterator)
         if len(predicates) == 0:
             return [{}]
 
         self._check_predicate_arities(predicates)  # before a source is asked
-        ra_code = self._push_to_sources(
-            self.translate_conjunction_to_named_ra(
-                Conjunction(predicates), columns
-            ), predicates
+        ra_code = self.translate_conjunction_to_named_ra(
+            Conjunction(predicates), columns
         )
+        if aggregation is not None:
+            ra_code = aggregation(ra_code)
+        ra_code = self._push_to_sources(ra_code, predicates)
         symbol_table = self.ra_symbol_table(
             predicates, instance, restriction_instance, ra_code
         )

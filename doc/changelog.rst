@@ -46,6 +46,27 @@ Unreleased
   ``text_languages``), so that an entity named by its label is found by
   index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
   Ubergraph in 0.6 s.
+- Live SPARQL endpoints: a bind join.  A live atom without constants
+  whose variable another atom of the body binds to at most
+  ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
+  a derived relation) is asked for those values only, in ``VALUES``: ten
+  gyri by label on Bgee in 0.7 s, instead of every label refused at
+  ``max_rows``.  Magic sets no longer takes a relation read on demand,
+  which holds no rows until it is asked, for a small relation binding the
+  query's variables: the query answered nothing without asking.  A test
+  of a column with a constant (``str_contains(g, 'ENSG')``) keeps a join
+  asked at once: its rows are filtered afterwards, and by the endpoint
+  too for the string builtins of ``functions`` in ``sparql_endpoint.yaml``
+  (``str_contains``, ``strstarts``, ``strends``, ``startswith`` as
+  ``CONTAINS``, ``STRSTARTS``, ``STRENDS``; ``strlen`` above a number),
+  a literal that is not a text
+  passing to be tested here only.  A comparison of two columns of a join
+  asked at once is a ``FILTER`` too, for two integers or the inequality
+  of two IRIs or texts with no language, and compared here as well.
+  An aggregation rule is evaluated as a ``GroupByAggregation`` of the plan
+  of its body; a ``count`` of live relations of one endpoint is asked as
+  a ``GROUP BY`` of the text of the terms, when all are IRIs or texts
+  (else the rows are asked and counted here).
 - Live SPARQL endpoints and the assistant: a live relation is listed with
   its columns, of kind ``live`` (not as a relation of no column and no
   rows), described as one whose query gives some arguments, and
@@ -73,6 +94,21 @@ Unreleased
   configuration file) names the login cookie (``neurolang_login`` by
   default), so that two servers of one host, whose ports share the browser's
   cookies, do not log each other out.
+- A live ontology names its predicates by their labels by default
+  (``names: label`` in ``sparql_endpoint.yaml``); ``--names local`` gives
+  the names of the IRIs back; add ``--names local`` to replay older
+  transcripts that load a live ontology.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology,
+  ``labels`` of ``load_ontology``) names a class or property
+  ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
+  labelled "part of", ``uberon_temporal_lobe``), from its labels in the
+  file, those of the endpoint for an endpoint, so that a query reads as
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``
+  (the terms of rdf, rdfs and owl are ``<prefix>_<local name>``, labelled
+  or not).  The endpoint is asked only for the labels the file lacks.
+  An entity with no prefix or label, with a name that is not an
+  identifier or that another entity of the file or of the session has
+  (``load_ontology`` of a second file), keeps its local name.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
@@ -509,6 +545,10 @@ Unreleased
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
   (``'Constant' object has no attribute 'formulas'``).
+- Ontologies from an endpoint: ``classes_under`` also loads the object
+  properties of the classes (``part of``, with its label), which it
+  left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
+  ontology.
 
 **Performance:**
 

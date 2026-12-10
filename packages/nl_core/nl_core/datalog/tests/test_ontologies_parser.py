@@ -564,3 +564,164 @@ ex:age a owl:DatatypeProperty .
     parser = OntologyParser(io.StringIO(graph), load_format="turtle")
     assert parser.object_properties() == {"http://example.org/worksFor"}
 
+
+EX_NS = "http://example.org/"
+OBO_NS = "http://purl.obolibrary.org/obo/"
+LABEL_NAMES_TTL = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix obo: <http://purl.obolibrary.org/obo/> .
+@prefix ex: <http://example.org/> .
+"""
+
+
+def _label_parser(text, **kwargs):
+    return OntologyParser(
+        io.StringIO(LABEL_NAMES_TTL + text), load_format="turtle",
+        names="label", **kwargs
+    )
+
+
+def test_names_label_is_the_prefix_of_an_obo_id_and_the_label():
+    parser = _label_parser("""
+obo:BFO_0000050 a owl:ObjectProperty ; rdfs:label "part of" .
+obo:UBERON_0001871 a owl:Class ; rdfs:label "temporal lobe" .
+obo:EMAPA_18797 a owl:Class ; rdfs:label "Temporal Lobe" .
+obo:UBERON_3 a owl:Class .
+""")
+    assert parser.property_names() == {
+        f"{OBO_NS}BFO_0000050": "bfo_part_of"
+    }
+    assert parser.class_names() == {
+        f"{OBO_NS}UBERON_0001871": "uberon_temporal_lobe",
+        f"{OBO_NS}EMAPA_18797": "emapa_temporal_lobe",
+        f"{OBO_NS}UBERON_3": "UBERON_3",
+    }
+
+
+def test_names_label_uses_the_prefix_of_the_namespace_otherwise():
+    parser = _label_parser("""
+rdfs:label a owl:DatatypeProperty ; rdfs:label "label" .
+ex:Zed a owl:Class ; rdfs:label "the Zed" .
+""")
+    assert parser.property_names() == {
+        "http://www.w3.org/2000/01/rdf-schema#label": "rdfs_label"
+    }
+    assert parser.class_names() == {f"{EX_NS}Zed": "ex_the_zed"}
+
+
+def test_a_label_name_of_another_entity_falls_back_to_the_local_name():
+    parser = _label_parser("""
+obo:UBERON_1 a owl:Class ; rdfs:label "lobe" .
+obo:UBERON_2 a owl:Class ; rdfs:label "Lobe" .
+ex:Zed a owl:Class ; rdfs:label "other" .
+ex:ex_other a owl:Class .
+""")
+    assert set(parser.class_names().values()) == {
+        "UBERON_1", "UBERON_2", "Zed", "ex_other"
+    }
+
+
+def test_a_label_name_is_an_ascii_identifier():
+    parser = _label_parser("""
+obo:A_1 a owl:Class ; rdfs:label "café" .
+obo:B_1 a owl:Class ; rdfs:label "" .
+obo:C_1 a owl:Class ; rdfs:label "tagged"@fr, "untagged", "another" .
+""")
+    assert set(parser.class_names().values()) == {
+        "A_1", "B_1", "c_another"
+    }
+
+
+def test_the_labels_mapping_names_without_labels_in_the_file():
+    parser = _label_parser(
+        "obo:BFO_0000050 a owl:ObjectProperty .",
+        labels={f"{OBO_NS}BFO_0000050": "part of"},
+    )
+    assert set(parser.property_names().values()) == {"bfo_part_of"}
+
+
+def test_names_label_keeps_the_values_of_the_annotations():
+    parser = _label_parser("""
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+ex:i1 a owl:NamedIndividual ; skos:related ex:Lobe2 .
+ex:Lobe2 a owl:Class ; rdfs:label "other lobe" .
+""", individuals=True)
+    _, knowledge, _ = parser.parse_ontology()
+    assert parser.class_names() == {f"{EX_NS}Lobe2": "ex_other_lobe"}
+    text = repr(knowledge)
+    assert "'Lobe2'" in text and "other_lobe" not in text
+
+
+def test_a_name_taken_by_another_iri_keeps_the_local_name():
+    text = 'obo:UBERON_2 a owl:Class ; rdfs:label "Lobe" .'
+    taken = {"uberon_lobe": f"{OBO_NS}UBERON_1"}
+    assert _label_parser(text, taken=taken).class_names() == {
+        f"{OBO_NS}UBERON_2": "UBERON_2"
+    }
+    taken = {"uberon_lobe": f"{OBO_NS}UBERON_2"}
+    assert _label_parser(text, taken=taken).class_names() == {
+        f"{OBO_NS}UBERON_2": "uberon_lobe"
+    }
+    assert _label_parser(text, taken={"uberon_lobe": None}).class_names() == {
+        f"{OBO_NS}UBERON_2": "UBERON_2"
+    }
+
+
+def test_the_labels_function_is_called_once_for_the_unlabelled_only():
+    calls = []
+
+    def labels(iris):
+        calls.append(sorted(iris))
+        return {iri: "fetched" for iri in iris}
+
+    parser = _label_parser("""
+obo:UBERON_1 a owl:Class ; rdfs:label "in graph" .
+obo:UBERON_2 a owl:Class .
+obo:BFO_0000050 a owl:ObjectProperty .
+""", labels=labels)
+    assert parser.class_names() == {
+        f"{OBO_NS}UBERON_1": "uberon_in_graph",
+        f"{OBO_NS}UBERON_2": "uberon_fetched",
+    }
+    assert parser.property_names() == {
+        f"{OBO_NS}BFO_0000050": "bfo_fetched"
+    }
+    assert calls == [[f"{OBO_NS}BFO_0000050", f"{OBO_NS}UBERON_2"]]
+
+
+def test_the_label_order_is_given_untagged_english_smallest():
+    def names(text, **kwargs):
+        return set(_label_parser(
+            "obo:A_1 a owl:Class ; " + text, **kwargs
+        ).class_names().values())
+
+    assert names('rdfs:label "z", "a"@fr, "b"@en .') == {"a_z"}
+    assert names('rdfs:label "z"@fr, "b"@en-GB, "a"@de .') == {"a_b"}
+    assert names('rdfs:label "z"@fr, "a"@de .') == {"a_a"}
+    assert names('rdfs:label "graph" .', labels={
+        f"{OBO_NS}A_1": "endpoint"
+    }) == {"a_endpoint"}
+
+
+def test_the_terms_of_rdf_rdfs_and_owl_are_named_by_prefix_and_local_name():
+    parser = _label_parser("""
+rdfs:label a owl:DatatypeProperty .
+ex:Zed a owl:Class ; rdfs:label "zed" ; ex:p ex:Zed .
+""")
+    assert set(parser.property_names().values()) == {"rdfs_label"}
+    assert parser.type_name() == "rdf_type"
+    assert parser.class_names() == {f"{EX_NS}Zed": "ex_zed"}
+
+
+def test_a_subclass_axiom_between_labelled_classes_uses_the_names():
+    parser = _label_parser("""
+obo:UBERON_1 a owl:Class ; rdfs:label "lobe" .
+obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
+    rdfs:subClassOf obo:UBERON_1 .
+""")
+    constraints, _, _ = parser.parse_ontology()
+    assert any(
+        "uberon_temporal_lobe(x) -> uberon_lobe(x)" in shape
+        for shape in _shapes(constraints)
+    )

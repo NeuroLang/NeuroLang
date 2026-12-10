@@ -9,7 +9,8 @@ An entry with ``endpoint`` (its address) says which triples with one of:
 * ``query``: a ``CONSTRUCT`` query;
 * ``graph``: the IRI of a named graph, all of its triples;
 * ``classes_under``: the IRI of a class, it and its subclasses, at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties (``part of``) that they are the subject of, with their labels.
 
 An endpoint is never read whole. A reply of more than ``max_triples``
 triples, or ``max_megabytes`` megabytes, is refused, and the endpoint has
@@ -70,10 +71,9 @@ MAX_ROWS_ENV = "NEUROLANG_SPARQL_MAX_ROWS"
 SELECTORS = ("query", "graph", "classes_under")
 
 # The formats asked for, N-Triples first (its triples are its lines), and
-# the extension of the file of each, from which rdflib guesses it.
-ACCEPT = (
-    "application/n-triples, text/turtle;q=0.9, application/rdf+xml;q=0.8"
-)
+# the extension of the file of each, from which rdflib guesses it; no
+# Turtle, which some endpoints (Bgee) answer with an error when it is asked.
+ACCEPT = "application/n-triples, application/rdf+xml;q=0.8"
 EXTENSIONS = {
     "application/n-triples": ".nt",
     "text/plain": ".nt",
@@ -87,10 +87,18 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 CONSTRUCT {{
   ?c a owl:Class ; rdfs:subClassOf ?d ; rdfs:label ?label .
+  ?p a owl:ObjectProperty ; rdfs:label ?plabel .
 }} WHERE {{
-  ?c rdfs:subClassOf* <{iri}> .
-  OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
-  OPTIONAL {{ ?c rdfs:label ?label }}
+  {{
+    ?c rdfs:subClassOf* <{iri}> .
+    OPTIONAL {{ ?c rdfs:subClassOf ?d . FILTER(isIRI(?d)) }}
+    OPTIONAL {{ ?c rdfs:label ?label }}
+  }} UNION {{
+    {{ SELECT DISTINCT ?p WHERE {{
+      ?c rdfs:subClassOf* <{iri}> . ?c ?p ?o . ?p a owl:ObjectProperty
+    }} }}
+    OPTIONAL {{ ?p rdfs:label ?plabel }}
+  }}
 }}"""
 
 
@@ -292,6 +300,13 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             for column in range(self.relation.arity)
         )
 
+    def binds(self, values):
+        """Whether the *values* of a column can be asked in ``VALUES``
+        (:func:`column_terms`): else the relation is asked whole."""
+        return column_terms(
+            values, _limits(self.relation)["text_languages"]
+        ) is not None
+
     def rows(self, atoms):
         """The relation for the *atoms* of a body that read it, as a
         constant: the constants of the atoms are asked in the query, the
@@ -335,9 +350,10 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         from .sparql_pushdown import NotPushed, SparqlPattern, fetch_pattern
 
         try:
+            limits = _limits(self.relation)
             rows = fetch_pattern(self.relation, SparqlPattern(
                 {s: r.relation for s, r in relations.items()},
-                _limits(self.relation)["text_languages"],
+                limits["text_languages"], limits["functions"],
             ).walk(plan))
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
@@ -589,7 +605,22 @@ def check_live(entry, options):
                             "other: the individuals are the endpoint's rows")
 
 
-def register_live_relations(nl, entry, before, bound_before=()):
+def endpoint_relation(entry):
+    """The live relation of the endpoint of the entry *entry*, with its
+    limits, from which the other relations of the endpoint are made."""
+    limits = tuple(sorted(
+        (name, tuple(entry[name]) if isinstance(entry[name], list)
+         else entry[name]) for name in DEFAULTS
+        if name in entry and name not in ("names", "functions")  # not limits
+    ))
+    return LiveRelation(
+        entry["endpoint"], "", 1, limits, confined_roots() is None
+    )
+
+
+def register_live_relations(
+    nl, entry, before, bound_before=(), labels=None
+):
     """
     Make every class and property that the ontology just loaded into *nl*
     added to *before* (``nl.ontology_names`` as it was) a live relation of
@@ -598,13 +629,11 @@ def register_live_relations(nl, entry, before, bound_before=()):
     that the program bound, among *bound_before*, to something else than
     the constraints of the ontology is refused; the rules the load itself
     made of a class (one per label, of the ontology's individuals) are
-    replaced, as the individuals are the endpoint's.
+    replaced, as the individuals are the endpoint's. The relations are
+    documented with their *labels*, a function from IRIs to a dictionary
+    from IRI to label (:func:`label_fetcher`), :func:`fetch_labels` of
+    the endpoint when None.
     """
-    limits = tuple(sorted(
-        (name, tuple(entry[name]) if isinstance(entry[name], list)
-         else entry[name]) for name in DEFAULTS if name in entry
-    ))
-    unconfined = confined_roots() is None
     symbol_table = nl.program_ir.symbol_table
     live = []
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
@@ -622,7 +651,7 @@ def register_live_relations(nl, entry, before, bound_before=()):
                 )
             live.append((arity, iri, symbol))
     # the relation of each IRI, and the endpoint's (its IRI is not read)
-    endpoint = LiveRelation(entry["endpoint"], "", 1, limits, unconfined)
+    endpoint = endpoint_relation(entry)
     for arity, iri, symbol in live:
         marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
             LiveSet(relation=endpoint._replace(
@@ -636,7 +665,7 @@ def register_live_relations(nl, entry, before, bound_before=()):
             pass
         symbol_table[symbol.cast(marker.type)] = marker
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
-                  endpoint)
+                  endpoint, labels)
 
 
 def _primary(tag: str) -> str:
@@ -644,29 +673,47 @@ def _primary(tag: str) -> str:
     return tag.lower().split("-")[0]
 
 
-def document_live(nl, names, relation: LiveRelation) -> None:
+def label_fetcher(entry):
+    """A function from IRIs to a dictionary of their labels (see
+    :func:`fetch_labels`) from the endpoint of the entry *entry*, which
+    asks it for an IRI once."""
+    relation = endpoint_relation(entry)
+    asked, found = set(), {}
+
+    def labels(iris):
+        new = [iri for iri in iris if iri not in asked]
+        asked.update(new)
+        found.update(fetch_labels(
+            relation, new, "their names fell back to local names"
+        ))
+        return {iri: found[iri] for iri in iris if iri in found}
+
+    return labels
+
+
+def fetch_labels(
+    relation: LiveRelation, iris, consequence="they stay undocumented"
+) -> Dict[str, str]:
     """
-    Document the live relations *names*, ``(name, iri)`` pairs of the
-    endpoint of *relation*, with ``label (iri)``, as ``.document`` does
-    (the documentation of the user is kept): the labels of their IRIs are
-    asked ``batch_iris`` at a time, the untagged one first, else that of
-    the first language of ``text_languages``. A relation without such a
-    label, with a label that is its name (as an identifier, in any case),
-    or whose labels the endpoint does not give, stays undocumented. The
+    Return a label of each of the *iris* that has one, by IRI, asked of
+    the endpoint of *relation* ``batch_iris`` at a time: the untagged
+    label, else that of the first language of ``text_languages``. The
     first request that fails ends the search; a batch with more rows than
-    ``max_rows`` is left out, as :func:`fetch_batch` does.
+    ``max_rows`` is left out, as :func:`fetch_batch` does. A failure warns
+    that *consequence*.
     """
     languages = _limits(relation)["text_languages"]
     order = [_primary(tag) for tag in languages]
     size = int(_limits(relation)["batch_iris"])
-    for start in range(0, len(names), size):
-        batch = names[start:start + size]
+    ranked = {}
+    for start in range(0, len(iris), size):
+        batch = iris[start:start + size]
         try:
             bindings, most = run_select(relation, lambda limit:
                                         LIVE_QUERY.format(
                 columns="?v0 ?v1",
                 values="VALUES ?v0 { " + " ".join(
-                    rdflib.URIRef(iri).n3() for _, iri in batch
+                    rdflib.URIRef(iri).n3() for iri in batch
                 ) + " } ",
                 triples=LIVE_TRIPLES[2].format(
                     iri=rdflib.RDFS.label.n3()
@@ -676,25 +723,41 @@ def document_live(nl, names, relation: LiveRelation) -> None:
                 limit=limit,
             ))
         except (EndpointError, OSError, ValueError, ConfinedError):
-            LOG.warning("The labels of %d live relations of %s were not "
-                        "fetched", len(batch), relation.endpoint,
+            LOG.warning("The labels of %d IRIs of %s were not fetched: %s",
+                        len(batch), relation.endpoint, consequence,
                         exc_info=True)
-            return
+            break
         if len(bindings) > most:
-            LOG.warning("The labels of %d live relations of %s are over "
-                        "%d rows (max_rows): left out", len(batch),
+            LOG.warning("The labels of %d IRIs of %s are over %d rows "
+                        "(max_rows): left out", len(batch),
                         relation.endpoint, most)
             continue
-        labels = {}
         for row in bindings:
             tag = row["v1"].get("xml:lang")
             if tag is None or _primary(tag) in order:
                 rank = 0 if tag is None else 1 + order.index(_primary(tag))
-                labels.setdefault(row["v0"]["value"], []).append(
+                ranked.setdefault(row["v0"]["value"], []).append(
                     (rank, row["v1"]["value"])
                 )
-        for name, iri in batch:
-            if iri in labels:
-                _, label = min(labels[iri])
-                if re.sub(r"\W", "_", label).lower() != name.lower():
-                    nl.document_predicate(name, f"{label} ({iri})")
+    return {iri: min(found)[1] for iri, found in ranked.items()}
+
+
+def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
+    """
+    Document the live relations *names*, ``(name, iri)`` pairs of the
+    endpoint of *relation*, with ``label (iri)``, as ``.document`` does
+    (the documentation of the user is kept): the labels of their IRIs are
+    those *labels*, a function from IRIs to a dictionary from IRI to
+    label, gives, else :func:`fetch_labels`. A
+    relation without a label, or with a label that is its name (as an
+    identifier, in any case), stays undocumented.
+    """
+    iris = [iri for _, iri in names]
+    labels = (
+        labels(iris) if labels else fetch_labels(relation, iris)
+    )
+    for name, iri in names:
+        if iri in labels and (
+            re.sub(r"\W", "_", labels[iri]).lower() != name.lower()
+        ):
+            nl.document_predicate(name, f"{labels[iri]} ({iri})")

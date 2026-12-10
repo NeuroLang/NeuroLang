@@ -716,7 +716,9 @@ the entry says which triples with one of
 - ``query``: a ``CONSTRUCT`` query of the endpoint;
 - ``graph``: the IRI of a named graph, all of its triples;
 - ``classes_under``: the IRI of a class, it and its subclasses at any
-  depth, with their ``rdfs:subClassOf`` and labels.
+  depth, with their ``rdfs:subClassOf`` and labels, and the object
+  properties that they are the subject of, with their labels (``part of``,
+  named ``bfo_part_of`` by ``names: label``).
 
 .. code-block:: yaml
 
@@ -746,6 +748,13 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    text_languages: [en]    # a text of a live query matches these language tags too
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
+   names: label            # how a live ontology's predicates are named, unless the entry sets names
+   functions:               # the SPARQL of a builtin of a column in a live query (its rows are tested here too)
+     str_contains: CONTAINS({0}, {1})
+     strstarts: STRSTARTS({0}, {1})
+     strends: STRENDS({0}, {1})
+     startswith: STRSTARTS({1}, {0})
+     strlen: STRLEN({0})
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).

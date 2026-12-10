@@ -746,7 +746,7 @@ class ShowRAChaseMixin:
 
     def obtain_substitutions(
         self, rule_predicates_iterator, instance, restriction_instance,
-        columns=None,
+        columns=None, aggregation=None,
     ):
         """Record the RA plan of the current rule, then evaluate it."""
         predicates = tuple(rule_predicates_iterator)
@@ -764,7 +764,8 @@ class ShowRAChaseMixin:
             None if pushed is translated else pushed,
         )
         substitutions = super().obtain_substitutions(
-            iter(predicates), instance, restriction_instance, columns=columns
+            iter(predicates), instance, restriction_instance, columns=columns,
+            aggregation=aggregation,
         )
         if self.show_ra_display.options.analyze:
             self._count_show_ra_rows(plan, symbol_table, substitutions)
@@ -786,8 +787,11 @@ class ShowRAChaseMixin:
             groups, aggregations = self._get_groups_and_aggregations(
                 self._show_ra_current_rule
             )
+            if self.aggregation_plan(self._show_ra_current_rule) is None:
+                # not aggregated by the plan of the body
+                substitutions = substitutions.aggregate(groups, aggregations)
             add_rows(plan.rows, {id(plan.ra_code): relation_rows(
-                substitutions.aggregate(groups, aggregations)
+                substitutions
             )})
 
     def print_rule_plan(self, rule, symbol_table):

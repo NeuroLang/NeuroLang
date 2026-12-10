@@ -14,7 +14,9 @@ from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.sparql_endpoint import DEFAULTS, EndpointError
+from neurolang_apps.utils.sparql_endpoint import (
+    DEFAULTS, EndpointError, live_relations,
+)
 
 EX = "http://example.org/"
 RDFS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -460,8 +462,9 @@ CLAUSES = ("VALUES", "FILTER", "MINUS")
     ("ans(x, a) :- worksFor(x, c), age(x, a), (a <= 31.5)", ""),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n != 'acme')", "FILTER"),
     ("ans(x, n) :- worksFor(x, c), name(x, n), (n < 'b')", ""),
-    # of two columns: made here, the join under it asked at once
-    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", ""),
+    # of two columns: a FILTER for integers, or the inequality of IRIs
+    ("ans(x) :- worksFor(x, c), age(x, a), (a < b), age(x, b)", "FILTER"),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)", "FILTER"),
     # a negation: a MINUS of the join of the body and its atom
     ("ans(x) :- worksFor(x, c), ~Manager(x)", "MINUS"),
     ("ans(x, n) :- name(x, n), ~worksFor(x, 'http://example.org/acme')",
@@ -1361,3 +1364,174 @@ def test_a_confined_session_logs_the_labels_and_loads(
     ])
     assert not nl.predicate_documentation() and not endpoint.labels
     assert "were not fetched" in caplog.text
+
+
+def test_names_label_names_a_live_relation_by_the_label_of_the_endpoint(
+    endpoint, tmp_path
+):
+    obo = "http://purl.obolibrary.org/obo/"
+    endpoint.tbox = "".join(
+        f"<{obo}{name}> <{RDF}type> <{OWL}{kind}> .\n"
+        for name, kind in [
+            ("UBERON_1", "Class"), ("UBERON_2", "Class"),
+            ("BFO_0000050", "ObjectProperty"),
+        ]
+    ).encode()
+    endpoint.data = rdflib.Graph()
+    for name, label in [
+        ("UBERON_1", "temporal lobe"), ("UBERON_2", "brain"),
+        ("BFO_0000050", "part of"),
+    ]:
+        endpoint.data.add((rdflib.URIRef(obo + name), rdflib.RDFS.label,
+                           rdflib.Literal(label)))
+    for subject, kind in [("a", "UBERON_1"), ("b", "UBERON_2")]:
+        endpoint.data.add((rdflib.URIRef(EX + subject), rdflib.RDF.type,
+                           rdflib.URIRef(obo + kind)))
+    endpoint.data.add((rdflib.URIRef(EX + "a"),
+                       rdflib.URIRef(obo + "BFO_0000050"),
+                       rdflib.URIRef(EX + "b")))
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{obo}UBERON_2",
+             "live": True}, tmp_path, "engine",
+    )  # a live ontology is named by its labels by default
+    assert {"uberon_temporal_lobe", "uberon_brain", "bfo_part_of"} <= (
+        live_relations(nl)
+    )
+    assert len(endpoint.labels) == 1 and "VALUES" in endpoint.labels[0]
+    answer = nl.execute_datalog_program(
+        "ans(x) :- uberon_temporal_lobe(x) & bfo_part_of(x, y) "
+        "& uberon_brain(y)"
+    )
+    assert set(answer) == {(f"{EX}a",)}
+    assert len(endpoint.labels) == 1  # the documentation reused them
+    assert nl.predicate_documentation()["bfo_part_of"].description == (
+        f"part of ({obo}BFO_0000050)"
+    )
+
+
+def test_names_local_gives_the_names_of_the_iris_of_a_live_ontology(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="local")
+    assert "Manager" in live_relations(nl)
+    assert not any(name.endswith("_boss") for name in live_relations(nl))
+
+
+def test_a_failed_label_fetch_in_label_mode_warns_of_the_local_names(
+    endpoint, tmp_path, caplog
+):
+    endpoint.fail = True
+    nl = _live(endpoint, tmp_path, [
+        ("Manager", rdflib.RDFS.label, rdflib.Literal("boss")),
+    ], names="label")
+    assert "fell back to local names" in caplog.text
+    assert "Manager" in live_relations(nl)
+
+
+def test_a_live_relation_is_asked_for_the_values_a_disjunction_binds(
+    nl, endpoint
+):
+    """A bind join: the endpoint is asked for the IRIs the ``|`` lists,
+    not for every row of worksFor (nor taken, holding none, for empty)."""
+    answer = nl.execute_datalog_program(
+        f"ans(x, c) :- worksFor(x, c), (c == '{EX}acme' | c == '{EX}other')"
+    )
+    assert set(answer) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}m1", f"{EX}acme")}
+    (query,) = endpoint.selects
+    assert f"<{EX}acme>" in query and f"<{EX}other>" in query
+
+
+def test_a_function_of_a_column_and_a_constant_filters_the_join_asked(
+    nl, endpoint
+):
+    """``has(n, 'cm')``, a function of a column and a constant, keeps the
+    join asked at once, its rows filtered afterwards, as asking each atom
+    would."""
+    nl.add_symbol(lambda text, part: part in text, name="has")
+    query = "ans(x, n) :- worksFor(x, c), name(x, n), has(n, 'cm')"
+    assert set(nl.execute_datalog_program(query)) == {
+        (f"{EX}e1", "acme"), (f"{EX}e2", "acme"),
+    }
+    assert sum("DISTINCT" in s for s in endpoint.selects) == 1
+
+
+@pytest.mark.parametrize("condition, sparql, wanted", [
+    ("str_contains(n, 'cm')", 'CONTAINS(STR(?', {"e1", "e2"}),
+    ("strstarts(n, 'ac')", 'STRSTARTS(STR(?', {"e1", "e2"}),
+    ("strends(n, 'me')", 'STRENDS(STR(?', {"e1", "e2"}),
+    ("startswith('ac', n)", 'STRSTARTS(STR(?', {"e1", "e2"}),
+    ("(ucase(n) != 'ACME')", None, set()),  # case mappings differ
+    ("strstarts(acmex, 'acmex')", 'STRSTARTS(STR(?', set()),
+    ("(strlen(n) > 3)", 'STRLEN(STR(?', {"e1", "e2"}),
+    ("(strlen(n) > 4)", 'STRLEN(STR(?', set()),
+])
+def test_a_string_builtin_of_a_column_is_a_filter_of_the_join(
+    nl, endpoint, condition, sparql, wanted
+):  # NeuroLang compares a function's value with != and orders, not ==
+    """The string builtins of ``functions`` are FILTERs of the join asked
+    (a literal that is not a text passing), its rows tested here too."""
+    from neurolang_apps.utils import engine_registry
+
+    for name in ("str_contains", "strstarts", "strends", "startswith",
+                 "ucase", "strlen"):
+        nl.add_symbol(engine_registry.builtin_function(name), name=name)
+    answer = nl.execute_datalog_program(
+        f"ans(x) :- worksFor(x, c), name(x, n), {condition}".replace(
+            "strstarts(acmex", "name(x, acmex), strstarts(acmex"
+        )
+    )
+    assert {x[len(EX):] for (x,) in answer} == wanted
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert sparql in select if sparql else "FILTER" not in select
+
+
+@pytest.mark.parametrize("query, wanted", [
+    ("ans(x, a, b) :- age(x, a), worksFor(x, c), age(x, b), (a < b)",
+     {("e1", 31, 32)}),
+    ("ans(x, y) :- worksFor(x, c), worksFor(y, c), (x != y)",
+     {("e1", "m1"), ("m1", "e1")}),
+    ("ans(x, n, m) :- worksFor(x, c), name(x, n), name(y, m), "
+     "worksFor(y, c), (n != m)", set()),  # "acme"@en is "acme" here
+])
+def test_a_comparison_of_two_columns_filters_the_join_asked(
+    nl, endpoint, query, wanted
+):
+    """A comparison of two columns is a FILTER of the join asked, where
+    SPARQL compares as here, its rows compared here too."""
+    answer = nl.execute_datalog_program(query)
+    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
+            for row in answer} == wanted
+    (select,) = [s for s in endpoint.selects if "DISTINCT" in s]
+    assert "FILTER" in select
+
+
+@pytest.mark.parametrize("query, wanted, grouped", [
+    ("ans(c, count(x)) :- worksFor(x, c)",
+     {("acme", 2), ("globex", 1)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), age(x, a)",
+     {("acme", 1), ("globex", 1)}, True),
+    ("ans(x, count(n)) :- name(x, n)", {("e1", 1), ("e2", 1)}, True),
+    ("ans(count(x)) :- worksFor(x, c)", {(3,)}, True),
+    ("ans(c, count(x)) :- worksFor(x, c), name(x, 'acme')",
+     {("acme", 1), ("globex", 1)}, True),
+    # integers are not counted by their text: asked again, counted here
+    ("ans(x, count(a)) :- age(x, a)", {("e1", 2), ("e2", 1)}, True),
+    ("ans(c, max(a)) :- worksFor(x, c), age(x, a)",
+     {("acme", 32), ("globex", 52)}, False),
+])
+def test_a_count_is_a_group_by_of_the_endpoint(
+    nl, endpoint, query, wanted, grouped
+):
+    """A count of rows of live relations is asked grouped by the endpoint
+    where it counts as here (IRIs and texts); else the rows are asked."""
+    answer = nl.execute_datalog_program(query)
+    assert {tuple(v[len(EX):] if isinstance(v, str) else v for v in row)
+            for row in answer} == wanted
+    asked = [s for s in endpoint.selects if "GROUP BY" in s or (
+        "COUNT(DISTINCT" in s
+    )]
+    assert bool(asked) == grouped
+    assert len(endpoint.selects) == 1 + ("count(a)" in query)
