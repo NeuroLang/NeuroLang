@@ -559,7 +559,7 @@ class ChaseNamedRelationalAlgebraMixin:
         on_demand = self._sourced_relations()
         if not on_demand:
             return ra_code
-        cache = self.__dict__.setdefault("pushed_rows", {})
+        cache = self._shared_cache("pushed_rows")
         return PushToSources(
             on_demand, cache, self._relational_atoms(predicates)
         ).walk(ra_code)
@@ -568,14 +568,18 @@ class ChaseNamedRelationalAlgebraMixin:
         """The rows of the on-demand relation *functor* its source gave
         in a batch, or None if it was not asked yet."""
         source = self._sourced_relations()[functor].source
-        return self.__dict__.get("on_demand_batches", {}).get(
+        return self._shared_cache("on_demand_batches").get(
             source, {}
         ).get(functor)
 
+    @_cached_in_chase
     def _builtin_symbols(self):
-        if not hasattr(self, "_builtins"):
-            self._builtins = self.datalog_program.builtins()
-        return self._builtins
+        return self.datalog_program.builtins()
+
+    def _shared_cache(self, name):
+        """The dict *name* of the chase: the one the stratified chase set
+        on it to share it among its strata, or a dict of its own."""
+        return self.__dict__.setdefault(name, {})
 
     @_cached_in_chase
     def _sourced_relations(self):
@@ -595,7 +599,7 @@ class ChaseNamedRelationalAlgebraMixin:
         the stratified chase for its strata: a query asks the source once,
         another query asks it again."""
         atoms = tuple(atom for atom in atoms if atom.functor == functor)
-        cache = self.__dict__.setdefault("on_demand_rows", {})
+        cache = self._shared_cache("on_demand_rows")
         key = functor, frozenset(
             tuple(arg if isinstance(arg, Constant) else None
                   for arg in atom.args)
@@ -613,7 +617,7 @@ class ChaseNamedRelationalAlgebraMixin:
         the rules of the program read, without constants, asked of it at
         once the first time one of them is (:meth:`~..wrapped_collections.
         OnDemandRelationalAlgebraSet.rows_of_source`)."""
-        batches = self.__dict__.setdefault("on_demand_batches", {})
+        batches = self._shared_cache("on_demand_batches")
         if source is None:
             return {}
         if source not in batches:
@@ -681,7 +685,6 @@ class ChaseNamedRelationalAlgebraMixin:
         if len(predicates) == 0:
             return [{}]
 
-        self._check_predicate_arities(predicates)
         ra_code = self._push_to_sources(
             self.translate_conjunction_to_named_ra(
                 Conjunction(predicates), columns
@@ -690,8 +693,6 @@ class ChaseNamedRelationalAlgebraMixin:
         symbol_table = self.ra_symbol_table(
             predicates, instance, restriction_instance, ra_code
         )
-        self._check_predicate_arities(predicates, symbol_table)
-
         LOG.info('About to execute RA query %s', ra_code)
         result = RelationalAlgebraSolver(symbol_table).walk(ra_code)
 
