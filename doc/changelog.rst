@@ -39,7 +39,7 @@ Unreleased
   chase).  A comparison with a constant is in that query too, as a
   ``FILTER`` of the literals SPARQL compares as NeuroLang does, and a
   negated atom, as a ``MINUS`` (of its join with the body, or of itself if
-  it has the body's variables, all subjects).  A join that the endpoint
+  it has the body's variables, all IRIs).  A join that the endpoint
   rejects or does not answer in time is asked atom by atom; the log of the
   query says why a part of a body is not asked in one query.
 - The REPL login page: a request of an account may give an e-mail address,

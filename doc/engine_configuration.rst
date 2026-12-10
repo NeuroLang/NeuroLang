@@ -816,13 +816,13 @@ away the rows that comparing values does, but for the join itself (a literal
 of the text of an IRI of the negated atom is not taken away, see below); that
 join is not asked if it compares a constant here, or a literal.  A negated
 atom with all the body's variables, ``p(x), ~q(x)``, is a ``MINUS`` of itself
-(``?x a <p> . MINUS { ?x a <q> . }``) if each variable is a subject in both,
+(``?x a <p> . MINUS { ?x a <q> . }``) if each variable is an IRI in both,
 else it is compared here.  Atoms sharing no variable (a cross product) are
 not asked together, nor is a group joined on a variable that is not an IRI
 in both atoms it joins (``p(x, y), q(z, y)``, ``p(x, y), q(y)``), which may
 compare a literal with an IRI of its text; such a join is made here.  A
 variable is an IRI as a subject, or as the value of a property that the
-loaded ontology declares ``owl:ObjectProperty`` (``y`` above, if ``p`` is
+loaded ontology declares ``owl:ObjectProperty`` (``y`` above, if each property whose value ``y`` is is
 one), whose values are IRIs, never literals.  The rows of a pushed part,
 joined or filtered, are typed as a whole, so a column's type may differ from
 that of the same atoms asked one by one when its values mix types: those make

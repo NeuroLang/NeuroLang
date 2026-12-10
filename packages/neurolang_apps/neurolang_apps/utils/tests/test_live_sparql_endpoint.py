@@ -554,7 +554,7 @@ TRICKY = [
     ("ans(x) :- Manager(x), ~worksFor(x, x)", True,
      {(EX + "m1",), ("_:b1",)}),
     ("ans(x) :- Manager(x), ~Manager(x)", True, set()),
-    # on a column that is not a subject: an IRI and a literal of its text
+    # on a column that is not an IRI: an IRI and a literal of its text
     # are one value, two terms
     ("ans(x, c) :- worksFor(x, c), ~name(x, c)", False,
      {(EX + "m2", EX + "m2"), ("_:b1", "40")}),  # a column of texts
@@ -848,6 +848,34 @@ def test_a_plan_the_chase_does_not_make_is_not_pushed():
     for plan in plans:
         with pytest.raises(NotPushed):
             SparqlPattern(relations).walk(plan)
+
+
+def test_a_join_on_the_iri_values_of_a_property_is_pushed():
+    """The object of an ``owl:ObjectProperty`` is an IRI, so a join of it
+    with the subject of a class is walked to one pattern."""
+    from nl_core.relational_algebra import (
+        NameColumns, NaturalJoin, Projection, int2columnint_constant as ci,
+        str2columnstr_constant as cs,
+    )
+    from nl_expr.expressions import Symbol
+    from neurolang_apps.utils.sparql_endpoint import LiveRelation
+    from neurolang_apps.utils.sparql_pushdown import Pattern, SparqlPattern
+
+    def named(name, columns, names):
+        return NameColumns(Projection(Symbol(name), tuple(map(ci, columns))),
+                           tuple(map(cs, names)))
+
+    relations = {
+        Symbol("w"): LiveRelation(
+            "http://e", EX + "worksFor", 2, iri_values=True
+        ),
+        Symbol("m"): LiveRelation("http://e", EX + "m", 1),
+    }
+    pattern = SparqlPattern(relations).walk(
+        NaturalJoin(named("w", (0, 1), "xy"), named("m", (0,), "y"))
+    )
+    assert isinstance(pattern, Pattern)
+    assert dict(pattern.columns)["y"] in pattern.merged
 
 
 @pytest.mark.parametrize("comparison, wanted", [

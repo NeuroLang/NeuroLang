@@ -101,8 +101,8 @@ class Pattern(NamedTuple):
     def renamed(self, old, new):
         """The pattern with the variable *old* written *new*, a variable
         of a join: SPARQL compares RDF terms exactly, where the rows are
-        compared by value, so such a variable has to be a subject, never
-        a literal, in the end (:func:`fetch_pattern`)."""
+        compared by value, so such a variable has to be an IRI, never a
+        literal (a subject, or the value of an owl:ObjectProperty), in the end (:func:`fetch_pattern`)."""
         def r(term):
             return new if term == old else term
         return Pattern(
@@ -128,7 +128,7 @@ def _negated(difference):
     columns of the left operand; else none. A ``MINUS`` of it compares the
     terms of the columns, where the rows are compared by value; but a row
     taken away has the terms of a row of the left, whose join (on
-    subjects) is the same; the atoms alone are compared on subjects only
+    IRIs) is the same; the atoms alone are compared on IRIs only
     (:meth:`SparqlPattern.difference`).
     """
     positive = difference.relation_left
@@ -177,9 +177,7 @@ class SparqlPattern(ExpressionWalker):
         triple = (columns[0], "a", iri) if relation.arity == 1 else (
             columns[0], iri, columns[1]
         )
-        return Pattern(columns, (triple,), iris=columns[1:] if (
-            relation.iri_values
-        ) else ())
+        return Pattern(columns, (triple,), iris=columns[1:] if relation.iri_values else ())
 
     @staticmethod
     def _column(pattern, column):

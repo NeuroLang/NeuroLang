@@ -222,18 +222,22 @@ class OntologyParser:
         return {
             str(iri): self._parse_name(iri)
             for kind in PROPERTY_TYPES
-            for iri in self.rdfGraph.subjects(RDF.type, kind)
-            if not isinstance(iri, BNode)
+            for iri in self._iris_of(kind)
         }
 
     def object_properties(self):
         """The IRIs of the properties declared ``owl:ObjectProperty``,
         whose values are IRIs, never literals."""
         return frozenset(
-            str(iri) for iri in self.rdfGraph.subjects(
-                RDF.type, OWL.ObjectProperty
-            ) if not isinstance(iri, BNode)
+            str(iri) for iri in self._iris_of(OWL.ObjectProperty)
         )
+
+    def _iris_of(self, kind):
+        """The IRIs (not blank nodes) of type *kind*."""
+        return [
+            iri for iri in self.rdfGraph.subjects(RDF.type, kind)
+            if not isinstance(iri, BNode)
+        ]
 
     def _get_all_classes(self):
         """
