@@ -230,7 +230,10 @@ MCP_FILE_TYPES = {
 # The dashboard (--dashboard), Datasette, for the admins:
 # neurolang_apps.utils.tui.dashboard.PREFIX.
 DASHBOARD_PREFIX = "/admin/logs/"
-LOGIN_COOKIE = "neurolang_login"
+# The name of the login cookie, which --login-cookie changes: the browser
+# shares the cookies of a host (localhost) among its ports, so two servers
+# of one host need a name each.
+LOGIN_COOKIE = DEFAULTS["login_cookie"]
 LOGIN_DAYS = 7
 # A guest (--guests): a name of its own, which no user has (theirs have no
 # ':'), in the group guest; they bring their own key, unless an admin gave
@@ -1537,6 +1540,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     #: go over HTTPS only.
     login_secret = None
     secure = False
+    login_cookie = LOGIN_COOKIE
     #: When each user (or guest) logged out last, by name: a login cookie
     #: made before is out (make_server gives each server its own).
     logged_out = {}
@@ -1789,7 +1793,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """The login cookie of *name* for *seconds* (0: none)."""
         value = sign_login(self.login_secret, name, self.users, seconds) \
             if name else ""
-        return (f"{LOGIN_COOKIE}={value}; Path=/; Max-Age={seconds}; "
+        return (f"{self.login_cookie}={value}; Path=/; Max-Age={seconds}; "
                 "HttpOnly; SameSite=Lax" + ("; Secure" if self.secure else ""))
 
     def _authorised(self) -> bool:
@@ -1799,7 +1803,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             for header in self.headers.get_all("Cookie") or ():
                 for cookie in header.split(";"):
                     key, _, value = cookie.strip().partition("=")
-                    name = None if key != LOGIN_COOKIE else check_login(
+                    name = None if key != self.login_cookie else check_login(
                         self.login_secret, value, self.users, self.guests,
                         self.logged_out)
                     if name is not None:
@@ -2193,7 +2197,8 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 max_guest_sessions: int = 2, secure_cookie: bool = False,
                 orcid_client=None, dashboard=None, engines=None,
                 mcp_results=None, guest_questions: int = 0, notify=None,
-                max_all_guest_sessions: int = 100, endpoints=None):
+                max_all_guest_sessions: int = 100, endpoints=None,
+                login_cookie: str = LOGIN_COOKIE):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -2211,7 +2216,8 @@ def make_server(site: Path, host: str, port: int, backend=None,
     with the iD, the name and the message of each request of an account,
     tells the admins. *endpoints*, an
     :class:`AllowedEndpoints`, are the SPARQL endpoints the confined
-    sessions may ask, which the admin console chooses."""
+    sessions may ask, which the admin console chooses. The login cookie is
+    named *login_cookie*."""
     base = Handler if backend is None else LocalHandler
     names = {*LOCAL_NAMES, *names, host} - {"0.0.0.0", "::", ""}
     handler = type("Handler", (base,), {
@@ -2221,6 +2227,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "users": users,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
+        "login_cookie": login_cookie,
         "guests": guests, "max_guest_sessions": max_guest_sessions,
         "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None
@@ -3955,6 +3962,7 @@ def service_command(args) -> list:
                         str(args.mcp_results_dir.resolve())]
         if args.max_running:
             command += ["--max-running", str(args.max_running)]
+        command += ["--login-cookie", args.login_cookie]
     if args.secure_cookie:
         command += ["--secure-cookie"]
     if args.dashboard:
@@ -4253,6 +4261,13 @@ def parse_args(argv=None):
         "--secure-cookie", action="store_true",
         help="with --users behind a reverse proxy of HTTPS (no --cert), "
         "send the login cookie over HTTPS only",
+    )
+    parser.add_argument(
+        "--login-cookie", default=DEFAULTS["login_cookie"], metavar="NAME",
+        help="with --users, the name of the login cookie; one name for "
+        "each server reached on the same host (localhost) by tunnels, as "
+        "the browser shares its cookies among the ports (default: "
+        "%(default)s)",
     )
     parser.add_argument(
         "--max-guest-sessions", type=int,
@@ -4982,7 +4997,8 @@ def main(argv=None) -> None:
                              orcid.mail_request, args.smtp_host,
                              args.smtp_port, args.notify_email)
                          if args.notify_email else None,
-                         args.max_all_guest_sessions, endpoints)
+                         args.max_all_guest_sessions, endpoints,
+                         login_cookie=args.login_cookie)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"

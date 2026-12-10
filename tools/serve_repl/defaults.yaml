@@ -28,3 +28,4 @@ mcp: false                    # --users --local: answer MCP clients at /mcp, wit
 mcp_results_dir: ~/.cache/neurolang/repl-mcp  # --mcp: the files of the MCP answers, a folder per session
 max_upload_mb: 50             # --local: a file a page uploads, at most
 max_uploads_mb: 200           # --local: all those of a session, at most
+login_cookie: neurolang_login  # --users: the name of the login cookie (one name for each server of a host)

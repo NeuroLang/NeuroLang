@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- The REPL server: ``--login-cookie NAME`` (``login_cookie`` of the
+  configuration file) names the login cookie (``neurolang_login`` by
+  default), so that two servers of one host, whose ports share the browser's
+  cookies, do not log each other out.
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
