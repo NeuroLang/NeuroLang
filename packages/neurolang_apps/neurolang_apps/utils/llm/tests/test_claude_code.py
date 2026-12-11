@@ -309,6 +309,7 @@ def test_the_agent_uses_the_engine_tools_alone(nl, no_cli, monkeypatch):
     options = seen["options"]
     assert options.tools == []
     assert options.setting_sources == []
+    assert "strict-mcp-config" in options.extra_args
     assert options.max_turns == 7
     assert options.model == "sonnet"
     assert options.cli_path == "/fake/claude"
@@ -405,6 +406,7 @@ def test_the_client_makes_one_request_without_tools(no_cli, monkeypatch):
     assert options.tools == [] and options.max_turns == 1
     assert options.mcp_servers == {}
     assert options.setting_sources == []
+    assert "strict-mcp-config" in options.extra_args
 
 
 def test_the_client_reads_a_conversation(no_cli, monkeypatch):
