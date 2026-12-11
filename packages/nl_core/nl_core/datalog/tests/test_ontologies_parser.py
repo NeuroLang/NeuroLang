@@ -755,3 +755,89 @@ obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
         "uberon_temporal_lobe(x) -> uberon_lobe(x)" in shape
         for shape in _shapes(constraints)
     )
+
+
+TURTLE_PREFIXES = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix : <http://ex.org/> .
+"""
+
+
+def _parse_turtle(text, warning=None):
+    """The constraints of the ontology ``text``, which must warn
+    with a message matching ``warning`` if given."""
+    import warnings
+
+    import pytest
+
+    parser = OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + text), load_format="turtle"
+    )
+    if warning is None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            return parser.parse_ontology()[0]
+    with pytest.warns(UserWarning, match=warning):
+        return parser.parse_ontology()[0]
+
+
+def _shapes_without_support(constraints):
+    """The ``_shapes`` of ``constraints`` with the names of the fresh
+    predicates of an existential restriction replaced by ``aux``."""
+    import re
+
+    return {
+        re.sub(r"fresh_\w+?\(", "aux(", shape)
+        for shape in _shapes(constraints)
+    }
+
+
+def test_union_in_the_filler_of_a_some_values_from_is_not_an_intersection():
+    """``A ⊑ ∃p.(B ⊔ C)`` entails ``A ⊑ ∃p.⊤`` only, not ``∃p.B`` and
+    ``∃p.C``."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:unionOf ( :B :C ) ] ] .",
+        warning="unionOf",
+    )
+    assert _shapes_without_support(constraints) == {
+        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
+    }
+
+
+def test_union_in_the_filler_of_an_all_values_from_gives_no_constraint():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:allValuesFrom [ a owl:Class ;"
+        " owl:unionOf ( :B :C ) ] ] .",
+        warning="unionOf",
+    )
+    assert constraints == {}
+
+
+def test_a_blank_node_value_of_a_has_value_gives_no_constraint():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:hasValue [ a :B ] ] .",
+        warning="hasValue",
+    )
+    assert constraints == {}
+
+
+def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+        ":D a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :q ; owl:allValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+    )
+    assert _shapes_without_support(constraints) == {
+        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
+        "aux(x, y) -> B(y)", "aux(x, y) -> C(y)",
+        "D(x) & q(x, y) -> B(y)", "D(x) & q(x, y) -> C(y)",
+    }

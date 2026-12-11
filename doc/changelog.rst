@@ -606,6 +606,13 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontologies: a union in the filler of a restriction was read as an
+  intersection: ``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``, and
+  ``H ⊑ ∀p.(B ⊔ C)`` made the values of ``p`` both ``B`` and ``C``, so a
+  query returned answers the ontology does not entail.  The filler is now a
+  named class or an ``intersectionOf`` (one constraint per member); a
+  ``unionOf`` is read with a warning as no class, and a blank node as the
+  value of ``hasValue`` is dropped, not read as its first member.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL

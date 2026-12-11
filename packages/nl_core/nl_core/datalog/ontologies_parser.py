@@ -718,10 +718,10 @@ class OntologyParser:
         elif OWL.hasValue in restriction_dic.keys():
             node = restriction_dic[OWL.hasValue]
             if isinstance(node, BNode):
-                node = self._solve_BNode(node)
+                # not a named individual
+                warnings.warn("Not implemented yet: hasValue on a BNode")
             else:
-                node = [node]
-            cons = self._parse_hasValue(entity, prop, node)
+                cons = self._parse_hasValue(entity, prop, [node])
 
         elif OWL.minCardinality in restriction_dic.keys():
             warnings.warn(
@@ -859,68 +859,40 @@ class OntologyParser:
         ]
 
     def _solve_BNode(self, initial_node):
-        """Once a BNode is identified, this function iterates
-        over each of the pointers that compose it and returns
-        a list with those values.
+        """The named classes of the filler of a restriction that is an
+        ``owl:intersectionOf``: a conjunction of fillers is Horn, one
+        constraint per member.  The other class expressions, as
+        ``owl:unionOf``, are not read: no member is returned, which weakens
+        the constraint of the restriction, never makes it unsound.
 
         Parameters
         ----------
         initial_node : BNode
-            pointer to the first item in the list
+            the class expression of the filler.
 
         Returns
         -------
         list
-            A list of all the values that arise
-            from traversing the list of BNodes.
+            The named members of the intersection.
          """
-        list_node = RDF.nil
-        values = []
-        for node_triples in self.rdfGraph.triples((initial_node, None, None)):
-            if OWL.unionOf == node_triples[1]:
-                list_node = node_triples[2]
-
-        while list_node != RDF.nil and list_node is not None:
-            list_iter = self.rdfGraph.triples((list_node, None, None))
-            list_iter = list(list_iter)
-            values.append(self._get_list_first_value(list_iter))
-            list_node = self._get_list_rest_value(list_iter)
-
-        return values
-
-    def _get_list_first_value(self, list_iter):
-        """Used to iterate between pointers in triples, this function takes
-        care of finding the pointed value and returning it.
-
-        Parameters
-        ----------
-        list_iter : list
-            list of triples
-
-        Returns
-        -------
-            see description.
-        """
-        for triple in list_iter:
-            if RDF.first == triple[1]:
-                return triple[2]
-
-    def _get_list_rest_value(self, list_iter):
-        """Used to iterate between pointers in triples, this function takes
-        care of finding the pointer to the next element and returning it.
-
-        Parameters
-        ----------
-        list_iter : list
-            list of triples
-
-        Returns
-        -------
-            see description.
-        """
-        for triple in list_iter:
-            if RDF.rest == triple[1]:
-                return triple[2]
+        graph = self.rdfGraph
+        for list_node in graph.objects(initial_node, OWL.intersectionOf):
+            members = list(graph.items(list_node))
+            named = [m for m in members if not isinstance(m, BNode)]
+            if len(named) < len(members):
+                warnings.warn(
+                    "Not implemented yet: a class expression in the "
+                    "intersectionOf of the filler of a restriction"
+                )
+            return named
+        if (initial_node, OWL.unionOf, None) in graph:
+            warnings.warn("Not implemented yet: unionOf")
+        else:
+            warnings.warn(
+                "Not implemented yet: a class expression as the filler of "
+                "a restriction"
+            )
+        return []
 
     def _parse_property(self, entity, prop, value):
         """Any rule that is not a restriction or a derivation on

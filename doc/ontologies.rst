@@ -121,6 +121,10 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``C(x) → p(x, v)``
    * - ``C ⊑ B ⊓ ∃p.D`` (``intersectionOf``)
      - ``C(x) → B(x)`` and the ``someValuesFrom`` constraints
+   * - ``C ⊑ ∃p.(D ⊓ E)``, ``C ⊑ ∀p.(D ⊓ E)`` (``intersectionOf`` as the
+       filler)
+     - the constraints of ``D`` and of ``E``, as for ``∃p.D``,
+       ``∀p.D``
    * - annotation ``C p v``, as ``rdfs:label``
      - ``C(x) → p(x, v)``
    * - ``p rdfs:subPropertyOf q``
@@ -152,8 +156,14 @@ class expression, disjointness of a class expression,
 ``equivalentClass``, enumerated classes and cardinality restrictions are
 read with a warning and dropped, as is a property axiom on a class
 expression, such as the range ``A ⊔ B`` or the anonymous inverse
-``[ owl:inverseOf p ]``.  A datatype range, as ``xsd:integer``, gives no
-constraint, and property chains, functional and reflexive properties are
+``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or
+an intersection of named classes, and the value of ``hasValue`` a named
+individual: any other filler, as ``unionOf``, is read with a warning as no
+class, which leaves ``C ⊑ ∃p.⊤`` (``C(x) → ∃y aux(x, y)``,
+``aux(x, y) → p(x, y)``) of a ``someValuesFrom`` and nothing of an
+``allValuesFrom`` or a ``hasValue``; a member of an intersection that is a
+class expression is dropped.  A datatype range, as ``xsd:integer``, gives
+no constraint, and property chains, functional and reflexive properties are
 not read.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
