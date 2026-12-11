@@ -929,6 +929,8 @@ Unreleased
   has no such name), *Run* on an empty box says so, and the buttons that put
   a query in the box (*Use in a query*, *Map the studies*) bring it into
   view and say that *Run* runs it.
+- The MCP server returns the text of a tool's result once: it no longer adds
+  it as structured content, which some clients show escaped.
 
 - In the terminal REPL, ``.refine`` puts the last answer's query in the
   prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
