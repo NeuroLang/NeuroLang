@@ -561,7 +561,7 @@ def dataset_clause(relation: LiveRelation) -> str:
     """The ``FROM`` clauses of a query of *relation*: the ``graphs`` of its
     limits, none if they are empty (the endpoint's default graph)."""
     return "".join(
-        f"FROM {rdflib.URIRef(graph).n3()} "
+        f"FROM {iri_n3(graph)} "
         for graph in _limits(relation)["graphs"]
     )
 
@@ -569,10 +569,14 @@ def dataset_clause(relation: LiveRelation) -> str:
 def query_graphs(entry: Dict[str, Any]) -> Tuple[str, ...]:
     """The graphs of the ``FROM`` clauses of the ``query`` of the entry
     *entry*, none for a query rdflib does not parse (the endpoint says
-    what is wrong with it) or an entry without one."""
+    what is wrong with it) or an entry without one. ``FROM NAMED`` is
+    ignored on purpose: it names graphs a ``GRAPH`` pattern reads, not the
+    default graph the live queries read."""
+    if not entry.get("query"):
+        return ()
     try:
         clauses = prepareQuery(entry["query"]).algebra.get("datasetClause")
-    except Exception:  # KeyError, a parse error, rdflib's bare Exception
+    except Exception:  # a parse error, rdflib's bare Exception
         return ()
     return tuple(
         str(clause["default"]) for clause in clauses or ()
@@ -649,6 +653,14 @@ def check_live(entry, options):
     if isinstance(entry.get("text_languages"), str):
         raise EndpointError("text_languages is a list of language tags, "
                             "not a string")
+    graphs = entry.get("graphs")
+    if graphs is not None and not isinstance(graphs, list):
+        raise EndpointError("graphs is a list of web addresses")
+    for graph in graphs or ():
+        if iri_n3(graph) is None:
+            raise EndpointError(
+                f"graphs has {graph!r}, which is not a web address"
+            )
     for tag in entry.get("text_languages") or ():
         try:
             rdflib.Literal("", lang=tag)

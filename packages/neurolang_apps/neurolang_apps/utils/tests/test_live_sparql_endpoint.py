@@ -65,6 +65,9 @@ def rdf11(graph):
     return store
 
 
+DATA11 = rdf11(DATA)
+
+
 class Endpoint(BaseHTTPRequestHandler):
     """Answers a CONSTRUCT with the ontology and a SELECT from DATA, with
     rdflib, as an RDF 1.1 endpoint does. It keeps the SELECT queries."""
@@ -99,7 +102,8 @@ class Endpoint(BaseHTTPRequestHandler):
             asked = "labels" if f"<{RDFS}label>" in query else "selects"
             getattr(self.server, asked).append(query)
             kind = "application/sparql-results+json"
-            body = rdf11(getattr(self.server, "data", DATA)).query(
+            data = getattr(self.server, "data", None)
+            body = (DATA11 if data is None else rdf11(data)).query(
                 query
             ).serialize(format="json")
         self.send_response(200)
@@ -222,6 +226,16 @@ def test_a_live_query_reads_the_graphs_of_the_load(
     engine_registry.load_ontology_entry(nl, entry, tmp_path, "engine")
     nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")
     assert f"FROM <{graph}> WHERE" in endpoint.selects[-1]
+    assert f"FROM <{graph}>" in endpoint.labels[-1]  # the labels of the load
+
+
+@pytest.mark.parametrize("graphs", ["http://g", ["a b"]])
+def test_graphs_must_be_a_list_of_web_addresses(endpoint, tmp_path, graphs):
+    entry = {"endpoint": endpoint.url, "live": True, "graphs": graphs}
+    with pytest.raises(EndpointError, match="graphs"):
+        engine_registry.load_ontology_entry(
+            NeurolangPDL(), entry, tmp_path, "engine"
+        )
 
 
 def test_too_many_rows_are_refused(endpoint, tmp_path):
@@ -388,17 +402,15 @@ def test_a_curie_literal_is_bound_as_a_literal(
     monkeypatch.setitem(globals(), "TBOX", TBOX + (
         f"<{EX}xref> <{RDF}type> <{OWL}AnnotationProperty> .\n"
     ).encode())
-    DATA.add((rdflib.URIRef(EX + "e1"), rdflib.URIRef(EX + "xref"),
-              rdflib.Literal("MESH:D001234")))
+    endpoint.data = rdflib.Graph()
+    endpoint.data += DATA
+    endpoint.data.add((rdflib.URIRef(EX + "e1"), rdflib.URIRef(EX + "xref"),
+                       rdflib.Literal("MESH:D001234")))
     nl = NeurolangPDL()
-    try:
-        engine_registry.load_ontology_entry(nl, {
-            "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
-            "live": True}, tmp_path, "engine")
-        answer = nl.execute_datalog_program(
-            'ans(x) :- xref(x, "MESH:D001234")')
-    finally:
-        DATA.remove((None, rdflib.URIRef(EX + "xref"), None))
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True}, tmp_path, "engine")
+    answer = nl.execute_datalog_program('ans(x) :- xref(x, "MESH:D001234")')
     assert set(answer) == {(f"{EX}e1",)}
     assert all("<MESH:D001234>" not in query for query in endpoint.selects)
 

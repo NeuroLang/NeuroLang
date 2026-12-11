@@ -175,7 +175,8 @@ Configuration
 
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
 functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
-``timeout``, ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
+``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),
+``log_level`` and ``log_characters`` of the ``ontologies`` entry,
 or of ``sparql_endpoint.yaml``, are described, with their defaults, in
 :ref:`ontologies-from-an-endpoint`; ``[CHASE] bind_rows`` is a setting of the
 chase.  ``log_level`` shows each query asked and each refusal, in the REPL
