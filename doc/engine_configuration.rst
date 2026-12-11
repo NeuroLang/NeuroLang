@@ -750,6 +750,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_rows: 100000        # the most rows a live relation asks of the endpoint
    batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
+   graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
    xml_starts: ["<?xml", "<rdf:RDF"]  # a reply of type text/plain starting so is RDF/XML (the NLM's MeSH endpoint calls it text/plain)
@@ -768,10 +769,10 @@ answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
 ``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
 second query asks again, a query asks once.  The IRIs and texts of the body
 of a rule are in the query (``VALUES``, found by the endpoint's index), a
-text as a plain literal, an ``xsd:string`` and a literal of each language
+text as an ``xsd:string`` and a literal of each language
 of ``text_languages`` (not found: a text in another language or with a
 region subtag, as ``@en-GB`` with ``[en]``, one of another datatype, as
-``xsd:date``, an IRI that is not a web address, as ``urn:``, and a blank
+``xsd:date``, a plain literal, on a store that keeps it apart from an ``xsd:string`` (RDF 1.0), an IRI that is not a web address, as ``urn:``, and a blank
 node).  An atom asked alone binds a column only if every atom of its
 relation in the body has a constant there (as ``p(x, 'a'), p(y, 'b')`` has,
 not ``p(x, 'a'), p(y, z)``), for the rows are then compared with the

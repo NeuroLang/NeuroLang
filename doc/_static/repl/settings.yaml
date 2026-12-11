@@ -72,8 +72,8 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
       label: "MeSH (NLM medical subject headings), live"
       url: "https://id.nlm.nih.gov/mesh/sparql"
       live: true
-      query: 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { meshv:broaderDescriptor a owl:ObjectProperty . meshv:treeNumber a owl:ObjectProperty . meshv:parentTreeNumber a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE {}'
-      description: "MeSH, the NLM medical subject headings, a hierarchy of descriptors. vocab:broaderDescriptor(descriptor, broader): the direct parent of a descriptor; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text): English label of a descriptor or tree number. Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs: a descriptor has an IRI per MeSH year."
+      query: 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { meshv:broaderDescriptor a owl:ObjectProperty . meshv:treeNumber a owl:ObjectProperty . meshv:parentTreeNumber a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } FROM <http://id.nlm.nih.gov/mesh> WHERE {}'
+      description: "MeSH, the NLM medical subject headings, a hierarchy of descriptors. vocab:broaderDescriptor(descriptor, broader): the direct parent of a descriptor; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text): English label of a descriptor or tree number. Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs. Only the current release is read."
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl

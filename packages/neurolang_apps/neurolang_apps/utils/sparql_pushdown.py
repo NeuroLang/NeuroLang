@@ -29,12 +29,14 @@ from nl_expr.expressions import (
 )
 from .engine_registry import BUILTIN_SYMBOLS
 from .sparql_endpoint import (
-    EndpointError, LiveRelation, iri_n3, literal_n3, literals_n3,
-    run_select, term_of, terms_n3,
+    EndpointError, LiveRelation, dataset_clause, iri_n3, literal_n3,
+    literals_n3, run_select, term_of, terms_n3,
 )
 
 #: What a join of live relations asks (:func:`fetch_pattern`).
-PUSHED_QUERY = "SELECT DISTINCT {columns} WHERE {{ {where} }} LIMIT {limit}"
+PUSHED_QUERY = (
+    "SELECT DISTINCT {columns} {dataset}WHERE {{ {where} }} LIMIT {limit}"
+)
 #: A comparison of a pushed plan (:class:`Pattern`), for the literals SPARQL
 #: compares as the rows are compared here, those of the same *datatype* as
 #: the constant, by their *value*; the others pass,
@@ -99,8 +101,8 @@ TEXT_DATATYPES = ", ".join(
 #: whether a term is neither an IRI nor a text (``{odd}``), whose value is
 #: not its text: then the rows are asked and aggregated here.
 PUSHED_AGGREGATION = (
-    "SELECT {columns} (MAX(IF({odd}, 1, 0)) AS ?odd) WHERE {{ {where} }} "
-    "{group} LIMIT {limit}"
+    "SELECT {columns} (MAX(IF({odd}, 1, 0)) AS ?odd) {dataset}"
+    "WHERE {{ {where} }} {group} LIMIT {limit}"
 )
 #: A term whose value here is not its text (:func:`term_value`).
 NOT_ITS_TEXT = (
@@ -543,8 +545,8 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     bindings, most = run_select(
         relation,
         lambda limit: PUSHED_QUERY.format(
-            columns=" ".join(variables), where=_where(pattern),
-            limit=limit,
+            columns=" ".join(variables), dataset=dataset_clause(relation),
+            where=_where(pattern), limit=limit,
         ),
     )
     if len(bindings) > most:  # each atom may still be within the cap
@@ -587,7 +589,7 @@ def _fetch_aggregation(relation, pattern):
                 for i, (_, v) in enumerate(counts)
             ]),
             odd=" || ".join(NOT_ITS_TEXT.format(v=v) for v in terms),
-            where=_where(pattern),
+            dataset=dataset_clause(relation), where=_where(pattern),
             group=" ".join(["GROUP BY"] * bool(groups) + [
                 f"(STR({v}) AS {k})" for k, (_, v) in zip(keys, groups)
             ]),

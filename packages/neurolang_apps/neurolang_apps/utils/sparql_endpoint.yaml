@@ -12,6 +12,7 @@ timeout: 120            # seconds to wait for the endpoint
 max_rows: 100000        # the most rows a live relation asks of the endpoint
 batch_iris: 1000        # classes or properties asked together in one query
 text_languages: [en]    # a text of a live query matches these language tags too
+graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph
 log_level: INFO         # the level of the log of each live query, shown by the REPL
 log_characters: 2000    # the most characters of a live query's text in its log
 xml_starts: ["<?xml", "<rdf:RDF"]  # a reply of type text/plain starting so is RDF/XML (the NLM's MeSH endpoint calls it text/plain)

@@ -19,6 +19,14 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
+  and a literal of each of ``text_languages``, no longer also as a plain
+  literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
+  ``VALUES`` with both after 30 s, empty.  ``graphs`` (the ``FROM`` of the
+  query of the entry, if it gives none) names the graphs the live queries
+  read; the *MeSH* preset reads its current release, ``<http://id.nlm.nih.gov/mesh>``,
+  not one copy of every descriptor per year.
+
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
