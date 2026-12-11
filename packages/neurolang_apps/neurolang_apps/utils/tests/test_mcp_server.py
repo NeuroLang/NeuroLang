@@ -159,8 +159,13 @@ def test_mcp_cannot_be_used_with_another_mode(flag, capsys):
 OLDER = "older(n) :- person(n, a), (a > 4)\nans(n) :- older(n)"
 
 
-def _answer(session, query=OLDER, comments=("over 4", "the older")):
-    return session.final_answer(query, "Who is over 4.", list(comments))
+def _answer(
+    session, query=OLDER, comments=("over 4", "the older"),
+    question="who is over 4?",
+):
+    return session.final_answer(
+        query, "Who is over 4.", list(comments), question
+    )
 
 
 class TestFinalAnswer:
@@ -196,9 +201,9 @@ class TestFinalAnswer:
 
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
-        first = session.final_answer(query, "None.", ["none"])
+        first = session.final_answer(query, "None.", ["none"], "who is 40?")
         assert "gives no rows" in first.content[0].text
-        second = session.final_answer(query, "None.", ["none"])
+        second = session.final_answer(query, "None.", ["none"], "who is 40?")
         assert second.content[0].text.startswith("## Answer a1")
 
     def test_an_accepted_answer_is_shown_not_run_again(self, session):
@@ -214,37 +219,35 @@ class TestFinalAnswer:
         _answer(session)
         assert "not run again" in said[-1]
 
-    def test_an_answer_without_ask_has_no_question_of_before(self, session):
-        session.ask("who is over 4?")
-        _answer(session)
-        result = session.final_answer(
-            "ans(n) :- person(n, 3)", "Who is 3.", ["three"]
-        )
-        assert result.content[0].text.startswith("## Answer a2\n")
+    def test_the_question_is_required(self, session):
+        tools, _ = _client(session)
+        tool = next(tool for tool in tools if tool.name == "final_answer")
+        assert "question" in tool.input_schema["required"]
 
     def test_each_answer_has_its_id(self, session):
         _answer(session)
         result = session.final_answer(
-            "ans(n) :- person(n, 3)", "Who is 3.", ["three"]
+            "ans(n) :- person(n, 3)", "Who is 3.", ["three"], "who is 3?"
         )
         assert result.structured_content["id"] == "a2"
         assert set(session.answers) == {"a1", "a2"}
 
 
-class TestAskAgain:
-    def test_a_second_ask_gives_only_the_examples_and_the_task(
-        self, session
-    ):
-        first = session.ask("who is over 4?")
-        second = session.ask("who is under 4?")
-        assert "# Datalog syntax" in first and "# Datalog syntax" not in second
-        assert second.startswith("The instructions, the syntax and the ")
-        assert second.endswith("# Question\nwho is under 4?")
-        assert len(second) < len(first) / 2
+class TestAskBrief:
+    def test_an_ask_gives_the_whole_prompt(self, session):
+        assert "# Datalog syntax" in session.ask("who is over 4?")
+        assert "# Datalog syntax" in session.ask("who is under 4?")
 
-    def test_full_gives_them_all_again(self, session):
-        session.ask("who is over 4?")
-        assert "# Datalog syntax" in session.ask("who?", full=True)
+    def test_brief_gives_only_the_examples_and_the_task(self, session):
+        first = session.ask("who is over 4?")
+        brief = session.ask("who is under 4?", brief=True)
+        assert "# Datalog syntax" not in brief
+        assert brief.startswith("The instructions, the syntax and the ")
+        assert brief.endswith("# Question\nwho is under 4?")
+        assert len(brief) < len(first) / 2
+
+    def test_brief_does_not_need_an_earlier_ask(self, session):
+        assert session.ask("who?", brief=True).endswith("# Question\nwho?")
 
 
 class TestRefine:
@@ -310,7 +313,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     session.ask("Which voxels have a weight?")
     result = session.final_answer(
         "ans(i, j, k, v) :- weight(i, j, k, v)", "The weights.",
-        ["the weight of each voxel"],
+        ["the weight of each voxel"], "Which voxels have a weight?",
     )
     images = [c for c in result.content if c.type == "image"]
     assert len(images) == 1 and images[0].mime_type == "image/png"
@@ -348,7 +351,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     monkeypatch.setattr(nifti, "render_png", failing)
     result = session.final_answer(
         "ans(i, j, k, v) :- weight(i, j, k, v), (v > 0.3)", "Above 0.3.",
-        ["the weights above 0.3"],
+        ["the weights above 0.3"], "Which weights are above 0.3?",
     )
     assert result.structured_content["id"] == "a2"
     assert not [c for c in result.content if c.type == "image"]
@@ -368,7 +371,7 @@ def test_the_assistant_settings_need_no_provider(tmp_path):
 def test_the_client_gets_text_images_and_structured_content(session):
     _, [result] = _client(session, ("final_answer", {
         "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-        "comments": ["the person of 5"],
+        "comments": ["the person of 5"], "question": "who is 5?",
     }))
     assert not result.is_error
     assert "bob" in result.content[0].text
@@ -399,11 +402,11 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
             ("run_query", {"query": "ans(n) :- person(n, 5)"}),
             ("final_answer", {
                 "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-                "comments": ["the person of 5"],
+                "comments": ["the person of 5"], "question": "who is 5?",
             }),
             ("final_answer", {
                 "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-                "comments": [],
+                "comments": [], "question": "who is 5?",
             }),
         )
     lines = [record.getMessage() for record in caplog.records]
@@ -742,11 +745,6 @@ class TestHttp:
             f"{store.root.name}/a1/view.html"
         )
 
-    def test_a_new_conversation_gets_the_whole_prompt(self, session):
-        session.ask("who?")
-        session.new_conversation()
-        assert "# Datalog syntax" in session.ask("who else?")
-
 
 def _floats():
     nl = _engine()
@@ -758,7 +756,8 @@ class TestUsability:
     def test_a_result_is_ordered_by_its_value(self, tmp_path):
         session = McpSession("", _floats, results_dir=tmp_path)
         text = session.final_answer(
-            "ans(n, v) :- score(n, v)", "Scores.", ["each score"]
+            "ans(n, v) :- score(n, v)", "Scores.", ["each score"],
+            "what are the scores?",
         ).content[0].text
         assert "### Result (3 rows, by v, highest first)\n| n | v |\n" \
             "|---|---|\n| b | 0.9 |\n| c | 0.5 |\n| a | 0.2 |" in text
