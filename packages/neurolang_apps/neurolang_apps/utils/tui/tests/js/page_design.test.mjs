@@ -128,7 +128,7 @@ test("a failure is one line with an icon above its log, which wraps, and is not 
   assert.match(page, /<p id="failed" hidden><svg class="icon"[^>]*aria-hidden="true"/);
   assert.doesNotMatch(page, /<p id="failed"[^>]*role=/);
   assert.match(page, /#out\.failed pre \{ white-space: pre-wrap;/);
-  assert.match(script, /`Failed: \$\{\/\^Traceback\/\.test\(lines\[0\]\) \? last : lines\[0\]/);
+  assert.match(script, /`Failed: \$\{failureHeadline\(log\.textContent\)\}`/);
 });
 
 test("the steps of the assistant open when it starts to work, and only then", () => {
@@ -161,4 +161,12 @@ test("an uploaded image has a Decode button that offers its decoding query again
 
 test("the recent endpoints menu takes the width of its column, not that of its longest address", () => {
   assert.match(page, /#endpoint-recent select \{ min-width: 0; width: 100%; \}/);
+});
+
+test("the arrow keys reach a greyed tab, which openTab does not select", () => {
+  const handler = script.slice(script.indexOf('$("tabs").addEventListener("keydown"'), script.indexOf('$("retry")'));
+  assert.match(handler, /filter\(\(tab\) => !\$\(`tab-\${tab}`\)\.hidden\)/);
+  assert.doesNotMatch(handler, /aria-disabled/);
+  assert.match(handler, /document\.activeElement\.id/);
+  assert.match(script, /function openTab\(tab\) \{\n  if \(\$\(`tab-\${tab}`\)\.getAttribute\("aria-disabled"\) === "true"\) return;/);
 });

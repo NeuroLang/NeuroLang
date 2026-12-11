@@ -870,8 +870,8 @@ class WebRepl:
         for :meth:`download`, and the value columns of its NIfTI image,
         ``nifti`` (``None`` in the list is a mask), or else why it has
         none, ``nifti_reason``; and whether ``.view`` can show it in the
-        brain, ``viewable``: as an image, or as a network of regions or
-        points (which no image holds).
+        brain, ``viewable``: as an image, or as a network of regions,
+        points or streamlines (which no image holds).
         """
         index = next(
             (i for i, b in enumerate(self.app.results) if b is block), 0
@@ -882,8 +882,14 @@ class WebRepl:
                     "viewable": True}
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
+            try:
+                kind = nifti._result_kind(
+                    self.app, block, nifti.SaveRequest(Path())
+                )
+            except Exception:  # nor may the classification
+                kind = None
             return {"block": index, "nifti": None, "nifti_reason": reason,
-                    "viewable": reason == nifti.NETWORK_MESSAGE}
+                    "viewable": kind in ("network", "streamlines")}
 
     def upload(self, name: str, data: bytes) -> dict:
         """

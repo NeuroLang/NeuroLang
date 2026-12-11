@@ -95,8 +95,8 @@ class BrowserProvider(ProviderConfig):
         """Return the visitor's key, or say where to give it."""
         if not self.key:
             raise LLMConfigError(
-                "The assistant needs your own API key: add it in the "
-                "“AI assistant” panel of this page."
+                "The assistant needs your own API key: add it with the "
+                "“API key” button of this page."
             )
         return self.key
 

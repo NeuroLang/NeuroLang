@@ -185,9 +185,10 @@ Unreleased
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
-  such results in the brain* turns it off, and the Brain tab still views any
-  result. Each table of a reply says whether the brain can show it
-  (``viewable``).
+  such results in the brain* turns it off, and the Brain tab views any
+  result the brain can show, streamlines included (greyed, with the
+  reason, for one it cannot). Each table of a reply says whether the brain
+  can show it (``viewable``).
 
 - The REPL server: the effort of the assistant is a select in the REPL
   page's own-key form (it was only in the console and the account page), and
@@ -918,6 +919,16 @@ Unreleased
   changes). Before pandas 3, the copies are deep as before.
 
 **Bug fixes:**
+
+- The REPL page: a failed query is headed by the error's own title, not by
+  "Running query...", its log is shown whole, and the caret goes to the place
+  that a parse error gives. The Brain tab and button stay, greyed
+  (``aria-disabled``, with the reason for screen readers), for a result with
+  nothing to show in the brain, and a failed view leaves them as they were.
+  *Ask* without an API key opens the key field (the error named a panel that
+  has no such name), *Run* on an empty box says so, and the buttons that put
+  a query in the box (*Use in a query*, *Map the studies*) bring it into
+  view and say that *Run* runs it.
 
 - In the terminal REPL, ``.refine`` puts the last answer's query in the
   prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
