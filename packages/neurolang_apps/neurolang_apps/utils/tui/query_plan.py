@@ -19,6 +19,7 @@ import re
 from typing import Optional
 
 from neurolang_apps.utils import sparql_endpoint
+from neurolang_apps.utils.llm.comments import rule_name, split_rules
 from neurolang_apps.utils.tui.app import log_written
 from neurolang_apps.utils.tui.commands import command
 from neurolang_apps.utils.tui.query_graph import last_query_page
@@ -36,6 +37,9 @@ PLANS_INTRO = (
     "Each box shows how the engine computed one rule; the number is how "
     "many rows each step produced."
 )
+# The section of the page of an explanation that tells the rules in words.
+WORDS_TITLE = "In plain words"
+WORDS_INTRO = "Click a rule to find it in the graph."
 
 
 def plan_blocks(text: str) -> list:
@@ -112,6 +116,11 @@ _STYLE = """
 .step { border: 1px solid var(--edge); border-radius: 6px; margin: .4rem 0;
   padding: .3rem .6rem; }
 .step[data-predicate] summary { cursor: pointer; }
+.words h2 { font-size: 1rem; margin: 1rem 0 .25rem; }
+.words button { font: inherit; color: inherit; background: none; text-align:
+  left; border: 1px solid transparent; border-radius: 6px; padding: .1rem
+  .4rem; cursor: pointer; }
+.words button.selected { border: 2px solid var(--rule-b); }
 .step.selected { border: 2px solid var(--rule-b); padding: calc(.3rem - 1px)
   calc(.6rem - 1px); }
 """
@@ -137,13 +146,48 @@ for (const block of document.querySelectorAll(".step[data-predicate]")) {
     if (on) block.open = true;
   });
 }
+for (const button of document.querySelectorAll(".words [data-predicate]")) {
+  button.addEventListener("click", () => select(button.dataset.predicate));
+  document.addEventListener("graph-select", (event) => {
+    const on = event.detail === button.dataset.predicate;
+    button.classList.toggle("selected", on);
+    if (on) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+}
 """
 
 
-def evaluation(plans: str, records: list) -> str:
+def words_html(explanation: str, commented: str) -> str:
+    """Return the HTML of the *explanation* and of the comment of each rule
+    of the *commented* query, a button that selects the rule in the graph;
+    rules without a comment are left out."""
+    items = []
+    for above, rule in split_rules(commented, comments=True):
+        text = " ".join(line.lstrip("%").strip() for line in above).strip()
+        if text:
+            items.append(
+                f'<li><button type="button" data-predicate='
+                f'"{html.escape(rule_name(rule))}">{html.escape(text)}'
+                "</button></li>"
+            )
+    paragraph = f"<p>{html.escape(explanation)}</p>" if explanation else ""
+    steps = (
+        f"<p>{WORDS_INTRO}</p><ol>{''.join(items)}</ol>" if items else ""
+    )
+    return f'<div class="words"><h2>{WORDS_TITLE}</h2>{paragraph}{steps}</div>'
+
+
+def scripted(body: str) -> str:
+    """Return the HTML *body* under the page of the graph, with the style
+    and the script that link it to the nodes."""
+    return f"<style>{_STYLE}</style>{body}<script>{_SCRIPT}</script>"
+
+
+def evaluation_blocks(plans: str, records: list) -> str:
     """Return the HTML of the *plans* printed and the SPARQL queries
-    logged in *records*, to follow the graph of the query."""
-    sections = [f"<style>{_STYLE}</style>", '<div class="evaluation">']
+    logged in *records*."""
+    sections = ['<div class="evaluation">']
     sections.append(
         "<h2>How it was evaluated</h2>"
         + (f"<p>{PLANS_INTRO}</p>{plans_html(plans)}" if plans_html(plans)
@@ -156,11 +200,17 @@ def evaluation(plans: str, records: list) -> str:
             "answered the steps of the plans that read <code>from "
             f"ENDPOINT (…)</code>.</p>{sparql_html(records)}"
         )
-    return "".join(sections) + f"</div><script>{_SCRIPT}</script>"
+    return "".join(sections) + "</div>"
 
 
-def plan_page(app) -> Optional[str]:
-    """Return the page of the plan of the last query of *app*: it runs it
+def evaluation(plans: str, records: list) -> str:
+    """Return the HTML of the *plans* printed and the SPARQL queries
+    logged in *records*, to follow the graph of the query."""
+    return scripted(evaluation_blocks(plans, records))
+
+
+def plan_output(app) -> Optional[str]:
+    """Return the HTML of the plan of the last query of *app*: it runs it
     again, as ``.ra`` does with the rows of each step counted; None if that
     failed, the error is reported."""
     plans, log = io.StringIO(), io.StringIO()
@@ -173,8 +223,35 @@ def plan_page(app) -> Optional[str]:
         rerun_last_query(app, show_ra=options)
     if app.failed:
         return None
+    return evaluation_blocks(plans.getvalue(), log.getvalue().splitlines())
+
+
+def plan_page(app) -> Optional[str]:
+    """Return the page of the plan of the last query of *app*, None if it
+    could not be run."""
+    blocks = plan_output(app)
+    if blocks is None:
+        return None
+    return last_query_page(app, extra=scripted(blocks))
+
+
+def explanation_page(
+    app, explanation: str, commented: str, plan: bool = True,
+    title: str = "The query",
+) -> str:
+    """Return the page that explains the last query of *app*, entitled
+    *title*: its graph, the *explanation* and the comment of each rule of
+    the *commented* query in words, and with *plan* the plan of each rule;
+    without it if that failed."""
+    blocks = None
+    if plan:
+        try:
+            blocks = plan_output(app)
+        except Exception:  # the page stands without its plan
+            pass
     return last_query_page(
-        app, extra=evaluation(plans.getvalue(), log.getvalue().splitlines())
+        app, title,
+        scripted(words_html(explanation, commented) + (blocks or "")),
     )
 
 

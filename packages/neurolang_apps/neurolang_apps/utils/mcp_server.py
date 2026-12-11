@@ -61,11 +61,12 @@ from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
-from neurolang_apps.utils.tui import nifti, query_graph
+from neurolang_apps.utils.tui import nifti
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
     previous_attempt, run_outcome, without_left_out,
 )
+from neurolang_apps.utils.tui.query_plan import explanation_page
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
 from neurolang_apps.utils.tui.web import WebRepl
@@ -767,13 +768,21 @@ class McpSession:
         images = []
         request = nifti.parse_view_args("")
         shown = app.results and nifti.last_results_layers(app, request)
+        explanation = ""
+        try:  # the answer stands without its explanation
+            explanation = explanation_page(
+                app, answer.explanation, answer.commented,
+                self.limits["explain_plan"], heading or "The query",
+            )
+        except Exception:
+            pass
         if shown:
             layers, extra, request, titles = shown
             try:
                 page = nifti.viewer_page(
                     app, layers, request, heading or nifti.view_title(
                         request, layers[0][1], titles
-                    ), **extra
+                    ), explanation=explanation, **extra
                 )
                 view = folder / "view.html"
                 view.write_text(page, encoding="utf-8")
@@ -805,15 +814,10 @@ class McpSession:
                         links[brain.stem] = self.store.link(brain)
                 except Exception:  # the answer stands without its image
                     pass
-        try:
+        if explanation:
             graph = folder / "graph.html"
-            graph.write_text(
-                query_graph.last_query_page(app, heading or "The query"),
-                encoding="utf-8",
-            )
+            graph.write_text(explanation, encoding="utf-8")
             links["graph"] = self.store.link(graph)
-        except Exception:  # a query without a graph
-            pass
         repl.output()  # what making them said, of files moved since
         return images
 
@@ -837,7 +841,7 @@ LINKS = {
     "glass": ("glass brain (PNG)", "image/png"),
     "result": ("NIfTI image", "application/gzip"),
     "rows": ("rows (CSV)", "text/csv"),
-    "graph": ("graph of the query", "text/html"),
+    "graph": ("explanation of the query (graph, plan)", "text/html"),
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }

@@ -531,9 +531,26 @@ def _script_json(state: dict) -> str:
     return json.dumps(state, separators=(",", ":")).replace("<", "\\u003c")
 
 
+EXPLANATION_SUMMARY = "How this result was found"
+
+
+def explanation_frame(page: str) -> str:
+    """Return the HTML that shows the *page* in a sandboxed frame that
+    folds, or nothing if it is empty."""
+    if not page:
+        return ""
+    return (
+        f'<details id="explanation" open><summary>{EXPLANATION_SUMMARY}'
+        '</summary><iframe id="explanation-frame" sandbox="allow-scripts" '
+        f'srcdoc="{html.escape(page, quote=True)}" '
+        f'title="{EXPLANATION_SUMMARY}"></iframe></details>'
+    )
+
+
 def viewer_html(
     img, background, *, title: str, threshold, cmap, symmetric: bool,
     connectome=None, streamlines=None, space: str = "MNI", regions=None,
+    explanation: str = "",
 ) -> str:
     """
     Return the HTML page of an interactive viewer of the image *img*.
@@ -557,6 +574,8 @@ def viewer_html(
     a subject. *regions*, a :class:`~.nifti.RegionLayer`, are the regions
     of a result: the readout names the one under the cursor, and a
     control shows them in their colours, those of their atlas.
+    *explanation* is the HTML of a page, shown in a frame of its own under
+    the viewer, which tells how the result was found.
     """
     state = viewer_state(
         img, background, title=title, threshold=threshold, cmap=cmap,
@@ -581,12 +600,13 @@ def viewer_html(
         ),
         "SCRIPT": (_STATIC / "brain_viewer.js").read_text(encoding="utf-8"),
         "FRAME_HOOKS": frame_hooks(),
+        "EXPLANATION": explanation_frame(explanation),
         "FAVICON": base64.b64encode(
             (_STATIC / "favicon.svg").read_bytes()
         ).decode("ascii"),
     }
     page = (_STATIC / "brain_viewer.html").read_text(encoding="utf-8")
     return re.sub(
-        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|FAVICON)__",
+        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|EXPLANATION|FAVICON)__",
         lambda m: parts[m.group(1)], page,
     )

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import html
 import re
 
 import pytest
@@ -761,7 +762,9 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert "Interactive viewer" in index
     heading = "a1: Which voxels have a weight?"
     assert f"<h1>{heading}</h1>" in (folder / "graph.html").read_text()
-    assert heading in (folder / "view.html").read_text()
+    view = (folder / "view.html").read_text()
+    assert heading in view and 'id="explanation-frame"' in view
+    assert "In plain words" in html.unescape(view)
     assert (folder / "query.dl").read_text().startswith(
         f"% {heading}\n% The weights.\n% the weight of each voxel\n"
     )
@@ -776,6 +779,48 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     )
     assert result.structured_content["id"] == "a2"
     assert not [c for c in result.content if c.type == "image"]
+
+
+def _plan_runs(monkeypatch):
+    from neurolang_apps.utils.tui import query_plan
+
+    runs = []
+    run = query_plan.rerun_last_query
+    monkeypatch.setattr(
+        query_plan, "rerun_last_query",
+        lambda *args, **kwargs: runs.append(1) or run(*args, **kwargs),
+    )
+    return runs
+
+
+def test_an_answer_explains_itself_in_its_graph_page(
+    session, monkeypatch
+):
+    runs = _plan_runs(monkeypatch)
+    result = _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "In plain words" in page and "Who is over 4." in page
+    for comment, head in (("over 4", "older"), ("the older", "ans")):
+        assert f'data-predicate="{head}">{comment}</button>' in page
+    assert 'class="step" open data-predicate="older"' in page
+    assert len(runs) == 1
+    assert result.structured_content["rows"] == {"ans": 2}
+    assert list(result.structured_content["links"]) == [
+        "rows", "graph", "query", "index",
+    ]
+
+
+def test_an_answer_without_plan_does_not_run_its_query_again(
+    tmp_path, monkeypatch
+):
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits={"explain_plan": False}
+    )
+    runs = _plan_runs(monkeypatch)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "In plain words" in page and "data-predicate=\"older\"" in page
+    assert "class=\"step\"" not in page and not runs
 
 
 def test_the_index_links_the_files_of_each_answer_in_order(session):

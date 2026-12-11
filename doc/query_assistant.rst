@@ -524,11 +524,13 @@ given as argument or with ``--file`` runs first, in the session.
       ``--results-dir`` (``~/.cache/neurolang/mcp`` by default): the
       interactive viewer of
       ``.view`` (``view.html``), the images (``result.nii.gz``), all the
-      rows (``rows.csv``), the query (``query.dl``), its graph
-      (``graph.html``, as ``.graph``), and the page of all the answers of
-      the session, with their glass brains (``index.html``); each answer is
-      kept there too (``answer.json``), for a later session to list and
-      refine it. They are the user's only (as the
+      rows (``rows.csv``), the query (``query.dl``), its explanation
+      (``graph.html``: the graph of ``.graph``, the rules *in plain words*,
+      linked to its nodes, and the plan of each rule as ``.plan`` shows it,
+      which the viewer shows under the image too), and the page of all the
+      answers of the session, with their glass brains (``index.html``); each
+      answer is kept there too (``answer.json``), for a later session to
+      list and refine it. They are the user's only (as the
       ``--log`` file), and the folders of the sessions older than
       ``--keep-results`` days (7 by default; 0 keeps them) are removed when
       the server starts.
@@ -596,7 +598,9 @@ any of them over it, by the same names (``max_repl_rows: 100``):
 returns by default and at most; ``max_cells``, the cells of a result the
 session keeps; ``list_answers``, the answers ``list_answers`` gives;
 ``answer_rows`` and ``answer_images``, the rows and glass brains of an
-answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``;
+answer; ``explain_plan``, whether its explanation has the plan of its query,
+which runs the query once more; ``inspect_probes`` and ``probe_budget``,
+those of ``inspect``;
 ``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and
 ``max_output_chars``, the characters of the text of a ``repl`` or
 tool result, a longer one being cut with a note on how to narrow it (fewer

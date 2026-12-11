@@ -237,6 +237,24 @@ class TestPage:
         assert layer["threshold"] == 95.0
         assert layer["thresholdMode"] == "percentile"
 
+    def test_the_explanation_is_a_frame_of_its_escaped_page(self):
+        import html as htmllib
+        import re
+
+        page = '<html><body><p class="a">x & y</p></body></html>'
+        args = dict(title="t", threshold=0.5, cmap=None, symmetric=False)
+        image = _image(np.ones((2, 2, 2), np.float32))
+        shown = brain_viewer.viewer_html(
+            image, None, explanation=page, **args
+        )
+        (srcdoc,) = re.findall(
+            r'<iframe id="explanation-frame"[^>]* srcdoc="([^"]*)"', shown
+        )
+        assert htmllib.unescape(srcdoc) == page and page not in shown
+        assert "<iframe" not in brain_viewer.viewer_html(
+            image, None, **args
+        )
+
     def test_title_is_escaped(self, html):
         assert "<title>signed &lt;map&gt;</title>" in html
 

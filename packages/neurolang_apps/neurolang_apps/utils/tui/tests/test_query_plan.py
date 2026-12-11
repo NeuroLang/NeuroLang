@@ -8,7 +8,7 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    evaluation, plan_blocks
+    evaluation, explanation_page, plan_blocks, plan_page, words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -111,3 +111,62 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
     assert 'data-predicate="mentions"' in page
     assert 'data-predicate="ans"' in page
     assert "graph-select" in page
+
+
+COMMENTED = (
+    "% the <b>older</b>\nolder(n) :- person(n, a), (a > 4)\n"
+    "ans(n) :- older(n)\n% the answer\nans2(n) :- older(n)"
+)
+
+
+def test_the_words_are_a_button_per_commented_rule_escaped():
+    page = words_html("Who & why.", COMMENTED)
+    assert "<p>Who &amp; why.</p>" in page
+    assert page.count("<button") == 2  # the rule without a comment: none
+    assert (
+        'data-predicate="older">the &lt;b&gt;older&lt;/b&gt;</button>'
+        in page
+    )
+    assert 'data-predicate="ans2">the answer</button>' in page
+    assert "<b>" not in page and "<button" not in words_html("", "a(x)")
+
+
+class _App:
+    pass
+
+
+def _toy_app(monkeypatch, plan):
+    from neurolang_apps.utils.tui import query_plan
+
+    monkeypatch.setattr(
+        query_plan, "last_query_page",
+        lambda app, title="", extra="": f"<h1>{title}</h1>{extra}",
+    )
+    monkeypatch.setattr(query_plan, "plan_output", plan)
+    return query_plan
+
+
+def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
+    _toy_app(monkeypatch, lambda app: "<div class=evaluation>RA</div>")
+    page = explanation_page(_App(), "Why.", COMMENTED, title="T")
+    assert page.startswith("<h1>T</h1>")
+    assert page.index("In plain words") < page.index("RA")
+    assert page.count("<script>") == 1 and "graph-select" in page
+
+
+def test_an_explanation_page_stands_without_its_plan(monkeypatch):
+    calls = []
+
+    def failing(app):
+        calls.append(app)
+        raise ValueError("no plan")
+
+    _toy_app(monkeypatch, failing)
+    page = explanation_page(_App(), "Why.", COMMENTED)
+    assert "In plain words" in page and "<div class=evaluation>" not in page
+    assert "graph-select" in page
+    _toy_app(monkeypatch, lambda app: None)
+    assert "RA" not in explanation_page(_App(), "", COMMENTED)
+    explanation_page(_App(), "", COMMENTED, plan=False)
+    assert len(calls) == 1
+    assert plan_page(_App()) is None
