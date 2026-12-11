@@ -1,5 +1,7 @@
+import warnings
 from itertools import permutations, product
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
@@ -382,7 +384,13 @@ class OntologyRewriter:
         """Algorithm based on the one proposed in
         G. Gottlob, G. Orsi, and A. Pieris,
         “Query Rewriting and Optimization for Ontological Databases,”
-        ACM Transactions on Database Systems, vol. 39, May 2014."""
+        ACM Transactions on Database Systems, vol. 39, May 2014.
+
+        It ends for linear and sticky constraints, not for others: after
+        ``[ONTOLOGIES] max_rewritings`` queries explored it stops, with a
+        warning, and returns the rewritings found so far, which are sound
+        but may not be all of them."""
+        limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
         for t in self.query.formulas:
@@ -424,6 +432,14 @@ class OntologyRewriter:
 
                 Q_rew.remove(q)
                 Q_explored.add(q[0])
+                if 0 < limit <= len(Q_explored):
+                    warnings.warn(
+                        f"The rewriting of a query with the constraints of "
+                        f"the ontologies was cut after {limit} queries "
+                        f"([ONTOLOGIES] max_rewritings): its answers are "
+                        f"sound but may be incomplete."
+                    )
+                    return Q_explored | {q[0] for q in Q_rew}
 
         return Q_explored
 

@@ -416,7 +416,8 @@ When the answers are complete
 -----------------------------
 
 The answers are always sound: a chased rule and a rewriting step each derive
-only what the ontology entails, and dropping a step only loses answers.
+only what the ontology entails, and dropping a step, or cutting the rewriting
+(below), only loses answers.
 They are the certain answers under three assumptions.
 
 Firstly, the constraints are Horn: one atom in each head, no disjunction.
@@ -482,7 +483,12 @@ body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor``, for a query atom
 ``hasAncestor(x, y)`` with ``y`` out of the head (with the property twice, as
 in ``hasAncestor ∘ hasAncestor``, the chain is transitivity, which is never
 rewritten).  The queries whose variables are all in the head are not
-rewritten with the rule, the chase applies it.
+rewritten with the rule, the chase applies it.  XRewrite ends for linear
+and sticky constraints [Gottlob2014]_ (Theorem 4.10, Lemma 4.13), not for
+others, as these.  A rewriting is therefore cut after ``[ONTOLOGIES]
+max_rewritings`` queries explored (5000, 0 for no limit): NeuroLang warns
+that the answers are sound but may be incomplete and evaluates the
+rewritings found so far.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working
@@ -1080,7 +1086,8 @@ as is that two classes without a disjointness axiom entail no negation.
 A cross-check against an OWL reasoner, such as
 HermiT or Konclude, on ontologies with instances of the Cognitive Atlas,
 would test it at scale.  The termination of the rewriting on recursive
-``allValuesFrom`` is not guaranteed.  A Datalog rewriting of the anonymous
+``allValuesFrom`` is not guaranteed, only bounded by ``max_rewritings``.  A
+Datalog rewriting of the anonymous
 part, as in the combined approach [Lutz2009]_ [Kontchakov2011]_, which
 materialises one unnamed value per existential constraint and filters the
 spurious answers, would remove that limit, at the cost of a filtration step

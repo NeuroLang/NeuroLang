@@ -95,8 +95,18 @@ The main sections are:
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 
-``[DEFAULT]`` and ``[ONTOLOGIES]`` hold debugging, pretty-printing,
-spatial-relation and ontology namespace options.
+``[ONTOLOGIES]``
+    ``max_rewritings``
+        Maximum number of queries the rewriting of a query with the
+        constraints of an ontology explores (default ``5000``, ``0`` for no
+        limit).  The rewriting ends for linear and sticky constraints, not
+        for recursive ones (see :ref:`ontologies-complete`): past the limit
+        NeuroLang warns and evaluates the rewritings found, whose answers
+        are sound but may be incomplete.  A recursive set grows its queries
+        as it goes, so the time of the limit grows faster than it.
+
+``[DEFAULT]`` holds debugging, pretty-printing and spatial-relation options,
+and ``[ONTOLOGIES]`` also the namespace of the structural knowledge.
 
 
 Switching the backend at runtime

@@ -1,7 +1,11 @@
 import io
+import warnings
 from typing import AbstractSet, Tuple
 
+import pytest
+
 from nl_expr import expression_walker as ew
+from nl_expr.config import config
 from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, ExpressionBlock, Symbol
 from nl_expr.logic import (
@@ -855,3 +859,36 @@ def test_rewrite_open_world_negations_in_rules():
     arity = I_(Q(x), Conjunction((P(x), Negation(A(x, x)))))
     with pytest.raises(NeuroLangException, match="has 1 arguments"):
         rewrite_open_world_negations(arity, open_world, partners)
+
+
+def test_a_rewriting_that_does_not_end_is_cut():
+    """``A(x) ← p(x, y) ∧ A(y)`` rewrites ``A(w)`` into ever longer chains
+    of ``p``: past ``max_rewritings`` the rewriting stops with a warning,
+    and the queries found are returned, all sound."""
+    A, p, r, ans = S_("A"), S_("p"), S_("r"), S_("ans")
+    x, y, z, w = S_("x"), S_("y"), S_("z"), S_("w")
+    sigma = RI_(Conjunction((p(x, y), A(y))), A(x))
+    query = I_(ans(z), Conjunction((r(z, w), A(w))))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        with pytest.warns(UserWarning, match="incomplete"):
+            rewritings = OntologyRewriter(
+                Union((query,)), _categorize_constraints([sigma])
+            ).Xrewrite()
+    assert query in rewritings
+    assert 20 <= len(rewritings) < 100
+    assert any(
+        len(getattr(q.antecedent, "formulas", ())) > 4 for q in rewritings
+    )
+
+
+def test_a_rewriting_that_ends_is_not_cut():
+    A, B, ans = S_("A"), S_("B"), S_("ans")
+    x = S_("x")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        rewritings = OntologyRewriter(
+            Union((I_(ans(x), A(x)),)),
+            _categorize_constraints([RI_(B(x), A(x))]),
+        ).Xrewrite()
+    assert len(rewritings) == 2

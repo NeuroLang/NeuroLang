@@ -622,6 +622,13 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontologies: the rewriting of a query with the constraints of an ontology
+  (XRewrite) looped until its set of queries stopped changing, which for
+  recursive constraints (``allValuesFrom``, property chains, equivalent
+  classes whose head is a subclass of a class of their body) never happens.
+  It stops after ``[ONTOLOGIES] max_rewritings`` queries explored (5000, 0
+  for no limit), with a warning that the answers are sound but may be
+  incomplete, and returns the rewritings found.
 - Ontologies: a union in the filler of a restriction was read as an
   intersection: ``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``, and
   ``H ⊑ ∀p.(B ⊔ C)`` made the values of ``p`` both ``B`` and ``C``, so a
