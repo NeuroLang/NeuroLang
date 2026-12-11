@@ -13,7 +13,7 @@ approved/I4.6/Manifest001	PositiveEntailmentTest	premises use owl:sameAs
 approved/I4.6/Manifest002	PositiveEntailmentTest	premises use owl:sameIndividualAs
 approved/I5.1/Manifest001	PositiveEntailmentTest	premises use owl:InverseFunctionalProperty
 approved/I5.24/Manifest001	PositiveEntailmentTest	premises use rdf:Property
-approved/I5.24/Manifest004	PositiveEntailmentTest	a class expression as a subclass
+approved/I5.24/Manifest004	PositiveEntailmentTest	a class expression that is not ELI as a subclass (an anonymous owl:Thing); the conclusion is an axiom on a property (TBox)
 approved/I5.3/Manifest005	ConsistencyTest	NeuroLang does not check consistency
 approved/I5.3/Manifest006	ConsistencyTest	NeuroLang does not check consistency
 approved/I5.3/Manifest007	ConsistencyTest	NeuroLang does not check consistency
@@ -29,12 +29,12 @@ approved/InverseFunctionalProperty/Manifest003	PositiveEntailmentTest	premises u
 approved/InverseFunctionalProperty/Manifest004	PositiveEntailmentTest	premises use owl:InverseFunctionalProperty
 approved/Nothing/Manifest001	InconsistencyTest	NeuroLang does not check consistency
 approved/Nothing/Manifest002	PositiveEntailmentTest	conclusion uses owl:sameClassAs (TBox)
-approved/cardinality/Manifest001	PositiveEntailmentTest	premises use owl:cardinality
+approved/cardinality/Manifest001	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops
 approved/cardinality/Manifest002	PositiveEntailmentTest	premises use owl:maxCardinality
-approved/cardinality/Manifest003	PositiveEntailmentTest	premises use owl:cardinality
+approved/cardinality/Manifest003	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops
 approved/cardinality/Manifest004	PositiveEntailmentTest	premises use owl:maxCardinality
 approved/cardinality/Manifest005	PositiveEntailmentTest	premises use owl:cardinality
-approved/complementOf/Manifest001	PositiveEntailmentTest	conclusion is an axiom on classes (TBox): B owl:complementOf A
+approved/complementOf/Manifest001	PositiveEntailmentTest	premises use owl:complementOf as the definition of a named class (not read); the conclusion is an axiom on classes (TBox): B owl:complementOf A
 approved/differentFrom/Manifest001	PositiveEntailmentTest	premises use owl:differentFrom
 approved/differentFrom/Manifest002	PositiveEntailmentTest	premises use owl:AllDifferent
 approved/distinctMembers/Manifest001	PositiveEntailmentTest	premises use owl:distinctMembers
@@ -45,7 +45,7 @@ approved/imports/Manifest005	ImportsLevelTest	owl:imports is not read
 approved/imports/Manifest006	ImportsLevelTest	owl:imports is not read
 approved/imports/Manifest007	ImportsLevelTest	owl:imports is not read
 approved/imports/Manifest008	ImportsLevelTest	owl:imports is not read
-approved/intersectionOf/Manifest001	PositiveEntailmentTest	intersectionOf other than as a superclass
+approved/intersectionOf/Manifest001	PositiveEntailmentTest	owl:intersectionOf as the definition of a named class (the OWL 1 form of an equivalence) is not read
 approved/maxCardinality/Manifest001	InconsistencyTest	NeuroLang does not check consistency
 approved/maxCardinality/Manifest002	InconsistencyTest	NeuroLang does not check consistency
 approved/miscellaneous/Manifest001	ConsistencyTest	NeuroLang does not check consistency
@@ -56,8 +56,8 @@ approved/oneOf/Manifest003	PositiveEntailmentTest	premises use owl:oneOf
 approved/sameClassAs/Manifest001	PositiveEntailmentTest	premises use owl:sameClassAs
 approved/sameClassAs/Manifest002	PositiveEntailmentTest	premises use owl:sameClassAs
 approved/sameClassAs/Manifest003	PositiveEntailmentTest	conclusion uses owl:sameClassAs (TBox)
-approved/sameClassAs/Manifest004	PositiveEntailmentTest	intersectionOf other than as a superclass
-approved/sameClassAs/Manifest005	NegativeEntailmentTest	premises use owl:cardinality
+approved/sameClassAs/Manifest004	PositiveEntailmentTest	premises use owl:sameClassAs (the OWL 1 name of owl:equivalentClass, not read) and owl:cardinality
+approved/sameClassAs/Manifest005	NegativeEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops (a negative test, its conclusion an axiom on classes (TBox))
 approved/samePropertyAs/Manifest001	PositiveEntailmentTest	premises use owl:samePropertyAs
 approved/samePropertyAs/Manifest002	PositiveEntailmentTest	premises use owl:samePropertyAs
 approved/samePropertyAs/Manifest003	PositiveEntailmentTest	conclusion uses owl:samePropertyAs (TBox)
@@ -69,7 +69,7 @@ approved/unionOf/Manifest002	PositiveEntailmentTest	premises use owl:unionOf
 proposed/FunctionalProperty/Manifest005	PositiveEntailmentTest	premises use owl:FunctionalProperty
 proposed/I5.24/Manifest002	PositiveEntailmentTest	premises use rdf:Property
 proposed/I5.24/Manifest003	PositiveEntailmentTest	conclusion is an axiom on classes (TBox)
-proposed/cardinality/Manifest006	PositiveEntailmentTest	intersectionOf other than as a superclass
+proposed/cardinality/Manifest006	PositiveEntailmentTest	premises use owl:maxCardinality and owl:minCardinality, and owl:intersectionOf as the definition of a named class
 proposed/oneOf/Manifest004	PositiveEntailmentTest	premises use rdf:List
 proposed/sameClassAs/Manifest006	PositiveEntailmentTest	conclusion uses owl:unionOf (TBox)
 proposed/sameClassAs/Manifest007	PositiveEntailmentTest	premises use rdfs:Class

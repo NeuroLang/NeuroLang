@@ -19,6 +19,40 @@ Unreleased
 
 **New features:**
 
+- Ontologies: an ``owl:cardinality`` restriction on a class is read with a
+  warning and dropped, as ``owl:minCardinality`` and ``owl:maxCardinality``
+  are, where the parser raised.
+
+- Ontologies: the rewriting of a query keeps a query only if none found maps
+  homomorphically into it (it would add no answer): ``A ≡ B ⊓ ∃p.C`` no
+  longer rewrites ``r(x, y), B(y)`` until the ``max_rewritings`` cut.
+- Ontologies: a restriction the parser does not know (``owl:hasSelf``,
+  qualified cardinalities) and a class axiom with a class expression as
+  object (``owl:disjointUnionOf``, ``owl:hasKey``) warn and add no
+  constraint, as ``owl:cardinality`` does, so Cell Ontology loads.
+- Ontologies: the W3C OWL test harness (``test_w3c_owl_tests.py``) accepts
+  the constructs the parser reads now (``owl:equivalentClass``, ELI class
+  expressions as a subclass, intersections of any order,
+  ``owl:propertyChainAxiom``, ``complementOf`` of a named class); no test of
+  the two archives uses them in a form NeuroLang reads (OWL 1 writes
+  ``owl:sameClassAs``), so the same 10 of the 84 run, with reasons updated
+  in ``skipped.tsv``.
+- Ontologies: ``owl:propertyChainAxiom`` is read (it was ignored): ``q
+  owl:propertyChainAxiom (p1 … pn)`` is the rule ``p1(x, y1) ∧ … ∧
+  pn(y(n-1), z) → q(x, z)``, as ``hasParent ∘ hasBrother ⊑ hasUncle``; a
+  chain with an anonymous property is dropped with a warning.
+- Ontologies: ``owl:equivalentClass`` is read (it was dropped with a
+  warning): ``C ≡ E`` is ``C ⊑ E`` and ``E ⊑ C``, for a named class ``E`` or
+  an ELI class expression (named classes, ``intersectionOf``,
+  ``someValuesFrom`` and ``hasValue``, nested); ``E ⊑ C`` is the rule
+  ``B(x) ∧ p(x, y) ∧ D(y) → C(x)``.  A subclass axiom with such an
+  expression on the left (``∃p.A ⊑ B``, ``A ⊓ ∃p.C ⊑ B``) gives the same
+  rule, and an ``intersectionOf`` on the right may have any number of
+  members in any order (each restriction with its own support predicate;
+  it handled one class and one restriction).  A class expression that is
+  not ELI is dropped with a warning.  An equivalence whose head is a
+  subclass of a class of its body, as ``A ≡ B ⊓ ∃p.C``, makes the
+  rewriting of a query atom ``B(y)`` on a variable out of the head endless.
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
@@ -606,6 +640,28 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontologies: the triples of a class whose property is of the vocabulary of
+  rdf, rdfs or owl, other than the annotation properties of OWL 2 (``C
+  owl:disjointWith D``, ``C a rdfs:Class``), were read as constraints on its
+  instances (``C(x) → owl:disjointWith(x, 'D')``, ``C(x) → rdf:type(x,
+  'rdf-schema:Class')``, which also polluted the typing predicate).  They
+  are kept as ``neurolang:`` facts about the class only; the annotation
+  properties of OWL 2 and the properties outside that vocabulary
+  (``skos:definition``) keep their constraint.
+- Ontologies: the rewriting of a query with the constraints of an ontology
+  (XRewrite) looped until its set of queries stopped changing, which for
+  recursive constraints (``allValuesFrom``, property chains, equivalent
+  classes whose head is a subclass of a class of their body) never happens.
+  It stops after ``[ONTOLOGIES] max_rewritings`` queries explored (5000, 0
+  for no limit), with a warning that the answers are sound for positive queries but may be
+  incomplete, and returns the rewritings found.
+- Ontologies: a union in the filler of a restriction was read as an
+  intersection: ``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``, and
+  ``H ⊑ ∀p.(B ⊔ C)`` made the values of ``p`` both ``B`` and ``C``, so a
+  query returned answers the ontology does not entail.  The filler is now a
+  named class or an ``intersectionOf`` (one constraint per member); a
+  ``unionOf`` is read with a warning as no class, and a blank node as the
+  value of ``hasValue`` is dropped, not read as its first member.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL

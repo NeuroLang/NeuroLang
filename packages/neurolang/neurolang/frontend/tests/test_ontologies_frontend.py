@@ -3,6 +3,8 @@
 
 import io
 import re
+import time
+import warnings
 
 import pytest
 from typing import AbstractSet, Callable, Tuple
@@ -599,6 +601,184 @@ def test_intersection_class_holds_on_named_values():
     assert set(nl.execute_datalog_program(
         "ans(x) :- headOf(x, y), Department(y)"
     )) == {('Miguel',)}
+
+
+def test_a_union_in_a_filler_entails_neither_of_its_classes():
+    """``A ⊑ ∃p.(B ⊔ C)`` and ``H ⊑ ∀p.(B ⊔ C)`` entail that the value of
+    ``p`` is neither a ``B`` nor a ``C``, but ``A ⊑ ∃p.(B ⊓ C)`` entails
+    both."""
+    nl = NeurolangPDL()
+    with pytest.warns(UserWarning, match="unionOf"):
+        nl.load_ontology(io.StringIO("""
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix : <http://ex.org/> .
+        :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty :p ; owl:someValuesFrom
+            [ owl:unionOf ( :B :C ) ] ] .
+        :H a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty :q ; owl:allValuesFrom
+            [ owl:unionOf ( :B :C ) ] ] .
+        :I a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty :r ; owl:someValuesFrom
+            [ owl:intersectionOf ( :B :C ) ] ] .
+        :B a owl:Class . :C a owl:Class .
+        """), format="turtle")
+    nl.add_tuple_set([('a',)], name='A')
+    nl.add_tuple_set([('h',)], name='H')
+    nl.add_tuple_set([('h', 'v')], name='q')
+    nl.add_tuple_set([('i',)], name='I')
+    assert _answers(nl, "ans(x) :- p(x, y)") == {('a',)}
+    assert _answers(nl, "ans(x) :- p(x, y), B(y)") == set()
+    assert _answers(nl, "ans(x) :- p(x, y), C(y)") == set()
+    assert _answers(nl, "ans(v) :- B(v)") == set()
+    assert _answers(nl, "ans(v) :- C(v)") == set()
+    assert _answers(nl, "ans(x) :- r(x, y), B(y), C(y)") == {('i',)}
+
+
+EQUIVALENT_PARENT = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:Parent a owl:Class ; owl:equivalentClass [ a owl:Class ;
+    owl:intersectionOf ( :Adult [ a owl:Restriction ;
+        owl:onProperty :hasChild ; owl:someValuesFrom :Child ] ) ] .
+:Adult a owl:Class . :Child a owl:Class .
+"""
+
+
+def test_equivalent_class_of_an_eli_expression_is_entailed_both_ways():
+    """``Parent ≡ Adult ⊓ ∃hasChild.Child``: an Adult with a Child is a
+    Parent, a Parent an Adult with a Child."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(EQUIVALENT_PARENT), format="turtle")
+    nl.add_tuple_set([('ann',), ('bob',), ('cy',)], name='Adult')
+    nl.add_tuple_set([('dan',)], name='Child')
+    nl.add_tuple_set([('ann', 'dan'), ('bob', 'cy')], name='hasChild')
+    nl.add_tuple_set([('dora',)], name='Parent')
+    assert _answers(nl, "ans(x) :- Parent(x)") == {('ann',), ('dora',)}
+    assert _answers(nl, "ans(x) :- Adult(x)") == {
+        ('ann',), ('bob',), ('cy',), ('dora',)
+    }
+    assert _answers(nl, "ans(x) :- hasChild(x, y)") == {
+        ('ann',), ('bob',), ('dora',)
+    }
+    assert _answers(nl, "ans(x, y) :- hasChild(x, y)") == {
+        ('ann', 'dan'), ('bob', 'cy')
+    }
+    assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {
+        ('ann',), ('dora',)
+    }
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="a rule of three atoms from an unnamed value to a named one is "
+    "outside the completeness fragment of doc/ontologies.rst",
+)
+def test_an_eli_rule_on_the_value_an_existential_introduces_is_not_found():
+    """``Dean ⊑ Adult ⊓ ∃hasChild.Child`` makes a Dean a Parent through an
+    unnamed child: a rule of three atoms from an unnamed value to a named
+    one, outside the completeness fragment of doc/ontologies.rst."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(EQUIVALENT_PARENT + """
+    :Dean a owl:Class ; rdfs:subClassOf :Adult , [ a owl:Restriction ;
+        owl:onProperty :hasChild ; owl:someValuesFrom :Child ] .
+    """), format="turtle")
+    nl.add_tuple_set([('juan',)], name='Dean')
+    assert _answers(nl, "ans(x) :- Adult(x)") == {('juan',)}
+    assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {('juan',)}
+    assert _answers(nl, "ans(x) :- Parent(x)") == {('juan',)}
+
+
+def test_a_contained_rewriting_is_not_kept_so_an_equivalent_class_ends():
+    """``A ≡ B ⊓ ∃p.C`` rewrites ``B`` to ``A`` to ``B, p, C`` to ...;
+    each is contained in a rewriting found, so the rewriting ends
+    without being cut."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; owl:equivalentClass [ owl:intersectionOf ( :B
+        [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :C ]
+    ) ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a', 'b'), ('a', 'd')], name='r')
+    nl.add_tuple_set([('b',), ('d',)], name='B')
+    nl.add_tuple_set([('b', 'c')], name='p')
+    nl.add_tuple_set([('c',)], name='C')
+    start = time.perf_counter()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _answers(nl, "ans(x) :- r(x, y), B(y)") == {('a',)}
+    assert time.perf_counter() - start < 5
+
+
+def test_a_class_expression_on_the_left_of_a_subclass_axiom_is_entailed():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    [ a owl:Restriction ; owl:onProperty :teaches ;
+      owl:someValuesFrom :Course ] rdfs:subClassOf :Teacher .
+    [ owl:intersectionOf ( :Teacher [ a owl:Restriction ;
+      owl:onProperty :worksFor ; owl:hasValue :mit ] ) ]
+      rdfs:subClassOf :MitTeacher .
+    :Teacher a owl:Class ; rdfs:subClassOf :Person .
+    """), format="turtle")
+    nl.add_tuple_set([('ann', 'c1'), ('bob', 'c2')], name='teaches')
+    nl.add_tuple_set([('c1',)], name='Course')
+    nl.add_tuple_set([('ann', 'mit'), ('bob', 'ucl')],
+                     name='worksFor')
+    assert _answers(nl, "ans(x) :- Teacher(x)") == {('ann',)}
+    assert _answers(nl, "ans(x) :- Person(x)") == {('ann',)}
+    assert _answers(nl, "ans(x) :- MitTeacher(x)") == {('ann',)}
+
+
+def test_intersection_on_the_right_of_a_subclass_axiom_is_entailed():
+    """Three members, the restrictions first and last."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; rdfs:subClassOf [ owl:intersectionOf (
+        [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :B ]
+        :C :D
+        [ a owl:Restriction ; owl:onProperty :q ; owl:someValuesFrom :E ]
+    ) ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a',)], name='A')
+    assert _answers(nl, "ans(x) :- C(x), D(x)") == {('a',)}
+    assert _answers(nl, "ans(x) :- p(x, y), B(y)") == {('a',)}
+    assert _answers(nl, "ans(x) :- q(x, y), E(y)") == {('a',)}
+    assert _answers(nl, "ans(x) :- p(x, y), E(y)") == set()
+    assert _answers(nl, "ans(x) :- p(x, y), q(x, y)") == set()
+
+
+def test_property_chain_is_entailed_on_individuals():
+    """``hasParent ∘ hasBrother ⊑ hasUncle``, and a chain of three."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :hasUncle a owl:ObjectProperty ;
+        owl:propertyChainAxiom ( :hasParent :hasBrother ) .
+    :hasGreatUncle owl:propertyChainAxiom (
+        :hasParent :hasParent :hasBrother ) .
+    """), format="turtle")
+    nl.add_tuple_set(
+        [('ann', 'bob'), ('bob', 'cy'), ('dan', 'ann')], name='hasParent'
+    )
+    nl.add_tuple_set([('bob', 'ed'), ('cy', 'flo')], name='hasBrother')
+    assert _answers(nl, "ans(x, y) :- hasUncle(x, y)") == {
+        ('ann', 'ed'), ('bob', 'flo')
+    }
+    assert _answers(nl, "ans(x, y) :- hasGreatUncle(x, y)") == {
+        ('dan', 'ed'), ('ann', 'flo')
+    }
+    assert _answers(nl, "ans(x) :- hasUncle(x, y), hasBrother(y, z)") == set()
 
 
 def test_query_over_a_high_class_instance_ends():
