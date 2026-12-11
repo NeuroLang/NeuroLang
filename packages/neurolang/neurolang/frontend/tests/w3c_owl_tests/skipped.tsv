@@ -29,9 +29,9 @@ approved/InverseFunctionalProperty/Manifest003	PositiveEntailmentTest	premises u
 approved/InverseFunctionalProperty/Manifest004	PositiveEntailmentTest	premises use owl:InverseFunctionalProperty
 approved/Nothing/Manifest001	InconsistencyTest	NeuroLang does not check consistency
 approved/Nothing/Manifest002	PositiveEntailmentTest	conclusion uses owl:sameClassAs (TBox)
-approved/cardinality/Manifest001	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser raises on
+approved/cardinality/Manifest001	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops
 approved/cardinality/Manifest002	PositiveEntailmentTest	premises use owl:maxCardinality
-approved/cardinality/Manifest003	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser raises on
+approved/cardinality/Manifest003	PositiveEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops
 approved/cardinality/Manifest004	PositiveEntailmentTest	premises use owl:maxCardinality
 approved/cardinality/Manifest005	PositiveEntailmentTest	premises use owl:cardinality
 approved/complementOf/Manifest001	PositiveEntailmentTest	premises use owl:complementOf as the definition of a named class (not read); the conclusion is an axiom on classes (TBox): B owl:complementOf A
@@ -57,7 +57,7 @@ approved/sameClassAs/Manifest001	PositiveEntailmentTest	premises use owl:sameCla
 approved/sameClassAs/Manifest002	PositiveEntailmentTest	premises use owl:sameClassAs
 approved/sameClassAs/Manifest003	PositiveEntailmentTest	conclusion uses owl:sameClassAs (TBox)
 approved/sameClassAs/Manifest004	PositiveEntailmentTest	premises use owl:sameClassAs (the OWL 1 name of owl:equivalentClass, not read) and owl:cardinality
-approved/sameClassAs/Manifest005	NegativeEntailmentTest	premises use owl:cardinality in a superclass, which the parser raises on (a negative test, its conclusion an axiom on classes (TBox))
+approved/sameClassAs/Manifest005	NegativeEntailmentTest	premises use owl:cardinality in a superclass, which the parser drops (a negative test, its conclusion an axiom on classes (TBox))
 approved/samePropertyAs/Manifest001	PositiveEntailmentTest	premises use owl:samePropertyAs
 approved/samePropertyAs/Manifest002	PositiveEntailmentTest	premises use owl:samePropertyAs
 approved/samePropertyAs/Manifest003	PositiveEntailmentTest	conclusion uses owl:samePropertyAs (TBox)

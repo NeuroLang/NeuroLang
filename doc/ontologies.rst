@@ -1089,9 +1089,10 @@ subclass, an intersection of any order, ``owl:propertyChainAxiom``,
 uses them in a form NeuroLang reads: OWL 1 states an equivalence with
 ``owl:sameClassAs``, which is not read, or with ``owl:intersectionOf``
 directly on a named class, which is not read either, and the one test with a
-class expression as a subclass has an anonymous ``owl:Thing``.  The parser
-raises on an ``owl:cardinality`` restriction that is a superclass, so the
-only other non-entailment test, which has one, does not run.  The OWL 2 test
+class expression as a subclass has an anonymous ``owl:Thing``.  The only other
+non-entailment test has an ``owl:cardinality`` restriction, which is read
+with a warning and dropped, and a conclusion that is an axiom, so it does
+not run.  The OWL 2 test
 repository no longer resolves: ``AllDisjointClasses``,
 ``propertyDisjointWith``, ``AllDisjointProperties`` and the
 ``complementOf`` of a named class, which no test of the two archives

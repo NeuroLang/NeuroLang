@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- Ontologies: an ``owl:cardinality`` restriction on a class is read with a
+  warning and dropped, as ``owl:minCardinality`` and ``owl:maxCardinality``
+  are, where the parser raised.
+
 - Ontologies: the W3C OWL test harness (``test_w3c_owl_tests.py``) accepts
   the constructs the parser reads now (``owl:equivalentClass``, ELI class
   expressions as a subclass, intersections of any order,

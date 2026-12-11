@@ -709,6 +709,11 @@ class OntologyParser:
                 "maxCardinality constraints cannot\n"
                 "be implemented in Datalog syntax"
             )
+        elif OWL.cardinality in restriction_dic.keys():
+            warnings.warn(
+                "cardinality constraints cannot\n"
+                "be implemented in Datalog syntax"
+            )
         else:
             raise NeuroLangException(
                 "This restriction does not correspond to an OWL DL constraint:",

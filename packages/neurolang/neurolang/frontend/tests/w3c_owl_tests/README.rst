@@ -39,7 +39,7 @@ an equivalence ``owl:sameClassAs`` (not read, not the name of
 (not read), the one test with a class expression as a subclass has an
 anonymous ``owl:Thing``, and ``classify`` rejects what the parser does not
 read (a union, a complement of an expression, a cardinality, an
-``owl:oneOf``) in any test.  The parser raises on an ``owl:cardinality``
+``owl:oneOf``) in any test.  The parser drops, with a warning, an ``owl:cardinality``
 restriction used as a superclass (``approved/sameClassAs/Manifest005``, the
 only negative test left out for its premises, and two positive ones).  What
 ``classify`` accepts and rejects is checked on small ontologies by

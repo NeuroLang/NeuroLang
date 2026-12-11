@@ -794,6 +794,17 @@ def _shapes_without_support(constraints):
     }
 
 
+def test_a_cardinality_restriction_is_dropped_with_a_warning():
+    """``owl:cardinality`` is dropped as ``minCardinality`` and
+    ``maxCardinality`` are, not an error."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:cardinality 1 ] .",
+        warning="cardinality",
+    )
+    assert _shapes(constraints) == set()
+
+
 def test_union_in_the_filler_of_a_some_values_from_is_not_an_intersection():
     """``A ⊑ ∃p.(B ⊔ C)`` entails ``A ⊑ ∃p.⊤`` only, not ``∃p.B`` and
     ``∃p.C``."""
