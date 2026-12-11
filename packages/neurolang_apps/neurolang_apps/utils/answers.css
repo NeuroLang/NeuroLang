@@ -1,0 +1,60 @@
+/* The page of the answers of an MCP session (index.html), inlined in it to
+   be read from a file or a link, offline. Its colours are those of the
+   REPL's page (doc/_static/repl/tokens.css), light or dark as the system. */
+:root {
+  color-scheme: light;
+  --ground: #f3f6fb; --panel: #ffffff; --sunken: #f6f8fc;
+  --border: #d9e1ee; --border-strong: #b9c6db;
+  --text: #0f1b33; --muted: #4a5874;
+  --accent: #1a63c2; --accent-hover: #15529f; --on-accent: #ffffff; --accent-soft: #e6effb;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 8px; --radius-lg: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: #0b1220; --panel: #0f1a2e; --sunken: #0a1322;
+    --border: #22324f; --border-strong: #34476b;
+    --text: #e8eef9; --muted: #a9b8d0;
+    --accent: #5aa3f6; --accent-hover: #7db7f8; --on-accent: #06121f; --accent-soft: #15315a;
+  }
+}
+body { margin: 0; background: var(--ground); color: var(--text); font: 15px/1.5 var(--sans); }
+main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 1.4rem; margin: 0; }
+header p, .id, summary { color: var(--muted); }
+header { margin-bottom: 1rem; }
+header p { margin: .25rem 0 0; }
+article {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.id { font: 600 .85rem var(--mono); margin-right: .4rem; }
+.answer { font-size: 1.05rem; margin: 0 0 .75rem; }
+/* The glass brain is drawn on white, in either theme. */
+.map { display: block; margin: 0 0 .75rem; }
+.map img { display: block; max-width: 100%; height: auto; background: #fff; border-radius: var(--radius); }
+.files { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .5rem; }
+.files a {
+  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .85rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  color: var(--accent); background: var(--panel); text-decoration: none; font-weight: 500;
+}
+.files a:hover { background: var(--accent-soft); }
+.files a.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.files a.primary:hover { background: var(--accent-hover); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details { margin: .25rem 0 0; }
+summary { cursor: pointer; padding: .25rem 0; }
+pre {
+  margin: .25rem 0 0; padding: .75rem; overflow-x: auto; background: var(--sunken);
+  border: 1px solid var(--border); border-radius: var(--radius); font: .85rem/1.45 var(--mono);
+}
+/* A finger needs 44px. */
+@media (pointer: coarse) {
+  .files a { min-height: 44px; }
+  summary { padding: .7rem 0; }
+}

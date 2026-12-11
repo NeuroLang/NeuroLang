@@ -811,6 +811,9 @@ class McpSession:
         return images
 
 
+# The style of the page of the answers of a session (see _index_page).
+INDEX_STYLE = Path(__file__).with_name("answers.css")
+
 # The files of an answer, in the order they are given: their kind, title
 # and type.
 LINKS = {
@@ -844,34 +847,57 @@ def _link_title(name: str) -> str:
 
 
 def _index_page(answers) -> str:
-    """The page of the answers of a session: each with its question, its
-    glass brain and the links to its files, relative to the page."""
-    items = []
+    """The page of the answers of a session, the latest first: each with
+    its question, its explanation, its glass brain opening its viewer, the
+    links to its files, relative to the page, as buttons, and what it gave
+    and its query, folded; in the style of :data:`INDEX_STYLE`."""
+    cards = []
     for answer in reversed(answers):
-        files = [
-            (_link_title(name), link.rpartition("/")[2])
+        ident = html.escape(answer.id)
+        local = {
+            name: f"{ident}/{html.escape(link.rpartition('/')[2])}"
             for name, link in answer.links.items() if name != "index"
-        ]
-        items.append(
-            f"<section><h2>{html.escape(answer.id)}: "
-            f"{html.escape(answer.question or '(no question)')}</h2>"
-            f"<p>{html.escape(answer.explanation)}</p>"
-            + (f'<img src="{answer.id}/glass-brain.png" alt="">'
-               if "glass-brain" in answer.links else "")
-            + "<p>" + " · ".join(
-                f'<a href="{answer.id}/{file}">{html.escape(name)}</a>'
-                for name, file in files
-            ) + "</p></section>"
+        }
+        files = "".join(
+            f'<a href="{path}"'
+            + (' class="primary"' if name == "viewer" else "")
+            + f">{html.escape(_link_title(name))}</a>"
+            for name, path in local.items()
         )
+        brain = ""
+        if "glass-brain" in local:
+            viewer = "viewer" in local
+            image = (
+                f'<img src="{local["glass-brain"]}" alt="Glass brain of the '
+                f'result of {ident}'
+                + (': open the interactive viewer">' if viewer else '">')
+            )
+            brain = (
+                f'<a class="map" href="{local["viewer"]}">{image}</a>'
+                if viewer else f'<p class="map">{image}</p>'
+            )
+        gave, _, rows = answer.outcome.partition(":\n")
+        cards.append(
+            f'<article aria-labelledby="{ident}"><h2 id="{ident}">'
+            f'<span class="id">{ident}</span>'
+            f"{html.escape(answer.question or '(no question)')}</h2>"
+            f'<p class="answer">{html.escape(answer.explanation)}</p>'
+            f'{brain}<nav class="files" aria-label="The files of {ident}">'
+            f"{files}</nav>"
+            + (f"<details><summary>{html.escape(gave)}</summary>"
+               f"<pre>{html.escape(rows)}</pre></details>" if rows else "")
+            + "<details><summary>Show the query</summary>"
+            f"<pre>{html.escape(answer.commented)}</pre></details></article>"
+        )
+    count = f"{len(answers)} answer{'s' * (len(answers) != 1)}"
     return (
-        "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>NeuroLang answers</title><style>"
-        "body{font:15px system-ui,sans-serif;max-width:52rem;margin:2rem auto;"
-        "padding:0 1rem;color:#0f1b33}section{border-top:1px solid #d9e1ee;"
-        "padding:1rem 0}h2{font-size:1.05rem;margin:0 0 .4rem}"
-        "img{max-width:100%}a{color:#1a63c2}</style></head><body>"
-        "<h1>The answers of this NeuroLang session</h1>"
-        + "".join(items) + "</body></html>"
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>NeuroLang answers</title><style>"
+        f"{INDEX_STYLE.read_text(encoding='utf-8')}</style></head><body>"
+        "<main><header><h1>The answers of this NeuroLang session</h1>"
+        f"<p>{count}, the latest first.</p></header>"
+        + "".join(cards) + "</main></body></html>"
     )
 
 
