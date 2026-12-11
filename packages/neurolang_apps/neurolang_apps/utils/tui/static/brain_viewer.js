@@ -924,6 +924,7 @@
     });
     window.addEventListener('neurolang-theme', sendTheme);
     nested.addEventListener('load', sendTheme);
+    sendTheme();  // it may have loaded before this script ran
   }
 
   function redraw() {

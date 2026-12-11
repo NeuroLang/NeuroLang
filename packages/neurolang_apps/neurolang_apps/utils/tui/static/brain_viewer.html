@@ -17,7 +17,10 @@ __TOKENS__
     --line: var(--border); --dim: var(--faint); --soft: var(--muted);
     --error: var(--bad);
   }
-  body { margin: 0; background: var(--ground); color: var(--text); font: 15px/1.5 var(--sans); }
+  body {
+    margin: 0; background: var(--ground); color: var(--text); font: 15px/1.5 var(--sans);
+    accent-color: var(--accent);
+  }
   main { max-width: 90rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
   /* In the REPL's Brain tab, which is a card already, no card of its own. */
   .framed body { background: none; }
@@ -30,12 +33,18 @@ __TOKENS__
     border-radius: var(--radius-lg); padding: 1rem 1.25rem; min-width: 0;
   }
   #layout { display: grid; gap: 1rem; margin-bottom: 1rem; }
+  /* The image comes first on a narrow page, its controls after it. */
+  #stage { order: -1; }
   @media (min-width: 60rem) {
-    #layout { grid-template-columns: 21rem minmax(0, 1fr); align-items: start; }
+    #layout { grid-template-columns: 23rem minmax(0, 1fr); align-items: start; }
+    #stage { order: 0; }
+  }
+  @media (pointer: coarse) {
+    input[type=number], select, button { min-height: 44px; }
   }
   #controls { display: grid; gap: 14px; margin-bottom: 12px; }
   #controls label { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 6px; align-items: center; }
-  #threshold, #threshold-high { width: 5.5em; }
+  #threshold, #threshold-high { width: 4em; }
   #threshold-control { display: grid; gap: 4px; }
   /* The two sliders over the histogram of the values, a thumb each. The
      centre of a 14px thumb runs from 7px to 7px short of the end, so the
@@ -59,7 +68,7 @@ __TOKENS__
   #opacity { width: 8em; max-width: 100%; }
   #threshold-value { color: var(--dim); min-width: 6em; }
   input, select, button {
-    background: var(--field); color: var(--text); border: 1px solid var(--border-strong);
+    background: var(--field); color: var(--text); border: 1px solid var(--control);
     border-radius: var(--radius); font: inherit;
   }
   input[type=number], select { padding: .2rem .4rem; }
