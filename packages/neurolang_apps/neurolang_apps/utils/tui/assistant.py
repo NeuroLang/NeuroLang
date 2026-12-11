@@ -713,10 +713,10 @@ def cmd_describe(app, arg: str) -> None:
     if program is None:
         return
     state = app.assistant
-    question = (
-        state.last_run[0]
-        if not arg.strip() and state.last_ran is app.last_query else ""
+    ran = app.last_query and state.last_ran is app.last_query and (
+        program.split() == app.last_query[0].split()
     )
+    question = state.last_run[0] if ran else ""
     result = _with_agent(
         app, lambda agent: agent.describe(program, question)
     )

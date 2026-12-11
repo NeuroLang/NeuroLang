@@ -19,7 +19,9 @@ import re
 from typing import Optional
 
 from neurolang_apps.utils import sparql_endpoint
-from neurolang_apps.utils.llm.comments import rule_name, split_rules
+from neurolang_apps.utils.llm.comments import (
+    description, rule_name, split_rules,
+)
 from neurolang_apps.utils.tui.app import log_written
 from neurolang_apps.utils.tui.commands import command
 from neurolang_apps.utils.tui.query_graph import last_query_page
@@ -153,7 +155,11 @@ for (const block of document.querySelectorAll(".step[data-predicate]")) {
   });
 }
 for (const button of document.querySelectorAll(".words [data-predicate]")) {
-  button.addEventListener("click", () => select(button.dataset.predicate));
+  const node = () => document.querySelector(
+    `.node[data-id="${CSS.escape(button.dataset.predicate)}"]`);
+  button.addEventListener("click", () => {
+    if (node()) select(button.dataset.predicate);
+  });
   document.addEventListener("graph-select", (event) => {
     const on = event.detail === button.dataset.predicate;
     button.classList.toggle("selected", on);
@@ -164,19 +170,28 @@ for (const button of document.querySelectorAll(".words [data-predicate]")) {
 """
 
 
+def _predicate(rule: str) -> str:
+    """Return the attribute naming the predicate of *rule*, if any."""
+    name = rule_name(rule)
+    return f' data-predicate="{html.escape(name)}"' if name else ""
+
+
 def words_html(explanation: str, commented: str) -> str:
     """Return the HTML of the *explanation* and of the comment of each rule
     of the *commented* query, a button that selects the rule in the graph;
     rules without a comment are left out."""
     items = []
     for above, rule in split_rules(commented, comments=True):
-        text = " ".join(line.lstrip("%").strip() for line in above).strip()
+        text = " ".join(
+            line.lstrip("%").strip() for line in description(above)
+        ).strip()
         if text:
             items.append(
-                f'<li><button type="button" data-predicate='
-                f'"{html.escape(rule_name(rule))}">{html.escape(text)}'
-                "</button></li>"
+                f'<li><button type="button"{_predicate(rule)}>'
+                f"{html.escape(text)}</button></li>"
             )
+    if not items and not explanation:
+        return ""
     paragraph = f"<p>{html.escape(explanation)}</p>" if explanation else ""
     steps = (
         f"<p>{WORDS_INTRO}</p><ol>{''.join(items)}</ol>" if items else ""
@@ -191,8 +206,8 @@ def query_html(commented: str) -> str:
     for above, rule in split_rules(commented, comments=True):
         text = html.escape("\n".join([*above, rule]))
         rules.append(
-            f'<button type="button" class="code" data-predicate='
-            f'"{html.escape(rule_name(rule))}">{text}</button>'
+            f'<button type="button" class="code"{_predicate(rule)}>'
+            f"{text}</button>"
         )
     return (
         f'<div class="words"><h2>{QUERY_TITLE}</h2>{"".join(rules)}</div>'
@@ -267,14 +282,23 @@ def explanation_page(
     *plan* the plan of each rule; without it if that failed."""
     blocks = None
     if plan:
+        failed = app.failed
         try:
             blocks = plan_output(app)
         except Exception:  # the page stands without its plan
-            pass
-    return last_query_page(
-        app, title, scripted(blocks or ""),
-        before=words_html(explanation, commented) + query_html(commented),
-    )
+            app.failed = failed
+    before = words_html(explanation, commented) + query_html(commented)
+    try:
+        return last_query_page(
+            app, title, scripted(blocks or ""), before=before
+        )
+    except Exception:  # without its graph: the words and the plan
+        return (
+            f"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+            f"<title>{html.escape(title)}</title></head><body>"
+            f"<h1>{html.escape(title)}</h1>"
+            f"{scripted(before + (blocks or ''))}</body></html>"
+        )
 
 
 @command(

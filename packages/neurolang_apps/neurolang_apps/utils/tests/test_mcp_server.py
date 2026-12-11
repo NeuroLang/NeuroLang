@@ -793,16 +793,38 @@ def _plan_runs(monkeypatch):
     return runs
 
 
+def _not_kept(monkeypatch):
+    """Make the answers be run in the session, as when no frames were
+    kept from the process that checked them."""
+    monkeypatch.setattr(
+        "neurolang_apps.utils.mcp_server._by_value",
+        lambda frames: (None, ()),
+    )
+
+
+def test_an_answer_shown_from_its_frames_has_no_plan(session, monkeypatch):
+    runs = _plan_runs(monkeypatch)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "In plain words" in page and 'class="step"' not in page
+    assert not runs
+
+
 def test_an_answer_explains_itself_in_its_graph_page(
     session, monkeypatch
 ):
+    _not_kept(monkeypatch)
     runs = _plan_runs(monkeypatch)
     result = _answer(session)
     page = (session.store.folder("a1") / "graph.html").read_text()
     assert "In plain words" in page and "Who is over 4." in page
-    for comment, head in (("over 4", "older"), ("the older", "ans")):
-        assert f'data-predicate="{head}">{comment}</button>' in page
-    assert 'class="step" open data-predicate="older"' in page
+    found = re.findall(
+        r'<button type="button" data-predicate="(\w+)">([^<]*)</button>',
+        page,
+    )
+    assert found == [("older", "over 4"), ("ans", "the older")]
+    assert re.findall(r'class="step" open data-predicate="(\w+)"', page) \
+        == ["older"]
     assert len(runs) == 1
     assert result.structured_content["rows"] == {"ans": 2}
     assert list(result.structured_content["links"]) == [
@@ -821,6 +843,21 @@ def test_an_answer_without_plan_does_not_run_its_query_again(
     page = (session.store.folder("a1") / "graph.html").read_text()
     assert "In plain words" in page and "data-predicate=\"older\"" in page
     assert "class=\"step\"" not in page and not runs
+
+
+def test_a_zero_plan_time_gives_no_plan_and_no_extra_run(
+    tmp_path, monkeypatch
+):
+    session = McpSession(
+        "", _engine, results_dir=tmp_path,
+        limits={"explain_plan_seconds": 0},
+    )
+    _not_kept(monkeypatch)
+    runs = _plan_runs(monkeypatch)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "In plain words" in page and "class=\"step\"" not in page
+    assert not runs
 
 
 def test_the_index_links_the_files_of_each_answer_in_order(session):

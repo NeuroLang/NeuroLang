@@ -771,6 +771,16 @@ def test_describe_a_text_describes_it_without_running_it(app):
     )
 
 
+def test_describe_the_last_query_text_passes_its_question(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    app.assistant.last_run = ("Which studies?",) + app.assistant.last_run[1:] \
+        if app.assistant.last_run else ("Which studies?", None)
+    app.assistant.last_ran = app.last_query
+    client = script(app, SENTENCES, '["The studies mentioning pain"]')
+    app._run_line(".describe \nans(s) :-   mentions(s, 'pain')")
+    assert "Which studies?" in client.requests[1]["messages"][-1]["content"]
+
+
 def test_describe_keeps_the_comments_of_the_author_and_asks_for_the_rest(
     app,
 ):

@@ -91,7 +91,8 @@ log = logging.getLogger("neurolang_apps.mcp")
 # The dot-commands ``repl`` refuses: those of the server's own assistant,
 # which would run a model of the machine's configuration, the client's
 # model being the assistant.
-REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine"})
+REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine",
+                              ".describe"})
 
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
@@ -666,7 +667,9 @@ class McpSession:
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
         repl.max_rows = self.limits["answer_rows"]
+        start = time.monotonic()
         reply = repl.submit(commented)
+        seconds = time.monotonic() - start
         if reply.failed:  # app.results are those of an earlier query
             repl.max_rows, app.agent_run = before
             return _text(
@@ -695,8 +698,22 @@ class McpSession:
         ]
         self.answers[answer.id] = answer
         self._toolbox = None
+        # the plan runs the query again: only if it was quick, and not for
+        # an answer shown from its frames; confined as any query
+        plan = (
+            self.limits["explain_plan"] and frames is None
+            and seconds <= self.limits["explain_plan_seconds"]
+        )
+        page = ""
+        try:  # the answer stands without its explanation
+            page = explanation_page(
+                app, answer.explanation, answer.commented, plan,
+                _heading(answer) or "The query",
+            )
+        except Exception:
+            pass
         with lifted():  # the server writes the answer's files
-            images = self._files(repl, answer)
+            images = self._files(repl, answer, page)
         answer.links = links = dict(sorted(
             answer.links.items(), key=lambda item: _link_rank(item[0])
         ))
@@ -744,17 +761,18 @@ class McpSession:
             },
         )
 
-    def _files(self, repl, answer: Answer):
+    def _files(self, repl, answer: Answer, explanation: str = ""):
         """
         Write the files of the result of *answer* in its folder and keep
         their links: the query, its rows, its images and their viewer, and
-        its graph; return the glass brains of its first images.
+        its graph, the page of its *explanation*; return the glass brains
+        of its first images.
         """
         app = repl.app
         folder = self.store.folder(answer.id)
         links = answer.links
         # the question the answer is for heads its pages, images and query
-        heading = f"{answer.id}: {answer.question}" if answer.question else ""
+        heading = _heading(answer)
         query = folder / "query.dl"
         query.write_text("".join(
             f"% {_one_line(line, 1000)}\n"
@@ -771,14 +789,6 @@ class McpSession:
         images = []
         request = nifti.parse_view_args("")
         shown = app.results and nifti.last_results_layers(app, request)
-        explanation = ""
-        try:  # the answer stands without its explanation
-            explanation = explanation_page(
-                app, answer.explanation, answer.commented,
-                self.limits["explain_plan"], heading or "The query",
-            )
-        except Exception:
-            pass
         if shown:
             layers, extra, request, titles = shown
             try:
@@ -823,6 +833,11 @@ class McpSession:
             links["graph"] = self.store.link(graph)
         repl.output()  # what making them said, of files moved since
         return images
+
+
+def _heading(answer: Answer) -> str:
+    """Return the question the *answer* is for, to head its pages."""
+    return f"{answer.id}: {answer.question}" if answer.question else ""
 
 
 # The styles of the page of the answers of a session (see index_page): the

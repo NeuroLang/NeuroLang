@@ -33,7 +33,7 @@ from neurolang_apps.utils import engine_registry
 
 from . import prompts
 from .comments import (
-    SENTENCE_INSTRUCTIONS, comment_rules, commented_query, numbered_rules,
+    SENTENCE_INSTRUCTIONS, comment_rules, comment_text, numbered_rules,
     parse_sentences, rule_name, split_rules,
 )
 from .config import AssistantConfig, ProviderConfig, cost
@@ -816,12 +816,13 @@ class Agent:
         Ask the model for a comment line on each rule of the query of
         *result* and write it commented in ``result.commented``.
 
-        The query itself is unchanged; a request that fails, or a reply
-        without a comment per rule, leaves ``commented`` empty and is
-        reported as a step.
+        The query itself is unchanged, with a note above each rule that
+        has no comment, its other lines left as written; a request that
+        fails, or a reply without a comment per rule, leaves ``commented``
+        empty and is reported as a step.
         """
         try:
-            rules, notes = comment_rules(
+            _, notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
                 question, result.query, result.explanation,
             )
@@ -830,7 +831,7 @@ class Agent:
                 "", "comment_rules", {}, f"No comments: {exc}"
             ))
             return
-        result.commented = commented_query(rules, notes)
+        result.commented = comment_text(result.query, notes)
         self._step(result, AgentStep(
             "", "comment_rules", {}, result.commented
         ))

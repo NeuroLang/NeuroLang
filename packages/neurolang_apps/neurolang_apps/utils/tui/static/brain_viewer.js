@@ -917,7 +917,8 @@
     window.addEventListener('message', function (event) {
       var data = event.data;
       if (event.source === nested.contentWindow && data &&
-          data.type === 'neurolang-height') {
+          data.type === 'neurolang-height' &&
+          Number.isFinite(data.height)) {
         nested.style.height = data.height + 'px';
       }
     });

@@ -7,6 +7,8 @@ import pytest
 from ..agent import ReactAgent
 from ..comments import (
     comment_rules,
+    comment_text,
+    parse_comments,
     commented_query,
     parse_comments,
     parse_sentences,
@@ -174,3 +176,47 @@ def test_the_comments_are_asked_for_the_general_idea_first():
     rules = rules[:1]
     comment_rules(complete, "Which?", rules[0])
     assert "General idea" not in asked[1][-1]["content"]
+
+
+TEXT = (
+    "% header\n% about p\np(x) :- q(x)\n\nans(x) :-\n   % pick\n"
+    "   p(x)\n% TODO later\n% old(x) :- foo(x)"
+)
+
+
+def test_comment_text_adds_only_the_missing_notes_in_the_text():
+    def complete(messages):
+        return type("Reply", (), {"text": '["the answer"]'})
+
+    _, notes = comment_rules(complete, "?", TEXT)
+    commented = comment_text(TEXT, notes)
+    lines = commented.splitlines()
+    assert [n for n in lines if n not in TEXT.splitlines()] == [
+        "% the answer"
+    ]
+    assert lines.index("% the answer") + 1 == lines.index("ans(x) :-")
+    assert [n for n in lines if n != "% the answer"] == TEXT.splitlines()
+    _, notes = comment_rules(complete, "?", commented)
+    assert comment_text(commented, notes) == commented
+
+
+def test_a_commented_out_rule_is_no_description_of_the_next_rule():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": '["new"]'})
+
+    query = "% old(x) :- foo(x)\nans(x) :- p(x)"
+    _, notes = comment_rules(complete, "?", query)
+    assert asked and comment_text(query, notes) == (
+        "% old(x) :- foo(x)\n% new\nans(x) :- p(x)"
+    )
+
+
+def test_a_long_comment_is_cut_at_a_word_with_an_ellipsis():
+    long = " ".join(["word"] * 200)
+    (cut,) = parse_comments(json.dumps([long]), 1)
+    assert cut.endswith("\N{HORIZONTAL ELLIPSIS}") and len(cut) <= 401
+    assert cut[:-1].split() == ["word"] * len(cut[:-1].split())
+    assert parse_comments('["short"]', 1) == ["short"]

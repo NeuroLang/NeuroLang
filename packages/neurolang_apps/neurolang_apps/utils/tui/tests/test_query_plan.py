@@ -1,6 +1,9 @@
 """Tests for the page of how a query was evaluated."""
 
 
+import re
+from html.parser import HTMLParser
+
 import pytest
 
 pytest.importorskip("prompt_toolkit")
@@ -9,9 +12,35 @@ pytest.importorskip("rich")
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
     evaluation, explanation_page, plan_blocks, plan_page, query_html,
-    words_html
+    scripted, words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
+
+class _Buttons(HTMLParser):
+    """The ``(data-predicate, text)`` of the buttons of a page."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.found, self._open = [], None
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "button":
+            self._open = [dict(attrs).get("data-predicate"), ""]
+            self.found.append(self._open)
+
+    def handle_data(self, data):
+        if self._open:
+            self._open[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "button":
+            self._open = None
+
+
+def buttons(page):
+    return [tuple(found) for found in _Buttons(page).found]
+
 
 PLAN = """── deterministic stratum ──
 ── rule ans(r, t) :-
@@ -108,9 +137,9 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
         "── rule ans(r, t) :-\n    mentions^bf_0(s, t) ──\n"
         "mentions^bf_0(s, t) ‹3 rows›", [],
     )
-    assert page.count("data-predicate=") == 2
-    assert 'data-predicate="mentions"' in page
-    assert 'data-predicate="ans"' in page
+    assert re.findall(r'data-predicate="([^"]*)"', page) == [
+        "mentions", "ans",
+    ]
     assert "graph-select" in page
 
 
@@ -123,24 +152,31 @@ COMMENTED = (
 def test_the_words_are_a_button_per_commented_rule_escaped():
     page = words_html("Who & why.", COMMENTED)
     assert "<p>Who &amp; why.</p>" in page
-    assert page.count("<button") == 2  # the rule without a comment: none
-    assert (
-        'data-predicate="older">the &lt;b&gt;older&lt;/b&gt;</button>'
-        in page
-    )
-    assert 'data-predicate="ans2">the answer</button>' in page
-    assert "<b>" not in page and "<button" not in words_html("", "a(x)")
+    # the rule without a comment: none
+    assert buttons(page) == [("older", "the <b>older</b>"),
+                             ("ans2", "the answer")]
+    assert "<b>" not in page and not buttons(words_html("Why.", "a(x)"))
+    assert words_html("", "a(x)") == ""
+
+
+def test_a_commented_out_rule_is_no_description_and_no_name_no_attribute():
+    page = words_html("", "% old(x) :- foo(x)\nans(x) :- p(x)")
+    assert page == ""
+    page = words_html("", "% about it\n(x) :- p(x)")
+    assert buttons(page) == [(None, "about it")]
+    assert buttons(query_html("(x) :- p(x)")) == [(None, "(x) :- p(x)")]
 
 
 def test_the_query_is_text_a_button_per_rule_with_its_comments():
     page = query_html(COMMENTED)
-    assert page.count("<button") == COMMENTED.count(":-")
-    assert 'data-predicate="older">% the &lt;b&gt;older&lt;/b&gt;\n' in page
+    found = buttons(query_html(COMMENTED))
+    assert [name for name, _ in found] == ["older", "ans", "ans2"]
+    assert found[0][1].startswith("% the <b>older</b>\n")
     assert "<b>" not in page and query_html("") == ""
 
 
 class _App:
-    pass
+    failed = False
 
 
 def _toy_app(monkeypatch, plan):
@@ -164,7 +200,7 @@ def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     assert page.index("In plain words") < page.index("The query")
     assert page.index("The query") < page.index("<svg>")
     assert page.index("<svg>") < page.index("RA")
-    assert page.count("<script>") == 1 and "graph-select" in page
+    assert "graph-select" in page
 
 
 def test_an_explanation_page_stands_without_its_plan(monkeypatch):
@@ -183,3 +219,36 @@ def test_an_explanation_page_stands_without_its_plan(monkeypatch):
     explanation_page(_App(), "", COMMENTED, plan=False)
     assert len(calls) == 1
     assert plan_page(_App()) is None
+
+
+def test_an_explanation_page_without_its_graph_has_the_words_and_plan(
+    monkeypatch
+):
+    query_plan = _toy_app(monkeypatch, lambda app: "<div>RA</div>")
+
+    def failing(app, *args, **kwargs):
+        raise ValueError("no graph")
+
+    monkeypatch.setattr(query_plan, "last_query_page", failing)
+    page = explanation_page(_App(), "Why.", COMMENTED, title="T")
+    assert page.startswith("<!DOCTYPE html>") and "<title>T</title>" in page
+    assert "In plain words" in page and "RA" in page
+    assert "<style>" in page and "graph-select" in page
+
+
+def test_a_failed_plan_run_restores_the_failed_flag(monkeypatch):
+    app = _App()
+
+    def failing(app):
+        app.failed = True
+        raise ValueError("no plan")
+
+    _toy_app(monkeypatch, failing)
+    explanation_page(app, "Why.", COMMENTED)
+    assert app.failed is False
+
+
+def test_the_words_buttons_are_guarded_like_the_plan_blocks():
+    script = scripted("")
+    words = script[script.index(".words [data-predicate]"):]
+    assert "if (node()) select(" in words
