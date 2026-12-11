@@ -762,6 +762,11 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
 
+A live relation that another live endpoint has by name (every endpoint has
+``rdfs_label``) is named, for the later endpoint, by the second-level domain
+of its host and the name (``nih_rdfs_label`` at ``id.nlm.nih.gov``); an
+engine with two live entries is affected.
+
 An entry with ``live: true`` (``--live`` in the REPL) keeps the triples as
 the ontology, its classes, properties and axioms, but not the instances:
 every class and property of the ontology is a relation that the endpoint

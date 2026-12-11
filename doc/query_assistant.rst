@@ -158,7 +158,10 @@ and text-to-SPARQL systems.
     reader can check the query by reading it. The predicates (entity,
     label) of the labels are ``label_predicates`` (``neurolang:label``,
     ``rdf-schema:label``, ``rdfs:label`` and ``rdfs_label``, those of the
-    ontologies, by default); rules are not run to find them.
+    ontologies, by default); rules are not run to find them. A live
+    endpoint loaded after another that has ``rdfs_label`` names its label
+    relation by its host (``nih_rdfs_label``): the list does not name
+    those, add them to ``label_predicates`` for the note to cover them.
 
 With ``samples`` above 1, either strategy answers that many times, at a
 temperature of at least 0.7, and the answer whose rows most of them give

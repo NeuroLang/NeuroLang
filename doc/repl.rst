@@ -232,7 +232,10 @@ file, or downloads an address into the engines' data directory:
 names the predicates by the prefixes of the file (``pv:Employee``) rather
 than by their local name, ``--names label`` by their prefix and label
 (``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
-``rdfs:label``), and ``--format``
+``rdfs:label``; a ``--live`` endpoint that has a predicate
+another live endpoint has, as every endpoint has ``rdfs:label``, names it
+by the second-level domain of its address: ``nih_rdfs_label`` for MeSH
+loaded after Ubergraph, which keeps ``rdfs_label``), and ``--format``
 gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  ``--negation
 open`` makes ``~`` of the ontology's classes and properties hold of what
@@ -298,7 +301,12 @@ The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
 expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
 relations) and *MeSH* (the NLM's medical subject headings), all live: choose
-one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
+one, then *Load*.  A live endpoint loaded after another that has a relation
+of the same name (as ``rdfs_label``) names it by the second-level domain of
+its host, the last label but one (``nih_rdfs_label`` at
+``id.nlm.nih.gov`` and at ``www.nih.gov``), the host if it has one label; any
+other character than a letter, digit or ``_`` becomes ``_``, and ``endpoint``
+is the prefix if nothing usable is left.  A server (:doc:`repl_server`) offers the list of its admin
 console instead, which its admins edit.
 
 

@@ -4,18 +4,22 @@ served here, which counts the requests."""
 import logging
 import threading
 import time
+from typing import AbstractSet, Tuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import pytest
 import rdflib
 
+from nl_expr.expressions import Constant
+from nl_expr.type_system import Unknown
 from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, live_relations,
+    DEFAULTS, EndpointError, LiveRelation, LiveSet, document_live,
+    live_relations, of_other_endpoint,
 )
 
 EX = "http://example.org/"
@@ -124,8 +128,7 @@ class Endpoint(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def endpoint():
+def serve():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
     server.labels = []
@@ -136,6 +139,10 @@ def endpoint():
     yield server
     server.shutdown()
     server.server_close()
+
+
+endpoint = pytest.fixture(serve, name="endpoint")
+other_endpoint = pytest.fixture(serve, name="other_endpoint")
 
 
 @pytest.fixture
@@ -180,6 +187,104 @@ def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
         (f"{EX}e2",)
     }
     assert "VALUES" not in endpoint.selects[-1]
+
+
+def test_a_relation_of_two_endpoints_is_named_by_the_second(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The two endpoints have the property ``worksFor``: the second is not
+    read as the first's ``worksFor`` (it would be asked the wrong
+    endpoint) but under a name that has its host, and is documented."""
+    other = rdflib.Graph()
+    other.add((rdflib.URIRef(EX + "z1"), rdflib.URIRef(EX + "worksFor"),
+               rdflib.URIRef(EX + "initech")))
+    other_endpoint.data = other
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": other_endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- endpoint_worksFor(x, c)"
+    )) == {(f"{EX}z1", f"{EX}initech")}
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- worksFor(x, c)"
+    )) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
+           (f"{EX}m1", f"{EX}acme")}
+    assert any("worksFor" in query for query in endpoint.selects)
+    # each relation asked its own endpoint, once
+    assert len(other_endpoint.selects) == 1
+    assert f"<{EX}worksFor>" in other_endpoint.selects[0]
+    assert len(endpoint.selects) == 1
+
+
+class Stub(dict):
+    """A symbol table of live relations by name: name -> endpoint."""
+
+    def get(self, symbol):
+        endpoint = dict.get(self, symbol.name)
+        return endpoint and Constant[AbstractSet[Tuple[Unknown]]](
+            LiveSet(relation=LiveRelation(endpoint, "", 1)),
+            auto_infer_type=False, verify_type=False,
+        )
+
+
+def test_the_prefix_is_the_second_level_domain_of_the_host():
+    table = Stub(rdfs_label="https://ubergraph.org/sparql")
+    mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
+    assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
+    assert of_other_endpoint(table, "other", mesh) is None
+    local = {"endpoint": "http://localhost:3030/sparql"}
+    assert of_other_endpoint(table, "rdfs_label", local) == (
+        "localhost_rdfs_label"
+    )
+    dashed = {"endpoint": "https://my-site.org/sparql"}
+    assert of_other_endpoint(table, "rdfs_label", dashed) == (
+        "my_site_rdfs_label"
+    )
+    bare = {"endpoint": "no scheme"}
+    assert of_other_endpoint(table, "rdfs_label", bare) == (
+        "endpoint_rdfs_label"
+    )
+
+
+def test_a_third_endpoint_with_a_shared_name_of_capitals_is_refused():
+    """``endpoint_worksFor`` is the second endpoint's: a third endpoint
+    whose prefix is the same is refused, not written over it."""
+    table = Stub(worksFor="http://a.org/sparql",
+                 endpoint_worksFor="http://127.0.0.1:1/sparql")
+    with pytest.raises(EndpointError, match="third"):
+        of_other_endpoint(table, "worksFor",
+                          {"endpoint": "http://127.0.0.1:2/sparql"})
+
+
+def test_the_same_endpoint_is_not_another_with_a_slash_or_on_reload():
+    table = Stub(rdfs_label="https://id.nlm.nih.gov/mesh/sparql")
+    for address in ("https://id.nlm.nih.gov/mesh/sparql",
+                    "https://id.nlm.nih.gov/mesh/sparql/"):
+        assert of_other_endpoint(table, "rdfs_label",
+                                 {"endpoint": address}) is None
+    table["rdfs_label"] = "https://id.nlm.nih.gov/mesh/sparql/"
+    assert of_other_endpoint(table, "rdfs_label", {
+        "endpoint": "https://id.nlm.nih.gov/mesh/sparql"}) is None
+
+
+def test_a_prefixed_relation_is_documented_with_its_host():
+    documented = {}
+
+    class Doc:
+        def document_predicate(self, name, description):
+            documented[name] = description
+
+    relation = LiveRelation("https://id.nlm.nih.gov/mesh/sparql", "", 1, (),
+                            False)
+    document_live(Doc(), [("nih_rdfs_label", f"{RDFS}label"),
+                          ("comment", f"{RDFS}comment")], relation,
+                  lambda iris: {iri: "remark" for iri in iris},
+                  {"nih_rdfs_label"})
+    assert documented == {
+        "nih_rdfs_label": f"remark ({RDFS}label) at id.nlm.nih.gov",
+        "comment": f"remark ({RDFS}comment)",
+    }
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
