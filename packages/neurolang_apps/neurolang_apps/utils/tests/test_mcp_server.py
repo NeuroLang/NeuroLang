@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 
 import pytest
 
@@ -25,6 +26,26 @@ def _engine():
     return nl
 
 
+def _pets():
+    """The engine of the people, and the pets of someone not among them."""
+    nl = _engine()
+    nl.add_tuple_set([("zed", "cat")], name="pet")
+    return nl
+
+
+def _owners():
+    """The engine of the people, and the pet of one of them."""
+    nl = _engine()
+    nl.add_tuple_set([("alice", "cat")], name="pet")
+    return nl
+
+
+OWNERS = (
+    "owner(n) :- pet(n, k), person(n, a)\n"
+    "ans(n, k) :- owner(n), pet(n, k)"
+)
+
+
 def _client(session, *calls):
     """
     Return the tools of the server of *session* as a client has them, and
@@ -43,40 +64,120 @@ def _client(session, *calls):
     return asyncio.run(run())
 
 
+def _said(result):
+    """The text of the *result* of a tool."""
+    return result.content[0].text
+
+
 @pytest.fixture
 def session(tmp_path):
     return McpSession("", _engine, results_dir=tmp_path)
 
 
+class TestToolMetadata:
+    @staticmethod
+    def _tools(session):
+        tools, _ = _client(session)
+        return {tool.name: tool for tool in tools}
+
+    def test_each_tool_has_a_title(self, session):
+        assert all(tool.title for tool in self._tools(session).values())
+
+    @pytest.fixture
+    def confined(self, monkeypatch, tmp_path):
+        """Confine the session: no unconfined, any-address or endpoints."""
+        from neurolang.confine import (
+            ANY_ADDRESS_ENV, CONFINE_ENV, ENDPOINTS_ENV,
+        )
+
+        monkeypatch.setenv(CONFINE_ENV, str(tmp_path))
+        for name in (ANY_ADDRESS_ENV, ENDPOINTS_ENV):
+            monkeypatch.delenv(name, raising=False)
+
+    def test_a_lookup_tool_is_read_only_and_closed(self, session, confined):
+        hints = self._tools(session)["run_query"].annotations
+        assert hints.read_only_hint and not hints.open_world_hint
+
+    def test_final_answer_only_adds(self, session, confined):
+        hints = self._tools(session)["final_answer"].annotations
+        assert not hints.read_only_hint and not hints.destructive_hint
+        assert not hints.open_world_hint
+
+    def test_repl_is_open_world_unless_confined(
+        self, session, confined, monkeypatch
+    ):
+        from neurolang.confine import (
+            ANY_ADDRESS_ENV, CONFINE_ENV, ENDPOINTS_ENV,
+        )
+
+        tools = self._tools(session)
+        assert not tools["repl"].annotations.read_only_hint
+        assert tools["repl"].annotations.destructive_hint
+        assert not tools["repl"].annotations.open_world_hint
+        assert not tools["run_query"].annotations.open_world_hint
+        monkeypatch.setenv(ANY_ADDRESS_ENV, "1")
+        assert self._tools(session)["repl"].annotations.open_world_hint
+        monkeypatch.delenv(ANY_ADDRESS_ENV)
+        monkeypatch.setenv(ENDPOINTS_ENV, "https://example.org/sparql")
+        tools = self._tools(session)
+        assert tools["repl"].annotations.open_world_hint
+        assert tools["run_query"].annotations.open_world_hint
+        assert tools["final_answer"].annotations.open_world_hint
+        assert not tools["status"].annotations.open_world_hint
+        monkeypatch.delenv(ENDPOINTS_ENV)
+        monkeypatch.delenv(CONFINE_ENV)
+        assert self._tools(session)["repl"].annotations.open_world_hint
+
+    def test_the_rows_of_repl_cannot_be_negative(self, session):
+        schema = self._tools(session)["repl"].input_schema
+        assert schema["properties"]["max_rows"]["minimum"] == 0
+
+    def test_final_answer_requires_its_query(self, session):
+        tool = self._tools(session)["final_answer"]
+        assert "query" in tool.input_schema["required"]
+
+    def test_the_server_tells_its_version(self, session):
+        assert server(session).version
+
+
 class TestRepl:
     def test_a_query_gives_its_rows_tab_separated(self, session):
-        text = session.repl("ans(n, a) :- person(n, a), (a > 4)")
+        result = session.repl("ans(n, a) :- person(n, a), (a > 4)")
+        text = _said(result)
         assert "n\ta\nbob\t5\ncarol\t7" in text
         assert not text.startswith("FAILED")
+        assert not result.is_error
+
+    def test_no_rows_when_asked_for_none(self, session):
+        text = _said(session.repl("ans(n, a) :- person(n, a)", max_rows=0))
+        assert "bob" not in text
 
     def test_the_rules_stay_in_the_session(self, session):
         session.repl("older(n) :- person(n, a), (a > 4)")
-        assert "bob\ncarol" in session.repl("ans(n) :- older(n)")
+        assert "bob\ncarol" in _said(session.repl("ans(n) :- older(n)"))
 
     def test_a_long_result_is_cut_and_says_how_to_have_it_all(self, session):
-        text = session.repl("ans(n) :- person(n, a)", max_rows=2)
+        text = _said(session.repl("ans(n) :- person(n, a)", max_rows=2))
         assert "(2 of 3 rows: `.save PATH` writes them all)" in text
         rows = text.split("\nn\n")[1].splitlines()[:-1]
         assert len(rows) == 2
 
     def test_a_failed_statement_says_so(self, session):
-        text = session.repl("ans(n) :- person(n, a), (a >)")
+        result = session.repl("ans(n) :- person(n, a), (a >)")
+        text = _said(result)
+        assert result.is_error
+        assert result.structured_content is None
         assert text.startswith("FAILED")
         assert "parse error" in text
 
     def test_dot_commands_run(self, session):
-        assert ".save" in session.repl(".help")
+        assert ".save" in _said(session.repl(".help"))
 
     def test_the_initial_program_runs_first(self):
         session = McpSession(
             "", _engine, "young(n) :- person(n, a), (a < 4)"
         )
-        assert "alice" in session.repl("ans(n) :- young(n)")
+        assert "alice" in _said(session.repl("ans(n) :- young(n)"))
 
     def test_an_engine_that_fails_to_build_tells_why_to_each_tool(self):
         def build():
@@ -97,10 +198,46 @@ class TestRepl:
 
 class TestAssistantTools:
     def test_check_query_tells_the_error(self, session):
-        assert "The query is valid" in session.call(
+        assert "The query is valid" in _said(session.call(
             "check_query", query="ans(n) :- person(n, a)"
-        )
-        assert "fails" in session.call("check_query", query="ans(n) :-")
+        ))
+        assert "fails" in _said(session.call("check_query", query="ans(n) :-"))
+
+    def test_a_failed_check_is_an_error_with_its_problems(self, session):
+        ok = session.call("check_query", query="ans(n) :- person(n, a)")
+        assert not ok.is_error and ok.structured_content is None
+        result = session.call("check_query", query="ans(n) :- persons(n, a)")
+        assert result.is_error
+        [problem] = result.structured_content["problems"]
+        assert "persons" in problem["message"]
+        assert set(problem) == {"message", "line", "column"}
+        assert _said(result).startswith("The query fails:")
+
+    def test_a_repeated_failed_check_is_an_error_again(self, session):
+        for _ in range(2):
+            result = session.call("check_query", query="ans(n) :-")
+            assert result.is_error
+            assert result.structured_content["problems"]
+
+    def test_a_syntax_error_is_placed_in_the_query(self, session):
+        result = session.call("check_query", query="ans(n) :- person(n, a),\n")
+        [problem] = result.structured_content["problems"]
+        assert problem["line"] >= 1 and problem["column"] >= 1
+        assert "person(n, a)" not in problem["message"]
+
+    def test_a_query_that_cannot_run_is_an_error(self, session):
+        assert session.call("run_query", query="ans(n) :-").is_error
+        assert not session.call(
+            "run_query", query="ans(n) :- person(n, 5)"
+        ).is_error
+
+    def test_a_query_failing_the_check_is_an_error_with_problems(
+        self, session
+    ):
+        result = session.call("run_query", query="ans(n) :- persons(n, a)")
+        assert result.is_error
+        [problem] = result.structured_content["problems"]
+        assert "persons" in problem["message"]
 
     def test_search_values_finds_a_relation_loaded_in_the_session(
         self, session, tmp_path
@@ -108,17 +245,19 @@ class TestAssistantTools:
         path = tmp_path / "pets.csv"
         path.write_text("name,pet\nalice,zebrafish\n")
         session.repl(f".load {path}")
-        assert "zebrafish" in session.call(
+        assert "zebrafish" in _said(session.call(
             "search_values", pattern="zebra", predicate=None, column=None
-        )
+        ))
 
     def test_describe_predicate_shows_its_rows(self, session):
-        assert "alice" in session.call("describe_predicate", name="person")
+        result = session.call("describe_predicate", name="person")
+        assert "alice" in _said(result)
 
     def test_the_tools_know_the_rules_of_the_session(self, session):
         session.repl("older(n) :- person(n, a), (a > 4)")
-        assert "older(" in session.call("list_predicates")
-        assert "carol" in session.call("describe_predicate", name="older")
+        assert "older(" in _said(session.call("list_predicates"))
+        result = session.call("describe_predicate", name="older")
+        assert "carol" in _said(result)
 
     def test_ask_gives_the_instructions_syntax_and_examples(self):
         text = McpSession("neurosynth", _engine).ask("working memory")
@@ -128,9 +267,250 @@ class TestAssistantTools:
         assert "# Question\nworking memory" in text
 
     def test_the_tools_work_without_ask(self, session):
-        assert "bob" in session.call(
+        assert "bob" in _said(session.call(
             "run_query", query="ans(n) :- person(n, 5)"
+        ))
+
+
+class TestInspect:
+    def test_it_points_to_the_atom_that_empties_the_join(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert not result.is_error
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 0
+        assert rule["empty_at"] == "pet(n, k)"
+        assert (rule["prefix_rows"], rule["shared"]) == (3, ["n"])
+        assert "empty at pet(n, k)" in _said(result)
+
+    def test_it_counts_the_rows_of_each_rule_in_order(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        result = session.inspect(
+            "young(n) :- person(n, a), (a < 4)\n"
+            "ans(n, k) :- young(n), pet(n, k)"
         )
+        young, answer = result.structured_content["rules"]
+        assert (young["rule"], young["rows"]) == (1, 1)
+        assert (answer["rule"], answer["rows"]) == (2, 0)
+        assert answer["empty_at"] == "pet(n, k)"
+        assert answer["prefix_rows"] == 1
+
+    def test_a_query_with_rows_has_nothing_that_empties_it(self, session):
+        result = session.inspect("ans(n) :- person(n, a), (a > 4)")
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 2
+        assert rule["empty_at"] is None and rule["shared"] == []
+
+    def test_a_filter_emptying_the_rule_is_said(self, session):
+        result = session.inspect("ans(n) :- person(n, a), (a > 40)")
+        assert "no atom empties it, so a comparison" in _said(result)
+        assert result.structured_content["rules"][0]["empty_at"] is None
+
+    def test_a_fact_is_not_analysed(self, session):
+        result = session.inspect(
+            "person('dan', 9).\nans(n) :- person(n, 9)"
+        )
+        assert "rule 1: not analysed" in _said(result)
+        fact, rule = result.structured_content["rules"]
+        assert (fact["rule"], fact["rows"], rule["rule"]) == (1, None, 2)
+
+    def test_the_probes_are_those_of_the_limits(self, tmp_path):
+        session = McpSession(
+            "", _pets, results_dir=tmp_path, limits={"inspect_probes": 1},
+        )
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert "the probes ran out" in _said(result)
+        [rule] = result.structured_content["rules"]
+        assert rule["rows"] == 0 and rule["empty_at"] is None
+
+    def test_the_probes_stop_with_the_budget(self, tmp_path):
+        session = McpSession(
+            "", _pets, results_dir=tmp_path, limits={"probe_budget": 0.0},
+        )
+        result = session.inspect("ans(n, k) :- person(n, a), pet(n, k)")
+        assert result.is_error
+        assert "not counted (the time ran out)" in _said(result)
+
+    def test_checking_leaves_no_observation_of_the_model(self, session):
+        session.inspect("ans(n) :- person(n, a)")
+        assert "You already called" not in session.call(
+            "check_query", query="ans(n) :- person(n, a)"
+        ).content[0].text
+
+    def test_a_query_failing_its_check_is_an_error(self, session):
+        result = session.inspect("ans(n) :- persons(n, a)")
+        assert result.is_error
+        assert result.structured_content["problems"]
+
+    def test_the_client_has_the_rules_as_structured_content(self, tmp_path):
+        session = McpSession("", _pets, results_dir=tmp_path)
+        _, [result] = _client(session, (
+            "inspect", {"query": "ans(n, k) :- person(n, a), pet(n, k)"}
+        ))
+        assert result.structured_content["rules"][0]["empty_at"] == (
+            "pet(n, k)"
+        )
+
+
+def test_inspect_counts_the_rows_of_an_aggregating_query(tmp_path):
+    def pets():
+        nl = _engine()
+        nl.add_tuple_set(
+            [("zed", "cat"), ("alice", "dog"), ("alice", "fish")],
+            name="pet",
+        )
+        return nl
+
+    session = McpSession("", pets, results_dir=tmp_path)
+    result = session.inspect("ans(n, count(k)) :- person(n, a), pet(n, k)")
+    assert result.structured_content["rules"][0]["rows"] == 1
+
+
+def test_inspect_does_not_count_the_rule_of_an_aggregation_itself(session):
+    result = session.inspect(
+        "ans(c) :- AGGREGATE[a](person(n, a) @ count(n)) = c"
+    )
+    [rule] = result.structured_content["rules"]
+    assert (rule["rule"], rule["rows"]) == (1, 1)
+
+
+def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
+    session = McpSession("", _pets, results_dir=tmp_path)
+    result = session.inspect(
+        "older(n) :- person(n, a), (a > 4)\n"
+        "ans(n, k) :- older(n), person(n, _), pet(n, k)"
+    )
+    older, answer = result.structured_content["rules"]
+    assert older["rows"] == 2
+    assert (answer["rows"], answer["empty_at"]) == (0, "pet(n, k)")
+    assert answer["prefix_rows"] == 2 and answer["shared"] == ["n"]
+
+
+def _cycle():
+    """The engine of an edge from c to itself, and of a hop from a to c."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("c", "c")], name="edge")
+    nl.add_tuple_set([("a", "c")], name="hop")
+    return nl
+
+
+class TestWhy:
+    def test_a_row_through_two_rules_has_facts_as_leaves(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert not result.is_error
+        assert result.structured_content is None
+        assert _said(result).splitlines() == [
+            "ans('alice', 'cat')  rule 2",
+            "  owner('alice')  rule 1",
+            "    pet('alice', 'cat')  fact",
+            "    person('alice', 3)  fact",
+            "  pet('alice', 'cat')  fact",
+        ]
+
+    def test_comparisons_and_negations_are_leaves(self, session):
+        result = session.why(
+            "old(n) :- person(n, a), (a > 4), ~person(n, 3)\n"
+            "ans(n) :- old(n)", ["bob"],
+        )
+        lines = _said(result).splitlines()
+        assert [line.split("  ")[-1] for line in lines[2:]] == [
+            "fact", "builtin", "negation",
+        ]
+        [negation] = [line for line in lines if "no person" in line]
+        depth = [
+            len(line) - len(line.lstrip()) for line in (lines[1], negation)
+        ]
+        assert depth[0] < depth[1]
+
+    def test_an_aggregation_is_not_expanded(self, session):
+        result = session.why(
+            "n_people(count(n)) :- person(n, a)\nans(c) :- n_people(c)", [3],
+        )
+        assert "count(n) = 3  aggregate" in _said(result)
+
+    def test_an_aggregate_not_in_the_result_is_an_error(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        for query, row in (
+            ("ans(count(n)) :- person(n, a)", [42]),
+            ("ans(n, count(k)) :- pet(n, k)", ["bob", 999]),
+        ):
+            result = session.why(query, row)
+            assert result.is_error
+            assert "not in the result" in _said(result)
+        assert not session.why("ans(count(n)) :- person(n, a)", [3]).is_error
+        assert not session.why(
+            "ans(n, count(k)) :- pet(n, k)", ["alice", 1]
+        ).is_error
+
+    def test_a_row_not_in_the_result_is_an_error(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["bob", "cat"])
+        assert result.is_error
+        assert "not in the result" in _said(result)
+
+    def test_the_values_of_the_row_are_typed(self, session):
+        query = "ans(n, a) :- person(n, a)"
+        assert not session.why(query, ["bob", 5]).is_error
+        assert session.why(query, ["bob", "5"]).is_error
+        [why] = [t for t in _client(session)[0] if t.name == "why"]
+        assert "TSV" not in why.description
+
+    def test_a_row_of_the_wrong_width_is_an_error(self, tmp_path):
+        session = McpSession("", _owners, results_dir=tmp_path)
+        result = session.why(OWNERS, ["alice"])
+        assert result.is_error
+        assert "2 columns" in _said(result)
+
+    def test_the_depth_marks_what_is_not_expanded(self, tmp_path):
+        session = McpSession(
+            "", _owners, results_dir=tmp_path, limits={"why_depth": 1}
+        )
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert not result.is_error
+        assert "depth limit" in _said(result)
+
+    def test_the_probes_stop_with_the_budget(self, tmp_path):
+        session = McpSession(
+            "", _owners, results_dir=tmp_path,
+            limits={"probe_budget": 0.0},
+        )
+        result = session.why(OWNERS, ["alice", "cat"])
+        assert result.is_error
+        assert "the time ran out" in _said(result)
+
+    def test_a_recursive_rule_through_the_row_itself_is_skipped(
+        self, tmp_path
+    ):
+        # The only witness of the second rule for reach(a, c) is z = c,
+        # whose body has reach(a, c) again: it gives way to the third.
+        session = McpSession("", _cycle, results_dir=tmp_path)
+        result = session.why(
+            "reach(x, y) :- edge(x, y)\n"
+            "reach(x, y) :- reach(x, z), edge(z, y)\n"
+            "reach(x, y) :- hop(x, y)\n"
+            "ans(x, y) :- reach(x, y)", ["a", "c"],
+        )
+        assert not result.is_error
+        assert _said(result).splitlines() == [
+            "ans('a', 'c')  rule 4",
+            "  reach('a', 'c')  rule 3",
+            "    hop('a', 'c')  fact",
+        ]
+
+    def test_a_probabilistic_atom_is_unexplored(self, tmp_path):
+        def engine():
+            nl = NeurolangPDL()
+            nl.add_probabilistic_facts_from_tuples(
+                [(0.5, "alice")], name="reliable"
+            )
+            return nl
+
+        session = McpSession("", engine, results_dir=tmp_path)
+        result = session.why(
+            "ans(n, p) :- PROB[reliable(n)] = p", ["alice", 0.5]
+        )
+        assert "… (probabilistic)" in _said(result)
 
 
 class TestServer:
@@ -141,10 +521,12 @@ class TestServer:
         assert {tool.name for tool in tools} == {
             "ask", "repl", "list_predicates", "describe_predicate",
             "search_values", "check_query", "run_query", "final_answer",
-            "list_answers", "status", "examples",
+            "list_answers", "status", "examples", "inspect", "why",
         }
         assert not result.is_error
         assert "bob" in result.content[0].text
+        assert all(tool.output_schema is None for tool in tools)
+        assert result.structured_content is None
 
 
 @pytest.mark.parametrize("flag", [["-i"], ["--ask", "which?"]])
@@ -157,14 +539,20 @@ def test_mcp_cannot_be_used_with_another_mode(flag, capsys):
 OLDER = "older(n) :- person(n, a), (a > 4)\nans(n) :- older(n)"
 
 
-def _answer(session, query=OLDER, comments=("over 4", "the older")):
-    return session.final_answer(query, "Who is over 4.", list(comments))
+def _answer(
+    session, query=OLDER, comments=("over 4", "the older"),
+    question="who is over 4?",
+):
+    return session.final_answer(
+        query, "Who is over 4.", list(comments), question
+    )
 
 
 class TestFinalAnswer:
     def test_a_comment_per_rule_or_rejected_before_running(self, session):
         result = _answer(session, comments=["one"])
-        text = result.content[0].text
+        assert result.is_error
+        text = _said(result)
         assert "2 rules and 1 comments" in text
         assert "1. older(n) :- person(n, a), (a > 4)\n2. ans(n) :-" in text
         assert not session.answers
@@ -172,7 +560,8 @@ class TestFinalAnswer:
     def test_an_accepted_answer_gives_all_it_has(self, session, tmp_path):
         session.ask("who is over 4?")
         result = _answer(session)
-        text = result.content[0].text
+        assert not result.is_error
+        text = _said(result)
         assert text.startswith(
             "## Answer a1: who is over 4?\n\nWho is over 4."
         )
@@ -192,15 +581,45 @@ class TestFinalAnswer:
         assert "bob" in (folder / "rows.csv").read_text()
         assert links["rows"] == (folder / "rows.csv").resolve().as_uri()
 
+    def test_a_failed_run_keeps_no_answer_and_no_earlier_rows(
+        self, session, tmp_path, monkeypatch
+    ):
+        from neurolang_apps.utils.tui.web import WebRepl
+
+        class Failed:
+            html, tables, failed = "it broke", [], True
+
+        session.repl("ans(n) :- person(n, 5)")  # rows of an earlier query
+        seen = []
+
+        def submit(repl, text):
+            seen.append((repl, repl.max_rows, repl.app.agent_run))
+            return Failed()
+
+        monkeypatch.setattr(WebRepl, "submit", submit)
+        result = _answer(session)
+        assert result.is_error
+        assert "it broke" in _said(result)
+        # what was set to run the answer is set back
+        [(repl, rows, shown)] = seen
+        assert rows == session.limits["answer_rows"]
+        assert shown.program != "ans(n) :- person(n, 5)"
+        assert repl.max_rows == session.limits["max_rows"]
+        assert repl.app.agent_run.program == "ans(n) :- person(n, 5)"
+        assert not session.answers
+        assert not list(tmp_path.glob("*/a1/rows.csv"))
+        assert not list(tmp_path.glob("*/index.html"))
+
     def test_no_rows_is_rejected_once(self, session):
         query = "ans(n) :- person(n, a), (a > 40)"
-        first = session.final_answer(query, "None.", ["none"])
-        assert "gives no rows" in first.content[0].text
-        second = session.final_answer(query, "None.", ["none"])
-        assert second.content[0].text.startswith("## Answer a1")
+        first = session.final_answer(query, "None.", ["none"], "who is 40?")
+        assert "gives no rows" in _said(first)
+        assert first.is_error
+        second = session.final_answer(query, "None.", ["none"], "who is 40?")
+        assert _said(second).startswith("## Answer a1")
 
     def test_an_accepted_answer_is_shown_not_run_again(self, session):
-        repl = session._session()
+        repl = session.session()
         submit, said = repl.submit, []
 
         def recorded(text):
@@ -212,37 +631,35 @@ class TestFinalAnswer:
         _answer(session)
         assert "not run again" in said[-1]
 
-    def test_an_answer_without_ask_has_no_question_of_before(self, session):
-        session.ask("who is over 4?")
-        _answer(session)
-        result = session.final_answer(
-            "ans(n) :- person(n, 3)", "Who is 3.", ["three"]
-        )
-        assert result.content[0].text.startswith("## Answer a2\n")
+    def test_the_question_is_required(self, session):
+        tools, _ = _client(session)
+        tool = next(tool for tool in tools if tool.name == "final_answer")
+        assert "question" in tool.input_schema["required"]
 
     def test_each_answer_has_its_id(self, session):
         _answer(session)
         result = session.final_answer(
-            "ans(n) :- person(n, 3)", "Who is 3.", ["three"]
+            "ans(n) :- person(n, 3)", "Who is 3.", ["three"], "who is 3?"
         )
         assert result.structured_content["id"] == "a2"
         assert set(session.answers) == {"a1", "a2"}
 
 
-class TestAskAgain:
-    def test_a_second_ask_gives_only_the_examples_and_the_task(
-        self, session
-    ):
-        first = session.ask("who is over 4?")
-        second = session.ask("who is under 4?")
-        assert "# Datalog syntax" in first and "# Datalog syntax" not in second
-        assert second.startswith("The instructions, the syntax and the ")
-        assert second.endswith("# Question\nwho is under 4?")
-        assert len(second) < len(first) / 2
+class TestAskBrief:
+    def test_an_ask_gives_the_whole_prompt(self, session):
+        assert "# Datalog syntax" in session.ask("who is over 4?")
+        assert "# Datalog syntax" in session.ask("who is under 4?")
 
-    def test_full_gives_them_all_again(self, session):
-        session.ask("who is over 4?")
-        assert "# Datalog syntax" in session.ask("who?", full=True)
+    def test_brief_gives_only_the_examples_and_the_task(self, session):
+        first = session.ask("who is over 4?")
+        brief = session.ask("who is under 4?", brief=True)
+        assert "# Datalog syntax" not in brief
+        assert brief.startswith("The instructions, the syntax and the ")
+        assert brief.endswith("# Question\nwho is under 4?")
+        assert len(brief) < len(first) / 2
+
+    def test_brief_does_not_need_an_earlier_ask(self, session):
+        assert session.ask("who?", brief=True).endswith("# Question\nwho?")
 
 
 class TestRefine:
@@ -291,7 +708,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
 
     engines = tmp_path / "engines.yaml"
     engines.write_text(TINY_ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", engines)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", engines)
 
     def build():
         nl = NeurolangPDL()
@@ -308,7 +725,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     session.ask("Which voxels have a weight?")
     result = session.final_answer(
         "ans(i, j, k, v) :- weight(i, j, k, v)", "The weights.",
-        ["the weight of each voxel"],
+        ["the weight of each voxel"], "Which voxels have a weight?",
     )
     images = [c for c in result.content if c.type == "image"]
     assert len(images) == 1 and images[0].mime_type == "image/png"
@@ -333,6 +750,15 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert "| 2 | 2 | 2 | 0.75 |" in result.content[0].text.split(
         "by v, highest first")[1].splitlines()[3]
     assert "<html" in (folder / "view.html").read_text().lower()
+    # the glass brain of the index opens the viewer, which is its first link
+    index = (folder.parent / "index.html").read_text()
+    hrefs = re.findall(r'href="([^"]+)"', index)
+    assert hrefs[0] == "a1/view.html" and hrefs.count("a1/view.html") == 2
+    assert re.search(
+        r'<a [^>]*href="a1/view.html"[^>]*><img [^>]*src="a1/glass-brain.png"'
+        r'[^>]*alt="[^"]+"', index
+    )
+    assert "Interactive viewer" in index
     heading = "a1: Which voxels have a weight?"
     assert f"<h1>{heading}</h1>" in (folder / "graph.html").read_text()
     assert heading in (folder / "view.html").read_text()
@@ -346,10 +772,20 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     monkeypatch.setattr(nifti, "render_png", failing)
     result = session.final_answer(
         "ans(i, j, k, v) :- weight(i, j, k, v), (v > 0.3)", "Above 0.3.",
-        ["the weights above 0.3"],
+        ["the weights above 0.3"], "Which weights are above 0.3?",
     )
     assert result.structured_content["id"] == "a2"
     assert not [c for c in result.content if c.type == "image"]
+
+
+def test_the_index_links_the_files_of_each_answer_in_order(session):
+    _answer(session)
+    result = _answer(session)
+    page = (session.store.root / "index.html").read_text()
+    assert result.structured_content["id"] == "a2"
+    for ident in ("a1", "a2"):
+        rows, query = f"{ident}/rows.csv", f"{ident}/query.dl"
+        assert 0 < page.index(rows) < page.index(query)
 
 
 def test_the_assistant_settings_need_no_provider(tmp_path):
@@ -366,7 +802,7 @@ def test_the_assistant_settings_need_no_provider(tmp_path):
 def test_the_client_gets_text_images_and_structured_content(session):
     _, [result] = _client(session, ("final_answer", {
         "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-        "comments": ["the person of 5"],
+        "comments": ["the person of 5"], "question": "who is 5?",
     }))
     assert not result.is_error
     assert "bob" in result.content[0].text
@@ -382,7 +818,7 @@ def test_a_lazy_engine_is_built_at_the_first_call(tmp_path):
 
     session = McpSession("", build, results_dir=tmp_path, lazy=True)
     assert not built
-    assert "bob" in session.repl("ans(n) :- person(n, 5)")
+    assert "bob" in _said(session.repl("ans(n) :- person(n, 5)"))
     assert built == [True]
     session.repl("ans(n) :- person(n, 3)")
     assert built == [True]
@@ -397,11 +833,11 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
             ("run_query", {"query": "ans(n) :- person(n, 5)"}),
             ("final_answer", {
                 "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-                "comments": ["the person of 5"],
+                "comments": ["the person of 5"], "question": "who is 5?",
             }),
             ("final_answer", {
                 "query": "ans(n) :- person(n, 5)", "explanation": "Bob.",
-                "comments": [],
+                "comments": [], "question": "who is 5?",
             }),
         )
     lines = [record.getMessage() for record in caplog.records]
@@ -418,15 +854,6 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
         "-> The answer is rejected: the query has 1 rules and 0 comments"
         in line for line in lines
     )
-
-
-def test_a_glass_brain_is_entitled_with_the_question():
-    from neurolang_apps.utils.mcp_server import _image_title
-
-    assert _image_title("", "a1", "lift", False) == "a1: lift"
-    assert _image_title("a1: Where?", "a1", "lift", False) == "a1: Where?"
-    assert _image_title("a1: Where?", "a1", "p", True) == "a1: Where? (p)"
-    assert _image_title("a1: " + "x" * 90, "a1", "p", False).endswith("...")
 
 
 def test_an_answer_ends_with_the_references_of_neurolang(tmp_path):
@@ -475,14 +902,13 @@ class TestConfined:
     def test_a_file_outside_the_data_is_not_read(self, confined, tmp_path):
         path = tmp_path / "private.csv"
         path.write_text("k,v\napi_key,secret\n")
-        text = confined.repl(f".load {path} private")
+        text = _said(confined.repl(f".load {path} private"))
         assert text.startswith("FAILED") and "secret" not in text
 
     def test_no_file_is_written(self, confined, tmp_path):
         confined.repl("ans(n) :- person(n, a)")
-        assert confined.repl(f".save {tmp_path / 'out.csv'}").startswith(
-            "FAILED"
-        )
+        result = confined.repl(f".save {tmp_path / 'out.csv'}")
+        assert _said(result).startswith("FAILED")
         assert not (tmp_path / "out.csv").exists()
 
     def test_the_answers_files_are_written(self, confined, tmp_path):
@@ -495,7 +921,7 @@ class TestConfined:
     ".llm reload", ".ask which?", ".explain", ".llm which?",
 ])
 def test_the_servers_own_assistant_is_refused(session, command):
-    text = session.repl(f"ans(n) :- person(n, a)\n{command}")
+    text = _said(session.repl(f"ans(n) :- person(n, a)\n{command}"))
     assert text.startswith("FAILED")
     assert "you are the assistant" in text
 
@@ -534,17 +960,18 @@ class TestLimits:
         session = McpSession(
             "", _engine, results_dir=tmp_path,
             config=AssistantConfig(query_timeout=7, query_memory_mb=99),
+            limits={"max_cells": 1234},
         )
-        text = session.repl("ans(n) :- person(n, a)")
+        text = _said(session.repl("ans(n) :- person(n, a)"))
         assert text.startswith("FAILED") and "was stopped" in text
-        assert calls == [
-            ("ans(n) :- person(n, a)", 7, 99, mcp_server.MAX_CELLS)
-        ]
-        text = session.repl("older(n) :- person(n, a), (a > 4)\n.predicates")
+        assert calls == [("ans(n) :- person(n, a)", 7, 99, 1234)]
+        text = _said(
+            session.repl("older(n) :- person(n, a), (a > 4)\n.predicates")
+        )
         assert "older" in text and len(calls) == 1  # no query: no preview
 
     def test_a_repl_query_is_shown_not_run_again(self, session):
-        text = session.repl("ans(n) :- person(n, a), (a > 4)")
+        text = _said(session.repl("ans(n) :- person(n, a), (a > 4)"))
         assert "not run again" in text and "bob\ncarol" in text
 
     def test_the_rows_of_repl_are_capped(self, tmp_path):
@@ -553,16 +980,14 @@ class TestLimits:
             nl.add_tuple_set([(i,) for i in range(600)], name="number")
             return nl
 
-        session = McpSession("", build, results_dir=tmp_path)
-        text = session.repl("ans(i) :- number(i)", max_rows=10_000)
-        assert "(500 of 600 rows" in text
+        session = McpSession(
+            "", build, results_dir=tmp_path, limits={"max_repl_rows": 5}
+        )
+        text = _said(session.repl("ans(i) :- number(i)", max_rows=10_000))
+        assert "(5 of 600 rows" in text
 
-    def test_an_answer_too_large_to_keep_is_refused(
-        self, session, monkeypatch
-    ):
-        from neurolang_apps.utils import mcp_server
-
-        monkeypatch.setattr(mcp_server, "MAX_CELLS", 1)
+    def test_an_answer_too_large_to_keep_is_refused(self, session):
+        session.limits["max_cells"] = 1
         result = _answer(session)
         assert "too large to show here" in result.content[0].text
         assert not session.answers
@@ -618,6 +1043,7 @@ def test_the_files_of_the_server_are_its_users_only(monkeypatch, tmp_path):
     args = SimpleNamespace(
         unconfined=True, data_dir=tmp_path, results_dir=tmp_path,
         log=str(log), build_on_first_call=True, keep_results=7, engine="",
+        limits={},
     )
     umask = os.umask(0o022)
     try:
@@ -649,7 +1075,7 @@ def test_a_cancelled_call_stops_the_query_it_runs(monkeypatch):
 
     async def call():
         with anyio.move_on_after(0.2) as scope:
-            await mcp_server._logged("run_query", {}, lambda: freed.wait(5))
+            await mcp_server.logged("run_query", {}, lambda: freed.wait(5))
         return scope.cancelled_caught
 
     assert anyio.run(call)
@@ -668,27 +1094,27 @@ def test_stop_queries_stops_a_running_query(forking, monkeypatch):
 
     def run():
         try:
-            validation._in_child(lambda: time.sleep(30), 60, None)
+            validation.in_child(lambda: time.sleep(30), 60, None)
         except validation.QueryStopped:
             raised.append(True)
 
     thread = threading.Thread(target=run)
     start = time.monotonic()
     thread.start()
-    while not validation._RUNNING and time.monotonic() - start < 10:
+    while not validation.RUNNING and time.monotonic() - start < 10:
         time.sleep(0.05)
     assert validation.stop_queries() == 1
     thread.join(10)
     assert raised == [True] and time.monotonic() - start < 10
-    assert not validation._RUNNING and not validation._STOPPED
+    assert not validation.RUNNING and not validation.STOPPED
 
 
 def test_a_markdown_cell_is_short_and_one_line():
-    from neurolang_apps.utils.mcp_server import _cell
+    from neurolang_apps.utils.mcp_server import markdown_cell
 
-    assert _cell(0.123456789) == "0.1235"
-    assert _cell("a|b\nc") == "a\\|b c"
-    assert _cell(None) == "" and _cell(7) == "7"
+    assert markdown_cell(0.123456789) == "0.1235"
+    assert markdown_cell("a|b\nc") == "a\\|b c"
+    assert markdown_cell(None) == "" and markdown_cell(7) == "7"
 
 
 class TestHttp:
@@ -740,11 +1166,6 @@ class TestHttp:
             f"{store.root.name}/a1/view.html"
         )
 
-    def test_a_new_conversation_gets_the_whole_prompt(self, session):
-        session.ask("who?")
-        session.new_conversation()
-        assert "# Datalog syntax" in session.ask("who else?")
-
 
 def _floats():
     nl = _engine()
@@ -756,7 +1177,8 @@ class TestUsability:
     def test_a_result_is_ordered_by_its_value(self, tmp_path):
         session = McpSession("", _floats, results_dir=tmp_path)
         text = session.final_answer(
-            "ans(n, v) :- score(n, v)", "Scores.", ["each score"]
+            "ans(n, v) :- score(n, v)", "Scores.", ["each score"],
+            "what are the scores?",
         ).content[0].text
         assert "### Result (3 rows, by v, highest first)\n| n | v |\n" \
             "|---|---|\n| b | 0.9 |\n| c | 0.5 |\n| a | 0.2 |" in text
@@ -769,9 +1191,66 @@ class TestUsability:
         assert index == page.resolve().as_uri()
         assert "who is over 4?" in page.read_text()
         assert 'href="a1/rows.csv"' in page.read_text()
+        # a page for a phone, in the language it is in, its answer first
+        text = page.read_text()
+        assert re.search(r"<html[^>]* lang=", text) and "viewport" in text
+        assert text.index("who is over 4?") < text.index("Who is over 4.") \
+            < text.index('href="a1/rows.csv"')
+        # what it gave, as a table, and its query, folded
+        assert "the query gave 2 rows" in text
+        assert re.findall(r"<td[^>]*>([^<]*)</td>", text) == ["bob", "carol"]
+        assert "% over 4\nolder(n)" in text
         record = json.loads(next(tmp_path.glob("*/a1/answer.json"))
                             .read_text())
         assert record["question"] == "who is over 4?"
+
+    def test_the_index_shows_the_rows_as_a_table(self, tmp_path):
+        session = McpSession("", _floats, results_dir=tmp_path)
+        session.limits["answer_rows"] = 2
+        session.final_answer(
+            "ans(n, v) :- score(n, v)", "Scores <b>.", ["each <score>"],
+            "what are the scores?",
+        )
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert "the query gave 3 rows, the first 2" in text
+        assert re.findall(r'<th scope="col"[^>]*>([^<]*)</th>', text) == [
+            "n", "v"
+        ]
+        # as the answer shows them: to 4 digits, the highest first
+        assert re.findall(r"<td[^>]*>([^<]*)</td>", text) == [
+            "b", "0.9", "c", "0.5"
+        ]
+        assert "<b>" not in text and "Scores &lt;b&gt;." in text
+        assert "<score>" not in text
+
+    def test_the_index_tells_what_a_query_without_rows_gave(self, tmp_path):
+        session = McpSession("", _engine, results_dir=tmp_path)
+        query = "ans(n) :- person(n, a), (a > 40)"
+        assert _answer(session, query, ["over 40"]).is_error
+        assert not _answer(session, query, ["over 40"]).is_error  # asked again
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert "<table" not in text and "The query ran and gave no rows." in text
+
+    def test_the_index_leaves_out_what_an_answer_lacks(self, tmp_path):
+        session = McpSession("", _engine, results_dir=tmp_path)
+        session.final_answer(OLDER, "", ["over 4", "the older"], "")
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert '<p class="answer">' not in text
+        assert "(no question)" in text and "Show the query" in text
+        session.answers["a1"].commented = ""
+        from neurolang_apps.utils.mcp_server import index_page
+        assert "Show the query" not in index_page([*session.answers.values()])
+
+    def test_the_files_of_the_index_are_quoted(self, tmp_path):
+        from neurolang_apps.utils.mcp_server import Answer, index_page
+
+        answer = Answer("a1", "q", "ans(x)", "ans(x)", "e", "", [], {
+            "rows-a b&c": "file:///x/a1/rows-a%20b%26c.csv",
+        })
+        page = index_page([answer])
+        assert re.findall(r'href="([^"]+)"', page) == [
+            "a1/rows-a%20b%26c.csv"
+        ]
 
     def test_an_earlier_sessions_answer_is_listed_and_refined(self, tmp_path):
         first = McpSession("", _engine, results_dir=tmp_path)
@@ -786,7 +1265,7 @@ class TestUsability:
 
     def test_status_tells_the_engine_and_the_confinement(self, session):
         session.about = {"Grid": "2.0 mm"}
-        session._session()
+        session.session()
         text = session.status()
         assert "built" in text and "Grid: 2.0 mm" in text
         assert "Statements: not confined" in text
@@ -818,6 +1297,69 @@ def test_the_mcp_options_come_from_their_file(monkeypatch, tmp_path, capsys):
         main(["--mcp", "--print-mcp-command"])
 
 
+def test_the_mcp_limits_come_from_their_file(monkeypatch, tmp_path):
+    from neurolang_apps.utils import mcp_server
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    config = tmp_path / "mcp.yaml"
+    config.write_text("max_repl_rows: 100\nkeep_results: 3\n")
+    monkeypatch.setenv("NEUROLANG_MCP_CONFIG", str(config))
+    served = []
+    monkeypatch.setattr(
+        mcp_server, "main", lambda args, program="": served.append(args)
+    )
+    main(["--mcp", "--engine", "neurostore"])
+    [args] = served
+    assert args.limits == {"max_repl_rows": 100} and args.keep_results == 3
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits=args.limits
+    )
+    assert session.limits["max_repl_rows"] == 100
+    assert session.limits["max_rows"] == DEFAULTS["mcp"]["max_rows"]
+
+
+def test_the_limits_given_are_over_the_defaults(tmp_path):
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits={"max_rows": 5}
+    )
+    assert session.limits["max_rows"] == 5
+    assert session.limits.keys() == McpSession(
+        "", _engine, results_dir=tmp_path
+    ).limits.keys()
+
+
+def test_print_mcp_command_does_not_need_httpx(monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    for name in list(sys.modules):
+        if name.startswith("neurolang_apps.utils.llm"):
+            monkeypatch.delitem(sys.modules, name)
+    main(["--mcp", "--engine", "neurostore", "--print-mcp-command"])
+    assert capsys.readouterr().out.startswith("claude mcp add")
+
+
+def test_a_long_output_is_cut_within_its_limit_telling_how_to_narrow_it(
+    tmp_path
+):
+    from neurolang_apps.utils.mcp_server import NARROW
+
+    limit = len(NARROW) + 100
+    session = McpSession(
+        "", _engine, results_dir=tmp_path,
+        limits={"max_output_chars": limit},
+    )
+    for text in (
+        _said(session.repl(".help")),
+        _said(session.call("list_predicates")),
+    ):
+        assert "more characters" in text
+        assert text.endswith(NARROW)
+        assert len(text) <= limit
+    full = McpSession("", _engine, results_dir=tmp_path)
+    assert "more characters" not in _said(full.call("list_predicates"))
+
+
 def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
@@ -833,8 +1375,8 @@ def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
         results_dir=tmp_path / "r", allow_dir=[str(maps)],
     ))
     session = McpSession("", _engine, results_dir=tmp_path / "r")
-    assert "zebrafish" in session.repl(
+    assert "zebrafish" in _said(session.repl(
         f".load {maps / 'pets.csv'} pets\nans(n, p) :- pets(n, p)"
-    )
-    text = session.repl(f".load {tmp_path / 'outside.csv'} x")
+    ))
+    text = _said(session.repl(f".load {tmp_path / 'outside.csv'} x"))
     assert text.startswith("FAILED") and "--allow-dir" in text

@@ -171,7 +171,8 @@ _OPTION_FORMS = {
     "--names": f"--names {'|'.join(NAMING_STYLES)}",
     "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
     "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
-    "--live": "--live", "--description": "--description TEXT",
+    "--live": "--live", "--negation": "--negation closed|open",
+    "--description": "--description TEXT",
 }
 
 
@@ -1432,7 +1433,7 @@ def _check_cmap(name: Optional[str]) -> None:
         raise SaveError(f"Unknown colormap {name!r}.")
 
 
-def _viewer_page(
+def viewer_page(
     app, layers: list, request: ViewRequest, title: str, **extra
 ) -> str:
     """
@@ -1474,13 +1475,13 @@ def _view_nifti(
     Show the NIfTI images *layers* in the brain viewer, as *request* asks.
 
     *layers* are (name, path) pairs, an overlay each, and *extra* what
-    is drawn over them, if any (see :func:`_viewer_page`). The viewer
+    is drawn over them, if any (see :func:`viewer_page`). The viewer
     page, entitled *title*, is saved as an HTML file whose path is
     printed, and opened in a browser when the REPL runs on a terminal.
     """
     try:
         html = _html_file(
-            _viewer_page(app, layers, request, title, **extra)
+            viewer_page(app, layers, request, title, **extra)
         )
     except Exception as exc:
         app.console.print(
@@ -1510,7 +1511,7 @@ def _open_in_browser(console, html: Path) -> None:
         console.print("Open it in a browser to see the image.", style="dim")
 
 
-def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
+def render_png(image, threshold=VIEW_THRESHOLD) -> bytes:
     """
     Return a PNG of the NIfTI *image*, a glass brain of its voxels from
     the *threshold* on, a value or a percentile such as ``"95%"`` of its
@@ -1533,14 +1534,13 @@ def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
     figure = Figure(figsize=(8, 3), dpi=100)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        display = plotting.plot_glass_brain(
+        plotting.plot_glass_brain(
             image, figure=figure, colorbar=True,
-            threshold=shown or None, plot_abs=False,
+            # 0 too, which hides the voxels of 0: None would draw them
+            threshold=shown, plot_abs=False,
             # one-sided as the viewer's, unless the image has negatives
             cmap="cold_hot" if (data < 0).any() else "plasma",
         )
-        if title:  # small enough for a question of a line
-            display.title(title, size=11)
     png = io.BytesIO()
     figure.savefig(png, format="png")
     return png.getvalue()
@@ -2143,12 +2143,12 @@ def cmd_view(app, arg: str) -> None:
         layers = [(request.path.name, request.path)]
         titles = []
     _view_nifti(
-        app, layers, request, _view_title(request, layers[0][1], titles),
+        app, layers, request, view_title(request, layers[0][1], titles),
         **extra,
     )
 
 
-def _view_title(request: ViewRequest, path: Path, titles) -> str:
+def view_title(request: ViewRequest, path: Path, titles) -> str:
     """Return the title of the viewer: the image's name, or the titles of
     the results drawn."""
     if request.path is not None:

@@ -38,7 +38,7 @@ def engine(tmp_path, monkeypatch):
         "        predicate_name: parcels\n"
         "        activated: {predicate_name: activated, radius_mm: 3}\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     python_init = engine_registry._phase_python_init
 
     def with_peaks(nl, cfg, mask, data_dir):
@@ -347,7 +347,7 @@ def test_the_build_tells_what_it_is_about_to_load(engine):
 def test_an_engine_without_such_steps_tells_nothing(tmp_path, monkeypatch):
     path = tmp_path / "engines.yaml"
     path.write_text("engines:\n  bare:\n    description: nothing to load\n")
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     told = []
     engine_registry.build_engine("bare", tmp_path, progress=told.append)
     assert told == []
@@ -389,7 +389,7 @@ def deriving(tmp_path, monkeypatch):
         "engines:\n  d:\n    datalog_init: |\n      "
         + CLOSE.format(radius=1.5) + "\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     peaks = {"rows": list(SOURCE_PEAKS)}
 
     def sources(nl, cfg, mask, data_dir):
@@ -585,7 +585,7 @@ def test_a_relation_file_is_read_mapped_until_it_changes(
     path.write_text(
         f"engines:\n  r:\n    relations:\n      rows: {rows}\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     reads = []
     read = engine_registry.read_relation_file
     monkeypatch.setattr(

@@ -553,6 +553,36 @@ def test_property_axioms_are_constraints():
     }
 
 
+DISJOINTNESS_AXIOMS = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:A owl:disjointWith :B .
+[] a owl:AllDisjointClasses ; owl:members ( :C :D :E ) .
+:F a owl:Class ; rdfs:subClassOf [ owl:complementOf :G ] .
+:H a owl:Class ;
+    rdfs:subClassOf [ owl:complementOf [ owl:unionOf ( :A :B ) ] ] .
+:p owl:propertyDisjointWith :q .
+[] a owl:AllDisjointProperties ; owl:members ( :r :s ) .
+:A owl:disjointWith [ owl:unionOf ( :C :D ) ] .
+"""
+
+
+def test_disjointness_axioms_are_recorded():
+    """Each pair of disjoint named classes, or properties, is recorded
+    once; a class expression is warned about."""
+    import pytest
+
+    parser = OntologyParser(
+        io.StringIO(DISJOINTNESS_AXIOMS), load_format="turtle"
+    )
+    with pytest.warns(UserWarning, match="complementOf|BNode"):
+        parser.parse_ontology()
+    assert parser.disjointness == {
+        (1, tuple(pair)) for pair in ("AB", "CD", "CE", "DE", "FG")
+    } | {(2, tuple(pair)) for pair in ("pq", "rs")}
+
+
 def test_object_properties_are_the_iris_declared_so():
     graph = """
 @prefix owl: <http://www.w3.org/2002/07/owl#> .

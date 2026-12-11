@@ -1,16 +1,31 @@
+from itertools import permutations, product
+
+from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
+    NeuroLangException,
+)
 from nl_expr.expression_walker import (
+    PatternWalker,
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
     add_match,
 )
 from nl_expr.expressions import FunctionApplication, Symbol
 from nl_expr.logic import (
-    Constant, Implication, NaryLogicOperator, Negation, Union
+    FALSE, Conjunction, Constant, Disjunction, Implication,
+    NaryLogicOperator, Negation, Union
 )
-from nl_expr.logic.expression_processing import ExtractFreeVariablesWalker
-from nl_expr.logic.transformations import CollapseConjunctions
+from nl_expr.logic.expression_processing import (
+    ExtractFreeVariablesWalker,
+    extract_logic_free_variables,
+)
+from nl_expr.logic.transformations import (
+    CollapseConjunctions,
+    LogicExpressionWalker,
+)
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import extract_logic_atoms
+from .constraints_representation import open_world_negations
 from .ontologies_parser import RightImplication
 
 
@@ -160,6 +175,159 @@ def _chased_only(sigma):
         atom.functor == sigma.consequent.functor
         for atom in extract_logic_atoms(sigma.antecedent)
     ) > 1
+
+
+def _instance(general, atom):
+    """The substitution of the variables of the atom ``general`` that makes
+    it ``atom``, or None."""
+    unifier = most_general_unifier(general, atom)
+    if unifier is None or set(unifier[0]) & atom._symbols:
+        return None
+    return unifier[0]
+
+
+def open_world_partners(constraints, disjointness):
+    """
+    Return, by the functor of ``P``, the pairs ``(P(u), D(s))`` such that
+    ``P(u)`` entails ``C(s)`` for a disjointness axiom ``C(s) ∧ D(s) → ⊥``
+    of ``disjointness``, the pairs ``(arity, (C, D))`` of names of
+    predicates: ``P(u) ∧ D(s)`` is then forbidden. They are
+    the rewritings ``q(s) ← P(u)`` of one atom of the queries
+    ``q(s) ← C(s)`` with the ``constraints`` (indexed as
+    ``get_constraints`` does) whose body is one atom, those of DL-Lite,
+    for which the rewriting is finite: the subclasses, subproperties,
+    inverses and domains and ranges of ``C``, and the classes whose
+    members have a value of a property with domain or range ``C``. The
+    variables of each pair are fresh.
+    """
+    queries, partners = [], {}
+    for arity, names in disjointness:
+        s = tuple(Symbol.fresh() for _ in range(arity))
+        for disjoint, other in permutations(
+            Symbol(name)(*s) for name in names
+        ):
+            head = Symbol.fresh()(*disjoint.args)
+            queries.append(Implication(head, disjoint))
+            partners[head.functor] = head, other
+    linear = {
+        name: {
+            sigma for sigma in sigmas
+            if isinstance(sigma.antecedent, FunctionApplication)
+        }
+        for name, sigmas in constraints.items()
+    }
+    pairs = []
+    for rule in OntologyRewriter(Union(tuple(queries)), linear).Xrewrite():
+        if not isinstance(rule.antecedent, FunctionApplication):
+            continue
+        head, other = partners[rule.consequent.functor]
+        substitution = _instance(head, rule.consequent)
+        if substitution is not None:
+            pair = Conjunction((
+                rule.antecedent, apply_substitution(other, substitution)
+            ))
+            pair = apply_substitution(pair, {
+                v: Symbol.fresh() for v in extract_logic_free_variables(pair)
+            })
+            pairs.append(pair.formulas)
+    by_functor = {}
+    for pair in dict.fromkeys(pairs):
+        by_functor.setdefault(pair[0].functor, []).append(pair)
+    return {functor: tuple(pairs) for functor, pairs in by_functor.items()}
+
+
+class RewriteOpenWorldNegationMixin(PatternWalker):
+    """
+    The negation ``¬P(t)`` of a predicate ``P`` of an open-world ontology,
+    of the arity ``open_world[P]``, holds when the ontology entails that
+    ``P(t)`` is false: for its ``partners`` ``(P(u), D(s))`` (see
+    `open_world_partners`), when ``D(s)`` holds with ``P(u) = P(t)``. It
+    is rewritten into the disjunction of these atoms ``D(s)``, one of them
+    or ``⊥`` without. The negations of the other predicates are left as
+    they are.
+    """
+
+    def __init__(self, open_world=None, partners=None):
+        self.open_world = open_world or {}
+        self.partners = partners or {}
+
+    @add_match(Negation(FunctionApplication(Symbol, ...)))
+    def negation_of_atom(self, negation):
+        atom = negation.formula
+        arity = self.open_world.get(atom.functor)
+        if arity is None:
+            return negation
+        if len(atom.args) != arity:
+            raise NeuroLangException(
+                f"{atom.functor.name} of an ontology loaded with negation "
+                f"'open' has {arity} arguments, not {len(atom.args)}"
+            )
+        disjuncts = tuple(dict.fromkeys(
+            apply_substitution(other, substitution)
+            for general, other in self.partners.get(atom.functor, ())
+            if (substitution := _instance(general, atom)) is not None
+        ))
+        if len(disjuncts) == 1:
+            return disjuncts[0]
+        return Disjunction(disjuncts) if disjuncts else FALSE
+
+
+class RewriteOpenWorldNegation(
+    RewriteOpenWorldNegationMixin, LogicExpressionWalker
+):
+    pass
+
+
+def rewrite_open_world_negations(rule, open_world, partners):
+    """
+    Return ``rule`` with its negations of the predicates ``open_world`` of
+    open-world ontologies rewritten (see `RewriteOpenWorldNegationMixin`),
+    the rules of the auxiliary predicate it reads, and its atom, if any.
+    With one disjoint atom for each negation, the rule is one conjunction.
+    Otherwise it is ``H ← aux(v)``, over the variables ``v`` of its body in
+    its head ``H``, with a rule ``aux(v) ← B`` for each conjunction ``B``
+    of the disjunctive normal form of its body, none if there is none: an
+    aggregation, or a probability, of ``H`` is over the union of them, as
+    for any rule, and the ontology rewrites each, an existential with the
+    disjoint atoms. Such a negation is of an atom whose arguments are
+    variables or constants, and, as any negation, its variables must be in
+    the positive literals of its rule: the atoms it is rewritten into
+    would bind them, changing its meaning.
+    """
+    literals = getattr(rule.antecedent, "formulas", (rule.antecedent,))
+    variables = extract_logic_free_variables(Conjunction(tuple(
+        literal for literal in literals if not isinstance(literal, Negation)
+    )))
+    for negation in open_world_negations(rule.antecedent, open_world):
+        if negation not in literals or not all(
+            isinstance(arg, (Symbol, Constant))
+            for arg in getattr(negation.formula, "args", (None,))
+        ):
+            raise NeuroLangException(
+                "The negation of a predicate of an ontology loaded "
+                "with negation 'open' applies to an atom of the body "
+                "whose arguments are variables or constants, not to "
+                f"{negation.formula}"
+            )
+        if not extract_logic_free_variables(negation) <= variables:
+            raise NegativeFormulaNotSafeRangeException(negation)
+    rewrite = RewriteOpenWorldNegation(open_world, partners)
+    bodies = tuple(
+        Conjunction(body) if len(body) > 1 else body[0]
+        for body in product(*(
+            getattr(rewritten, "formulas", (rewritten,))
+            if rewritten != FALSE else ()
+            for rewritten in map(rewrite.walk, literals)
+        ))
+    )
+    if len(bodies) == 1:
+        return Implication(rule.consequent, bodies[0]), (), None
+    auxiliary = Symbol.fresh()(*sorted(
+        variables & rule.consequent._symbols, key=lambda symbol: symbol.name
+    ))
+    return Implication(rule.consequent, auxiliary), tuple(
+        Implication(auxiliary, body) for body in bodies
+    ), auxiliary
 
 
 class OntologyRewriter:
@@ -451,15 +619,12 @@ class OntologyRewriter:
 
     def _get_related_sigmas(self, q0, sigma_free_vars):
         new_sigmas = []
-        if isinstance(q0.antecedent, NaryLogicOperator):
-            for f in q0.antecedent.formulas:
-                if isinstance(f, Negation):
-                    continue
-                if f.functor in sigma_free_vars.keys():
-                    new_sigmas = new_sigmas + list(sigma_free_vars[f.functor])
-        else:
-            if q0.antecedent.functor in sigma_free_vars.keys():
-                new_sigmas = new_sigmas + list(sigma_free_vars[q0.antecedent.functor])
+        # a body of one literal, a negation as well, is not a conjunction
+        for f in getattr(q0.antecedent, "formulas", (q0.antecedent,)):
+            if isinstance(f, Negation):
+                continue
+            if f.functor in sigma_free_vars.keys():
+                new_sigmas = new_sigmas + list(sigma_free_vars[f.functor])
 
         return new_sigmas
 

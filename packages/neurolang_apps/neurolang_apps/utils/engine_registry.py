@@ -134,7 +134,7 @@ if TYPE_CHECKING:
     from neurolang.frontend import NeurolangPDL
 
 _ENGINES_DIR = Path(__file__).parent / "engines"
-_ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
+ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
 
 
 def _builtin_startswith(prefix: str, s: str) -> bool:
@@ -288,7 +288,7 @@ def _load_yaml_config(yaml_path: Optional[Path] = None) -> dict:
         with open(yaml_path) as f:
             return yaml.safe_load(f)
     return OmegaConf.to_container(
-        _composed_config(_ENGINES_YAML), resolve=True
+        _composed_config(ENGINES_YAML), resolve=True
     )
 
 
@@ -546,7 +546,7 @@ def get_engine_config(
             f"Engine {name!r} is abstract and can only be extended"
         )
     if yaml_path is None:
-        return copy.deepcopy(_resolved_config(_ENGINES_YAML, name))
+        return copy.deepcopy(_resolved_config(ENGINES_YAML, name))
     return resolve_engine_config(engines, name)
 
 
@@ -2118,7 +2118,9 @@ def _phase_sparse_views(nl, cfg):
     )
 
 
-_ONTOLOGY_OPTIONS = ("format", "individuals", "names", "prefixes")
+_ONTOLOGY_OPTIONS = (
+    "format", "individuals", "names", "prefixes", "negation",
+)
 
 
 def _ontology_file(source: str, engine_name, data_dir, base_dir) -> str:
@@ -2147,9 +2149,9 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     or several, loaded together, with ``urls``, or the triples of a SPARQL
     endpoint with ``endpoint`` and ``query``, ``graph`` or
     ``classes_under`` (see :mod:`~neurolang_apps.utils.sparql_endpoint`).
-    ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
-    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; with
-    ``names: label`` the labels of the classes and properties of the
+    ``format``, ``individuals``, ``names``, ``prefixes`` and ``negation``
+    are passed to :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`;
+    with ``names: label`` the labels of the classes and properties of the
     triples of an endpoint that the file has none for are asked of it,
     in batches.  A ``live`` load also adds the engine's ``live_builtins``
     (the text functions), those whose name is not bound already.  It

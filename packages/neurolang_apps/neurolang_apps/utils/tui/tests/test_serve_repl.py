@@ -42,17 +42,29 @@ def unconfined():
         os.environ["NEUROLANG_CONFINE"] = before
 
 
+def _forget_serve_repl():
+    for name in [n for n in sys.modules
+                 if n == "serve_repl" or n.startswith("serve_repl.")]:
+        del sys.modules[name]
+
+
 @pytest.fixture
 def serve():
-    spec = importlib.util.spec_from_file_location("serve_repl", SCRIPT)
+    _forget_serve_repl()  # each test has the modules of the package anew
+    spec = importlib.util.spec_from_file_location(
+        "serve_repl", SCRIPT,
+        submodule_search_locations=[str(SCRIPT.parent)])
     module = importlib.util.module_from_spec(spec)
+    sys.modules["serve_repl"] = module
     spec.loader.exec_module(module)
-    return module
+    yield module
+    _forget_serve_repl()
 
 
 def test_the_site_has_the_page_and_the_logo(serve, monkeypatch, tmp_path):
     built = []
-    monkeypatch.setattr(serve, "build_bundle", lambda *a: built.append(a))
+    monkeypatch.setattr(serve.preparation, "build_bundle",
+                        lambda *a: built.append(a))
     page = serve.prepare_site(tmp_path)
     assert page == tmp_path / "_static" / "repl" / "index.html"
     assert (tmp_path / "_static" / "repl" / "worker.js").is_file()
@@ -72,7 +84,7 @@ def test_the_bundle_is_built_once_unless_asked_again(
                     serve.bundle_script().ENGINES, {})})
         )
 
-    monkeypatch.setattr(serve, "build_bundle", build)
+    monkeypatch.setattr(serve.preparation, "build_bundle", build)
     serve.prepare_site(tmp_path)
     serve.prepare_site(tmp_path)
     assert built == [None]
@@ -89,7 +101,7 @@ def test_clear_removes_the_bundle_built_before_and_builds_it_again(
         built.append(sorted(path.name for path in repl.iterdir()))
         (repl / "bundle.json").write_text("{}")
 
-    monkeypatch.setattr(serve, "build_bundle", build)
+    monkeypatch.setattr(serve.preparation, "build_bundle", build)
     serve.prepare_site(tmp_path)
     stale = tmp_path / "_static" / "repl" / "nl_core-0.1.dev1-py3-none-any.whl"
     stale.write_bytes(b"wheel")
@@ -201,7 +213,7 @@ def test_a_bundle_lacking_an_engine_asked_for_is_built_again(
             json.dumps({"engines": {name: {} for name in names}})
         )
 
-    monkeypatch.setattr(serve, "build_bundle", build)
+    monkeypatch.setattr(serve.preparation, "build_bundle", build)
     serve.prepare_site(tmp_path, engines=["neurosynth"])
     serve.prepare_site(tmp_path, engines=["neurosynth"])
     assert built == [["neurosynth"]]
@@ -299,7 +311,7 @@ def test_the_site_of_a_pull_request_is_that_of_its_latest_run(
 ):
     gh.answers["api repos/NeuroLang/NeuroLang/actions/artifacts"
                "?name=repl-pr-7"] = "42 abc123\n"
-    monkeypatch.setattr(serve, "build_bundle", pytest.fail)
+    monkeypatch.setattr(serve.preparation, "build_bundle", pytest.fail)
     args = serve.parse_args(["--pr", "7", "--site", str(tmp_path)])
     page = serve.fetch_site(args)
     assert page == tmp_path / "pr-7" / "_static" / "repl" / "index.html"
@@ -374,7 +386,7 @@ def test_main_serves_the_downloaded_site(serve, gh, tmp_path, monkeypatch):
             pass
 
     monkeypatch.setattr(
-        serve, "make_server", lambda *a: served.append(a) or Server()
+        serve.cli, "make_server", lambda *a: served.append(a) or Server()
     )
     serve.main(["--pr", "7", "--site", str(tmp_path), "--no-browser"])
     assert served[0][0] == tmp_path / "pr-7"
@@ -524,7 +536,7 @@ def test_the_local_server_answers_the_worker(serve, tmp_path, monkeypatch):
             ("y.csv", b"a", "text/plain", 403),  # another site's form
             ("z.csv", b"a" * 5, serve.UPLOAD_TYPE, 413),
         ):
-            monkeypatch.setattr(serve, "MOST_UPLOAD_BYTES", 4)
+            monkeypatch.setattr(serve.handlers, "MOST_UPLOAD_BYTES", 4)
             with pytest.raises(urllib.error.HTTPError) as error:
                 upload(name, data, kind)
             with error.value:
@@ -796,9 +808,9 @@ def manager(serve, tmp_path, monkeypatch, request):
             raise subprocess.CalledProcessError(5, command)
 
     monkeypatch.setattr(serve.subprocess, "run", run)
-    monkeypatch.setattr(serve, "prepare_site",
+    monkeypatch.setattr(serve.cli, "prepare_site",
                         lambda *args, **kwargs: state.built.append(args))
-    monkeypatch.setattr(serve, "tls_context", lambda *args, **kw: object())
+    monkeypatch.setattr(serve.cli, "tls_context", lambda *args, **kw: object())
     return state
 
 
@@ -844,7 +856,7 @@ def test_a_reinstall_that_cannot_serve_keeps_the_service_installed(
     def fail(*args, **kwargs):
         raise subprocess.CalledProcessError(1, ["make_repl_bundle.py"])
 
-    monkeypatch.setattr(serve, "prepare_site", fail)  # the build fails
+    monkeypatch.setattr(serve.cli, "prepare_site", fail)  # the build fails
     with pytest.raises(subprocess.CalledProcessError):
         serve.main(["--daemon", "reinstall", "--site", str(tmp_path / "s")])
     assert path.read_bytes() == installed
@@ -887,7 +899,7 @@ def test_a_machine_without_service_manager_is_told_before_anything(
 
 def test_remove_needs_no_other_option(serve, manager, monkeypatch, tmp_path):
     serve.main(["--daemon", "install", "--local"])
-    monkeypatch.setattr(serve, "tls_context", pytest.fail)
+    monkeypatch.setattr(serve.cli, "tls_context", pytest.fail)
     serve.main(["--daemon", "remove", "--cert", "none.pem",
                 "--password-file", str(tmp_path / "none")])
     assert not serve.service_file().exists()
@@ -1349,7 +1361,7 @@ def test_an_unknown_user_is_checked_as_long_as_a_user(serve, monkeypatch):
     users = {"ann": {"password": serve.hash_password("a")}}
     verified = []
     verify = serve._verify
-    monkeypatch.setattr(serve, "_verify", lambda stored, password: (
+    monkeypatch.setattr(serve.accounts, "_verify", lambda stored, password: (
         verified.append(stored), verify(stored, password))[1])
     assert not serve.check_password(users, "nobody", b"a")
     assert not serve.check_password(users, "nobody", b"a")
@@ -1518,9 +1530,11 @@ def checkout(serve, tmp_path, monkeypatch):
                    cwd=origin, check=True)
     _commit(origin, "one")
     subprocess.run(["git", "clone", "-q", origin, clone], check=True)
-    monkeypatch.setattr(serve, "CHECKOUT", clone)
+    monkeypatch.setattr(serve.service, "CHECKOUT", clone)
+    monkeypatch.setattr(serve.handlers, "CHECKOUT", clone)
     monkeypatch.setattr(serve.shutil, "which", lambda name: "/bin/" + name)
-    monkeypatch.setattr(serve, "installed_extras", lambda: ["apps", "llm"])
+    monkeypatch.setattr(serve.service, "installed_extras",
+                        lambda: ["apps", "llm"])
     state = SimpleNamespace(origin=origin, clone=clone, steps=[],
                             commands=[], fail=None)
     run = serve._run
@@ -1536,7 +1550,7 @@ def checkout(serve, tmp_path, monkeypatch):
             raise ValueError(f"{step} failed")
         return ""
 
-    monkeypatch.setattr(serve, "_run", _run)
+    monkeypatch.setattr(serve.service, "_run", _run)
     return state
 
 
@@ -1621,8 +1635,8 @@ def test_the_console_updates_and_restarts_if_master_moved(
     new = []
     check = {"head": "a1 one", "upstream": "origin/master", "new": new,
              "changed": False}
-    monkeypatch.setattr(serve, "update_check", lambda: check)
-    monkeypatch.setattr(serve, "update", lambda: check)
+    monkeypatch.setattr(serve.handlers, "update_check", lambda: check)
+    monkeypatch.setattr(serve.handlers, "update", lambda: check)
     executed = []
     monkeypatch.setattr(serve.os, "execv",
                         lambda *args: executed.append(args))
@@ -1833,6 +1847,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     from neurolang.confine import (
         CONFINE_ENV, ENDPOINTS_ENV, ConfinedError, check_read,
     )
+    from neurolang_apps.utils.llm.config import DEFAULTS as LLM
     from neurolang_apps.utils.sparql_endpoint import DEFAULTS, MAX_ROWS_ENV
 
     monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
@@ -1841,10 +1856,13 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
+    # the presets the server ships (Bgee, Uberon, MeSH) are allowed
+    shipped = [preset["url"] for preset in endpoints.default_presets()]
+    assert len(shipped) == 3 and endpoints.allowed == shipped
     assert endpoints.addresses == []
     assert ENDPOINTS_ENV not in os.environ  # not the server's own
     assert serve.session_identity(
-        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV] == ""
+        users, "bob", endpoints=endpoints)[0][ENDPOINTS_ENV].split() == shipped
     sessions = _FakeSessions()
     refreshed = []
     sessions.refresh = refreshed.append
@@ -1858,7 +1876,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     try:
         state = _json_of(port, "/admin/api/state", "ann", "ann-pw")
         assert state["endpoints"] == {
-            "addresses": [], "max_rows": None,
+            "addresses": [], "presets": endpoints.default_presets(),
+            "description_chars": LLM["ontology"]["description_chars"],
+            "max_rows": None,
             "default_max_rows": DEFAULTS["max_rows"], "saved": str(saved)}
         body = {"addresses": [address, f" {address} ", "https://b.org/q"]}
         assert _status(port, change, _basic("bob-pw", "bob"), "POST",
@@ -1878,11 +1898,13 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
             check_read(address, "endpoint")
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert json.loads(saved.read_text()) == {
-            "addresses": [address, "https://b.org/q"], "max_rows": None}
+            "addresses": [address, "https://b.org/q"], "max_rows": None,
+            "presets": endpoints.default_presets()}
         assert ENDPOINTS_ENV not in os.environ
         assert refreshed == [None]  # all the running sessions, guests too
         env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
-        assert env[ENDPOINTS_ENV].split() == [address, "https://b.org/q"]
+        assert env[ENDPOINTS_ENV].split() == [
+            *shipped, address, "https://b.org/q"]
         assert MAX_ROWS_ENV not in env  # the default of sparql_endpoint
         monkeypatch.setenv(ENDPOINTS_ENV, env[ENDPOINTS_ENV])  # use_identity
         check_read(address, "endpoint")
@@ -1890,7 +1912,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
             check_read(f"{address}/more", "endpoint")
         assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
             "endpoints"]["addresses"] == [address, "https://b.org/q"]
-        body = {"addresses": [address], "max_rows": 50}
+        body = {"addresses": [address], "max_rows": 50, "presets": []}
         assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
         assert serve.session_identity(
             users, "bob", endpoints=endpoints)[0][MAX_ROWS_ENV] == "50"
@@ -1902,6 +1924,7 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     # a restart keeps the list; a file the console did not write is none
     kept = serve.AllowedEndpoints(saved)
     assert (kept.addresses, kept.max_rows) == ([address], 50)
+    assert kept.presets == [] and kept.allowed == [address]  # emptied
     saved.write_text(json.dumps({"addresses": [address], "max_rows": 0}))
     kept = serve.AllowedEndpoints(saved)  # a bad max_rows keeps the addresses
     assert (kept.addresses, kept.max_rows) == ([address], None)
@@ -1909,7 +1932,66 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     assert serve.AllowedEndpoints(saved).addresses == [address]
     for text in ("{}", "nonsense"):
         saved.write_text(text)
-        assert serve.AllowedEndpoints(saved).addresses == []
+        kept = serve.AllowedEndpoints(saved)
+        assert kept.addresses == [] and kept.allowed == shipped
+
+
+def test_the_admin_console_lists_the_presets_of_the_endpoint_form(
+    serve, tmp_path
+):
+    """The presets of the page's endpoint form are a list the admin console
+    edits, shipped as the page's settings.yaml gives them (Bgee, Uberon,
+    MeSH); the page reads the list in its bundle.json, a restart keeps it,
+    and the address of a preset is an allowed endpoint."""
+    from neurolang_apps.utils.llm.config import DEFAULTS as LLM
+
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    saved = serve.endpoints_path(users.path)
+    engines = serve.prepare_local_site(
+        tmp_path, ["neurosynth"], True, None, serve.engines_path(users.path))
+    bundle = engines.page.parent / "bundle.json"
+    assert "presets" not in json.loads(bundle.read_text())  # settings.yaml's
+    endpoints = serve.AllowedEndpoints(saved, publish=engines.set_presets)
+    endpoints.offer()
+    shipped = json.loads(bundle.read_text())["presets"]
+    settings = yaml.safe_load(
+        (serve.PAGE / "settings.yaml").read_text())["sparql"]["presets"]
+    assert shipped == list(settings.values())
+    assert [p["label"] for p in shipped] == [
+        "Bgee (gene expression), live", "Uberon (Ubergraph), live",
+        "MeSH (NLM medical subject headings), live"]
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
+                               users=users, engines=engines,
+                               endpoints=endpoints)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    change = "/admin/api/endpoints"
+    mine = {"label": "Mine", "url": "https://example.org/sparql",
+            "query": "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }",
+            "description": "My endpoint.", "live": False}
+    try:
+        for wrong in ({**mine, "label": ""}, {**mine, "url": "example.org"},
+                      {**mine, "url": ""}, {**mine, "query": " "},
+                      {**mine, "query": "SELECT * WHERE { ?s ?p ?o }"},
+                      {**mine, "label": "x" * (
+                          LLM["ontology"]["label_chars"] + 1)},
+                      {**mine, "description": "x" * (
+                          LLM["ontology"]["description_chars"] + 1)}, "Mine"):
+            assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                           {"addresses": [], "presets": [wrong]}) == 400
+        assert _status(port, change, _basic("ann-pw", "ann"), "POST",
+                       {"addresses": [], "presets": [mine, mine]}) == 400
+        body = {"addresses": [], "presets": [*shipped[:1], mine]}
+        assert _json_of(port, change, "ann", "ann-pw", body) == {"ok": True}
+        assert json.loads(bundle.read_text())["presets"] == body["presets"]
+        assert json.loads(saved.read_text())["presets"] == body["presets"]
+        assert endpoints.allowed == [shipped[0]["url"], mine["url"]]
+        assert _json_of(port, "/admin/api/state", "ann", "ann-pw")[
+            "endpoints"]["presets"] == body["presets"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert serve.AllowedEndpoints(saved).presets == body["presets"]
 
 
 def test_a_server_of_users_lists_its_allowed_endpoints(
@@ -1919,10 +2001,10 @@ def test_a_server_of_users_lists_its_allowed_endpoints(
 
     monkeypatch.delenv(ENDPOINTS_ENV, raising=False)
     made = []
-    monkeypatch.setattr(serve, "make_server",
+    monkeypatch.setattr(serve.cli, "make_server",
                         lambda *a, **k: made.append(a) or (_ for _ in ()
                         ).throw(KeyboardInterrupt))
-    monkeypatch.setattr(serve, "write_index", lambda *a: None)
+    monkeypatch.setattr(serve.cli, "write_index", lambda *a: None)
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     serve.AllowedEndpoints(serve.endpoints_path(users.path)).change(
         ["https://example.org/sparql"])
@@ -2544,17 +2626,16 @@ def test_writers_of_the_users_file_in_two_processes_lose_nothing(
 ):
     users = _users(serve, tmp_path, ann=("ann-password", ["admin"]))
     script = (
-        "import importlib.util, sys\n"
-        "spec = importlib.util.spec_from_file_location('serve_repl', "
-        "sys.argv[1])\n"
-        "serve = importlib.util.module_from_spec(spec)\n"
-        "spec.loader.exec_module(serve)\n"
+        "import sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import serve_repl as serve\n"
         "users = serve.Users(sys.argv[2])\n"
         "for i in range(6):\n"
         "    users.change(sys.argv[3] + str(i), password='long-enough',\n"
         "                 create=True)\n"
     )
-    writers = [subprocess.Popen([sys.executable, "-c", script, str(SCRIPT),
+    writers = [subprocess.Popen([sys.executable, "-c", script,
+                                 str(SCRIPT.parent.parent),
                                  str(users.path), who]) for who in "pq"]
     assert [writer.wait(120) for writer in writers] == [0, 0]
     assert len(serve.Users(users.path).current()) == 13
@@ -3258,11 +3339,11 @@ def test_a_server_of_its_secrets(serve, tmp_path, monkeypatch, capsys):
     """The password of the secrets is that of the server; their variables
     are those of the sessions of --local, as --env-file's."""
     made = {}
-    monkeypatch.setattr(serve, "make_server",
+    monkeypatch.setattr(serve.cli, "make_server",
                         lambda *a, **k: made.update(args=a, kw=k)
                         or (_ for _ in ()).throw(KeyboardInterrupt))
-    monkeypatch.setattr(serve, "write_index", lambda *a: None)
-    monkeypatch.setattr(serve, "prepare_site", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(serve.cli, "write_index", lambda *a: None)
+    monkeypatch.setattr(serve.cli, "prepare_site", lambda *a, **k: tmp_path)
     path = _secrets(tmp_path, "password: s3cret-pw\n")
     with pytest.raises(KeyboardInterrupt):
         serve.main(["--secrets", str(path), "--no-browser"])
@@ -3405,7 +3486,7 @@ def test_the_dashboard_options(serve, tmp_path, monkeypatch):
 def test_the_status_of_the_service_is_its_managers(serve, tmp_path,
                                                    monkeypatch, capsys):
     unit = tmp_path / "neurolang-repl.service"
-    monkeypatch.setattr(serve, "service_file", lambda: unit)
+    monkeypatch.setattr(serve.service, "service_file", lambda: unit)
     serve.main(["--daemon", "status"])
     assert "No service" in capsys.readouterr().out
     unit.write_text("")
@@ -3431,11 +3512,12 @@ def test_a_sigterm_stops_the_server_as_a_stop(serve, tmp_path):
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
     db = tmp_path / "activity.sqlite"
     process = subprocess.Popen([
-        sys.executable, str(SCRIPT), "--local", "--users", str(users.path),
+        sys.executable, "-m", "serve_repl", "--local", "--users",
+        str(users.path),
         "--activity-db", str(db), "--data-dir", str(tmp_path / "data"),
         "--site", str(tmp_path / "site"), "--port", "0", "--no-browser",
         "--no-prepare",  # no engine built: it stops before any is used
-    ])
+    ], cwd=SCRIPT.parent.parent)
     try:
         deadline = time.monotonic() + 120
         while not db.exists() and time.monotonic() < deadline:
@@ -3487,11 +3569,11 @@ def test_the_statements_of_a_server_of_users_are_confined(
 ):
     from neurolang.confine import CONFINE_ENV
 
-    monkeypatch.setattr(serve, "make_server",
+    monkeypatch.setattr(serve.cli, "make_server",
                         lambda *a, **k: (_ for _ in ()).throw(
                             KeyboardInterrupt))
-    monkeypatch.setattr(serve, "write_index", lambda *a: None)
-    monkeypatch.setattr(serve, "prepare_site", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(serve.cli, "write_index", lambda *a: None)
+    monkeypatch.setattr(serve.cli, "prepare_site", lambda *a, **k: tmp_path)
     path = _secrets(tmp_path, "password: s3cret-pw\n")
     data = tmp_path / "data"
     with pytest.raises(KeyboardInterrupt):

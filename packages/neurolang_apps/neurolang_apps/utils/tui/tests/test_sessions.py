@@ -1113,7 +1113,7 @@ def test_an_mcp_client_has_a_session_in_plain_text(sessions, tmp_path):
     answer = _mcp(session, tmp_path, "tools/call", {
         "name": "final_answer", "arguments": {
             "query": "ans(x) :- person(x, 5)", "explanation": "Bob.",
-            "comments": ["the person of 5"],
+            "comments": ["the person of 5"], "question": "Who is 5?",
         },
     })
     links = answer["structuredContent"]["links"]

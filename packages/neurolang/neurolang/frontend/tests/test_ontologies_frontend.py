@@ -9,7 +9,10 @@ from typing import AbstractSet, Callable, Tuple
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.logic import Conjunction, Implication, Union
 
-from nl_expr.exceptions import NeuroLangException
+from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
+    NeuroLangException,
+)
 from nl_expr.expressions import Constant, Symbol
 from ...frontend import NeurolangPDL
 
@@ -1478,6 +1481,504 @@ def test_an_ontology_loaded_in_a_scope_goes_with_it():
         assert _two_ontology_answers(nl, True) == EXPECTED_ANSWERS[True]
         nl.program_ir.pop_scope()
         assert state() == before
+
+
+DISJOINT_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:Person a owl:Class .
+:Student a owl:Class ; rdfs:subClassOf :Person .
+:Staff a owl:Class ; rdfs:subClassOf :Person ; owl:disjointWith :Student .
+:Professor a owl:Class ; rdfs:subClassOf :Staff .
+:PhDStudent a owl:Class ; rdfs:subClassOf :Student .
+:Course a owl:Class ; owl:disjointWith :Person .
+:teaches a owl:ObjectProperty ; rdfs:domain :Staff ;
+    owl:propertyDisjointWith :attends .
+:attends a owl:ObjectProperty .
+:lecturer a owl:ObjectProperty ; rdfs:subPropertyOf :teaches ;
+    rdfs:range :Course .
+:mentor a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+    owl:onProperty :advises ; owl:someValuesFrom :Student ] .
+"""
+
+
+def _disjoint_nl(negation):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DISJOINT_ONTOLOGY), format="turtle", negation=negation
+    )
+    nl.add_tuple_set(
+        [("ann",), ("bob",), ("cid",), ("dan",), ("eve",)], name="name"
+    )
+    nl.add_tuple_set([("ann",)], name="Staff")
+    nl.add_tuple_set([("bob",)], name="Professor")
+    nl.add_tuple_set([("cid",)], name="PhDStudent")
+    nl.add_tuple_set([("eve", "logic")], name="lecturer")
+    return nl
+
+
+@pytest.fixture
+def disjoint_nl():
+    return _disjoint_nl("open")
+
+
+def _individuals(nl, query):
+    return {row[0] for row in nl.execute_datalog_program(query)}
+
+
+def test_negation_of_an_ontology_is_closed_by_default():
+    """Without ``negation``, ``~`` is negation as failure: dan, whom the
+    facts say nothing of, is not a Student."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(DISJOINT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("ann",), ("dan",)], name="name")
+    nl.add_tuple_set([("ann",)], name="Staff")
+    assert _individuals(nl, "ans(x) :- name(x), ~Student(x)") == {
+        "ann", "dan"
+    }
+    assert _individuals(
+        _disjoint_nl("closed"), "ans(x) :- name(x), ~Student(x)"
+    ) == {"ann", "bob", "dan", "eve"}
+
+
+def test_closed_negation_of_a_ground_atom():
+    """A body of one negated literal, ``~Student('dan')``, holds when
+    nothing says dan is a Student."""
+    nl = _disjoint_nl("closed")
+    assert nl.execute_datalog_program("ans() :- ~Student('dan')")
+    assert not nl.execute_datalog_program("ans() :- ~Student('cid')")
+
+
+def test_open_negation_of_a_disjoint_class(disjoint_nl):
+    """Staff is disjoint with Student: ann is certainly not a Student, nor
+    bob, a Professor, nor eve, a lecturer and so Staff; the facts say
+    nothing of dan."""
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~Student(x)"
+    ) == {"ann", "bob", "eve"}
+
+
+def test_open_negation_through_superclasses(disjoint_nl):
+    """PhDStudent ⊑ Student and Professor ⊑ Staff: a Professor is
+    certainly not a PhDStudent, a PhDStudent certainly not a Professor,
+    and nobody is certainly a non-Person but the course."""
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~PhDStudent(x)"
+    ) == {"ann", "bob", "eve"}
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~Professor(x)"
+    ) == {"cid"}
+    disjoint_nl.add_tuple_set([("logic",)], name="thing")
+    assert _individuals(
+        disjoint_nl, "ans(x) :- thing(x), ~Person(x)"
+    ) == {"logic"}
+
+
+def test_open_negation_of_a_disjoint_property(disjoint_nl):
+    """teaches and attends are disjoint, lecturer ⊑ teaches, and the
+    domain of teaches, Staff, is disjoint with Student."""
+    disjoint_nl.add_tuple_set(
+        [("eve", "logic"), ("cid", "logic"), ("dan", "logic")], name="pair"
+    )
+    assert set(disjoint_nl.execute_datalog_program(
+        "ans(x, y) :- pair(x, y), ~attends(x, y)"
+    )) == {("eve", "logic")}
+    assert set(disjoint_nl.execute_datalog_program(
+        "ans(x, y) :- pair(x, y), ~teaches(x, y)"
+    )) == {("cid", "logic")}
+
+
+def test_open_negation_without_axiom_has_no_row(disjoint_nl):
+    """No axiom makes anybody disjoint with mentor: no row, where the
+    same program under ``closed`` answers everybody; a rule with no row
+    is read as any other."""
+    query = "ans(x) :- name(x), ~mentor(x)"
+    assert _individuals(disjoint_nl, query) == set()
+    assert _individuals(_disjoint_nl("closed"), query) == {
+        "ann", "bob", "cid", "dan", "eve"
+    }
+    disjoint_nl.execute_datalog_program("free(x) :- name(x), ~mentor(x)")
+    assert _individuals(disjoint_nl, "ans(x) :- name(x), free(x)") == set()
+
+
+def test_open_negation_partner_defined_by_a_rule(disjoint_nl):
+    """The disjoint atoms are rewritten with the ontology as any atom: a
+    Student derived by a rule counts."""
+    disjoint_nl.add_tuple_set([("dan",)], name="enrolled")
+    disjoint_nl.execute_datalog_program("Student(x) :- enrolled(x)")
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~Staff(x)"
+    ) == {"cid", "dan"}
+
+
+def test_open_and_closed_negations_in_one_body(disjoint_nl):
+    """In one body, the negation of a stored relation, and of a rule on
+    an ontology predicate, are closed world; that of the ontology
+    predicate is open world."""
+    disjoint_nl.add_tuple_set([("bob",)], name="retired")
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~retired(x), ~Student(x)"
+    ) == {"ann", "eve"}
+    disjoint_nl.execute_datalog_program("learner(x) :- Student(x)")
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~learner(x)"
+    ) == {"ann", "bob", "dan", "eve"}
+
+
+AXIOMS_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:F a owl:Class ; rdfs:subClassOf [ owl:complementOf :G ] .
+:G a owl:Class .
+[] a owl:AllDisjointClasses ; owl:members ( :C :D :E ) .
+[] a owl:AllDisjointProperties ; owl:members ( :r :s :t ) .
+:u owl:inverseOf :r .
+:v rdfs:range :D .
+"""
+
+
+def _axioms_nl(negation="open"):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(AXIOMS_ONTOLOGY), format="turtle", negation=negation
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+    for facts, name in (
+        ([("a",)], "F"), ([("b",)], "G"), ([("a",)], "C"), ([("b",)], "D"),
+        ([("c",)], "E"), ([("a", "b")], "r"), ([("b", "c")], "s"),
+    ):
+        nl.add_tuple_set(facts, name=name)
+    return nl
+
+
+def test_open_negation_through_complement_of_a_named_class():
+    """F ⊑ ¬G: a is an F, so certainly not a G, and b is a G, so
+    certainly not an F."""
+    nl = _axioms_nl()
+    assert _individuals(nl, "ans(x) :- name(x), ~G(x)") == {"a"}
+    assert _individuals(nl, "ans(x) :- name(x), ~F(x)") == {"b"}
+
+
+def test_open_negation_through_all_disjoint_classes():
+    """C, D and E are pairwise disjoint: a is a C, b a D, c an E."""
+    nl = _axioms_nl()
+    assert _individuals(nl, "ans(x) :- name(x), ~D(x)") == {"a", "c"}
+    assert _individuals(nl, "ans(x) :- name(x), ~C(x)") == {"b", "c"}
+
+
+def test_open_negation_through_all_disjoint_properties():
+    """r, s and t are pairwise disjoint: r(a, b) and s(b, c) hold."""
+    nl = _axioms_nl()
+    nl.add_tuple_set([("a", "b"), ("b", "c"), ("c", "a")], name="pair")
+    assert set(nl.execute_datalog_program(
+        "ans(x, y) :- pair(x, y), ~s(x, y)"
+    )) == {("a", "b")}
+    assert set(nl.execute_datalog_program(
+        "ans(x, y) :- pair(x, y), ~t(x, y)"
+    )) == {("a", "b"), ("b", "c")}
+
+
+def test_open_negation_through_inverse_and_range():
+    """u is the inverse of r, disjoint with s: u(b, a) entails r(a, b),
+    so ~s(a, b), and nothing about ~s(c, b); v has range D, disjoint
+    with C: v(c, a) makes a a D, so certainly not a C."""
+    nl = _axioms_nl()
+    nl.add_tuple_set([("b", "a")], name="u")
+    nl.add_tuple_set([("c", "a")], name="v")
+    nl.add_tuple_set([("a", "b"), ("c", "b")], name="pair")
+    assert set(nl.execute_datalog_program(
+        "ans(x, y) :- pair(x, y), ~s(x, y)"
+    )) == {("a", "b")}
+    assert _individuals(nl, "ans(x) :- name(x), ~C(x)") == {"a", "b", "c"}
+
+
+def test_open_negation_of_an_ontology_loaded_in_a_scope():
+    """The open-world ontology goes away with the scope that loaded it."""
+    nl = NeurolangPDL()
+    with nl.scope:
+        nl.load_ontology(
+            io.StringIO(AXIOMS_ONTOLOGY), format="turtle", negation="open"
+        )
+        assert nl.program_ir.open_world_predicates
+        assert nl.program_ir.disjointness
+    assert not nl.program_ir.open_world_predicates
+    assert not nl.program_ir.disjointness
+
+
+ANIMALS_ONTOLOGY = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:Cat a owl:Class ; owl:disjointWith :Dog .
+:Dog a owl:Class .
+"""
+
+
+def test_two_ontologies_with_different_negations(disjoint_nl):
+    """The negation of a class of the closed ontology is negation as
+    failure, that of a class of the open one is entailed."""
+    disjoint_nl.load_ontology(io.StringIO(ANIMALS_ONTOLOGY), format="turtle")
+    disjoint_nl.add_tuple_set([("ann",)], name="Cat")
+    disjoint_nl.add_tuple_set([("bob",)], name="Dog")
+    assert _individuals(disjoint_nl, "ans(x) :- name(x), ~Dog(x)") == {
+        "ann", "cid", "dan", "eve"
+    }
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~Dog(x), ~Student(x)"
+    ) == {"ann", "eve"}
+    zoo = NeurolangPDL()
+    zoo.load_ontology(
+        io.StringIO(ANIMALS_ONTOLOGY), format="turtle", negation="open"
+    )
+    zoo.add_tuple_set([("ann",), ("bob",), ("cid",)], name="name")
+    zoo.add_tuple_set([("ann",)], name="Cat")
+    zoo.add_tuple_set([("bob",)], name="Dog")
+    assert _individuals(zoo, "ans(x) :- name(x), ~Dog(x)") == {"ann"}
+
+
+def test_open_negation_with_existentials(disjoint_nl):
+    """A mentor advises some Student, who is certainly not Staff even
+    without a name: the existential is rewritten with the disjoint atom
+    the negation is replaced by."""
+    disjoint_nl.add_tuple_set([("fay",)], name="mentor")
+    assert set(disjoint_nl.execute_datalog_program(
+        "ans(x) :- mentor(x), advises(x, y), ~Staff(y)"
+    )) == {("fay",)}
+
+
+def test_open_negation_unsafe_or_of_a_formula(disjoint_nl):
+    """As with ``~`` closed world, a variable must occur in a positive
+    atom, though the disjoint atoms would bind it. A ground negation is a
+    query of its own. The negation of a formula, as one with an anonymous
+    variable, is refused, its rule being closed world, and so is a wrong
+    arity."""
+    closed = _disjoint_nl("closed")
+    for nl in (disjoint_nl, closed):
+        with pytest.raises(
+            NegativeFormulaNotSafeRangeException, match="not safe range"
+        ):
+            nl.execute_datalog_program("ans(x) :- ~Student(x)")
+    assert disjoint_nl.execute_datalog_program("ans() :- ~Student('ann')")
+    assert not disjoint_nl.execute_datalog_program(
+        "ans() :- ~Student('dan')"
+    )
+    with pytest.raises(NeuroLangException, match="attends.*not supported"):
+        disjoint_nl.execute_datalog_program(
+            "ans(x) :- name(x), ~attends(x, _)"
+        )
+    with pytest.raises(NeuroLangException, match="has 1 arguments, not 2"):
+        disjoint_nl.execute_datalog_program(
+            "ans(x) :- name(x), ~Student(x, x)"
+        )
+
+
+def test_open_negation_in_a_probabilistic_rule(disjoint_nl):
+    """The negation is rewritten before the program is stratified: in a
+    probabilistic rule, or in a deterministic one it reads, as closed."""
+    closed = _disjoint_nl("closed")
+    for nl in (disjoint_nl, closed):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.5, "ann"), (0.5, "dan")], name="funded"
+        )
+    expected = {"open": {("ann", 0.5)}, "closed": {
+        ("ann", 0.5), ("dan", 0.5)
+    }}
+    for negation, nl in (("open", disjoint_nl), ("closed", closed)):
+        assert set(nl.execute_datalog_program(
+            "ans(x, PROB(x)) :- funded(x), ~Student(x)"
+        )) == expected[negation]
+        assert set(nl.execute_datalog_program(
+            "ns(x) :- name(x), ~Student(x)\n"
+            "ans(x, PROB(x)) :- funded(x), ns(x)"
+        )) == expected[negation]
+
+
+def test_open_negation_of_a_probabilistic_partner():
+    """A disjoint predicate with probabilistic facts makes the negation
+    probabilistic, read in a probabilistic query, through a rule as well;
+    closed world, B does not bear on ~A."""
+    for negation, expected, through_rule in (
+        ("open", {("b", 0.5)}, {("b", 0.25)}),
+        ("closed", {("b", 1.0), ("c", 1.0)}, {("b", 0.5), ("c", 0.5)}),
+    ):
+        nl = NeurolangPDL()
+        nl.load_ontology(io.StringIO(
+            ANIMALS_ONTOLOGY.replace("Cat", "A").replace("Dog", "B")
+        ), format="turtle", negation=negation)
+        nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+        nl.add_tuple_set([("a",)], name="A")
+        nl.add_probabilistic_facts_from_tuples([(0.5, "b")], name="B")
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.5, "b"), (0.5, "c")], name="funded"
+        )
+        nl.execute_datalog_program("nA(x) :- name(x), ~A(x)")
+        assert set(nl.execute_datalog_program(
+            "ans(x, PROB(x)) :- nA(x)"
+        )) == expected
+        assert set(nl.execute_datalog_program(
+            "ans(x, PROB(x)) :- funded(x), nA(x)"
+        )) == through_rule
+
+
+def test_open_negation_is_one_atom_of_an_aggregation(disjoint_nl):
+    """Student is disjoint with Staff and, as a Person, with Course: the
+    negation is one atom of the rule, which counts ann, a Staff and a
+    Course, once."""
+    closed = _disjoint_nl("closed")
+    for nl in (disjoint_nl, closed):
+        nl.add_tuple_set([("ann",)], name="Course")
+    query = "ans(count(x)) :- name(x), ~Student(x)"
+    assert set(disjoint_nl.execute_datalog_program(query)) == {(3,)}
+    assert set(closed.execute_datalog_program(query)) == {(4,)}
+
+
+def test_open_negation_of_a_class_only_in_axioms():
+    """C, never declared a class, is one of the ontology, a superclass of
+    A: nothing is certainly not a C, where the closed world answers all
+    but the C."""
+    ontology = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; rdfs:subClassOf :C ; owl:disjointWith :B .
+    """
+    for negation, expected in (("open", set()), ("closed", {"b", "c"})):
+        nl = NeurolangPDL()
+        nl.load_ontology(
+            io.StringIO(ontology), format="turtle", negation=negation
+        )
+        nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+        nl.add_tuple_set([("a",)], name="C")
+        nl.add_tuple_set([("b",)], name="B")
+        assert _individuals(nl, "ans(x) :- name(x), ~C(x)") == expected
+
+
+def test_open_negation_of_an_undeclared_subclass():
+    """A, never declared, is the subject of a subclass axiom, which is not
+    read: it is one of the ontology all the same, of which nothing is
+    certainly not an A, where the closed world answers all but the A."""
+    ontology = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A rdfs:subClassOf :C . :C owl:disjointWith :D .
+    """
+    for negation, expected in (("open", set()), ("closed", {"b", "c"})):
+        nl = NeurolangPDL()
+        nl.load_ontology(
+            io.StringIO(ontology), format="turtle", negation=negation
+        )
+        nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+        nl.add_tuple_set([("a",)], name="A")
+        nl.add_tuple_set([("b",)], name="C")
+        nl.add_tuple_set([("c",)], name="D")
+        assert _individuals(nl, "ans(x) :- name(x), ~A(x)") == expected
+
+
+def test_open_negation_only_of_the_rules_a_query_reaches(disjoint_nl):
+    """A refused rule stays out of the queries that do not reach it; a
+    negated comparison stays as it is."""
+    disjoint_nl.execute_datalog_program(
+        "bad(x) :- name(x), ~attends(x, _)\n"
+        "worse(x) :- name(x), ~Student(x, x)"
+    )
+    assert _individuals(
+        disjoint_nl, "ans(x) :- name(x), ~(x == 'ann'), ~Student(x)"
+    ) == {"bob", "eve"}
+    with pytest.raises(NeuroLangException, match="not supported"):
+        disjoint_nl.execute_datalog_program("ans(x) :- bad(x)")
+
+
+def test_open_negation_of_probabilistic_and_deterministic_partners():
+    """A is disjoint with B, probabilistic, and C: ~A(x) is their union, as
+    the rules of a predicate reading both."""
+    ontology = ANIMALS_ONTOLOGY.replace("Cat", "A").replace(
+        ":Dog a owl:Class .", ":B a owl:Class . :A owl:disjointWith :C ."
+    ).replace("Dog", "B")
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(ontology), format="turtle", negation="open")
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+    nl.add_tuple_set([("c",)], name="C")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "b"), (0.5, "c")], name="B"
+    )
+    expected = {("b", 0.5), ("c", 1.0)}
+    assert set(nl.execute_datalog_program(
+        "ans(x, PROB(x)) :- name(x), ~A(x)"
+    )) == expected
+    assert set(nl.execute_datalog_program(
+        "either(x) :- B(x)\neither(x) :- C(x)\n"
+        "ans(x, PROB(x)) :- name(x), either(x)"
+    )) == expected
+
+
+def test_open_negation_through_an_existential_and_a_domain():
+    """A ⊑ ∃p.B, the domain of p is D, disjoint with E: an E is certainly
+    not an A."""
+    ontology = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+        owl:onProperty :p ; owl:someValuesFrom :B ] .
+    :p a owl:ObjectProperty ; rdfs:domain :D .
+    :D a owl:Class ; owl:disjointWith :E .
+    """
+    for negation, expected in (("open", {"c"}), ("closed", {"b", "c"})):
+        nl = NeurolangPDL()
+        nl.load_ontology(
+            io.StringIO(ontology), format="turtle", negation=negation
+        )
+        nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
+        nl.add_tuple_set([("a",)], name="A")
+        nl.add_tuple_set([("c",)], name="E")
+        assert _individuals(nl, "ans(x) :- name(x), ~A(x)") == expected
+
+
+def test_open_ontology_reads_the_disjointness_of_a_closed_one():
+    """Cat is disjoint with Dog in a closed ontology: an open one that
+    declares Cat reads it, as the constraints of the closed one."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(ANIMALS_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("ann",), ("bob",), ("cid",)], name="name")
+    nl.add_tuple_set([("ann",)], name="Cat")
+    nl.add_tuple_set([("bob",)], name="Dog")
+    query = "ans(x) :- name(x), ~Cat(x)"
+    assert _individuals(nl, query) == {"bob", "cid"}
+    nl.load_ontology(io.StringIO(
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "<http://ex.org/Cat> a owl:Class ."
+    ), format="turtle", negation="open")
+    assert _individuals(nl, query) == {"bob"}
+
+
+def test_negation_of_an_ontology_is_closed_or_open():
+    nl = NeurolangPDL()
+    with pytest.raises(NeuroLangException, match="closed, open"):
+        nl.load_ontology(
+            io.StringIO(DISJOINT_ONTOLOGY), format="turtle",
+            negation="certain",
+        )
+    assert not nl.ontology_predicates
+
+
+
+
+def test_disjointness_of_an_ontology_follows_its_scope():
+    """The disjointness axioms of an ontology loaded in a scope go with it."""
+    nl = NeurolangPDL()
+    with nl.scope:
+        nl.load_ontology(
+            io.StringIO(
+                "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+                "@prefix : <http://ex.org/> .\n"
+                ":A a owl:Class ; owl:disjointWith :B .\n"
+            ),
+            format="turtle",
+        )
+        assert nl.program_ir.disjointness == {(1, ("A", "B"))}
+    assert not nl.program_ir.disjointness
 
 
 LABELLED_OBO = """

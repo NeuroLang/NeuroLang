@@ -20,7 +20,7 @@ import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
 import { followUps } from "./follow_up.js";
-import { logSummary } from "./log_view.js";
+import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
@@ -37,6 +37,26 @@ const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
 const DEFAULT_REPO = "NeuroLang/NeuroLang";
 const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
+// The viewer shown is of an earlier result once a query gives a new one, or
+// there is none yet: selecting its tab then views the last result (.view).
+let viewerStale = false;
+// The brain shows a result if a table of it has regions, voxels or a network of
+// them. Otherwise its tab and button stay, greyed, and say why.
+let brainShowable = false;
+const NO_BRAIN = "Nothing to show in the brain: it needs a result with regions, voxels, coordinates or streamlines.";
+const VIEW_TITLE = $("view").title;
+// The controls stay in the tab order, greyed with aria-disabled, so that the
+// reason (a hidden note they are described by, and their title) can be reached.
+function showBrainControls() {
+  for (const id of ["tab-brain", "view"]) {
+    if (brainShowable) $(id).removeAttribute("aria-disabled");
+    else $(id).setAttribute("aria-disabled", "true");
+  }
+  $("view").disabled = document.body.hasAttribute("data-busy");
+  $("tab-brain").title = !brainShowable ? NO_BRAIN : viewerStale ? "View the last result in the brain" : "";
+  $("view").title = brainShowable ? VIEW_TITLE : NO_BRAIN;
+  $("no-brain").textContent = brainShowable ? "" : NO_BRAIN;
+}
 const editor = new Editor(input, $("mirror"));
 // Undo and redo that keep what the page writes in the boxes (undo.js).
 keepHistory(input);
@@ -168,6 +188,7 @@ const html = (markup) => Object.assign(document.createElement("div"), { innerHTM
 const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
+  showBrainControls();
   if (!busy) {
     $("explain").textContent = explainLabel;
     $("stop").hidden = true;
@@ -487,7 +508,7 @@ function selectTab(tab) {
   results.dataset.tab = tab;
   for (const name of TABS) {
     $(`tab-${name}`).setAttribute("aria-selected", name === tab);
-    $(`tab-${name}`).tabIndex = name === tab ? 0 : -1;
+    $(`tab-${name}`).tabIndex = name === tab ? 0 : -1; // arrows move the focus, also to a greyed tab
   }
 }
 
@@ -630,6 +651,7 @@ async function loadEngines() {
   }
   // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
   Object.assign(SETTINGS.sparql, bundle.sparql);
+  offerPresets();
   $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
@@ -646,6 +668,7 @@ let tabId = null;
 // The version to run, from the page's address: ?repo=OWNER/NAME&ref=BRANCH,
 // and the engine: ?engine=NAME.
 function start({ restore = null } = {}) {
+  lastTables = [];
   if (!restore) session.replace([]); // a new engine has none of the rules
   rerun = null; // a stop, a restart, end what ran again
   worker?.terminate();
@@ -664,6 +687,8 @@ function start({ restore = null } = {}) {
   $("table").replaceChildren();
   $("brain").replaceChildren();
   $("tab-brain").hidden = true;
+  brainShowable = false;
+  showBrainControls();
   $("network").replaceChildren();
   $("tab-network").hidden = true;
   selectTab("table");
@@ -804,7 +829,8 @@ const workerMessages = {
       endpointHistory.add(lastEndpoint);
       showEndpoints();
     }
-    showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
+    const log = html(data.html);
+    showLog(log, !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
     if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
@@ -814,11 +840,12 @@ const workerMessages = {
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
     else if (data.tables?.length) {
-      markViewerStale();
+      markViewerStale(data.tables);
       if (!data.failed && wantsBrain(data.tables)) viewInBrain();
     }
     else if (/^\.view\b/.test(lastRun.trim())) dropViewer(); // the view failed: its output says why
     setBusy(false);
+    if (data.failed) pointAtError(log.textContent);
     // On a narrow screen the result is under the query: it is brought into view.
     if (stacked.matches && !$("no-answer").hidden) $("no-answer").scrollIntoView({ behavior: "smooth", block: "start" });
     else if (stacked.matches && (data.tables?.length || data.graph || data.failed)) $("result-title").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1000,6 +1027,7 @@ function showNetwork(tables) {
 function showViewer(page) {
   const viewer = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(page, theme()), title: "NeuroLang brain viewer" });
   show("brain", ...[imageButtons(lastTables, requestDownload), viewer].filter(Boolean));
+  brainShowable = true;
   setViewerStale(false);
 }
 
@@ -1019,15 +1047,13 @@ function viewInBrain() {
   } } });
 }
 
-// The viewer shown is of an earlier result once a query gives a new one, or
-// there is none yet: selecting its tab then views the last result (.view).
-let viewerStale = false;
 function setViewerStale(stale) {
   viewerStale = stale;
-  $("tab-brain").title = stale ? "View the last result in the brain" : "";
+  showBrainControls();
 }
-// A result can always be tried in the brain: its tab is there, and views it.
-function markViewerStale() {
+// A result with a table that is viewable can be tried in the brain: its tab is there, and views it.
+function markViewerStale(tables) {
+  brainShowable = tables.some((table) => table.viewable);
   $("tab-brain").hidden = false;
   setViewerStale(true);
 }
@@ -1035,13 +1061,14 @@ function markViewerStale() {
 // No viewer: that of an earlier result is not to be taken for the last one's.
 function dropViewer() {
   $("brain").replaceChildren();
-  $("tab-brain").hidden = true;
-  setViewerStale(false);
+  brainShowable = Boolean(lastTables?.some((table) => table.viewable)); // the log says why the view failed
+  setViewerStale(brainShowable);
   if (results.dataset.tab === "brain") selectTab("table");
 }
 
 // Open the tab *tab* of the results: the brain tab of an earlier result views the last one.
 function openTab(tab) {
+  if ($(`tab-${tab}`).getAttribute("aria-disabled") === "true") return;
   if (tab === "brain" && viewerStale && !$("run").disabled) return run(".view");
   selectTab(tab);
 }
@@ -1176,17 +1203,24 @@ function showGraph({ graph, tables }) {
   showRules();
 }
 
+// The caret goes where the log says that the query is wrong, if it is the query that ran.
+function pointAtError(log) {
+  if (lastRun !== editor.value.trim()) return;
+  const lead = editor.value.length - editor.value.trimStart().length; // run() trims the text
+  const at = errorOffset(log, lastRun);
+  if (at !== null) input.setSelectionRange(at + lead, at + lead);
+}
+
 // The log of a query, under its last line, which folds it: folded when the
 // query gave a table, open otherwise.
 function showLog(log, fold, failed = false) {
   const last = logSummary(log.textContent);
   $("failed").hidden = !failed; // a failure says so above its log, which wraps
-  // the message: the first line of the error, the last of a traceback
-  const lines = log.textContent.split("\n").map((line) => line.trim()).filter(Boolean);
-  $("failed-text").textContent = failed ? `Failed: ${/^Traceback/.test(lines[0]) ? last : lines[0] ?? ""}` : "";
+  $("failed-text").textContent = failed ? `Failed: ${failureHeadline(log.textContent)}` : "";
   out.classList.toggle("failed", failed);
-  out.classList.toggle("quiet", Boolean(last));
-  if (!last) return out.replaceChildren(log);
+  out.classList.toggle("quiet", Boolean(last) && !failed); // a failure's log is not folded: it says why
+  if (failed && !log.textContent.trim().includes("\n")) return out.replaceChildren(); // one line: it is the one above
+  if (!last || failed) return out.replaceChildren(log);
   const details = Object.assign(document.createElement("details"), { open: !fold });
   details.append(Object.assign(document.createElement("summary"), { textContent: last }), log);
   out.replaceChildren(details);
@@ -1209,6 +1243,8 @@ function goOn(text) {
   hideSummary();
   input.focus();
   input.setSelectionRange(editor.value.length, editor.value.length);
+  input.scrollIntoView({ block: "nearest", behavior: "smooth" }); // on a phone the box is above the result
+  setStatus("The query is in the box: Run runs it.");
 }
 
 // Run again, one after the other, the statements that give back a session's rules.
@@ -1278,7 +1314,7 @@ function replied(data) {
 // *endpoint* is the endpoint form's load this statement makes: kept in its history if the statement succeeds.
 function run(text, { remember = false, quiet = null, keepOffer = false, endpoint = null } = {}) {
   text = text.trim();
-  if (!text) return;
+  if (!text) return setStatus("Type a query first, or pick an example below.", "warn");
   if (quiet) {
     quietRun = quiet;
     setBusy(true);
@@ -1361,7 +1397,9 @@ input.addEventListener("keydown", (event) => {
 // A dot-command is a line: the lines of the question are joined.
 const ask = (options = "") => {
   const text = question.value.trim().replace(/\s*\n\s*/g, " ");
-  if (text) run(`.ask ${options}${text}`);
+  if (!text) return;
+  if (!assistantReady && !$("key").hidden) return openKey(); // without an assistant, Ask goes to the key
+  run(`.ask ${options}${text}`);
 };
 // Refine changes the last query, with what happened to it, for the question.
 $("refine-run").addEventListener("click", () => ask("--refine "));
@@ -1413,12 +1451,18 @@ for (const [id, box] of [["copy-query", input], ["copy-question", question]]) {
     }, 1200);
   });
 }
+function openKey() {
+  $("llm-details").open = true;
+  llmForm.elements.key.focus();
+}
 $("key").addEventListener("click", () => {
   const details = $("llm-details");
-  details.open = !details.open;
-  if (details.open) llmForm.elements.key.focus();
+  if (details.open) details.open = false;
+  else openKey();
 });
-$("view").addEventListener("click", () => run(".view"));
+$("view").addEventListener("click", () => {
+  if ($("view").getAttribute("aria-disabled") !== "true") run(".view");
+});
 $("format").addEventListener("click", () => {
   formatQuery();
   $("format").closest("details").open = false;
@@ -1451,11 +1495,11 @@ history_.addEventListener("change", () => {
 for (const tab of TABS) $(`tab-${tab}`).addEventListener("click", () => openTab(tab));
 $("tabs").addEventListener("keydown", (event) => {
   const shown = TABS.filter((tab) => !$(`tab-${tab}`).hidden);
-  const next = tabAfter(shown, results.dataset.tab, event.key);
+  const next = tabAfter(shown, document.activeElement.id.replace("tab-", ""), event.key);
   if (!next) return;
   event.preventDefault();
+  $(`tab-${next}`).focus(); // a greyed tab takes the focus, openTab does not select it
   openTab(next);
-  $(`tab-${next}`).focus();
 });
 $("retry").addEventListener("click", start);
 llmForm.elements.provider.addEventListener("change", showProvider);
@@ -1571,10 +1615,15 @@ recentEndpoints.addEventListener("change", () => {
   const entry = endpointHistory.newest()[recentEndpoints.value];
   if (entry) fillEndpointForm(entry);
 });
-// The presets of settings.yaml: one chosen fills the form the same way.
-const presets = Object.values(SETTINGS.sparql.presets);
+// The presets: those of the server's list (the admin console's, in bundle.json) if it gives one, else those of settings.yaml.
+// One chosen fills the form the same way.
+let presets = [];
 const presetMenu = $("endpoint-preset-menu");
-presetMenu.append(...presets.map((preset, index) => new Option(preset.label, index)));
+function offerPresets() {
+  presets = bundle.presets ?? Object.values(SETTINGS.sparql.presets);
+  presetMenu.replaceChildren(presetMenu.options[0], ...presets.map((preset, index) => new Option(preset.label, index)));
+  presetMenu.parentElement.hidden = !presets.length;
+}
 presetMenu.addEventListener("change", () => {
   if (presetMenu.value) fillEndpointForm(presets[presetMenu.value]);
 });

@@ -14,7 +14,7 @@ from importlib.metadata import PackageNotFoundError, version
 _BLAS_THREADS = os.environ.get("VECLIB_MAXIMUM_THREADS")
 if sys.platform == "darwin":
     os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
-# Whether a forked child may run numpy's BLAS (validation._in_child).
+# Whether a forked child may run numpy's BLAS (validation.in_child).
 BLAS_FORK_SAFE = (
     sys.platform != "darwin" or "numpy" not in sys.modules
     or _BLAS_THREADS == "1"

@@ -604,7 +604,7 @@ class WebRepl:
                 + ", ".join(left_out), style="dim", markup=False,
                 highlight=False, soft_wrap=True,
             )
-        return self._output()
+        return self.output()
 
     def submit(self, text: str) -> Reply:
         """
@@ -651,7 +651,7 @@ class WebRepl:
                    if "cost" in result.usage else {}),
             }
         return Reply(
-            self._output(), viewers, self.app.failed, self._tables, prompt,
+            self.output(), viewers, self.app.failed, self._tables, prompt,
             self.predicates(), self._rated is not None, self._graph, tokens,
             self.uploads(),
         )
@@ -872,8 +872,8 @@ class WebRepl:
         for :meth:`download`, and the value columns of its NIfTI image,
         ``nifti`` (``None`` in the list is a mask), or else why it has
         none, ``nifti_reason``; and whether ``.view`` can show it in the
-        brain, ``viewable``: as an image, or as a network of regions or
-        points (which no image holds).
+        brain, ``viewable``: as an image, or as a network of regions,
+        points or streamlines (which no image holds).
         """
         index = next(
             (i for i, b in enumerate(self.app.results) if b is block), 0
@@ -884,8 +884,14 @@ class WebRepl:
                     "viewable": True}
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
+            try:
+                kind = nifti._result_kind(
+                    self.app, block, nifti.SaveRequest(Path())
+                )
+            except Exception:  # nor may the classification
+                kind = None
             return {"block": index, "nifti": None, "nifti_reason": reason,
-                    "viewable": reason == nifti.NETWORK_MESSAGE}
+                    "viewable": kind in ("network", "streamlines")}
 
     def upload(self, name: str, data: bytes) -> dict:
         """
@@ -962,7 +968,7 @@ class WebRepl:
             gzip.compress(saved.image.to_bytes()),
         )
 
-    def _output(self) -> str:
+    def output(self) -> str:
         """Return the HTML, or text, of what was printed since last asked."""
         html = self.console.export_html(
             clear=True, inline_styles=True, code_format=HTML_FORMAT,

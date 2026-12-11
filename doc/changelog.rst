@@ -41,6 +41,15 @@ Unreleased
   query in words, a summary and a comment line on each rule, for any query.
   *In plain words* says it is written by the assistant and can be wrong, and a
   failed *Describe* keeps the previous result in the page.
+
+- Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
+  and a literal of each of ``text_languages``, no longer also as a plain
+  literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
+  ``VALUES`` with both after 30 s, empty.  ``graphs`` (the ``FROM`` of the
+  query of the entry, if it gives none) names the graphs the live queries
+  read; the *MeSH* preset reads its current release, ``<http://id.nlm.nih.gov/mesh>``,
+  not one copy of every descriptor per year.
+
 - The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
   endpoints loaded without error, each with its query, records and file name
   (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
@@ -50,8 +59,15 @@ Unreleased
   server's ``max_rows`` caps a live relation's rows).
 - The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
   ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
-  query, description and *Live* box, as a recent endpoint does.  Two are
-  given: Bgee (gene expression) and Ubergraph (Uberon, BFO relations).
+  query, description and *Live* box, as a recent endpoint does.  Three are
+  given: Bgee (gene expression), Uberon (Ubergraph, with the BFO relations)
+  and MeSH (NLM medical subject headings), all loaded live.  A REPL server's
+  admin console lists them in its *SPARQL endpoints* section, where the
+  admins edit the presets (label, address, query, description, live); the
+  page's menu shows that list, and the address of a preset is an endpoint
+  that the sessions of a confined server may ask.  An endpoint that answers
+  RDF/XML as ``text/plain`` (MeSH's) is read as RDF/XML (``xml_starts`` of
+  ``sparql_endpoint.yaml``).
 - ``.ontology … --description TEXT`` tells the query assistant what an
   ontology is about: the text, on one line and cut at
   ``ontology.description_chars`` characters, ends the ontology's line of the
@@ -150,6 +166,36 @@ Unreleased
   An entity with no prefix or label, with a name that is not an
   identifier or that another entity of the file or of the session has
   (``load_ontology`` of a second file), keeps its local name.
+- Open-world negation of an ontology's predicates: an ontology loaded with
+  ``negation="open"`` (``.ontology … --negation open`` in the REPL,
+  ``negation: open`` in an engine's ``ontologies``) makes ``~C(x)``, for
+  its classes and properties, hold when its disjointness axioms
+  (``disjointWith``, ``AllDisjointClasses``, ``complementOf`` of a named
+  class, ``propertyDisjointWith``, ``AllDisjointProperties``) entail that
+  ``x`` is not a ``C``; without such an axiom it holds of nothing.  A
+  disjoint class with probabilistic facts makes the negation probabilistic,
+  and the negation of a formula on such a predicate, as ``~p(x, _)``, is
+  refused.  The default, ``closed``, keeps negation as failure; the other
+  negations of a body stay closed world (see
+  :ref:`ontologies-open-negation`, which gives the rewriting and the
+  references).
+- The MCP server's ``inspect`` tool tells, for each rule of a query, the
+  rows it gives and, for a rule giving none, the first atom that empties
+  its body, with the rows of the atoms before it and the variables they
+  share. Its limits are ``inspect_probes`` and ``probe_budget``, in the
+  ``mcp:`` section of ``llm/defaults.yaml``.
+- ``execute_datalog_program`` takes the expression of a program, as the
+  parser gives it (``nl.datalog_parser(text)``), as well as its text.
+- The MCP server's ``why`` tool gives the derivation of one row of a
+  query's result as an indented tree of rules, facts and comparisons.
+- The limits of the MCP server (rows, cells, answer rows and images,
+  probes…) are written in the ``mcp:`` section of ``llm/defaults.yaml``,
+  not in the code, and ``mcp.yaml`` may override each. A new one,
+  ``max_output_chars`` (80,000), cuts the text of a ``repl`` or tool result
+  that is longer, saying how to narrow it.
+- The MCP server's tools have a title, annotations (read-only, open-world
+  if the session may reach the network) and described parameters, and the
+  server tells its version.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
@@ -187,9 +233,10 @@ Unreleased
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
-  such results in the brain* turns it off, and the Brain tab still views any
-  result. Each table of a reply says whether the brain can show it
-  (``viewable``).
+  such results in the brain* turns it off, and the Brain tab views any
+  result the brain can show, streamlines included (greyed, with the
+  reason, for one it cannot). Each table of a reply says whether the brain
+  can show it (``viewable``).
 
 - The REPL server: the effort of the assistant is a select in the REPL
   page's own-key form (it was only in the console and the account page), and
@@ -920,6 +967,34 @@ Unreleased
   changes). Before pandas 3, the copies are deep as before.
 
 **Bug fixes:**
+
+- The REPL page: a failed query is headed by the error's own title, not by
+  "Running query...", its log is shown whole, and the caret goes to the place
+  that a parse error gives. The Brain tab and button stay, greyed
+  (``aria-disabled``, with the reason for screen readers), for a result with
+  nothing to show in the brain, and a failed view leaves them as they were.
+  *Ask* without an API key opens the key field (the error named a panel that
+  has no such name), *Run* on an empty box says so, and the buttons that put
+  a query in the box (*Use in a query*, *Map the studies*) bring it into
+  view and say that *Run* runs it.
+- The MCP server's ``final_answer`` whose query fails to run is an error and
+  keeps no answer: it wrote the rows and images of the query run before as
+  its own. The page of the answers links every file of an answer with
+  several results.
+- The MCP server reports a failure as a tool error (``isError``), so that the
+  client shows it to its model: a ``repl`` that fails, a ``final_answer``
+  that is rejected, and a ``check_query`` or ``run_query`` that fails.
+  A failed ``check_query``, or a ``run_query`` whose query fails the check,
+  also gives the problems it found, with their line and column when known,
+  as structured content (``problems``).
+
+- The MCP server's ``ask`` no longer depends on earlier calls: it returns
+  the whole prompt unless given ``brief=true`` (it replaces ``full``), and
+  ``final_answer`` takes the ``question`` it answers.  A new conversation of
+  a client no longer gets a prompt without the syntax.
+
+- The MCP server returns the text of a tool's result once: it no longer adds
+  it as structured content, which some clients show escaped.
 
 - In the terminal REPL, ``.refine`` puts the last answer's query in the
   prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the

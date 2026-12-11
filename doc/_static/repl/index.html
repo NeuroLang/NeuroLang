@@ -53,9 +53,9 @@
   select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8daa' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
   button { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .3rem .8rem;
     font: 500 .8125rem/1.2 var(--sans); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
-  button:hover:not(:disabled) { background: var(--hover); border-color: var(--border-strong); }
-  button:active:not(:disabled) { transform: translateY(1px); }
-  button:disabled, textarea:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+  button:hover:not(:disabled):not([aria-disabled=true]) { background: var(--hover); border-color: var(--border-strong); }
+  button:active:not(:disabled):not([aria-disabled=true]) { transform: translateY(1px); }
+  button:disabled, button[aria-disabled=true], textarea:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
   button.primary, #ask-run:not(.ghost), #ask-run.ghost ~ .ask-foot #key { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button.primary:hover:not(:disabled), #ask-run:not(.ghost):hover:not(:disabled), #ask-run.ghost ~ .ask-foot #key:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   button.outline { background: transparent; color: var(--accent); border-color: var(--accent); }
@@ -374,7 +374,7 @@
   #results.has { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   #tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); }
   #tabs button { min-height: 2.25rem; margin-bottom: -1px; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: .35rem .85rem; font-weight: 500; font-size: .875rem; }
-  #tabs button:hover { color: var(--text); background: none; }
+  #tabs button:hover:not(:disabled):not([aria-disabled=true]) { color: var(--text); background: none; }
   #results[data-tab=table] #tab-table, #results[data-tab=network] #tab-network, #results[data-tab=brain] #tab-brain, #results[data-tab=graph] #tab-graph { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   #results:not([data-tab=table]) #table, #results:not([data-tab=network]) #network, #results:not([data-tab=brain]) #brain, #results:not([data-tab=graph]) #graph { display: none; }
   #table { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
@@ -654,7 +654,7 @@
         <div class="toolbar">
           <button id="run" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Run</button>
           <button id="stop" type="button" hidden title="Stop the query: the engine restarts, with your rules">Stop</button>
-          <button id="view" type="button" class="ghost" disabled title="Show the last result in the brain viewer">Brain</button>
+          <button id="view" type="button" class="ghost" disabled title="Show the last result in the brain viewer" aria-describedby="no-brain">Brain</button><span id="no-brain" class="sr-only"></span>
           <button id="explain" type="button" class="ghost" hidden title="Ask the assistant to explain this query in plain words and add a comment above each rule. It can take a minute.">Describe</button>
           <button id="share" type="button" class="ghost" title="Copy a link to this query: it is in the address after the #, which the server never gets">Copy link</button>
           <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz), a tractogram (.trk, .tck) or an ontology (.owl, .rdf, .ttl, .nt, .n3, .jsonld)">Upload data</button>
@@ -781,7 +781,7 @@
     <p id="failed" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span id="failed-text"></span></p>
     <div id="out" aria-live="polite"></div>
     <section id="results" data-tab="table">
-      <div id="tabs" role="tablist" aria-label="Result view"><button id="tab-table" type="button" role="tab" aria-controls="table" aria-selected="true">Table</button><button id="tab-network" type="button" role="tab" aria-controls="network" aria-selected="false" tabindex="-1" hidden title="The answer as a network: an edge a row, between its two values of the same sort">Network</button><button id="tab-brain" type="button" role="tab" aria-controls="brain" aria-selected="false" tabindex="-1" hidden>Brain</button><button id="tab-graph" type="button" role="tab" aria-controls="graph" aria-selected="false" tabindex="-1" hidden title="Where the answer of the query comes from: its data, rules and probabilities">Graph</button></div>
+      <div id="tabs" role="tablist" aria-label="Result view"><button id="tab-table" type="button" role="tab" aria-controls="table" aria-selected="true">Table</button><button id="tab-network" type="button" role="tab" aria-controls="network" aria-selected="false" tabindex="-1" hidden title="The answer as a network: an edge a row, between its two values of the same sort">Network</button><button id="tab-brain" type="button" role="tab" aria-controls="brain" aria-selected="false" tabindex="-1" hidden aria-describedby="no-brain">Brain</button><button id="tab-graph" type="button" role="tab" aria-controls="graph" aria-selected="false" tabindex="-1" hidden title="Where the answer of the query comes from: its data, rules and probabilities">Graph</button></div>
       <div id="table" role="tabpanel" aria-labelledby="tab-table"></div>
       <div id="network" role="tabpanel" aria-labelledby="tab-network"></div>
       <div id="brain" role="tabpanel" aria-labelledby="tab-brain"></div>

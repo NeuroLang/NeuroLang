@@ -234,7 +234,10 @@ than by their local name, ``--names label`` by their prefix and label
 (``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
 ``rdfs:label``), and ``--format``
 gives the format of the file
-(``turtle``, ``xml``...) when its extension does not.  With ``--query
+(``turtle``, ``xml``...) when its extension does not.  ``--negation
+open`` makes ``~`` of the ontology's classes and properties hold of what
+its disjointness axioms entail rather than of what is not derived
+(:ref:`ontologies-open-negation`).  With ``--query
 CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
 SPARQL endpoint, of which only these triples are read
 (:ref:`ontologies-from-an-endpoint`)::
@@ -293,7 +296,10 @@ still uploaded in the same session is a duplicate: remove it first), and
 The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
 ``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
-expression) and *Ubergraph* (Uberon and the BFO relations), both live.
+expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
+relations) and *MeSH* (the NLM's medical subject headings), all live: choose
+one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
+console instead, which its admins edit.
 
 
 Results
@@ -450,7 +456,7 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
-   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--description TEXT]``
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--negation closed|open] [--description TEXT]``
      - an OWL or RDF ontology, its classes and properties as predicates
        and its axioms as constraints, or the triples of a SPARQL endpoint
        (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);

@@ -347,7 +347,7 @@ def calls_of(calls) -> int:
     return number
 
 
-def _assistant(entry) -> AssistantConfig:
+def assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
     known = {f.name for f in fields(AssistantConfig)}
@@ -356,15 +356,15 @@ def _assistant(entry) -> AssistantConfig:
         raise LLMConfigError(
             f"Unknown assistant settings: {', '.join(unknown)}."
         )
-    assistant = AssistantConfig(**entry)
-    _check_choice(assistant.strategy, STRATEGIES, "strategy")
-    _check_choice(assistant.language, LANGUAGES, "language")
-    if assistant.max_calls is not None:
+    settings = AssistantConfig(**entry)
+    _check_choice(settings.strategy, STRATEGIES, "strategy")
+    _check_choice(settings.language, LANGUAGES, "language")
+    if settings.max_calls is not None:
         try:
-            assistant.max_calls = calls_of(assistant.max_calls)
+            settings.max_calls = calls_of(settings.max_calls)
         except ValueError as error:
             raise LLMConfigError(f"max_calls {error}.") from None
-    return assistant
+    return settings
 
 
 def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
@@ -383,7 +383,7 @@ def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
     except TypeError as exc:
         raise LLMConfigError(f"Invalid feedback settings: {exc}.") from exc
     config = LLMConfig(
-        providers, default, _assistant(data.get("assistant")), path, feedback
+        providers, default, assistant(data.get("assistant")), path, feedback
     )
     config.provider()
     if config.assistant.verify_provider is not None:

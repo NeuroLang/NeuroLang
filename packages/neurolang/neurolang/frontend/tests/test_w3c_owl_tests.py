@@ -1,6 +1,7 @@
 """The W3C OWL test cases in the fragment NeuroLang reads: see
 ``w3c_owl_tests/README.rst``."""
 
+import io
 import os
 from pathlib import Path
 
@@ -22,7 +23,7 @@ READ_PREDICATES = {
     RDF.type, RDFS.subClassOf, OWL.onProperty, OWL.someValuesFrom,
     OWL.allValuesFrom, OWL.hasValue, OWL.intersectionOf, RDF.first,
     RDF.rest, RDFS.label, RDFS.comment, RDFS.subPropertyOf, RDFS.domain,
-    RDFS.range, OWL.inverseOf, OWL.equivalentProperty,
+    RDFS.range, OWL.inverseOf, OWL.equivalentProperty, OWL.disjointWith,
 }
 READ_TYPES = {
     OWL.Class, OWL.Restriction, OWL.ObjectProperty, OWL.DatatypeProperty,
@@ -89,7 +90,8 @@ def classify(graph):
 
 def conclusion_atoms(graph):
     """The conclusion ``graph`` as atoms ``(predicate IRI, arguments)``,
-    a blank node being a variable; None if it is not a set of facts."""
+    a blank node being a variable, ``owl:differentFrom`` included; None if
+    it is not a set of facts."""
     variables = {}
 
     def term(t):
@@ -103,7 +105,7 @@ def conclusion_atoms(graph):
     for s, p, o in graph:
         if p == RDF.type and o in (OWL.Thing, OWL.Ontology):
             continue
-        if (_vocabulary(p) and p != RDF.type) or (
+        if (_vocabulary(p) and p not in (RDF.type, OWL.differentFrom)) or (
             p == RDF.type and (_vocabulary(o) or isinstance(o, BNode))
         ):
             return None
@@ -129,6 +131,23 @@ SKIPPED = [
 ]
 
 
+def _different(nl, a, b):
+    """Whether ``a owl:differentFrom b`` is entailed, which the negation
+    of an ontology loaded with ``negation="open"`` reduces to: ``a`` is an
+    instance of a class ``C`` and ``~C(b)``, ``C`` being one of the
+    classes declared disjoint with another, or the converse."""
+    classes = {
+        name for arity, names in nl.program_ir.disjointness
+        if arity == 1 for name in names
+    }
+    return any(
+        nl.execute_datalog_program(
+            f"ans() :- `{c}`({s}), ~`{c}`({t})"
+        )
+        for c in classes for s, t in ((a, b), (b, a))
+    )
+
+
 @pytest.mark.parametrize("test", TESTS, ids=[t["id"] for t in TESTS])
 def test_w3c_owl_entailment(test):
     """The conclusion is entailed exactly when the test says so."""
@@ -136,12 +155,20 @@ def test_w3c_owl_entailment(test):
         assert classify(_parse(test["suite"], premises)) is None
     paths = [_path(test["suite"], p) for p in test["premises"]]
     nl = NeurolangPDL()
-    nl.load_ontology(paths, format="xml", individuals=True, names="prefixed")
+    nl.load_ontology(
+        paths, format="xml", individuals=True, names="prefixed",
+        negation="open",
+    )
     names = OntologyParser(paths, load_format="xml", names="prefixed")
     entailed = True
     for conclusion in test["conclusions"]:
         atoms = conclusion_atoms(_parse(test["suite"], conclusion))
         assert atoms is not None
+        different = [args for p, args in atoms if p == OWL.differentFrom]
+        atoms = [(p, args) for p, args in atoms if p != OWL.differentFrom]
+        entailed &= all(_different(nl, *args) for args in different)
+        if not atoms:
+            continue
         known = nl.ontology_predicates
         body = [
             f"`{names._parse_name(p)}`({', '.join(args)})"
@@ -161,3 +188,23 @@ def test_w3c_owl_entailment(test):
 )
 def test_w3c_owl_out_of_the_fragment(test, kind, reason):
     pytest.skip(f"{kind}: {reason}")
+
+
+def test_no_disjointness_no_different_individuals():
+    """The converse of the disjointWith tests: two individuals of two
+    classes that no axiom makes disjoint are not entailed different, an
+    open-world negation entails nothing of them; with the axiom it does."""
+    for axiom, entailed in (("", False), (":A owl:disjointWith :B .", True)):
+        nl = NeurolangPDL()
+        nl.load_ontology(io.StringIO(
+            "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+            "@prefix : <http://ex.org/> .\n"
+            ":A a owl:Class . :B a owl:Class . :a a :A . :b a :B .\n"
+            + axiom
+        ), format="turtle", individuals=True, negation="open")
+        assert _different(nl, "'http://ex.org/a'", "'http://ex.org/b'") is (
+            entailed
+        )
+        assert bool(nl.execute_datalog_program(
+            "ans() :- A('http://ex.org/a'), ~A('http://ex.org/b')"
+        )) is entailed

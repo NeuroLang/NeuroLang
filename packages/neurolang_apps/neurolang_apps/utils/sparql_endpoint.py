@@ -28,6 +28,7 @@ the query (:func:`register_live_relations`, :class:`LiveSet`). Each
 refusal, time and text, at most ``log_characters`` of it; the REPL shows
 these in the log of the query that ran it.
 """
+import codecs
 import hashlib
 import json
 import logging
@@ -44,6 +45,7 @@ from urllib.request import (
 
 import rdflib
 import yaml
+from rdflib.plugins.sparql import prepareQuery
 from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
 )
@@ -221,6 +223,10 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         raise EndpointError(
             f"{entry['endpoint']} answered {kind}, not RDF triples"
         )
+    # "text/plain" is the type of N-Triples (EXTENSIONS) and of the MeSH
+    # endpoint's RDF/XML, told apart by what the reply starts with
+    if kind == "text/plain" and _is_xml(data, limits_of(entry)):
+        extension = EXTENSIONS["application/rdf+xml"]  # as MeSH's does
     triples = _count_triples(data, extension)
     most = limits_of(entry)["max_triples"]
     if triples > int(most):
@@ -232,6 +238,19 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
     path = cache_dir / f"{key}{extension}"
     path.write_bytes(data)
     return path
+
+
+def _is_xml(data: bytes, limits: Dict[str, Any]) -> bool:
+    """Whether the reply *data* starts, after a UTF-8 byte order mark and
+    blanks, with one of the ``xml_starts`` of the limits *limits*; only its
+    first ``xml_head_bytes`` are looked at."""
+    starts = limits["xml_starts"]
+    if isinstance(starts, str) or not all(isinstance(s, str) for s in starts):
+        raise EndpointError("xml_starts is a list of strings, not "
+                            f"{starts!r}")
+    head = data[:int(limits["xml_head_bytes"])]
+    head = head.removeprefix(codecs.BOM_UTF8).lstrip()
+    return head.startswith(tuple(start.encode() for start in starts))
 
 
 def _count_triples(data: bytes, extension: str) -> int:
@@ -257,7 +276,9 @@ ACCEPT_JSON = "application/sparql-results+json"
 
 #: What an atom of a live relation asks: its columns ``?v0``, ``?v1``…, the
 #: IRIs of the body in ``VALUES``, and the triples of the relation.
-LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
+LIVE_QUERY = (
+    "SELECT {columns} {dataset}WHERE {{ {values}{triples} }} LIMIT {limit}"
+)
 LIVE_TRIPLES = {
     1: "?v0 a {iri} .",
     2: "?v0 {iri} ?v1 .",
@@ -423,7 +444,9 @@ def live_values(bound, languages) -> str:
 
 def terms_n3(constant, languages):
     """The N3 of the RDF terms *constant* is at an endpoint: an IRI, or a
-    text as a plain literal, an ``xsd:string`` and a literal of each of the
+    text as an ``xsd:string`` (the plain literal of RDF 1.1, which a
+    ``VALUES`` of both makes an endpoint such as the NLM's MeSH read as
+    twice one term and time out on) and a literal of each of the
     language tags *languages* (``text_languages`` of the limits), which
     ``VALUES`` finds by index where a ``FILTER`` reads every literal; None
     for another constant, or a text a query cannot write
@@ -441,7 +464,6 @@ def literals_n3(text, languages):
     if literal_n3(rdflib.Literal(text)) is None:
         return None
     return " ".join(map(literal_n3, (
-        rdflib.Literal(text),
         rdflib.Literal(text, datatype=rdflib.XSD.string),
         *(rdflib.Literal(text, lang=tag) for tag in languages),
     )))
@@ -481,6 +503,7 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     """
     bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
+        dataset=dataset_clause(relation),
         values=live_values(bound, _limits(relation)["text_languages"]),
         triples=LIVE_TRIPLES[relation.arity].format(
             iri=rdflib.URIRef(relation.iri).n3()
@@ -523,6 +546,7 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
                 columns=" ".join(
                     ["?c"] + [f"?v{i}" for i in range(first.arity)]
                 ),
+                dataset=dataset_clause(first),
                 values="VALUES ?c { " + " ".join(
                     rdflib.URIRef(iri).n3() for iri in batch
                 ) + " } ",
@@ -545,6 +569,33 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
             for symbol in by_iri[iri]:
                 rows[symbol] = uniform_columns(values)
     return rows
+
+
+def dataset_clause(relation: LiveRelation) -> str:
+    """The ``FROM`` clauses of a query of *relation*: the ``graphs`` of its
+    limits, none if they are empty (the endpoint's default graph)."""
+    return "".join(
+        f"FROM {iri_n3(graph)} "
+        for graph in _limits(relation)["graphs"]
+    )
+
+
+def query_graphs(entry: Dict[str, Any]) -> Tuple[str, ...]:
+    """The graphs of the ``FROM`` clauses of the ``query`` of the entry
+    *entry*, none for a query rdflib does not parse (the endpoint says
+    what is wrong with it) or an entry without one. ``FROM NAMED`` is
+    ignored on purpose: it names graphs a ``GRAPH`` pattern reads, not the
+    default graph the live queries read."""
+    if not entry.get("query"):
+        return ()
+    try:
+        clauses = prepareQuery(entry["query"]).algebra.get("datasetClause")
+    except Exception:  # a parse error, rdflib's bare Exception
+        return ()
+    return tuple(
+        str(clause["default"]) for clause in clauses or ()
+        if "default" in clause
+    )
 
 
 def run_select(relation: LiveRelation, query):
@@ -616,6 +667,14 @@ def check_live(entry, options):
     if isinstance(entry.get("text_languages"), str):
         raise EndpointError("text_languages is a list of language tags, "
                             "not a string")
+    graphs = entry.get("graphs")
+    if graphs is not None and not isinstance(graphs, list):
+        raise EndpointError("graphs is a list of web addresses")
+    for graph in graphs or ():
+        if iri_n3(graph) is None:
+            raise EndpointError(
+                f"graphs has {graph!r}, which is not a web address"
+            )
     for tag in entry.get("text_languages") or ():
         try:
             rdflib.Literal("", lang=tag)
@@ -641,10 +700,11 @@ def check_live(entry, options):
 def endpoint_relation(entry):
     """The live relation of the endpoint of the entry *entry*, with its
     limits, from which the other relations of the endpoint are made."""
+    given = {"graphs": query_graphs(entry), **entry}  # entry's graphs first
     limits = tuple(sorted(
-        (name, tuple(entry[name]) if isinstance(entry[name], list)
-         else entry[name]) for name in DEFAULTS
-        if name in entry and name not in ("names", "live_builtins")
+        (name, tuple(given[name]) if isinstance(given[name], list)
+         else given[name]) for name in DEFAULTS
+        if name in given and name not in ("names", "live_builtins")
         # how it is named, what a load adds: not limits
     ))
     return LiveRelation(
@@ -746,6 +806,7 @@ def fetch_labels(
             bindings, most = run_select(relation, lambda limit:
                                         LIVE_QUERY.format(
                 columns="?v0 ?v1",
+                dataset=dataset_clause(relation),
                 values="VALUES ?v0 { " + " ".join(
                     rdflib.URIRef(iri).n3() for iri in batch
                 ) + " } ",

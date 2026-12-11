@@ -128,7 +128,7 @@ def test_engine_files_are_merged_into_their_engine(
     (tmp_path / "child" / "guidance.yaml").write_text(
         "assistant_guidance: Answer on ${engines.base.description}.\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", yaml_path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", yaml_path)
     cfg = get_engine_config("child")
     assert cfg["assistant_guidance"] == "Answer on base."
     assert cfg["examples"] == {"datalog": ["b"]}

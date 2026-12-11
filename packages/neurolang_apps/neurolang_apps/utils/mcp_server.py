@@ -22,6 +22,7 @@ waits for it. The calls run one at a time, on the one session.
 
 import asyncio
 import base64
+import functools
 import html
 import json
 import logging
@@ -34,7 +35,8 @@ import time
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
+from urllib.parse import quote, unquote
 
 import anyio
 import anyio.to_thread
@@ -42,23 +44,27 @@ import mcp.types as types
 import yaml
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from neurolang.confine import CONFINE_ENV, lifted
+from neurolang.confine import (
+    CONFINE_ENV, allowed_endpoints, any_address, confined_roots, lifted,
+)
+from pydantic import Field
 
+from neurolang_apps import __version__
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.llm import (
     AgentResult, AssistantConfig, Previous, ProviderConfig, make_agent,
     prompts,
 )
-from neurolang_apps.utils.llm.agent import Toolbox
+from neurolang_apps.utils.llm.agent import Toolbox, truncate
 from neurolang_apps.utils.llm.comments import commented_query, split_rules
-from neurolang_apps.utils.llm.config import _assistant, config_path
+from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
 from neurolang_apps.utils.tui import nifti, query_graph
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
-    _previous, _run_outcome, _without_left_out,
+    previous_attempt, run_outcome, without_left_out,
 )
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
@@ -86,16 +92,6 @@ log = logging.getLogger("neurolang_apps.mcp")
 # model being the assistant.
 REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine"})
 
-# The rows of each result the ``repl`` tool returns, by default and at most.
-MAX_ROWS = 50
-MAX_REPL_ROWS = 500
-# The most cells of a result kept from the process its query ran in, to
-# show it in the session without running it again (a whole-brain map at
-# 1 mm is 7 million): a larger one is refused, not run again unlimited.
-MAX_CELLS = 20_000_000
-# The rows of each result an answer returns, and its glass brains at most.
-ANSWER_ROWS = 20
-ANSWER_IMAGES = 2
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
 KEEP_RESULTS_DAYS = 7
@@ -109,11 +105,11 @@ gives the instructions, the Datalog syntax and examples close to the
 question; `list_predicates` gives the predicates. Then follow the
 instructions with the tools (`search_values`,
 `describe_predicate`, `run_query`, ...) and give the query with
-`final_answer`, with a comment on each rule: it returns the explanation,
-the commented query, its first rows, images and links to the interactive
-viewer and the files of the result, in Markdown; show it to the user as it
-is: the query with its comments, and always the links, the viewer's first,
-and the references to cite NeuroLang. To change an
+`final_answer`, with a comment on each rule and the question it answers:
+it returns the explanation, the commented query, its first rows, images and
+links to the interactive viewer and the files of the result, in Markdown;
+show it to the user as it is: the query with its comments, and always the
+links, the viewer's first, and the references to cite NeuroLang. To change an
 answer for a new question, call `ask` with `refine` set to the answer's id
 (`a1`, ..., or one of an earlier session that `list_answers` gives) or to
 `last`, the last query run, such as one the user changed and ran with
@@ -121,6 +117,12 @@ answer for a new question, call `ask` with `refine` set to the answer's id
 not know what to ask; `status` tells the engine, its grid and whether it is
 built yet. `repl` runs statements and dot-commands (`.help`) in
 the session: the rules sent alone stay in it."""
+
+# What follows a result cut to the limit of the output's characters.
+NARROW = (
+    "Narrow it: ask for fewer columns or, for repl, a smaller max_rows, or "
+    "use describe_predicate for one predicate."
+)
 
 # In place of the predicates in the prompt of ``ask``: they would make it
 # longer than what clients take of a tool's result (55,000 characters on
@@ -134,14 +136,17 @@ Call the tools of this server, and those that do not depend on each other
 checks it as run_query does, sending back one that fails or gives no rows:
 give a query you are confident of to final_answer directly, run_query only
 one you are unsure of. In final_answer give, besides the query and its
-explanation, `comments`: one short line (at most 15 words) for each rule of
-the query, in order, saying what it computes."""
+explanation, `question`, the question it answers, and `comments`: one short
+line (at most 15 words) for each rule of the query, in order, saying what it
+computes. When a query gives no rows or unexpected ones, `inspect` shows the
+rows of each rule and the atom that empties a rule; `why` gives the
+derivation of a row."""
 
-# In place of the instructions, the syntax and the guidance after the first
-# ask of a session: the client has them, and each turn reads them again.
+# In place of the instructions, the syntax and the guidance of an ask with
+# brief set: the client has them from an earlier ask.
 AGAIN_NOTE = """\
-The instructions, the syntax and the guidance are those the first ask gave;
-call ask with full=true to have them again."""
+The instructions, the syntax and the guidance are those of an earlier ask;
+if they are not in your context, call ask again without brief."""
 
 
 class _NoModel:
@@ -161,6 +166,9 @@ class Answer:
     commented: str
     explanation: str
     outcome: str = ""
+    #: The result's tables, for the page of the answers: each its title,
+    #: columns, first rows, total number of rows and whether it is cut.
+    tables: list = field(default_factory=list)
     links: dict = field(default_factory=dict)
 
 
@@ -223,20 +231,21 @@ class McpSession:
         repl: Optional[WebRepl] = None, results_dir: Path = RESULTS_DIR,
         config: Optional[AssistantConfig] = None, lazy: bool = False,
         keep_days: float = KEEP_RESULTS_DAYS, token_bytes: int = 4,
+        limits: Optional[dict] = None,
     ):
         """
         Build the engine with *build* in the background, from the start or,
         if *lazy*, at the first tool call, then run the *initial_program*
         in the session of the REPL on it; or serve the session *repl*, as
         given. The assistant's settings *config*, such as the time and
-        memory a query may take, are the defaults if None.
+        memory a query may take, are the defaults if None; so are the
+        *limits* of the server, over the ``mcp`` section of defaults.yaml.
         """
         self.engine = engine
         self.config = config or AssistantConfig()
+        self.limits = {**DEFAULTS["mcp"], **(limits or {})}
         self.store = ResultStore(results_dir, keep_days, token_bytes)
         self.answers: dict = {}
-        self._question = ""
-        self._prompted = False  # whether an ask gave the whole prompt
         self._toolbox: Optional[Toolbox] = None
         self._lock = threading.Lock()
         self._repl = Future()
@@ -278,7 +287,7 @@ class McpSession:
             )
             self._repl.set_exception(error)
 
-    def _session(self) -> WebRepl:
+    def session(self) -> WebRepl:
         """The REPL, once the engine is built, or why it is not."""
         if self._pending is not None:  # lazy: built at the first call
             pending, self._pending = self._pending, None
@@ -300,7 +309,7 @@ class McpSession:
             engine_name=self.engine, loaded=app.loaded_relations,
             ontologies=app.loaded_ontologies,
             ontology_descriptions=app.ontology_descriptions,
-            **_without_left_out(app),
+            **without_left_out(app),
         )
 
     def _tools(self, repl) -> Toolbox:
@@ -310,23 +319,24 @@ class McpSession:
             config = self.config
             self._toolbox = Toolbox(
                 self._agent(repl).context, LANGUAGE, config.preview_rows,
-                config.query_timeout, config.query_memory_mb, MAX_CELLS,
+                config.query_timeout, config.query_memory_mb,
+                self.limits["max_cells"],
             )
         return self._toolbox
 
-    def ask(self, question: str, refine: str = "", full: bool = False) -> str:
+    def ask(self, question: str, refine: str = "", brief: bool = False) -> str:
         """
         Return the assistant's instructions for *question*, and start its
         tools anew; with *refine*, an answer's id or ``last``, the task
         is to change that answer, or the last query run, for *question*.
-        After the first ask, unless *full*, only the examples closest to
-        *question* and the task: the client has the rest.
+        With *brief*, only the examples closest to *question* and the
+        task: the client has the rest from an earlier ask.
         """
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             previous = None
             if refine == "last":
-                previous = _previous(repl.app)
+                previous = previous_attempt(repl.app)
                 if previous is None:
                     raise ToolError("Nothing to refine: no query ran yet.")
             elif refine:
@@ -340,14 +350,12 @@ class McpSession:
                 )
             agent = self._agent(repl)
             self._toolbox = None
-            self._question = question
             task = prompts.refinement_request(
                 question, previous, LANGUAGE
             ) if previous else f"# Question\n{question}"
-            if self._prompted and not full:
+            if brief:
                 examples = self._examples(agent, question)
                 return "\n\n".join(filter(None, [AGAIN_NOTE, examples, task]))
-            self._prompted = True
             prompt = agent.system_prompt(question, schema=SCHEMA_POINTER)
             return f"{prompt}\n\n{MCP_NOTE}\n\n{task}"
 
@@ -369,10 +377,10 @@ class McpSession:
             answers.append(answer)
         page = self.store.root / "index.html"
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(_index_page(answers, self.store), encoding="utf-8")
+        page.write_text(index_page(answers), encoding="utf-8")
         return self.store.link(page)
 
-    def earlier_answers(self, most: int = 20) -> list:
+    def earlier_answers(self, most: int) -> list:
         """The answers kept by the sessions of the folder of this one
         (answer.json), the latest first: (id, record), an earlier
         session's id being ``SESSION/aN``."""
@@ -395,21 +403,19 @@ class McpSession:
     def list_answers(self) -> str:
         """The answers of this session and of the earlier ones, latest
         first, for refine."""
-        answers = self.earlier_answers()
+        answers = self.earlier_answers(self.limits["list_answers"])
         if not answers:
             return "No answer yet."
         return "\n".join(
             f"- `{ident}`: {record.get('question') or '(no question)'}"
             + (f" ({record['links']['viewer']})"
-               if record.get("links", {}).get("viewer") else "")
+               if record.get("links", {}).get(PRIMARY_LINK) else "")
             for ident, record in answers
         )
 
     def status(self) -> str:
         """What the server is: its engine, grid and folders, whether its
         statements are confined, and whether the engine is built."""
-        from neurolang.confine import confined_roots
-
         if self._repl.done():
             built = "failed" if self._repl.exception() else "built"
         elif self._pending is not None:
@@ -433,7 +439,7 @@ class McpSession:
         """The questions of the assistant's bank on the engine: its topics
         with their numbers of questions, or the questions of *topic*."""
         with self._lock:
-            topics = self._session().question_topics()
+            topics = self.session().question_topics()
         if not topic:
             counts = {}
             for name in topics.values():
@@ -449,11 +455,6 @@ class McpSession:
             )
         return "\n".join(f"- {question}" for question in questions)
 
-    def new_conversation(self) -> None:
-        """A client starts a conversation: its first ask gives the whole
-        prompt again, as it has none of it."""
-        self._prompted = False
-
     def _examples(self, agent, question: str) -> str:
         """The examples of the assistant's bank closest to *question*, as
         its prompt has them."""
@@ -467,31 +468,104 @@ class McpSession:
             return ""
         return f"# Examples\n{prompts.format_examples(examples, LANGUAGE)}"
 
-    def call(self, name: str, /, **arguments) -> str:
-        """Return the text of the assistant's tool *name* on *arguments*."""
+    def call(self, name: str, /, **arguments) -> types.CallToolResult:
+        """Return the result of the assistant's tool *name* on *arguments*:
+        an error, with the problems found as structured content, if it
+        failed."""
         with self._lock:
-            observation, _ = self._tools(self._session()).call(
-                name, arguments
+            tools = self._tools(self.session())
+            observation, _ = tools.call(name, arguments)
+            problems = tools.problems
+            return _text(
+                self._cut(observation), bool(problems),
+                {"problems": problems} if problems else None,
             )
-            return observation
 
-    def repl(self, text: str, max_rows: int = MAX_ROWS) -> str:
+    def _checked(self, query: str):
+        """The tools of the session and the check of *query*, and the error
+        result if it fails (else None). The check leaves no observation:
+        the model may still check it."""
+        tools = self._tools(self.session())
+        check = tools.check(query)
+        if check.ok:
+            return tools, check, None
+        return tools, check, _text(
+            f"The query fails:\n{check.message}", True,
+            {"problems": check.problems},
+        )
+
+    def inspect(self, query: str) -> types.CallToolResult:
+        """Return the rows each rule of *query* gives and where a rule
+        giving none empties (see validation.inspect_query); an error, with
+        its problems, if the query fails its check or no rule is counted."""
+        with self._lock:
+            tools, check, error = self._checked(query)
+            if error:
+                return error
+            text, rules = validation.inspect_query(
+                tools.context.nl, query, LANGUAGE, tools.query_timeout,
+                tools.query_memory_mb, self.limits["inspect_probes"],
+                self.limits["probe_budget"],
+            )
+        return _text(
+            "\n".join(filter(None, [check.notes, text])),
+            all(rule["rows"] is None for rule in rules), {"rules": rules},
+        )
+
+    def why(self, query: str, row: list) -> types.CallToolResult:
+        """Return the derivation of *row* in the result of *query* (see
+        validation.explain_row); an error if the query fails its check, the
+        row is not in it or its root is not explored."""
+        with self._lock:
+            tools, check, error = self._checked(query)
+            if error:
+                return error
+            explanation, explored = validation.explain_row(
+                tools.context.nl, query, LANGUAGE, row, tools.query_timeout,
+                tools.query_memory_mb, self.limits["why_probes"],
+                self.limits["why_depth"], self.limits["probe_budget"],
+                self.limits["why_indent"],
+            )
+        return _text(
+            self._cut(
+                "\n".join(filter(None, [check.notes, explanation]))
+            ), not explored,
+        )
+
+    def _cut(self, text: str) -> str:
+        """Return *text*, or if it is longer than the most characters of an
+        output, its start followed by how to narrow it, within that many
+        characters (the note alone, if the limit is shorter than it)."""
+        limit = self.limits["max_output_chars"]
+        if len(text) <= limit:
+            return text
+        # truncate(text, 0) is the longest note of the characters cut
+        room = limit - len(truncate(text, 0)) - len(NARROW) - 1
+        return f"{truncate(text, max(room, 0))}\n{NARROW}"
+
+    def repl(
+        self, text: str, max_rows: Optional[int] = None
+    ) -> types.CallToolResult:
         """
         Run *text* in the session and return its output and the first
-        *max_rows* rows of each result, tab-separated.
+        *max_rows* rows of each result (by default those of the ``mcp``
+        limits), tab-separated; an error if it failed.
         """
         refused = sorted({
             part.split()[0] for part in split_at_commands(text)
             if part.split()[0] in REFUSED_COMMANDS
         })
         if refused:
-            return (
+            return _text(
                 f"FAILED\n\n{', '.join(refused)}: not here, where you are "
-                "the assistant: answer with ask and the tools."
+                "the assistant: answer with ask and the tools.", True
             )
         with self._lock:
-            repl = self._session()
-            repl.max_rows = min(max_rows, MAX_REPL_ROWS)
+            repl = self.session()
+            repl.max_rows = min(
+                self.limits["max_rows"] if max_rows is None else max_rows,
+                self.limits["max_repl_rows"],
+            )
             parts, failed = [], False
             for part in split_at_commands(text):
                 reply = self._submit(repl, part)
@@ -502,7 +576,9 @@ class McpSession:
             self._toolbox = None  # the session may have changed
         if failed:
             parts.insert(0, "FAILED")
-        return "\n\n".join(part for part in parts if part)
+        return _text(
+            self._cut("\n\n".join(part for part in parts if part)), failed
+        )
 
     def _submit(self, repl, part: str):
         """
@@ -519,7 +595,7 @@ class McpSession:
         config = self.config
         preview = run_preview(
             app._nl, part, LANGUAGE, 0, self.engine, config.query_timeout,
-            config.query_memory_mb, MAX_CELLS,
+            config.query_memory_mb, self.limits["max_cells"],
         )
         if not preview.ok or (
             preview.frames is None and preview.frame is not None
@@ -527,19 +603,19 @@ class McpSession:
             return _Failed(
                 preview.text if not preview.ok else
                 f"Its result, {preview.rows} rows, is more than "
-                f"{MAX_CELLS:,} cells: restrict it."
+                f"{self.limits['max_cells']:,} cells: restrict it."
             )
         if preview.frames is not None and app.settings.scope_queries:
             app.agent_run = AgentRun(part, preview.frames)
         return repl.submit(part)
 
     def final_answer(
-        self, query: str, explanation: str, comments: list
+        self, query: str, explanation: str, comments: list, question: str,
     ) -> types.CallToolResult:
         """
-        Check the answer *query* as the assistant's final answer; once
-        accepted, run it in the session and return what it gives, else
-        why it is rejected.
+        Check the answer *query*, to *question*, as the assistant's final
+        answer; once accepted, run it in the session and return what it
+        gives, else why it is rejected.
         """
         rules = split_rules(query)
         if len(comments) != len(rules):
@@ -549,40 +625,53 @@ class McpSession:
             return _text(
                 f"The answer is rejected: the query has {len(rules)} rules "
                 f"and {len(comments)} comments. Give one comment for each "
-                f"rule, in this order:\n{numbered}"
+                f"rule, in this order:\n{numbered}", True
             )
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             tools = self._tools(repl)
             observation, final = tools.call(
                 "final_answer", {"query": query, "explanation": explanation}
             )
             if final is None:
-                return _text(observation)
+                return _text(observation, True)
             preview = tools.answer_preview
             if preview.frames is None and preview.frame is not None:
                 return _text(
                     f"The answer is rejected: its result, {preview.rows} "
-                    f"rows, is more than {MAX_CELLS:,} cells, too large to "
-                    "show here. Restrict it, with a threshold on its values "
-                    "or fewer columns, and call final_answer again."
+                    f"rows, is more than {self.limits['max_cells']:,} cells, "
+                    "too large to show here. Restrict it, with a threshold "
+                    "on its values or fewer columns, and call final_answer "
+                    "again.", True
                 )
             commented = commented_query(
                 rules, [" ".join(str(c).split()) for c in comments]
             )
-            return self._accept(repl, tools, commented, explanation)
+            return self._accept(
+                repl, tools, commented, explanation, question
+            )
 
-    def _accept(self, repl, tools, commented: str, explanation: str):
+    def _accept(
+        self, repl, tools, commented: str, explanation: str, question: str
+    ):
         """Show the accepted answer in the session, keep it, and return
         what it gives."""
         app = repl.app
+        before = repl.max_rows, app.agent_run
         frames, orders = _by_value(tools.answer_frames)
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
-        repl.max_rows = ANSWER_ROWS
+        repl.max_rows = self.limits["answer_rows"]
         reply = repl.submit(commented)
+        if reply.failed:  # app.results are those of an earlier query
+            repl.max_rows, app.agent_run = before
+            return _text(
+                "The answer is rejected: running it in the session "
+                f"failed:\n{reply.html.strip()}\n"
+                "Correct it and call final_answer again.", True
+            )
         answer = Answer(
-            f"a{len(self.answers) + 1}", self._question,
+            f"a{len(self.answers) + 1}", question,
             commented, commented, explanation,
         )
         result = AgentResult(
@@ -590,21 +679,25 @@ class McpSession:
             valid=True, commented=commented, frames=frames,
         )
         app.assistant.last_run = (
-            self._question, result, ProviderConfig("mcp", "command", "client"),
+            question, result, ProviderConfig("mcp", "command", "client"),
             "react",
         )
         app.assistant.last_ran = app.last_query
-        answer.outcome = _run_outcome(app)
+        answer.outcome = run_outcome(app)
+        answer.tables = [
+            {key: table[key] for key in
+             ("title", "columns", "rows", "total", "truncated")}
+            for table in reply.tables
+        ]
         self.answers[answer.id] = answer
         self._toolbox = None
-        self._question = ""  # that of the next ask
         with lifted():  # the server writes the answer's files
             images = self._files(repl, answer)
-        with lifted():
-            answer.links["index"] = self._index(answer)
         answer.links = links = dict(sorted(
             answer.links.items(), key=lambda item: _link_rank(item[0])
         ))
+        with lifted():
+            links["index"] = self._index(answer)  # the last of LINKS
         with lifted():
             self._save(answer)
         citations = list(NEUROLANG_REFERENCES)
@@ -612,17 +705,13 @@ class McpSession:
             f"## Answer {answer.id}" + (
                 f": {answer.question}" if answer.question else ""
             ),
-            f"**[Open the interactive viewer]({links['viewer']})**"
-            if "viewer" in links else "",
+            f"**[Open the interactive viewer]({links[PRIMARY_LINK]})**"
+            if PRIMARY_LINK in links else "",
             explanation,
             f"### Query\n```datalog\n{commented}\n```",
             *(_markdown_table(table, orders[n] if n < len(orders) else "")
               for n, table in enumerate(reply.tables)),
         ]
-        if reply.failed:
-            text.append(
-                f"**Running it failed:**\n```\n{reply.html.strip()}\n```"
-            )
         text.append("### Files\n" + "\n".join(
             f"- [{_link_title(name)}]({link})" for name, link in links.items()
         ))
@@ -681,14 +770,14 @@ class McpSession:
         if shown:
             layers, extra, request, titles = shown
             try:
-                page = nifti._viewer_page(
-                    app, layers, request, heading or nifti._view_title(
+                page = nifti.viewer_page(
+                    app, layers, request, heading or nifti.view_title(
                         request, layers[0][1], titles
                     ), **extra
                 )
                 view = folder / "view.html"
                 view.write_text(page, encoding="utf-8")
-                links["viewer"] = self.store.link(view)
+                links[PRIMARY_LINK] = self.store.link(view)
             except Exception:  # the answer stands without its viewer
                 pass
             for n, (name, path) in enumerate(layers):
@@ -699,12 +788,10 @@ class McpSession:
                 try:
                     shutil.move(path, image)
                     links[stem] = self.store.link(image)
-                    if n < ANSWER_IMAGES:
+                    if n < self.limits["answer_images"]:
                         png = nifti.render_png(
                             nifti.read_nifti(image),
-                            _image_title(heading, answer.id, name,
-                                         len(layers) > 1),
-                            request.threshold,
+                            threshold=request.threshold,
                         )
                         images.append(types.ImageContent(
                             type="image", mime_type="image/png",
@@ -727,9 +814,21 @@ class McpSession:
             links["graph"] = self.store.link(graph)
         except Exception:  # a query without a graph
             pass
-        repl._output()  # what making them said, of files moved since
+        repl.output()  # what making them said, of files moved since
         return images
 
+
+# The styles of the page of the answers of a session (see index_page): the
+# REPL's colours, and the page's own. The page is light, and dark if the
+# system is: tokens.css has the dark theme by default, the light one for
+# data-theme=light.
+INDEX_STYLES = tuple(
+    Path(__file__).with_name(name) for name in ("tokens.css", "answers.css")
+)
+INDEX_THEME = (
+    '<script>if (matchMedia("(prefers-color-scheme: dark)").matches) '
+    'document.documentElement.dataset.theme = "dark";</script>'
+)
 
 # The files of an answer, in the order they are given: their kind, title
 # and type.
@@ -742,15 +841,10 @@ LINKS = {
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
-
-
-def _image_title(heading: str, answer: str, layer: str, several: bool) -> str:
-    """The title of a glass brain of the image *layer* of an answer: its
-    *heading*, the question, short enough to fit, and the layer's name if
-    there are *several*; else the answer's id and the layer's name."""
-    if not heading:
-        return f"{answer}: {layer}"
-    return _one_line(heading, 85) + (f" ({layer})" if several else "")
+# The kind of file the page of the answers offers first, as the primary
+# button, and the one whose picture, a glass brain, opens it.
+PRIMARY_LINK = "viewer"
+PICTURE_LINK = "glass"
 
 
 def _link_title(name: str) -> str:
@@ -763,44 +857,112 @@ def _link_title(name: str) -> str:
     return title[0].upper() + title[1:] + (f": {part}" if part else "")
 
 
-def _index_page(answers, store) -> str:
-    """The page of the answers of a session: each with its question, its
-    glass brain and the links to its files, relative to the page."""
-    items = []
-    for answer in reversed(answers):
-        folder = store.root / answer.id
-        brain = folder / "glass-brain.png"
-        files = [
-            (name, path.name) for name, path in (
-                (name, folder / path) for name, path in (
-                    ("Interactive viewer", "view.html"),
-                    ("NIfTI image", "result.nii.gz"),
-                    ("Rows (CSV)", "rows.csv"),
-                    ("Graph of the query", "graph.html"),
-                    ("Query (Datalog)", "query.dl"),
-                )
-            ) if path.exists()
-        ]
-        items.append(
-            f"<section><h2>{html.escape(answer.id)}: "
-            f"{html.escape(answer.question or '(no question)')}</h2>"
-            f"<p>{html.escape(answer.explanation)}</p>"
-            + (f'<img src="{answer.id}/glass-brain.png" alt="">'
-               if brain.exists() else "")
-            + "<p>" + " · ".join(
-                f'<a href="{answer.id}/{file}">{html.escape(name)}</a>'
-                for name, file in files
-            ) + "</p></section>"
-        )
+def _href(answer: str, link: str) -> str:
+    """The address of the file at *link* of the answer *answer*, relative to
+    the page of the answers, quoted and escaped for an attribute."""
+    name = unquote(link.rpartition("/")[2])
+    return html.escape(f"{quote(answer)}/{quote(name)}")
+
+
+def _rows_table(table: dict) -> str:
+    """The first rows of a result as a table that scrolls in its box, under
+    a caption with its number of rows."""
+    title = f"{table['title']}: " if table["title"] else ""
+    caption = html.escape(f"{title}the query gave {_row_count(table)}")
+    numbers = [  # the columns of numbers, aligned to the right
+        all(_is_number(row[n]) for row in table["rows"] if row[n] is not None)
+        for n in range(len(table["columns"]))
+    ]
+    head = "".join(
+        f'<th scope="col"{" class=num" if number else ""}>'
+        f"{html.escape(_shown(column))}</th>"
+        for column, number in zip(table["columns"], numbers)
+    )
+    rows = "".join(
+        "<tr>" + "".join(
+            ('<td class="num">' if number else "<td>")
+            + f"{html.escape(_shown(cell))}</td>"
+            for cell, number in zip(row, numbers)
+        ) + "</tr>"
+        for row in table["rows"]
+    )
     return (
-        "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>NeuroLang answers</title><style>"
-        "body{font:15px system-ui,sans-serif;max-width:52rem;margin:2rem auto;"
-        "padding:0 1rem;color:#0f1b33}section{border-top:1px solid #d9e1ee;"
-        "padding:1rem 0}h2{font-size:1.05rem;margin:0 0 .4rem}"
-        "img{max-width:100%}a{color:#1a63c2}</style></head><body>"
-        "<h1>The answers of this NeuroLang session</h1>"
-        + "".join(items) + "</body></html>"
+        f'<div class="rows" role="region" tabindex="0" aria-label="{caption}">'
+        f"<table><caption>{caption}</caption><thead><tr>{head}</tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _gave(answer: Answer) -> str:
+    """What the query of *answer* gave, as a table for each of its results
+    that has rows; else as its outcome, a line: no rows, or the error."""
+    tables = [table for table in answer.tables if table["rows"]]
+    if tables:
+        return "".join(_rows_table(table) for table in tables)
+    return f"<p>{html.escape(answer.outcome)}</p>" if answer.outcome else ""
+
+
+def index_page(answers) -> str:
+    """The page of the answers of a session, the latest first: each with
+    its question, its explanation, its glass brain opening its viewer, the
+    links to its files, relative to the page, as buttons, and what it gave
+    and its query, folded; in the styles of :data:`INDEX_STYLES`."""
+    cards = []
+    for answer in reversed(answers):
+        ident = html.escape(answer.id)
+        local = {
+            name: _href(answer.id, link)
+            for name, link in answer.links.items() if name != "index"
+        }
+        first = {}  # the first file of each kind
+        for name in local:
+            first.setdefault(_link_kind(name), name)
+        files = "".join(
+            "<li><a"
+            + (' class="primary"' if _link_kind(name) == PRIMARY_LINK else "")
+            + f' href="{path}">{html.escape(_link_title(name))}</a></li>'
+            for name, path in local.items()
+        )
+        brain = ""
+        if PICTURE_LINK in first:
+            viewer = first.get(PRIMARY_LINK)
+            image = (
+                f'<img src="{local[first[PICTURE_LINK]]}" alt="Glass brain of '
+                f'the result of {ident}'
+                + (': open the interactive viewer">' if viewer else '">')
+            )
+            brain = (
+                f'<a class="map" href="{local[viewer]}">{image}</a>'
+                if viewer else f'<p class="map">{image}</p>'
+            )
+        gave = _gave(answer)
+        cards.append(
+            f'<article aria-labelledby="{ident}"><h2 id="{ident}">'
+            f'<span class="id">{ident}</span>'
+            f"{html.escape(answer.question or '(no question)')}</h2>"
+            + (f'<p class="answer">{html.escape(answer.explanation)}</p>'
+               if answer.explanation else "")
+            + f'{brain}<ul class="files">{files}</ul>'
+            + (f"<details><summary>What the query gave</summary>{gave}"
+               "</details>" if gave else "")
+            + ("<details><summary>Show the query</summary>"
+               f"<pre tabindex=\"0\">{html.escape(answer.commented)}</pre></details>"
+               if answer.commented else "")
+            + "</article>"
+        )
+    count = f"{len(answers)} answer{'s' * (len(answers) != 1)}"
+    styles = "".join(
+        style.read_text(encoding="utf-8") for style in INDEX_STYLES
+    )
+    return (
+        '<!doctype html><html lang="en" data-theme="light"><head>'
+        '<meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>NeuroLang answers</title>{INDEX_THEME}"
+        f"<style>{styles}</style></head><body>"
+        "<main><header><h1>The answers of this NeuroLang session</h1>"
+        f"<p>{count}, the latest first.</p></header>"
+        + "".join(cards) + "</main></body></html>"
     )
 
 
@@ -830,30 +992,48 @@ def _markdown_table(table: dict, order: str = "") -> str:
     """Return the rows of a result of the REPL as a Markdown table, after
     a heading with its name and number of rows, and the column they are
     ordered by, highest first; numbers to 4 significant digits."""
-    shown, total = len(table["rows"]), table["total"]
-    count = f"{total} row{'s' * (total != 1)}" + (
-        f", the first {shown}" if table["truncated"] else ""
-    ) + (f", by {order}, highest first" if order else "")
+    count = _row_count(table) + (
+        f", by {order}, highest first" if order else ""
+    )
     title = f"### Result{': ' + table['title'] if table['title'] else ''}"
     lines = [
         f"{title} ({count})",
-        "| " + " | ".join(map(_cell, table["columns"])) + " |",
+        "| " + " | ".join(map(markdown_cell, table["columns"])) + " |",
         "|" + "---|" * len(table["columns"]),
     ]
     lines.extend(
-        "| " + " | ".join(_cell(cell) for cell in row) + " |"
+        "| " + " | ".join(markdown_cell(cell) for cell in row) + " |"
         for row in table["rows"]
     )
     return "\n".join(lines)
 
 
-def _cell(value) -> str:
-    """A value in a cell of a Markdown table."""
+def _row_count(table: dict) -> str:
+    """The number of rows of a result of the REPL, and how many of them its
+    *table* holds if it is cut: "30 rows, the first 20"."""
+    total = table["total"]
+    return f"{total} row{'s' * (total != 1)}" + (
+        f", the first {len(table['rows'])}" if table["truncated"] else ""
+    )
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """A value of a result as text: numbers with decimals to 4 significant
+    digits, a missing one as nothing."""
     if value is None:
         return ""
     if isinstance(value, float):
         return f"{value:.4g}"
-    return str(value).replace("|", "\\|").replace("\n", " ")
+    return str(value)
+
+
+def markdown_cell(value) -> str:
+    """A value in a cell of a Markdown table."""
+    return _shown(value).replace("|", "\\|").replace("\n", " ")
 
 
 def _link_kind(name: str) -> str:
@@ -874,8 +1054,15 @@ class _Failed:
     failed: bool = True
 
 
-def _text(text: str) -> types.CallToolResult:
-    return types.CallToolResult(content=[_content(text)])
+def _text(
+    text: str, error: bool = False, structured: Optional[dict] = None
+) -> types.CallToolResult:
+    """The result of a tool: *text*, an error if *error*, with the
+    *structured* content if any."""
+    return types.CallToolResult(
+        content=[_content(text)], is_error=error,
+        structured_content=structured,
+    )
 
 
 def _content(text: str) -> types.TextContent:
@@ -908,7 +1095,7 @@ def _tsv(table: dict) -> str:
     return "\n".join(lines)
 
 
-async def _logged(name: str, arguments: dict, run):
+async def logged(name: str, arguments: dict, run):
     """
     Return ``run()``, the call of the tool *name* on *arguments*, logged
     with its time and outcome. It runs in a thread; if the client cancels
@@ -932,8 +1119,8 @@ async def _logged(name: str, arguments: dict, run):
         )
         raise
     log.info(
-        "%s %s -> %s (%.1f s)", name, _brief(arguments), _outcome(result),
-        time.monotonic() - start,
+        "%s %s -> %s (%.1f s)", name, _brief(arguments),
+        _outcome(name, result), time.monotonic() - start,
     )
     return result
 
@@ -946,12 +1133,12 @@ def _brief(arguments: dict) -> str:
     )
 
 
-def _outcome(result) -> str:
-    """What a tool returned, on one line of the log: an accepted answer's
-    id, rows, images and folder, else the first line of its text."""
+def _outcome(name: str, result) -> str:
+    """What the tool *name* returned, on one line of the log: an accepted
+    answer's id, rows, images and folder, else the first line of its text."""
     if isinstance(result, types.CallToolResult):
         answer = result.structured_content
-        if answer:
+        if name == "final_answer" and answer and not result.is_error:
             rows = ", ".join(
                 f"{title}: {total} rows"
                 for title, total in answer["rows"].items()
@@ -983,7 +1170,7 @@ def assistant_settings(path=None) -> AssistantConfig:
             data = yaml.safe_load(stream) or {}
     except (OSError, yaml.YAMLError):
         return AssistantConfig()
-    return _assistant(data.get("assistant"))
+    return assistant(data.get("assistant"))
 
 
 class HttpBridge:
@@ -1092,116 +1279,226 @@ def http_app(session: McpSession):
     )
 
 
+def _hints(
+    read_only: bool = True, destructive: bool = False,
+    open_world: bool = False,
+) -> types.ToolAnnotations:
+    """The annotations of a tool: by default it only reads the session
+    and its world is closed (MCP's defaults are the opposite)."""
+    return types.ToolAnnotations(
+        read_only_hint=read_only, destructive_hint=destructive,
+        open_world_hint=open_world,
+    )
+
+
 def server(session: McpSession):
     """Return the MCP server of *session*, with its tools."""
     mcp = MCPServer(
         "neurolang", instructions=INSTRUCTIONS.format(engine=session.engine),
+        version=__version__,
         log_level="WARNING",  # INFO logs every rewrite of the engine
     )
 
-    @mcp.tool()
+    # A text result is not also given as structured content.
+    text_tool = functools.partial(mcp.tool, structured_output=False)
+    # The tools that only look: ask too, which resets the assistant's
+    # tools but changes nothing the user sees.
+    read_tool = functools.partial(text_tool, annotations=_hints())
+    # Those that run a query are open-world if the session may reach the
+    # network: the relations of the SPARQL endpoints are live.
+    open_world = (
+        confined_roots() is None or any_address() or bool(allowed_endpoints())
+    )
+    query_tool = functools.partial(
+        text_tool, annotations=_hints(open_world=open_world)
+    )
+
+    @read_tool(title="Start answering a question")
     async def ask(
-        question: str, refine: str = "", full: bool = False
+        question: str, refine: str = "", brief: bool = False
     ) -> str:
         """
-        Start answering a question on the engine: the first call returns
-        the instructions, the syntax, the guidance and examples close to the
-        question; the next ones only the examples and the task (full=true:
-        all again). Set refine to an answer's id (a1, ...) or to `last` (the
-        last query run) to change it for the question instead.
+        Start answering a question on the engine: it returns the
+        instructions, the syntax, the guidance and examples close to the
+        question. Set brief=true only if the full reply of an earlier ask
+        is in your context: it then returns only the examples and the task.
+        Set refine to an answer's id (a1, ...) or to `last` (the last query
+        run) to change it for the question instead.
         """
-        return await _logged(
-            "ask", {"question": question, "refine": refine, "full": full},
-            lambda: session.ask(question, refine, full),
+        return await logged(
+            "ask", {"question": question, "refine": refine, "brief": brief},
+            lambda: session.ask(question, refine, brief),
         )
 
     described = {tool["name"]: tool["description"] for tool in prompts.TOOLS}
 
-    async def _called(name: str, **arguments) -> str:
-        return await _logged(
+    async def _called(name: str, **arguments) -> types.CallToolResult:
+        return await logged(
             name, arguments, lambda: session.call(name, **arguments)
         )
 
-    @mcp.tool(description=described["list_predicates"])
-    async def list_predicates() -> str:
+    @read_tool(
+        title="List the predicates", description=described["list_predicates"]
+    )
+    async def list_predicates() -> types.CallToolResult:
         return await _called("list_predicates")
 
-    @mcp.tool(description=described["describe_predicate"])
-    async def describe_predicate(name: str) -> str:
+    @query_tool(
+        title="Describe a predicate",
+        description=described["describe_predicate"],
+    )
+    async def describe_predicate(name: str) -> types.CallToolResult:
         return await _called("describe_predicate", name=name)
 
-    @mcp.tool(description=described["search_values"])
+    @query_tool(
+        title="Search the stored values",
+        description=described["search_values"],
+    )
     async def search_values(
-        pattern: str, predicate: str = "", column: str = ""
-    ) -> str:
+        pattern: str,
+        predicate: Annotated[str, Field(
+            description="Search only this predicate; empty: all of them."
+        )] = "",
+        column: Annotated[str, Field(
+            description="Search only this column, by name or number, of "
+            "predicate."
+        )] = "",
+    ) -> types.CallToolResult:
         return await _called(
             "search_values", pattern=pattern,
             predicate=predicate or None, column=column or None,
         )
 
-    @mcp.tool(description=described["check_query"])
-    async def check_query(query: str) -> str:
+    @read_tool(title="Check a query", description=described["check_query"])
+    async def check_query(query: str) -> types.CallToolResult:
         return await _called("check_query", query=query)
 
-    @mcp.tool(description=described["run_query"])
-    async def run_query(query: str) -> str:
+    @query_tool(title="Run a query", description=described["run_query"])
+    async def run_query(query: str) -> types.CallToolResult:
         return await _called("run_query", query=query)
 
+    @query_tool(
+        title="Inspect a query's rules",
+        description="Show, for a query that gives no rows or unexpected "
+        "ones, the rows each of its rules gives, and for a rule giving "
+        "none the first atom that empties its body: the rows of the atoms "
+        "before it and the variables they share with it. Comparisons, "
+        "negations and aggregations are not cut at. Use it before "
+        "guessing at the joins or constants. It runs at most "
+        f"{session.limits['inspect_probes']} queries."
+    )
+    async def inspect(query: str) -> types.CallToolResult:
+        return await logged(
+            "inspect", {"query": query}, lambda: session.inspect(query)
+        )
+
+    @query_tool(
+        title="Explain a row",
+        description="The derivation of one row of a query's result: which "
+        "rule and which facts give it, as an indented tree (a fact, a rule "
+        "and the atoms it rests on, a comparison, a negation, an "
+        "aggregation not expanded). Use it to check an answer or to show "
+        "why a row is there. `row` is the values of the row, in the "
+        "order of the columns of ans, typed as the columns are (numbers as "
+        "numbers, text as strings: [\"alice\", 3], not [\"alice\", "
+        "\"3\"]); expands "
+        f"rules to a depth of {session.limits['why_depth']}, with at most "
+        f"{session.limits['why_probes']} queries; probabilistic rules are "
+        "not expanded."
+    )
+    async def why(
+        query: str,
+        row: Annotated[list, Field(
+            description="The values of the row, one per column of ans."
+        )],
+    ) -> types.CallToolResult:
+        return await logged(
+            "why", {"query": query, "row": row},
+            lambda: session.why(query, row),
+        )
+
     @mcp.tool(
+        title="Give the final answer",
+        annotations=_hints(read_only=False, open_world=open_world),
         description=described["final_answer"] + " With a comment, one "
-        "short line, for each rule of the query, in order. Once accepted, "
+        "short line, for each rule of the query, in order, and the "
+        "question it answers as question. Once accepted, "
         "returns the commented query, its rows, images and links to the "
         "viewer and the files of the result: show them to the user, and "
         "always end your reply with the links, the viewer's first, and the "
         "references to cite NeuroLang."
     )
     async def final_answer(
-        query: str, explanation: str, comments: list[str]
+        query: str, explanation: str,
+        comments: Annotated[list[str], Field(
+            description="One short line for each rule of the query, in "
+            "order, saying what it computes."
+        )],
+        question: Annotated[str, Field(
+            description="The question the query answers."
+        )],
     ) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "final_answer",
             {"query": query, "explanation": explanation,
-             "comments": comments},
-            lambda: session.final_answer(query, explanation, comments),
+             "comments": comments, "question": question},
+            lambda: session.final_answer(
+                query, explanation, comments, question
+            ),
         )
 
-    @mcp.tool()
+    @read_tool(title="List the answers")
     async def list_answers() -> str:
         """
         The answers of this session and of the earlier ones (kept 7 days),
         latest first, with their questions and viewers: their ids are what
         ask's refine takes.
         """
-        return await _logged("list_answers", {}, session.list_answers)
+        return await logged("list_answers", {}, session.list_answers)
 
-    @mcp.tool()
+    @read_tool(title="Status of the server")
     async def status() -> str:
         """
         What this server is: its engine and grid, where the files of the
         answers go, whether the statements are confined, and whether the
         engine is built yet (it takes a minute at the start).
         """
-        return await _logged("status", {}, session.status)
+        return await logged("status", {}, session.status)
 
-    @mcp.tool()
+    @read_tool(title="Example questions")
     async def examples(topic: str = "") -> str:
         """
         The example questions of the assistant's bank on this engine: the
         topics, or the questions of one; for the user to pick what to ask.
         """
-        return await _logged(
+        return await logged(
             "examples", {"topic": topic}, lambda: session.examples(topic)
         )
 
-    @mcp.tool()
-    async def repl(text: str, max_rows: int = MAX_ROWS) -> str:
+    @text_tool(
+        title="Run in the REPL",
+        annotations=_hints(
+            read_only=False, destructive=True, open_world=open_world
+        ),
+    )
+    async def repl(
+        text: Annotated[str, Field(
+            description="Statements and dot-commands, as typed at the "
+            "prompt."
+        )],
+        max_rows: Annotated[int, Field(
+            description="The most rows to return of each result, at most "
+            f"{session.limits['max_repl_rows']}.",
+            ge=0,
+        )] = session.limits["max_rows"],
+    ) -> types.CallToolResult:
         """
         Run text in the NeuroLang REPL session, as typed at its prompt:
         statements (rules, facts, queries) and dot-commands (`.help`).
         Returns the output and the first max_rows rows of each result,
         tab-separated.
         """
-        return await _logged(
+        return await logged(
             "repl", {"text": text}, lambda: session.repl(text, max_rows)
         )
 
@@ -1264,7 +1561,7 @@ def main(args, initial_program: str = "") -> None:
         args.engine, build, initial_program,
         results_dir=Path(args.results_dir or RESULTS_DIR),
         config=assistant_settings(), lazy=args.build_on_first_call,
-        keep_days=args.keep_results,
+        keep_days=args.keep_results, limits=args.limits,
     )
     session.about = {
         "Grid": f"{getattr(args, 'resolution', '?')} mm",

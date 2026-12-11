@@ -1120,7 +1120,11 @@ SOLVER_DESCRIPTIONS = {
 def solver_description(solver):
     """Return a description of a probabilistic solver function."""
     module = getattr(solver, "__module__", "") or ""
-    description = SOLVER_DESCRIPTIONS.get(module.rsplit(".", 1)[-1])
+    description = next(
+        (SOLVER_DESCRIPTIONS[part] for part in module.split(".")
+         if part in SOLVER_DESCRIPTIONS),
+        None,
+    )
     if description is None:
         description = getattr(solver, "__qualname__", repr(solver))
     return description

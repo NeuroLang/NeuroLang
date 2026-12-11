@@ -752,9 +752,10 @@ def cmd_load(app, arg: str) -> None:
 ONTOLOGY_NAMES = "|".join(NAMING_STYLES)
 ONTOLOGY_USAGE = (
     f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
-    "[--format FORMAT] [--description 'TEXT'] | .ontology ENDPOINT "
-    "--query CONSTRUCT|--graph IRI|--classes-under IRI [--live] "
-    f"[--individuals] [--names {ONTOLOGY_NAMES}] [--description 'TEXT']"
+    "[--format FORMAT] [--negation closed|open] [--description 'TEXT'] | "
+    ".ontology ENDPOINT --query CONSTRUCT|--graph IRI|--classes-under IRI "
+    f"[--live] [--individuals] [--names {ONTOLOGY_NAMES}] "
+    "[--negation closed|open] [--description 'TEXT']"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -787,7 +788,7 @@ def cmd_ontology(app, arg: str) -> None:
     try:
         words, options = split_args(
             arg, {"--individuals": 0, "--live": 0, "--names": 1,
-                  "--format": 1, "--description": 1,
+                  "--format": 1, "--negation": 1, "--description": 1,
                   **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
@@ -801,8 +802,9 @@ def cmd_ontology(app, arg: str) -> None:
     entry = {"url": words[0], "individuals": "--individuals" in options}
     if names is not None:  # else the default, label for a live ontology
         entry["names"] = names
-    if "--format" in options:
-        entry["format"] = options["--format"][0]
+    for option in ("--format", "--negation"):
+        if option in options:
+            entry[option[2:]] = options[option][0]
     for option, key in _ENDPOINT_OPTIONS.items():
         if option in options:
             entry[key] = options[option][0]

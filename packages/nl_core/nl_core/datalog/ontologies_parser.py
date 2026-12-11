@@ -4,6 +4,7 @@ import re
 import warnings
 from collections import defaultdict
 from functools import cached_property
+from itertools import combinations
 from pathlib import Path
 
 import rdflib
@@ -51,6 +52,17 @@ PROPERTY_AXIOMS = {
         (Conjunction((p(x, y), p(y, z))), p(x, z))
     ],
 }
+# The number of arguments of the atoms of the classes, or properties, that
+# an axiom ``p axiom q`` declares disjoint, and that the members of an
+# axiom ``a rdf:type axiom ; owl:members (p q ...)`` are pairwise.
+DISJOINTNESS_AXIOMS = {OWL.disjointWith: 1, OWL.propertyDisjointWith: 2}
+ALL_DISJOINT_AXIOMS = {
+    OWL.AllDisjointClasses: 1, OWL.AllDisjointProperties: 2,
+}
+# The axioms between classes.
+CLASS_AXIOMS = (
+    RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
+)
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
     RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
@@ -125,6 +137,7 @@ class OntologyParser:
         self.estructural_knowledge = {}
         self.existential_rules = {}
         self.entity_rules = {}
+        self.disjointness = set()
 
     def _load_ontology(self, paths, load_format):
         rdfGraph = rdflib.Graph()
@@ -151,6 +164,7 @@ class OntologyParser:
         if not self.individuals:
             self._parse_headers()
         self._parse_properties()
+        self._parse_disjointness()
         self._parse_related_individuals()
 
         return (
@@ -233,6 +247,31 @@ class OntologyParser:
                 )
             ])
 
+    def _parse_disjointness(self):
+        """The disjointness axioms (see ``DISJOINTNESS_AXIOMS``) between
+        named classes and properties, in ``disjointness``."""
+        graph = self.rdfGraph
+        pairs = [
+            (arity, (p, q)) for axiom, arity in DISJOINTNESS_AXIOMS.items()
+            for p, q in graph.subject_objects(axiom)
+        ] + [
+            (arity, pair) for kind, arity in ALL_DISJOINT_AXIOMS.items()
+            for axiom in graph.subjects(RDF.type, kind)
+            for members in graph.objects(axiom, OWL.members)
+            for pair in combinations(graph.items(members), 2)
+        ]
+        for arity, pair in pairs:
+            if any(isinstance(term, BNode) for term in pair):
+                warnings.warn("Not implemented yet: disjointness on a BNode")
+            else:
+                self._add_disjointness(arity, *pair)
+
+    def _add_disjointness(self, arity, p, q):
+        """Declare the predicates of *arity* arguments named by *p* and
+        *q* disjoint: ``p(x) ∧ q(x) → ⊥``."""
+        names = sorted((self._parse_name(p), self._parse_name(q)))
+        self.disjointness.add((arity, tuple(names)))
+
     def type_name(self):
         """The name of the predicate of ``rdf:type`` (see *names*)."""
         return self._parse_name(RDF.type)
@@ -241,6 +280,17 @@ class OntologyParser:
         """The name of the predicate of each class, by its IRI."""
         return {
             str(iri): self._parse_name(iri) for iri in self._get_all_classes()
+        }
+
+    def class_axiom_names(self):
+        """The name of the predicate of each named class of a class axiom
+        (``CLASS_AXIOMS``), read or not, by its IRI: a class the file
+        does not declare is one of the ontology all the same."""
+        return {
+            str(iri): self._parse_name(iri)
+            for axiom in CLASS_AXIOMS
+            for pair in self.rdfGraph.subject_objects(axiom)
+            for iri in pair if not isinstance(iri, BNode)
         }
 
     def property_names(self):
@@ -355,7 +405,11 @@ class OntologyParser:
             elif OWL.unionOf in restriction_dic.keys():
                 warnings.warn("Not implemented yet: unionOf")
             elif OWL.complementOf in restriction_dic.keys():
-                warnings.warn("Not implemented yet: complementOf")
+                complement = restriction_dic[OWL.complementOf]
+                if isinstance(complement, BNode):
+                    warnings.warn("Not implemented yet: complementOf")
+                else:
+                    self._add_disjointness(1, entity, complement)
             else:
                 raise NotImplementedError(
                     f"Something went wrong: {restriction_dic}"

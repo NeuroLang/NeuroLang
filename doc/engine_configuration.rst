@@ -201,8 +201,12 @@ may specify the following keys, all of them optional:
 - ``ontologies`` — list of OWL/RDF ontologies to load: ``url`` (a URL or
   a local path), ``urls`` (several files loaded together), or the triples
   of a SPARQL endpoint (see :ref:`ontologies-from-an-endpoint` below), and
-  the ``format``, ``individuals`` and ``names`` options of
-  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`
+  the ``format``, ``individuals``, ``names`` and ``negation`` options of
+  :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`; ``negation:
+  open`` makes ``~`` of the ontology's classes and properties hold of what
+  its disjointness axioms entail, and of nothing without one, where the
+  default, ``closed``, is negation as failure (see
+  :ref:`ontologies-open-negation`); another value is refused
 - ``text_embeddings`` — semantic search over document texts, registered as
   a similarity function (see :ref:`text-embeddings-section` below)
 - ``predicates`` — schema metadata (arity, column names, description) used
@@ -746,8 +750,11 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_rows: 100000        # the most rows a live relation asks of the endpoint
    batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
+   graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph
    log_level: INFO         # the level of the log of each live query, shown by the REPL
    log_characters: 2000    # the most characters of a live query's text in its log
+   xml_starts: ["<?xml", "<rdf:RDF"]  # a reply of type text/plain starting so is RDF/XML (the NLM's MeSH endpoint calls it text/plain)
+   xml_head_bytes: 1024      # the bytes of the start of a reply looked at for xml_starts
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
@@ -762,10 +769,10 @@ answers when a query reads it, as ``SELECT ?v0 WHERE { ?v0 a <class> }`` or
 ``SELECT ?v0 ?v1 WHERE { ?v0 <property> ?v1 }``, and nothing is copied: a
 second query asks again, a query asks once.  The IRIs and texts of the body
 of a rule are in the query (``VALUES``, found by the endpoint's index), a
-text as a plain literal, an ``xsd:string`` and a literal of each language
+text as an ``xsd:string`` and a literal of each language
 of ``text_languages`` (not found: a text in another language or with a
 region subtag, as ``@en-GB`` with ``[en]``, one of another datatype, as
-``xsd:date``, an IRI that is not a web address, as ``urn:``, and a blank
+``xsd:date``, a plain literal, on a store that keeps it apart from an ``xsd:string`` (RDF 1.0), an IRI that is not a web address, as ``urn:``, and a blank
 node).  An atom asked alone binds a column only if every atom of its
 relation in the body has a constant there (as ``p(x, 'a'), p(y, 'b')`` has,
 not ``p(x, 'a'), p(y, z)``), for the rows are then compared with the
@@ -852,10 +859,11 @@ How a body is translated to SPARQL, and why the answers are exact, is
 described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
-the endpoints of the list of the admin console only (*SPARQL endpoints*),
-whole addresses, kept next to the users file and given to the sessions,
-the running ones too, in ``NEUROLANG_CONFINE_ENDPOINTS``; the list is
-empty at first.  A redirection to another address is followed only if the
+the endpoints of the list of the admin console only (*SPARQL endpoints*):
+the addresses of its presets (Bgee, Uberon and MeSH at first, see the
+REPL page's *Preset* menu) and the other whole addresses added, kept next to
+the users file and given to the sessions, the running ones too, in
+``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the
 session may ask that one.  The live relations of an engine's own
 ``ontologies`` are the server's, not bound by it.
 

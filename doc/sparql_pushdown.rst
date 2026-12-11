@@ -66,7 +66,7 @@ and SPARQL evaluates it, the endpoint joining on the shared variables.
        a column that may hold a literal, by position, a cross product, an
        aggregation) ``NotPushed``.
    * - ``Selection`` ``col == const``
-     - ``VALUES ?v { ... }``: an IRI; a text as a plain literal, an
+     - ``VALUES ?v { ... }``: an IRI; a text as an
        ``xsd:string`` and a literal of each of ``text_languages``.  The
        endpoint finds them by index.  Another constant (a number, a
        ``urn:`` address, a text with a line break) is not in ``VALUES``: a
@@ -175,7 +175,8 @@ Configuration
 
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
 functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
-``timeout``, ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
+``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),
+``log_level`` and ``log_characters`` of the ``ontologies`` entry,
 or of ``sparql_endpoint.yaml``, are described, with their defaults, in
 :ref:`ontologies-from-an-endpoint`; ``[CHASE] bind_rows`` is a setting of the
 chase.  ``log_level`` shows each query asked and each refusal, in the REPL

@@ -452,19 +452,49 @@ given as argument or with ``--file`` runs first, in the session.
     closest to the question. The predicates are left to
     ``list_predicates``: with them, the prompt would be longer than what
     clients take of a tool's result (80,000 characters on ``neurosynth``).
-    The next calls of a session return only the examples closest to their
-    question and the task, as the client has the rest and reads it again
-    at each turn (``full=true`` returns it all again). With ``refine`` set
-    to the id of an answer (``a1``, ``a2``, ...) the task is to change that
-    answer for the new question, from its query and the rows it gave (an
-    answer of an earlier session too, by the id ``list_answers`` gives); with
-    ``refine`` set to ``last``, it is the last query run, such as one the
-    user corrected and ran with ``repl``, as ``.ask --refine`` does.
+    With ``brief=true`` it returns only the examples closest to the question
+    and the task, for a client that has the full reply of an earlier ask in its
+    context; without ``brief`` it returns it all, whatever was asked before.
+    With ``refine`` set to the id of an answer (``a1``, ``a2``, ...) the task
+    is to change that answer for the new question, from its query and the rows
+    it gave (an answer of an earlier session too, by the id ``list_answers``
+    gives); with ``refine`` set to ``last``, it is the last query run, such as
+    one the user corrected and ran with ``repl``, as ``.ask --refine`` does.
 ``list_predicates``, ``describe_predicate``, ``search_values``, ``check_query``, ``run_query``
-    are the tools of the ReAct agent.
+    are the tools of the ReAct agent. A ``check_query`` or ``run_query``
+    that fails, like a ``repl`` that fails and a ``final_answer`` that is
+    rejected, is a tool error (``isError``), which clients show to the model
+    to correct itself; the problems of a failed ``check_query``, or of a
+    ``run_query`` whose query fails the check, are also its structured content,
+    ``{"problems": [{"message", "line", "column"}]}`` (the position is null
+    when unknown).
+``inspect``
+    works as a proof assistant's goal state. It takes a query that gives no
+    rows or unexpected ones and tells, for each rule in order, the rows it
+    gives and, for a rule giving none, the first atom that empties its body
+    (the atoms ordered so that each shares variables with the earlier
+    ones): the rows of the atoms before it and the variables they share
+    with it, as text and as structured content, ``{"rules": [{"rule",
+    "head", "rows", "empty_at", "prefix_rows", "shared"}]}``. Comparisons,
+    negations and aggregations are not cut at. It runs at most
+    ``inspect_probes`` queries, within ``probe_budget`` seconds in all (the
+    ``mcp:`` section of ``llm/defaults.yaml``): the first to fail or be
+    stopped ends them, and the rule is said not counted, with why. It is an
+    error if the query fails its check or no rule is counted.
+``why``
+    takes a query and one row of its result, typed as the columns of
+    ``ans`` are (``["alice", 3]``, not ``["alice", "3"]``), and gives its
+    derivation as an indented tree, one atom per line, with the rule
+    (``rule N``, numbered as in ``inspect``, or ``rule of the engine``)
+    that gives it, and below it the atoms of its body as the row fixes
+    them. Answer ids are not accepted, only queries. A node beyond
+    ``why_depth`` levels of rules, or once ``why_probes`` queries or the
+    ``probe_budget`` are spent, or probabilistic, is ``unexplored`` and
+    says why. A row not in the result is an error.
 ``final_answer``
-    takes the query, a one-sentence explanation and a comment for each rule
-    of the query. It checks the answer as the agent's final answer is
+    takes the query, a one-sentence explanation, a comment for each rule of
+    the query and the question it answers (``question``), which
+    heads the answer. It checks the answer as the agent's final answer is
     checked: a query that fails, gives no rows or has constants not in the
     data is sent back once, and comments that are not one per rule are sent
     back before the query runs. The answer is in Markdown, for the client
@@ -534,6 +564,9 @@ decode; ``--unconfined`` lifts it all. ``repl`` refuses ``.ask``, ``.llm``,
 ``.explain``, ``.rate`` and ``.refine``: they would run the assistant of
 the machine's ``llm.yaml``, the client's model being the assistant.
 
+The tools are annotated for the client as read-only, but ``final_answer``
+and ``repl``, and as open-world if the session may reach the network.
+
 The time and memory a query may take are those of the ``assistant``
 settings of ``llm.yaml`` (``query_timeout``, ``query_memory_mb``): a query
 of every voxel of the brain may need more than their default 4 GB.
@@ -555,6 +588,21 @@ registration::
     resolution: 2
     log: ~/neurolang-mcp.log
     allow_dir: [~/maps]
+
+The limits of the server are written in the ``mcp:`` section of
+:file:`neurolang_apps/utils/llm/defaults.yaml`, and ``mcp.yaml`` may set
+any of them over it, by the same names (``max_repl_rows: 100``):
+``max_rows`` and ``max_repl_rows``, the rows of each result ``repl``
+returns by default and at most; ``max_cells``, the cells of a result the
+session keeps; ``list_answers``, the answers ``list_answers`` gives;
+``answer_rows`` and ``answer_images``, the rows and glass brains of an
+answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``;
+``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and
+``max_output_chars``, the characters of the text of a ``repl`` or
+tool result, a longer one being cut with a note on how to narrow it (fewer
+columns, a smaller ``max_rows``, ``describe_predicate``): a full
+``list_predicates`` of ``neurosynth`` is not cut, and Claude Code's limit
+is 25,000 tokens.
 
 ``--print-mcp-command`` prints the command that adds the server to Claude
 Code, with absolute paths and the options given, and exits::
