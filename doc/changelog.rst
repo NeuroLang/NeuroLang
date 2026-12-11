@@ -155,6 +155,11 @@ Unreleased
   ``mcp:`` section of ``llm/defaults.yaml``.
 - ``execute_datalog_program`` takes the expression of a program, as the
   parser gives it (``nl.datalog_parser(text)``), as well as its text.
+- The limits of the MCP server (rows, cells, answer rows and images,
+  probes…) are written in the ``mcp:`` section of ``llm/defaults.yaml``,
+  not in the code, and ``mcp.yaml`` may override each. A new one,
+  ``max_output_chars`` (80,000), cuts the text of a ``repl`` or tool result
+  that is longer, saying how to narrow it.
 - The REPL login page: a request of an account may give an e-mail address,
   optional and seen by the admins only, in the console's *Account requests*
   and in the mail of each request, so that they can write to the person
