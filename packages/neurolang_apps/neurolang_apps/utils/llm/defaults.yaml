@@ -49,8 +49,7 @@ mcp:
   list_answers: 20        # answers list_answers gives, at most
   answer_rows: 20         # rows of each result a final answer returns
   answer_images: 2        # glass brains a final answer returns, at most
-  explain_plan: true      # the plan of the answer's query (it runs the query once more)
-  explain_plan_seconds: 10.0  # the plan reruns the query only if it ran in at most this many seconds
+  explain_plan: true      # the plan of the answer's query (it runs the query once more, bounded as a query)
   # Characters of the text of a repl or tool result: a longer one is cut,
   # saying how to narrow it. Claude Code's limit is 25,000 tokens (about
   # 100,000 characters): this leaves a full list_predicates whole.

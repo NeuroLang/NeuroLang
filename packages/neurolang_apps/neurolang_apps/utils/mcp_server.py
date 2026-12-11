@@ -667,9 +667,7 @@ class McpSession:
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
         repl.max_rows = self.limits["answer_rows"]
-        start = time.monotonic()
         reply = repl.submit(commented)
-        seconds = time.monotonic() - start
         if reply.failed:  # app.results are those of an earlier query
             repl.max_rows, app.agent_run = before
             return _text(
@@ -698,17 +696,17 @@ class McpSession:
         ]
         self.answers[answer.id] = answer
         self._toolbox = None
-        # the plan runs the query again: only if it was quick, and not for
-        # an answer shown from its frames; confined as any query
-        plan = (
-            self.limits["explain_plan"] and frames is None
-            and seconds <= self.limits["explain_plan_seconds"]
-        )
+        # the plan runs the query again, confined as any query, in a child
+        # process bounded in time and memory like a query of the session
+        config = self.config
         page = ""
         try:  # the answer stands without its explanation
             page = explanation_page(
-                app, answer.explanation, answer.commented, plan,
-                _heading(answer) or "The query",
+                app, answer.explanation, answer.commented,
+                self.limits["explain_plan"], _heading(answer) or "The query",
+                lambda function: validation.in_child(
+                    function, config.query_timeout, config.query_memory_mb
+                ),
             )
         except Exception:
             pass

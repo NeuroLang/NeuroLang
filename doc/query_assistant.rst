@@ -599,8 +599,8 @@ returns by default and at most; ``max_cells``, the cells of a result the
 session keeps; ``list_answers``, the answers ``list_answers`` gives;
 ``answer_rows`` and ``answer_images``, the rows and glass brains of an
 answer; ``explain_plan``, whether its explanation has the plan of its query,
-which runs the query once more, only if the answer ran in at most
-``explain_plan_seconds`` seconds and was not shown from its kept frames;
+which runs the query once more, in a child process with the time and
+memory limits of a query (no plan if it exceeds them);
 ``inspect_probes`` and ``probe_budget``,
 those of ``inspect``;
 ``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and

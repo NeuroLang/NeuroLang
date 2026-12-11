@@ -15,6 +15,7 @@ pytest.importorskip("mcp")
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.cli import main  # noqa: E402
 from neurolang_apps.utils.llm import AssistantConfig  # noqa: E402
+from neurolang_apps.utils.llm import validation  # noqa: E402
 from neurolang_apps.utils.mcp_server import McpSession, server  # noqa: E402
 from neurolang_apps.utils.tui import nifti  # noqa: E402
 
@@ -781,39 +782,28 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert not [c for c in result.content if c.type == "image"]
 
 
-def _plan_runs(monkeypatch):
-    from neurolang_apps.utils.tui import query_plan
+def _plan_runs(monkeypatch, error=None):
+    """Count the plans run in a bounded child process, run here to be
+    counted (or failing with *error*, as a child over its limits does)."""
+    from neurolang_apps.utils import mcp_server
 
     runs = []
-    run = query_plan.rerun_last_query
-    monkeypatch.setattr(
-        query_plan, "rerun_last_query",
-        lambda *args, **kwargs: runs.append(1) or run(*args, **kwargs),
-    )
+    explain = mcp_server.explanation_page
+
+    def explanation_page(*args):
+        def bound(function):
+            runs.append(1)
+            if error:
+                raise error
+            return function()
+
+        return explain(*args[:-1], bound)
+
+    monkeypatch.setattr(mcp_server, "explanation_page", explanation_page)
     return runs
 
 
-def _not_kept(monkeypatch):
-    """Make the answers be run in the session, as when no frames were
-    kept from the process that checked them."""
-    monkeypatch.setattr(
-        "neurolang_apps.utils.mcp_server._by_value",
-        lambda frames: (None, ()),
-    )
-
-
-def test_an_answer_shown_from_its_frames_has_no_plan(session, monkeypatch):
-    runs = _plan_runs(monkeypatch)
-    _answer(session)
-    page = (session.store.folder("a1") / "graph.html").read_text()
-    assert "In plain words" in page and 'class="step"' not in page
-    assert not runs
-
-
-def test_an_answer_explains_itself_in_its_graph_page(
-    session, monkeypatch
-):
-    _not_kept(monkeypatch)
+def test_an_answer_explains_itself_in_its_graph_page(session, monkeypatch):
     runs = _plan_runs(monkeypatch)
     result = _answer(session)
     page = (session.store.folder("a1") / "graph.html").read_text()
@@ -832,6 +822,12 @@ def test_an_answer_explains_itself_in_its_graph_page(
     ]
 
 
+def test_the_plan_is_run_in_a_real_child_process(session):
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert 'class="step"' in page
+
+
 def test_an_answer_without_plan_does_not_run_its_query_again(
     tmp_path, monkeypatch
 ):
@@ -845,19 +841,15 @@ def test_an_answer_without_plan_does_not_run_its_query_again(
     assert "class=\"step\"" not in page and not runs
 
 
-def test_a_zero_plan_time_gives_no_plan_and_no_extra_run(
-    tmp_path, monkeypatch
+def test_a_plan_over_its_limits_leaves_the_answer_without_it(
+    session, monkeypatch
 ):
-    session = McpSession(
-        "", _engine, results_dir=tmp_path,
-        limits={"explain_plan_seconds": 0},
-    )
-    _not_kept(monkeypatch)
-    runs = _plan_runs(monkeypatch)
-    _answer(session)
+    runs = _plan_runs(monkeypatch, validation.QueryTimeout("too long"))
+    result = _answer(session)
     page = (session.store.folder("a1") / "graph.html").read_text()
+    assert runs
     assert "In plain words" in page and "class=\"step\"" not in page
-    assert not runs
+    assert result.structured_content["rows"] == {"ans": 2}
 
 
 def test_the_index_links_the_files_of_each_answer_in_order(session):

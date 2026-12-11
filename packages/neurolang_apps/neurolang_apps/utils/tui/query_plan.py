@@ -274,17 +274,21 @@ def plan_page(app) -> Optional[str]:
 
 def explanation_page(
     app, explanation: str, commented: str, plan: bool = True,
-    title: str = "The query",
+    title: str = "The query", bound=None,
 ) -> str:
     """Return the page that explains the last query of *app*, entitled
     *title*: the *explanation* and the comment of each rule of the
     *commented* query in words, the query as text, its graph, and with
-    *plan* the plan of each rule; without it if that failed."""
+    *plan* the plan of each rule; without it if that failed. *bound*, if
+    given, runs the plan: ``bound(function)`` returns ``function()``
+    or raises, to limit it."""
     blocks = None
     if plan:
         failed = app.failed
         try:
-            blocks = plan_output(app)
+            blocks = (bound or (lambda function: function()))(
+                lambda: plan_output(app)
+            )
         except Exception:  # the page stands without its plan
             app.failed = failed
     before = words_html(explanation, commented) + query_html(commented)

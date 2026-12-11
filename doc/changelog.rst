@@ -21,8 +21,9 @@ Unreleased
 
 - The MCP server's answers explain how the result was found: ``graph.html``
   now has the rules *in plain words*, linked to the graph, and the plan of each
-  rule as ``.plan`` shows it (``mcp.explain_plan: false`` leaves the plan out),
-  and the interactive viewer shows that page under the image.
+  rule as ``.plan`` shows it (run in a child process bounded like a query;
+  ``mcp.explain_plan: false`` leaves it out), and the interactive viewer shows
+  that page under the image.
 
 - ``.describe [QUERY]`` and the *Describe* button describe what is in the query
   box, keeping its own ``%`` comment lines, and each sentence of the summary
