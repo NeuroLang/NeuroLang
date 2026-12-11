@@ -1078,14 +1078,20 @@ with the open-world negation) pass, as ``test_w3c_owl_tests.py``.  The 74
 others are skipped, each with its reason in
 ``frontend/tests/w3c_owl_tests/skipped.tsv``: 13 consistency and
 inconsistency tests (NeuroLang does not check consistency), 7 on
-``owl:imports``, 5 not about an OWL feature, 41 whose premises use what
-NeuroLang did not read when the list was made (functional and inverse
-functional properties, ``owl:samePropertyAs``, cardinalities, equality of
-individuals and classes, ``unionOf``, ``oneOf``, ``intersectionOf`` other
-than as a superclass, a class expression as a subclass; NeuroLang reads the
-last two now, and the three tests of them are not run, their files not
-being kept here) and 8 whose conclusion is
-an axiom on classes or properties rather than a query.  The OWL 2 test
+``owl:imports``, 5 not about an OWL feature, 42 whose premises use what
+NeuroLang does not read (functional and inverse functional properties,
+``owl:samePropertyAs``, cardinalities, equality of individuals and
+classes, ``unionOf``, ``oneOf``) and 7 whose conclusion is an axiom on
+classes or properties rather than a query.  The harness accepts all that the
+parser reads (``owl:equivalentClass``, an ELI class expression as a
+subclass, an intersection of any order, ``owl:propertyChainAxiom``,
+``complementOf`` of a named class), but no test of the archives
+uses them in a form NeuroLang reads: OWL 1 states an equivalence with
+``owl:sameClassAs``, which is not read, or with ``owl:intersectionOf``
+directly on a named class, which is not read either, and the one test with a
+class expression as a subclass has an anonymous ``owl:Thing``.  The parser
+raises on an ``owl:cardinality`` restriction that is a superclass, so the
+only other non-entailment test, which has one, does not run.  The OWL 2 test
 repository no longer resolves: ``AllDisjointClasses``,
 ``propertyDisjointWith``, ``AllDisjointProperties`` and the
 ``complementOf`` of a named class, which no test of the two archives
