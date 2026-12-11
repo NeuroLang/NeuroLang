@@ -35,8 +35,18 @@ OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
 PREFERRED_LANGUAGE = "en"
 # The namespaces whose terms are named by their prefix and local name.
 BUILT_IN_NAMESPACES = tuple(str(ns) for ns in (RDF, RDFS, OWL))
+def _property_chain(q, chain, x, y, z):
+    """The constraint of ``q owl:propertyChainAxiom (p1 ... pn)``: ``q`` is
+    implied by ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z)``, the ``y`` being fresh
+    variables."""
+    ends = (x, *(Symbol.fresh() for _ in chain[1:]), z)
+    atoms = tuple(p(a, b) for p, a, b in zip(chain, ends, ends[1:]))
+    return [(atoms[0] if len(atoms) == 1 else Conjunction(atoms), q(x, z))]
+
+
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
-# ``p rdf:type axiom``, over the variables x, y, z.
+# ``p rdf:type axiom``, over the variables x, y, z; for a property chain,
+# ``q`` is the list of the properties of the chain.
 PROPERTY_AXIOMS = {
     RDFS.subPropertyOf: lambda p, q, x, y, z: [(p(x, y), q(x, y))],
     OWL.equivalentProperty: lambda p, q, x, y, z: [
@@ -51,6 +61,7 @@ PROPERTY_AXIOMS = {
     OWL.TransitiveProperty: lambda p, q, x, y, z: [
         (Conjunction((p(x, y), p(y, z))), p(x, z))
     ],
+    OWL.propertyChainAxiom: _property_chain,
 }
 # The number of arguments of the atoms of the classes, or properties, that
 # an axiom ``p axiom q`` declares disjoint, and that the members of an
@@ -227,7 +238,8 @@ class OntologyParser:
 
     def _parse_properties(self):
         """Constraints of the property axioms (see ``PROPERTY_AXIOMS``)
-        between named properties and classes; the others are dropped."""
+        between named properties and classes, and of the property chains of
+        named properties; the others are dropped."""
         for p, axiom, q in self.rdfGraph:
             if axiom == RDF.type:
                 axiom = q
@@ -236,10 +248,18 @@ class OntologyParser:
                 and (q == RDFS.Literal or str(q).startswith(str(XSD)))
             ):
                 continue
-            if isinstance(p, BNode) or isinstance(q, BNode):
+            chain = axiom == OWL.propertyChainAxiom
+            objects = list(self.rdfGraph.items(q)) if chain else [q]
+            if isinstance(p, BNode) or any(
+                isinstance(o, BNode) for o in objects
+            ):
                 warnings.warn(f"Not implemented yet: {axiom} on a BNode")
                 continue
-            p, q = Symbol(self._parse_name(p)), Symbol(self._parse_name(q))
+            if not objects:
+                continue
+            p = Symbol(self._parse_name(p))
+            q = [Symbol(self._parse_name(o)) for o in objects]
+            q = q if chain else q[0]
             x, y, z = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
             self._categorize_constraints([
                 RightImplication(antecedent, consequent)

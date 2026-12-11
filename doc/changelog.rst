@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- Ontologies: ``owl:propertyChainAxiom`` is read (it was ignored): ``q
+  owl:propertyChainAxiom (p1 … pn)`` is the rule ``p1(x, y1) ∧ … ∧
+  pn(y(n-1), z) → q(x, z)``, as ``hasParent ∘ hasBrother ⊑ hasUncle``; a
+  chain with an anonymous property is dropped with a warning.
 - Ontologies: ``owl:equivalentClass`` is read (it was dropped with a
   warning): ``C ≡ E`` is ``C ⊑ E`` and ``E ⊑ C``, for a named class ``E`` or
   an ELI class expression (named classes, ``intersectionOf``,

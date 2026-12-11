@@ -727,6 +727,30 @@ def test_intersection_on_the_right_of_a_subclass_axiom_is_entailed():
     assert _answers(nl, "ans(x) :- p(x, y), q(x, y)") == set()
 
 
+def test_property_chain_is_entailed_on_individuals():
+    """``hasParent ∘ hasBrother ⊑ hasUncle``, and a chain of three."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :hasUncle a owl:ObjectProperty ;
+        owl:propertyChainAxiom ( :hasParent :hasBrother ) .
+    :hasGreatUncle owl:propertyChainAxiom (
+        :hasParent :hasParent :hasBrother ) .
+    """), format="turtle")
+    nl.add_tuple_set(
+        [('ann', 'bob'), ('bob', 'cy'), ('dan', 'ann')], name='hasParent'
+    )
+    nl.add_tuple_set([('bob', 'ed'), ('cy', 'flo')], name='hasBrother')
+    assert _answers(nl, "ans(x, y) :- hasUncle(x, y)") == {
+        ('ann', 'ed'), ('bob', 'flo')
+    }
+    assert _answers(nl, "ans(x, y) :- hasGreatUncle(x, y)") == {
+        ('dan', 'ed'), ('ann', 'flo')
+    }
+    assert _answers(nl, "ans(x) :- hasUncle(x, y), hasBrother(y, z)") == set()
+
+
 def test_query_over_a_high_class_instance_ends():
     """A chain of 60 classes, each ``Ci ⊑ ∀p.Ci+1``, with an instance of
     the top: the full rules go to the chase, so the rewriting of ``p(x, y)``

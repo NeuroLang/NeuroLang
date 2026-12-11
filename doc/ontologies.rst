@@ -150,6 +150,9 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``p(x, y) → p(y, x)``
    * - ``p a owl:TransitiveProperty``
      - ``p(x, y) ∧ p(y, z) → p(x, z)``
+   * - ``q owl:propertyChainAxiom (p1 … pn)``
+     - ``p1(x, y1) ∧ … ∧ pn(y(n-1), z) → q(x, z)``; ``q ⊑ p1`` for
+       ``n = 1``
    * - ``C owl:disjointWith D``, ``C ⊑ ¬D`` (``complementOf``), each
        pair of an ``owl:AllDisjointClasses``
      - ``C(x) ∧ D(x) → ⊥``, read for :ref:`ontologies-open-negation`
@@ -183,8 +186,8 @@ class, which leaves ``C ⊑ ∃p.⊤`` (``C(x) → ∃y aux(x, y)``,
 ``aux(x, y) → p(x, y)``) of a ``someValuesFrom`` and nothing of an
 ``allValuesFrom`` or a ``hasValue``; a member of an intersection that is a
 class expression is dropped.  A datatype range, as ``xsd:integer``, gives
-no constraint, and property chains, functional and reflexive properties are
-not read.  Dropping
+no constraint, and functional and reflexive properties are not read; a
+property chain with an anonymous property is dropped with a warning.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.
@@ -230,8 +233,8 @@ Two mechanisms
 
 A constraint is *full* if every variable of its head is in its body; it is
 *existential* otherwise.  Subclass, ``allValuesFrom``, ``hasValue``,
-annotation, property, ELI rules and ``aux(x, y) → p(x, y)`` constraints are
-full;
+annotation, property, property chain, ELI rules and ``aux(x, y) → p(x, y)``
+constraints are full;
 ``C(x) → ∃y aux(x, y)`` is existential.
 
 **The chase of full constraints.**  A full constraint is a Datalog rule:
@@ -445,8 +448,9 @@ transitivity, which the rewriting never applies.  With a symmetric and
 transitive ``headOf``, ``headOf('Juan', n1)`` and ``headOf(n1, 'Juan')``
 give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  The third
 is the rule of an ELI expression, as ``Adult(x) ∧ hasChild(x, y) ∧ Child(y)
-→ Parent(x)``: with ``Dean ⊑ Adult ⊓ ∃hasChild.Child``, a Dean is a Parent
-through the unnamed child it has, and is not returned.  Moreover,
+→ Parent(x)``, or of a property chain: with ``Dean ⊑ Adult ⊓
+∃hasChild.Child``, a Dean is a Parent through the unnamed child it has, and
+is not returned.  Moreover,
 a chain through unnamed values is lost too: with ``A ⊑ ∃p.B``, ``B ⊑
 ∃p.C`` and a transitive ``p``, ``ans(x) :- p(x, y), C(y)`` misses the
 instances of ``A``.  In general, a transitive property makes a certain
@@ -473,7 +477,11 @@ alternatives multiply.  The rewriting need not end at all when recursive
 whose head is a subclass of a class of its body, which an equivalence
 ``A ≡ B ⊓ ∃p.C`` is (``A ⊑ B``): a query atom ``B(y)`` on a variable out of
 the head is rewritten into ``A(y)``, then into ``B(y) ∧ p(y, z) ∧ C(z)``,
-and again.  The queries whose variables are all in the head are not
+and again.  The same holds of a property chain with its own property once in its
+body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor``, for a query atom
+``hasAncestor(x, y)`` with ``y`` out of the head (with the property twice, as
+in ``hasAncestor ∘ hasAncestor``, the chain is transitivity, which is never
+rewritten).  The queries whose variables are all in the head are not
 rewritten with the rule, the chase applies it.
 
 The same multiplication sets the time on (III).  With one instance of the

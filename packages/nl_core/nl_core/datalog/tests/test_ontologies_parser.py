@@ -964,3 +964,26 @@ def test_owl_thing_in_an_eli_expression_is_no_atom():
         " owl:Thing ] rdfs:subClassOf :B ."
     )
     assert _shapes(constraints) == {"p(x, y) -> B(x)"}
+
+
+def test_property_chain_axioms_are_rules():
+    """``q owl:propertyChainAxiom (p1 ... pn)`` is
+    ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z) → q(x, z)``; a chain of one property
+    is a sub-property axiom; an anonymous property or an empty chain
+    gives none."""
+    constraints = _parse_turtle(
+        ":hasUncle owl:propertyChainAxiom ( :hasParent :hasBrother ) ."
+        ":r owl:propertyChainAxiom ( :a :b :c ) ."
+        ":s owl:propertyChainAxiom ( :a ) .",
+    )
+    assert _shapes(constraints) == {
+        "hasParent(x, y) & hasBrother(y, z) -> hasUncle(x, z)",
+        "a(x, y) & b(y, z) & c(z, u) -> r(x, u)",
+        "a(x, y) -> s(x, y)",
+    }
+    constraints = _parse_turtle(
+        ":q owl:propertyChainAxiom ( :a [ owl:inverseOf :b ] ) ."
+        ":t owl:propertyChainAxiom () .",
+        warning="BNode",
+    )
+    assert constraints == {}
