@@ -1251,7 +1251,7 @@ svg { display: block; }
 .edge.probabilities path { stroke: var(--prob-b); stroke-width: 2.2; }
 .edge.given path { stroke-dasharray: 6 4; }
 .edge-label { font-size: 11px; fill: var(--neg); text-anchor: middle; }
-.faded { opacity: .15; }
+.faded { opacity: .35; }
 .selected .shape { stroke-width: 3; }
 ul { list-style: none; padding: 0; margin: .5rem 0; display: grid;
   gap: .2rem; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); }
@@ -1379,6 +1379,12 @@ zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
 const nodes = JSON.parse(document.getElementById("nodes").textContent);
 const svg = document.querySelector("svg");
 const detail = document.getElementById("detail");
+// Framed by the REPL, it is told how each rule combines its atoms, to put it
+// in words where the rule has no description of its own.
+if (window.parent !== window) parent.postMessage({
+  type: "neurolang-notes", notes: Object.fromEntries(Object.entries(nodes)
+    .filter(([, node]) => node.notes).map(([id, node]) => [id, node.notes])),
+}, "*");
 function upstream(id) {
   const seen = new Set([id]);
   for (let grew = true; grew;) {
@@ -1391,11 +1397,12 @@ function upstream(id) {
   }
   return seen;
 }
-function select(id) {
-  const kept = id === null ? null : upstream(id);
+function select(id, fromFrame = false, ids = [id]) {
+  const kept = id === null ? null
+    : new Set(ids.flatMap((one) => [...upstream(one)]));
   for (const n of svg.querySelectorAll(".node")) {
     n.classList.toggle("faded", kept !== null && !kept.has(n.dataset.id));
-    n.classList.toggle("selected", n.dataset.id === id);
+    n.classList.toggle("selected", ids.includes(n.dataset.id));
   }
   for (const e of svg.querySelectorAll(".edge"))
     e.classList.toggle("faded", kept !== null
@@ -1403,7 +1410,20 @@ function select(id) {
   const node = nodes[id];
   detail.textContent = node
     ? `${node.label} (${node.kind})\\n\\n${node.detail}` : "";
+  document.dispatchEvent(new CustomEvent("graph-select", { detail: id }));
+  // Framed by the REPL, the node is shown in its code box, whose caret in a
+  // rule selects the node of its head in turn.
+  if (id !== null && !fromFrame && window.parent !== window)
+    parent.postMessage({ type: "neurolang-locate", predicate: id }, "*");
 }
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (event.source !== window.parent || !data
+      || data.type !== "neurolang-select") return;
+  const ids = (Array.isArray(data.ids) ? data.ids : [data.id])
+    .filter((id) => Object.hasOwn(nodes, id));
+  if (ids.length) select(ids[0], true, ids);
+});
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");
   select(node ? node.dataset.id : null);
@@ -1418,10 +1438,30 @@ svg.addEventListener("keydown", (event) => {
 """
 
 
-def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
+# What the browser REPL is asked, by the page of the graph, to run: ``.plan``.
+PLAN_MESSAGE = "neurolang-plan"
+
+# The button that asks it, shown when the page is framed by the REPL.
+PLAN_OFFER = (
+    '<p id="plan-offer" hidden><button type="button" class="zoom">'
+    "Explain how it was evaluated</button> <span class=\"hint\">Runs the "
+    "query again, counting the rows of each step.</span></p>"
+    "<script>if (window.parent !== window) {"
+    "const offer = document.getElementById('plan-offer'); "
+    "offer.hidden = false; offer.querySelector('button').addEventListener("
+    f"'click', () => parent.postMessage({{ type: '{PLAN_MESSAGE}' }}, "
+    "'*'));}</script>"
+)
+
+
+def graph_page(
+    graph: QueryGraph, title: str, frame=None, extra: str = "",
+    before: str = "",
+) -> str:
     """
     Return the HTML page drawing *graph*, entitled *title*; with *frame*,
-    the rows of its answer, the distribution of its probabilities.
+    the rows of its answer, the distribution of its probabilities. The HTML
+    *extra* follows the graph, and *before* comes before it, under the title.
     """
     histogram = _histogram(graph, frame)
     layout = _layout(graph)
@@ -1440,7 +1480,7 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
     details = {
         node.id: {
             "label": node.label, "kind": KINDS[node.kind][0].lower(),
-            "detail": node.detail,
+            "detail": node.detail, "notes": "; ".join(node.notes),
         } for node in graph.nodes
     }
     data = json.dumps(details).replace("<", "\\u003c")
@@ -1459,7 +1499,7 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         '<meta name="viewport" content="width=device-width, '
         'initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{_STYLE}</style>"
-        f"</head><body><main><h1>{html.escape(title)}</h1>"
+        f"</head><body><main><h1>{html.escape(title)}</h1>{before}"
         '<p class="lead">Data on the left, the answer on the right. Click a '
         "node to see what it depends on.</p>"
         '<details class="how"><summary>How to read this</summary>'
@@ -1487,17 +1527,20 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         f'viewBox="0 0 {width:.0f} {height:.0f}" role="img" '
         f'aria-label="{html.escape(title)}"><defs>{markers}</defs>{body}'
         "</svg></div>"
-        f'<pre id="detail"></pre>{_chips(graph)}'
+        f'<pre id="detail"></pre>{_chips(graph)}{extra}'
         f'<script type="application/json" id="nodes">{data}</script>'
         f"</main><script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
         "</body></html>"
     )
 
 
-def last_query_page(app, title: str = "The last query") -> str:
+def last_query_page(
+    app, title: str = "The last query", extra: str = PLAN_OFFER,
+    before: str = "",
+) -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
-    has one."""
+    has one, then the HTML *extra*; the HTML *before* is under the title."""
     (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
@@ -1508,7 +1551,7 @@ def last_query_page(app, title: str = "The last query") -> str:
     frame = results[0].frame if len(results) == 1 and (
         app.results_query is app.last_query
     ) else None
-    return graph_page(graph, title, frame)
+    return graph_page(graph, title, frame, extra, before)
 
 
 @command(
@@ -1517,9 +1560,9 @@ def last_query_page(app, title: str = "The last query") -> str:
 )
 def cmd_graph(app, arg: str) -> None:
     """Show the graph of the last query."""
-    from neurolang_apps.utils.tui.session import _no_last_query
+    from neurolang_apps.utils.tui.session import no_last_query
 
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     try:
         page = last_query_page(app)

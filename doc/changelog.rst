@@ -19,6 +19,39 @@ Unreleased
 
 **New features:**
 
+- The MCP server's answers explain how the result was found: ``graph.html``
+  now has the query step by step, each rule with a sentence on how it
+  contributes over its text, linked to the graph, and the plan of each
+  rule as ``.plan`` shows it (run in a child process bounded like a query;
+  ``mcp.explain_plan: false`` leaves it out), and the interactive viewer shows
+  that page under the image; an answer without a brain image has that page
+  for its viewer, and every answer asks the client to give the user the viewer,
+  the query and the citations. The interactive viewer is laid out as the REPL
+  (a card of controls beside a card of views, in the REPL's colours).
+
+- ``.describe [QUERY]`` and the *Describe* button describe what is in the query
+  box, keeping its own ``%`` comment lines, and each sentence of the summary
+  links to the rules it talks about, in the box, the rule list and the graph.
+
+- ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
+  tab) shows how the last query was evaluated, under its graph: the relational
+  algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
+  the SPARQL queries its live relations sent to endpoints.  The
+  steps of ``.ra`` whose rows an endpoint gave for part of a plan read
+  ``from ENDPOINT (relations)``.
+  In the REPL the graph, the plans and the code are linked: clicking a node of
+  the graph marks the plans of its rule and selects the rule in the code box,
+  clicking a plan selects its node and rule, and the caret in a rule of the box
+  selects its node.
+  The *Summary* of an answer of the assistant, now *In plain words*, lists the
+  rules in words (the comment line above each rule, else how the graph says the
+  rule combines its atoms), linked to the rule in the box and the node of the
+  graph the same way.
+  The new ``.describe`` command, and the page's *Describe* button, put the last
+  query in words, a summary and a comment line on each rule, for any query.
+  *In plain words* says it is written by the assistant and can be wrong, and a
+  failed *Describe* keeps the previous result in the page.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a

@@ -373,7 +373,7 @@ class PlanDisplay:
     def print_rule(
         self, rule, conjunction, symbol_table, ra_code, leaf_sizes=None,
         column_roles=None, leaf_arities=None, notes=(), delta_symbols=(),
-        fresh_map=None, row_counts=None,
+        fresh_map=None, row_counts=None, sources=None,
     ):
         """
         Print the ``--show-ra`` block of a rule.
@@ -391,7 +391,9 @@ class PlanDisplay:
         current iteration and printed as ``Δp``. ``fresh_map`` maps fresh
         variables to the names they are already displayed with.
         ``row_counts`` maps the ``id`` of plan nodes to the number of rows
-        they produced.
+        they produced. ``sources`` maps the ``id`` of the leaves holding the
+        rows a source gave for part of the plan to the name they are
+        printed with.
         """
         fresh_map = dict(fresh_map or {})
         if rule is not None:
@@ -403,7 +405,7 @@ class PlanDisplay:
             conjunction, symbol_table, ra_code, leaf_sizes=leaf_sizes,
             column_roles=column_roles, leaf_arities=leaf_arities,
             delta_symbols=delta_symbols, fresh_map=fresh_map,
-            row_counts=row_counts,
+            row_counts=row_counts, sources=sources,
         )
 
     def conditional_text(self, numerator, denominator, fresh_map):
@@ -454,7 +456,7 @@ class PlanDisplay:
     def print_plan(
         self, conjunction, symbol_table, ra_code, leaf_sizes=None,
         column_roles=None, leaf_arities=None, delta_symbols=(),
-        fresh_map=None, row_counts=None,
+        fresh_map=None, row_counts=None, sources=None,
     ):
         """
         Print the RA plan ``ra_code`` (see :meth:`print_rule`).
@@ -465,6 +467,7 @@ class PlanDisplay:
         name_map = self.name_map(conjunction, symbol_table)
         for symbol in delta_symbols:
             name_map[symbol] = "Δ" + self.symbol_name(symbol)
+        name_map.update(sources or {})
         print(pretty_repr(
             ra_code, name_map=name_map, leaf_sizes=leaf_sizes,
             fresh_map=fresh_map, column_roles=column_roles,
@@ -559,6 +562,10 @@ class RulePlan:
     rows : dict
         number of rows each node of the plan produced, by ``id`` of the
         node, summed over the iterations (``analyze`` mode only).
+    sources : dict
+        names of the leaves of the plan holding the rows a source gave for
+        part of it (``from http://… (worksFor, name)``), by ``id`` of
+        the leaf.
 
     """
 
@@ -570,6 +577,7 @@ class RulePlan:
     iterations: list
     body_code: Expression = None
     rows: dict = field(default_factory=dict)
+    sources: dict = field(default_factory=dict)
 
 
 def aggregation_plan(rule, ra_code):
@@ -763,6 +771,8 @@ class ShowRAChaseMixin:
             predicates, symbol_table, restriction_instance,
             None if pushed is translated else pushed,
         )
+        if pushed is not translated:
+            plan.sources.update(self._pushed_names(pushed))
         substitutions = super().obtain_substitutions(
             iter(predicates), instance, restriction_instance, columns=columns,
             aggregation=aggregation,
@@ -773,6 +783,27 @@ class ShowRAChaseMixin:
             # Evaluated outside execute_chase: print right away.
             self._print_rule_plans(self._show_ra_current_rule, [plan])
         return substitutions
+
+    def _pushed_names(self, pushed):
+        """
+        Name the leaves of ``pushed``, a plan with parts replaced by the
+        rows their source gave for them, after the source and the
+        relations of the part, by ``id`` of the leaf.
+        """
+        asked = {
+            id(rows): key
+            for key, rows in self._shared_cache("pushed_rows").items()
+        }
+        names = {}
+        for node in plan_nodes(pushed):
+            if id(node) in asked:
+                source, part, _ = asked[id(node)]
+                relations = sorted({
+                    self.show_ra_display.symbol_name(leaf)
+                    for leaf in plan_nodes(part) if isinstance(leaf, Symbol)
+                })
+                names[id(node)] = f"from {source} ({', '.join(relations)})"
+        return names
 
     def _count_show_ra_rows(self, plan, symbol_table, substitutions):
         """
@@ -915,7 +946,7 @@ class ShowRAChaseMixin:
                 leaf_arities=plan.leaf_arities,
                 notes=notes,
                 delta_symbols=plan.deltas,
-                row_counts=plan.rows,
+                row_counts=plan.rows, sources=plan.sources,
             )
 
     def _show_ra_leaf_sizes(self, predicates, symbol_table):

@@ -1084,7 +1084,7 @@ def cmd_credits(app, arg: str) -> None:
         app.console.print(f"- {text}", markup=False, soft_wrap=True)
 
 
-def _no_last_query(app) -> bool:
+def no_last_query(app) -> bool:
     """Print a message and return True if no query has been run yet."""
     if app.last_query is None:
         app.console.print("[yellow]No query has been run yet.[/yellow]")
@@ -1133,7 +1133,7 @@ def rerun_last_query(app, **flags) -> None:
     such as ``dry_run``; errors and warnings are reported as when it
     first ran.
     """
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     (program,) = app.last_query
     try:
@@ -1257,7 +1257,7 @@ def cmd_datalog(app, arg: str) -> None:
     if arg.strip():
         _print_datalog_of(app, arg.strip())
         return
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     (program,) = app.last_query
     try:

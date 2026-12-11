@@ -905,6 +905,28 @@
   matchMedia('(prefers-color-scheme: light)').addEventListener(
     'change', applyTheme);
 
+  /* The explanation, a page in a frame of its own: it is as tall as it says
+   * and has the theme of this page, which it is sent when it changes. */
+  var nested = document.getElementById('explanation-frame');
+  if (nested) {
+    var sendTheme = function () {
+      var theme = document.documentElement.dataset.theme;
+      if (theme) nested.contentWindow.postMessage(
+        {type: 'neurolang-theme', theme: theme}, '*');
+    };
+    window.addEventListener('message', function (event) {
+      var data = event.data;
+      if (event.source === nested.contentWindow && data &&
+          data.type === 'neurolang-height' &&
+          Number.isFinite(data.height)) {
+        nested.style.height = data.height + 'px';
+      }
+    });
+    window.addEventListener('neurolang-theme', sendTheme);
+    nested.addEventListener('load', sendTheme);
+    sendTheme();  // it may have loaded before this script ran
+  }
+
   function redraw() {
     var scales = viewer.layers.map(function (layer, l) { return scale(l); });
     scales.forEach(function (s, l) { applyLayer(l, s); });

@@ -32,7 +32,10 @@ from typing import Callable, Optional
 from neurolang_apps.utils import engine_registry
 
 from . import prompts
-from .comments import comment_rules, commented_query
+from .comments import (
+    SENTENCE_INSTRUCTIONS, comment_rules, comment_text, numbered_rules,
+    parse_sentences, rule_name, split_rules,
+)
 from .config import AssistantConfig, ProviderConfig, cost
 from .context import EngineContext
 from .examples import load_examples, select_examples
@@ -121,7 +124,8 @@ class AgentResult:
     to keep, see :data:`~.validation.MAX_KEPT_CELLS`), so that it need not
     be run again to be shown. *out_of_steps* is set when the ReAct agent
     ran out of steps before a final answer, and its query is only the
-    last that gave rows.
+    last that gave rows. A description has its *sentences*, each
+    ``{"text": ..., "rules": [head names]}`` of the rules it talks about.
     """
 
     query: str = ""
@@ -139,6 +143,7 @@ class AgentResult:
     verification: str = ""
     frames: Optional[list] = field(default=None, repr=False)
     out_of_steps: bool = False
+    sentences: list = field(default_factory=list)
 
 
 @dataclass
@@ -615,19 +620,70 @@ class Agent:
         result.steps.append(step)
         self.on_step(step)
 
-    def explain(self, query: str, rows: str = "") -> str:
+    def explain(
+        self, query: str, rows: str = "", result=None, instruction: str = ""
+    ) -> str:
         """
         Return *query* in English, as the check of an answer reads it back
         (see :func:`~.prompts.back_translation_request`); *rows* are the
-        first rows of its answer, if given.
+        first rows of its answer, if given. Its usage is counted in
+        *result*, if given; the *instruction* is added to the request.
         """
         return self._complete(
-            AgentResult(language=self.language),
+            result or AgentResult(language=self.language),
             prompts.back_translation_request(
                 query, self.language, self.context.schema_summary(), rows,
                 self._engine_text(self.description, "description"),
+                instruction,
             ),
         ).text.strip()
+
+    def describe(self, query: str, question: str = "") -> AgentResult:
+        """
+        Return the *query* in words, in a result whose ``sentences`` are
+        its description, each with the rules it talks about, and
+        ``explanation`` those joined (:meth:`_sentences`; the query in
+        English, :meth:`explain`, if the reply is not such sentences),
+        and whose ``commented`` is the query with a comment line on each
+        rule (:meth:`_comment`, for the *question* it answers, if known;
+        empty if that failed, or if the model explained nothing).
+        """
+        start = time.perf_counter()
+        self.asked = 0
+        result = AgentResult(language=self.language, query=query, valid=True)
+        try:
+            self._sentences(result)
+        except ValueError:  # not the sentences asked: a paragraph
+            result.explanation = self.explain(
+                query, result=result, instruction=prompts.DESCRIPTION
+            )
+        if result.explanation:
+            self._comment(result, question)
+        result.seconds = time.perf_counter() - start
+        return result
+
+    def _sentences(self, result: AgentResult) -> None:
+        """
+        Put in *result* the sentences describing its query, in one
+        request, each with the heads of the rules it talks about. A
+        :class:`ValueError` tells the reply is not valid sentences.
+        """
+        found = split_rules(result.query, comments=True)
+        reply = self._complete(result, prompts.back_translation_request(
+            numbered_rules(["\n".join([*a, r]) for a, r in found]),
+            self.language, self.context.schema_summary(), "",
+            self._engine_text(self.description, "description"),
+            f"{prompts.DESCRIPTION}\n{SENTENCE_INSTRUCTIONS}",
+        ))
+        names = [rule_name(rule) for _, rule in found]
+        sentences = [
+            {"text": text, "rules": list(dict.fromkeys(
+                names[n - 1] for n in numbers if names[n - 1]
+            ))}
+            for text, numbers in parse_sentences(reply.text, len(found))
+        ]
+        result.sentences = sentences
+        result.explanation = " ".join(s["text"] for s in sentences)
 
     def _user_message(self, question: str) -> str:
         """Return the message asking for *question*, or, if a previous
@@ -760,21 +816,22 @@ class Agent:
         Ask the model for a comment line on each rule of the query of
         *result* and write it commented in ``result.commented``.
 
-        The query itself is unchanged; a request that fails, or a reply
-        without a comment per rule, leaves ``commented`` empty and is
-        reported as a step.
+        The query itself is unchanged, with a note above each rule that
+        has no comment, its other lines left as written; a request that
+        fails, or a reply without a comment per rule, leaves ``commented``
+        empty and is reported as a step.
         """
         try:
-            rules, notes = comment_rules(
+            _, notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
-                question, result.query,
+                question, result.query, result.explanation,
             )
         except (LLMError, ValueError) as exc:
             self._step(result, AgentStep(
                 "", "comment_rules", {}, f"No comments: {exc}"
             ))
             return
-        result.commented = commented_query(rules, notes)
+        result.commented = comment_text(result.query, notes)
         self._step(result, AgentStep(
             "", "comment_rules", {}, result.commented
         ))

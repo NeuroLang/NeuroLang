@@ -68,7 +68,7 @@ def run_command(app, line: str) -> None:
     A line ``.name(...)`` whose name is not a dot-command is a Datalog
     command of the engine, run as a Datalog statement.
     """
-    name, _, arg = line.strip().partition(" ")
+    name, arg = (line.strip().split(None, 1) + [""])[:2]
     cmd = COMMANDS.get(name.lower())
     if cmd is None and _ENGINE_COMMAND.match(line.strip()):
         app._execute_and_display(line.strip())

@@ -618,6 +618,7 @@ class WebRepl:
         self._frames = []
         self._graph = ""
         answered = self.app.assistant.last_run
+        used = self.app.assistant.last_usage
         query = self.app.last_query
         returned = _viewers_returned() if self.html else nullcontext([])
         with returned as viewers:
@@ -638,8 +639,9 @@ class WebRepl:
         run = self.app.assistant.last_run
         self._rated = self._what_is_rated(text, run is not answered)
         tokens = {}
-        if run is not None and run is not answered:
-            _, result, provider, _ = run
+        usage = self.app.assistant.last_usage
+        if usage is not None and usage is not used:
+            result, provider = usage
             tokens = {
                 "input": result.usage.get("input", 0),
                 "output": result.usage.get("output", 0),

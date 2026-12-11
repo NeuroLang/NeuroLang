@@ -418,6 +418,32 @@ def test_the_steps_of_the_assistant_are_sent_while_it_works(repl):
     assert sent == []
 
 
+def test_a_describe_reply_carries_its_tokens(repl):
+    from neurolang_apps.utils.llm.tests.fakes import ScriptedClient
+
+    repl.set_llm("anthropic", SECRET, model="claude-test")
+    repl.submit("ans(x) :- person(x, n)")
+    repl.app.assistant.client = ScriptedClient(
+        ['[{"sentence": "Everyone with a name.", "rules": [1]}]', COMMENTS]
+    )
+    reply = repl.submit(".describe")
+    assert not reply.failed
+    assert {k: reply.tokens[k] for k in ("input", "output", "calls")} == {
+        "input": 20, "output": 10, "calls": 2}
+
+
+def test_describe_takes_the_text_of_the_box_under_its_command(repl):
+    from neurolang_apps.utils.llm.tests.fakes import ScriptedClient
+
+    repl.set_llm("anthropic", SECRET, model="claude-test")
+    repl.app.assistant.client = ScriptedClient([
+        '[{"sentence": "Everyone.", "rules": [1]}]', '["All of them"]',
+    ])
+    reply = repl.submit(".describe\nans(x) :- person(x, n)")
+    assert not reply.failed
+    assert reply.prompt == "% All of them\nans(x) :- person(x, n)"
+
+
 def test_react_gives_the_result_in_the_reply_and_enter_does_not_run_it_again(
     repl, monkeypatch
 ):

@@ -6,8 +6,13 @@ import pytest
 
 from ..agent import ReactAgent
 from ..comments import (
+    comment_rules,
+    comment_text,
+    parse_comments,
     commented_query,
     parse_comments,
+    parse_sentences,
+    rule_name,
     split_rules,
 )
 from ..validation import check_query
@@ -98,3 +103,120 @@ def test_no_comments_without_a_valid_query(nl):
     react, _ = _react(nl, ["I do not know."], max_steps=1)
     result = react.run("Which studies mention pain?")
     assert not result.valid and len(react.client.requests) == 1
+
+
+def test_split_rules_pairs_each_rule_with_the_comments_above_it():
+    query = (
+        "% about p\n% more\np(x) :- q(x, (\n  1))\n"
+        "ans(x) :-\n% inside the rule\n    p(x)"
+    )
+    assert split_rules(query, comments=True) == [
+        (["% about p", "% more"], "p(x) :- q(x, (\n  1))"),
+        ([], "ans(x) :-\n    p(x)"),
+    ]
+    assert split_rules(query) == [
+        "p(x) :- q(x, (\n  1))", "ans(x) :-\n    p(x)",
+    ]
+
+
+def test_rule_name_is_the_predicate_of_the_head():
+    assert rule_name("ans(x) :- p(x)") == "ans"
+    assert rule_name("`my_pred`(x) :- p(x)") == "my_pred"
+    assert rule_name("p(x) :: 0.5 :- q(x)") == "p"
+
+
+def test_parse_sentences():
+    text = (
+        '```json\n[{"sentence": " Pain\\n studies. ", "rules": [1, 2]}]'
+        "\n```"
+    )
+    assert parse_sentences(text, 2) == [("Pain studies.", [1, 2])]
+    for bad in (
+        '[{"sentence": "x", "rules": [3]}]',
+        '[{"sentence": "x", "rules": [0]}]',
+        '[{"sentence": "x", "rules": ["1"]}]',
+        '[{"sentence": " ", "rules": [1]}]',
+        '[{"sentence": "x"}]', '["x"]', "[]", "Sure!", "[{",
+    ):
+        with pytest.raises(ValueError):
+            parse_sentences(bad, 2)
+
+
+def test_commented_rules_are_not_asked_again():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": '["new"]'})
+
+    query = "% mine\np(x) :- q(x)\nans(x) :- p(x)"
+    rules, notes = comment_rules(complete, "?", query)
+    assert commented_query(rules, notes) == (
+        "% mine\np(x) :- q(x)\n% new\nans(x) :- p(x)"
+    )
+    assert "1. ans(x)" in asked[0][-1]["content"]
+    asked.clear()
+    commented = commented_query(rules, notes)
+    rules, notes = comment_rules(complete, "?", commented)
+    assert not asked and commented_query(rules, notes) == commented
+
+
+def test_the_comments_are_asked_for_the_general_idea_first():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": json.dumps(["a"] * len(rules))})
+
+    rules = ["p(x) :- q(x)", "ans(x) :- p(x)"]
+    comment_rules(complete, "Which?", "\n".join(rules), "Idea.")
+    system, user = asked[0][0]["content"], asked[0][-1]["content"]
+    assert "general idea" in system
+    assert user.index("Idea.") < user.index("1. p(x)")
+    rules = rules[:1]
+    comment_rules(complete, "Which?", rules[0])
+    assert "General idea" not in asked[1][-1]["content"]
+
+
+TEXT = (
+    "% header\n% about p\np(x) :- q(x)\n\nans(x) :-\n   % pick\n"
+    "   p(x)\n% TODO later\n% old(x) :- foo(x)"
+)
+
+
+def test_comment_text_adds_only_the_missing_notes_in_the_text():
+    def complete(messages):
+        return type("Reply", (), {"text": '["the answer"]'})
+
+    _, notes = comment_rules(complete, "?", TEXT)
+    commented = comment_text(TEXT, notes)
+    lines = commented.splitlines()
+    assert [n for n in lines if n not in TEXT.splitlines()] == [
+        "% the answer"
+    ]
+    assert lines.index("% the answer") + 1 == lines.index("ans(x) :-")
+    assert [n for n in lines if n != "% the answer"] == TEXT.splitlines()
+    _, notes = comment_rules(complete, "?", commented)
+    assert comment_text(commented, notes) == commented
+
+
+def test_a_commented_out_rule_is_no_description_of_the_next_rule():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": '["new"]'})
+
+    query = "% old(x) :- foo(x)\nans(x) :- p(x)"
+    _, notes = comment_rules(complete, "?", query)
+    assert asked and comment_text(query, notes) == (
+        "% old(x) :- foo(x)\n% new\nans(x) :- p(x)"
+    )
+
+
+def test_a_long_comment_is_cut_at_a_word_with_an_ellipsis():
+    long = " ".join(["word"] * 200)
+    (cut,) = parse_comments(json.dumps([long]), 1)
+    assert cut.endswith("\N{HORIZONTAL ELLIPSIS}") and len(cut) <= 401
+    assert cut[:-1].split() == ["word"] * len(cut[:-1].split())
+    assert parse_comments('["short"]', 1) == ["short"]

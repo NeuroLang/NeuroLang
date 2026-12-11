@@ -61,11 +61,12 @@ from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
-from neurolang_apps.utils.tui import nifti, query_graph
+from neurolang_apps.utils.tui import nifti
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
     previous_attempt, run_outcome, without_left_out,
 )
+from neurolang_apps.utils.tui.query_plan import explanation_page
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
 from neurolang_apps.utils.tui.web import WebRepl
@@ -90,7 +91,8 @@ log = logging.getLogger("neurolang_apps.mcp")
 # The dot-commands ``repl`` refuses: those of the server's own assistant,
 # which would run a model of the machine's configuration, the client's
 # model being the assistant.
-REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine"})
+REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine",
+                              ".describe"})
 
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
@@ -135,12 +137,25 @@ Call the tools of this server, and those that do not depend on each other
 (several search_values) in the same turn. final_answer runs the query and
 checks it as run_query does, sending back one that fails or gives no rows:
 give a query you are confident of to final_answer directly, run_query only
-one you are unsure of. In final_answer give, besides the query and its
-explanation, `question`, the question it answers, and `comments`: one short
-line (at most 15 words) for each rule of the query, in order, saying what it
-computes. When a query gives no rows or unexpected ones, `inspect` shows the
-rows of each rule and the atom that empties a rule; `why` gives the
-derivation of a row."""
+one you are unsure of. In final_answer give, besides the query, its
+explanation, the general idea of the query, in two or three sentences,
+`question`, the question it answers, and `comments`: for each rule of the
+query, in order, one or two sentences (at most 40 words) that read in order
+tell the query as a story, in terms of the question, for a reader who does
+not program: "First ..." what the rule starts from and keeps, "Then ..." what
+it takes from the rule before, "Finally ..." what the answer holds; name the
+thresholds, terms and relations the rule uses. When a query gives no rows or
+unexpected ones, `inspect` shows the rows of each rule and the atom that
+empties a rule; `why` gives the derivation of a row. Only final_answer gives
+the user the interactive viewer, the query and the citations: always end with
+it, never answer from the rows of run_query or repl alone, and in your reply
+give the user the viewer link, the query and the citations it returned."""
+
+# The last line of an answer, for the client's model: its reply to the user.
+REPLY_NOTE = (
+    "_In your reply, give the user the viewer link, the query above and how "
+    "to cite NeuroLang._"
+)
 
 # In place of the instructions, the syntax and the guidance of an ask with
 # brief set: the client has them from an earlier ask.
@@ -691,8 +706,22 @@ class McpSession:
         ]
         self.answers[answer.id] = answer
         self._toolbox = None
+        # the plan runs the query again, confined as any query, in a child
+        # process bounded in time and memory like a query of the session
+        config = self.config
+        page = ""
+        try:  # the answer stands without its explanation
+            page = explanation_page(
+                app, answer.explanation, answer.commented,
+                self.limits["explain_plan"], _heading(answer) or "The query",
+                lambda function: validation.in_child(
+                    function, config.query_timeout, config.query_memory_mb
+                ),
+            )
+        except Exception:
+            pass
         with lifted():  # the server writes the answer's files
-            images = self._files(repl, answer)
+            images = self._files(repl, answer, page)
         answer.links = links = dict(sorted(
             answer.links.items(), key=lambda item: _link_rank(item[0])
         ))
@@ -715,6 +744,7 @@ class McpSession:
         text.append("### Files\n" + "\n".join(
             f"- [{_link_title(name)}]({link})" for name, link in links.items()
         ))
+        text.append(REPLY_NOTE)
         text.append("### How to cite NeuroLang\n" + "\n".join(
             f"{n}. {citation}" for n, citation in enumerate(citations, 1)
         ))
@@ -740,17 +770,18 @@ class McpSession:
             },
         )
 
-    def _files(self, repl, answer: Answer):
+    def _files(self, repl, answer: Answer, explanation: str = ""):
         """
         Write the files of the result of *answer* in its folder and keep
         their links: the query, its rows, its images and their viewer, and
-        its graph; return the glass brains of its first images.
+        its graph, the page of its *explanation*; return the glass brains
+        of its first images.
         """
         app = repl.app
         folder = self.store.folder(answer.id)
         links = answer.links
         # the question the answer is for heads its pages, images and query
-        heading = f"{answer.id}: {answer.question}" if answer.question else ""
+        heading = _heading(answer)
         query = folder / "query.dl"
         query.write_text("".join(
             f"% {_one_line(line, 1000)}\n"
@@ -773,7 +804,7 @@ class McpSession:
                 page = nifti.viewer_page(
                     app, layers, request, heading or nifti.view_title(
                         request, layers[0][1], titles
-                    ), **extra
+                    ), explanation=explanation, **extra
                 )
                 view = folder / "view.html"
                 view.write_text(page, encoding="utf-8")
@@ -805,17 +836,20 @@ class McpSession:
                         links[brain.stem] = self.store.link(brain)
                 except Exception:  # the answer stands without its image
                     pass
-        try:
+        if explanation:
             graph = folder / "graph.html"
-            graph.write_text(
-                query_graph.last_query_page(app, heading or "The query"),
-                encoding="utf-8",
+            graph.write_text(explanation, encoding="utf-8")
+            # an answer without a brain has this page for its viewer
+            links["graph" if PRIMARY_LINK in links else PRIMARY_LINK] = (
+                self.store.link(graph)
             )
-            links["graph"] = self.store.link(graph)
-        except Exception:  # a query without a graph
-            pass
         repl.output()  # what making them said, of files moved since
         return images
+
+
+def _heading(answer: Answer) -> str:
+    """Return the question the *answer* is for, to head its pages."""
+    return f"{answer.id}: {answer.question}" if answer.question else ""
 
 
 # The styles of the page of the answers of a session (see index_page): the
@@ -837,7 +871,7 @@ LINKS = {
     "glass": ("glass brain (PNG)", "image/png"),
     "result": ("NIfTI image", "application/gzip"),
     "rows": ("rows (CSV)", "text/csv"),
-    "graph": ("graph of the query", "text/html"),
+    "graph": ("explanation of the query (graph, plan)", "text/html"),
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
@@ -1420,9 +1454,10 @@ def server(session: McpSession):
     @mcp.tool(
         title="Give the final answer",
         annotations=_hints(read_only=False, open_world=open_world),
-        description=described["final_answer"] + " With a comment, one "
-        "short line, for each rule of the query, in order, and the "
-        "question it answers as question. Once accepted, "
+        description=described["final_answer"] + " With a comment, a short "
+        "narrative of one or two sentences, for each rule of the query, in "
+        "order, on how it contributes to the explanation, and the question "
+        "it answers as question. Once accepted, "
         "returns the commented query, its rows, images and links to the "
         "viewer and the files of the result: show them to the user, and "
         "always end your reply with the links, the viewer's first, and the "
@@ -1431,8 +1466,10 @@ def server(session: McpSession):
     async def final_answer(
         query: str, explanation: str,
         comments: Annotated[list[str], Field(
-            description="One short line for each rule of the query, in "
-            "order, saying what it computes."
+            description="For each rule of the query, in order, one or two "
+            "sentences (at most 40 words) that read in order tell the query "
+            "as a story: First ..., Then ..., Finally what the answer holds; "
+            "name the thresholds, terms and relations the rule uses."
         )],
         question: Annotated[str, Field(
             description="The question the query answers."

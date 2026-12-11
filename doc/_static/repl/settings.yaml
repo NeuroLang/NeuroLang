@@ -33,6 +33,16 @@ history:
   endpoint_width: 60    # characters of such an endpoint's address, and of its query, on a line of the menu
   endpoint_live: live   # the word marking a live endpoint on a line of the menu
 
+summary:                # the summary of the query, above its code
+  describe_command: .describe  # what its Describe button runs: the query in words, and a line on each rule
+  describing: "Describing…"    # the label of that button while the assistant works
+  caveat: "Written by the assistant, it can be wrong."   # under the heading of the summary
+  rules_hint: "Click a sentence, or a rule below, to see it in the query and the graph"   # and what its list of rules is for
+  stale: "The query changed since this was written. Press Describe to update."   # shown when the box no longer holds the query the summary is of
+
+graph:                  # the page of the graph of a query, in the Graph tab
+  plan_command: .plan  # what its button runs: the plans of the query and the SPARQL it sent
+
 guide:
   relations_shown: 200  # the relations listed, before the filter
 

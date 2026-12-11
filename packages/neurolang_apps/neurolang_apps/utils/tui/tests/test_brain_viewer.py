@@ -169,13 +169,27 @@ class TestPage:
         is fixed to dark."""
         style = html.split("<style>")[1].split("</style>")[0]
         assert ":root[data-theme=light]" in style
-        assert "prefers-color-scheme" in style
-        for rule in ("body {", "input, select, button {", "#readout b {"):
+        assert "prefers-color-scheme" in html  # its head script
+        for rule in (
+            "\n  body {", "input, select, button {", "#readout b {"
+        ):
             body = style.split(rule)[1].split("}")[0]
             assert "var(--" in body and "#" not in body
         assert "'neurolang-theme'" in html
         assert "'neurolang-height'" in html
         assert "parent.postMessage" in html
+
+    def test_the_page_is_laid_out_for_a_phone_as_for_the_repl(self, html):
+        """The image first on a narrow page, touch-sized fields, the
+        accent and the field border of the REPL's pages, and the frame of
+        the explanation told the theme as soon as the page can hear it
+        (it may have said its height before)."""
+        style = html.split("<style>")[1].split("</style>")[0]
+        assert "#stage { order: -1; }" in style
+        assert "@media (pointer: coarse)" in style and "44px" in style
+        assert "accent-color: var(--accent)" in style
+        assert "border: 1px solid var(--control)" in style
+        assert "    sendTheme();  // it may have loaded" in html
 
     def test_the_canvas_and_the_colour_bar_follow_the_theme(self, html):
         script = html.split("<script>")[-1]
@@ -237,6 +251,24 @@ class TestPage:
         assert layer["threshold"] == 95.0
         assert layer["thresholdMode"] == "percentile"
 
+    def test_the_explanation_is_a_frame_of_its_escaped_page(self):
+        import html as htmllib
+        import re
+
+        page = '<html><body><p class="a">x & y</p></body></html>'
+        args = dict(title="t", threshold=0.5, cmap=None, symmetric=False)
+        image = _image(np.ones((2, 2, 2), np.float32))
+        shown = brain_viewer.viewer_html(
+            image, None, explanation=page, **args
+        )
+        (srcdoc,) = re.findall(
+            r'<iframe id="explanation-frame"[^>]* srcdoc="([^"]*)"', shown
+        )
+        assert htmllib.unescape(srcdoc) == page and page not in shown
+        assert "<iframe" not in brain_viewer.viewer_html(
+            image, None, **args
+        )
+
     def test_title_is_escaped(self, html):
         assert "<title>signed &lt;map&gt;</title>" in html
 
@@ -247,8 +279,8 @@ class TestPage:
         ).read_text(encoding="utf-8")
         assert bundle in html
         assert "<script src" not in html
-        # the data, the hooks of the frame, NiiVue and the viewer
-        assert html.count("</script>") == 4
+        # the theme, the data, the hooks of the frame, NiiVue and the viewer
+        assert html.count("</script>") == 5
 
     def test_no_external_urls(self, html):
         """No URL outside the NiiVue bundle, whose comments have some,
@@ -257,7 +289,9 @@ class TestPage:
             Path(brain_viewer.__file__).parent / "static" / "niivue"
             / "niivue.umd.js"
         ).read_text(encoding="utf-8")
-        page = html.replace(bundle, "")
+        page = html.replace(bundle, "").replace(
+            "xmlns='http://www.w3.org/2000/svg'", ""  # of the icons' data URIs
+        )
         assert not re.search(
             r'https?://|//cdn|\bsrc=|\bhref=(?!"data:)', page
         )

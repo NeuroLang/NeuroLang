@@ -8,7 +8,7 @@
  * own, with no theme sent, it follows the system's.
  */
 (function () {
-  var root = document.documentElement;
+  var root = document.documentElement, said = -1, tell = function () {};
   window.addEventListener('message', function (event) {
     var data = event.data;
     if (event.source !== window.parent || !data ||
@@ -16,14 +16,16 @@
         (data.theme !== 'light' && data.theme !== 'dark')) return;
     root.dataset.theme = data.theme;
     window.dispatchEvent(new CustomEvent('neurolang-theme', { detail: data.theme }));
+    said = -1;  // the page showing this one may have missed the height
+    tell();
   });
   if (window.parent === window || !window.ResizeObserver) return;
   root.style.overflow = 'hidden';
-  var said = -1;
-  new ResizeObserver(function () {
+  tell = function () {
     var height = Math.ceil(root.getBoundingClientRect().height);
     if (height === said) return;
     said = height;
     parent.postMessage({ type: 'neurolang-height', height: height }, '*');
-  }).observe(root);
+  };
+  new ResizeObserver(tell).observe(root);
 })();

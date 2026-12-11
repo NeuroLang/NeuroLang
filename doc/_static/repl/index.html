@@ -184,7 +184,20 @@
   #summary strong { display: flex; align-items: center; gap: .35rem; color: var(--teal); font-size: .8125rem; }
   #summary p { margin: .2rem 0 0; }
   #summary p:empty { display: none; }
+  #summary-text.stale { opacity: .6; }
+  #summary-stale:empty { display: none; }
   #summary-reads { font-style: italic; }
+  #summary-rules { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .25rem; }
+  #summary-rules:empty { display: none; }
+  #summary-rules button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; padding: .25rem .4rem; border-radius: 4px; border-left: 3px solid transparent; }
+  #summary-text button { all: unset; cursor: pointer; border-radius: 4px; }
+  #summary-text button, #summary-text button:hover { text-decoration: underline dotted; text-underline-offset: .2em; }
+  #summary-rules button:hover, #summary-rules button:focus-visible, #summary-text button:hover, #summary-text button:focus-visible { background: color-mix(in srgb, var(--teal) 12%, transparent); }
+  #summary-rules button:focus-visible, #summary-text button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+  #summary-rules button[aria-current=true] { border-left-color: var(--teal); background: color-mix(in srgb, var(--teal) 18%, transparent); }
+  #summary-text button[aria-current=true] { background: color-mix(in srgb, var(--teal) 18%, transparent); }
+  #summary-rules code { font-size: .75rem; margin-left: .35rem; opacity: .75; }
+  #summary-rules .automatic { font-style: italic; opacity: .85; }
   /* The code box: a transparent textarea over a <pre> with the same text, coloured. */
   .editor { position: relative; }
   .editor pre, .editor textarea { margin: 0; padding: .7rem 2.5rem .7rem .85rem; border: 1px solid var(--control); border-radius: var(--radius); font: 13.5px/1.6 var(--mono); tab-size: 4;
@@ -346,6 +359,7 @@
   #fatal button { justify-self: start; }
   #out { overflow-x: auto; background: var(--term); border-radius: var(--radius); color: #e8eef9; }
   #out:empty { display: none; }
+  #out > div:has(> .repl-output:only-child code:empty) { display: none; } /* the empty output of a statement that shows a page */
   #out > div { padding: .6rem .8rem; }
   #out pre { margin: 0; font-size: 12.5px; }
   #out.failed pre { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -622,9 +636,12 @@
           <select id="history" aria-label="History"><option value="">History</option></select>
         </div>
         <section id="summary" hidden aria-label="What the query does">
-          <strong><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>Summary</strong>
+          <strong><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>In plain words</strong>
           <p id="summary-question" class="note"></p>
-          <p id="summary-text"></p>
+          <p id="summary-about" class="note"></p>
+          <p id="summary-text" aria-live="polite"></p>
+          <p id="summary-stale" class="note"></p>
+          <ol id="summary-rules" aria-label="The rules of the query, in words: select one to see it in the query and in the graph"></ol>
           <p id="summary-reads" class="note"></p>
           <p id="summary-warning" class="agent-bad" role="alert"></p>
         </section>
@@ -638,7 +655,7 @@
           <button id="run" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Run</button>
           <button id="stop" type="button" hidden title="Stop the query: the engine restarts, with your rules">Stop</button>
           <button id="view" type="button" class="ghost" disabled title="Show the last result in the brain viewer" aria-describedby="no-brain">Brain</button><span id="no-brain" class="sr-only"></span>
-          <button id="explain" type="button" class="ghost" hidden title="Read the last query in English, with the assistant">Explain</button>
+          <button id="explain" type="button" class="ghost" hidden title="Ask the assistant to explain this query in plain words and add a comment above each rule. It can take a minute.">Describe</button>
           <button id="share" type="button" class="ghost" title="Copy a link to this query: it is in the address after the #, which the server never gets">Copy link</button>
           <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz), a tractogram (.trk, .tck) or an ontology (.owl, .rdf, .ttl, .nt, .n3, .jsonld)">Upload data</button>
           <button id="endpoint" type="button" class="ghost" aria-expanded="false" aria-controls="endpoint-form" title="Load an ontology from a SPARQL endpoint: the triples of a CONSTRUCT query">SPARQL endpoint</button>

@@ -301,6 +301,18 @@ class LiveRelation(NamedTuple):
     iri_values: bool = False
 
 
+class LiveSource(NamedTuple):
+    """Where live relations are asked together: their *endpoint*, with the
+    *limits* and *unconfined* of the relations; it reads as the endpoint."""
+
+    endpoint: str
+    limits: tuple
+    unconfined: bool
+
+    def __str__(self):
+        return self.endpoint
+
+
 class LiveSet(OnDemandRelationalAlgebraSet):
     """The relation in the symbol table of a live relation: empty, as the
     instance of the chase drops it, and a relation of the program, which
@@ -360,7 +372,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         """The endpoint and its limits: the live relations asked together
         in a query of their join (:meth:`rows_of_plan`)."""
         relation = self.relation
-        return relation.endpoint, relation.limits, relation.unconfined
+        return LiveSource(
+            relation.endpoint, relation.limits, relation.unconfined
+        )
 
     def rows_of_plan(self, plan, relations, atoms):
         """The rows of the *plan* of the live *relations* (LiveSets, by
