@@ -29,7 +29,9 @@ numbered. Write, for each rule, a short narrative of one or two \
 sentences (at most 40 words), in terms of the question and not of the \
 syntax: how this rule contributes to the general idea: what it starts \
 from, what it keeps or combines, and what the next rule or the answer \
-does with it ("First ...", "Then ..."). Reply with a JSON list of \
+does with it ("First ...", "Then ..."). Say only what the rule says: do \
+not guess what a name, a value or a comparison stands for, and do not \
+restate the previous rule. Reply with a JSON list of \
 exactly {count} strings, in the order of the rules, and nothing else."""
 
 SENTENCE_INSTRUCTIONS = """\

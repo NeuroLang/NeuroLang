@@ -340,7 +340,8 @@ P(B | A) (how likely an A is to be B)."""
 DESCRIPTION = """\
 Write for a reader who does not know programming or databases: avoid words
 like row, tuple, pair or lexicographically. Say nothing that is not in the
-query. Use 1 to 4 sentences."""
+query: do not guess what a name, a value or a comparison stands for beyond
+what it says. Use 1 to 4 sentences."""
 
 VERIFICATION = """\
 You check whether a query answers a question. Given the engine and its
