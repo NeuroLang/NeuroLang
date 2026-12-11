@@ -36,6 +36,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Optional
+from urllib.parse import quote, unquote
 
 import anyio
 import anyio.to_thread
@@ -165,6 +166,9 @@ class Answer:
     commented: str
     explanation: str
     outcome: str = ""
+    #: The result's tables, for the page of the answers: each its title,
+    #: columns, first rows, total number of rows and whether it is cut.
+    tables: list = field(default_factory=list)
     links: dict = field(default_factory=dict)
 
 
@@ -405,7 +409,7 @@ class McpSession:
         return "\n".join(
             f"- `{ident}`: {record.get('question') or '(no question)'}"
             + (f" ({record['links']['viewer']})"
-               if record.get("links", {}).get("viewer") else "")
+               if record.get("links", {}).get(PRIMARY_LINK) else "")
             for ident, record in answers
         )
 
@@ -680,6 +684,11 @@ class McpSession:
         )
         app.assistant.last_ran = app.last_query
         answer.outcome = _run_outcome(app)
+        answer.tables = [
+            {key: table[key] for key in
+             ("title", "columns", "rows", "total", "truncated")}
+            for table in reply.tables
+        ]
         self.answers[answer.id] = answer
         self._toolbox = None
         with lifted():  # the server writes the answer's files
@@ -696,8 +705,8 @@ class McpSession:
             f"## Answer {answer.id}" + (
                 f": {answer.question}" if answer.question else ""
             ),
-            f"**[Open the interactive viewer]({links['viewer']})**"
-            if "viewer" in links else "",
+            f"**[Open the interactive viewer]({links[PRIMARY_LINK]})**"
+            if PRIMARY_LINK in links else "",
             explanation,
             f"### Query\n```datalog\n{commented}\n```",
             *(_markdown_table(table, orders[n] if n < len(orders) else "")
@@ -768,7 +777,7 @@ class McpSession:
                 )
                 view = folder / "view.html"
                 view.write_text(page, encoding="utf-8")
-                links["viewer"] = self.store.link(view)
+                links[PRIMARY_LINK] = self.store.link(view)
             except Exception:  # the answer stands without its viewer
                 pass
             for n, (name, path) in enumerate(layers):
@@ -782,9 +791,7 @@ class McpSession:
                     if n < self.limits["answer_images"]:
                         png = nifti.render_png(
                             nifti.read_nifti(image),
-                            _image_title(heading, answer.id, name,
-                                         len(layers) > 1),
-                            request.threshold,
+                            threshold=request.threshold,
                         )
                         images.append(types.ImageContent(
                             type="image", mime_type="image/png",
@@ -811,8 +818,17 @@ class McpSession:
         return images
 
 
-# The style of the page of the answers of a session (see _index_page).
-INDEX_STYLE = Path(__file__).with_name("answers.css")
+# The styles of the page of the answers of a session (see _index_page): the
+# REPL's colours, and the page's own. The page is light, and dark if the
+# system is: tokens.css has the dark theme by default, the light one for
+# data-theme=light.
+INDEX_STYLES = tuple(
+    Path(__file__).with_name(name) for name in ("tokens.css", "answers.css")
+)
+INDEX_THEME = (
+    '<script>if (matchMedia("(prefers-color-scheme: dark)").matches) '
+    'document.documentElement.dataset.theme = "dark";</script>'
+)
 
 # The files of an answer, in the order they are given: their kind, title
 # and type.
@@ -825,15 +841,10 @@ LINKS = {
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
-
-
-def _image_title(heading: str, answer: str, layer: str, several: bool) -> str:
-    """The title of a glass brain of the image *layer* of an answer: its
-    *heading*, the question, short enough to fit, and the layer's name if
-    there are *several*; else the answer's id and the layer's name."""
-    if not heading:
-        return f"{answer}: {layer}"
-    return _one_line(heading, 85) + (f" ({layer})" if several else "")
+# The kind of file the page of the answers offers first, as the primary
+# button, and the one whose picture, a glass brain, opens it.
+PRIMARY_LINK = "viewer"
+PICTURE_LINK = "glass"
 
 
 def _link_title(name: str) -> str:
@@ -846,55 +857,109 @@ def _link_title(name: str) -> str:
     return title[0].upper() + title[1:] + (f": {part}" if part else "")
 
 
+def _href(answer: str, link: str) -> str:
+    """The address of the file at *link* of the answer *answer*, relative to
+    the page of the answers, quoted and escaped for an attribute."""
+    name = unquote(link.rpartition("/")[2])
+    return html.escape(f"{quote(answer)}/{quote(name)}")
+
+
+def _rows_table(table: dict) -> str:
+    """The first rows of a result as a table that scrolls in its box, under
+    a caption with its number of rows."""
+    title = f"{table['title']}: " if table["title"] else ""
+    caption = html.escape(f"{title}the query gave {_row_count(table)}")
+    numbers = [  # the columns of numbers, aligned to the right
+        all(_is_number(row[n]) for row in table["rows"] if row[n] is not None)
+        for n in range(len(table["columns"]))
+    ]
+    head = "".join(
+        f'<th scope="col"{" class=num" if number else ""}>'
+        f"{html.escape(_shown(column))}</th>"
+        for column, number in zip(table["columns"], numbers)
+    )
+    rows = "".join(
+        "<tr>" + "".join(
+            ('<td class="num">' if number else "<td>")
+            + f"{html.escape(_shown(cell))}</td>"
+            for cell, number in zip(row, numbers)
+        ) + "</tr>"
+        for row in table["rows"]
+    )
+    return (
+        f'<div class="rows" role="region" tabindex="0" aria-label="{caption}">'
+        f"<table><caption>{caption}</caption><thead><tr>{head}</tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _gave(answer: Answer) -> str:
+    """What the query of *answer* gave, as a table for each of its results
+    that has rows; else as its outcome, a line: no rows, or the error."""
+    tables = [table for table in answer.tables if table["rows"]]
+    if tables:
+        return "".join(_rows_table(table) for table in tables)
+    return f"<p>{html.escape(answer.outcome)}</p>" if answer.outcome else ""
+
+
 def _index_page(answers) -> str:
     """The page of the answers of a session, the latest first: each with
     its question, its explanation, its glass brain opening its viewer, the
     links to its files, relative to the page, as buttons, and what it gave
-    and its query, folded; in the style of :data:`INDEX_STYLE`."""
+    and its query, folded; in the styles of :data:`INDEX_STYLES`."""
     cards = []
     for answer in reversed(answers):
         ident = html.escape(answer.id)
         local = {
-            name: f"{ident}/{html.escape(link.rpartition('/')[2])}"
+            name: _href(answer.id, link)
             for name, link in answer.links.items() if name != "index"
         }
+        first = {}  # the first file of each kind
+        for name in local:
+            first.setdefault(_link_kind(name), name)
         files = "".join(
-            f'<a href="{path}"'
-            + (' class="primary"' if name == "viewer" else "")
-            + f">{html.escape(_link_title(name))}</a>"
+            "<li><a"
+            + (' class="primary"' if _link_kind(name) == PRIMARY_LINK else "")
+            + f' href="{path}">{html.escape(_link_title(name))}</a></li>'
             for name, path in local.items()
         )
         brain = ""
-        if "glass-brain" in local:
-            viewer = "viewer" in local
+        if PICTURE_LINK in first:
+            viewer = first.get(PRIMARY_LINK)
             image = (
-                f'<img src="{local["glass-brain"]}" alt="Glass brain of the '
-                f'result of {ident}'
+                f'<img src="{local[first[PICTURE_LINK]]}" alt="Glass brain of '
+                f'the result of {ident}'
                 + (': open the interactive viewer">' if viewer else '">')
             )
             brain = (
-                f'<a class="map" href="{local["viewer"]}">{image}</a>'
+                f'<a class="map" href="{local[viewer]}">{image}</a>'
                 if viewer else f'<p class="map">{image}</p>'
             )
-        gave, _, rows = answer.outcome.partition(":\n")
+        gave = _gave(answer)
         cards.append(
             f'<article aria-labelledby="{ident}"><h2 id="{ident}">'
             f'<span class="id">{ident}</span>'
             f"{html.escape(answer.question or '(no question)')}</h2>"
-            f'<p class="answer">{html.escape(answer.explanation)}</p>'
-            f'{brain}<nav class="files" aria-label="The files of {ident}">'
-            f"{files}</nav>"
-            + (f"<details><summary>{html.escape(gave)}</summary>"
-               f"<pre>{html.escape(rows)}</pre></details>" if rows else "")
-            + "<details><summary>Show the query</summary>"
-            f"<pre>{html.escape(answer.commented)}</pre></details></article>"
+            + (f'<p class="answer">{html.escape(answer.explanation)}</p>'
+               if answer.explanation else "")
+            + f'{brain}<ul class="files">{files}</ul>'
+            + (f"<details><summary>What the query gave</summary>{gave}"
+               "</details>" if gave else "")
+            + ("<details><summary>Show the query</summary>"
+               f"<pre tabindex=\"0\">{html.escape(answer.commented)}</pre></details>"
+               if answer.commented else "")
+            + "</article>"
         )
     count = f"{len(answers)} answer{'s' * (len(answers) != 1)}"
+    styles = "".join(
+        style.read_text(encoding="utf-8") for style in INDEX_STYLES
+    )
     return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<!doctype html><html lang="en" data-theme="light"><head>'
+        '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>NeuroLang answers</title><style>"
-        f"{INDEX_STYLE.read_text(encoding='utf-8')}</style></head><body>"
+        f"<title>NeuroLang answers</title>{INDEX_THEME}"
+        f"<style>{styles}</style></head><body>"
         "<main><header><h1>The answers of this NeuroLang session</h1>"
         f"<p>{count}, the latest first.</p></header>"
         + "".join(cards) + "</main></body></html>"
@@ -927,10 +992,9 @@ def _markdown_table(table: dict, order: str = "") -> str:
     """Return the rows of a result of the REPL as a Markdown table, after
     a heading with its name and number of rows, and the column they are
     ordered by, highest first; numbers to 4 significant digits."""
-    shown, total = len(table["rows"]), table["total"]
-    count = f"{total} row{'s' * (total != 1)}" + (
-        f", the first {shown}" if table["truncated"] else ""
-    ) + (f", by {order}, highest first" if order else "")
+    count = _row_count(table) + (
+        f", by {order}, highest first" if order else ""
+    )
     title = f"### Result{': ' + table['title'] if table['title'] else ''}"
     lines = [
         f"{title} ({count})",
@@ -944,13 +1008,32 @@ def _markdown_table(table: dict, order: str = "") -> str:
     return "\n".join(lines)
 
 
-def _cell(value) -> str:
-    """A value in a cell of a Markdown table."""
+def _row_count(table: dict) -> str:
+    """The number of rows of a result of the REPL, and how many of them its
+    *table* holds if it is cut: "30 rows, the first 20"."""
+    total = table["total"]
+    return f"{total} row{'s' * (total != 1)}" + (
+        f", the first {len(table['rows'])}" if table["truncated"] else ""
+    )
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """A value of a result as text: numbers with decimals to 4 significant
+    digits, a missing one as nothing."""
     if value is None:
         return ""
     if isinstance(value, float):
         return f"{value:.4g}"
-    return str(value).replace("|", "\\|").replace("\n", " ")
+    return str(value)
+
+
+def _cell(value) -> str:
+    """A value in a cell of a Markdown table."""
+    return _shown(value).replace("|", "\\|").replace("\n", " ")
 
 
 def _link_kind(name: str) -> str:

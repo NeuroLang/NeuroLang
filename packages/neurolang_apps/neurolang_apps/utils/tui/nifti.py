@@ -1511,7 +1511,7 @@ def _open_in_browser(console, html: Path) -> None:
         console.print("Open it in a browser to see the image.", style="dim")
 
 
-def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
+def render_png(image, threshold=VIEW_THRESHOLD) -> bytes:
     """
     Return a PNG of the NIfTI *image*, a glass brain of its voxels from
     the *threshold* on, a value or a percentile such as ``"95%"`` of its
@@ -1534,15 +1534,13 @@ def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
     figure = Figure(figsize=(8, 3), dpi=100)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        display = plotting.plot_glass_brain(
+        plotting.plot_glass_brain(
             image, figure=figure, colorbar=True,
             # 0 too, which hides the voxels of 0: None would draw them
             threshold=shown, plot_abs=False,
             # one-sided as the viewer's, unless the image has negatives
             cmap="cold_hot" if (data < 0).any() else "plasma",
         )
-        if title:  # small enough for a question of a line
-            display.title(title, size=11)
     png = io.BytesIO()
     figure.savefig(png, format="png")
     return png.getvalue()
