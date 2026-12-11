@@ -24,7 +24,21 @@ import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
+from neurolang.frontend.datalog.standard_syntax import query_symbol
 from neurolang.frontend.error_formatting import format_error
+from nl_core.datalog import Union
+from nl_core.datalog.expression_processing import (
+    extract_logic_free_variables, order_conjunction_by_shared_variables,
+)
+from nl_core.datalog.expressions import Fact, Implication
+from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from nl_core.probabilistic.expression_processing import is_builtin
+from nl_expr.expression_walker import PatternWalker, add_match
+from nl_expr.expressions import (
+    Constant, Expression, FunctionApplication, Query, Symbol,
+)
+from nl_expr.logic import Conjunction
+from nl_expr.logic.expression_processing import ExtractConjunctAtoms
 from neurolang_apps.utils.cli import (
     _known_symbol_names,
     left_out_symbol,
@@ -90,7 +104,8 @@ def _parse(text: str, language: str):
 
 
 def _execute(nl, text: str, language: str, dry_run: bool):
-    """Execute *text* in a discarded scope, its output being captured."""
+    """Execute *text*, a program or its expression, in a discarded scope,
+    its output being captured."""
     with contextlib.redirect_stdout(io.StringIO()):
         with nl.scope:
             return nl.execute_datalog_program(text, dry_run=dry_run)
@@ -611,3 +626,205 @@ def _preview(
     notes = _notes(nl, engine_name, text, label_predicates)
     shown = "\n".join(filter(None, [notes, *parts]))
     return Preview(True, shown, total, first, kept)
+
+
+def _rows(result) -> int:
+    """The number of rows of the result of a query."""
+    return int(result) if isinstance(result, bool) else len(result)
+
+
+def _probe(others, body, variables=None):
+    """The program of the expressions *others* and the query
+    ``ans(variables) :- body``, the named variables of the body if None."""
+    if variables is None:
+        variables = [
+            v for v in extract_logic_free_variables(body) if not v.is_fresh
+        ]
+    return Union((*others, Query(query_symbol()(*variables), body)))
+
+
+def _numbered(formulas):
+    """The ``(number, formula)`` of the *formulas* of a program, its rules
+    being numbered as :func:`inspect_query` does: the rule of an
+    aggregation's own predicate is not the user's, so it has the number of
+    the next rule."""
+    number = 0
+    for formula in formulas:
+        helper = (
+            isinstance(formula, Implication)
+            and formula.consequent.functor.is_fresh
+        )
+        number += not helper
+        yield number + helper, formula
+
+
+class _Probes:
+    """The queries a call runs, each in a child process: at most *probes*
+    of them, within *budget* seconds in all; the first that fails or is
+    stopped ends them, and ``stopped`` says why."""
+
+    def __init__(self, nl, language, timeout, memory_mb, probes, budget):
+        self.nl, self.language = nl, language
+        self.timeout, self.memory_mb = timeout, memory_mb
+        self.left, self.stopped = probes, ""
+        self.deadline = time.monotonic() + budget
+
+    def remaining(self, timeout):
+        """The *timeout*, or the time left in the budget if less."""
+        left = self.deadline - time.monotonic()
+        return min(timeout, left) if timeout else left
+
+    def __call__(self, program, read):
+        """``read(result)`` of the *program*, None if it was not run."""
+        if not self.stopped and (
+            self.left <= 0 or self.remaining(None) <= 0
+        ):
+            self.stopped = (
+                "the probes ran out" if self.left <= 0
+                else "the time ran out"
+            )
+        if self.stopped:
+            return None
+        self.left -= 1
+        try:
+            return _in_child(
+                lambda: read(_execute(
+                    self.nl, program, self.language, False
+                )),
+                self.remaining(self.timeout), self.memory_mb,
+            )
+        except Exception as exc:
+            self.stopped = (
+                str(exc).splitlines() or [type(exc).__name__]
+            )[0]
+            return None
+
+
+class _RuleCounts(PatternWalker):
+    """
+    Walk a program to count the rows each of its rules gives, with *run*
+    (a :class:`_Probes`), and to find where a rule giving none runs empty:
+    ``lines`` and ``rules`` (see :func:`inspect_query`). *others* are the
+    expressions of the program that are not queries, which each probe
+    needs; *builtins* are those of the engine.
+    """
+
+    def __init__(self, others, run, builtins):
+        self.others, self.run, self.builtins = others, run, builtins
+        self.lines, self.rules = [], []
+        self.printer = DatalogPrettyPrinter()
+
+    @add_match(Union)
+    def program(self, union):
+        for self.number, formula in _numbered(union.formulas):
+            self.walk(formula)
+
+    @add_match(
+        Implication(FunctionApplication(Symbol, ...), Expression),
+        lambda rule: rule.consequent.functor.is_fresh,
+    )
+    def helper(self, rule):
+        """The rule of an aggregation's own predicate is not the user's."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        self.rules.append(dict(
+            rule=self.number, head=self.printer.walk(fact.consequent),
+            rows=None, empty_at=None, prefix_rows=None, shared=[],
+        ))
+        self.lines.append(f"rule {self.number}: not analysed")
+
+    @add_match(Implication)
+    def implication(self, rule):
+        head = rule.consequent
+        self.count(head, rule.antecedent, _probe(
+            self.others, rule.antecedent,
+            [a for a in head.args if isinstance(a, Symbol)],
+        ))
+
+    @add_match(Query)
+    def query(self, query):
+        self.count(query.head, query.body, Union((*self.others, query)))
+
+    def count(self, head, body, program):
+        """Count the rows of the rule *head* :- *body*, run as *program*,
+        and where it empties if it gives none: its atoms, ordered so that
+        each shares variables with the earlier ones, are cut at the first
+        ``A_k`` such that the join of ``A_1 .. A_k`` has no row."""
+        rule = dict(
+            rule=self.number, head=self.printer.walk(head),
+            rows=self.run(program, _rows), empty_at=None, prefix_rows=None,
+            shared=[],
+        )
+        self.rules.append(rule)
+        line = f"rule {rule['rule']} {rule['head']}: " + (
+            f"not counted ({self.run.stopped})" if rule["rows"] is None
+            else f"{rule['rows']:,} rows"
+        )
+        if rule["rows"] == 0:
+            atoms = order_conjunction_by_shared_variables(tuple(
+                a for a in ExtractConjunctAtoms().walk(body)
+                if not is_builtin(a, self.builtins)
+                and not a.functor.is_fresh
+                and all(isinstance(x, (Symbol, Constant)) for x in a.args)
+            ))
+            previous = None
+            for k, atom in enumerate(atoms):
+                rows = self.run(
+                    _probe(self.others, Conjunction(atoms[:k + 1])), _rows
+                )
+                if rows is None:
+                    break
+                if rows:
+                    previous = rows
+                    continue
+                before = Conjunction(atoms[:k])
+                rule.update(
+                    empty_at=self.printer.walk(atom), prefix_rows=previous,
+                    shared=[] if not k else sorted(
+                        v.name for v in extract_logic_free_variables(atom)
+                        & extract_logic_free_variables(before)
+                    ),
+                )
+                line += f" — empty at {rule['empty_at']}"
+                if previous is not None:
+                    line += (
+                        f" (after {previous:,} rows of "
+                        f"{self.printer.walk(before)}; shares "
+                        f"{', '.join(rule['shared']) or 'no variable'})"
+                    )
+                break
+            if not rule["empty_at"]:
+                line += (
+                    f" — not cut ({self.run.stopped})" if self.run.stopped
+                    else " — no atom empties it, so a comparison, negation "
+                    "or aggregation does"
+                )
+        self.lines.append(line)
+
+
+def inspect_query(
+    nl, text: str, language: str, timeout: Optional[float],
+    memory_mb: Optional[float], probes: int, budget: float,
+):
+    """
+    Return the rows each rule of the query *text* gives, and where a rule
+    giving none first runs empty: ``(text, rules)``, a line and a dict
+    ``{"rule", "head", "rows", "empty_at", "prefix_rows", "shared"}`` for
+    each rule.
+
+    A rule is cut at its atoms, ordered so that each shares variables
+    with the earlier ones: it empties at the first atom ``A_k`` such that
+    the join of ``A_1 .. A_k`` has no row. Comparisons, negations and
+    functions are not cut at. Each count is a query run for at most
+    *timeout* seconds in a child process, at most *probes* in all and
+    within *budget* seconds: the first that fails or is stopped ends them.
+    """
+    program = nl.datalog_parser(text)
+    counts = _RuleCounts(
+        tuple(f for f in program.formulas if not isinstance(f, Query)),
+        _Probes(nl, language, timeout, memory_mb, probes, budget),
+        nl.program_ir.builtins(),
+    )
+    counts.walk(program)
+    return "\n".join(counts.lines), counts.rules

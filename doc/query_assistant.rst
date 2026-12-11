@@ -468,6 +468,19 @@ given as argument or with ``--file`` runs first, in the session.
     ``run_query`` whose query fails the check, are also its structured content,
     ``{"problems": [{"message", "line", "column"}]}`` (the position is null
     when unknown).
+``inspect``
+    works as a proof assistant's goal state. It takes a query that gives no
+    rows or unexpected ones and tells, for each rule in order, the rows it
+    gives and, for a rule giving none, the first atom that empties its body
+    (the atoms ordered so that each shares variables with the earlier
+    ones): the rows of the atoms before it and the variables they share
+    with it, as text and as structured content, ``{"rules": [{"rule",
+    "head", "rows", "empty_at", "prefix_rows", "shared"}]}``. Comparisons,
+    negations and aggregations are not cut at. It runs at most
+    ``inspect_probes`` queries, within ``probe_budget`` seconds in all (the
+    ``mcp:`` section of ``llm/defaults.yaml``): the first to fail or be
+    stopped ends them, and the rule is said not counted, with why. It is an
+    error if the query fails its check or no rule is counted.
 ``final_answer``
     takes the query, a one-sentence explanation, a comment for each rule of
     the query and the question it answers (``question``), which

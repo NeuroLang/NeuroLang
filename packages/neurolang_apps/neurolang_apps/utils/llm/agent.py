@@ -407,12 +407,16 @@ class Toolbox:
     def tool_search_values(self, pattern: str, predicate=None, column=None):
         return self.context.search_values(pattern, predicate, column), None
 
-    def tool_check_query(self, query: str):
-        result = check_query(
+    def check(self, query: str):
+        """Check *query* against the engine, noting its constants."""
+        return check_query(
             self.context.nl, query, self.language,
             self.context.engine_name if self.context.declared else "",
             self.label_predicates,
         )
+
+    def tool_check_query(self, query: str):
+        result = self.check(query)
         if not result.ok:
             self.problems = result.problems
             return f"The query fails:\n{result.message}", None
@@ -447,11 +451,7 @@ class Toolbox:
                 "No query: give it with final_answer, or run it with "
                 "run_query first."
             ), None
-        result = check_query(
-            self.context.nl, query, self.language,
-            self.context.engine_name if self.context.declared else "",
-            self.label_predicates,
-        )
+        result = self.check(query)
         if not result.ok:
             return (
                 f"The answer is rejected: the query fails:\n{result.message}"
