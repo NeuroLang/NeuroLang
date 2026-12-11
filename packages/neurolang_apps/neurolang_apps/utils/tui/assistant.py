@@ -282,7 +282,8 @@ def _done_event(result) -> dict:
     """Return the ``done`` event of the *result* of the agent."""
     return {
         "event": "done", "valid": result.valid, "query": result.query,
-        "explanation": result.explanation, "error": result.error,
+        "explanation": result.explanation, "sentences": result.sentences,
+        "error": result.error,
         "calls": result.calls, "tokens": result.usage.get("input", 0)
         + result.usage.get("output", 0),
         "seconds": result.seconds, "verified": result.verified,
@@ -679,18 +680,43 @@ def cmd_explain(app, arg: str) -> None:
         app.console.print(Text("Reads as: " + english, style="dim italic"))
 
 
+def _described_text(app, arg: str):
+    """Return the query ``.describe`` *arg* is about, or None, after
+    telling why not: the text *arg* if it has rules and parses, else the
+    last query that ran."""
+    from neurolang_apps.utils.llm.comments import split_rules
+
+    text = arg.strip()
+    if not text:
+        return _last_query_or_usage(app, "", ".describe")
+    try:
+        app._nl.datalog_parser(text)
+    except Exception as exc:  # the text is not a query: no request
+        app._report_error(exc, text)
+        return None
+    if not split_rules(text):
+        app.failed = True
+        app.console.print("[yellow]Nothing to describe: no rule.[/yellow]")
+        return None
+    return text
+
+
 @command(
-    ".describe", "Put the last query in words with the assistant: what it "
-    "does, and a comment line on each rule", ".describe",
+    ".describe", "Put a query in words with the assistant: what it does, "
+    "and a comment line on each rule; by default the last one that ran",
+    ".describe [QUERY]",
 )
 def cmd_describe(app, arg: str) -> None:
-    """Show the last query in words: its summary, and its rules under a
-    comment line each, in the prompt."""
-    program = _last_query_or_usage(app, arg, ".describe")
+    """Show the query *arg*, or else the last one that ran, in words: its
+    summary, and its rules under a comment line each, in the prompt."""
+    program = _described_text(app, arg)
     if program is None:
         return
     state = app.assistant
-    question = state.last_run[0] if state.last_ran is app.last_query else ""
+    question = (
+        state.last_run[0]
+        if not arg.strip() and state.last_ran is app.last_query else ""
+    )
     result = _with_agent(
         app, lambda agent: agent.describe(program, question)
     )

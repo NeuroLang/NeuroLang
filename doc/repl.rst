@@ -338,6 +338,10 @@ The *Describe* button (``.describe``) does the same for any query, one the
 assistant did not write: it asks the assistant for the query in English and
 for a comment line on each rule, which it puts in the query box. Its summary
 is the query in English, which is why it has no *Reads back as* line.
+*Describe* describes what is in the query box, without running it
+(``.describe QUERY``), keeps the comment lines you wrote, and writes them
+only for the other rules; each sentence of the summary is a button that
+selects the rules it talks about in the box, the list and the graph.
 *In plain words* says it is written by the assistant, and can be wrong; if
 ``.describe`` fails, the previous result stays where it was.
 

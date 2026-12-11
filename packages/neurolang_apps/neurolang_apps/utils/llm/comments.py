@@ -16,6 +16,7 @@ import re
 _CLOSING = {"(": ")", "[": "]", "{": "}"}
 # A Datalog line ending so continues the rule on the next line.
 _CONTINUED = re.compile(r"(:-|,|&|\||//|\N{LOGICAL AND})\s*$")
+_HEAD = re.compile(r"`?([^`(\s:]+)`?\s*\(")
 _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 
 # The longest comment kept, in characters.
@@ -27,6 +28,11 @@ answers the question; its rules are numbered. Write, for each rule, one \
 short line (at most 15 words) saying what it computes, in terms of the \
 question, not of the syntax. Reply with a JSON list of exactly {count} \
 strings, in the order of the rules, and nothing else."""
+
+SENTENCE_INSTRUCTIONS = """\
+The query's rules are numbered. Reply with a JSON list, and nothing \
+else, of objects {"sentence": "...", "rules": [1, 2]}: each sentence of \
+your description, with the numbers of the rules it talks about."""
 
 
 def _depth(text: str) -> int:
@@ -40,26 +46,38 @@ def _depth(text: str) -> int:
     return depth
 
 
-def split_rules(query: str) -> list:
+def split_rules(query: str, comments: bool = False) -> list:
     """
     Return the rules of the Datalog *query*, as they are written.
 
     A rule ends at the end of a line whose brackets are closed and which
     does not end with ``:-``, ``,``, ``&``, ``|`` or ``//``; its comment
-    lines are left out.
+    lines are left out, or, with *comments*, each rule is
+    ``(lines, rule)``, the ``%`` lines just above it, as written.
     """
-    rules, current = [], []
+    rules, current, above = [], [], []
     for line in query.splitlines():
-        if not line.strip() or line.strip().startswith("%"):
+        if not line.strip():
+            continue
+        if line.strip().startswith("%"):
+            if not current:
+                above.append(line.strip())
             continue
         current.append(line.rstrip())
         text = "\n".join(current)
         if _depth(text) <= 0 and not _CONTINUED.search(text):
-            rules.append(text)
-            current = []
+            rules.append((above, text))
+            current, above = [], []
     if current:
-        rules.append("\n".join(current))
-    return rules
+        rules.append((above, "\n".join(current)))
+    return rules if comments else [rule for _, rule in rules]
+
+
+def rule_name(rule: str) -> str:
+    """Return the predicate a *rule* defines, as the page's ``rules()``
+    names it: the one before the first bracket of its head."""
+    found = _HEAD.match(rule.strip())
+    return found.group(1) if found else ""
 
 
 def comment_messages(question: str, rules: list) -> list:
@@ -73,6 +91,38 @@ def comment_messages(question: str, rules: list) -> list:
         )},
         {"role": "user", "content": f"Question: {question}\n\n{numbered}"},
     ]
+
+
+def numbered_rules(blocks: list) -> str:
+    """Return the *blocks* (rules, with their comment lines), numbered."""
+    return "\n".join(f"{n}. {block}" for n, block in enumerate(blocks, 1))
+
+
+def parse_sentences(text: str, count: int) -> list:
+    """
+    Return the sentences of the model's reply *text*, as
+    ``(sentence, [rule numbers])``, with *count* rules.
+
+    The reply is a JSON list, possibly in a code fence, of objects with a
+    non-empty ``sentence`` and the ``rules`` it talks about, each in
+    ``1..count``. A :class:`ValueError` tells the reply is not such.
+    """
+    found = re.search(r"\[.*\]", text, re.S)
+    if found is None:
+        raise ValueError("The reply holds no JSON list.")
+    items = json.loads(found.group(0))
+    if not isinstance(items, list) or not items:
+        raise ValueError("The reply holds no sentence.")
+    sentences = []
+    for item in items:
+        sentence = item.get("sentence") if isinstance(item, dict) else None
+        numbers = item.get("rules") if isinstance(item, dict) else None
+        if not (isinstance(sentence, str) and sentence.strip()
+                and isinstance(numbers, list) and all(
+                    type(n) is int and 1 <= n <= count for n in numbers)):
+            raise ValueError("A sentence or its rule numbers are invalid.")
+        sentences.append((" ".join(sentence.split()), numbers))
+    return sentences
 
 
 def parse_comments(text: str, count: int) -> list:
@@ -111,12 +161,24 @@ def comment_rules(complete, question: str, query: str):
     """
     Return the rules of *query* and a comment on each, from the model.
 
-    *complete* sends a list of messages to the model and returns its
-    reply. Return ``(rules, comments)``; a :class:`ValueError` tells the
-    reply holds no comment per rule.
+    The rules that have a comment line of their own keep it, and are
+    returned with it, with no comment to add: the model is asked for the
+    others only, and not at all if there are none. *complete* sends a
+    list of messages to the model and returns its reply. Return
+    ``(rules, comments)``; a :class:`ValueError` tells the reply holds no
+    comment per rule.
     """
-    rules = split_rules(query)
-    if not rules:
+    found = split_rules(query, comments=True)
+    if not found:
         raise ValueError("The query has no rule.")
-    reply = complete(comment_messages(question, rules))
-    return rules, parse_comments(reply.text, len(rules))
+    rules = ["\n".join([*above, rule]) for above, rule in found]
+    missing = [n for n, (above, _) in enumerate(found) if not above]
+    if not missing:
+        return rules, [""] * len(rules)
+    reply = complete(comment_messages(
+        question, [found[n][1] for n in missing]
+    ))
+    notes = [""] * len(rules)
+    for n, note in zip(missing, parse_comments(reply.text, len(missing))):
+        notes[n] = note
+    return rules, notes

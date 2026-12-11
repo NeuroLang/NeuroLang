@@ -672,14 +672,16 @@ def test_explain_without_a_query_or_with_an_arg_says_the_usage(app):
     assert "Usage: .explain" in output(app)
 
 
+SENTENCES = json.dumps([
+    {"sentence": "The studies that mention the term pain.", "rules": [1]},
+])
+
+
 def test_describe_puts_the_last_query_in_words(app):
     app._run_line("ans(s) :- mentions(s, 'pain')")
     events = []
     app.agent_events = events.append
-    client = script(
-        app, "The studies that mention the term pain.",
-        '["The studies mentioning pain"]',
-    )
+    client = script(app, SENTENCES, '["The studies mentioning pain"]')
     app._run_line(".describe")
     assert not app.failed and len(client.requests) == 2
     assert "The studies that mention the term pain." in output(app)
@@ -689,25 +691,45 @@ def test_describe_puts_the_last_query_in_words(app):
     (done,) = events
     assert done["event"] == "done" and done["valid"]
     assert done["explanation"] == "The studies that mention the term pain."
+    assert done["sentences"] == [
+        {"text": "The studies that mention the term pain.",
+         "rules": ["ans"]},
+    ]
     assert done["calls"] == 2
+
+
+def test_describe_falls_back_to_a_paragraph_on_a_bad_reply(app):
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    events = []
+    app.agent_events = events.append
+    bad = json.dumps([{"sentence": "Pain.", "rules": [2]}])
+    client = script(app, bad, "Studies on pain.", '["Pain"]')
+    app._run_line(".describe")
+    assert not app.failed and len(client.requests) == 3
+    (done,) = events
+    assert done["explanation"] == "Studies on pain."
+    assert done["sentences"] == []
+    assert app.pending_input.startswith("% Pain\n")
 
 
 def test_describe_asks_no_comments_when_nothing_was_explained(app):
     app._run_line("ans(s) :- mentions(s, 'pain')")
-    client = script(app, "", "")  # the empty reply is asked again, once
+    # each empty reply is asked again, once: the sentences, then the text
+    client = script(app, "", "", "", "")
     app._run_line(".describe")
-    assert len(client.requests) == 2
+    assert len(client.requests) == 4
     assert not client.replies
 
 
 def test_describe_asks_for_plain_words_and_explain_does_not(app):
     app._run_line("ans(s) :- mentions(s, 'pain')")
-    client = script(app, "Studies on pain.", '["Pain"]', "Studies on pain.")
+    client = script(app, SENTENCES, '["Pain"]', "Studies on pain.")
     app._run_line(".describe")
     app._run_line(".explain")
     described, _, explained = client.requests
-    assert "at most 3 sentences" in described["messages"][1]["content"]
-    assert "3 sentences" not in explained["messages"][1]["content"]
+    assert "1 to 4 sentences" in described["messages"][1]["content"]
+    assert "1. ans(s)" in described["messages"][2]["content"]
+    assert "4 sentences" not in explained["messages"][1]["content"]
 
 
 def test_describe_refuses_a_query_that_did_not_run(app):
@@ -719,11 +741,62 @@ def test_describe_refuses_a_query_that_did_not_run(app):
     assert "Run a query first (the last one failed)." in output(app)
 
 
-def test_describe_without_a_query_or_with_an_arg_says_the_usage(app):
+def test_describe_without_a_query_says_to_run_one(app):
     app._run_line(".describe")
     assert app.failed and "Run a query first" in output(app)
-    app._run_line(".describe ans(s) :- study(s)")
-    assert "Usage: .describe" in output(app)
+
+
+def test_describe_a_text_that_does_not_parse_asks_nothing(app):
+    client = script(app, "unused")
+    app._run_line(".describe ans(s) :- mentions(s,")
+    assert app.failed and not client.requests
+    assert app.pending_input == ""
+
+
+def test_describe_a_text_with_no_rule_asks_nothing(app):
+    client = script(app, "unused")
+    app._run_line(".describe \n% only a note")
+    assert app.failed and not client.requests
+
+
+def test_describe_a_text_describes_it_without_running_it(app):
+    client = script(app, SENTENCES, '["The studies mentioning pain"]')
+    app._run_line(
+        ".describe \nans(s) :- mentions(s, 'pain')"
+    )
+    assert not app.failed and len(client.requests) == 2
+    assert app.last_query is None
+    assert app.pending_input == (
+        "% The studies mentioning pain\nans(s) :- mentions(s, 'pain')"
+    )
+
+
+def test_describe_keeps_the_comments_of_the_author_and_asks_for_the_rest(
+    app,
+):
+    text = (
+        "% my own words\nans(s) :- p(s)\n"
+        "p(s) :- mentions(s, 'pain')"
+    )
+    two = json.dumps([
+        {"sentence": "Pain studies.", "rules": [1, 2]},
+    ])
+    client = script(app, two, '["Studies with pain"]')
+    app._run_line(f".describe\n{text}")
+    assert not app.failed, output(app)
+    asked = client.requests[1]["messages"][-1]["content"]
+    assert "1. p(s)" in asked and "my own words" not in asked
+    assert "ans(s)" not in asked
+    assert app.pending_input == (
+        "% my own words\nans(s) :- p(s)\n"
+        "% Studies with pain\np(s) :- mentions(s, 'pain')"
+    )
+    # described again, nothing is asked for and nothing is duplicated
+    commented, app.pending_input = app.pending_input, ""
+    client = script(app, two)
+    app._run_line(f".describe\n{commented}")
+    assert len(client.requests) == 1
+    assert app.pending_input == commented
 
 
 def test_explain_reports_provider_errors(app):

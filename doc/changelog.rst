@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- ``.describe [QUERY]`` and the *Describe* button describe what is in the query
+  box, keeping its own ``%`` comment lines, and each sentence of the summary
+  links to the rules it talks about, in the box, the rule list and the graph.
+
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and

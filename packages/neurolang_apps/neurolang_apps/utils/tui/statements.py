@@ -85,23 +85,37 @@ def _ended(buffer: list, command: str) -> Iterator[str]:
         yield command
 
 
+# The commands that take, as their argument, the lines under them too.
+MULTILINE_COMMANDS = (".describe",)
+
+
 def split_at_commands(text: str) -> list:
     """
     Return the dot-commands of *text*, a line each, and the programs
     between them, in order.
 
     A program keeps its lines, blank ones included: it is one submission.
-    One of ``%`` comment lines only is left out.
+    One of ``%`` comment lines only is left out. A command of
+    :data:`MULTILINE_COMMANDS` keeps the lines under it, up to the next
+    dot-command, as its argument.
     """
-    parts, program = [], []
+    parts, program, command = [], [], None
     for line in text.splitlines():
         if line.lstrip().startswith("."):
-            parts += _program_part(program)
-            program = []
-            parts.append(line.strip())
+            parts += _command_part(command, program)
+            command, program = line.strip(), []
         else:
             program.append(line)
-    return parts + _program_part(program)
+    return parts + _command_part(command, program)
+
+
+def _command_part(command, program: list) -> list:
+    """Return the parts of the *command* (or None) and the *program*
+    lines under it."""
+    if command and command.split()[0].lower() in MULTILINE_COMMANDS:
+        rest = "\n".join(program).strip()
+        return [f"{command} \n{rest}" if rest else command]
+    return ([command] if command else []) + _program_part(program)
 
 
 def _program_part(lines: list) -> list:

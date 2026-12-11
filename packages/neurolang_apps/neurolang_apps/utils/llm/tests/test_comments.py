@@ -6,8 +6,11 @@ import pytest
 
 from ..agent import ReactAgent
 from ..comments import (
+    comment_rules,
     commented_query,
     parse_comments,
+    parse_sentences,
+    rule_name,
     split_rules,
 )
 from ..validation import check_query
@@ -98,3 +101,59 @@ def test_no_comments_without_a_valid_query(nl):
     react, _ = _react(nl, ["I do not know."], max_steps=1)
     result = react.run("Which studies mention pain?")
     assert not result.valid and len(react.client.requests) == 1
+
+
+def test_split_rules_pairs_each_rule_with_the_comments_above_it():
+    query = (
+        "% about p\n% more\np(x) :- q(x, (\n  1))\n"
+        "ans(x) :-\n% inside the rule\n    p(x)"
+    )
+    assert split_rules(query, comments=True) == [
+        (["% about p", "% more"], "p(x) :- q(x, (\n  1))"),
+        ([], "ans(x) :-\n    p(x)"),
+    ]
+    assert split_rules(query) == [
+        "p(x) :- q(x, (\n  1))", "ans(x) :-\n    p(x)",
+    ]
+
+
+def test_rule_name_is_the_predicate_of_the_head():
+    assert rule_name("ans(x) :- p(x)") == "ans"
+    assert rule_name("`my_pred`(x) :- p(x)") == "my_pred"
+    assert rule_name("p(x) :: 0.5 :- q(x)") == "p"
+
+
+def test_parse_sentences():
+    text = (
+        '```json\n[{"sentence": " Pain\\n studies. ", "rules": [1, 2]}]'
+        "\n```"
+    )
+    assert parse_sentences(text, 2) == [("Pain studies.", [1, 2])]
+    for bad in (
+        '[{"sentence": "x", "rules": [3]}]',
+        '[{"sentence": "x", "rules": [0]}]',
+        '[{"sentence": "x", "rules": ["1"]}]',
+        '[{"sentence": " ", "rules": [1]}]',
+        '[{"sentence": "x"}]', '["x"]', "[]", "Sure!", "[{",
+    ):
+        with pytest.raises(ValueError):
+            parse_sentences(bad, 2)
+
+
+def test_commented_rules_are_not_asked_again():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": '["new"]'})
+
+    query = "% mine\np(x) :- q(x)\nans(x) :- p(x)"
+    rules, notes = comment_rules(complete, "?", query)
+    assert commented_query(rules, notes) == (
+        "% mine\np(x) :- q(x)\n% new\nans(x) :- p(x)"
+    )
+    assert "1. ans(x)" in asked[0][-1]["content"]
+    asked.clear()
+    commented = commented_query(rules, notes)
+    rules, notes = comment_rules(complete, "?", commented)
+    assert not asked and commented_query(rules, notes) == commented

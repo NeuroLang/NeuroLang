@@ -511,3 +511,9 @@ def test_the_graph_page_tells_the_notes_of_its_rules(nl):
     noted = {node.id: "; ".join(node.notes) for node in graph.nodes}
     assert any(noted.values())
     assert {id: node["notes"] for id, node in nodes.items()} == noted
+
+
+def test_the_page_selects_one_node_or_several_on_message(nl):
+    page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
+    assert "data.ids" in page and "data.id]" in page
+    assert "ids.includes(n.dataset.id)" in page
