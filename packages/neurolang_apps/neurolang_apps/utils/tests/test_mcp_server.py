@@ -619,7 +619,7 @@ class TestFinalAnswer:
         assert _said(second).startswith("## Answer a1")
 
     def test_an_accepted_answer_is_shown_not_run_again(self, session):
-        repl = session._session()
+        repl = session.session()
         submit, said = repl.submit, []
 
         def recorded(text):
@@ -708,7 +708,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
 
     engines = tmp_path / "engines.yaml"
     engines.write_text(TINY_ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", engines)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", engines)
 
     def build():
         nl = NeurolangPDL()
@@ -1075,7 +1075,7 @@ def test_a_cancelled_call_stops_the_query_it_runs(monkeypatch):
 
     async def call():
         with anyio.move_on_after(0.2) as scope:
-            await mcp_server._logged("run_query", {}, lambda: freed.wait(5))
+            await mcp_server.logged("run_query", {}, lambda: freed.wait(5))
         return scope.cancelled_caught
 
     assert anyio.run(call)
@@ -1094,27 +1094,27 @@ def test_stop_queries_stops_a_running_query(forking, monkeypatch):
 
     def run():
         try:
-            validation._in_child(lambda: time.sleep(30), 60, None)
+            validation.in_child(lambda: time.sleep(30), 60, None)
         except validation.QueryStopped:
             raised.append(True)
 
     thread = threading.Thread(target=run)
     start = time.monotonic()
     thread.start()
-    while not validation._RUNNING and time.monotonic() - start < 10:
+    while not validation.RUNNING and time.monotonic() - start < 10:
         time.sleep(0.05)
     assert validation.stop_queries() == 1
     thread.join(10)
     assert raised == [True] and time.monotonic() - start < 10
-    assert not validation._RUNNING and not validation._STOPPED
+    assert not validation.RUNNING and not validation.STOPPED
 
 
 def test_a_markdown_cell_is_short_and_one_line():
-    from neurolang_apps.utils.mcp_server import _cell
+    from neurolang_apps.utils.mcp_server import markdown_cell
 
-    assert _cell(0.123456789) == "0.1235"
-    assert _cell("a|b\nc") == "a\\|b c"
-    assert _cell(None) == "" and _cell(7) == "7"
+    assert markdown_cell(0.123456789) == "0.1235"
+    assert markdown_cell("a|b\nc") == "a\\|b c"
+    assert markdown_cell(None) == "" and markdown_cell(7) == "7"
 
 
 class TestHttp:
@@ -1238,16 +1238,16 @@ class TestUsability:
         assert '<p class="answer">' not in text
         assert "(no question)" in text and "Show the query" in text
         session.answers["a1"].commented = ""
-        from neurolang_apps.utils.mcp_server import _index_page
-        assert "Show the query" not in _index_page([*session.answers.values()])
+        from neurolang_apps.utils.mcp_server import index_page
+        assert "Show the query" not in index_page([*session.answers.values()])
 
     def test_the_files_of_the_index_are_quoted(self, tmp_path):
-        from neurolang_apps.utils.mcp_server import Answer, _index_page
+        from neurolang_apps.utils.mcp_server import Answer, index_page
 
         answer = Answer("a1", "q", "ans(x)", "ans(x)", "e", "", [], {
             "rows-a b&c": "file:///x/a1/rows-a%20b%26c.csv",
         })
-        page = _index_page([answer])
+        page = index_page([answer])
         assert re.findall(r'href="([^"]+)"', page) == [
             "a1/rows-a%20b%26c.csv"
         ]
@@ -1265,7 +1265,7 @@ class TestUsability:
 
     def test_status_tells_the_engine_and_the_confinement(self, session):
         session.about = {"Grid": "2.0 mm"}
-        session._session()
+        session.session()
         text = session.status()
         assert "built" in text and "Grid: 2.0 mm" in text
         assert "Statements: not confined" in text

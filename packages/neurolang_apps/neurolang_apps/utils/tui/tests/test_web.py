@@ -99,7 +99,7 @@ def test_view_pages_are_returned_not_opened(repl, monkeypatch, tmp_path):
         nifti, "last_result_images", lambda app, block, save: [("layer", Path("a"))]
     )
     monkeypatch.setattr(
-        nifti, "_viewer_page", lambda *args, **kwargs: "<html>page</html>"
+        nifti, "viewer_page", lambda *args, **kwargs: "<html>page</html>"
     )
 
     def forbidden(*args, **kwargs):
@@ -126,7 +126,7 @@ def test_a_page_of_another_worker_is_left_alone(repl, monkeypatch, tmp_path):
         other.append(nifti._html_file("<html>of another worker</html>"))
         return "<html>page</html>"
 
-    monkeypatch.setattr(nifti, "_viewer_page", page)
+    monkeypatch.setattr(nifti, "viewer_page", page)
     reply = repl.submit(".view")
     assert reply.viewers == ["<html>page</html>"]
     assert other[0].read_text(encoding="utf-8") == (
@@ -1088,7 +1088,7 @@ def test_a_server_loads_shows_and_tells_an_uploaded_image(
 
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
     monkeypatch.setattr(
-        nifti, "_viewer_page", lambda *args, **kwargs: "<html>page</html>"
+        nifti, "viewer_page", lambda *args, **kwargs: "<html>page</html>"
     )
     repl.app._nl.template = nib.Nifti1Image(
         np.ones((4, 4, 4), dtype=np.uint8), np.eye(4)
@@ -1191,7 +1191,7 @@ def test_the_colours_of_the_output_are_legible_on_its_panel(repl, panel):
         "[red]failed[/red] [dim]a note[/dim] [green]saved[/green] "
         "[magenta]a path[/magenta] [cyan]1[/cyan] [yellow]warned[/yellow]"
     )
-    colours = re.findall(r"color: (#[0-9a-f]{6})", repl._output())
+    colours = re.findall(r"color: (#[0-9a-f]{6})", repl.output())
     assert len(colours) >= 6
     for colour in colours:
         bright, dark = sorted(

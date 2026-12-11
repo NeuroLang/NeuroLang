@@ -57,14 +57,14 @@ from neurolang_apps.utils.llm import (
 )
 from neurolang_apps.utils.llm.agent import Toolbox, truncate
 from neurolang_apps.utils.llm.comments import commented_query, split_rules
-from neurolang_apps.utils.llm.config import DEFAULTS, _assistant, config_path
+from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
 from neurolang_apps.utils.tui import nifti, query_graph
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
-    _previous, _run_outcome, _without_left_out,
+    previous_attempt, run_outcome, without_left_out,
 )
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
@@ -287,7 +287,7 @@ class McpSession:
             )
             self._repl.set_exception(error)
 
-    def _session(self) -> WebRepl:
+    def session(self) -> WebRepl:
         """The REPL, once the engine is built, or why it is not."""
         if self._pending is not None:  # lazy: built at the first call
             pending, self._pending = self._pending, None
@@ -309,7 +309,7 @@ class McpSession:
             engine_name=self.engine, loaded=app.loaded_relations,
             ontologies=app.loaded_ontologies,
             ontology_descriptions=app.ontology_descriptions,
-            **_without_left_out(app),
+            **without_left_out(app),
         )
 
     def _tools(self, repl) -> Toolbox:
@@ -333,10 +333,10 @@ class McpSession:
         task: the client has the rest from an earlier ask.
         """
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             previous = None
             if refine == "last":
-                previous = _previous(repl.app)
+                previous = previous_attempt(repl.app)
                 if previous is None:
                     raise ToolError("Nothing to refine: no query ran yet.")
             elif refine:
@@ -377,7 +377,7 @@ class McpSession:
             answers.append(answer)
         page = self.store.root / "index.html"
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(_index_page(answers), encoding="utf-8")
+        page.write_text(index_page(answers), encoding="utf-8")
         return self.store.link(page)
 
     def earlier_answers(self, most: int) -> list:
@@ -439,7 +439,7 @@ class McpSession:
         """The questions of the assistant's bank on the engine: its topics
         with their numbers of questions, or the questions of *topic*."""
         with self._lock:
-            topics = self._session().question_topics()
+            topics = self.session().question_topics()
         if not topic:
             counts = {}
             for name in topics.values():
@@ -473,7 +473,7 @@ class McpSession:
         an error, with the problems found as structured content, if it
         failed."""
         with self._lock:
-            tools = self._tools(self._session())
+            tools = self._tools(self.session())
             observation, _ = tools.call(name, arguments)
             problems = tools.problems
             return _text(
@@ -485,7 +485,7 @@ class McpSession:
         """The tools of the session and the check of *query*, and the error
         result if it fails (else None). The check leaves no observation:
         the model may still check it."""
-        tools = self._tools(self._session())
+        tools = self._tools(self.session())
         check = tools.check(query)
         if check.ok:
             return tools, check, None
@@ -561,7 +561,7 @@ class McpSession:
                 "the assistant: answer with ask and the tools.", True
             )
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             repl.max_rows = min(
                 self.limits["max_rows"] if max_rows is None else max_rows,
                 self.limits["max_repl_rows"],
@@ -628,7 +628,7 @@ class McpSession:
                 f"rule, in this order:\n{numbered}", True
             )
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             tools = self._tools(repl)
             observation, final = tools.call(
                 "final_answer", {"query": query, "explanation": explanation}
@@ -683,7 +683,7 @@ class McpSession:
             "react",
         )
         app.assistant.last_ran = app.last_query
-        answer.outcome = _run_outcome(app)
+        answer.outcome = run_outcome(app)
         answer.tables = [
             {key: table[key] for key in
              ("title", "columns", "rows", "total", "truncated")}
@@ -770,8 +770,8 @@ class McpSession:
         if shown:
             layers, extra, request, titles = shown
             try:
-                page = nifti._viewer_page(
-                    app, layers, request, heading or nifti._view_title(
+                page = nifti.viewer_page(
+                    app, layers, request, heading or nifti.view_title(
                         request, layers[0][1], titles
                     ), **extra
                 )
@@ -814,11 +814,11 @@ class McpSession:
             links["graph"] = self.store.link(graph)
         except Exception:  # a query without a graph
             pass
-        repl._output()  # what making them said, of files moved since
+        repl.output()  # what making them said, of files moved since
         return images
 
 
-# The styles of the page of the answers of a session (see _index_page): the
+# The styles of the page of the answers of a session (see index_page): the
 # REPL's colours, and the page's own. The page is light, and dark if the
 # system is: tokens.css has the dark theme by default, the light one for
 # data-theme=light.
@@ -902,7 +902,7 @@ def _gave(answer: Answer) -> str:
     return f"<p>{html.escape(answer.outcome)}</p>" if answer.outcome else ""
 
 
-def _index_page(answers) -> str:
+def index_page(answers) -> str:
     """The page of the answers of a session, the latest first: each with
     its question, its explanation, its glass brain opening its viewer, the
     links to its files, relative to the page, as buttons, and what it gave
@@ -998,11 +998,11 @@ def _markdown_table(table: dict, order: str = "") -> str:
     title = f"### Result{': ' + table['title'] if table['title'] else ''}"
     lines = [
         f"{title} ({count})",
-        "| " + " | ".join(map(_cell, table["columns"])) + " |",
+        "| " + " | ".join(map(markdown_cell, table["columns"])) + " |",
         "|" + "---|" * len(table["columns"]),
     ]
     lines.extend(
-        "| " + " | ".join(_cell(cell) for cell in row) + " |"
+        "| " + " | ".join(markdown_cell(cell) for cell in row) + " |"
         for row in table["rows"]
     )
     return "\n".join(lines)
@@ -1031,7 +1031,7 @@ def _shown(value) -> str:
     return str(value)
 
 
-def _cell(value) -> str:
+def markdown_cell(value) -> str:
     """A value in a cell of a Markdown table."""
     return _shown(value).replace("|", "\\|").replace("\n", " ")
 
@@ -1095,7 +1095,7 @@ def _tsv(table: dict) -> str:
     return "\n".join(lines)
 
 
-async def _logged(name: str, arguments: dict, run):
+async def logged(name: str, arguments: dict, run):
     """
     Return ``run()``, the call of the tool *name* on *arguments*, logged
     with its time and outcome. It runs in a thread; if the client cancels
@@ -1170,7 +1170,7 @@ def assistant_settings(path=None) -> AssistantConfig:
             data = yaml.safe_load(stream) or {}
     except (OSError, yaml.YAMLError):
         return AssistantConfig()
-    return _assistant(data.get("assistant"))
+    return assistant(data.get("assistant"))
 
 
 class HttpBridge:
@@ -1325,7 +1325,7 @@ def server(session: McpSession):
         Set refine to an answer's id (a1, ...) or to `last` (the last query
         run) to change it for the question instead.
         """
-        return await _logged(
+        return await logged(
             "ask", {"question": question, "refine": refine, "brief": brief},
             lambda: session.ask(question, refine, brief),
         )
@@ -1333,7 +1333,7 @@ def server(session: McpSession):
     described = {tool["name"]: tool["description"] for tool in prompts.TOOLS}
 
     async def _called(name: str, **arguments) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             name, arguments, lambda: session.call(name, **arguments)
         )
 
@@ -1388,7 +1388,7 @@ def server(session: McpSession):
         f"{session.limits['inspect_probes']} queries."
     )
     async def inspect(query: str) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "inspect", {"query": query}, lambda: session.inspect(query)
         )
 
@@ -1412,7 +1412,7 @@ def server(session: McpSession):
             description="The values of the row, one per column of ans."
         )],
     ) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "why", {"query": query, "row": row},
             lambda: session.why(query, row),
         )
@@ -1438,7 +1438,7 @@ def server(session: McpSession):
             description="The question the query answers."
         )],
     ) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "final_answer",
             {"query": query, "explanation": explanation,
              "comments": comments, "question": question},
@@ -1454,7 +1454,7 @@ def server(session: McpSession):
         latest first, with their questions and viewers: their ids are what
         ask's refine takes.
         """
-        return await _logged("list_answers", {}, session.list_answers)
+        return await logged("list_answers", {}, session.list_answers)
 
     @read_tool(title="Status of the server")
     async def status() -> str:
@@ -1463,7 +1463,7 @@ def server(session: McpSession):
         answers go, whether the statements are confined, and whether the
         engine is built yet (it takes a minute at the start).
         """
-        return await _logged("status", {}, session.status)
+        return await logged("status", {}, session.status)
 
     @read_tool(title="Example questions")
     async def examples(topic: str = "") -> str:
@@ -1471,7 +1471,7 @@ def server(session: McpSession):
         The example questions of the assistant's bank on this engine: the
         topics, or the questions of one; for the user to pick what to ask.
         """
-        return await _logged(
+        return await logged(
             "examples", {"topic": topic}, lambda: session.examples(topic)
         )
 
@@ -1498,7 +1498,7 @@ def server(session: McpSession):
         Returns the output and the first max_rows rows of each result,
         tab-separated.
         """
-        return await _logged(
+        return await logged(
             "repl", {"text": text}, lambda: session.repl(text, max_rows)
         )
 

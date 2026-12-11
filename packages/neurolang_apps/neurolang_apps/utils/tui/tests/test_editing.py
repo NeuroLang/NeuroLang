@@ -553,7 +553,7 @@ def test_one_declaration_of_the_sorts(monkeypatch, tmp_path):
         "      voxel: {arguments: [voxel]}\n"
         "      reports: {arguments: [study, voxel]}\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     nl = NeurolangPDL()
     nl.add_tuple_set([(1, 2, 3)], name="voxel")
     nl.add_tuple_set([(10, 1, 2, 3)], name="reports")

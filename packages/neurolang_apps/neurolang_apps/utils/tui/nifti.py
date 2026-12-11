@@ -1433,7 +1433,7 @@ def _check_cmap(name: Optional[str]) -> None:
         raise SaveError(f"Unknown colormap {name!r}.")
 
 
-def _viewer_page(
+def viewer_page(
     app, layers: list, request: ViewRequest, title: str, **extra
 ) -> str:
     """
@@ -1475,13 +1475,13 @@ def _view_nifti(
     Show the NIfTI images *layers* in the brain viewer, as *request* asks.
 
     *layers* are (name, path) pairs, an overlay each, and *extra* what
-    is drawn over them, if any (see :func:`_viewer_page`). The viewer
+    is drawn over them, if any (see :func:`viewer_page`). The viewer
     page, entitled *title*, is saved as an HTML file whose path is
     printed, and opened in a browser when the REPL runs on a terminal.
     """
     try:
         html = _html_file(
-            _viewer_page(app, layers, request, title, **extra)
+            viewer_page(app, layers, request, title, **extra)
         )
     except Exception as exc:
         app.console.print(
@@ -2143,12 +2143,12 @@ def cmd_view(app, arg: str) -> None:
         layers = [(request.path.name, request.path)]
         titles = []
     _view_nifti(
-        app, layers, request, _view_title(request, layers[0][1], titles),
+        app, layers, request, view_title(request, layers[0][1], titles),
         **extra,
     )
 
 
-def _view_title(request: ViewRequest, path: Path, titles) -> str:
+def view_title(request: ViewRequest, path: Path, titles) -> str:
     """Return the title of the viewer: the image's name, or the titles of
     the results drawn."""
     if request.path is not None:

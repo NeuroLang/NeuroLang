@@ -38,7 +38,7 @@ from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
 from .validation import (
-    QueryTimeout, QueryTooLarge, _in_child, check_query, problem,
+    QueryTimeout, QueryTooLarge, in_child, check_query, problem,
     run_preview,
 )
 
@@ -394,7 +394,7 @@ class Toolbox:
     def tool_describe_predicate(self, name: str):
         # Its sample rows run the rules: as long as any query may.
         try:
-            return _in_child(
+            return in_child(
                 lambda: self.context.describe(name),
                 self.query_timeout, self.query_memory_mb,
             ), None

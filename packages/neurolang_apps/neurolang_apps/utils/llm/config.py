@@ -347,7 +347,7 @@ def calls_of(calls) -> int:
     return number
 
 
-def _assistant(entry) -> AssistantConfig:
+def assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
     known = {f.name for f in fields(AssistantConfig)}
@@ -383,7 +383,7 @@ def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
     except TypeError as exc:
         raise LLMConfigError(f"Invalid feedback settings: {exc}.") from exc
     config = LLMConfig(
-        providers, default, _assistant(data.get("assistant")), path, feedback
+        providers, default, assistant(data.get("assistant")), path, feedback
     )
     config.provider()
     if config.assistant.verify_provider is not None:

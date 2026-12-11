@@ -380,9 +380,9 @@ class QueryStopped(Exception):
     """Raised for a query whose process :func:`stop_queries` stopped."""
 
 
-# The processes running queries (see _in_child), and those stopped.
-_RUNNING = set()
-_STOPPED = set()
+# The processes running queries (see in_child), and those stopped.
+RUNNING = set()
+STOPPED = set()
 _RUNNING_LOCK = threading.Lock()
 
 
@@ -393,8 +393,8 @@ def stop_queries() -> int:
     how many were stopped.
     """
     with _RUNNING_LOCK:
-        running = list(_RUNNING)
-        _STOPPED.update(running)
+        running = list(RUNNING)
+        STOPPED.update(running)
     for pid in running:
         try:
             os.kill(pid, signal.SIGKILL)
@@ -434,7 +434,7 @@ def _memory_mb(pid: int) -> float:
         return 0.0
 
 
-def _in_child(function, timeout, memory_mb):
+def in_child(function, timeout, memory_mb):
     """
     Return ``function()``, run in a forked child process.
 
@@ -487,7 +487,7 @@ def _in_child(function, timeout, memory_mb):
         os._exit(0)
     os.close(write)
     with _RUNNING_LOCK:
-        _RUNNING.add(pid)
+        RUNNING.add(pid)
     received = {}
     reader = threading.Thread(
         target=lambda: received.setdefault(
@@ -511,9 +511,9 @@ def _in_child(function, timeout, memory_mb):
             break
     _, status = os.waitpid(pid, 0)
     with _RUNNING_LOCK:
-        _RUNNING.discard(pid)
-        stopped = pid in _STOPPED
-        _STOPPED.discard(pid)
+        RUNNING.discard(pid)
+        stopped = pid in STOPPED
+        STOPPED.discard(pid)
     if stopped:
         raise QueryStopped()
     if stop is not None:
@@ -562,7 +562,7 @@ def run_preview(
     if not (timeout or memory_mb):
         return preview()
     try:
-        return _in_child(preview, timeout, memory_mb)
+        return in_child(preview, timeout, memory_mb)
     except QueryTimeout:
         return Preview(
             False,
@@ -724,7 +724,7 @@ class _Probes:
             return None
         self.left -= 1
         try:
-            return _in_child(
+            return in_child(
                 lambda: read(_execute(
                     self.nl, program, self.language, False
                 )),
