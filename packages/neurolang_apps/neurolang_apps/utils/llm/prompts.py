@@ -253,8 +253,7 @@ TOOLS = [
     {
         "name": "final_answer",
         "description": "Give a one-sentence explanation of what the final "
-        "query computes; the query is the last one run with run_query, "
-        "unless another is given.",
+        "query computes.",
         "parameters": {
             "type": "object",
             "properties": {
