@@ -114,7 +114,7 @@ def tiny(monkeypatch, tmp_path):
 
     path = tmp_path / "engines.yaml"
     path.write_text(TINY_ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     nl = NeurolangPDL()
     nl.template = nib.Nifti1Image(
         np.ones((4, 4, 4), dtype=np.uint8), TINY_AFFINE

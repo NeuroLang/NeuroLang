@@ -415,7 +415,7 @@ def test_memory_of_a_child_is_not_that_it_reads(forking):
 
     import numpy as np
 
-    from ..validation import QueryTooLarge, _in_child
+    from ..validation import QueryTooLarge, in_child
 
     data = np.ones(300 * 2 ** 20 // 8)
 
@@ -428,9 +428,9 @@ def test_memory_of_a_child_is_not_that_it_reads(forking):
         time.sleep(30)
         return float(hoard.sum())
 
-    assert _in_child(read, 20, 200) == data.size
+    assert in_child(read, 20, 200) == data.size
     with pytest.raises(QueryTooLarge):
-        _in_child(copy, 20, 200)
+        in_child(copy, 20, 200)
 
 
 def test_previews_report_a_crashed_child(forking, nl, monkeypatch):
@@ -535,4 +535,4 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
 
     monkeypatch.setattr(neurolang_apps, "BLAS_FORK_SAFE", False)
     monkeypatch.setattr(validation, "_accelerate", lambda: True)
-    assert validation._in_child(os.getpid, 20, 4096) == os.getpid()
+    assert validation.in_child(os.getpid, 20, 4096) == os.getpid()

@@ -604,7 +604,7 @@ class WebRepl:
                 + ", ".join(left_out), style="dim", markup=False,
                 highlight=False, soft_wrap=True,
             )
-        return self._output()
+        return self.output()
 
     def submit(self, text: str) -> Reply:
         """
@@ -649,7 +649,7 @@ class WebRepl:
                    if "cost" in result.usage else {}),
             }
         return Reply(
-            self._output(), viewers, self.app.failed, self._tables, prompt,
+            self.output(), viewers, self.app.failed, self._tables, prompt,
             self.predicates(), self._rated is not None, self._graph, tokens,
             self.uploads(),
         )
@@ -966,7 +966,7 @@ class WebRepl:
             gzip.compress(saved.image.to_bytes()),
         )
 
-    def _output(self) -> str:
+    def output(self) -> str:
         """Return the HTML, or text, of what was printed since last asked."""
         html = self.console.export_html(
             clear=True, inline_styles=True, code_format=HTML_FORMAT,
