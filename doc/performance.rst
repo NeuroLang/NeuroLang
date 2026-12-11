@@ -102,7 +102,7 @@ The main sections are:
         limit).  The rewriting ends for linear and sticky constraints, not
         for recursive ones (see :ref:`ontologies-complete`): past the limit
         NeuroLang warns and evaluates the rewritings found, whose answers
-        are sound but may be incomplete.  A recursive set grows its queries
+        are sound for positive queries but may be incomplete.  A recursive set grows its queries
         as it goes, so the time of the limit grows faster than it.
 
 ``[DEFAULT]`` holds debugging, pretty-printing and spatial-relation options,

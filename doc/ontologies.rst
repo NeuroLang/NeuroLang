@@ -495,8 +495,9 @@ rewritten with the rule, the chase applies it.  XRewrite ends for linear
 and sticky constraints [Gottlob2014]_ (Theorem 4.10, Lemma 4.13), not for
 others, as these.  A rewriting is therefore cut after ``[ONTOLOGIES]
 max_rewritings`` queries explored (5000, 0 for no limit): NeuroLang warns
-that the answers are sound but may be incomplete and evaluates the
-rewritings found so far.
+that the answers are sound for positive queries but may be incomplete
+(a cut subquery under negation as failure or inside ``COUNT`` can give extra
+or fewer answers) and evaluates the rewritings found so far.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working

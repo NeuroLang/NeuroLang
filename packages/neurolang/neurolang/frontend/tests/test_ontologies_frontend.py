@@ -3,6 +3,8 @@
 
 import io
 import re
+import time
+import warnings
 
 import pytest
 from typing import AbstractSet, Callable, Tuple
@@ -669,6 +671,11 @@ def test_equivalent_class_of_an_eli_expression_is_entailed_both_ways():
     }
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="a rule of three atoms from an unnamed value to a named one is "
+    "outside the completeness fragment of doc/ontologies.rst",
+)
 def test_an_eli_rule_on_the_value_an_existential_introduces_is_not_found():
     """``Dean ⊑ Adult ⊓ ∃hasChild.Child`` makes a Dean a Parent through an
     unnamed child: a rule of three atoms from an unnamed value to a named
@@ -681,7 +688,30 @@ def test_an_eli_rule_on_the_value_an_existential_introduces_is_not_found():
     nl.add_tuple_set([('juan',)], name='Dean')
     assert _answers(nl, "ans(x) :- Adult(x)") == {('juan',)}
     assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {('juan',)}
-    assert _answers(nl, "ans(x) :- Parent(x)") == set()
+    assert _answers(nl, "ans(x) :- Parent(x)") == {('juan',)}
+
+
+def test_a_contained_rewriting_is_not_kept_so_an_equivalent_class_ends():
+    """``A ≡ B ⊓ ∃p.C`` rewrites ``B`` to ``A`` to ``B, p, C`` to ...;
+    each is contained in a rewriting found, so the rewriting ends
+    without being cut."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; owl:equivalentClass [ owl:intersectionOf ( :B
+        [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :C ]
+    ) ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a', 'b'), ('a', 'd')], name='r')
+    nl.add_tuple_set([('b',), ('d',)], name='B')
+    nl.add_tuple_set([('b', 'c')], name='p')
+    nl.add_tuple_set([('c',)], name='C')
+    start = time.perf_counter()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _answers(nl, "ans(x) :- r(x, y), B(y)") == {('a',)}
+    assert time.perf_counter() - start < 5
 
 
 def test_a_class_expression_on_the_left_of_a_subclass_axiom_is_entailed():

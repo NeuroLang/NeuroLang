@@ -23,14 +23,20 @@ Unreleased
   warning and dropped, as ``owl:minCardinality`` and ``owl:maxCardinality``
   are, where the parser raised.
 
+- Ontologies: the rewriting of a query keeps a query only if none found maps
+  homomorphically into it (it would add no answer): ``A ≡ B ⊓ ∃p.C`` no
+  longer rewrites ``r(x, y), B(y)`` until the ``max_rewritings`` cut.
+- Ontologies: a restriction the parser does not know (``owl:hasSelf``,
+  qualified cardinalities) and a class axiom with a class expression as
+  object (``owl:disjointUnionOf``, ``owl:hasKey``) warn and add no
+  constraint, as ``owl:cardinality`` does, so Cell Ontology loads.
 - Ontologies: the W3C OWL test harness (``test_w3c_owl_tests.py``) accepts
   the constructs the parser reads now (``owl:equivalentClass``, ELI class
   expressions as a subclass, intersections of any order,
   ``owl:propertyChainAxiom``, ``complementOf`` of a named class); no test of
   the two archives uses them in a form NeuroLang reads (OWL 1 writes
   ``owl:sameClassAs``), so the same 10 of the 84 run, with reasons updated
-  in ``skipped.tsv``.  The parser raises on an ``owl:cardinality``
-  restriction as a superclass.
+  in ``skipped.tsv``.
 - Ontologies: ``owl:propertyChainAxiom`` is read (it was ignored): ``q
   owl:propertyChainAxiom (p1 … pn)`` is the rule ``p1(x, y1) ∧ … ∧
   pn(y(n-1), z) → q(x, z)``, as ``hasParent ∘ hasBrother ⊑ hasUncle``; a
@@ -647,7 +653,7 @@ Unreleased
   recursive constraints (``allValuesFrom``, property chains, equivalent
   classes whose head is a subclass of a class of their body) never happens.
   It stops after ``[ONTOLOGIES] max_rewritings`` queries explored (5000, 0
-  for no limit), with a warning that the answers are sound but may be
+  for no limit), with a warning that the answers are sound for positive queries but may be
   incomplete, and returns the rewritings found.
 - Ontologies: a union in the filler of a restriction was read as an
   intersection: ``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``, and

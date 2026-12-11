@@ -1,3 +1,4 @@
+import itertools
 import warnings
 from itertools import permutations, product
 
@@ -27,6 +28,7 @@ from nl_expr.logic.transformations import (
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import extract_logic_atoms
+from ..probabilistic.containment import is_contained_rule
 from .constraints_representation import open_world_negations
 from .ontologies_parser import RightImplication
 
@@ -389,7 +391,7 @@ class OntologyRewriter:
         It ends for linear and sticky constraints, not for others: after
         ``[ONTOLOGIES] max_rewritings`` queries explored it stops, with a
         warning, and returns the rewritings found so far, which are sound
-        but may not be all of them."""
+        for positive queries but may not be all of them."""
         limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
@@ -437,7 +439,7 @@ class OntologyRewriter:
                         f"The rewriting of a query with the constraints of "
                         f"the ontologies was cut after {limit} queries "
                         f"([ONTOLOGIES] max_rewritings): its answers are "
-                        f"sound but may be incomplete."
+                        f"sound for positive queries but may be incomplete."
                     )
                     return Q_explored | {q[0] for q in Q_rew}
 
@@ -672,7 +674,34 @@ class OntologyRewriter:
         return list_q0
 
     def _is_new_rewriting(self, new_q0, Q_rew, Q_explored):
-        return (new_q0, "r", "u") not in Q_rew and (new_q0, "r", "e",) not in Q_explored
+        return (
+            (new_q0, "r", "u") not in Q_rew
+            and (new_q0, "r", "e",) not in Q_explored
+            and not self._subsumed(new_q0, Q_rew, Q_explored)
+        )
+
+    @staticmethod
+    def _subsumed(new_q0, Q_rew, Q_explored):
+        """Whether an explored or pending query maps homomorphically into
+        ``new_q0``: ``new_q0`` is contained in it and adds no answer to
+        the union of the rewritings."""
+        functors = {
+            getattr(atom, "functor", None)
+            for atom in extract_logic_atoms(new_q0.antecedent)
+        }
+        for q in itertools.chain(
+            (q[0] for q in Q_rew), Q_explored
+        ):
+            if q.consequent.functor != new_q0.consequent.functor:
+                continue
+            if not {
+                getattr(atom, "functor", None)
+                for atom in extract_logic_atoms(q.antecedent)
+            } <= functors:
+                continue
+            if is_contained_rule(q, new_q0):
+                return True
+        return False
 
     def factorization_step(self, q0, sigma):
         """Unify the atoms of ``q0`` that ``sigma`` factorizes, in all of
