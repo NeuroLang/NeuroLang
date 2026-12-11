@@ -70,6 +70,16 @@ DISJOINTNESS_AXIOMS = {OWL.disjointWith: 1, OWL.propertyDisjointWith: 2}
 ALL_DISJOINT_AXIOMS = {
     OWL.AllDisjointClasses: 1, OWL.AllDisjointProperties: 2,
 }
+# The annotation properties of OWL 2.  An annotation ``C p v`` of a class,
+# as one with ``p`` outside the vocabulary of rdf, rdfs and owl, is the
+# constraint ``C(x) → p(x, v)`` on its instances; any other triple of that
+# vocabulary, as ``C owl:disjointWith D`` or ``C rdf:type rdfs:Class``, is
+# a fact about the class alone.
+ANNOTATION_PROPERTIES = frozenset((
+    RDFS.label, RDFS.comment, RDFS.seeAlso, RDFS.isDefinedBy,
+    OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
+    OWL.incompatibleWith, OWL.deprecated,
+))
 # The axioms between classes.
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
@@ -867,7 +877,12 @@ class OntologyParser:
         corresponding information. For example, the properties
         label, altLabel, definition, etc.
 
-        This function is in charge of parsing that information.
+        This function is in charge of parsing that information: a
+        structural fact about the class, and, for an annotation property
+        (``ANNOTATION_PROPERTIES``, or one outside the vocabulary of rdf,
+        rdfs and owl) a constraint on its instances; the other properties
+        of that vocabulary, as ``owl:disjointWith`` or ``rdf:type``, say
+        nothing of the instances.
 
         Parameters
         ----------
@@ -885,6 +900,25 @@ class OntologyParser:
             entity_name = Constant[str](
                 self._value_name(value), verify_type=False
             )
+            prop_name = self._value_name(prop).split(":")[-1]
+            neurolang_prop = Symbol(
+                self.structural_knowledge_namespace + prop_name
+            )
+            est = FunctionApplication[bool](
+                neurolang_prop,
+                (
+                    Constant[str](entity.name, verify_type=False),
+                    entity_name
+                ),
+                verify_type=False
+            )
+            self._categorize_structural_knowledge([est])
+
+            if prop not in ANNOTATION_PROPERTIES and str(prop).startswith(
+                BUILT_IN_NAMESPACES
+            ):
+                return
+
             x = Symbol.fresh()
             ant = FunctionApplication[bool](
                 entity, (x,), verify_type=False
@@ -928,20 +962,6 @@ class OntologyParser:
                     verify_type=False,
                 )
                 self._categorize_structural_knowledge([connector_est])
-
-            prop_name = self._value_name(prop).split(":")[-1]
-            neurolang_prop = Symbol(
-                self.structural_knowledge_namespace + prop_name
-            )
-            est = FunctionApplication[bool](
-                neurolang_prop,
-                (
-                    Constant[str](entity.name, verify_type=False),
-                    entity_name
-                ),
-                verify_type=False
-            )
-            self._categorize_structural_knowledge([est])
 
     def _parse_individual_related(self, entity, prop, value):
         entity = Symbol(self._parse_name(entity))

@@ -622,6 +622,14 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontologies: the triples of a class whose property is of the vocabulary of
+  rdf, rdfs or owl, other than the annotation properties of OWL 2 (``C
+  owl:disjointWith D``, ``C a rdfs:Class``), were read as constraints on its
+  instances (``C(x) → owl:disjointWith(x, 'D')``, ``C(x) → rdf:type(x,
+  'rdf-schema:Class')``, which also polluted the typing predicate).  They
+  are kept as ``neurolang:`` facts about the class only; the annotation
+  properties of OWL 2 and the properties outside that vocabulary
+  (``skos:definition``) keep their constraint.
 - Ontologies: the rewriting of a query with the constraints of an ontology
   (XRewrite) looped until its set of queries stopped changing, which for
   recursive constraints (``allValuesFrom``, property chains, equivalent

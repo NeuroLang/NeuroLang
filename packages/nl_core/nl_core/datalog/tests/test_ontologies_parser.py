@@ -987,3 +987,54 @@ def test_property_chain_axioms_are_rules():
         warning="BNode",
     )
     assert constraints == {}
+
+
+CLASS_TRIPLES = """
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ex: <http://ex.org/> .
+ex:B a owl:Class .
+ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
+    rdfs:comment "an A" ; owl:deprecated true ; skos:definition "def" ;
+    ex:custom "c" .
+"""
+
+
+def _class_triples_parser():
+    return OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + CLASS_TRIPLES),
+        load_format="turtle", names="prefixed",
+        prefixes={"skos": "http://www.w3.org/2004/02/skos/core#"},
+    )
+
+
+def test_annotations_of_a_class_are_constraints_on_its_instances():
+    """The annotation properties of OWL 2 and those outside rdf, rdfs and
+    owl give ``A(x) → p(x, v)``; the structural facts are all there."""
+    parser = _class_triples_parser()
+    constraints, structural, _ = parser.parse_ontology()
+    assert set(constraints) == {
+        "rdfs:label", "rdfs:comment", "owl:deprecated", "skos:definition",
+        "ex:custom",
+    }
+    assert _shapes(constraints) >= {"ex:A(x) -> rdfs:label(x, y)"}
+    assert {s.name for s in structural} >= {
+        "neurolang:label", "neurolang:comment", "neurolang:deprecated",
+        "neurolang:definition", "neurolang:custom",
+    }
+
+
+def test_the_vocabulary_of_rdf_and_owl_on_a_class_is_no_instance_constraint():
+    """``A owl:disjointWith B`` and ``A a rdfs:Class`` do not entail
+    ``owl:disjointWith(x, 'B')`` or ``rdf:type(x, 'rdfs:Class')`` of the
+    instances of ``A``; they stay as facts about the class."""
+    parser = _class_triples_parser()
+    constraints, structural, _ = parser.parse_ontology()
+    assert "owl:disjointWith" not in constraints
+    assert parser.type_name() not in constraints
+    facts = {
+        (f.functor.name, *(a.value for a in f.args))
+        for facts in structural.values() for f in facts
+    }
+    assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
+    assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
+    assert parser.disjointness == {(1, ("ex:A", "ex:B"))}

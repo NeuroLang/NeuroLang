@@ -134,7 +134,12 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
        filler)
      - the constraints of ``D`` and of ``E``, as for ``∃p.D``,
        ``∀p.D``
-   * - annotation ``C p v``, as ``rdfs:label``
+   * - annotation ``C p v``, an annotation property of OWL 2
+       (``rdfs:label``, ``rdfs:comment``, ``rdfs:seeAlso``,
+       ``rdfs:isDefinedBy``, ``owl:versionInfo``, ``owl:priorVersion``,
+       ``owl:backwardCompatibleWith``, ``owl:incompatibleWith``,
+       ``owl:deprecated``) or a property outside rdf, rdfs and owl, as
+       ``skos:definition``
      - ``C(x) → p(x, v)``
    * - ``p rdfs:subPropertyOf q``
      - ``p(x, y) → q(x, y)``
@@ -172,22 +177,25 @@ instance of ``E``, with a variable for each ``∃``:
 
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
-query can walk the hierarchy itself.  ``unionOf``, ``complementOf`` of a
-class expression, disjointness of a class expression, enumerated classes
-and cardinality restrictions are read with a warning and dropped, as are an
-``equivalentClass`` or a subclass axiom with a class expression on the left
-that is not ELI, or on both sides (of ``C ≡ E`` with E not ELI, only
-``C ⊑ E`` is read), as is a property axiom on a class
-expression, such as the range ``A ⊔ B`` or the anonymous inverse
-``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or
-an intersection of named classes, and the value of ``hasValue`` a named
+query can walk the hierarchy itself; so is every other triple of a class
+whose property is of rdf, rdfs or owl (``neurolang:disjointWith('C', 'D')``,
+``neurolang:type('C', 'rdf-schema:Class')``), which gives no constraint:
+under the OWL 2 Direct Semantics it says nothing of the instances of ``C``.
+``unionOf``, ``complementOf`` of a class expression, disjointness of a class
+expression, enumerated classes and cardinality restrictions are read with a
+warning and dropped, as are an ``equivalentClass`` or a subclass axiom with
+a class expression on the left that is not ELI, or on both sides (of ``C ≡
+E`` with E not ELI, only ``C ⊑ E`` is read), as is a property axiom on a
+class expression, such as the range ``A ⊔ B`` or the anonymous inverse
+``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or an
+intersection of named classes, and the value of ``hasValue`` a named
 individual: any other filler, as ``unionOf``, is read with a warning as no
 class, which leaves ``C ⊑ ∃p.⊤`` (``C(x) → ∃y aux(x, y)``,
 ``aux(x, y) → p(x, y)``) of a ``someValuesFrom`` and nothing of an
 ``allValuesFrom`` or a ``hasValue``; a member of an intersection that is a
-class expression is dropped.  A datatype range, as ``xsd:integer``, gives
-no constraint, and functional and reflexive properties are not read; a
-property chain with an anonymous property is dropped with a warning.  Dropping
+class expression is dropped.  A datatype range, as ``xsd:integer``, gives no
+constraint, and functional and reflexive properties are not read; a property
+chain with an anonymous property is dropped with a warning.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.
