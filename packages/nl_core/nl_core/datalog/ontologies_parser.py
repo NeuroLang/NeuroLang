@@ -161,6 +161,7 @@ class OntologyParser:
         rules using the rule consequent functor.
         """
         self._parse_classes()
+        self._parse_class_expression_axioms()
         if not self.individuals:
             self._parse_headers()
         self._parse_properties()
@@ -365,9 +366,8 @@ class OntologyParser:
 
     def _parseSubClass(self, entity, val):
         """Function in charge of identifying the type of constraint to be
-        parsed. At the moment it allows to parse subclasses, basic
-        constraints and a single level of intersections.
-        Nested intersections are not yet implemented.
+        parsed. It parses subclasses, restrictions and intersections of
+        any number of members, which are parsed in turn.
 
         Parameters
         ----------
@@ -385,22 +385,11 @@ class OntologyParser:
                 res = self._parse_restriction(entity, restriction_dic)
                 self._categorize_constraints(res)
             elif OWL.intersectionOf in restriction_dic.keys():
-                c = restriction_dic[OWL.intersectionOf]
-                int_triples = list(self.rdfGraph.triples((c, None, None)))
-                inter_entity = [
-                    a[2] for a in int_triples if not isinstance(a[2], BNode)
-                ]
-                inter_BNode = [
-                    a[2] for a in int_triples if isinstance(a[2], BNode)
-                ]
-                if len(inter_entity) == 1 and len(inter_BNode) == 1:
-                    self._parse_BNode_intersection(
-                        entity, inter_BNode[0], inter_entity[0]
-                    )
-                else:
-                    warnings.warn(
-                        "Complex intersectionOf are not implemented yet"
-                    )
+                # A ⊑ B ⊓ C ⊓ ... is A ⊑ B, A ⊑ C, ...
+                for member in self.rdfGraph.items(
+                    restriction_dic[OWL.intersectionOf]
+                ):
+                    self._parseSubClass(entity, member)
 
             elif OWL.unionOf in restriction_dic.keys():
                 warnings.warn("Not implemented yet: unionOf")
@@ -411,8 +400,8 @@ class OntologyParser:
                 else:
                     self._add_disjointness(1, entity, complement)
             else:
-                raise NotImplementedError(
-                    f"Something went wrong: {restriction_dic}"
+                warnings.warn(
+                    f"Not implemented yet: the class expression {val}"
                 )
         else:
             ant = Symbol(self._parse_name(entity))
@@ -444,49 +433,6 @@ class OntologyParser:
                 verify_type=False
             )
             self._categorize_structural_knowledge([est])
-
-    def _parse_BNode_intersection(self, entity, node, inter_entity):
-        """When the rules that compose a constraint are defined within an
-        intersection, it needs to be manipulated in a special way.
-        This is the method in charge of that behavior.
-
-        Parameters
-        ----------
-        entity : URIRef
-            the main entity containing the intersection.
-
-        node : URIRef
-            URI defining the intersection.
-
-        inter_entity : URIRef
-            the main entity defined within the intersection.
-
-        """
-        triple_restriction = list(self.rdfGraph.triples((node, None, None)))
-        nil = [a[2] for a in triple_restriction if not isinstance(a[2], BNode)]
-        bnode = [a[2] for a in triple_restriction if isinstance(a[2], BNode)]
-        support_prop = Symbol.fresh()
-        if nil[0] == RDF.nil:
-            bnode_triples = list(self.rdfGraph.triples((bnode[0], None, None)))
-            restriction_dic = {b: c for _, b, c in bnode_triples}
-            if OWL.Restriction in restriction_dic.values():
-                res = self._parse_restriction(
-                    entity, restriction_dic, support_prop
-                )
-                self._categorize_constraints(res)
-            con = Symbol(self._parse_name(inter_entity))
-            x = Symbol.fresh()
-            imp = RightImplication(
-                FunctionApplication[bool](
-                    Symbol(self._parse_name(entity)),
-                    (x,),
-                    verify_type=False
-                ),
-                FunctionApplication[bool](con, (x,), verify_type=False)
-            )
-            self._categorize_constraints([imp])
-        else:
-            warnings.warn("Complex intersectionOf are not implemented yet")
 
     def _parse_name(self, obj):
         """Function that transforms the names of the entities of the ontology
@@ -1000,7 +946,92 @@ class OntologyParser:
         warnings.warn("Not implemented yet: EnumeratedClass")
 
     def _parseEquivalentClass(self, entity, prop, value):
-        warnings.warn("Not implemented yet: EquivalentClass")
+        """``C ≡ E`` is ``C ⊑ E`` and ``E ⊑ C``, the latter if *value*
+        is a named class or an ELI class expression (see
+        :meth:`_eli_atoms`); else only ``C ⊑ E`` is read."""
+        self._parseSubClass(entity, value)
+        if isinstance(value, BNode):
+            self._parse_eli_subclass(value, entity)
+        else:
+            self._parseSubClass(value, entity)
+
+    def _parse_class_expression_axioms(self):
+        """The axioms ``E ⊑ C`` and ``E ≡ C`` with a class expression E,
+        a blank node, as subject; the classes are read with their own
+        axioms.  If E and C are not both read (see
+        :meth:`_parse_eli_subclass`), they are dropped with a warning."""
+        graph = self.rdfGraph
+        for expression, value in graph.subject_objects(RDFS.subClassOf):
+            if isinstance(expression, BNode):
+                self._parse_eli_subclass(expression, value)
+        for expression, value in graph.subject_objects(OWL.equivalentClass):
+            if not isinstance(expression, BNode):
+                continue
+            if isinstance(value, BNode):
+                warnings.warn(
+                    "Not implemented yet: equivalentClass between class "
+                    "expressions"
+                )
+            else:
+                self._parseEquivalentClass(value, OWL.equivalentClass,
+                                           expression)
+
+    def _parse_eli_subclass(self, expression, entity):
+        """``E ⊑ C``, E an ELI class expression and C a named class:
+        the rule ``body(E)(x) → C(x)``; else a warning."""
+        atoms = (
+            None if isinstance(entity, BNode)
+            else self._eli_atoms(expression, x := Symbol.fresh())
+        )
+        if not atoms:
+            warnings.warn(
+                "Not implemented yet: a subclass axiom whose left side is "
+                "not an ELI expression, or whose right side is not a "
+                "named class"
+            )
+            return
+        antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
+            tuple(atoms)
+        )
+        self._categorize_constraints([RightImplication(
+            antecedent, Symbol(self._parse_name(entity))(x)
+        )])
+
+    def _eli_atoms(self, expression, x):
+        """The atoms, over the variable *x* and fresh ones, whose
+        conjunction holds of *x* if it is an instance of *expression*, an
+        ELI class expression (no atom for ``owl:Thing``), or None if it
+        is not one: a named class, an ``owl:intersectionOf`` of ELI
+        expressions, ``∃p.E``
+        (``owl:someValuesFrom`` with E an ELI expression, p a named
+        property) or ``owl:hasValue`` of a named individual.
+        """
+        graph = self.rdfGraph
+        if expression == OWL.Thing:
+            return []
+        if not isinstance(expression, BNode):
+            return [Symbol(self._parse_name(expression))(x)]
+        for members in graph.objects(expression, OWL.intersectionOf):
+            atoms = [
+                self._eli_atoms(member, x) for member in graph.items(members)
+            ]
+            if None in atoms:
+                return None
+            return sum(atoms, [])
+        prop = graph.value(expression, OWL.onProperty)
+        if prop is None or isinstance(prop, BNode):
+            return None
+        prop = Symbol(self._parse_name(prop))
+        for filler in graph.objects(expression, OWL.someValuesFrom):
+            y = Symbol.fresh()
+            atoms = self._eli_atoms(filler, y)
+            return None if atoms is None else [prop(x, y)] + atoms
+        for value in graph.objects(expression, OWL.hasValue):
+            if not isinstance(value, BNode):
+                return [prop(x, Constant[str](
+                    self._value_name(value), verify_type=False
+                ))]
+        return None
 
     def _categorize_constraints(self, formulas):
         for sigma in formulas:

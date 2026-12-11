@@ -19,6 +19,18 @@ Unreleased
 
 **New features:**
 
+- Ontologies: ``owl:equivalentClass`` is read (it was dropped with a
+  warning): ``C ≡ E`` is ``C ⊑ E`` and ``E ⊑ C``, for a named class ``E`` or
+  an ELI class expression (named classes, ``intersectionOf``,
+  ``someValuesFrom`` and ``hasValue``, nested); ``E ⊑ C`` is the rule
+  ``B(x) ∧ p(x, y) ∧ D(y) → C(x)``.  A subclass axiom with such an
+  expression on the left (``∃p.A ⊑ B``, ``A ⊓ ∃p.C ⊑ B``) gives the same
+  rule, and an ``intersectionOf`` on the right may have any number of
+  members in any order (each restriction with its own support predicate;
+  it handled one class and one restriction).  A class expression that is
+  not ELI is dropped with a warning.  An equivalence whose head is a
+  subclass of a class of its body, as ``A ≡ B ⊓ ∃p.C``, makes the
+  rewriting of a query atom ``B(y)`` on a variable out of the head endless.
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a

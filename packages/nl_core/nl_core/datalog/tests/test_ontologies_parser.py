@@ -510,8 +510,8 @@ PROPERTY_AXIOMS = """
 
 
 def _shapes(constraints):
-    """The constraints as strings over the variables x, y, z, named in
-    the order of their first occurrence."""
+    """The constraints as strings over the variables x, y, z, u, v, w,
+    named in the order of their first occurrence."""
     shapes = set()
     for sigmas in constraints.values():
         for sigma in sigmas:
@@ -523,7 +523,7 @@ def _shapes(constraints):
             ) + (sigma.consequent,):
                 for a in atom.args:
                     if a not in names:
-                        names[a] = "xyz"[len(names)]
+                        names[a] = "xyzuvw"[len(names)]
                 args = ", ".join(names[a] for a in atom.args)
                 text.append(f"{atom.functor.name}({args})")
             shapes.add(" & ".join(text[:-1]) + " -> " + text[-1])
@@ -841,3 +841,126 @@ def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
         "aux(x, y) -> B(y)", "aux(x, y) -> C(y)",
         "D(x) & q(x, y) -> B(y)", "D(x) & q(x, y) -> C(y)",
     }
+
+
+ELI_PARENT = (
+    ":Parent a owl:Class ; owl:equivalentClass [ a owl:Class ;"
+    " owl:intersectionOf ( :Person [ a owl:Restriction ;"
+    " owl:onProperty :hasChild ; owl:someValuesFrom :Person ] ) ] ."
+)
+
+
+def test_equivalent_class_of_a_named_class_is_two_subclass_axioms():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass :B . :B a owl:Class ."
+    )
+    assert _shapes(constraints) == {"A(x) -> B(x)", "B(x) -> A(x)"}
+
+
+def test_equivalent_class_of_an_eli_expression():
+    """``Parent ≡ Person ⊓ ∃hasChild.Person`` is ``Parent ⊑ Person``,
+    ``Parent ⊑ ∃hasChild.Person`` and the rule
+    ``Person(x) ∧ hasChild(x, y) ∧ Person(y) → Parent(x)``."""
+    constraints = _parse_turtle(ELI_PARENT)
+    assert _shapes_without_support(constraints) == {
+        "Parent(x) -> Person(x)",
+        "Parent(x) -> aux(x, y)", "aux(x, y) -> hasChild(x, y)",
+        "aux(x, y) -> Person(y)",
+        "Person(x) & hasChild(x, y) & Person(y) -> Parent(x)",
+    }
+
+
+def test_equivalent_class_of_eli_expressions_in_any_order():
+    """Nested intersections and restrictions, the restriction first; the
+    nested filler is read in the rule only."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ owl:intersectionOf ("
+        " [ a owl:Restriction ; owl:onProperty :q ; owl:someValuesFrom"
+        " [ a owl:Restriction ; owl:onProperty :r ; owl:someValuesFrom :D ] ]"
+        " :B [ owl:intersectionOf ( :C [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:hasValue :v ] ) ] ) ] .",
+        warning="filler",
+    )
+    shapes = _shapes_without_support(constraints)
+    assert (
+        "q(x, y) & r(y, z) & D(z) & B(x) & C(x) & p(x, u) -> A(x)" in shapes
+    )
+    assert {"A(x) -> B(x)", "A(x) -> C(x)", "A(x) -> p(x, y)"} <= shapes
+
+
+def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read():
+    """``A ≡ B ⊔ C`` is dropped, and ``A ≡ B ⊓ ∀p.C`` is read as
+    ``A ⊑ B ⊓ ∀p.C`` only."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] ."
+        ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf ( :B"
+        " [ a owl:Restriction ; owl:onProperty :p ; owl:allValuesFrom :C ]"
+        " ) ] .",
+        warning="equivalentClass|unionOf",
+    )
+    assert _shapes(constraints) == {
+        "D(x) -> B(x)", "D(x) & p(x, y) -> C(y)",
+    }
+
+
+def test_intersection_on_the_right_of_a_subclass_axiom_in_any_order():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ owl:intersectionOf ("
+        " [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :B ]"
+        " :C [ a owl:Restriction ; owl:onProperty :q ;"
+        " owl:someValuesFrom :D ] :E ) ] ."
+    )
+    shapes = _shapes_without_support(constraints)
+    assert {
+        "A(x) -> C(x)", "A(x) -> E(x)",
+        "aux(x, y) -> p(x, y)", "aux(x, y) -> B(y)",
+        "aux(x, y) -> q(x, y)", "aux(x, y) -> D(y)",
+    } <= shapes
+    # each restriction has its own support predicate
+    supports = {
+        sigma.consequent.functor.name
+        for sigmas in constraints.values() for sigma in sigmas
+        if sigma.antecedent.functor.name == "A"
+        and sigma.consequent.functor.name.startswith("fresh")
+    }
+    assert len(supports) == 2
+
+
+def test_a_class_expression_on_the_left_of_a_subclass_axiom():
+    """``∃p.A ⊑ B`` and ``A ⊓ ∃p.C ⊑ B`` are the rules
+    ``p(x, y) ∧ A(y) → B(x)`` and ``A(x) ∧ p(x, y) ∧ C(y) → B(x)``; an
+    expression on both sides, or a union, is warned about."""
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :A ]"
+        " rdfs:subClassOf :B ."
+        "[ owl:intersectionOf ( :A [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom :C ] ) ]"
+        " rdfs:subClassOf :D ."
+        "[ owl:unionOf ( :A :C ) ] rdfs:subClassOf :E ."
+        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :A ]"
+        " rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :q ;"
+        " owl:someValuesFrom :A ] .",
+        warning="Not implemented",
+    )
+    assert _shapes(constraints) == {
+        "p(x, y) & A(y) -> B(x)",
+        "A(x) & p(x, y) & C(y) -> D(x)",
+    }
+
+
+def test_a_class_expression_equivalent_to_a_named_class():
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :p ; owl:hasValue :v ]"
+        " owl:equivalentClass :B ."
+    )
+    shapes = _shapes(constraints)
+    assert "B(x) -> p(x, y)" in shapes
+    assert "p(x, y) -> B(x)" in shapes
+
+
+def test_owl_thing_in_an_eli_expression_is_no_atom():
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom"
+        " owl:Thing ] rdfs:subClassOf :B ."
+    )
+    assert _shapes(constraints) == {"p(x, y) -> B(x)"}
