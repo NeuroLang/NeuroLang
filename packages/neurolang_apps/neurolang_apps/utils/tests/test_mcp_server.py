@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 
 import pytest
 
@@ -618,7 +619,7 @@ class TestFinalAnswer:
         assert _said(second).startswith("## Answer a1")
 
     def test_an_accepted_answer_is_shown_not_run_again(self, session):
-        repl = session._session()
+        repl = session.session()
         submit, said = repl.submit, []
 
         def recorded(text):
@@ -707,7 +708,7 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
 
     engines = tmp_path / "engines.yaml"
     engines.write_text(TINY_ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", engines)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", engines)
 
     def build():
         nl = NeurolangPDL()
@@ -749,6 +750,15 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert "| 2 | 2 | 2 | 0.75 |" in result.content[0].text.split(
         "by v, highest first")[1].splitlines()[3]
     assert "<html" in (folder / "view.html").read_text().lower()
+    # the glass brain of the index opens the viewer, which is its first link
+    index = (folder.parent / "index.html").read_text()
+    hrefs = re.findall(r'href="([^"]+)"', index)
+    assert hrefs[0] == "a1/view.html" and hrefs.count("a1/view.html") == 2
+    assert re.search(
+        r'<a [^>]*href="a1/view.html"[^>]*><img [^>]*src="a1/glass-brain.png"'
+        r'[^>]*alt="[^"]+"', index
+    )
+    assert "Interactive viewer" in index
     heading = "a1: Which voxels have a weight?"
     assert f"<h1>{heading}</h1>" in (folder / "graph.html").read_text()
     assert heading in (folder / "view.html").read_text()
@@ -844,15 +854,6 @@ def test_the_log_tells_the_build_and_each_call(session, caplog):
         "-> The answer is rejected: the query has 1 rules and 0 comments"
         in line for line in lines
     )
-
-
-def test_a_glass_brain_is_entitled_with_the_question():
-    from neurolang_apps.utils.mcp_server import _image_title
-
-    assert _image_title("", "a1", "lift", False) == "a1: lift"
-    assert _image_title("a1: Where?", "a1", "lift", False) == "a1: Where?"
-    assert _image_title("a1: Where?", "a1", "p", True) == "a1: Where? (p)"
-    assert _image_title("a1: " + "x" * 90, "a1", "p", False).endswith("...")
 
 
 def test_an_answer_ends_with_the_references_of_neurolang(tmp_path):
@@ -1074,7 +1075,7 @@ def test_a_cancelled_call_stops_the_query_it_runs(monkeypatch):
 
     async def call():
         with anyio.move_on_after(0.2) as scope:
-            await mcp_server._logged("run_query", {}, lambda: freed.wait(5))
+            await mcp_server.logged("run_query", {}, lambda: freed.wait(5))
         return scope.cancelled_caught
 
     assert anyio.run(call)
@@ -1093,27 +1094,27 @@ def test_stop_queries_stops_a_running_query(forking, monkeypatch):
 
     def run():
         try:
-            validation._in_child(lambda: time.sleep(30), 60, None)
+            validation.in_child(lambda: time.sleep(30), 60, None)
         except validation.QueryStopped:
             raised.append(True)
 
     thread = threading.Thread(target=run)
     start = time.monotonic()
     thread.start()
-    while not validation._RUNNING and time.monotonic() - start < 10:
+    while not validation.RUNNING and time.monotonic() - start < 10:
         time.sleep(0.05)
     assert validation.stop_queries() == 1
     thread.join(10)
     assert raised == [True] and time.monotonic() - start < 10
-    assert not validation._RUNNING and not validation._STOPPED
+    assert not validation.RUNNING and not validation.STOPPED
 
 
 def test_a_markdown_cell_is_short_and_one_line():
-    from neurolang_apps.utils.mcp_server import _cell
+    from neurolang_apps.utils.mcp_server import markdown_cell
 
-    assert _cell(0.123456789) == "0.1235"
-    assert _cell("a|b\nc") == "a\\|b c"
-    assert _cell(None) == "" and _cell(7) == "7"
+    assert markdown_cell(0.123456789) == "0.1235"
+    assert markdown_cell("a|b\nc") == "a\\|b c"
+    assert markdown_cell(None) == "" and markdown_cell(7) == "7"
 
 
 class TestHttp:
@@ -1190,9 +1191,66 @@ class TestUsability:
         assert index == page.resolve().as_uri()
         assert "who is over 4?" in page.read_text()
         assert 'href="a1/rows.csv"' in page.read_text()
+        # a page for a phone, in the language it is in, its answer first
+        text = page.read_text()
+        assert re.search(r"<html[^>]* lang=", text) and "viewport" in text
+        assert text.index("who is over 4?") < text.index("Who is over 4.") \
+            < text.index('href="a1/rows.csv"')
+        # what it gave, as a table, and its query, folded
+        assert "the query gave 2 rows" in text
+        assert re.findall(r"<td[^>]*>([^<]*)</td>", text) == ["bob", "carol"]
+        assert "% over 4\nolder(n)" in text
         record = json.loads(next(tmp_path.glob("*/a1/answer.json"))
                             .read_text())
         assert record["question"] == "who is over 4?"
+
+    def test_the_index_shows_the_rows_as_a_table(self, tmp_path):
+        session = McpSession("", _floats, results_dir=tmp_path)
+        session.limits["answer_rows"] = 2
+        session.final_answer(
+            "ans(n, v) :- score(n, v)", "Scores <b>.", ["each <score>"],
+            "what are the scores?",
+        )
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert "the query gave 3 rows, the first 2" in text
+        assert re.findall(r'<th scope="col"[^>]*>([^<]*)</th>', text) == [
+            "n", "v"
+        ]
+        # as the answer shows them: to 4 digits, the highest first
+        assert re.findall(r"<td[^>]*>([^<]*)</td>", text) == [
+            "b", "0.9", "c", "0.5"
+        ]
+        assert "<b>" not in text and "Scores &lt;b&gt;." in text
+        assert "<score>" not in text
+
+    def test_the_index_tells_what_a_query_without_rows_gave(self, tmp_path):
+        session = McpSession("", _engine, results_dir=tmp_path)
+        query = "ans(n) :- person(n, a), (a > 40)"
+        assert _answer(session, query, ["over 40"]).is_error
+        assert not _answer(session, query, ["over 40"]).is_error  # asked again
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert "<table" not in text and "The query ran and gave no rows." in text
+
+    def test_the_index_leaves_out_what_an_answer_lacks(self, tmp_path):
+        session = McpSession("", _engine, results_dir=tmp_path)
+        session.final_answer(OLDER, "", ["over 4", "the older"], "")
+        text = next(tmp_path.glob("*/index.html")).read_text()
+        assert '<p class="answer">' not in text
+        assert "(no question)" in text and "Show the query" in text
+        session.answers["a1"].commented = ""
+        from neurolang_apps.utils.mcp_server import index_page
+        assert "Show the query" not in index_page([*session.answers.values()])
+
+    def test_the_files_of_the_index_are_quoted(self, tmp_path):
+        from neurolang_apps.utils.mcp_server import Answer, index_page
+
+        answer = Answer("a1", "q", "ans(x)", "ans(x)", "e", "", [], {
+            "rows-a b&c": "file:///x/a1/rows-a%20b%26c.csv",
+        })
+        page = index_page([answer])
+        assert re.findall(r'href="([^"]+)"', page) == [
+            "a1/rows-a%20b%26c.csv"
+        ]
 
     def test_an_earlier_sessions_answer_is_listed_and_refined(self, tmp_path):
         first = McpSession("", _engine, results_dir=tmp_path)
@@ -1207,7 +1265,7 @@ class TestUsability:
 
     def test_status_tells_the_engine_and_the_confinement(self, session):
         session.about = {"Grid": "2.0 mm"}
-        session._session()
+        session.session()
         text = session.status()
         assert "built" in text and "Grid: 2.0 mm" in text
         assert "Statements: not confined" in text

@@ -114,7 +114,7 @@ def tiny(monkeypatch, tmp_path):
 
     path = tmp_path / "engines.yaml"
     path.write_text(TINY_ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     nl = NeurolangPDL()
     nl.template = nib.Nifti1Image(
         np.ones((4, 4, 4), dtype=np.uint8), TINY_AFFINE
@@ -2120,3 +2120,21 @@ def test_an_unknown_option_of_image_lists_its_options(tiny, tmp_path):
     tiny._handle_dot_command(f".image {tmp_path / 'z.nii.gz'} --zoom 2")
     out = _output(tiny)
     assert "Unknown option --zoom" in out and "--name NAME" in out
+
+
+def test_a_glass_brain_from_0_does_not_draw_the_voxels_of_0():
+    """The glass brain of a map thresholded at 0, as a map of
+    probabilities is, draws its voxels of 0 in no colour, not the box of
+    the image in the lowest colour of its colormap."""
+    import matplotlib
+    from matplotlib.image import imread
+
+    data = np.zeros((40, 48, 40))
+    data[15:25, 20:28, 15:25] = 0.5
+    image = nib.Nifti1Image(data, np.diag([4.0, 4, 4, 1]) + np.array(
+        [[0, 0, 0, -80], [0, 0, 0, -110], [0, 0, 0, -70], [0, 0, 0, 0]]
+    ))
+    pixels = imread(io.BytesIO(nifti.render_png(image, threshold=0)))[..., :3]
+    lowest = np.array(matplotlib.colormaps["plasma"](0.0)[:3])
+    near = np.abs(pixels - lowest).max(axis=-1) < 0.05
+    assert near.mean() < 0.01

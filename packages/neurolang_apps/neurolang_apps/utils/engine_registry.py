@@ -134,7 +134,7 @@ if TYPE_CHECKING:
     from neurolang.frontend import NeurolangPDL
 
 _ENGINES_DIR = Path(__file__).parent / "engines"
-_ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
+ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
 
 
 def _builtin_startswith(prefix: str, s: str) -> bool:
@@ -288,7 +288,7 @@ def _load_yaml_config(yaml_path: Optional[Path] = None) -> dict:
         with open(yaml_path) as f:
             return yaml.safe_load(f)
     return OmegaConf.to_container(
-        _composed_config(_ENGINES_YAML), resolve=True
+        _composed_config(ENGINES_YAML), resolve=True
     )
 
 
@@ -546,7 +546,7 @@ def get_engine_config(
             f"Engine {name!r} is abstract and can only be extended"
         )
     if yaml_path is None:
-        return copy.deepcopy(_resolved_config(_ENGINES_YAML, name))
+        return copy.deepcopy(_resolved_config(ENGINES_YAML, name))
     return resolve_engine_config(engines, name)
 
 

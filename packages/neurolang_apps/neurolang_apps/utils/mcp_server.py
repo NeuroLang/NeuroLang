@@ -36,6 +36,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Optional
+from urllib.parse import quote, unquote
 
 import anyio
 import anyio.to_thread
@@ -56,14 +57,14 @@ from neurolang_apps.utils.llm import (
 )
 from neurolang_apps.utils.llm.agent import Toolbox, truncate
 from neurolang_apps.utils.llm.comments import commented_query, split_rules
-from neurolang_apps.utils.llm.config import DEFAULTS, _assistant, config_path
+from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
 from neurolang_apps.utils.llm.validation import run_preview
 from neurolang_apps.utils.tui import nifti, query_graph
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
-    _previous, _run_outcome, _without_left_out,
+    previous_attempt, run_outcome, without_left_out,
 )
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
@@ -165,6 +166,9 @@ class Answer:
     commented: str
     explanation: str
     outcome: str = ""
+    #: The result's tables, for the page of the answers: each its title,
+    #: columns, first rows, total number of rows and whether it is cut.
+    tables: list = field(default_factory=list)
     links: dict = field(default_factory=dict)
 
 
@@ -283,7 +287,7 @@ class McpSession:
             )
             self._repl.set_exception(error)
 
-    def _session(self) -> WebRepl:
+    def session(self) -> WebRepl:
         """The REPL, once the engine is built, or why it is not."""
         if self._pending is not None:  # lazy: built at the first call
             pending, self._pending = self._pending, None
@@ -305,7 +309,7 @@ class McpSession:
             engine_name=self.engine, loaded=app.loaded_relations,
             ontologies=app.loaded_ontologies,
             ontology_descriptions=app.ontology_descriptions,
-            **_without_left_out(app),
+            **without_left_out(app),
         )
 
     def _tools(self, repl) -> Toolbox:
@@ -329,10 +333,10 @@ class McpSession:
         task: the client has the rest from an earlier ask.
         """
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             previous = None
             if refine == "last":
-                previous = _previous(repl.app)
+                previous = previous_attempt(repl.app)
                 if previous is None:
                     raise ToolError("Nothing to refine: no query ran yet.")
             elif refine:
@@ -373,7 +377,7 @@ class McpSession:
             answers.append(answer)
         page = self.store.root / "index.html"
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(_index_page(answers), encoding="utf-8")
+        page.write_text(index_page(answers), encoding="utf-8")
         return self.store.link(page)
 
     def earlier_answers(self, most: int) -> list:
@@ -405,7 +409,7 @@ class McpSession:
         return "\n".join(
             f"- `{ident}`: {record.get('question') or '(no question)'}"
             + (f" ({record['links']['viewer']})"
-               if record.get("links", {}).get("viewer") else "")
+               if record.get("links", {}).get(PRIMARY_LINK) else "")
             for ident, record in answers
         )
 
@@ -435,7 +439,7 @@ class McpSession:
         """The questions of the assistant's bank on the engine: its topics
         with their numbers of questions, or the questions of *topic*."""
         with self._lock:
-            topics = self._session().question_topics()
+            topics = self.session().question_topics()
         if not topic:
             counts = {}
             for name in topics.values():
@@ -469,7 +473,7 @@ class McpSession:
         an error, with the problems found as structured content, if it
         failed."""
         with self._lock:
-            tools = self._tools(self._session())
+            tools = self._tools(self.session())
             observation, _ = tools.call(name, arguments)
             problems = tools.problems
             return _text(
@@ -481,7 +485,7 @@ class McpSession:
         """The tools of the session and the check of *query*, and the error
         result if it fails (else None). The check leaves no observation:
         the model may still check it."""
-        tools = self._tools(self._session())
+        tools = self._tools(self.session())
         check = tools.check(query)
         if check.ok:
             return tools, check, None
@@ -557,7 +561,7 @@ class McpSession:
                 "the assistant: answer with ask and the tools.", True
             )
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             repl.max_rows = min(
                 self.limits["max_rows"] if max_rows is None else max_rows,
                 self.limits["max_repl_rows"],
@@ -624,7 +628,7 @@ class McpSession:
                 f"rule, in this order:\n{numbered}", True
             )
         with self._lock:
-            repl = self._session()
+            repl = self.session()
             tools = self._tools(repl)
             observation, final = tools.call(
                 "final_answer", {"query": query, "explanation": explanation}
@@ -679,7 +683,12 @@ class McpSession:
             "react",
         )
         app.assistant.last_ran = app.last_query
-        answer.outcome = _run_outcome(app)
+        answer.outcome = run_outcome(app)
+        answer.tables = [
+            {key: table[key] for key in
+             ("title", "columns", "rows", "total", "truncated")}
+            for table in reply.tables
+        ]
         self.answers[answer.id] = answer
         self._toolbox = None
         with lifted():  # the server writes the answer's files
@@ -696,8 +705,8 @@ class McpSession:
             f"## Answer {answer.id}" + (
                 f": {answer.question}" if answer.question else ""
             ),
-            f"**[Open the interactive viewer]({links['viewer']})**"
-            if "viewer" in links else "",
+            f"**[Open the interactive viewer]({links[PRIMARY_LINK]})**"
+            if PRIMARY_LINK in links else "",
             explanation,
             f"### Query\n```datalog\n{commented}\n```",
             *(_markdown_table(table, orders[n] if n < len(orders) else "")
@@ -761,14 +770,14 @@ class McpSession:
         if shown:
             layers, extra, request, titles = shown
             try:
-                page = nifti._viewer_page(
-                    app, layers, request, heading or nifti._view_title(
+                page = nifti.viewer_page(
+                    app, layers, request, heading or nifti.view_title(
                         request, layers[0][1], titles
                     ), **extra
                 )
                 view = folder / "view.html"
                 view.write_text(page, encoding="utf-8")
-                links["viewer"] = self.store.link(view)
+                links[PRIMARY_LINK] = self.store.link(view)
             except Exception:  # the answer stands without its viewer
                 pass
             for n, (name, path) in enumerate(layers):
@@ -782,9 +791,7 @@ class McpSession:
                     if n < self.limits["answer_images"]:
                         png = nifti.render_png(
                             nifti.read_nifti(image),
-                            _image_title(heading, answer.id, name,
-                                         len(layers) > 1),
-                            request.threshold,
+                            threshold=request.threshold,
                         )
                         images.append(types.ImageContent(
                             type="image", mime_type="image/png",
@@ -807,9 +814,21 @@ class McpSession:
             links["graph"] = self.store.link(graph)
         except Exception:  # a query without a graph
             pass
-        repl._output()  # what making them said, of files moved since
+        repl.output()  # what making them said, of files moved since
         return images
 
+
+# The styles of the page of the answers of a session (see index_page): the
+# REPL's colours, and the page's own. The page is light, and dark if the
+# system is: tokens.css has the dark theme by default, the light one for
+# data-theme=light.
+INDEX_STYLES = tuple(
+    Path(__file__).with_name(name) for name in ("tokens.css", "answers.css")
+)
+INDEX_THEME = (
+    '<script>if (matchMedia("(prefers-color-scheme: dark)").matches) '
+    'document.documentElement.dataset.theme = "dark";</script>'
+)
 
 # The files of an answer, in the order they are given: their kind, title
 # and type.
@@ -822,15 +841,10 @@ LINKS = {
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
-
-
-def _image_title(heading: str, answer: str, layer: str, several: bool) -> str:
-    """The title of a glass brain of the image *layer* of an answer: its
-    *heading*, the question, short enough to fit, and the layer's name if
-    there are *several*; else the answer's id and the layer's name."""
-    if not heading:
-        return f"{answer}: {layer}"
-    return _one_line(heading, 85) + (f" ({layer})" if several else "")
+# The kind of file the page of the answers offers first, as the primary
+# button, and the one whose picture, a glass brain, opens it.
+PRIMARY_LINK = "viewer"
+PICTURE_LINK = "glass"
 
 
 def _link_title(name: str) -> str:
@@ -843,35 +857,112 @@ def _link_title(name: str) -> str:
     return title[0].upper() + title[1:] + (f": {part}" if part else "")
 
 
-def _index_page(answers) -> str:
-    """The page of the answers of a session: each with its question, its
-    glass brain and the links to its files, relative to the page."""
-    items = []
-    for answer in reversed(answers):
-        files = [
-            (_link_title(name), link.rpartition("/")[2])
-            for name, link in answer.links.items() if name != "index"
-        ]
-        items.append(
-            f"<section><h2>{html.escape(answer.id)}: "
-            f"{html.escape(answer.question or '(no question)')}</h2>"
-            f"<p>{html.escape(answer.explanation)}</p>"
-            + (f'<img src="{answer.id}/glass-brain.png" alt="">'
-               if "glass-brain" in answer.links else "")
-            + "<p>" + " · ".join(
-                f'<a href="{answer.id}/{file}">{html.escape(name)}</a>'
-                for name, file in files
-            ) + "</p></section>"
-        )
+def _href(answer: str, link: str) -> str:
+    """The address of the file at *link* of the answer *answer*, relative to
+    the page of the answers, quoted and escaped for an attribute."""
+    name = unquote(link.rpartition("/")[2])
+    return html.escape(f"{quote(answer)}/{quote(name)}")
+
+
+def _rows_table(table: dict) -> str:
+    """The first rows of a result as a table that scrolls in its box, under
+    a caption with its number of rows."""
+    title = f"{table['title']}: " if table["title"] else ""
+    caption = html.escape(f"{title}the query gave {_row_count(table)}")
+    numbers = [  # the columns of numbers, aligned to the right
+        all(_is_number(row[n]) for row in table["rows"] if row[n] is not None)
+        for n in range(len(table["columns"]))
+    ]
+    head = "".join(
+        f'<th scope="col"{" class=num" if number else ""}>'
+        f"{html.escape(_shown(column))}</th>"
+        for column, number in zip(table["columns"], numbers)
+    )
+    rows = "".join(
+        "<tr>" + "".join(
+            ('<td class="num">' if number else "<td>")
+            + f"{html.escape(_shown(cell))}</td>"
+            for cell, number in zip(row, numbers)
+        ) + "</tr>"
+        for row in table["rows"]
+    )
     return (
-        "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>NeuroLang answers</title><style>"
-        "body{font:15px system-ui,sans-serif;max-width:52rem;margin:2rem auto;"
-        "padding:0 1rem;color:#0f1b33}section{border-top:1px solid #d9e1ee;"
-        "padding:1rem 0}h2{font-size:1.05rem;margin:0 0 .4rem}"
-        "img{max-width:100%}a{color:#1a63c2}</style></head><body>"
-        "<h1>The answers of this NeuroLang session</h1>"
-        + "".join(items) + "</body></html>"
+        f'<div class="rows" role="region" tabindex="0" aria-label="{caption}">'
+        f"<table><caption>{caption}</caption><thead><tr>{head}</tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _gave(answer: Answer) -> str:
+    """What the query of *answer* gave, as a table for each of its results
+    that has rows; else as its outcome, a line: no rows, or the error."""
+    tables = [table for table in answer.tables if table["rows"]]
+    if tables:
+        return "".join(_rows_table(table) for table in tables)
+    return f"<p>{html.escape(answer.outcome)}</p>" if answer.outcome else ""
+
+
+def index_page(answers) -> str:
+    """The page of the answers of a session, the latest first: each with
+    its question, its explanation, its glass brain opening its viewer, the
+    links to its files, relative to the page, as buttons, and what it gave
+    and its query, folded; in the styles of :data:`INDEX_STYLES`."""
+    cards = []
+    for answer in reversed(answers):
+        ident = html.escape(answer.id)
+        local = {
+            name: _href(answer.id, link)
+            for name, link in answer.links.items() if name != "index"
+        }
+        first = {}  # the first file of each kind
+        for name in local:
+            first.setdefault(_link_kind(name), name)
+        files = "".join(
+            "<li><a"
+            + (' class="primary"' if _link_kind(name) == PRIMARY_LINK else "")
+            + f' href="{path}">{html.escape(_link_title(name))}</a></li>'
+            for name, path in local.items()
+        )
+        brain = ""
+        if PICTURE_LINK in first:
+            viewer = first.get(PRIMARY_LINK)
+            image = (
+                f'<img src="{local[first[PICTURE_LINK]]}" alt="Glass brain of '
+                f'the result of {ident}'
+                + (': open the interactive viewer">' if viewer else '">')
+            )
+            brain = (
+                f'<a class="map" href="{local[viewer]}">{image}</a>'
+                if viewer else f'<p class="map">{image}</p>'
+            )
+        gave = _gave(answer)
+        cards.append(
+            f'<article aria-labelledby="{ident}"><h2 id="{ident}">'
+            f'<span class="id">{ident}</span>'
+            f"{html.escape(answer.question or '(no question)')}</h2>"
+            + (f'<p class="answer">{html.escape(answer.explanation)}</p>'
+               if answer.explanation else "")
+            + f'{brain}<ul class="files">{files}</ul>'
+            + (f"<details><summary>What the query gave</summary>{gave}"
+               "</details>" if gave else "")
+            + ("<details><summary>Show the query</summary>"
+               f"<pre tabindex=\"0\">{html.escape(answer.commented)}</pre></details>"
+               if answer.commented else "")
+            + "</article>"
+        )
+    count = f"{len(answers)} answer{'s' * (len(answers) != 1)}"
+    styles = "".join(
+        style.read_text(encoding="utf-8") for style in INDEX_STYLES
+    )
+    return (
+        '<!doctype html><html lang="en" data-theme="light"><head>'
+        '<meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>NeuroLang answers</title>{INDEX_THEME}"
+        f"<style>{styles}</style></head><body>"
+        "<main><header><h1>The answers of this NeuroLang session</h1>"
+        f"<p>{count}, the latest first.</p></header>"
+        + "".join(cards) + "</main></body></html>"
     )
 
 
@@ -901,30 +992,48 @@ def _markdown_table(table: dict, order: str = "") -> str:
     """Return the rows of a result of the REPL as a Markdown table, after
     a heading with its name and number of rows, and the column they are
     ordered by, highest first; numbers to 4 significant digits."""
-    shown, total = len(table["rows"]), table["total"]
-    count = f"{total} row{'s' * (total != 1)}" + (
-        f", the first {shown}" if table["truncated"] else ""
-    ) + (f", by {order}, highest first" if order else "")
+    count = _row_count(table) + (
+        f", by {order}, highest first" if order else ""
+    )
     title = f"### Result{': ' + table['title'] if table['title'] else ''}"
     lines = [
         f"{title} ({count})",
-        "| " + " | ".join(map(_cell, table["columns"])) + " |",
+        "| " + " | ".join(map(markdown_cell, table["columns"])) + " |",
         "|" + "---|" * len(table["columns"]),
     ]
     lines.extend(
-        "| " + " | ".join(_cell(cell) for cell in row) + " |"
+        "| " + " | ".join(markdown_cell(cell) for cell in row) + " |"
         for row in table["rows"]
     )
     return "\n".join(lines)
 
 
-def _cell(value) -> str:
-    """A value in a cell of a Markdown table."""
+def _row_count(table: dict) -> str:
+    """The number of rows of a result of the REPL, and how many of them its
+    *table* holds if it is cut: "30 rows, the first 20"."""
+    total = table["total"]
+    return f"{total} row{'s' * (total != 1)}" + (
+        f", the first {len(table['rows'])}" if table["truncated"] else ""
+    )
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """A value of a result as text: numbers with decimals to 4 significant
+    digits, a missing one as nothing."""
     if value is None:
         return ""
     if isinstance(value, float):
         return f"{value:.4g}"
-    return str(value).replace("|", "\\|").replace("\n", " ")
+    return str(value)
+
+
+def markdown_cell(value) -> str:
+    """A value in a cell of a Markdown table."""
+    return _shown(value).replace("|", "\\|").replace("\n", " ")
 
 
 def _link_kind(name: str) -> str:
@@ -986,7 +1095,7 @@ def _tsv(table: dict) -> str:
     return "\n".join(lines)
 
 
-async def _logged(name: str, arguments: dict, run):
+async def logged(name: str, arguments: dict, run):
     """
     Return ``run()``, the call of the tool *name* on *arguments*, logged
     with its time and outcome. It runs in a thread; if the client cancels
@@ -1061,7 +1170,7 @@ def assistant_settings(path=None) -> AssistantConfig:
             data = yaml.safe_load(stream) or {}
     except (OSError, yaml.YAMLError):
         return AssistantConfig()
-    return _assistant(data.get("assistant"))
+    return assistant(data.get("assistant"))
 
 
 class HttpBridge:
@@ -1216,7 +1325,7 @@ def server(session: McpSession):
         Set refine to an answer's id (a1, ...) or to `last` (the last query
         run) to change it for the question instead.
         """
-        return await _logged(
+        return await logged(
             "ask", {"question": question, "refine": refine, "brief": brief},
             lambda: session.ask(question, refine, brief),
         )
@@ -1224,7 +1333,7 @@ def server(session: McpSession):
     described = {tool["name"]: tool["description"] for tool in prompts.TOOLS}
 
     async def _called(name: str, **arguments) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             name, arguments, lambda: session.call(name, **arguments)
         )
 
@@ -1279,7 +1388,7 @@ def server(session: McpSession):
         f"{session.limits['inspect_probes']} queries."
     )
     async def inspect(query: str) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "inspect", {"query": query}, lambda: session.inspect(query)
         )
 
@@ -1303,7 +1412,7 @@ def server(session: McpSession):
             description="The values of the row, one per column of ans."
         )],
     ) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "why", {"query": query, "row": row},
             lambda: session.why(query, row),
         )
@@ -1329,7 +1438,7 @@ def server(session: McpSession):
             description="The question the query answers."
         )],
     ) -> types.CallToolResult:
-        return await _logged(
+        return await logged(
             "final_answer",
             {"query": query, "explanation": explanation,
              "comments": comments, "question": question},
@@ -1345,7 +1454,7 @@ def server(session: McpSession):
         latest first, with their questions and viewers: their ids are what
         ask's refine takes.
         """
-        return await _logged("list_answers", {}, session.list_answers)
+        return await logged("list_answers", {}, session.list_answers)
 
     @read_tool(title="Status of the server")
     async def status() -> str:
@@ -1354,7 +1463,7 @@ def server(session: McpSession):
         answers go, whether the statements are confined, and whether the
         engine is built yet (it takes a minute at the start).
         """
-        return await _logged("status", {}, session.status)
+        return await logged("status", {}, session.status)
 
     @read_tool(title="Example questions")
     async def examples(topic: str = "") -> str:
@@ -1362,7 +1471,7 @@ def server(session: McpSession):
         The example questions of the assistant's bank on this engine: the
         topics, or the questions of one; for the user to pick what to ask.
         """
-        return await _logged(
+        return await logged(
             "examples", {"topic": topic}, lambda: session.examples(topic)
         )
 
@@ -1389,7 +1498,7 @@ def server(session: McpSession):
         Returns the output and the first max_rows rows of each result,
         tab-separated.
         """
-        return await _logged(
+        return await logged(
             "repl", {"text": text}, lambda: session.repl(text, max_rows)
         )
 

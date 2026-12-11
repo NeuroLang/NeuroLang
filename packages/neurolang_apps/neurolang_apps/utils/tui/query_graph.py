@@ -1456,8 +1456,10 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
     )
     return (
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        '<meta name="viewport" content="width=device-width, '
+        'initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{_STYLE}</style>"
-        f"</head><body><h1>{html.escape(title)}</h1>"
+        f"</head><body><main><h1>{html.escape(title)}</h1>"
         '<p class="lead">Data on the left, the answer on the right. Click a '
         "node to see what it depends on.</p>"
         '<details class="how"><summary>How to read this</summary>'
@@ -1487,7 +1489,7 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         "</svg></div>"
         f'<pre id="detail"></pre>{_chips(graph)}'
         f'<script type="application/json" id="nodes">{data}</script>'
-        f"<script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
+        f"</main><script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
         "</body></html>"
     )
 

@@ -3,6 +3,7 @@
 import io
 import json
 import re
+from html.parser import HTMLParser
 
 import pandas as pd
 import pytest
@@ -307,9 +308,36 @@ def test_aggregations_have_no_fresh_names(nl):
     assert not any("fresh" in n.label for n in graph.nodes)
 
 
+class _Outline(HTMLParser):
+    """The viewport of a page, and the landmarks its h1 is in."""
+
+    VOID = {"meta", "link", "br", "img", "input", "path", "rect", "circle"}
+
+    def __init__(self):
+        super().__init__()
+        self.open, self.viewport, self.heading_in = [], "", None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta" and dict(attrs).get("name") == "viewport":
+            self.viewport = dict(attrs).get("content", "")
+        if tag == "h1" and self.heading_in is None:
+            self.heading_in = [t for t in self.open if t == "main"]
+        if tag not in self.VOID:
+            self.open.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in self.open:
+            while self.open.pop() != tag:
+                pass
+
+
 def test_the_page_draws_every_node_and_explains_the_kinds(nl):
     page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
     assert page.startswith("<!DOCTYPE html>") and "<svg" in page
+    # at the width of a phone, with its heading in a main landmark
+    outline = _Outline()
+    outline.feed(page)
+    assert outline.viewport and outline.heading_in == ["main"]
     for name in ("activated", "selected_study", "mentions(s, t)", "ans"):
         assert f">{name}" in page
     assert "r1 &lt; r2" in page and "r1 < r2" not in page
