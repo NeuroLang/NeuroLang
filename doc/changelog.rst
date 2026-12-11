@@ -20,7 +20,8 @@ Unreleased
 **New features:**
 
 - The MCP server's answers explain how the result was found: ``graph.html``
-  now has the rules *in plain words*, linked to the graph, and the plan of each
+  now has the query step by step, each rule with a sentence on how it
+  contributes over its text, linked to the graph, and the plan of each
   rule as ``.plan`` shows it (run in a child process bounded like a query;
   ``mcp.explain_plan: false`` leaves it out), and the interactive viewer shows
   that page under the image; an answer without a brain image has that page

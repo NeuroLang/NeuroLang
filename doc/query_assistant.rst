@@ -525,8 +525,8 @@ given as argument or with ``--file`` runs first, in the session.
       interactive viewer of
       ``.view`` (``view.html``), the images (``result.nii.gz``), all the
       rows (``rows.csv``), the query (``query.dl``), its explanation
-      (``graph.html``: the graph of ``.graph``, the rules *in plain words*,
-      linked to its nodes, and the plan of each rule as ``.plan`` shows it,
+      (``graph.html``: the graph of ``.graph``, the query *step by step*
+      (each rule with how it contributes), linked to its nodes, and the plan of each rule as ``.plan`` shows it,
       which the viewer shows under the image too), and the page of all the
       answers of the session, with their glass brains (``index.html``); each
       answer is kept there too (``answer.json``), for a later session to

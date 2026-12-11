@@ -27,12 +27,15 @@ You explain NeuroLang queries to neuroscientists. You are given the \
 question, the general idea of the query when known, and its rules, \
 numbered. Write, for each rule, a short narrative of one or two \
 sentences (at most 40 words), in terms of the question and not of the \
-syntax: how this rule contributes to the general idea: what it starts \
-from, what it keeps or combines, and what the next rule or the answer \
-does with it ("First ...", "Then ..."). Say only what the rule says: do \
-not guess what a name, a value or a comparison stands for, and do not \
-restate the previous rule. Reply with a JSON list of \
-exactly {count} strings, in the order of the rules, and nothing else."""
+syntax, so that read in order the narratives tell the query as a story: \
+the first starts "First", each next one says what it takes from the \
+rule before it ("Then", "Next", "Finally"), and the last one says what \
+the answer holds. Name what the rule uses, a threshold, a term, a \
+relation, as it writes it, so that the reader finds it in the rule. Say \
+only what the rule says: do not guess what a name, a value or a \
+comparison stands for, and do not restate the previous rule. Reply with \
+a JSON list of exactly {count} strings, in the order of the rules, and \
+nothing else."""
 
 SENTENCE_INSTRUCTIONS = """\
 The query's rules are numbered. Reply with a JSON list, and nothing \

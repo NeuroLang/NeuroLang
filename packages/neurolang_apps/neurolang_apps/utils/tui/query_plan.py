@@ -40,11 +40,11 @@ PLANS_INTRO = (
     "many rows each step produced."
 )
 # The section of the page of an explanation that tells the rules in words.
-WORDS_TITLE = "In plain words"
+WORDS_TITLE = "How the query works"
 WORDS_INTRO = (
-    "How each rule contributes to it; click one to find it in the graph."
+    "Step by step, each rule with how it contributes; click one to find it "
+    "in the graph."
 )
-QUERY_TITLE = "The query"
 
 
 def plan_blocks(text: str) -> list:
@@ -122,13 +122,23 @@ _STYLE = """
   padding: .3rem .6rem; }
 .step[data-predicate] summary { cursor: pointer; }
 .words h2 { font-size: 1rem; margin: 1rem 0 .25rem; }
-.words button { font: inherit; color: inherit; background: none; text-align:
-  left; border: 1px solid transparent; border-radius: 6px; padding: .1rem
-  .4rem; cursor: pointer; }
-.words button.code { display: block; width: 100%; margin: .25rem 0;
-  font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap;
-  border-color: var(--edge); }
-.words button.selected { border: 2px solid var(--rule-b); }
+.words .idea { font-size: 1.05rem; margin: .25rem 0 .5rem;
+  color: var(--text); }
+.words ol { list-style: none; counter-reset: step; margin: .5rem 0; padding: 0; }
+.words li { counter-increment: step; position: relative; margin: .5rem 0;
+  padding-left: 2.2rem; }
+.words li::before { content: counter(step); position: absolute; left: 0;
+  top: .35rem; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: var(--rule-b); color: var(--bg); font: 600 .8rem/1.5rem
+  system-ui, sans-serif; text-align: center; }
+.words button { display: block; width: 100%; font: inherit; color: inherit;
+  background: none; text-align: left; border: 1px solid var(--edge);
+  border-radius: 8px; padding: .5rem .75rem; cursor: pointer; }
+.words .say { display: block; margin-bottom: .35rem; }
+.words .rule { display: block; font: 12px/1.5 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap; color: var(--muted); }
+.words button.selected { border: 2px solid var(--rule-b);
+  padding: calc(.5rem - 1px) calc(.75rem - 1px); }
 .step.selected { border: 2px solid var(--rule-b); padding: calc(.3rem - 1px)
   calc(.6rem - 1px); }
 """
@@ -177,41 +187,29 @@ def _predicate(rule: str) -> str:
 
 
 def words_html(explanation: str, commented: str) -> str:
-    """Return the HTML of the *explanation* and of the comment of each rule
-    of the *commented* query, a button that selects the rule in the graph;
-    rules without a comment are left out."""
-    items = []
+    """Return the HTML of the *explanation* and, a step for each rule of the
+    *commented* query, its comment in words over the rule as text: a button
+    that selects the rule in the graph."""
+    steps = []
     for above, rule in split_rules(commented, comments=True):
         text = " ".join(
             line.lstrip("%").strip() for line in description(above)
         ).strip()
-        if text:
-            items.append(
-                f'<li><button type="button"{_predicate(rule)}>'
-                f"{html.escape(text)}</button></li>"
-            )
-    if not items and not explanation:
-        return ""
-    paragraph = f"<p>{html.escape(explanation)}</p>" if explanation else ""
-    steps = (
-        f"<p>{WORDS_INTRO}</p><ol>{''.join(items)}</ol>" if items else ""
-    )
-    return f'<div class="words"><h2>{WORDS_TITLE}</h2>{paragraph}{steps}</div>'
-
-
-def query_html(commented: str) -> str:
-    """Return the HTML of the *commented* query as text, each rule under
-    its comment lines a button that selects the rule in the graph."""
-    rules = []
-    for above, rule in split_rules(commented, comments=True):
-        text = html.escape("\n".join([*above, rule]))
-        rules.append(
-            f'<button type="button" class="code"{_predicate(rule)}>'
-            f"{text}</button>"
+        steps.append(
+            f'<li><button type="button"{_predicate(rule)}>'
+            + (f'<span class="say">{html.escape(text)}</span>' if text else "")
+            + f'<span class="rule">{html.escape(rule)}</span></button></li>'
         )
+    if not steps and not explanation:
+        return ""
+    paragraph = (
+        f'<p class="idea">{html.escape(explanation)}</p>' if explanation
+        else ""
+    )
     return (
-        f'<div class="words"><h2>{QUERY_TITLE}</h2>{"".join(rules)}</div>'
-        if rules else ""
+        f'<div class="words"><h2>{WORDS_TITLE}</h2>{paragraph}'
+        + (f"<p>{WORDS_INTRO}</p><ol>{''.join(steps)}</ol>" if steps else "")
+        + "</div>"
     )
 
 
@@ -291,7 +289,7 @@ def explanation_page(
             )
         except Exception:  # the page stands without its plan
             app.failed = failed
-    before = words_html(explanation, commented) + query_html(commented)
+    before = words_html(explanation, commented)
     try:
         return last_query_page(
             app, title, scripted(blocks or ""), before=before

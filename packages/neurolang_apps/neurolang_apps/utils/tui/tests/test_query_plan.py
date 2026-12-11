@@ -11,8 +11,8 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    evaluation, explanation_page, plan_blocks, plan_page, query_html,
-    scripted, words_html
+    evaluation, explanation_page, plan_blocks, plan_page, scripted,
+    words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -149,30 +149,25 @@ COMMENTED = (
 )
 
 
-def test_the_words_are_a_button_per_commented_rule_escaped():
+def test_the_words_are_a_step_per_rule_with_its_comment_over_its_text():
     page = words_html("Who & why.", COMMENTED)
-    assert "<p>Who &amp; why.</p>" in page
-    # the rule without a comment: none
-    assert buttons(page) == [("older", "the <b>older</b>"),
-                             ("ans2", "the answer")]
-    assert "<b>" not in page and not buttons(words_html("Why.", "a(x)"))
-    assert words_html("", "a(x)") == ""
+    assert '<p class="idea">Who &amp; why.</p>' in page
+    found = buttons(page)
+    assert [name for name, _ in found] == ["older", "ans", "ans2"]
+    assert found[0][1] == (
+        "the <b>older</b>older(n) :- person(n, a), (a > 4)"
+    )
+    # the rule without a comment has its text only
+    assert found[1][1] == "ans(n) :- older(n)"
+    assert "<b>" not in page and words_html("", "") == ""
+    assert [name for name, _ in buttons(words_html("Why.", "a(x)"))] == ["a"]
 
 
 def test_a_commented_out_rule_is_no_description_and_no_name_no_attribute():
     page = words_html("", "% old(x) :- foo(x)\nans(x) :- p(x)")
-    assert page == ""
+    assert buttons(page) == [("ans", "ans(x) :- p(x)")]
     page = words_html("", "% about it\n(x) :- p(x)")
-    assert buttons(page) == [(None, "about it")]
-    assert buttons(query_html("(x) :- p(x)")) == [(None, "(x) :- p(x)")]
-
-
-def test_the_query_is_text_a_button_per_rule_with_its_comments():
-    page = query_html(COMMENTED)
-    found = buttons(query_html(COMMENTED))
-    assert [name for name, _ in found] == ["older", "ans", "ans2"]
-    assert found[0][1].startswith("% the <b>older</b>\n")
-    assert "<b>" not in page and query_html("") == ""
+    assert buttons(page) == [(None, "about it(x) :- p(x)")]
 
 
 class _App:
@@ -196,9 +191,8 @@ def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     _toy_app(monkeypatch, lambda app: "<div class=evaluation>RA</div>")
     page = explanation_page(_App(), "Why.", COMMENTED, title="T")
     assert page.startswith("<h1>T</h1>")
-    # the words come under the title, before the graph, then the plan
-    assert page.index("In plain words") < page.index("The query")
-    assert page.index("The query") < page.index("<svg>")
+    # the steps come under the title, before the graph, then the plan
+    assert page.index("How the query works") < page.index("<svg>")
     assert page.index("<svg>") < page.index("RA")
     assert "graph-select" in page
 
@@ -212,7 +206,7 @@ def test_an_explanation_page_stands_without_its_plan(monkeypatch):
 
     _toy_app(monkeypatch, failing)
     page = explanation_page(_App(), "Why.", COMMENTED)
-    assert "In plain words" in page and "<div class=evaluation>" not in page
+    assert "How the query works" in page and "<div class=evaluation>" not in page
     assert "graph-select" in page
     _toy_app(monkeypatch, lambda app: None)
     assert "RA" not in explanation_page(_App(), "", COMMENTED)
@@ -232,7 +226,7 @@ def test_an_explanation_page_without_its_graph_has_the_words_and_plan(
     monkeypatch.setattr(query_plan, "last_query_page", failing)
     page = explanation_page(_App(), "Why.", COMMENTED, title="T")
     assert page.startswith("<!DOCTYPE html>") and "<title>T</title>" in page
-    assert "In plain words" in page and "RA" in page
+    assert "How the query works" in page and "RA" in page
     assert "<style>" in page and "graph-select" in page
 
 
