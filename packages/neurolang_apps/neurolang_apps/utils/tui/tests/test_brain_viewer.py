@@ -179,6 +179,18 @@ class TestPage:
         assert "'neurolang-height'" in html
         assert "parent.postMessage" in html
 
+    def test_the_page_is_laid_out_for_a_phone_as_for_the_repl(self, html):
+        """The image first on a narrow page, touch-sized fields, the
+        accent and the field border of the REPL's pages, and the frame of
+        the explanation told the theme as soon as the page can hear it
+        (it may have said its height before)."""
+        style = html.split("<style>")[1].split("</style>")[0]
+        assert "#stage { order: -1; }" in style
+        assert "@media (pointer: coarse)" in style and "44px" in style
+        assert "accent-color: var(--accent)" in style
+        assert "border: 1px solid var(--control)" in style
+        assert "    sendTheme();  // it may have loaded" in html
+
     def test_the_canvas_and_the_colour_bar_follow_the_theme(self, html):
         script = html.split("<script>")[-1]
         assert "backColor" in script and "neurolang-theme" in script
