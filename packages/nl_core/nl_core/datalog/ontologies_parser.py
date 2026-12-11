@@ -14,7 +14,7 @@ from rdflib.extras.infixowl import EnumeratedClass
 from rdflib.namespace import OWL, RDF, RDFS, SKOS, XSD
 
 from nl_expr.config import config
-from nl_expr.exceptions import NeuroLangException, NeuroLangNotImplementedError
+
 from nl_expr.expressions import (
     Constant,
     FunctionApplication,
@@ -35,6 +35,8 @@ OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
 PREFERRED_LANGUAGE = "en"
 # The namespaces whose terms are named by their prefix and local name.
 BUILT_IN_NAMESPACES = tuple(str(ns) for ns in (RDF, RDFS, OWL))
+
+
 def _property_chain(q, chain, x, y, z):
     """The constraint of ``q owl:propertyChainAxiom (p1 ... pn)``: ``q`` is
     implied by ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z)``, the ``y`` being fresh
@@ -229,7 +231,10 @@ class OntologyParser:
                     if not isinstance(value, BNode):
                         self._parse_property(entity, prop, value)
                     else:
-                        raise NeuroLangNotImplementedError
+                        warnings.warn(
+                            f"Not implemented yet: {prop} of the class "
+                            f"{entity} with a class expression as value"
+                        )
 
     def _parse_headers(self):
         """The IRIs of the ontologies the files declare, ``owl:Ontology``
@@ -394,7 +399,7 @@ class OntologyParser:
                 if prop == SKOS.related:
                     self._parse_individual_related(entity, prop, value)
 
-    def _parseSubClass(self, entity, val):
+    def _parseSubClass(self, entity, val, seen=frozenset()):
         """Function in charge of identifying the type of constraint to be
         parsed. It parses subclasses, restrictions and intersections of
         any number of members, which are parsed in turn.
@@ -408,10 +413,18 @@ class OntologyParser:
             value associated with the entity.
         """
         res = []
+        if val in seen:
+            warnings.warn(
+                f"Not implemented yet: the cyclic class expression {val}"
+            )
+            return
         if isinstance(val, BNode):
             bnode_triples = list(self.rdfGraph.triples((val, None, None)))
             restriction_dic = {b: c for _, b, c in bnode_triples}
-            if OWL.Restriction in restriction_dic.values():
+            if (
+                OWL.Restriction in restriction_dic.values()
+                or OWL.onProperty in restriction_dic
+            ):
                 res = self._parse_restriction(entity, restriction_dic)
                 self._categorize_constraints(res)
             elif OWL.intersectionOf in restriction_dic.keys():
@@ -419,7 +432,7 @@ class OntologyParser:
                 for member in self.rdfGraph.items(
                     restriction_dic[OWL.intersectionOf]
                 ):
-                    self._parseSubClass(entity, member)
+                    self._parseSubClass(entity, member, seen | {val})
 
             elif OWL.unionOf in restriction_dic.keys():
                 warnings.warn("Not implemented yet: unionOf")
@@ -715,9 +728,9 @@ class OntologyParser:
                 "be implemented in Datalog syntax"
             )
         else:
-            raise NeuroLangException(
-                "This restriction does not correspond to an OWL DL constraint:",
-                restriction_dic.keys(),
+            warnings.warn(
+                "Not implemented yet: the restriction "
+                f"{sorted(map(str, restriction_dic.keys()))}"
             )
 
         return cons
@@ -996,7 +1009,9 @@ class OntologyParser:
         :meth:`_eli_atoms`); else only ``C ⊑ E`` is read."""
         self._parseSubClass(entity, value)
         if isinstance(value, BNode):
-            self._parse_eli_subclass(value, entity)
+            # _parseSubClass warned of an expression that is not ELI
+            if self._eli_atoms(value, Symbol.fresh()) is not None:
+                self._parse_eli_subclass(value, entity)
         else:
             self._parseSubClass(value, entity)
 
@@ -1024,9 +1039,10 @@ class OntologyParser:
     def _parse_eli_subclass(self, expression, entity):
         """``E ⊑ C``, E an ELI class expression and C a named class:
         the rule ``body(E)(x) → C(x)``; else a warning."""
+        x = Symbol.fresh()
         atoms = (
             None if isinstance(entity, BNode)
-            else self._eli_atoms(expression, x := Symbol.fresh())
+            else self._eli_atoms(expression, x)
         )
         if not atoms:
             warnings.warn(
@@ -1042,7 +1058,7 @@ class OntologyParser:
             antecedent, Symbol(self._parse_name(entity))(x)
         )])
 
-    def _eli_atoms(self, expression, x):
+    def _eli_atoms(self, expression, x, seen=frozenset()):
         """The atoms, over the variable *x* and fresh ones, whose
         conjunction holds of *x* if it is an instance of *expression*, an
         ELI class expression (no atom for ``owl:Thing``), or None if it
@@ -1056,9 +1072,14 @@ class OntologyParser:
             return []
         if not isinstance(expression, BNode):
             return [Symbol(self._parse_name(expression))(x)]
+        if expression in seen:
+            # a cycle of blank nodes: not a finite expression
+            return None
+        seen = seen | {expression}
         for members in graph.objects(expression, OWL.intersectionOf):
             atoms = [
-                self._eli_atoms(member, x) for member in graph.items(members)
+                self._eli_atoms(member, x, seen)
+                for member in graph.items(members)
             ]
             if None in atoms:
                 return None
@@ -1069,7 +1090,7 @@ class OntologyParser:
         prop = Symbol(self._parse_name(prop))
         for filler in graph.objects(expression, OWL.someValuesFrom):
             y = Symbol.fresh()
-            atoms = self._eli_atoms(filler, y)
+            atoms = self._eli_atoms(filler, y, seen)
             return None if atoms is None else [prop(x, y)] + atoms
         for value in graph.objects(expression, OWL.hasValue):
             if not isinstance(value, BNode):

@@ -1,6 +1,10 @@
 
 import io
+import re
+import warnings
 from typing import Callable
+
+import pytest
 from nl_expr.logic import Implication
 
 from nl_expr.expressions import Constant, Symbol
@@ -768,10 +772,6 @@ TURTLE_PREFIXES = """
 def _parse_turtle(text, warning=None):
     """The constraints of the ontology ``text``, which must warn
     with a message matching ``warning`` if given."""
-    import warnings
-
-    import pytest
-
     parser = OntologyParser(
         io.StringIO(TURTLE_PREFIXES + text), load_format="turtle"
     )
@@ -786,8 +786,6 @@ def _parse_turtle(text, warning=None):
 def _shapes_without_support(constraints):
     """The ``_shapes`` of ``constraints`` with the names of the fresh
     predicates of an existential restriction replaced by ``aux``."""
-    import re
-
     return {
         re.sub(r"fresh_\w+?\(", "aux(", shape)
         for shape in _shapes(constraints)
@@ -1049,3 +1047,69 @@ def test_the_vocabulary_of_rdf_and_owl_on_a_class_is_no_instance_constraint():
     assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
     assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
     assert parser.disjointness == {(1, ("ex:A", "ex:B"))}
+
+
+UNKNOWN_RESTRICTIONS = [
+    "[ a owl:Restriction ; owl:onProperty :p ; owl:hasSelf true ]",
+    "[ a owl:Restriction ; owl:onProperty :p ; "
+    "owl:qualifiedCardinality 1 ; owl:onClass :B ]",
+    "[ a owl:Restriction ; owl:onProperty :p ; "
+    "owl:minQualifiedCardinality 1 ; owl:onClass :B ]",
+    "[ a owl:Restriction ; owl:onProperty :p ; "
+    "owl:maxQualifiedCardinality 1 ; owl:onClass :B ]",
+]
+
+
+@pytest.mark.parametrize("restriction", UNKNOWN_RESTRICTIONS)
+@pytest.mark.parametrize("axiom", ["owl:equivalentClass", "rdfs:subClassOf"])
+def test_an_unknown_restriction_is_dropped_with_a_warning(
+    restriction, axiom
+):
+    constraints = _parse_turtle(
+        f":A a owl:Class ; {axiom} {restriction} .",
+        warning="Not implemented yet",
+    )
+    assert not _shapes(constraints)
+
+
+def test_a_restriction_without_its_type_is_read():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf "
+        "[ owl:onProperty :p ; owl:someValuesFrom :B ] ."
+    )
+    assert constraints
+
+
+def test_a_non_eli_equivalent_class_warns_once():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        OntologyParser(
+            io.StringIO(
+                TURTLE_PREFIXES
+                + ":A a owl:Class ; owl:equivalentClass "
+                "[ owl:unionOf (:B :C) ] ."
+            ),
+            load_format="turtle",
+        ).parse_ontology()
+    assert len([w for w in caught if "Not implemented" in str(w.message)]) == 1
+
+
+def test_a_cycle_of_blank_nodes_is_not_an_eli_expression():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass _:a . "
+        "_:a owl:intersectionOf ( _:b ) . "
+        "_:b owl:intersectionOf ( _:a ) .",
+        warning="Not implemented yet",
+    )
+    assert not _shapes(constraints)
+
+
+@pytest.mark.parametrize("axiom", [
+    "owl:disjointUnionOf (:B :C)", "owl:hasKey (:p)",
+    "owl:disjointWith [ owl:unionOf (:B :C) ]",
+])
+def test_a_class_axiom_with_a_blank_node_is_skipped_with_a_warning(axiom):
+    constraints = _parse_turtle(
+        f":A a owl:Class ; {axiom} .", warning="Not implemented yet"
+    )
+    assert not _shapes(constraints)
