@@ -66,7 +66,7 @@ and SPARQL evaluates it, the endpoint joining on the shared variables.
        a column that may hold a literal, by position, a cross product, an
        aggregation) ``NotPushed``.
    * - ``Selection`` ``col == const``
-     - ``VALUES ?v { ... }``: an IRI; a text as a plain literal, an
+     - ``VALUES ?v { ... }``: an IRI; a text as an
        ``xsd:string`` and a literal of each of ``text_languages``.  The
        endpoint finds them by index.  Another constant (a number, a
        ``urn:`` address, a text with a line break) is not in ``VALUES``: a

@@ -45,6 +45,7 @@ from urllib.request import (
 
 import rdflib
 import yaml
+from rdflib.plugins.sparql import prepareQuery
 from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
 )
@@ -275,7 +276,9 @@ ACCEPT_JSON = "application/sparql-results+json"
 
 #: What an atom of a live relation asks: its columns ``?v0``, ``?v1``…, the
 #: IRIs of the body in ``VALUES``, and the triples of the relation.
-LIVE_QUERY = "SELECT {columns} WHERE {{ {values}{triples} }} LIMIT {limit}"
+LIVE_QUERY = (
+    "SELECT {columns} {dataset}WHERE {{ {values}{triples} }} LIMIT {limit}"
+)
 LIVE_TRIPLES = {
     1: "?v0 a {iri} .",
     2: "?v0 {iri} ?v1 .",
@@ -427,7 +430,9 @@ def live_values(bound, languages) -> str:
 
 def terms_n3(constant, languages):
     """The N3 of the RDF terms *constant* is at an endpoint: an IRI, or a
-    text as a plain literal, an ``xsd:string`` and a literal of each of the
+    text as an ``xsd:string`` (the plain literal of RDF 1.1, which a
+    ``VALUES`` of both makes an endpoint such as the NLM's MeSH read as
+    twice one term and time out on) and a literal of each of the
     language tags *languages* (``text_languages`` of the limits), which
     ``VALUES`` finds by index where a ``FILTER`` reads every literal; None
     for another constant, or a text a query cannot write
@@ -445,7 +450,6 @@ def literals_n3(text, languages):
     if literal_n3(rdflib.Literal(text)) is None:
         return None
     return " ".join(map(literal_n3, (
-        rdflib.Literal(text),
         rdflib.Literal(text, datatype=rdflib.XSD.string),
         *(rdflib.Literal(text, lang=tag) for tag in languages),
     )))
@@ -485,6 +489,7 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     """
     bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
+        dataset=dataset_clause(relation),
         values=live_values(bound, _limits(relation)["text_languages"]),
         triples=LIVE_TRIPLES[relation.arity].format(
             iri=rdflib.URIRef(relation.iri).n3()
@@ -527,6 +532,7 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
                 columns=" ".join(
                     ["?c"] + [f"?v{i}" for i in range(first.arity)]
                 ),
+                dataset=dataset_clause(first),
                 values="VALUES ?c { " + " ".join(
                     rdflib.URIRef(iri).n3() for iri in batch
                 ) + " } ",
@@ -549,6 +555,29 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
             for symbol in by_iri[iri]:
                 rows[symbol] = uniform_columns(values)
     return rows
+
+
+def dataset_clause(relation: LiveRelation) -> str:
+    """The ``FROM`` clauses of a query of *relation*: the ``graphs`` of its
+    limits, none if they are empty (the endpoint's default graph)."""
+    return "".join(
+        f"FROM {rdflib.URIRef(graph).n3()} "
+        for graph in _limits(relation)["graphs"]
+    )
+
+
+def query_graphs(entry: Dict[str, Any]) -> Tuple[str, ...]:
+    """The graphs of the ``FROM`` clauses of the ``query`` of the entry
+    *entry*, none for a query rdflib does not parse (the endpoint says
+    what is wrong with it) or an entry without one."""
+    try:
+        clauses = prepareQuery(entry["query"]).algebra.get("datasetClause")
+    except Exception:  # KeyError, a parse error, rdflib's bare Exception
+        return ()
+    return tuple(
+        str(clause["default"]) for clause in clauses or ()
+        if "default" in clause
+    )
 
 
 def run_select(relation: LiveRelation, query):
@@ -645,10 +674,11 @@ def check_live(entry, options):
 def endpoint_relation(entry):
     """The live relation of the endpoint of the entry *entry*, with its
     limits, from which the other relations of the endpoint are made."""
+    given = {"graphs": query_graphs(entry), **entry}  # entry's graphs first
     limits = tuple(sorted(
-        (name, tuple(entry[name]) if isinstance(entry[name], list)
-         else entry[name]) for name in DEFAULTS
-        if name in entry and name not in ("names", "live_builtins")
+        (name, tuple(given[name]) if isinstance(given[name], list)
+         else given[name]) for name in DEFAULTS
+        if name in given and name not in ("names", "live_builtins")
         # how it is named, what a load adds: not limits
     ))
     return LiveRelation(
@@ -750,6 +780,7 @@ def fetch_labels(
             bindings, most = run_select(relation, lambda limit:
                                         LIVE_QUERY.format(
                 columns="?v0 ?v1",
+                dataset=dataset_clause(relation),
                 values="VALUES ?v0 { " + " ".join(
                     rdflib.URIRef(iri).n3() for iri in batch
                 ) + " } ",

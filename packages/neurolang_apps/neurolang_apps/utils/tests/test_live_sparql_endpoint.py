@@ -52,9 +52,22 @@ for _s, _p, _o in [
     DATA.add((rdflib.URIRef(EX + _s), rdflib.URIRef(EX + _p), _o))
 
 
+def rdf11(graph):
+    """*graph* as an RDF 1.1 store has it: a plain literal is an
+    ``xsd:string`` (rdflib keeps them two terms)."""
+    store = rdflib.Graph()
+    for s, p, o in graph:
+        if isinstance(o, rdflib.Literal) and o.language is None and (
+            o.datatype is None
+        ):
+            o = rdflib.Literal(str(o), datatype=rdflib.XSD.string)
+        store.add((s, p, o))
+    return store
+
+
 class Endpoint(BaseHTTPRequestHandler):
     """Answers a CONSTRUCT with the ontology and a SELECT from DATA, with
-    rdflib, as an endpoint does. It keeps the SELECT queries."""
+    rdflib, as an RDF 1.1 endpoint does. It keeps the SELECT queries."""
 
     def do_POST(self):
         length = int(self.headers["Content-Length"])
@@ -86,9 +99,9 @@ class Endpoint(BaseHTTPRequestHandler):
             asked = "labels" if f"<{RDFS}label>" in query else "selects"
             getattr(self.server, asked).append(query)
             kind = "application/sparql-results+json"
-            body = getattr(self.server, "data", DATA).query(query).serialize(
-                format="json"
-            )
+            body = rdf11(getattr(self.server, "data", DATA)).query(
+                query
+            ).serialize(format="json")
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -152,12 +165,13 @@ def test_an_iri_is_bound_in_the_query(nl, endpoint):
 def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
     nl, endpoint
 ):
-    """VALUES matches RDF terms exactly: a text is bound as a plain
-    literal, an xsd:string and one of each of ``text_languages`` ("acme"
-    and "acme"@en), a number is filtered here (52 is "52"^^xsd:int)."""
+    """VALUES matches RDF terms exactly: a text is bound as an xsd:string
+    and one of each of ``text_languages`` ("acme"^^xsd:string and
+    "acme"@en), a number is filtered here (52 is "52"^^xsd:int)."""
     answer = nl.execute_datalog_program('ans(x) :- name(x, "acme")')
     assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",)}
     assert '"acme"@en' in endpoint.selects[-1]
+    assert '"acme" ' not in endpoint.selects[-1]
     assert set(nl.execute_datalog_program("ans(x) :- age(x, 52)")) == {
         (f"{EX}e2",)
     }
@@ -186,6 +200,28 @@ def test_the_relations_rules_read_are_asked_together(nl, endpoint):
     assert set(answer) == {(f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)}
     (query,) = endpoint.selects
     assert f"VALUES ?c {{ <{EX}name> <{EX}worksFor> }}" in query
+
+
+@pytest.mark.parametrize("from_query", [True, False])
+def test_a_live_query_reads_the_graphs_of_the_load(
+    endpoint, tmp_path, from_query
+):
+    """The ``FROM`` of the query of the load (MeSH's current release is a
+    graph of its own, the others are one per year), or ``graphs``, is that
+    of the live queries."""
+    graph = f"{EX}current"
+    entry = {"endpoint": endpoint.url, "live": True}
+    if from_query:
+        entry["query"] = (
+            f"CONSTRUCT {{ <{EX}worksFor> a <{OWL}ObjectProperty> }} "
+            f"FROM <{graph}> WHERE {{}}"
+        )
+    else:
+        entry.update(classes_under=f"{EX}Employee", graphs=[graph])
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, entry, tmp_path, "engine")
+    nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")
+    assert f"FROM <{graph}> WHERE" in endpoint.selects[-1]
 
 
 def test_too_many_rows_are_refused(endpoint, tmp_path):
