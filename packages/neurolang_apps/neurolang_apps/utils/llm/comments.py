@@ -20,13 +20,15 @@ _HEAD = re.compile(r"`?([^`(\s:]+)`?\s*\(")
 _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 
 # The longest comment kept, in characters.
-MAX_COMMENT = 160
+MAX_COMMENT = 400
 
 COMMENT_INSTRUCTIONS = """\
 You explain NeuroLang queries to neuroscientists. The query below \
-answers the question; its rules are numbered. Write, for each rule, one \
-short line (at most 15 words) saying what it computes, in terms of the \
-question, not of the syntax. Reply with a JSON list of exactly {count} \
+answers the question; its rules are numbered. Write, for each rule, a \
+short narrative of one or two sentences (at most 40 words) in terms of the \
+question, not of the syntax: what it starts from, what it keeps or \
+combines, and what the next rule or the answer does with it ("First ...", \
+"Then ..."). Reply with a JSON list of exactly {count} \
 strings, in the order of the rules, and nothing else."""
 
 SENTENCE_INSTRUCTIONS = """\
