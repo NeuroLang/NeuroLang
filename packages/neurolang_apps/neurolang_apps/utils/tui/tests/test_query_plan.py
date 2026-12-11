@@ -140,7 +140,9 @@ def _toy_app(monkeypatch, plan):
 
     monkeypatch.setattr(
         query_plan, "last_query_page",
-        lambda app, title="", extra="": f"<h1>{title}</h1>{extra}",
+        lambda app, title="", extra="", before="": (
+            f"<h1>{title}</h1>{before}<svg></svg>{extra}"
+        ),
     )
     monkeypatch.setattr(query_plan, "plan_output", plan)
     return query_plan
@@ -150,7 +152,9 @@ def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     _toy_app(monkeypatch, lambda app: "<div class=evaluation>RA</div>")
     page = explanation_page(_App(), "Why.", COMMENTED, title="T")
     assert page.startswith("<h1>T</h1>")
-    assert page.index("In plain words") < page.index("RA")
+    # the words come under the title, before the graph, then the plan
+    assert page.index("In plain words") < page.index("<svg>")
+    assert page.index("<svg>") < page.index("RA")
     assert page.count("<script>") == 1 and "graph-select" in page
 
 

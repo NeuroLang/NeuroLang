@@ -240,8 +240,8 @@ def explanation_page(
     title: str = "The query",
 ) -> str:
     """Return the page that explains the last query of *app*, entitled
-    *title*: its graph, the *explanation* and the comment of each rule of
-    the *commented* query in words, and with *plan* the plan of each rule;
+    *title*: the *explanation* and the comment of each rule of the
+    *commented* query in words, its graph, and with *plan* the plan of each rule;
     without it if that failed."""
     blocks = None
     if plan:
@@ -250,8 +250,8 @@ def explanation_page(
         except Exception:  # the page stands without its plan
             pass
     return last_query_page(
-        app, title,
-        scripted(words_html(explanation, commented) + (blocks or "")),
+        app, title, scripted(blocks or ""),
+        before=words_html(explanation, commented),
     )
 
 

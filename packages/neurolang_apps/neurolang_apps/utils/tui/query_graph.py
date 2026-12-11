@@ -1455,12 +1455,13 @@ PLAN_OFFER = (
 
 
 def graph_page(
-    graph: QueryGraph, title: str, frame=None, extra: str = ""
+    graph: QueryGraph, title: str, frame=None, extra: str = "",
+    before: str = "",
 ) -> str:
     """
     Return the HTML page drawing *graph*, entitled *title*; with *frame*,
     the rows of its answer, the distribution of its probabilities. The HTML
-    *extra* follows the graph.
+    *extra* follows the graph, and *before* comes before it, under the title.
     """
     histogram = _histogram(graph, frame)
     layout = _layout(graph)
@@ -1498,7 +1499,7 @@ def graph_page(
         '<meta name="viewport" content="width=device-width, '
         'initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{_STYLE}</style>"
-        f"</head><body><main><h1>{html.escape(title)}</h1>"
+        f"</head><body><main><h1>{html.escape(title)}</h1>{before}"
         '<p class="lead">Data on the left, the answer on the right. Click a '
         "node to see what it depends on.</p>"
         '<details class="how"><summary>How to read this</summary>'
@@ -1534,11 +1535,12 @@ def graph_page(
 
 
 def last_query_page(
-    app, title: str = "The last query", extra: str = PLAN_OFFER
+    app, title: str = "The last query", extra: str = PLAN_OFFER,
+    before: str = "",
 ) -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
-    has one, then the HTML *extra*."""
+    has one, then the HTML *extra*; the HTML *before* is under the title."""
     (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
@@ -1549,7 +1551,7 @@ def last_query_page(
     frame = results[0].frame if len(results) == 1 and (
         app.results_query is app.last_query
     ) else None
-    return graph_page(graph, title, frame, extra)
+    return graph_page(graph, title, frame, extra, before)
 
 
 @command(
