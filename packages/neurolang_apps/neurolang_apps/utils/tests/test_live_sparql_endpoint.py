@@ -124,8 +124,7 @@ class Endpoint(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def endpoint():
+def serve():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
     server.labels = []
@@ -136,6 +135,10 @@ def endpoint():
     yield server
     server.shutdown()
     server.server_close()
+
+
+endpoint = pytest.fixture(serve, name="endpoint")
+other_endpoint = pytest.fixture(serve, name="other_endpoint")
 
 
 @pytest.fixture
@@ -180,6 +183,34 @@ def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
         (f"{EX}e2",)
     }
     assert "VALUES" not in endpoint.selects[-1]
+
+
+def test_a_relation_of_two_endpoints_is_named_by_the_second(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The two endpoints have the property ``worksFor``: the second is not
+    read as the first's ``worksFor`` (it would be asked the wrong
+    endpoint) but under a name that has its host, and is documented."""
+    other = rdflib.Graph()
+    other.add((rdflib.URIRef(EX + "z1"), rdflib.URIRef(EX + "worksFor"),
+               rdflib.URIRef(EX + "initech")))
+    other_endpoint.data = other
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": other_endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- endpoint_worksfor(x, c)"
+    )) == {(f"{EX}z1", f"{EX}initech")}
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- worksFor(x, c)"
+    )) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
+           (f"{EX}m1", f"{EX}acme")}
+    assert any("worksFor" in query for query in endpoint.selects)
+    assert any(
+        "worksFor" in query and "initech" not in query
+        for query in other_endpoint.selects
+    )
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):

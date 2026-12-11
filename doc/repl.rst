@@ -232,7 +232,10 @@ file, or downloads an address into the engines' data directory:
 names the predicates by the prefixes of the file (``pv:Employee``) rather
 than by their local name, ``--names label`` by their prefix and label
 (``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
-``rdfs:label``), and ``--format``
+``rdfs:label``; a ``--live`` endpoint that has a predicate
+another live endpoint has, as every endpoint has ``rdfs:label``, names it
+by the second-level domain of its address: ``nih_rdfs_label`` for MeSH
+loaded after Ubergraph, which keeps ``rdfs_label``), and ``--format``
 gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  ``--negation
 open`` makes ``~`` of the ontology's classes and properties hold of what

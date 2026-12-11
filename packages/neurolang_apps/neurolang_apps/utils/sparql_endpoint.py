@@ -38,7 +38,7 @@ import textwrap
 import time
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import (
     HTTPRedirectHandler, Request, build_opener,
 )
@@ -698,6 +698,35 @@ def endpoint_relation(entry):
     )
 
 
+def live_endpoint_of(symbol_table, name):
+    """The endpoint of the live relation bound to *name*, None if it is
+    none."""
+    bound = symbol_table.get(Symbol(name))
+    if isinstance(bound, Constant) and isinstance(bound.value, LiveSet):
+        return bound.value.relation.endpoint
+    return None
+
+
+def of_other_endpoint(symbol_table, name, entry):
+    """The name, prefixed by the endpoint of the entry *entry*, that a
+    live relation of *entry* shares with a live relation of another
+    endpoint (as ``rdfs_label``, which every endpoint has), ``nih_rdfs_label``
+    at ``id.nlm.nih.gov``; None if *name* is not one. An EndpointError if
+    the prefixed name is that of a relation of a third endpoint."""
+    endpoint = entry["endpoint"]
+    if live_endpoint_of(symbol_table, name) in (None, endpoint):
+        return None
+    host = urlparse(endpoint).hostname.split(".")
+    prefix = host[-2] if len(host) > 1 else host[0]
+    shared = f"{prefix if prefix.isidentifier() else 'endpoint'}_{name}"
+    if live_endpoint_of(symbol_table, shared) not in (None, endpoint):
+        raise EndpointError(
+            f"{name} is a relation of two endpoints and {shared}, the "
+            "name of the one of this endpoint, is one of a third"
+        )
+    return shared.lower()
+
+
 def register_live_relations(
     nl, entry, before, bound_before=(), labels=None
 ):
@@ -719,7 +748,9 @@ def register_live_relations(
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
         for iri, name in names.items():
             if known.get(iri) == name:
-                continue
+                name = of_other_endpoint(symbol_table, name, entry)
+                if name is None:
+                    continue
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
             if symbol in bound_before and not only_constraints(bound) and not (
