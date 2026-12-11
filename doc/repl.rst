@@ -301,7 +301,12 @@ The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
 expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
 relations) and *MeSH* (the NLM's medical subject headings), all live: choose
-one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
+one, then *Load*.  A live endpoint loaded after another that has a relation
+of the same name (as ``rdfs_label``) names it by the second-level domain of
+its host, the last label but one (``nih_rdfs_label`` at
+``id.nlm.nih.gov`` and at ``www.nih.gov``), the host if it has one label; any
+other character than a letter, digit or ``_`` becomes ``_``, and ``endpoint``
+is the prefix if nothing usable is left.  A server (:doc:`repl_server`) offers the list of its admin
 console instead, which its admins edit.
 
 

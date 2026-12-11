@@ -19,12 +19,6 @@ Unreleased
 
 **New features:**
 
-- Live SPARQL endpoints: a live endpoint loaded after another that has a
-  relation of the same name (every endpoint has ``rdfs_label``) names its own
-  by the second-level domain of its address (``nih_rdfs_label`` for MeSH
-  after Ubergraph), where its ``rdfs_label`` was silently Ubergraph's and its
-  label queries went to the wrong endpoint.
-
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
@@ -620,6 +614,11 @@ Unreleased
   properties of the classes (``part of``, with its label), which it
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
+- Live SPARQL endpoints: a live endpoint loaded after another that has a
+  relation of the same name (every endpoint has ``rdfs_label``) names its own
+  by the second-level domain of its address (``nih_rdfs_label`` for MeSH
+  after Ubergraph), where its ``rdfs_label`` was silently Ubergraph's and its
+  label queries went to the wrong endpoint.
 
 **Performance:**
 
