@@ -8,7 +8,8 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    evaluation, explanation_page, plan_blocks, plan_page, words_html
+    evaluation, explanation_page, plan_blocks, plan_page, query_html,
+    words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -131,6 +132,13 @@ def test_the_words_are_a_button_per_commented_rule_escaped():
     assert "<b>" not in page and "<button" not in words_html("", "a(x)")
 
 
+def test_the_query_is_text_a_button_per_rule_with_its_comments():
+    page = query_html(COMMENTED)
+    assert page.count("<button") == COMMENTED.count(":-")
+    assert 'data-predicate="older">% the &lt;b&gt;older&lt;/b&gt;\n' in page
+    assert "<b>" not in page and query_html("") == ""
+
+
 class _App:
     pass
 
@@ -153,7 +161,8 @@ def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     page = explanation_page(_App(), "Why.", COMMENTED, title="T")
     assert page.startswith("<h1>T</h1>")
     # the words come under the title, before the graph, then the plan
-    assert page.index("In plain words") < page.index("<svg>")
+    assert page.index("In plain words") < page.index("The query")
+    assert page.index("The query") < page.index("<svg>")
     assert page.index("<svg>") < page.index("RA")
     assert page.count("<script>") == 1 and "graph-select" in page
 

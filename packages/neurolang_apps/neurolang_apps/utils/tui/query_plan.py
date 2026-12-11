@@ -40,6 +40,7 @@ PLANS_INTRO = (
 # The section of the page of an explanation that tells the rules in words.
 WORDS_TITLE = "In plain words"
 WORDS_INTRO = "Click a rule to find it in the graph."
+QUERY_TITLE = "The query"
 
 
 def plan_blocks(text: str) -> list:
@@ -120,6 +121,9 @@ _STYLE = """
 .words button { font: inherit; color: inherit; background: none; text-align:
   left; border: 1px solid transparent; border-radius: 6px; padding: .1rem
   .4rem; cursor: pointer; }
+.words button.code { display: block; width: 100%; margin: .25rem 0;
+  font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+  border-color: var(--edge); }
 .words button.selected { border: 2px solid var(--rule-b); }
 .step.selected { border: 2px solid var(--rule-b); padding: calc(.3rem - 1px)
   calc(.6rem - 1px); }
@@ -176,6 +180,22 @@ def words_html(explanation: str, commented: str) -> str:
         f"<p>{WORDS_INTRO}</p><ol>{''.join(items)}</ol>" if items else ""
     )
     return f'<div class="words"><h2>{WORDS_TITLE}</h2>{paragraph}{steps}</div>'
+
+
+def query_html(commented: str) -> str:
+    """Return the HTML of the *commented* query as text, each rule under
+    its comment lines a button that selects the rule in the graph."""
+    rules = []
+    for above, rule in split_rules(commented, comments=True):
+        text = html.escape("\n".join([*above, rule]))
+        rules.append(
+            f'<button type="button" class="code" data-predicate='
+            f'"{html.escape(rule_name(rule))}">{text}</button>'
+        )
+    return (
+        f'<div class="words"><h2>{QUERY_TITLE}</h2>{"".join(rules)}</div>'
+        if rules else ""
+    )
 
 
 def scripted(body: str) -> str:
@@ -241,8 +261,8 @@ def explanation_page(
 ) -> str:
     """Return the page that explains the last query of *app*, entitled
     *title*: the *explanation* and the comment of each rule of the
-    *commented* query in words, its graph, and with *plan* the plan of each rule;
-    without it if that failed."""
+    *commented* query in words, the query as text, its graph, and with
+    *plan* the plan of each rule; without it if that failed."""
     blocks = None
     if plan:
         try:
@@ -251,7 +271,7 @@ def explanation_page(
             pass
     return last_query_page(
         app, title, scripted(blocks or ""),
-        before=words_html(explanation, commented),
+        before=words_html(explanation, commented) + query_html(commented),
     )
 
 
