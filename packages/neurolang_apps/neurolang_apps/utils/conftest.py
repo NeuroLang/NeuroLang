@@ -45,7 +45,9 @@ def offline_publications():
 
 @pytest.fixture
 def forking():
-    """Skip the test where the system refuses to fork (no memory left)."""
+    """Skip the test where the system refuses to fork (no memory left, as
+    in a process grown large running the whole test suite): a query then
+    runs in a thread, which cannot be stopped or capped."""
     import os
 
     try:
