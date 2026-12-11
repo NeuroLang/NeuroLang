@@ -1536,7 +1536,8 @@ def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
         warnings.simplefilter("ignore")
         display = plotting.plot_glass_brain(
             image, figure=figure, colorbar=True,
-            threshold=shown or None, plot_abs=False,
+            # 0 too, which hides the voxels of 0: None would draw them
+            threshold=shown, plot_abs=False,
             # one-sided as the viewer's, unless the image has negatives
             cmap="cold_hot" if (data < 0).any() else "plasma",
         )

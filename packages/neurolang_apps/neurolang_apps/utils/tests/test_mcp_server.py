@@ -749,6 +749,12 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert "| 2 | 2 | 2 | 0.75 |" in result.content[0].text.split(
         "by v, highest first")[1].splitlines()[3]
     assert "<html" in (folder / "view.html").read_text().lower()
+    # the glass brain of the index opens the viewer, as its first button
+    index = (folder.parent / "index.html").read_text()
+    assert '<a class="map" href="a1/view.html"><img src="a1/glass-brain.png"' \
+        in index
+    assert '<a href="a1/view.html" class="primary">Interactive viewer</a>' \
+        in index
     heading = "a1: Which voxels have a weight?"
     assert f"<h1>{heading}</h1>" in (folder / "graph.html").read_text()
     assert heading in (folder / "view.html").read_text()
@@ -1190,6 +1196,14 @@ class TestUsability:
         assert index == page.resolve().as_uri()
         assert "who is over 4?" in page.read_text()
         assert 'href="a1/rows.csv"' in page.read_text()
+        # a page for a phone, in the language it is in, its answer first
+        text = page.read_text()
+        assert '<html lang="en">' in text and 'name="viewport"' in text
+        assert text.index("who is over 4?") < text.index("Who is over 4.") \
+            < text.index('href="a1/rows.csv"')
+        # what it gave and its query, folded
+        assert "<summary>The query gave 2 rows" in text
+        assert "<pre>% over 4\nolder(n)" in text
         record = json.loads(next(tmp_path.glob("*/a1/answer.json"))
                             .read_text())
         assert record["question"] == "who is over 4?"

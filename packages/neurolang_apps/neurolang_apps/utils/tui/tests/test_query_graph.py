@@ -310,6 +310,8 @@ def test_aggregations_have_no_fresh_names(nl):
 def test_the_page_draws_every_node_and_explains_the_kinds(nl):
     page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
     assert page.startswith("<!DOCTYPE html>") and "<svg" in page
+    # at the width of a phone, in a main landmark
+    assert 'name="viewport"' in page and "<main><h1>Last query" in page
     for name in ("activated", "selected_study", "mentions(s, t)", "ans"):
         assert f">{name}" in page
     assert "r1 &lt; r2" in page and "r1 < r2" not in page
