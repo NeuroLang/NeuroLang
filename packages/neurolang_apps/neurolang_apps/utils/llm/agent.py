@@ -823,7 +823,7 @@ class Agent:
         try:
             rules, notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
-                question, result.query,
+                question, result.query, result.explanation,
             )
         except (LLMError, ValueError) as exc:
             self._step(result, AgentStep(

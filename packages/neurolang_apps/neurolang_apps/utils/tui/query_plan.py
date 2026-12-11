@@ -39,7 +39,9 @@ PLANS_INTRO = (
 )
 # The section of the page of an explanation that tells the rules in words.
 WORDS_TITLE = "In plain words"
-WORDS_INTRO = "Click a rule to find it in the graph."
+WORDS_INTRO = (
+    "How each rule contributes to it; click one to find it in the graph."
+)
 QUERY_TITLE = "The query"
 
 

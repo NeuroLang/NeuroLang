@@ -157,3 +157,20 @@ def test_commented_rules_are_not_asked_again():
     commented = commented_query(rules, notes)
     rules, notes = comment_rules(complete, "?", commented)
     assert not asked and commented_query(rules, notes) == commented
+
+
+def test_the_comments_are_asked_for_the_general_idea_first():
+    asked = []
+
+    def complete(messages):
+        asked.append(messages)
+        return type("Reply", (), {"text": json.dumps(["a"] * len(rules))})
+
+    rules = ["p(x) :- q(x)", "ans(x) :- p(x)"]
+    comment_rules(complete, "Which?", "\n".join(rules), "Idea.")
+    system, user = asked[0][0]["content"], asked[0][-1]["content"]
+    assert "general idea" in system
+    assert user.index("Idea.") < user.index("1. p(x)")
+    rules = rules[:1]
+    comment_rules(complete, "Which?", rules[0])
+    assert "General idea" not in asked[1][-1]["content"]

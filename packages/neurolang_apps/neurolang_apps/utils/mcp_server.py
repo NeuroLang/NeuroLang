@@ -136,13 +136,13 @@ Call the tools of this server, and those that do not depend on each other
 (several search_values) in the same turn. final_answer runs the query and
 checks it as run_query does, sending back one that fails or gives no rows:
 give a query you are confident of to final_answer directly, run_query only
-one you are unsure of. In final_answer give, besides the query and its
-explanation, which walks through the query step by step as a narrative,
-`question`, the question it answers, and `comments`: for each
-rule of the query, in order, one or two sentences (at most 40 words) that
-tell what it starts from, what it keeps or combines, and what the next rule
-or the answer does with it, in terms of the question ("First ...", "Then
-..."), for a reader who does not program. When a query gives no rows or
+one you are unsure of. In final_answer give, besides the query, its
+explanation, the general idea of the query, in a few sentences, `question`,
+the question it answers, and `comments`: for each rule of the query, in
+order, one or two sentences (at most 40 words) on how that rule contributes
+to the idea: what it starts from, what it keeps or combines, and what the
+next rule or the answer does with it ("First ...", "Then ..."), in terms of
+the question, for a reader who does not program. When a query gives no rows or
 unexpected ones, `inspect` shows the rows of each rule and the atom that
 empties a rule; `why` gives the derivation of a row."""
 
@@ -1429,7 +1429,8 @@ def server(session: McpSession):
         annotations=_hints(read_only=False, open_world=open_world),
         description=described["final_answer"] + " With a comment, a short "
         "narrative of one or two sentences, for each rule of the query, in "
-        "order, and the question it answers as question. Once accepted, "
+        "order, on how it contributes to the explanation, and the question "
+        "it answers as question. Once accepted, "
         "returns the commented query, its rows, images and links to the "
         "viewer and the files of the result: show them to the user, and "
         "always end your reply with the links, the viewer's first, and the "
@@ -1439,9 +1440,9 @@ def server(session: McpSession):
         query: str, explanation: str,
         comments: Annotated[list[str], Field(
             description="For each rule of the query, in order, one or two "
-            "sentences (at most 40 words): what it starts from, what it "
-            "keeps or combines, and what the next rule or the answer does "
-            "with it."
+            "sentences (at most 40 words) on how the rule contributes to the "
+            "explanation: what it starts from, what it keeps or combines, "
+            "and what the next rule or the answer does with it."
         )],
         question: Annotated[str, Field(
             description="The question the query answers."

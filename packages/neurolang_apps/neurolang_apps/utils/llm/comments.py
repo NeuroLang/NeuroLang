@@ -23,13 +23,14 @@ _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 MAX_COMMENT = 400
 
 COMMENT_INSTRUCTIONS = """\
-You explain NeuroLang queries to neuroscientists. The query below \
-answers the question; its rules are numbered. Write, for each rule, a \
-short narrative of one or two sentences (at most 40 words) in terms of the \
-question, not of the syntax: what it starts from, what it keeps or \
-combines, and what the next rule or the answer does with it ("First ...", \
-"Then ..."). Reply with a JSON list of exactly {count} \
-strings, in the order of the rules, and nothing else."""
+You explain NeuroLang queries to neuroscientists. You are given the \
+question, the general idea of the query when known, and its rules, \
+numbered. Write, for each rule, a short narrative of one or two \
+sentences (at most 40 words), in terms of the question and not of the \
+syntax: how this rule contributes to the general idea: what it starts \
+from, what it keeps or combines, and what the next rule or the answer \
+does with it ("First ...", "Then ..."). Reply with a JSON list of \
+exactly {count} strings, in the order of the rules, and nothing else."""
 
 SENTENCE_INSTRUCTIONS = """\
 The query's rules are numbered. Reply with a JSON list, and nothing \
@@ -82,8 +83,9 @@ def rule_name(rule: str) -> str:
     return found.group(1) if found else ""
 
 
-def comment_messages(question: str, rules: list) -> list:
-    """Return the request asking for a comment on each of the *rules*."""
+def comment_messages(question: str, rules: list, idea: str = "") -> list:
+    """Return the request asking for a comment on each of the *rules*,
+    each on how it contributes to the general *idea* of the query."""
     numbered = "\n".join(
         f"{n}. {rule}" for n, rule in enumerate(rules, start=1)
     )
@@ -91,7 +93,9 @@ def comment_messages(question: str, rules: list) -> list:
         {"role": "system", "content": COMMENT_INSTRUCTIONS.format(
             count=len(rules)
         )},
-        {"role": "user", "content": f"Question: {question}\n\n{numbered}"},
+        {"role": "user", "content": f"Question: {question}\n\n" + (
+            f"General idea of the query: {idea}\n\n" if idea else ""
+        ) + numbered},
     ]
 
 
@@ -159,14 +163,16 @@ def commented_query(rules: list, comments: list) -> str:
     )
 
 
-def comment_rules(complete, question: str, query: str):
+def comment_rules(complete, question: str, query: str, idea: str = ""):
     """
     Return the rules of *query* and a comment on each, from the model.
 
     The rules that have a comment line of their own keep it, and are
     returned with it, with no comment to add: the model is asked for the
     others only, and not at all if there are none. *complete* sends a
-    list of messages to the model and returns its reply. Return
+    list of messages to the model and returns its reply; the comments tell
+    how each rule contributes to the general *idea* of the query, if
+    given. Return
     ``(rules, comments)``; a :class:`ValueError` tells the reply holds no
     comment per rule.
     """
@@ -178,7 +184,7 @@ def comment_rules(complete, question: str, query: str):
     if not missing:
         return rules, [""] * len(rules)
     reply = complete(comment_messages(
-        question, [found[n][1] for n in missing]
+        question, [found[n][1] for n in missing], idea
     ))
     notes = [""] * len(rules)
     for n, note in zip(missing, parse_comments(reply.text, len(missing))):
