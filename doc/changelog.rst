@@ -23,7 +23,10 @@ Unreleased
   now has the rules *in plain words*, linked to the graph, and the plan of each
   rule as ``.plan`` shows it (run in a child process bounded like a query;
   ``mcp.explain_plan: false`` leaves it out), and the interactive viewer shows
-  that page under the image.
+  that page under the image; an answer without a brain image has that page
+  for its viewer, and every answer asks the client to give the user the viewer,
+  the query and the citations. The interactive viewer is laid out as the REPL
+  (a card of controls beside a card of views, in the REPL's colours).
 
 - ``.describe [QUERY]`` and the *Describe* button describe what is in the query
   box, keeping its own ``%`` comment lines, and each sentence of the summary

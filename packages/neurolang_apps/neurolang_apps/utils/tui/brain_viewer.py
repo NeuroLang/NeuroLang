@@ -540,7 +540,7 @@ def explanation_frame(page: str) -> str:
     if not page:
         return ""
     return (
-        f'<details id="explanation" open><summary>{EXPLANATION_SUMMARY}'
+        f'<details id="explanation" class="card" open><summary>{EXPLANATION_SUMMARY}'
         '</summary><iframe id="explanation-frame" sandbox="allow-scripts" '
         f'srcdoc="{html.escape(page, quote=True)}" '
         f'title="{EXPLANATION_SUMMARY}"></iframe></details>'
@@ -600,6 +600,9 @@ def viewer_html(
         ),
         "SCRIPT": (_STATIC / "brain_viewer.js").read_text(encoding="utf-8"),
         "FRAME_HOOKS": frame_hooks(),
+        "TOKENS": (_STATIC.parents[1] / "tokens.css").read_text(
+            encoding="utf-8"
+        ),
         "EXPLANATION": explanation_frame(explanation),
         "FAVICON": base64.b64encode(
             (_STATIC / "favicon.svg").read_bytes()
@@ -607,6 +610,6 @@ def viewer_html(
     }
     page = (_STATIC / "brain_viewer.html").read_text(encoding="utf-8")
     return re.sub(
-        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|EXPLANATION|FAVICON)__",
+        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|TOKENS|EXPLANATION|FAVICON)__",
         lambda m: parts[m.group(1)], page,
     )

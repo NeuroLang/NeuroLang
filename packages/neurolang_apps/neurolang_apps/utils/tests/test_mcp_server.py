@@ -564,20 +564,24 @@ class TestFinalAnswer:
         result = _answer(session)
         assert not result.is_error
         text = _said(result)
-        assert text.startswith(
-            "## Answer a1: who is over 4?\n\nWho is over 4."
-        )
+        assert text.startswith("## Answer a1: who is over 4?\n\n**[Open")
+        assert "\n\nWho is over 4.\n\n### Query" in text
+        assert "\n### How to cite NeuroLang\n" in text
+        assert text.index("### Files") < text.index("_In your reply")
         assert "### Query\n```datalog\n% over 4\nolder(n) :- person(n, a), " \
             "(a > 4)\n% the older\nans(n) :- older(n)\n```" in text
         assert "### Result (2 rows)\n| n |\n|---|\n| bob |\n| carol |" in text
-        assert "### Files\n- [Rows (CSV)](file://" in text
+        assert "### Files\n- [Interactive viewer](file://" in text
+        assert "\n- [Rows (CSV)](file://" in text
         assert result.structured_content["markdown"] == text
         assert set(result.structured_content) == {
             "id", "markdown", "links", "rows",
         }
         assert result.structured_content["rows"] == {"ans": 2}
         links = result.structured_content["links"]
-        assert {"query", "rows", "graph"} <= set(links)
+        # a result with no brain has the page of its explanation for viewer
+        assert {"viewer", "query", "rows"} <= set(links)
+        assert "graph" not in links
         folder = next(tmp_path.glob("*/a1"))
         assert "% over 4" in (folder / "query.dl").read_text()
         assert "bob" in (folder / "rows.csv").read_text()
@@ -818,7 +822,7 @@ def test_an_answer_explains_itself_in_its_graph_page(session, monkeypatch):
     assert len(runs) == 1
     assert result.structured_content["rows"] == {"ans": 2}
     assert list(result.structured_content["links"]) == [
-        "rows", "graph", "query", "index",
+        "viewer", "rows", "query", "index",
     ]
 
 

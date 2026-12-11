@@ -145,7 +145,16 @@ to the idea: what it starts from, what it keeps or combines, and what the
 next rule or the answer does with it ("First ...", "Then ..."), in terms of
 the question, for a reader who does not program. When a query gives no rows or
 unexpected ones, `inspect` shows the rows of each rule and the atom that
-empties a rule; `why` gives the derivation of a row."""
+empties a rule; `why` gives the derivation of a row. Only final_answer gives
+the user the interactive viewer, the query and the citations: always end with
+it, never answer from the rows of run_query or repl alone, and in your reply
+give the user the viewer link, the query and the citations it returned."""
+
+# The last line of an answer, for the client's model: its reply to the user.
+REPLY_NOTE = (
+    "_In your reply, give the user the viewer link, the query above and how "
+    "to cite NeuroLang._"
+)
 
 # In place of the instructions, the syntax and the guidance of an ask with
 # brief set: the client has them from an earlier ask.
@@ -734,6 +743,7 @@ class McpSession:
         text.append("### Files\n" + "\n".join(
             f"- [{_link_title(name)}]({link})" for name, link in links.items()
         ))
+        text.append(REPLY_NOTE)
         text.append("### How to cite NeuroLang\n" + "\n".join(
             f"{n}. {citation}" for n, citation in enumerate(citations, 1)
         ))
@@ -828,7 +838,10 @@ class McpSession:
         if explanation:
             graph = folder / "graph.html"
             graph.write_text(explanation, encoding="utf-8")
-            links["graph"] = self.store.link(graph)
+            # an answer without a brain has this page for its viewer
+            links["graph" if PRIMARY_LINK in links else PRIMARY_LINK] = (
+                self.store.link(graph)
+            )
         repl.output()  # what making them said, of files moved since
         return images
 

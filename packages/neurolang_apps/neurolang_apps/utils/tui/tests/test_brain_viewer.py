@@ -169,8 +169,10 @@ class TestPage:
         is fixed to dark."""
         style = html.split("<style>")[1].split("</style>")[0]
         assert ":root[data-theme=light]" in style
-        assert "prefers-color-scheme" in style
-        for rule in ("body {", "input, select, button {", "#readout b {"):
+        assert "prefers-color-scheme" in html  # its head script
+        for rule in (
+            "\n  body {", "input, select, button {", "#readout b {"
+        ):
             body = style.split(rule)[1].split("}")[0]
             assert "var(--" in body and "#" not in body
         assert "'neurolang-theme'" in html
@@ -265,8 +267,8 @@ class TestPage:
         ).read_text(encoding="utf-8")
         assert bundle in html
         assert "<script src" not in html
-        # the data, the hooks of the frame, NiiVue and the viewer
-        assert html.count("</script>") == 4
+        # the theme, the data, the hooks of the frame, NiiVue and the viewer
+        assert html.count("</script>") == 5
 
     def test_no_external_urls(self, html):
         """No URL outside the NiiVue bundle, whose comments have some,
@@ -275,7 +277,9 @@ class TestPage:
             Path(brain_viewer.__file__).parent / "static" / "niivue"
             / "niivue.umd.js"
         ).read_text(encoding="utf-8")
-        page = html.replace(bundle, "")
+        page = html.replace(bundle, "").replace(
+            "xmlns='http://www.w3.org/2000/svg'", ""  # of the icons' data URIs
+        )
         assert not re.search(
             r'https?://|//cdn|\bsrc=|\bhref=(?!"data:)', page
         )
