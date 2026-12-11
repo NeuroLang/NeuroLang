@@ -18,6 +18,7 @@ from neurolang_apps.utils.tui.web import (  # noqa: E402
 )
 from neurolang_apps.utils.tui.tests import test_nifti  # noqa: E402
 
+tracts = test_nifti.tracts  # the tiny engine with streamlines
 tiny = test_nifti.tiny  # the REPL on the tiny engine, with its template
 
 
@@ -238,6 +239,12 @@ class TestDownloads:
         assert voxels["viewable"] and mask["viewable"]
         assert not other["viewable"]
 
+    def test_a_result_of_streamlines_is_viewable(self, tracts):
+        """.view draws it, though no image holds it."""
+        web = WebRepl(tracts._nl, engine_name="tiny")
+        [table] = web.submit('ans(x) :- uncinate(x, "left")').tables
+        assert table["nifti"] is None and table["viewable"]
+
     def test_the_image_is_the_one_save_writes(self, web, tmp_path):
         web.submit("ans(i, j, k, w) :- weight(i, j, k, w)")
         name, mime, data = web.download(0, "nifti", "w")
@@ -323,7 +330,7 @@ def test_the_providers_of_the_page_are_listed_for_its_form():
 def test_ask_without_a_key_tells_to_add_it_in_the_page(repl):
     reply = repl.submit(".ask Who is there?")
     assert reply.failed
-    assert "API key" in reply.html and "AI assistant" in reply.html
+    assert "API key" in reply.html and "button of this page" in reply.html
     assert "environment variable" not in reply.html
 
 

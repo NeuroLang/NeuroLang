@@ -21,7 +21,7 @@
   const study = (i) => ({ title: TITLES[i % 3], authors: "Smith J, Doe A", year: 2008 + (i % 12), journal: "NeuroImage", doi: `10.1016/j.neuroimage.2008.${100 + i}` });
   const table = (title, block, count = 60, total = 1240) => ({
     title, block, columns: ["pmid", "term", "prob", "n_peaks", "title"], kinds: ["int", "str", "float", "int", "str"],
-    rows: rows(count), total, truncated: total > count, nifti: null, nifti_reason: "This result is not an image",
+    rows: rows(count), total, truncated: total > count, nifti: null, viewable: false, nifti_reason: "This result is not an image",
     study_links: { columns: [0], records: Object.fromEntries(Array.from({ length: count }, (_, i) => [18000000 + i * 3719, study(i)])) },
   });
   const QUERY = 'ans(pmid, term, prob) :- PROB(pmid, term) :- term_in_study_tfidf(pmid, term, tfidf) & (tfidf > 0.01)';
@@ -75,8 +75,8 @@
     menu_escape: { drive: async () => { $(".menu > summary").click(); $("#docs > summary").click(); await wait(100); $("#docs-links a").focus(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); } },
     menu_outside: { drive: async () => { $(".menu > summary").click(); await wait(100); $("#result-title").click(); } },
     menu_docs: { drive: () => $("#docs > summary").click() },
-    brain: { answer: () => [reply({ viewers: [bigPage("brain viewer (mock)")], graph: bigPage("graph (mock)") })], drive: async () => { run(QUERY); await wait(300); click("#tab-brain"); } },
-    graph: { answer: () => [reply({ viewers: [bigPage("brain viewer (mock)")], graph: bigPage("graph (mock)") })], drive: async () => { run(QUERY); await wait(300); click("#tab-graph"); } },
+    brain: { answer: () => [reply({ tables: [{ ...table("", 0), viewable: true }], viewers: [bigPage("brain viewer (mock)")], graph: bigPage("graph (mock)") })], drive: async () => { run(QUERY); await wait(300); click("#tab-brain"); } },
+    graph: { answer: () => [reply({ tables: [{ ...table("", 0), viewable: true }], viewers: [bigPage("brain viewer (mock)")], graph: bigPage("graph (mock)") })], drive: async () => { run(QUERY); await wait(300); click("#tab-graph"); } },
     // An image uploaded under a long name: its row is cut, and has the Decode button.
     uploads_long: {
       upload: (name) => ({ name, relation: "image", statement: `.image '${name}' --name image`, kind: "map", threshold: 3.1, cortex_query: "", query: "ans(concept, p) :- decoded(concept, p)" }),
@@ -103,7 +103,7 @@
       },
     },
     stderr: { answer: () => [reply({ failed: true, tables: [], ratable: false, html: "<pre>Traceback (most recent call last):\n  File \"&lt;repl&gt;\", line 1\nUnsupportedProgramError: the query is not liftable, and the weighted model counting of 412 variables was stopped.</pre>" })], drive: () => run("ans(x) :- PROB(x) :- p(x) & q(x)") },
-    query_error: { answer: () => [reply({ failed: true, tables: [], ratable: false, html: "<pre>Syntax error at 1:19: unexpected token ')' after a comparison that has no right-hand side, in a rule whose body is long enough for its error to be wider than the card\n  ans(pmid) :- term_in_study_tfidf(pmid, 'pain', t) & (t > )\n                                                      ^</pre>" })], drive: () => { run("ans(pmid) :- term_in_study_tfidf(pmid, 'pain', t) & (t > )"); } },
+    query_error: { answer: () => [reply({ failed: true, tables: [], ratable: false, html: "<pre>Running query...\nDatalog parse error — unexpected token\n    1 | ans(pmid) :- term_in_study_tfidf(pmid, 'pain', t) & (t > )\n  Location: line 1, column 58</pre>" })], drive: () => { run("ans(pmid) :- term_in_study_tfidf(pmid, 'pain', t) & (t > )"); } },
     assistant_live: { answer: null, events: [ASK, STEP1, PENDING], drive: () => ask() },
     assistant_done: { answer: () => [reply({ prompt: DONE.query, tables: [table("", 0, 60, 412)] })], events: [ASK, STEP1, STEP2, DONE], drive: () => ask() },
     assistant_none: { answer: () => [reply({ failed: true, tables: [], ratable: false, html: "<pre>No query.</pre>" })], events: [{ ...ASK, question: "Which genes are expressed in the amygdala?" }, STEP1, NONE], drive: () => ask("Which genes are expressed in the amygdala?") },
