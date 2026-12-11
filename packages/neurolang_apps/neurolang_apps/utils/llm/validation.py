@@ -28,17 +28,30 @@ from neurolang.frontend.datalog.standard_syntax import query_symbol
 from neurolang.frontend.error_formatting import format_error
 from nl_core.datalog import Union
 from nl_core.datalog.expression_processing import (
-    extract_logic_free_variables, order_conjunction_by_shared_variables,
+    extract_logic_free_variables, is_aggregation_predicate,
+    order_conjunction_by_shared_variables,
 )
-from nl_core.datalog.expressions import Fact, Implication
+from nl_core.datalog.expressions import (
+    AggregationApplication, Fact, Implication,
+)
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
-from nl_core.probabilistic.expression_processing import is_builtin
-from nl_expr.expression_walker import PatternWalker, add_match
+from nl_core.probabilistic.expression_processing import (
+    is_builtin, is_probabilistic_predicate_symbol,
+)
+from nl_core.probabilistic.expressions import (
+    PROB, EventStatistic, ProbabilisticPredicate,
+)
+from nl_expr.expression_walker import (
+    PatternWalker, ReplaceSymbolsByConstants, add_match,
+)
 from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Query, Symbol,
 )
-from nl_expr.logic import Conjunction
-from nl_expr.logic.expression_processing import ExtractConjunctAtoms
+from nl_expr.logic import Conjunction, Negation
+from nl_expr.logic.unification import most_general_unifier
+from nl_expr.logic.expression_processing import (
+    ExtractConjunctAtoms, extract_conjuncts,
+)
 from neurolang_apps.utils.cli import (
     _known_symbol_names,
     left_out_symbol,
@@ -51,6 +64,10 @@ from neurolang_apps.utils.predicate_catalog import predicate_catalog
 
 LANGUAGE_NAMES = {"datalog": "Datalog"}
 CHILD_POLL_SECONDS = 0.25
+# How an atom of a derivation holds, and the mark of one not explored.
+FACT, BUILTIN, NEGATION = "fact", "builtin", "negation"
+AGGREGATE, PROBABILISTIC = "aggregate", "probabilistic"
+ENGINE_RULE, UNEXPLORED = "rule of the engine", "…"
 _DATALOG_QUERY = re.compile(r"(^|[\s.])ans\s*(\[\s*\w+\s*\]\s*)?\(")
 _CALL = re.compile(
     r"(?<![\w.:'\"])([A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_-]*)?)"
@@ -633,6 +650,26 @@ def _rows(result) -> int:
     return int(result) if isinstance(result, bool) else len(result)
 
 
+def _first_row(result):
+    """The first row of a query *result* as a tuple of Python values, ``()``
+    for a true boolean, None if there is none."""
+    if isinstance(result, bool):
+        return () if result else None
+    for _, frame in _frames(result):
+        if len(frame):
+            return next(frame.itertuples(index=False, name=None))
+
+
+def _has_row(result, row):
+    """Whether *row*, a list of values, is a row of a query *result*."""
+    if isinstance(result, bool):
+        return result and not row
+    return any(
+        row == list(values) for _, frame in _frames(result)
+        for values in frame.itertuples(index=False, name=None)
+    )
+
+
 def _probe(others, body, variables=None):
     """The program of the expressions *others* and the query
     ``ans(variables) :- body``, the named variables of the body if None."""
@@ -828,3 +865,194 @@ def inspect_query(
     )
     counts.walk(program)
     return "\n".join(counts.lines), counts.rules
+
+
+class _Derivation(PatternWalker):
+    """
+    Walk the atoms of a row's derivation, each to ``(lines, explored)``
+    (see :func:`explain_row`). ``level`` is the number of rules above the
+    atom walked and ``path`` the atoms those rules derive; *formulas* are
+    the expressions of the text, whose rules are numbered as in
+    :func:`inspect_query`; *run* is a :class:`_Probes`.
+    """
+
+    def __init__(self, nl, formulas, run, depth, indent):
+        self.program = nl.program_ir
+        self.run, self.depth, self.indent = run, depth, indent
+        self.defined = tuple(f for f in formulas if not isinstance(f, Query))
+        self.printer = DatalogPrettyPrinter()
+        self.level, self.path = 0, frozenset()
+        self.rules = [
+            (
+                f"rule {number}",
+                Implication(f.head, f.body) if isinstance(f, Query) else f,
+            ) for number, f in _numbered(formulas)
+        ]
+
+    @add_match(Negation)
+    def negation(self, negation):
+        return self.line(f"no {self.printer.walk(negation.formula)}", NEGATION)
+
+    @add_match(FunctionApplication)
+    def atom(self, atom):
+        if is_builtin(atom, self.program.builtins()):
+            return self.line(self.printer.walk(atom), BUILTIN)
+        if is_probabilistic_predicate_symbol(atom.functor, self.program):
+            return self.line(self.printer.walk(atom), note=PROBABILISTIC)
+        return self.derive(atom) or (
+            self.line(self.printer.walk(atom), FACT)
+            if atom.functor in self.program.extensional_database()
+            else self.line(
+                self.printer.walk(atom), note="no rule or relation gives it"
+            )
+        )
+
+    @add_match(Expression)
+    def other(self, formula):
+        return self.line(
+            self.printer.walk(formula), note="a formula not expanded"
+        )
+
+    def line(self, said, how="", note="", children=()):
+        """The lines of an atom *said* to hold *how*, or unexplored for
+        the *note*, its *children* below it, and whether it is explored."""
+        lines = [
+            f"{' ' * (self.indent * self.level)}{said}  "
+            + (f"{UNEXPLORED} ({note})" if note else how)
+        ]
+        for child_lines, _ in children:
+            lines += child_lines
+        return lines, not note
+
+    def rules_of(self, symbol):
+        """The ``(label, rule)`` of the text and of the engine's session
+        that define *symbol*."""
+        session = self.program.intensional_database()
+        return [
+            (label, rule) for label, rule in self.rules
+            if rule.consequent.functor == symbol
+        ] + [
+            (ENGINE_RULE, rule)
+            for rule in (session[symbol].formulas if symbol in session else ())
+        ]
+
+    def witness(self, body, theta):
+        """*theta* extended with the values of the variables of *body*, as
+        a first row of its result gives them, None if it has none."""
+        grounded = ReplaceSymbolsByConstants(theta).walk(body)
+        variables = list(extract_logic_free_variables(grounded))
+        values = self.run(
+            _probe(self.defined, grounded, variables), _first_row
+        )
+        if values is not None:
+            return {**theta, **dict(zip(variables, map(Constant, values)))}
+
+    def derive(self, atom):
+        """The lines of *atom* derived by the first rule that gives it,
+        None if no rule does."""
+        said, cyclic = self.printer.walk(atom), False
+        for label, rule in self.rules_of(atom.functor):
+            head, body = rule.consequent, rule.antecedent
+            if len(head.args) != len(atom.args):
+                continue
+            # only aggregations and PROB remain possible as applications
+            keep = [
+                k for k, a in enumerate(head.args)
+                if not isinstance(a, FunctionApplication)
+            ]
+            unifier = most_general_unifier(
+                head.functor(*(head.args[k] for k in keep)),
+                atom.functor(*(atom.args[k] for k in keep)),
+            )
+            if unifier is None:
+                continue
+            if isinstance(head, ProbabilisticPredicate) or any(
+                isinstance(a, FunctionApplication) and a.functor == PROB
+                for a in head.args
+            ) or any(
+                isinstance(f, EventStatistic) for f in extract_conjuncts(body)
+            ):
+                return self.line(said, note=PROBABILISTIC)
+            if is_aggregation_predicate(head):
+                aggregation, value = next(
+                    (a, v) for a, v in zip(head.args, atom.args)
+                    if isinstance(a, AggregationApplication)
+                )
+                told = " = ".join(map(self.printer.walk, (aggregation, value)))
+                return self.line(
+                    told if atom.functor.is_fresh else f"{said}: {told}",
+                    AGGREGATE,
+                )
+            if isinstance(rule, Fact):
+                return self.line(said, FACT)
+            if self.level >= self.depth:
+                return self.line(said, note="depth limit")
+            found = self.witness(body, unifier[0])
+            if found is None:
+                if self.run.stopped:
+                    return self.line(said, note=self.run.stopped)
+                continue
+            conjuncts = [
+                c for c in extract_conjuncts(
+                    ReplaceSymbolsByConstants(found).walk(body)
+                ) if not isinstance(c, Constant)
+            ]
+            above = self.path | {atom}
+            if any(c in above for c in conjuncts):
+                cyclic = True
+                continue
+            outer, self.path = self.path, above
+            self.level += 1
+            children = [self.walk(c) for c in conjuncts]
+            self.level, self.path = self.level - 1, outer
+            return self.line(said, label, children=children)
+        if cyclic and atom.functor not in self.program.extensional_database():
+            return self.line(said, note="only through itself")
+
+
+def explain_row(
+    nl, text: str, language: str, row: list, timeout: Optional[float],
+    memory_mb: Optional[float], probes: int, depth: int, budget: float,
+    indent: int,
+):
+    """
+    Return the derivation of *row* in the result of the query *text*:
+    ``(text, ok)``, the text being lines indented by *indent* spaces a
+    level, one per atom, ``atom how`` (a line for an unexplored atom saying
+    why), or a message if the row is not in the result of the query, which
+    a first probe checks; *ok* is False for such a message and if the root,
+    the row's own atom, is unexplored. The values of the row are typed, as
+    the columns of ``ans`` are.
+
+    A rule whose head unifies with the atom has its body grounded with the
+    walker :class:`ReplaceSymbolsByConstants` and run as a probe whose
+    head lists the variables left, the first row being the witness; each
+    atom of the body, so grounded, is then a ``fact`` (extensional), derived
+    by a rule in turn, a ``builtin`` that holds, a ``negation`` or an
+    ``aggregate`` (not expanded). A node deeper than *depth* rules, past
+    *probes* probes or *budget* seconds, or probabilistic, is
+    ``unexplored``, with why. The rules of the engine's session are
+    ``rule of the engine``; those of the text are numbered.
+    """
+    formulas = nl.datalog_parser(text).formulas
+    head = next(f.head for f in formulas if isinstance(f, Query))
+    if len(row) != len(head.args):
+        return (
+            f"ans has {len(head.args)} columns, the row {len(row)} values.",
+            False,
+        )
+    run = _Probes(nl, language, timeout, memory_mb, probes, budget)
+    present = run(Union(formulas), lambda result: _has_row(result, row))
+    if not present:
+        return (
+            "The row is not in the result of the query." if present is False
+            else f"The row was not looked up in the result ({run.stopped}).",
+            False,
+        )
+    found = _Derivation(nl, formulas, run, depth, indent).derive(
+        head.functor(*map(Constant, row))
+    )
+    if found is None:
+        return "The row is not in the result of the query.", False
+    lines, explored = found
+    return "\n".join(lines), explored
