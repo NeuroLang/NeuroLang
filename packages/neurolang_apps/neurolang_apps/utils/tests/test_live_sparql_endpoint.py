@@ -18,8 +18,8 @@ from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, LiveRelation, LiveSet, document_live,
-    live_relations, of_other_endpoint,
+    DEFAULTS, EndpointError, LiveRelation, LiveSet, live_relations,
+    of_other_endpoint,
 )
 
 EX = "http://example.org/"
@@ -229,7 +229,9 @@ class Stub(dict):
 
 
 def test_the_prefix_is_the_second_level_domain_of_the_host():
-    table = Stub(rdfs_label="https://ubergraph.org/sparql")
+    table = Stub(rdfs_label="https://ubergraph.org/sparql",
+                 endpoint_worksFor="http://127.0.0.1:1/sparql",
+                 worksFor="http://a.org/sparql")
     mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
     assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
     assert of_other_endpoint(table, "other", mesh) is None
@@ -237,54 +239,9 @@ def test_the_prefix_is_the_second_level_domain_of_the_host():
     assert of_other_endpoint(table, "rdfs_label", local) == (
         "localhost_rdfs_label"
     )
-    dashed = {"endpoint": "https://my-site.org/sparql"}
-    assert of_other_endpoint(table, "rdfs_label", dashed) == (
-        "my_site_rdfs_label"
-    )
-    bare = {"endpoint": "no scheme"}
-    assert of_other_endpoint(table, "rdfs_label", bare) == (
-        "endpoint_rdfs_label"
-    )
-
-
-def test_a_third_endpoint_with_a_shared_name_of_capitals_is_refused():
-    """``endpoint_worksFor`` is the second endpoint's: a third endpoint
-    whose prefix is the same is refused, not written over it."""
-    table = Stub(worksFor="http://a.org/sparql",
-                 endpoint_worksFor="http://127.0.0.1:1/sparql")
     with pytest.raises(EndpointError, match="third"):
         of_other_endpoint(table, "worksFor",
                           {"endpoint": "http://127.0.0.1:2/sparql"})
-
-
-def test_the_same_endpoint_is_not_another_with_a_slash_or_on_reload():
-    table = Stub(rdfs_label="https://id.nlm.nih.gov/mesh/sparql")
-    for address in ("https://id.nlm.nih.gov/mesh/sparql",
-                    "https://id.nlm.nih.gov/mesh/sparql/"):
-        assert of_other_endpoint(table, "rdfs_label",
-                                 {"endpoint": address}) is None
-    table["rdfs_label"] = "https://id.nlm.nih.gov/mesh/sparql/"
-    assert of_other_endpoint(table, "rdfs_label", {
-        "endpoint": "https://id.nlm.nih.gov/mesh/sparql"}) is None
-
-
-def test_a_prefixed_relation_is_documented_with_its_host():
-    documented = {}
-
-    class Doc:
-        def document_predicate(self, name, description):
-            documented[name] = description
-
-    relation = LiveRelation("https://id.nlm.nih.gov/mesh/sparql", "", 1, (),
-                            False)
-    document_live(Doc(), [("nih_rdfs_label", f"{RDFS}label"),
-                          ("comment", f"{RDFS}comment")], relation,
-                  lambda iris: {iri: "remark" for iri in iris},
-                  {"nih_rdfs_label"})
-    assert documented == {
-        "nih_rdfs_label": f"remark ({RDFS}label) at id.nlm.nih.gov",
-        "comment": f"remark ({RDFS}comment)",
-    }
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):

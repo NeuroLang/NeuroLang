@@ -699,11 +699,11 @@ def endpoint_relation(entry):
 
 
 def live_endpoint_of(symbol_table, name):
-    """The endpoint (without its trailing slash) of the live relation bound
-    to *name*, None if it is none."""
+    """The endpoint of the live relation bound to *name*, None if it is
+    none."""
     bound = symbol_table.get(Symbol(name))
     if isinstance(bound, Constant) and isinstance(bound.value, LiveSet):
-        return bound.value.relation.endpoint.rstrip("/")
+        return bound.value.relation.endpoint
     return None
 
 
@@ -718,7 +718,7 @@ def of_other_endpoint(symbol_table, name, entry):
     EndpointError if the prefixed name is that of a relation of a third
     endpoint. The rules of the later ontology about a shared IRI
     (``subClassOf``) attach to the first name."""
-    endpoint = entry["endpoint"].rstrip("/")
+    endpoint = entry["endpoint"]
     if live_endpoint_of(symbol_table, name) in (None, endpoint):
         return None
     host = (urlparse(endpoint).hostname or "").split(".")
@@ -750,7 +750,7 @@ def register_live_relations(
     the endpoint when None.
     """
     symbol_table = nl.program_ir.symbol_table
-    live, prefixed = [], set()
+    live = []
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
         for iri, name in names.items():
             if known.get(iri) == name:
@@ -758,7 +758,6 @@ def register_live_relations(
                 if shared is None:
                     continue
                 name = shared
-                prefixed.add(name)
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
             if symbol in bound_before and not only_constraints(bound) and not (
@@ -784,7 +783,7 @@ def register_live_relations(
             pass
         symbol_table[symbol.cast(marker.type)] = marker
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
-                  endpoint, labels, prefixed)
+                  endpoint, labels)
 
 
 def _primary(tag: str) -> str:
@@ -862,9 +861,7 @@ def fetch_labels(
     return {iri: min(found)[1] for iri, found in ranked.items()}
 
 
-def document_live(
-    nl, names, relation: LiveRelation, labels=None, prefixed=()
-) -> None:
+def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
     """
     Document the live relations *names*, ``(name, iri)`` pairs of the
     endpoint of *relation*, with ``label (iri)``, as ``.document`` does
@@ -872,9 +869,7 @@ def document_live(
     those *labels*, a function from IRIs to a dictionary from IRI to
     label, gives, else :func:`fetch_labels`. A
     relation without a label, or with a label that is its name (as an
-    identifier, in any case), stays undocumented. Those of *prefixed*, the
-    names of a relation that another endpoint has too, say the host of the
-    endpoint (``label (iri) at host``).
+    identifier, in any case), stays undocumented.
     """
     iris = [iri for _, iri in names]
     labels = (
@@ -884,7 +879,4 @@ def document_live(
         if iri in labels and (
             re.sub(r"\W", "_", labels[iri]).lower() != name.lower()
         ):
-            at = f" at {urlparse(relation.endpoint).hostname}" if (
-                name in prefixed
-            ) else ""
-            nl.document_predicate(name, f"{labels[iri]} ({iri}){at}")
+            nl.document_predicate(name, f"{labels[iri]} ({iri})")
