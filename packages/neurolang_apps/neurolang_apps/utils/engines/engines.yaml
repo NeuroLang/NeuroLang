@@ -679,9 +679,8 @@ engines:
       # whole brain: a template, its size written in the query,
       # RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) = b, with n_T the
       # number of studies of the term.  Each of the 100 replicates keeps a
-      # random n_T of the studies.  Measured on the whole brain at 2 mm,
-      # for n_T = 516 studies (pain): 100 replicates take 7 minutes and
-      # 18 GB at most (doc/tutorial_neurosynth_tests.rst).
+      # random n_T of the studies.  The cost on the whole brain is in
+      # doc/tutorial_neurosynth_tests.rst.
       perm_studies:
         choice: selected_study
         n: 100
@@ -963,7 +962,6 @@ engines:
           written in the query, for the permutation null of a term:
           RESAMPLE[perm_studies, n](p_a(i, j, k, x)) = b is p_a(i, j, k,
           x) over n studies drawn at random, on replicate b
-        arguments: [replicate, study, weight]
       voxel:
         description: "Every voxel index (i, j, k) of the MNI template grid"
         arguments:
