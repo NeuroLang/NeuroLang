@@ -286,3 +286,57 @@ def test_a_resampling_without_replicates_is_refused():
     nl = engine(uniform)
     with pytest.raises(ValueError, match="n=0"):
         nl.add_resampling("boot", "selected_study", n=0)
+
+
+def subsample_ratios(probabilities, size, n=20):
+    return resampling_ratios(probabilities, n, "subsample", seed=1, size=size)
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_subsample_ratios_keep_size_outcomes(weighted):
+    outcomes, size = 10, 4
+    probabilities = np.linspace(1, 2, outcomes) if weighted else np.ones(
+        outcomes
+    )
+    probabilities /= probabilities.sum()
+    ratios = subsample_ratios(probabilities, size)
+    assert ((ratios > 0).sum(axis=1) == size).all()
+    assert ratios @ probabilities == pytest.approx(np.ones(len(ratios)))
+    if not weighted:
+        assert ratios[ratios > 0] == pytest.approx(outcomes / size)
+
+
+def test_subsample_replicates_are_the_means_over_the_subsample():
+    size = 5
+    nl = engine(uniform)
+    nl.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", size=size
+    )
+    got = rows(nl, """
+rep(b, r, p) :- RESAMPLE[perm](region_probability(r, p)) = b.
+ans(b, r, p) :- rep(b, r, p).
+""")
+    perm = nl.execute_datalog_program("ans(b, s, w) :- perm(b, s, w).")
+    perm = perm.as_pandas_dataframe()
+    perm = perm[perm.iloc[:, 2] > 0]
+    for b in range(N):
+        studies = set(perm[perm.iloc[:, 0] == b].iloc[:, 1])
+        assert len(studies) == size
+        for r in ("r1", "r2"):
+            hits = sum((s, r) in ACTIVATES for s in studies)
+            assert got.get((b, r), 0.) == pytest.approx(hits / size)
+
+
+def test_subsample_sizes_are_checked():
+    probabilities = np.full(len(STUDIES), 1 / len(STUDIES))
+    for size in (0, len(STUDIES) + 1):
+        with pytest.raises(ValueError, match="size"):
+            resampling_ratios(probabilities, 3, "subsample", size=size)
+    nl = engine(uniform)
+    with pytest.raises(ValueError, match="size"):
+        nl.add_resampling(
+            "perm", "selected_study", n=2, scheme="subsample",
+            size=len(STUDIES) + 1,
+        )
+    with pytest.raises(ValueError, match="size"):
+        nl.add_resampling("boot", "selected_study", n=2, size=3)

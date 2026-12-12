@@ -19,6 +19,13 @@ Unreleased
 
 **New features:**
 
+- ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
+  keep ``k`` outcomes of the choice, without replacement, and weight the
+  others 0: with the uniform choice of a study and ``k`` the number of
+  studies of a term, ``RESAMPLE`` computes the label-permutation null of
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  ``resampling_options``
+  keeps the options of every resampling.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a

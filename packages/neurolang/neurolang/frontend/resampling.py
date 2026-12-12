@@ -44,10 +44,10 @@ from nl_expr.logic import Conjunction, Implication, Negation
 
 RESAMPLE_MARKER = ir.Symbol("__RESAMPLE__")
 
-RESAMPLING_SCHEMES = ("bayesian", "multinomial", "poisson")
+RESAMPLING_SCHEMES = ("bayesian", "multinomial", "poisson", "subsample")
 
 
-def resampling_ratios(probabilities, n, scheme="bayesian", seed=0):
+def resampling_ratios(probabilities, n, scheme="bayesian", seed=0, size=None):
     """
     The ``n × N`` ratios ``P_b(C = c) / P(C = c)`` of ``n`` replicates of a
     choice with the probabilities of its ``N`` outcomes.
@@ -55,27 +55,48 @@ def resampling_ratios(probabilities, n, scheme="bayesian", seed=0):
     The outcomes are the resampled units, each with a count ``m_bc`` in the
     replicate: an Exp(1) weight for the Bayesian bootstrap (Rubin, 1981),
     a Multinomial(N, 1/N) count for the classical one, a Poisson(1) count
-    for the Poisson bootstrap.  The replicate's probability of ``c`` is
-    then ``P(C = c) m_bc``, normalised.
+    for the Poisson bootstrap, ``size`` ones among zeros, at positions
+    drawn without replacement, for the subsample: the permutation null of a
+    set of ``size`` outcomes, such as the studies of a term (Nichols and
+    Holmes, 2002).  The replicate's probability of ``c`` is then
+    ``P(C = c) m_bc``, normalised.
     """
     if scheme not in RESAMPLING_SCHEMES:
         raise ValueError(
             f"Unknown resampling scheme {scheme!r}, "
             f"use one of {', '.join(RESAMPLING_SCHEMES)}"
         )
+    if (size is not None) != (scheme == "subsample"):
+        raise ValueError(
+            "The subsample scheme needs a size, and only it takes one: "
+            f"size={size} with scheme {scheme!r}"
+        )
     probabilities = np.asarray(probabilities, dtype=float)
-    size = len(probabilities)
+    outcomes = len(probabilities)
     rng = np.random.default_rng(seed)
     if scheme == "bayesian":
-        counts = rng.exponential(size=(n, size))
+        counts = rng.exponential(size=(n, outcomes))
     elif scheme == "multinomial":
-        counts = rng.multinomial(size, np.full(size, 1 / size), size=n)
+        counts = rng.multinomial(
+            outcomes, np.full(outcomes, 1 / outcomes), size=n
+        )
+    elif scheme == "subsample":
+        if not 1 <= size <= outcomes:
+            raise ValueError(
+                f"A subsample has between 1 and {outcomes} outcomes, "
+                f"not size={size}"
+            )
+        counts = rng.permuted(
+            np.tile(np.arange(outcomes) < size, (n, 1)), axis=1
+        ).astype(float)
     else:
-        counts = rng.poisson(size=(n, size))
+        counts = rng.poisson(size=(n, outcomes))
     return counts / (counts @ probabilities)[:, None]
 
 
-def resampling_relation(choice_rows, n, scheme="bayesian", seed=0):
+def resampling_relation(
+    choice_rows, n, scheme="bayesian", seed=0, size=None
+):
     """
     The rows ``(b, c..., w)`` of a resampling of the choice whose rows are
     ``(p, c...)``, ordered by outcome so that a seed always gives the same
@@ -86,10 +107,9 @@ def resampling_relation(choice_rows, n, scheme="bayesian", seed=0):
     choice = pd.DataFrame(choice_rows).sort_values(
         by=list(range(1, len(choice_rows.columns)))
     )
-    ratios = resampling_ratios(choice[0].to_numpy(), n, scheme, seed)
+    ratios = resampling_ratios(choice[0].to_numpy(), n, scheme, seed, size)
     outcomes = choice.iloc[:, 1:]
-    size = len(choice)
-    columns = {"b": np.repeat(np.arange(n), size)}
+    columns = {"b": np.repeat(np.arange(n), len(choice))}
     for i, column in enumerate(outcomes.columns):
         columns[f"c{i}"] = np.tile(outcomes[column].to_numpy(), n)
     columns["w"] = ratios.ravel()
