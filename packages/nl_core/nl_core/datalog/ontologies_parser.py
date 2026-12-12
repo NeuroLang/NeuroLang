@@ -43,6 +43,13 @@ ANNOTATION_PROPERTIES = frozenset((
     OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
     OWL.incompatibleWith, OWL.deprecated,
 ))
+# The cardinality restrictions of OWL, qualified or not, which Datalog cannot
+# express.
+CARDINALITIES = frozenset((
+    OWL.cardinality, OWL.minCardinality, OWL.maxCardinality,
+    OWL.qualifiedCardinality, OWL.minQualifiedCardinality,
+    OWL.maxQualifiedCardinality,
+))
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z.
 PROPERTY_AXIOMS = {
@@ -731,17 +738,7 @@ class OntologyParser:
             else:
                 cons = self._parse_hasValue(entity, prop, [node])
 
-        elif OWL.minCardinality in restriction_dic.keys():
-            warnings.warn(
-                "minCardinality constraints cannot\n"
-                "be implemented in Datalog syntax"
-            )
-        elif OWL.maxCardinality in restriction_dic.keys():
-            warnings.warn(
-                "maxCardinality constraints cannot\n"
-                "be implemented in Datalog syntax"
-            )
-        elif OWL.cardinality in restriction_dic.keys():
+        elif restriction_dic.keys() & CARDINALITIES:
             warnings.warn(
                 "cardinality constraints cannot\n"
                 "be implemented in Datalog syntax"
@@ -889,10 +886,13 @@ class OntologyParser:
          """
         graph = self.rdfGraph
         for list_node in graph.objects(initial_node, OWL.intersectionOf):
-            return [
-                m for m in graph.items(list_node)
-                if not isinstance(m, BNode)
-            ]
+            members = list(graph.items(list_node))
+            if any(isinstance(m, BNode) for m in members):
+                warnings.warn(
+                    "Not implemented yet: a class expression in an "
+                    "intersection"
+                )
+            return [m for m in members if not isinstance(m, BNode)]
         if (initial_node, OWL.unionOf, None) in graph:
             warnings.warn("Not implemented yet: unionOf")
         else:

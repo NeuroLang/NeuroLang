@@ -608,7 +608,7 @@ Unreleased
 
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
   intersection (``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``).
-  It is now dropped with a warning, as is a blank node ``hasValue``.
+  It is now dropped with a warning.
 - Ontologies: the triples of a class with a property of rdf, rdfs or owl
   that is no OWL 2 annotation property (``C owl:disjointWith D``) were
   constraints on its instances; they are now structural facts only.
