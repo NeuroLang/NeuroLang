@@ -600,9 +600,9 @@ engines:
       # them out. An engine extending this one can set its own value.
       unknown_space: mni
       # The Harvard-Oxford cortical atlas (maximum probability, 25%
-      # threshold, 2 mm) of FSL, in the collection of FSL's atlases of
-      # NeuroVault: nilearn's fetcher reads it from NITRC, which now answers
-      # with a page for humans. The same file is in FSL's data.
+      # threshold, 2 mm) of FSL, from NeuroVault's collection 262 (the
+      # file of FSL's data, byte for byte): nilearn's fetcher reads it from
+      # NITRC, which now answers with a page for humans.
       cortical_atlas:
         url: https://neurovault.org/media/images/262/HarvardOxford-cort-maxprob-thr25-2mm.nii.gz
         md5: ef7f44cf12f62dc424b3126fd21074d5
