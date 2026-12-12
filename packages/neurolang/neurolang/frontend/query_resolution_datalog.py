@@ -801,12 +801,21 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             raise error.located(query=True) from None
         return query_expression
 
-    def _close_on_demand_paths(self):
+    @staticmethod
+    def _query_bodies(predicate):
+        """The body of a query, in a tuple, if it is a front-end
+        expression, not the condition of a probabilistic query."""
+        if isinstance(predicate, fe.Expression):
+            return (predicate.expression,)
+        return ()
+
+    def _close_on_demand_paths(self, bodies=()):
         """Make, in the current scope, each predicate that is the transitive
         closure of an on-demand relation that relation, read from its
         source (see :mod:`~nl_core.datalog.transitive_closure`), before
-        the query is rewritten and solved."""
-        for symbol, closure in on_demand_closures(self.program_ir).items():
+        the query of the *bodies* is rewritten and solved."""
+        closures = on_demand_closures(self.program_ir, bodies)
+        for symbol, closure in closures.items():
             self.program_ir.symbol_table[symbol.cast(closure.type)] = closure
 
     def _magic_sets_rewrite_query(
@@ -844,7 +853,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             new_head = self.new_symbol()(*head)
         else:
             raise ValueError("Wrong head syntax")
-        self._close_on_demand_paths()
+        self._close_on_demand_paths(self._query_bodies(predicate))
         query_expression = self._declare_query(new_head, predicate)
 
         try:

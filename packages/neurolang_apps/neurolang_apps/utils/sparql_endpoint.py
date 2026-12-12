@@ -341,9 +341,9 @@ CLOSURE_PATH = "+"
 PATH_UNBOUND_REFUSED = "refuse"
 PATH_UNBOUND = (PATH_UNBOUND_REFUSED, "allow")
 PATH_REFUSED = (
-    "the transitive closure of <{iri}> is asked of {endpoint} with one end "
-    "bound: bind a column to a constant in the query, join it with another "
-    "atom, or set path_unbound: allow"
+    "the transitive closure of <{iri}>+ is asked of {endpoint} only with one end "
+    "bound: bind a column to a constant in the query (a join with an atom "
+    "that binds nothing does not count), or set path_unbound: allow"
 )
 
 
@@ -399,8 +399,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         asked of its endpoint as the property path ``+``, if it is one of
         IRIs and the entry has not set ``paths: false``."""
         relation = self.relation
-        if relation.arity == 2 and relation.iri_values and not (
-            relation.path or not _limits(relation)["paths"]
+        if (
+            relation.arity == 2 and relation.iri_values
+            and not relation.path and _limits(relation)["paths"]
         ):
             return LiveSet(relation=relation._replace(path=CLOSURE_PATH))
         return None
@@ -456,7 +457,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
                 limits["text_languages"], limits["loose_text_functions"],
             ).walk(plan)
             if len(pattern.triples) < 2 and not pattern.minus and not (
-                pattern.group
+                pattern.group or pattern.paths and pattern.named
             ) and not any(
                 isinstance(f, OfText) for _, f, _ in pattern.filters
             ):  # an atom alone is asked with its constants, not as a plan
@@ -578,7 +579,7 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     ))
     if len(bindings) > most:
         raise EndpointError(
-            f"<{relation.iri}> has more than {most} rows at "
+            f"<{relation.iri}>{relation.path} has more than {most} rows at "
             f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )

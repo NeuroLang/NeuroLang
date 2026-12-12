@@ -175,16 +175,25 @@ class Pattern(NamedTuple):
     def unbound_paths(self):
         """The predicates of the *paths* (transitive closures of live
         properties, written as their property path) of the triples with
-        neither end bound: in ``VALUES``, or a term of another triple."""
-        bound = {v for v, _ in self.values}
-        return [
-            triple[1] for i, triple in enumerate(self.triples)
-            if triple[1] in self.paths and not any(
-                end in bound or any(
-                    end in other for j, other in enumerate(self.triples)
-                    if j != i
-                ) for end in (triple[0], triple[2])
+        neither end bound. A variable is bound if it is in ``VALUES``,
+        equal to a constant, or an end of a triple whose other end is
+        bound: a chain of triples back to a constant."""
+        bound = {v for v, _ in self.values} | {
+            v for v, function, constant in self.filters
+            if function is eq_.value and not isinstance(
+                constant, OtherColumn
             )
+        }
+        size = None
+        while size != len(bound):
+            size = len(bound)
+            for subject, _, end in self.triples:
+                if subject in bound or end in bound:
+                    bound |= {subject, end}
+        return [
+            triple[1] for triple in self.triples
+            if triple[1] in self.paths
+            and not {triple[0], triple[2]} & bound
         ]
 
     def is_iri(self, variable):

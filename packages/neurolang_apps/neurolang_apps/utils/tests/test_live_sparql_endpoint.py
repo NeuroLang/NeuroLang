@@ -1862,11 +1862,85 @@ def test_a_closure_joined_with_a_live_atom_is_one_select(endpoint, tmp_path):
     (query,) = endpoint.selects
     assert f"{PART_OF}+" in query and f"<{EX}label>" in query
     answer = nl.execute_datalog_program(
-        "ans(s, l) :- label(s, l), tc(s, d)"
+        'ans(d) :- label(s, "the a"), tc(s, d)'
     )  # the closure is bound by the label, from its other end
-    assert {s for s, _ in answer} == {s for s, _ in _closed(EDGES)}
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
     assert endpoint.selects[-1].count("SELECT") == 1
     assert f"{PART_OF}+" in endpoint.selects[-1]
+
+
+def test_a_closure_joined_with_an_unselective_atom_is_refused(
+    endpoint, tmp_path
+):
+    """A join with an atom that binds nothing is the whole closure."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(s, l) :- label(s, l), tc(s, d)")
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_two_joined_closures_with_nothing_bound_are_refused(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(x, z) :- tc(x, y), tc(y, z)")
+    assert endpoint.selects == []
+
+
+def test_a_closure_chained_from_a_constant_is_one_select(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(
+        f'ans(z) :- tc("{EX}a", y), tc(y, z)'
+    )
+    assert set(answer) == {(EX + "c",), (EX + "d",)}
+    (query,) = endpoint.selects
+    assert query.count(f"{PART_OF}+") == 2
+
+
+def test_an_equality_with_a_constant_binds_a_closure(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(f'ans(d) :- tc(x, d), (x == "{EX}a")')
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+
+
+def test_a_negated_closure_is_evaluated_by_its_rules(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program("ans(x) :- partOf(x, y), ~tc(y, x)")
+    assert set(answer) == {(EX + s,) for s in "abcefg"}
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_several_queries_of_a_program_each_ask_the_closure(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    for start in "ae":
+        nl.execute_datalog_program(f'ans(d) :- tc("{EX}{start}", d)')
+    assert len(endpoint.selects) == 2
+    assert all(f"{PART_OF}+" in query for query in endpoint.selects)
+
+
+def test_the_rows_of_a_closure_over_max_rows_are_refused(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path, max_rows=1)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match=r"partOf>\+ has more than 1"):
+        nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+
+
+def test_solve_all_keeps_the_closure_predicate(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    solution = nl.solve_all()
+    assert set(solution["tc"].as_pandas_dataframe().itertuples(
+        index=False, name=None
+    )) == _closed(EDGES)
 
 
 @pytest.mark.parametrize("rules", [

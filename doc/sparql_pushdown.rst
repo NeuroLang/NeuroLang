@@ -164,11 +164,19 @@ predicate with a third rule or a second rule of another shape.
 
 *Refusal.*  Unbound at both ends, a closure is the whole of it: Wikidata
 answers ``P31/P279*`` unanchored in about 51 s, near its limit of 60 s.  It
-is asked only if one end is a constant, a ``VALUES`` binding, or a variable
-of another triple of the same pattern (a join); otherwise ``NotPushed``, the
-atom is asked alone and raises an error that says to bind a column (set
-``path_unbound: allow`` to ask it anyway).  A closure in a negation is
-``NotPushed``.  ``paths: false`` leaves the rules alone.
+is asked only if one of its ends is *bound*.  A variable is bound if it is
+a ``VALUES`` variable (a constant of an atom), is equal to a constant
+(``x == "..."`` binds), or is an end of a triple whose other end is bound:
+the binding is propagated along the triples of the pattern, closures
+included, from the constants, to a fixpoint.  So ``tc("a", y), tc(y, z)`` is
+one request, while ``tc(x, y), tc(y, z)``, or ``label(s, l), tc(s, d)``,
+where no variable is tied to a constant, is not: the closure is then
+``NotPushed``, asked alone, and raises an error that says to bind a column
+to a constant (set ``path_unbound: allow`` to ask it anyway).  A predicate
+negated in a rule of the program, or in the query, is not rewritten: its
+own rules are evaluated, as without the closure.  ``paths: false`` leaves
+all the rules alone.  ``show_rewritten`` shows the predicate of a closure as
+a constant, the relation it is made of.
 
 Worked examples
 ---------------

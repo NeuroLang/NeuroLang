@@ -765,7 +765,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
    paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
-   path_unbound: refuse    # refuse: such a closure with neither end bound (a constant, or joined with another atom) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
+   path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
 
 A public endpoint ends a query on its own time limit and asks its clients
 for a name and some patience: Wikidata's query service stops a query at

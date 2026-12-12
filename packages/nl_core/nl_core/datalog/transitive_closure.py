@@ -10,8 +10,12 @@ from its source in one request instead of being derived round by round.
 
 from nl_expr.expression_walker import PatternWalker, add_match
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import Implication, Union
+from nl_expr.logic import Implication, Negation, Union
+from nl_expr.logic.expression_processing import (
+    extract_conjuncts, extract_logic_atoms, extract_logic_predicates,
+)
 
+from .expression_processing import TranslateToDatalogSemantics
 from .wrapped_collections import OnDemandRelationalAlgebraSet
 
 Binary = FunctionApplication(Symbol, (Symbol, Symbol))
@@ -19,7 +23,7 @@ Binary = FunctionApplication(Symbol, (Symbol, Symbol))
 
 def _atoms(rule):
     """The conjuncts of the body of *rule*."""
-    return getattr(rule.antecedent, "formulas", (rule.antecedent,))
+    return extract_conjuncts(rule.antecedent)
 
 
 class TransitiveClosureRules(PatternWalker):
@@ -69,17 +73,44 @@ class TransitiveClosureRules(PatternWalker):
         return None
 
 
-def on_demand_closures(datalog):
+def negated_functors(expressions):
+    """The functors of the atoms negated in the *expressions*, as written
+    (operators on atoms) or as rules."""
+    translate = TranslateToDatalogSemantics()
+    expressions = [translate.walk(e) for e in expressions]
+    return {
+        atom.functor
+        for expression in expressions
+        for predicate in extract_logic_predicates(expression)
+        if isinstance(predicate, Negation)
+        for atom in extract_logic_atoms(predicate.formula)
+    }
+
+
+def on_demand_closures(datalog, bodies=()):
     """
     The relations, by symbol, that replace the predicates of *datalog* that
     are the transitive closure of an on-demand relation whose source asks
-    it (see the module): the on-demand set of each, as a constant.
+    it (see the module): the on-demand set of each, as a constant. A
+    predicate negated in a rule of *datalog* or in one of the *bodies* of
+    queries is not replaced: the source would be asked its closure alone,
+    which the rules do not need.
     """
     rules = TransitiveClosureRules()
     table = datalog.symbol_table
     closures = {}
-    for symbol, union in datalog.intensional_database().items():
-        p = rules.walk(union) if isinstance(union, Union) else None
+    idb = datalog.intensional_database()
+    negated = negated_functors(
+        tuple(bodies) + tuple(
+            rule.antecedent for union in idb.values()
+            if isinstance(union, Union) for rule in union.formulas
+        )
+    )
+    for symbol, union in idb.items():
+        p = (
+            rules.walk(union)
+            if isinstance(union, Union) and symbol not in negated else None
+        )
         stored = table.get(p) if p is not None else None
         if isinstance(stored, Constant) and isinstance(
             stored.value, OnDemandRelationalAlgebraSet
