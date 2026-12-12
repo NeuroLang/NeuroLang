@@ -4,10 +4,7 @@ import pytest
 
 from nl_expr.exceptions import ForbiddenExpressionError
 from neurolang.frontend import NeurolangPDL
-from neurolang.frontend.datalog.standard_syntax import parser
-from neurolang.frontend.resampling import (
-    RESAMPLE_MARKER, resampling_ratios,
-)
+from neurolang.frontend.resampling import resampling_ratios
 
 STUDIES = [f"s{i:02d}" for i in range(12)]
 RNG = np.random.default_rng(0)
@@ -367,15 +364,32 @@ def test_resample_size_is_the_eager_subsample():
     )
 
 
-def test_resample_size_reuses_the_relation():
+def test_resample_sizes_are_kept_apart():
     nl = engine(uniform)
     nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
     first = rows(nl, QUERY.format(size=", 5"))
-    relation = nl.resamplings["perm[5]"]
     assert rows(nl, QUERY.format(size=", 5")) == first
-    assert nl.resamplings["perm[5]"] is relation
     assert rows(nl, QUERY.format(size=", 6")) != first
-    assert {"perm[5]", "perm[6]"} <= set(nl.resamplings)
+
+
+def test_resample_size_in_a_scope_is_drawn_again():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    results = []
+    for _ in range(2):
+        with nl.scope:
+            results.append(rows(nl, QUERY.format(size=", 5")))
+    assert results[0] and results[0] == pytest.approx(results[1])
+
+
+def test_redeclaring_a_template_drops_its_sizes():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = rows(nl, QUERY.format(size=", 5"))
+    nl.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", seed=1
+    )
+    assert rows(nl, QUERY.format(size=", 5")) != first
 
 
 def test_resample_size_refusals():
@@ -392,14 +406,6 @@ def test_resample_size_refusals():
         nl.execute_datalog_program(
             QUERY.format(size=", 5").replace("perm", "other")
         )
-
-
-def test_the_parser_gives_the_size_of_a_resample_marker():
-    for size, args in (("", 3), (", 5", 4)):
-        body = parser(
-            "q(b, x) :- RESAMPLE[perm%s](p(x)) = b." % size
-        ).formulas[0].antecedent
-        marker = getattr(body, "formulas", (body,))[0]
-        assert marker.functor == RESAMPLE_MARKER and len(marker.args) == args
-        assert marker.args[1].functor.name == "p"
-    assert marker.args[3].value == 5
+    for size in (0, -1):
+        with pytest.raises(ValueError, match="size"):
+            nl.execute_datalog_program(QUERY.format(size=f", {size}"))

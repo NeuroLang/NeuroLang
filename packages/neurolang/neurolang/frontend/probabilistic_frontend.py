@@ -2089,7 +2089,9 @@ class NeurolangPDL(QueryBuilderDatalog):
             outcomes of the choice; only for the ``"subsample"`` scheme.
             Without one, the resampling is a template, whose options are
             kept in :attr:`resampling_options` and whose relation is
-            drawn by ``RESAMPLE[name, size]``.
+            drawn by ``RESAMPLE[name, size]``.  Each size kept is an
+            ``n × N`` relation (``N`` the number of outcomes of the
+            choice), which stays for the life of the engine.
 
         Returns
         -------
@@ -2118,6 +2120,12 @@ class NeurolangPDL(QueryBuilderDatalog):
             raise ValueError(f"A resampling needs replicates, not n={n}")
         options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
         if scheme == "subsample" and size is None:
+            self.resamplings.pop(name, None)
+            for sized in [
+                k for k in self.resamplings if k.startswith(f"{name}[")
+            ]:
+                del self.resamplings[sized]
+                del self.resampling_options[sized]
             self.resampling_options[name] = options
             return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
@@ -2155,7 +2163,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                         f"for a subsample, not for {options['scheme']!r}"
                     )
                 sized = f"{name.name}[{size.value}]"
-                if sized not in self.resamplings:
+                if ir.Symbol(sized) not in self.program_ir.symbol_table:
                     self.add_resampling(
                         sized, **{**options, "size": size.value}
                     )
