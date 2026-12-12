@@ -19,6 +19,16 @@ Unreleased
 
 **New features:**
 
+- Permutation (maximum statistic) maps of a term, corrected for the family-wise
+  error over the whole brain, or with the false discovery rate: the
+  ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
+  (100 replicates of ``selected_study``) and the tie tolerance
+  ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
+  b`` gives the label-permutation null of ``p_a_given_t`` for a term of
+  ``n_T`` studies (Nichols and Holmes, 2002).  On the whole brain of the
+  Neurosynth engine at 2 mm, 100 replicates for *pain* take 7 minutes and 18
+  GB; see ``doc/tutorial_neurosynth_tests.rst``.
+
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of

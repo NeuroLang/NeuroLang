@@ -340,6 +340,120 @@ for a prior of 0.5,
 
 which ranks the voxels as :math:`I_v` does.
 
+.. _neurosynth-permutation-fwe:
+
+A permutation test corrected over the whole brain
+-------------------------------------------------
+
+The :math:`z`-score of the association test of a term is one test per
+voxel, and its false discovery rate (0.01 in Neurosynth) controls the
+proportion of false positives among the voxels it keeps, not the chance
+of one at all.  To control the family-wise error rate, the probability
+of at least one false positive voxel over the whole brain, the maximum
+statistic of a permutation test [nichols2002]_ compares the statistic of
+each voxel with the largest one of the brain under the null.
+
+The null is that the term is unrelated to the activations: the studies
+that have it are no different from any set of the same size.  Let
+:math:`n_T` be the number of studies of the term :math:`T`.  A
+permutation of the labels picks :math:`n_T` studies at random, without
+replacement, and :math:`P^{(b)}(A_v)` is the proportion of them that
+activate the voxel :math:`v`, on the replicate :math:`b` of
+:math:`B`.  Its mean over the permutations is :math:`P(A_v)`, the
+probability over all the studies, and its standard deviation over the
+replicates is :math:`s_v`.  The statistic of the term, and its null on
+each replicate, are
+
+.. math::
+
+   z_v = \frac{P(A_v \mid T) - P(A_v)}{s_v}, \qquad
+   z_v^{(b)} = \frac{P^{(b)}(A_v) - P(A_v)}{s_v},
+
+for the voxels with :math:`s_v > 0`.  The maximum statistic of a
+replicate is :math:`M^{(b)} = \max_u z_u^{(b)}`, and the corrected
+:math:`p`-value of the voxel is
+
+.. math::
+
+   p^{\mathrm{FWE}}_v = \frac{1 + \#\{b : M^{(b)} \ge z_v\}}{B + 1}.
+
+The 1 added to the count and to :math:`B` keeps the :math:`p`-value valid
+when the permutations are drawn at random rather than enumerated
+[phipson2010]_: it is never 0, the smallest being :math:`1 / (B + 1)`.
+
+The replicates are those of ``perm_studies``, a resampling of the engine
+with the ``subsample`` scheme.  ``RESAMPLE[perm_studies, n_T](p_a(i, j,
+k, x)) = b`` is ``p_a(i, j, k, x)`` computed on the replicate ``b`` of a
+random subset of :math:`n_T` studies: the proportion of them that
+activate the voxel.  It resamples ``p_a``, the probability over all the
+studies, never ``p_a_given_t``: the latter would condition on the term
+inside each subsample, which is not the null.  The size is a number
+written in the query, so count the studies of the term first::
+
+    ans(n) :- term_studies('pain', n)
+
+which gives 516 studies, of the 14,371 of the ``neurosynth`` engine.  The
+query for the term *pain* is then, the term and the size being the two
+numbers to change::
+
+    null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
+    null_sd(i, j, k, std(x)) :- null(b, i, j, k, x)
+    z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+    max_null(b, max(z)) :- z_null(b, i, j, k, z)
+    n_replicates(count(b)) :- max_null(b, y)
+    z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+    exceeding(i, j, k, b) :- z_obs(i, j, k, z), max_null(b, y), fwe_tie_tolerance(tol), (y >= z - tol)
+    some_exceeding(i, j, k) :- exceeding(i, j, k, b)
+    n_exceeding(i, j, k, count(b)) :- exceeding(i, j, k, b)
+    p_fwe(i, j, k, p) :- n_exceeding(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
+    p_fwe(i, j, k, p) :- z_obs(i, j, k, z), ~some_exceeding(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
+    ans(i, j, k, z, p) :- z_obs(i, j, k, z), p_fwe(i, j, k, p)
+
+The rules, in order: the null on each replicate, its standard deviation
+:math:`s_v` over the replicates, :math:`z_v^{(b)}`, :math:`M^{(b)}` and
+:math:`B`, then :math:`z_v`, the replicates whose maximum reaches the
+:math:`z_v` of a voxel, and the two cases of :math:`p^{\mathrm{FWE}}_v`:
+a voxel that some replicates reach, and one that none does, for which
+the count is 0 (a rule over ``exceeding`` has no row for it, hence the
+negation).  The voxels to keep at a family-wise error rate of 0.05 are
+those with ``p <= 0.05``.
+
+The tie tolerance ``fwe_tie_tolerance`` is a fact of the engine.  A
+study activates a voxel or not, so the statistics are ratios of counts and
+tie up to the float precision, and a tie counts as exceeding: a replicate whose maximum is
+within the tolerance below :math:`z_v` reaches it.  Without the
+tolerance, a tie lost to rounding would make :math:`p` too small.
+
+The false discovery rate of the same test needs no maximum: each voxel
+has the permutation :math:`p`-value of its own statistic,
+:math:`p_v = (1 + \#\{b : z_v^{(b)} \ge z_v\}) / (B + 1)`, to which
+the builtin ``fdr_threshold(p, alpha)``, the procedure of Benjamini and
+Hochberg, gives the cutoff.  Add to the rules above, which it reuses::
+
+    n_hit(i, j, k, count(b)) :- z_obs(i, j, k, z), z_null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= z - tol)
+    some_hit(i, j, k) :- n_hit(i, j, k, e)
+    p_voxel(i, j, k, p) :- n_hit(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
+    p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~some_hit(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
+    cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
+    ans(i, j, k, z, p) :- z_obs(i, j, k, z), p_voxel(i, j, k, p), cutoff(c), (p <= c)
+
+On the ``neurosynth`` engine on the 2 mm grid, over the whole brain, the
+query for *pain* (:math:`n_T = 516` of 14,371 studies) took 7.0 minutes and
+18 GB of memory at most for the 100 replicates of the engine, and 5.4
+minutes and 12.8 GB for 20.  The replicates of a size are drawn once and
+kept for the engine's life, so the next query of the same size does not
+draw them again.  With 100 replicates the smallest :math:`p`-value is
+:math:`1 / 101`; the engine's ``perm_studies`` in ``engines.yaml`` sets
+their number.  These rules were checked against the same test computed
+with numpy on a small example, with the same :math:`p`-values.
+
 .. [yarkoni2011] T. Yarkoni, R. A. Poldrack, T. E. Nichols, D. C. Van
    Essen and T. D. Wager. Large-scale automated synthesis of human
    functional neuroimaging data. *Nature Methods* 8(8):665–670, 2011.
+.. [nichols2002] T. E. Nichols and A. P. Holmes. Nonparametric permutation
+   tests for functional neuroimaging: a primer with examples. *Human Brain
+   Mapping* 15(1):1–25, 2002. doi:10.1002/hbm.1058
+.. [phipson2010] B. Phipson and G. K. Smyth. Permutation p-values should
+   never be zero: calculating exact p-values when permutations are
+   randomly drawn. *Statistical Applications in Genetics and Molecular
+   Biology* 9(1), 2010. https://www.alphaxiv.org/abs/1603.05766
