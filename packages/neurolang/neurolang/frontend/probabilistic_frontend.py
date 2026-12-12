@@ -2126,6 +2126,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             ]:
                 del self.resamplings[sized]
                 del self.resampling_options[sized]
+                self._resampled_versions.pop(sized, None)
             self.resampling_options[name] = options
             return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
@@ -2163,7 +2164,10 @@ class NeurolangPDL(QueryBuilderDatalog):
                         f"for a subsample, not for {options['scheme']!r}"
                     )
                 sized = f"{name.name}[{size.value}]"
-                if ir.Symbol(sized) not in self.program_ir.symbol_table:
+                if (
+                    sized not in self.resamplings
+                    or ir.Symbol(sized) not in self.program_ir.symbol_table
+                ):
                     self.add_resampling(
                         sized, **{**options, "size": size.value}
                     )
