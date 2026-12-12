@@ -85,6 +85,7 @@ class Endpoint(BaseHTTPRequestHandler):
             kind = "application/n-triples"
             body = getattr(self.server, "tbox", TBOX)
         elif "DISTINCT" in query and getattr(self.server, "rejects", False):
+            self.server.rejected.append(query)
             self.send_response(self.server.rejects)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -131,6 +132,7 @@ def endpoint():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
     server.labels = []
+    server.rejected = []
     server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -1105,25 +1107,49 @@ def test_the_constant_of_an_atom_is_bound_in_values(
 
 
 @pytest.mark.parametrize("fault, entry", [
-    ("drops", {}), ("slow", {"timeout": 0.3}), ("rejects", {}),
+    ("drops", {}), ("slow", {"timeout": 0.3}),
 ])
 def test_a_join_the_endpoint_does_not_answer_is_not_asked_again(
     endpoint, tmp_path, monkeypatch, fault, entry
 ):
-    """A dropped connection, a time limit or a failure (HTTP 500) of the
-    endpoint on the join is not a refusal of the query: the error is the
-    user's, and the atoms are not asked, which would spend the budget of
-    the endpoint again."""
+    """A dropped connection or a time limit on the join is not a refusal
+    of the query: the error is the user's, and the atoms are not asked,
+    which would spend the budget of the endpoint again."""
     nl = _live(endpoint, tmp_path, [
         ("m1", "a", rdflib.URIRef(EX + "Manager")),
         ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
     ], **entry)
     query = "ans(x, c) :- Manager(x), worksFor(x, c)"
     endpoint.selects.clear()
-    setattr(endpoint, fault, {"slow": 0.6, "rejects": 500}.get(fault, True))
+    setattr(endpoint, fault, {"slow": 0.6}.get(fault, True))
     with pytest.raises((OSError, EndpointError)):
         nl.execute_datalog_program(query)
     assert not endpoint.selects
+
+
+def test_a_join_the_endpoint_rejects_with_a_500_falls_back_to_its_atoms(
+    endpoint, tmp_path
+):
+    """Virtuoso and Blazegraph answer a heavy query with HTTP 500."""
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ])
+    endpoint.selects.clear()
+    endpoint.rejects = 500
+    answer = set(nl.execute_datalog_program(
+        "ans(x, c) :- Manager(x), worksFor(x, c)"
+    ))
+    assert answer == {(EX + "m1", EX + "acme")}
+    assert endpoint.rejected and endpoint.selects  # DISTINCT sent, rejected
+
+
+def test_a_malformed_row_cap_header_is_no_cap(endpoint, tmp_path):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = "many"
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
 
 
 def test_a_row_cap_of_the_endpoint_makes_an_answer_that_may_be_cut_an_error(
