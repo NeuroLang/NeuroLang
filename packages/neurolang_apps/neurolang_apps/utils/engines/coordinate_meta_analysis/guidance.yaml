@@ -149,8 +149,8 @@ assistant_guidance: >
   family-wise, FWE, FDR, multiple comparisons): the permutation null
   RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) = b, over p_a and never
   over the conditional p_a_given_t, with n_T the number of studies of
-  the term, found first with run_query on term_studies and written as a
-  number in the query.  Ask for one term per query; it takes minutes on
+  the term, found first with run_query as count(s) over
+  term_in_study(s, term), study(s), and written as a number in the query.  Ask for one term per query; it takes minutes on
   the whole brain.
   The publications of the studies restrict them to a time or a
   journal: study_year(s, y), study_journal(s, j), with the journal

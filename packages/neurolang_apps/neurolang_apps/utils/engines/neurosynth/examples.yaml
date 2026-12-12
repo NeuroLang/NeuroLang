@@ -7,8 +7,8 @@
 #
 # A map of a term corrected for multiple comparisons is a permutation
 # test (doc/tutorial_neurosynth_tests.rst), in two steps: the number of
-# studies of the term, n_T, found first with run_query on
-# term_studies, then written as a number in the query,
+# studies of the term, n_T, found first with run_query as count(s) over
+# term_in_study(s, term), study(s), then written as a number in the query,
 # RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) = b, over p_a and never
 # over p_a_given_t. The size differs with the engine and its studies:
 # 516 is that of pain on neurosynth (14,371 studies), and each size takes
@@ -17,29 +17,28 @@ assistant_examples:
   - question: Where in the brain is pain significant, corrected for multiple comparisons (family-wise error)?
     datalog: |-
       null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
-      null_sd(i, j, k, std(x)) :- null(b, i, j, k, x)
-      z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+      n_studies(count(s)) :- study(s)
+      sd(i, j, k, d) :- p_a(i, j, k, m), n_studies(t), (m < 1), (d == (m * (1 - m) / 516 * (t - 516) / (t - 1)) ** 0.5)
+      z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), sd(i, j, k, d), (z == (x - m) / d)
       max_null(b, max(z)) :- z_null(b, i, j, k, z)
       n_replicates(count(b)) :- max_null(b, y)
-      z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+      z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), sd(i, j, k, d), (z == (x - m) / d)
       exceeding(i, j, k, b) :- z_obs(i, j, k, z), max_null(b, y), fwe_tie_tolerance(tol), (y >= z - tol)
       some_exceeding(i, j, k) :- exceeding(i, j, k, b)
       n_exceeding(i, j, k, count(b)) :- exceeding(i, j, k, b)
       p_fwe(i, j, k, p) :- n_exceeding(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
       p_fwe(i, j, k, p) :- z_obs(i, j, k, z), ~some_exceeding(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
-      ans(i, j, k, z_score, p_value) :- z_obs(i, j, k, z_score), p_fwe(i, j, k, p_value)
+      ans(i, j, k, z_score, p_value) :- z_obs(i, j, k, z_score), p_fwe(i, j, k, p_value), (p_value <= 0.05)
 
   - question: Where in the brain is pain significant, controlling the false discovery rate at 5%?
     datalog: |-
       null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
-      null_sd(i, j, k, std(x)) :- null(b, i, j, k, x)
-      z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
-      n_replicates(count(b)) :- z_null(b, i, j, k, z)
-      z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
-      hit(i, j, k, b) :- z_obs(i, j, k, z), z_null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= z - tol)
-      some_hit(i, j, k) :- hit(i, j, k, b)
-      n_hit(i, j, k, count(b)) :- hit(i, j, k, b)
+      n_studies(count(s)) :- study(s)
+      sd(i, j, k, d) :- p_a(i, j, k, m), n_studies(t), (m < 1), (d == (m * (1 - m) / 516 * (t - 516) / (t - 1)) ** 0.5)
+      n_replicates(count(b)) :- null(b, i, j, k, x)
+      z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), sd(i, j, k, d), (z == (x - m) / d)
+      n_hit(i, j, k, count(b)) :- p_a_given_t('pain', i, j, k, x), null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= x - tol)
       p_voxel(i, j, k, p) :- n_hit(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
-      p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~some_hit(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
+      p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~n_hit(i, j, k, e), n_replicates(n), (p == 1.0 / (n + 1.0))
       cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
       ans(i, j, k, z_score, p_value) :- z_obs(i, j, k, z_score), p_voxel(i, j, k, p_value), cutoff(c), (p_value <= c)
