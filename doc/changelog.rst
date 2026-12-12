@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map significant corrected for the family-wise error and one
+  controlling the false discovery rate, by the permutation null
+  ``RESAMPLE[perm_studies, n_T]`` (516 studies for *pain*), and the guidance
+  asks for ``n_T`` with ``run_query`` on ``term_studies`` first.
+
 - Permutation (maximum statistic) maps of a term, corrected for the family-wise
   error over the whole brain, or with the false discovery rate: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``

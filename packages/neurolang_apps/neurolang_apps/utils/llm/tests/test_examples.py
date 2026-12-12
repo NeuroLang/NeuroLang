@@ -66,9 +66,11 @@ def test_banks_load(engine):
 
 def test_banks_are_inherited():
     # Both engines extend coordinate_meta_analysis and share its bank;
-    # neurostore adds examples of its own after it.
+    # each adds examples of its own after it.
     shared = load_examples("coordinate_meta_analysis")
-    assert load_examples("neurosynth") == shared
+    neurosynth = load_examples("neurosynth")
+    assert neurosynth[:len(shared)] == shared
+    assert len(neurosynth) > len(shared)
     # ...which begins with those of the connectivities it extends
     # (those of the atlases they both extend, connectivity_atlases, once)
     connectivity = []
