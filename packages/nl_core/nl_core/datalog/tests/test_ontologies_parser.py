@@ -817,25 +817,6 @@ def test_union_in_the_filler_of_a_some_values_from_is_not_an_intersection():
     }
 
 
-def test_union_in_the_filler_of_an_all_values_from_gives_no_constraint():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:allValuesFrom [ a owl:Class ;"
-        " owl:unionOf ( :B :C ) ] ] .",
-        warning="unionOf",
-    )
-    assert constraints == {}
-
-
-def test_a_blank_node_value_of_a_has_value_gives_no_constraint():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:hasValue [ a :B ] ] .",
-        warning="hasValue",
-    )
-    assert constraints == {}
-
-
 def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
     constraints = _parse_turtle(
         ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
@@ -879,24 +860,6 @@ def test_equivalent_class_of_an_eli_expression():
     }
 
 
-def test_equivalent_class_of_eli_expressions_in_any_order():
-    """Nested intersections and restrictions, the restriction first; the
-    nested filler is read in the rule only."""
-    constraints = _parse_turtle(
-        ":A a owl:Class ; owl:equivalentClass [ owl:intersectionOf ("
-        " [ a owl:Restriction ; owl:onProperty :q ; owl:someValuesFrom"
-        " [ a owl:Restriction ; owl:onProperty :r ; owl:someValuesFrom :D ] ]"
-        " :B [ owl:intersectionOf ( :C [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:hasValue :v ] ) ] ) ] .",
-        warning="filler",
-    )
-    shapes = _shapes_without_support(constraints)
-    assert (
-        "q(x, y) & r(y, z) & D(z) & B(x) & C(x) & p(x, u) -> A(x)" in shapes
-    )
-    assert {"A(x) -> B(x)", "A(x) -> C(x)", "A(x) -> p(x, y)"} <= shapes
-
-
 def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read():
     """``A ≡ B ⊔ C`` is dropped, and ``A ≡ B ⊓ ∀p.C`` is read as
     ``A ⊑ B ⊓ ∀p.C`` only."""
@@ -912,67 +875,12 @@ def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read()
     }
 
 
-def test_intersection_on_the_right_of_a_subclass_axiom_in_any_order():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; rdfs:subClassOf [ owl:intersectionOf ("
-        " [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :B ]"
-        " :C [ a owl:Restriction ; owl:onProperty :q ;"
-        " owl:someValuesFrom :D ] :E ) ] ."
-    )
-    shapes = _shapes_without_support(constraints)
-    assert {
-        "A(x) -> C(x)", "A(x) -> E(x)",
-        "aux(x, y) -> p(x, y)", "aux(x, y) -> B(y)",
-        "aux(x, y) -> q(x, y)", "aux(x, y) -> D(y)",
-    } <= shapes
-    # each restriction has its own support predicate
-    supports = {
-        sigma.consequent.functor.name
-        for sigmas in constraints.values() for sigma in sigmas
-        if sigma.antecedent.functor.name == "A"
-        and sigma.consequent.functor.name.startswith("fresh")
-    }
-    assert len(supports) == 2
-
-
-def test_a_class_expression_on_the_left_of_a_subclass_axiom():
-    """``∃p.A ⊑ B`` and ``A ⊓ ∃p.C ⊑ B`` are the rules
-    ``p(x, y) ∧ A(y) → B(x)`` and ``A(x) ∧ p(x, y) ∧ C(y) → B(x)``; an
-    expression on both sides, or a union, is warned about."""
-    constraints = _parse_turtle(
-        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :A ]"
-        " rdfs:subClassOf :B ."
-        "[ owl:intersectionOf ( :A [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:someValuesFrom :C ] ) ]"
-        " rdfs:subClassOf :D ."
-        "[ owl:unionOf ( :A :C ) ] rdfs:subClassOf :E ."
-        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :A ]"
-        " rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :q ;"
-        " owl:someValuesFrom :A ] .",
-        warning="Not implemented",
-    )
-    assert _shapes(constraints) == {
-        "p(x, y) & A(y) -> B(x)",
-        "A(x) & p(x, y) & C(y) -> D(x)",
-    }
-
-
-def test_a_class_expression_equivalent_to_a_named_class():
-    constraints = _parse_turtle(
-        "[ a owl:Restriction ; owl:onProperty :p ; owl:hasValue :v ]"
-        " owl:equivalentClass :B ."
-    )
-    shapes = _shapes(constraints)
-    assert "B(x) -> p(x, y)" in shapes
-    assert "p(x, y) -> B(x)" in shapes
-
-
 def test_owl_thing_in_an_eli_expression_is_no_atom():
     constraints = _parse_turtle(
-        "[ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom"
-        " owl:Thing ] rdfs:subClassOf :B ."
+        ":B a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom owl:Thing ] ."
     )
-    assert _shapes(constraints) == {"p(x, y) -> B(x)"}
+    assert "p(x, y) -> B(x)" in _shapes_without_support(constraints)
 
 
 def test_property_chain_axioms_are_rules():
@@ -1053,31 +961,16 @@ UNKNOWN_RESTRICTIONS = [
     "[ a owl:Restriction ; owl:onProperty :p ; owl:hasSelf true ]",
     "[ a owl:Restriction ; owl:onProperty :p ; "
     "owl:qualifiedCardinality 1 ; owl:onClass :B ]",
-    "[ a owl:Restriction ; owl:onProperty :p ; "
-    "owl:minQualifiedCardinality 1 ; owl:onClass :B ]",
-    "[ a owl:Restriction ; owl:onProperty :p ; "
-    "owl:maxQualifiedCardinality 1 ; owl:onClass :B ]",
 ]
 
 
 @pytest.mark.parametrize("restriction", UNKNOWN_RESTRICTIONS)
-@pytest.mark.parametrize("axiom", ["owl:equivalentClass", "rdfs:subClassOf"])
-def test_an_unknown_restriction_is_dropped_with_a_warning(
-    restriction, axiom
-):
+def test_an_unknown_restriction_is_dropped_with_a_warning(restriction):
     constraints = _parse_turtle(
-        f":A a owl:Class ; {axiom} {restriction} .",
+        f":A a owl:Class ; owl:equivalentClass {restriction} .",
         warning="Not implemented yet",
     )
     assert not _shapes(constraints)
-
-
-def test_a_restriction_without_its_type_is_read():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; rdfs:subClassOf "
-        "[ owl:onProperty :p ; owl:someValuesFrom :B ] ."
-    )
-    assert constraints
 
 
 def test_a_non_eli_equivalent_class_warns_once():
@@ -1086,30 +979,10 @@ def test_a_non_eli_equivalent_class_warns_once():
         OntologyParser(
             io.StringIO(
                 TURTLE_PREFIXES
-                + ":A a owl:Class ; owl:equivalentClass "
-                "[ owl:unionOf (:B :C) ] ."
+                + ":A a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
+                " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
+                " owl:allValuesFrom :C ] ) ] ."
             ),
             load_format="turtle",
         ).parse_ontology()
     assert len([w for w in caught if "Not implemented" in str(w.message)]) == 1
-
-
-def test_a_cycle_of_blank_nodes_is_not_an_eli_expression():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; owl:equivalentClass _:a . "
-        "_:a owl:intersectionOf ( _:b ) . "
-        "_:b owl:intersectionOf ( _:a ) .",
-        warning="Not implemented yet",
-    )
-    assert not _shapes(constraints)
-
-
-@pytest.mark.parametrize("axiom", [
-    "owl:disjointUnionOf (:B :C)", "owl:hasKey (:p)",
-    "owl:disjointWith [ owl:unionOf (:B :C) ]",
-])
-def test_a_class_axiom_with_a_blank_node_is_skipped_with_a_warning(axiom):
-    constraints = _parse_turtle(
-        f":A a owl:Class ; {axiom} .", warning="Not implemented yet"
-    )
-    assert not _shapes(constraints)

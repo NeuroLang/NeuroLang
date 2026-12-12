@@ -14,7 +14,7 @@ from rdflib.extras.infixowl import EnumeratedClass
 from rdflib.namespace import OWL, RDF, RDFS, SKOS, XSD
 
 from nl_expr.config import config
-
+from nl_expr.exceptions import NeuroLangNotImplementedError
 from nl_expr.expressions import (
     Constant,
     FunctionApplication,
@@ -72,11 +72,8 @@ DISJOINTNESS_AXIOMS = {OWL.disjointWith: 1, OWL.propertyDisjointWith: 2}
 ALL_DISJOINT_AXIOMS = {
     OWL.AllDisjointClasses: 1, OWL.AllDisjointProperties: 2,
 }
-# The annotation properties of OWL 2.  An annotation ``C p v`` of a class,
-# as one with ``p`` outside the vocabulary of rdf, rdfs and owl, is the
-# constraint ``C(x) → p(x, v)`` on its instances; any other triple of that
-# vocabulary, as ``C owl:disjointWith D`` or ``C rdf:type rdfs:Class``, is
-# a fact about the class alone.
+# The OWL 2 annotation properties: ``C p v`` constrains the instances of C
+# only for these and for ``p`` outside rdf, rdfs and owl.
 ANNOTATION_PROPERTIES = frozenset((
     RDFS.label, RDFS.comment, RDFS.seeAlso, RDFS.isDefinedBy,
     OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
@@ -184,7 +181,6 @@ class OntologyParser:
         rules using the rule consequent functor.
         """
         self._parse_classes()
-        self._parse_class_expression_axioms()
         if not self.individuals:
             self._parse_headers()
         self._parse_properties()
@@ -231,10 +227,7 @@ class OntologyParser:
                     if not isinstance(value, BNode):
                         self._parse_property(entity, prop, value)
                     else:
-                        warnings.warn(
-                            f"Not implemented yet: {prop} of the class "
-                            f"{entity} with a class expression as value"
-                        )
+                        raise NeuroLangNotImplementedError
 
     def _parse_headers(self):
         """The IRIs of the ontologies the files declare, ``owl:Ontology``
@@ -399,7 +392,7 @@ class OntologyParser:
                 if prop == SKOS.related:
                     self._parse_individual_related(entity, prop, value)
 
-    def _parseSubClass(self, entity, val, seen=frozenset()):
+    def _parseSubClass(self, entity, val):
         """Function in charge of identifying the type of constraint to be
         parsed. It parses subclasses, restrictions and intersections of
         any number of members, which are parsed in turn.
@@ -413,18 +406,10 @@ class OntologyParser:
             value associated with the entity.
         """
         res = []
-        if val in seen:
-            warnings.warn(
-                f"Not implemented yet: the cyclic class expression {val}"
-            )
-            return
         if isinstance(val, BNode):
             bnode_triples = list(self.rdfGraph.triples((val, None, None)))
             restriction_dic = {b: c for _, b, c in bnode_triples}
-            if (
-                OWL.Restriction in restriction_dic.values()
-                or OWL.onProperty in restriction_dic
-            ):
+            if OWL.Restriction in restriction_dic.values():
                 res = self._parse_restriction(entity, restriction_dic)
                 self._categorize_constraints(res)
             elif OWL.intersectionOf in restriction_dic.keys():
@@ -432,7 +417,7 @@ class OntologyParser:
                 for member in self.rdfGraph.items(
                     restriction_dic[OWL.intersectionOf]
                 ):
-                    self._parseSubClass(entity, member, seen | {val})
+                    self._parseSubClass(entity, member)
 
             elif OWL.unionOf in restriction_dic.keys():
                 warnings.warn("Not implemented yet: unionOf")
@@ -707,10 +692,10 @@ class OntologyParser:
         elif OWL.hasValue in restriction_dic.keys():
             node = restriction_dic[OWL.hasValue]
             if isinstance(node, BNode):
-                # not a named individual
-                warnings.warn("Not implemented yet: hasValue on a BNode")
+                node = self._solve_BNode(node)
             else:
-                cons = self._parse_hasValue(entity, prop, [node])
+                node = [node]
+            cons = self._parse_hasValue(entity, prop, node)
 
         elif OWL.minCardinality in restriction_dic.keys():
             warnings.warn(
@@ -853,11 +838,8 @@ class OntologyParser:
         ]
 
     def _solve_BNode(self, initial_node):
-        """The named classes of the filler of a restriction that is an
-        ``owl:intersectionOf``: a conjunction of fillers is Horn, one
-        constraint per member.  The other class expressions, as
-        ``owl:unionOf``, are not read: no member is returned, which weakens
-        the constraint of the restriction, never makes it unsound.
+        """The named members of an ``owl:intersectionOf`` filler; no member
+        for any other class expression (weaker, not unsound).
 
         Parameters
         ----------
@@ -895,12 +877,9 @@ class OntologyParser:
         corresponding information. For example, the properties
         label, altLabel, definition, etc.
 
-        This function is in charge of parsing that information: a
-        structural fact about the class, and, for an annotation property
-        (``ANNOTATION_PROPERTIES``, or one outside the vocabulary of rdf,
-        rdfs and owl) a constraint on its instances; the other properties
-        of that vocabulary, as ``owl:disjointWith`` or ``rdf:type``, say
-        nothing of the instances.
+        This function is in charge of parsing that information: a fact
+        about the class and, for annotations only, a constraint on its
+        instances.
 
         Parameters
         ----------
@@ -1008,57 +987,27 @@ class OntologyParser:
         is a named class or an ELI class expression (see
         :meth:`_eli_atoms`); else only ``C ⊑ E`` is read."""
         self._parseSubClass(entity, value)
-        if isinstance(value, BNode):
-            # _parseSubClass warned of an expression that is not ELI
-            if self._eli_atoms(value, Symbol.fresh()) is not None:
-                self._parse_eli_subclass(value, entity)
-        else:
+        if not isinstance(value, BNode):
             self._parseSubClass(value, entity)
-
-    def _parse_class_expression_axioms(self):
-        """The axioms ``E ⊑ C`` and ``E ≡ C`` with a class expression E,
-        a blank node, as subject; the classes are read with their own
-        axioms.  If E and C are not both read (see
-        :meth:`_parse_eli_subclass`), they are dropped with a warning."""
-        graph = self.rdfGraph
-        for expression, value in graph.subject_objects(RDFS.subClassOf):
-            if isinstance(expression, BNode):
-                self._parse_eli_subclass(expression, value)
-        for expression, value in graph.subject_objects(OWL.equivalentClass):
-            if not isinstance(expression, BNode):
-                continue
-            if isinstance(value, BNode):
-                warnings.warn(
-                    "Not implemented yet: equivalentClass between class "
-                    "expressions"
-                )
-            else:
-                self._parseEquivalentClass(value, OWL.equivalentClass,
-                                           expression)
-
-    def _parse_eli_subclass(self, expression, entity):
-        """``E ⊑ C``, E an ELI class expression and C a named class:
-        the rule ``body(E)(x) → C(x)``; else a warning."""
-        x = Symbol.fresh()
-        atoms = (
-            None if isinstance(entity, BNode)
-            else self._eli_atoms(expression, x)
-        )
-        if not atoms:
-            warnings.warn(
-                "Not implemented yet: a subclass axiom whose left side is "
-                "not an ELI expression, or whose right side is not a "
-                "named class"
-            )
             return
-        antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
-            tuple(atoms)
-        )
-        self._categorize_constraints([RightImplication(
-            antecedent, Symbol(self._parse_name(entity))(x)
-        )])
+        x = Symbol.fresh()
+        atoms = self._eli_atoms(value, x)
+        if atoms is None:
+            warnings.warn(
+                "Not implemented yet: equivalentClass with a class "
+                "expression that is not an ELI expression"
+            )
+        elif not atoms:
+            warnings.warn("Not implemented yet: equivalentClass of owl:Thing")
+        else:
+            antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
+                tuple(atoms)
+            )
+            self._categorize_constraints([RightImplication(
+                antecedent, Symbol(self._parse_name(entity))(x)
+            )])
 
-    def _eli_atoms(self, expression, x, seen=frozenset()):
+    def _eli_atoms(self, expression, x):
         """The atoms, over the variable *x* and fresh ones, whose
         conjunction holds of *x* if it is an instance of *expression*, an
         ELI class expression (no atom for ``owl:Thing``), or None if it
@@ -1072,13 +1021,9 @@ class OntologyParser:
             return []
         if not isinstance(expression, BNode):
             return [Symbol(self._parse_name(expression))(x)]
-        if expression in seen:
-            # a cycle of blank nodes: not a finite expression
-            return None
-        seen = seen | {expression}
         for members in graph.objects(expression, OWL.intersectionOf):
             atoms = [
-                self._eli_atoms(member, x, seen)
+                self._eli_atoms(member, x)
                 for member in graph.items(members)
             ]
             if None in atoms:
@@ -1090,7 +1035,7 @@ class OntologyParser:
         prop = Symbol(self._parse_name(prop))
         for filler in graph.objects(expression, OWL.someValuesFrom):
             y = Symbol.fresh()
-            atoms = self._eli_atoms(filler, y, seen)
+            atoms = self._eli_atoms(filler, y)
             return None if atoms is None else [prop(x, y)] + atoms
         for value in graph.objects(expression, OWL.hasValue):
             if not isinstance(value, BNode):

@@ -1,6 +1,5 @@
-import itertools
 import warnings
-from itertools import permutations, product
+from itertools import chain, permutations, product
 
 from nl_expr.config import config
 from nl_expr.exceptions import (
@@ -388,10 +387,7 @@ class OntologyRewriter:
         “Query Rewriting and Optimization for Ontological Databases,”
         ACM Transactions on Database Systems, vol. 39, May 2014.
 
-        It ends for linear and sticky constraints, not for others: after
-        ``[ONTOLOGIES] max_rewritings`` queries explored it stops, with a
-        warning, and returns the rewritings found so far, which are sound
-        for positive queries but may not be all of them."""
+        Stops with a warning after ``[ONTOLOGIES] max_rewritings`` queries."""
         limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
@@ -689,7 +685,7 @@ class OntologyRewriter:
             getattr(atom, "functor", None)
             for atom in extract_logic_atoms(new_q0.antecedent)
         }
-        for q in itertools.chain(
+        for q in chain(
             (q[0] for q in Q_rew), Q_explored
         ):
             if q.consequent.functor != new_q0.consequent.functor:

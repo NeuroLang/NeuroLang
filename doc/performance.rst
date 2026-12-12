@@ -97,13 +97,9 @@ The main sections are:
 
 ``[ONTOLOGIES]``
     ``max_rewritings``
-        Maximum number of queries the rewriting of a query with the
-        constraints of an ontology explores (default ``5000``, ``0`` for no
-        limit).  The rewriting ends for linear and sticky constraints, not
-        for recursive ones (see :ref:`ontologies-complete`): past the limit
-        NeuroLang warns and evaluates the rewritings found, whose answers
-        are sound for positive queries but may be incomplete.  A recursive set grows its queries
-        as it goes, so the time of the limit grows faster than it.
+        Maximum number of queries XRewrite explores (default ``5000``, ``0``
+        for no limit) before it stops with a warning; see
+        :ref:`ontologies-complete`.
 
 ``[DEFAULT]`` holds debugging, pretty-printing and spatial-relation options,
 and ``[ONTOLOGIES]`` also the namespace of the structural knowledge.

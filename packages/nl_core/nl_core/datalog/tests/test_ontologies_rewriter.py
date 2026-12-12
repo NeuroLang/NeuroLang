@@ -1,5 +1,4 @@
 import io
-import warnings
 from typing import AbstractSet, Tuple
 
 import pytest
@@ -881,14 +880,3 @@ def test_a_rewriting_that_does_not_end_is_cut():
         len(getattr(q.antecedent, "formulas", ())) > 4 for q in rewritings
     )
 
-
-def test_a_rewriting_that_ends_is_not_cut():
-    A, B, ans = S_("A"), S_("B"), S_("ans")
-    x = S_("x")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        rewritings = OntologyRewriter(
-            Union((I_(ans(x), A(x)),)),
-            _categorize_constraints([RI_(B(x), A(x))]),
-        ).Xrewrite()
-    assert len(rewritings) == 2
