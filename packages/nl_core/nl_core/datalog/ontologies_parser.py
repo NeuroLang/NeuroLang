@@ -35,6 +35,14 @@ OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
 PREFERRED_LANGUAGE = "en"
 # The namespaces whose terms are named by their prefix and local name.
 BUILT_IN_NAMESPACES = tuple(str(ns) for ns in (RDF, RDFS, OWL))
+# The annotation properties of OWL 2.  A triple ``C p v`` of a class with
+# ``p`` in the vocabulary of rdf, rdfs and owl, and not one of these, as
+# ``C owl:disjointWith D``, says nothing of the instances of ``C``.
+ANNOTATION_PROPERTIES = frozenset((
+    RDFS.label, RDFS.comment, RDFS.seeAlso, RDFS.isDefinedBy,
+    OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
+    OWL.incompatibleWith, OWL.deprecated,
+))
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z.
 PROPERTY_AXIOMS = {
@@ -718,10 +726,10 @@ class OntologyParser:
         elif OWL.hasValue in restriction_dic.keys():
             node = restriction_dic[OWL.hasValue]
             if isinstance(node, BNode):
-                node = self._solve_BNode(node)
+                # not a named individual
+                warnings.warn("Not implemented yet: hasValue on a BNode")
             else:
-                node = [node]
-            cons = self._parse_hasValue(entity, prop, node)
+                cons = self._parse_hasValue(entity, prop, [node])
 
         elif OWL.minCardinality in restriction_dic.keys():
             warnings.warn(
@@ -731,6 +739,11 @@ class OntologyParser:
         elif OWL.maxCardinality in restriction_dic.keys():
             warnings.warn(
                 "maxCardinality constraints cannot\n"
+                "be implemented in Datalog syntax"
+            )
+        elif OWL.cardinality in restriction_dic.keys():
+            warnings.warn(
+                "cardinality constraints cannot\n"
                 "be implemented in Datalog syntax"
             )
         else:
@@ -859,68 +872,35 @@ class OntologyParser:
         ]
 
     def _solve_BNode(self, initial_node):
-        """Once a BNode is identified, this function iterates
-        over each of the pointers that compose it and returns
-        a list with those values.
+        """The members of the filler of a restriction that is an
+        ``owl:intersectionOf``, one constraint each.  A ``unionOf`` and any
+        other class expression are not read: no member is returned, which
+        weakens the constraint, never makes it unsound.
 
         Parameters
         ----------
         initial_node : BNode
-            pointer to the first item in the list
+            the class expression of the filler.
 
         Returns
         -------
         list
-            A list of all the values that arise
-            from traversing the list of BNodes.
+            The named members of the intersection.
          """
-        list_node = RDF.nil
-        values = []
-        for node_triples in self.rdfGraph.triples((initial_node, None, None)):
-            if OWL.unionOf == node_triples[1]:
-                list_node = node_triples[2]
-
-        while list_node != RDF.nil and list_node is not None:
-            list_iter = self.rdfGraph.triples((list_node, None, None))
-            list_iter = list(list_iter)
-            values.append(self._get_list_first_value(list_iter))
-            list_node = self._get_list_rest_value(list_iter)
-
-        return values
-
-    def _get_list_first_value(self, list_iter):
-        """Used to iterate between pointers in triples, this function takes
-        care of finding the pointed value and returning it.
-
-        Parameters
-        ----------
-        list_iter : list
-            list of triples
-
-        Returns
-        -------
-            see description.
-        """
-        for triple in list_iter:
-            if RDF.first == triple[1]:
-                return triple[2]
-
-    def _get_list_rest_value(self, list_iter):
-        """Used to iterate between pointers in triples, this function takes
-        care of finding the pointer to the next element and returning it.
-
-        Parameters
-        ----------
-        list_iter : list
-            list of triples
-
-        Returns
-        -------
-            see description.
-        """
-        for triple in list_iter:
-            if RDF.rest == triple[1]:
-                return triple[2]
+        graph = self.rdfGraph
+        for list_node in graph.objects(initial_node, OWL.intersectionOf):
+            return [
+                m for m in graph.items(list_node)
+                if not isinstance(m, BNode)
+            ]
+        if (initial_node, OWL.unionOf, None) in graph:
+            warnings.warn("Not implemented yet: unionOf")
+        else:
+            warnings.warn(
+                "Not implemented yet: a class expression as the filler of "
+                "a restriction"
+            )
+        return []
 
     def _parse_property(self, entity, prop, value):
         """Any rule that is not a restriction or a derivation on
@@ -929,7 +909,10 @@ class OntologyParser:
         corresponding information. For example, the properties
         label, altLabel, definition, etc.
 
-        This function is in charge of parsing that information.
+        This function is in charge of parsing that information: a
+        structural fact about the class and, but for the properties of rdf,
+        rdfs and owl that are not annotation properties (as
+        ``owl:disjointWith``), a constraint on its instances.
 
         Parameters
         ----------
@@ -947,6 +930,25 @@ class OntologyParser:
             entity_name = Constant[str](
                 self._value_name(value), verify_type=False
             )
+            prop_name = self._value_name(prop).split(":")[-1]
+            neurolang_prop = Symbol(
+                self.structural_knowledge_namespace + prop_name
+            )
+            est = FunctionApplication[bool](
+                neurolang_prop,
+                (
+                    Constant[str](entity.name, verify_type=False),
+                    entity_name
+                ),
+                verify_type=False
+            )
+            self._categorize_structural_knowledge([est])
+
+            if prop not in ANNOTATION_PROPERTIES and str(prop).startswith(
+                BUILT_IN_NAMESPACES
+            ):
+                return
+
             x = Symbol.fresh()
             ant = FunctionApplication[bool](
                 entity, (x,), verify_type=False
@@ -990,20 +992,6 @@ class OntologyParser:
                     verify_type=False,
                 )
                 self._categorize_structural_knowledge([connector_est])
-
-            prop_name = self._value_name(prop).split(":")[-1]
-            neurolang_prop = Symbol(
-                self.structural_knowledge_namespace + prop_name
-            )
-            est = FunctionApplication[bool](
-                neurolang_prop,
-                (
-                    Constant[str](entity.name, verify_type=False),
-                    entity_name
-                ),
-                verify_type=False
-            )
-            self._categorize_structural_knowledge([est])
 
     def _parse_individual_related(self, entity, prop, value):
         entity = Symbol(self._parse_name(entity))

@@ -606,6 +606,14 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontologies: a ``unionOf`` in the filler of a restriction was read as an
+  intersection (``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``).
+  It is now dropped with a warning, as is a blank node ``hasValue``.
+- Ontologies: the triples of a class with a property of rdf, rdfs or owl
+  that is no OWL 2 annotation property (``C owl:disjointWith D``) were
+  constraints on its instances; they are now structural facts only.
+- Ontologies: an ``owl:cardinality`` restriction is dropped with a warning
+  like ``minCardinality``, it raised an exception.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL

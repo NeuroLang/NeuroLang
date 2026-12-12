@@ -1,5 +1,9 @@
 
 import io
+import re
+import warnings
+
+import pytest
 from typing import Callable
 from nl_expr.logic import Implication
 
@@ -755,3 +759,133 @@ obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
         "uberon_temporal_lobe(x) -> uberon_lobe(x)" in shape
         for shape in _shapes(constraints)
     )
+
+
+TURTLE_PREFIXES = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+"""
+
+
+def _parse_turtle(text, warning=None):
+    """The constraints of the ontology ``text``, which must warn
+    with a message matching ``warning`` if given."""
+    parser = OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + text), load_format="turtle"
+    )
+    if warning is None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            return parser.parse_ontology()[0]
+    with pytest.warns(UserWarning, match=warning):
+        return parser.parse_ontology()[0]
+
+
+def _shapes_without_support(constraints):
+    """The ``_shapes`` of ``constraints`` with the names of the fresh
+    predicates of an existential restriction replaced by ``aux``."""
+    return {
+        re.sub(r"fresh_\w+?\(", "aux(", shape)
+        for shape in _shapes(constraints)
+    }
+
+
+def test_a_cardinality_restriction_is_dropped_with_a_warning():
+    """``owl:cardinality`` is dropped as ``minCardinality`` and
+    ``maxCardinality`` are, not an error."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:cardinality 1 ] .",
+        warning="cardinality",
+    )
+    assert _shapes(constraints) == set()
+
+
+def test_union_in_the_filler_of_a_some_values_from_is_not_an_intersection():
+    """``A ⊑ ∃p.(B ⊔ C)`` entails ``A ⊑ ∃p.⊤`` only, not ``∃p.B`` and
+    ``∃p.C``."""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:unionOf ( :B :C ) ] ] .",
+        warning="unionOf",
+    )
+    assert _shapes_without_support(constraints) == {
+        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
+    }
+
+
+def test_union_in_the_filler_of_an_all_values_from_gives_no_constraint():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:allValuesFrom [ a owl:Class ;"
+        " owl:unionOf ( :B :C ) ] ] .",
+        warning="unionOf",
+    )
+    assert constraints == {}
+
+
+def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+        ":D a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :q ; owl:allValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+    )
+    assert _shapes_without_support(constraints) == {
+        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
+        "aux(x, y) -> B(y)", "aux(x, y) -> C(y)",
+        "D(x) & q(x, y) -> B(y)", "D(x) & q(x, y) -> C(y)",
+    }
+
+
+CLASS_TRIPLES = """
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ex: <http://ex.org/> .
+ex:B a owl:Class .
+ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
+    rdfs:comment "an A" ; owl:deprecated true ; skos:definition "def" ;
+    ex:custom "c" .
+"""
+
+
+def _class_triples_parser():
+    return OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + CLASS_TRIPLES),
+        load_format="turtle", names="prefixed",
+        prefixes={"skos": "http://www.w3.org/2004/02/skos/core#"},
+    )
+
+
+def test_annotations_of_a_class_are_constraints_on_its_instances():
+    """The annotation properties of OWL 2 and those outside rdf, rdfs and
+    owl give ``A(x) → p(x, v)``; the structural facts are all there."""
+    constraints, structural, _ = _class_triples_parser().parse_ontology()
+    assert set(constraints) == {
+        "rdfs:label", "rdfs:comment", "owl:deprecated", "skos:definition",
+        "ex:custom",
+    }
+    assert _shapes(constraints) >= {"ex:A(x) -> rdfs:label(x, y)"}
+    assert {s.name for s in structural} >= {
+        "neurolang:label", "neurolang:comment", "neurolang:deprecated",
+        "neurolang:definition", "neurolang:custom",
+    }
+
+
+def test_the_vocabulary_of_rdf_and_owl_on_a_class_is_no_instance_constraint():
+    """``A owl:disjointWith B`` and ``A a rdfs:Class`` do not entail
+    ``owl:disjointWith(x, 'B')`` or ``rdf:type(x, 'rdfs:Class')`` of the
+    instances of ``A``; they stay as facts about the class."""
+    parser = _class_triples_parser()
+    constraints, structural, _ = parser.parse_ontology()
+    assert "owl:disjointWith" not in constraints
+    assert parser.type_name() not in constraints
+    facts = {
+        (f.functor.name, *(a.value for a in f.args))
+        for facts in structural.values() for f in facts
+    }
+    assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
+    assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
