@@ -4,6 +4,7 @@ import email.message
 import io
 import re
 import textwrap
+from urllib.error import HTTPError
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -14,7 +15,8 @@ import yaml
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry, sparql_endpoint
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, DEFAULTS_FILE, EndpointError, construct_query, fetch_triples,
+    DEFAULTS, DEFAULTS_FILE, EndpointError, QueryRefused, ask, construct_query,
+    fetch_triples, reply,
 )
 
 ENDPOINT = "https://example.org/sparql"
@@ -210,3 +212,79 @@ def test_the_environment_sets_the_rows_of_a_live_relation(monkeypatch):
     monkeypatch.setenv(MAX_ROWS_ENV, "many")
     with pytest.raises(sparql_endpoint.EndpointError, match=MAX_ROWS_ENV):
         limits_of({})
+
+
+ASKED = {"endpoint": ENDPOINT, "graph": f"{EX}g"}
+
+
+def test_the_user_agent_is_sent_and_an_entry_changes_it(endpoint):
+    ask(ASKED, "q", "text/plain")
+    ask({**ASKED, "user_agent": "lab-bot/1"}, "q", "text/plain")
+    first, second = (r for r, _ in endpoint["requests"])
+    assert first.get_header("User-agent") == DEFAULTS["user_agent"]
+    assert second.get_header("User-agent") == "lab-bot/1"
+
+
+def busy(monkeypatch, endpoint, statuses, retry_after="7"):
+    """The endpoint answers each of *statuses* (HTTP errors) before its
+    reply; the sleeps are kept, not waited."""
+    slept = []
+    monkeypatch.setattr(sparql_endpoint, "sleep", slept.append)
+    ok = sparql_endpoint.urlopen
+    codes = list(statuses)
+
+    def urlopen(request, timeout):
+        if codes:
+            headers = email.message.Message()
+            if retry_after is not None:
+                headers["Retry-After"] = retry_after
+            raise HTTPError(ENDPOINT, codes.pop(0), "Busy", headers, None)
+        return ok(request, timeout)
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    return slept
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_busy_endpoint_is_asked_again_after_its_retry_after(
+    endpoint, monkeypatch, status
+):
+    slept = busy(monkeypatch, endpoint, [status, status])
+    kind, data = ask(ASKED, "q", "application/n-triples")
+    assert data == TRIPLES and slept == [7.0, 7.0]
+
+
+def test_the_retry_after_is_capped_and_the_retries_are_limited(
+    endpoint, monkeypatch
+):
+    slept = busy(monkeypatch, endpoint, [429] * 3, retry_after="3600")
+    with pytest.raises(EndpointError, match="HTTP 429.*after 3 requests"):
+        ask(ASKED, "q", "application/n-triples")
+    assert slept == [DEFAULTS["retry_after_max"]] * DEFAULTS["retries"]
+
+
+def test_a_busy_endpoint_that_gives_no_retry_after_is_not_asked_again(
+    endpoint, monkeypatch
+):
+    slept = busy(monkeypatch, endpoint, [503], retry_after=None)
+    with pytest.raises(HTTPError):
+        ask(ASKED, "q", "application/n-triples")
+    assert slept == []
+
+
+@pytest.mark.parametrize("status, error", [
+    (400, QueryRefused), (500, HTTPError),
+])
+def test_only_a_refused_query_is_a_query_refused(
+    endpoint, monkeypatch, status, error
+):
+    busy(monkeypatch, endpoint, [status])
+    with pytest.raises(error) as raised:
+        ask(ASKED, "q", "application/n-triples")
+    assert isinstance(raised.value, QueryRefused) == (status == 400)
+
+
+def test_the_headers_of_the_reply_are_given(endpoint):
+    endpoint["kind"] = "application/n-triples"
+    kind, data, headers = reply(ASKED, "q", "application/n-triples")
+    assert headers.get_content_type() == kind

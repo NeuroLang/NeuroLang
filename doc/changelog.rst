@@ -19,6 +19,15 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints, etiquette towards public ones (Wikidata, DBpedia):
+  a reply with as many rows as the endpoint's cap (``row_cap_header``,
+  ``X-SPARQL-MaxRows``) is an error, no longer a truncated answer taken for
+  whole; the ``User-Agent`` (``user_agent``) names NeuroLang and the entry
+  may change it; a 429 or 503 with a ``Retry-After`` is waited for
+  (``retry_after_max``) and asked again (``retries``); a join falls back to
+  its atoms only if the endpoint refuses it, not on a timeout or a failure,
+  which would spend its budget again.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a

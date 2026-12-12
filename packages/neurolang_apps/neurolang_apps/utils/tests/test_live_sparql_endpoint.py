@@ -85,7 +85,7 @@ class Endpoint(BaseHTTPRequestHandler):
             kind = "application/n-triples"
             body = getattr(self.server, "tbox", TBOX)
         elif "DISTINCT" in query and getattr(self.server, "rejects", False):
-            self.send_response(500)
+            self.send_response(self.server.rejects)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -109,6 +109,8 @@ class Endpoint(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
+        if getattr(self.server, "row_cap", None):
+            self.send_header("X-SPARQL-MaxRows", str(self.server.row_cap))
         self.end_headers()
         self.wfile.write(body)
 
@@ -637,7 +639,7 @@ def test_a_join_the_endpoint_rejects_is_asked_atom_by_atom(
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
     wanted = set(nl.execute_datalog_program(query))
     monkeypatch.undo()
-    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    endpoint.rejects = 400  # HTTP 400 to the SELECT DISTINCT
     assert set(nl.execute_datalog_program(query)) == wanted
     assert wanted
 
@@ -774,13 +776,13 @@ def test_the_log_of_a_repl_query_has_its_sparql_queries(endpoint, tmp_path):
     (select,) = endpoint.selects
     assert f"SPARQL {endpoint.url}: 1 rows in " in said
     assert said.index(select) < said.index("Query completed")
-    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    endpoint.rejects = 400  # HTTP 400 to the SELECT DISTINCT
     said = log("ans(x, n) :- worksFor(x, c), name(x, n)")
     assert f"SPARQL {endpoint.url}: refused in " in said
     assert "the join falls back to its atoms" in said
     assert "SELECT ?c ?v0 ?v1 WHERE" in said and "Query completed" in said
     assert log("ans(x) :- Manager(x)").count("SPARQL ") == 1  # its own
-    endpoint.rejects = False
+    endpoint.rejects = 0
     said = log("ans(x, c) :- worksFor(x, c), name(x, n)")  # pushed
     assert "not asked in one query" not in said and "DISTINCT" in said
     endpoint.selects.clear()
@@ -1103,29 +1105,39 @@ def test_the_constant_of_an_atom_is_bound_in_values(
 
 
 @pytest.mark.parametrize("fault, entry", [
-    ("drops", {}), ("slow", {"timeout": 0.3}),
+    ("drops", {}), ("slow", {"timeout": 0.3}), ("rejects", {}),
 ])
-def test_a_join_the_endpoint_does_not_answer_is_asked_atom_by_atom(
+def test_a_join_the_endpoint_does_not_answer_is_not_asked_again(
     endpoint, tmp_path, monkeypatch, fault, entry
 ):
-    """A dropped connection or a time limit on the join (an OSError) is
-    not an error of the query: each atom is asked on its own."""
-    from neurolang_apps.utils.sparql_endpoint import LiveSet
-
+    """A dropped connection, a time limit or a failure (HTTP 500) of the
+    endpoint on the join is not a refusal of the query: the error is the
+    user's, and the atoms are not asked, which would spend the budget of
+    the endpoint again."""
     nl = _live(endpoint, tmp_path, [
         ("m1", "a", rdflib.URIRef(EX + "Manager")),
         ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
     ], **entry)
     query = "ans(x, c) :- Manager(x), worksFor(x, c)"
-    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
-    wanted = set(nl.execute_datalog_program(query))
-    monkeypatch.undo()
-    assert wanted == {(EX + "m1", EX + "acme")}
     endpoint.selects.clear()
-    setattr(endpoint, fault, 0.6 if fault == "slow" else True)
-    assert set(nl.execute_datalog_program(query)) == wanted
-    assert not any("DISTINCT" in s for s in endpoint.selects)
-    assert len(endpoint.selects) == 2  # the atoms
+    setattr(endpoint, fault, {"slow": 0.6, "rejects": 500}.get(fault, True))
+    with pytest.raises((OSError, EndpointError)):
+        nl.execute_datalog_program(query)
+    assert not endpoint.selects
+
+
+def test_a_row_cap_of_the_endpoint_makes_an_answer_that_may_be_cut_an_error(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = 5  # more than the rows: the answer is whole
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 2
+    endpoint.row_cap = 2  # the rows it gave: it may have cut them
+    with pytest.raises(EndpointError, match="caps its answers at 2 rows"):
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
 
 
 @pytest.mark.parametrize("comparison", ["!=", "=="])

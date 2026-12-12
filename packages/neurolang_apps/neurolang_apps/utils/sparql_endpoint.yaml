@@ -9,6 +9,12 @@
 max_triples: 500000     # the most triples of a reply, else it is refused
 max_megabytes: 200      # the most megabytes of a reply, else it is refused
 timeout: 120            # seconds to wait for the endpoint
+user_agent: "NeuroLang (+https://github.com/NeuroLang/NeuroLang)"  # sent to the endpoint, which public endpoints (Wikidata, DBpedia) ask to identify the client
+retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
+retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
+retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
+refused_statuses: [400, 413, 414, 422]  # the HTTP statuses of a refused query: a join asked at once then falls back to its atoms (any other failure is the user's)
+row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
 max_rows: 100000        # the most rows a live relation asks of the endpoint
 batch_iris: 1000        # classes or properties asked together in one query
 text_languages: [en]    # a text of a live query matches these language tags too

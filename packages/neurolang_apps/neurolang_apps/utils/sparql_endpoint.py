@@ -38,6 +38,7 @@ import textwrap
 import time
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import (
     HTTPRedirectHandler, Request, build_opener,
@@ -106,6 +107,12 @@ CONSTRUCT {{
 
 class EndpointError(ValueError):
     """The triples of an endpoint could not be read."""
+
+
+class QueryRefused(EndpointError):
+    """The endpoint refused the query (an HTTP status of ``refused_statuses``), or answered more rows than the query may: asking the
+    atoms one by one may succeed; a failure of the endpoint (a time limit,
+    a rate limit, a 5xx) is a plain :class:`EndpointError` or OSError."""
 
 
 class CheckedRedirects(HTTPRedirectHandler):
@@ -177,11 +184,28 @@ def log_level_of(level) -> int:
     return number
 
 
-def ask(entry: Dict[str, Any], query: str, accept: str):
+sleep = time.sleep  # a reference tests replace, so that they do not wait
+
+
+def retry_wait(error: HTTPError, limits: Dict[str, Any]):
+    """The seconds to wait before asking again after *error*, the
+    ``Retry-After`` of a 429 or 503 (at most ``retry_after_max``), or
+    None if the request is not to be asked again."""
+    if error.code not in limits["retry_statuses"]:
+        return None
+    try:
+        wait = float((error.headers or {}).get("Retry-After"))
+    except (TypeError, ValueError):  # no wait given, or a date
+        return None
+    return min(max(wait, 0.0), float(limits["retry_after_max"]))
+
+
+def reply(entry: Dict[str, Any], query: str, accept: str):
     """
-    Return the content type and the bytes of the reply of the endpoint of
-    the entry *entry* to *query*, accepting the formats *accept*, within
-    its limits.
+    Return the content type, the bytes and the headers of the reply of the
+    endpoint of the entry *entry* to *query*, accepting the formats
+    *accept*, within its limits. A 429 or 503 that gives a ``Retry-After``
+    is asked again after it, ``retries`` times at most.
     """
     limits = limits_of(entry)
     request = Request(
@@ -190,19 +214,46 @@ def ask(entry: Dict[str, Any], query: str, accept: str):
         headers={
             "Accept": accept,
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "NeuroLang",
+            "User-Agent": limits["user_agent"],
         },
     )
     most_bytes = int(float(limits["max_megabytes"]) * (1 << 20))
-    with urlopen(request, timeout=float(limits["timeout"])) as reply:
-        kind = reply.headers.get_content_type()
-        data = reply.read(most_bytes + 1)
+    for attempt in range(int(limits["retries"]) + 1):
+        try:
+            with urlopen(request, timeout=float(limits["timeout"])) as answer:
+                kind = answer.headers.get_content_type()
+                data = answer.read(most_bytes + 1)
+                headers = answer.headers
+            break
+        except HTTPError as error:
+            wait = retry_wait(error, limits)
+            if wait is not None and attempt < int(limits["retries"]):
+                sleep(wait)
+                continue
+            message = (f"{entry['endpoint']} answered HTTP {error.code} "
+                       f"{error.reason}")
+            if wait is not None:
+                raise EndpointError(
+                    f"{message} after {attempt + 1} requests (retries)"
+                ) from error
+            if error.code in limits["refused_statuses"]:
+                raise QueryRefused(message) from error
+            raise
     if len(data) > most_bytes:
         raise EndpointError(
             f"the reply of {describe(entry)} is over "
             f"{limits['max_megabytes']} MB (max_megabytes)"
         )
-    return kind, data
+    return kind, data, headers
+
+
+def ask(entry: Dict[str, Any], query: str, accept: str):
+    """
+    Return the content type and the bytes of the reply of the endpoint of
+    the entry *entry* to *query*, accepting the formats *accept*, within
+    its limits (:func:`reply`).
+    """
+    return reply(entry, query, accept)[:2]
 
 
 def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
@@ -391,11 +442,12 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             return None
         except ConfinedError:
             raise  # an OSError the session is refused, not one of the asking
-        except (EndpointError, OSError, TypeError) as error:
-            # too big, rejected by the endpoint, or not answering (a time
-            # limit, a dropped connection), or of values Python does not
-            # compare (a text and a number): each atom is asked alone, and
-            # gives its own error, if any
+        except (QueryRefused, TypeError) as error:
+            # too big, or refused by the endpoint, or of values Python does
+            # not compare (a text and a number): each atom is asked alone,
+            # and gives its own error, if any.  A time limit, a rate limit
+            # or a failure of the endpoint is not: asking again would spend
+            # its budget again, and the error is the user's
             _log(self.relation, "SPARQL %s: the join falls back to its atoms "
                  "(%s)", self.relation.endpoint, error)
             return plan
@@ -597,11 +649,18 @@ def run_select(relation: LiveRelation, query):
     shown = textwrap.shorten(text, int(limits["log_characters"]))
     start = time.perf_counter()
     try:
-        kind, data = ask(entry, text, ACCEPT_JSON)
+        kind, data, headers = reply(entry, text, ACCEPT_JSON)
         if kind != ACCEPT_JSON:
             raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
                                 "SPARQL results")
         bindings = json.loads(data)["results"]["bindings"]
+        capped = headers.get(limits["row_cap_header"])
+        if capped is not None and len(bindings) >= int(capped):
+            raise EndpointError(
+                f"{entry['endpoint']} caps its answers at {int(capped)} rows "
+                f"({limits['row_cap_header']}): this answer may be cut; "
+                "bind a column to a constant in the query"
+            )
     except Exception as error:
         _log(relation, "SPARQL %s: refused in %.2f s (%s): %s",
              relation.endpoint, time.perf_counter() - start, error, shown)
