@@ -142,13 +142,31 @@ ans(b, r, p) :- rep(b, r, p).
             assert got[(b, r)] == pytest.approx(p)
 
 
-@pytest.mark.parametrize("scheme", ["bayesian", "multinomial", "poisson"])
-def test_ratios_are_probabilities_of_the_replicates(scheme):
+@pytest.mark.parametrize(
+    "scheme, size",
+    [("bayesian", None), ("multinomial", None), ("poisson", None),
+     ("subsample", 4)],
+)
+def test_ratios_are_probabilities_of_the_replicates(scheme, size):
     probabilities = np.full(10, .1)
-    ratios = resampling_ratios(probabilities, 50, scheme, seed=1)
-    assert ratios.shape == (50, 10)
+    ratios = resampling_ratios(probabilities, 2000, scheme, seed=1, size=size)
+    assert ratios.shape == (2000, 10)
     assert (ratios >= 0).all()
-    assert ratios @ probabilities == pytest.approx(np.ones(50))
+    assert ratios @ probabilities == pytest.approx(np.ones(2000))
+    if size is not None:
+        assert ((ratios > 0).sum(axis=1) == size).all()
+        assert (ratios > 0).mean(axis=0) == pytest.approx(
+            np.full(10, size / 10), abs=.05
+        )
+
+
+def test_subsample_ratios_of_a_weighted_choice_are_equal_on_the_subset():
+    probabilities = np.linspace(1, 2, 10)
+    probabilities /= probabilities.sum()
+    ratios = resampling_ratios(probabilities, 2000, "subsample", 1, size=4)
+    assert (ratios > 0).mean(axis=0) == pytest.approx(np.full(10, .4), abs=.05)
+    for row in ratios:
+        assert row[row > 0] == pytest.approx(row[row > 0][0])
 
 
 def test_unknown_scheme():
@@ -203,14 +221,20 @@ ans(b, x) :- RESAMPLE[boot_studies](bayes_factor('r1', 't1', x)) = b.
     })
 
 
-@pytest.mark.parametrize("scheme", ["bayesian", "multinomial", "poisson"])
-def test_replicate_sums_are_the_weighted_sums_of_the_outcomes(scheme):
+@pytest.mark.parametrize(
+    "scheme, size",
+    [("bayesian", None), ("multinomial", None), ("poisson", None),
+     ("subsample", 4)],
+)
+def test_replicate_sums_are_the_weighted_sums_of_the_outcomes(scheme, size):
     nl = NeurolangPDL()
     nl.add_tuple_set(MENTIONS, name="mentions")
     nl.add_uniform_probabilistic_choice_over_set(
         ACTIVATES, name="selected_activation"
     )
-    nl.add_resampling("boot", "selected_activation", n=N, scheme=scheme)
+    nl.add_resampling(
+        "boot", "selected_activation", n=N, scheme=scheme, size=size
+    )
     got = rows(nl, """
 term_probability(t, PROB) :- selected_activation(s, r), mentions(s, t).
 rep(b, t, p) :- RESAMPLE[boot](term_probability(t, p)) = b.
@@ -286,24 +310,6 @@ def test_a_resampling_without_replicates_is_refused():
     nl = engine(uniform)
     with pytest.raises(ValueError, match="n=0"):
         nl.add_resampling("boot", "selected_study", n=0)
-
-
-def subsample_ratios(probabilities, size, n=20):
-    return resampling_ratios(probabilities, n, "subsample", seed=1, size=size)
-
-
-@pytest.mark.parametrize("weighted", [False, True])
-def test_subsample_ratios_keep_size_outcomes(weighted):
-    outcomes, size = 10, 4
-    probabilities = np.linspace(1, 2, outcomes) if weighted else np.ones(
-        outcomes
-    )
-    probabilities /= probabilities.sum()
-    ratios = subsample_ratios(probabilities, size)
-    assert ((ratios > 0).sum(axis=1) == size).all()
-    assert ratios @ probabilities == pytest.approx(np.ones(len(ratios)))
-    if not weighted:
-        assert ratios[ratios > 0] == pytest.approx(outcomes / size)
 
 
 def test_subsample_replicates_are_the_means_over_the_subsample():

@@ -23,8 +23,10 @@ Unreleased
   keep ``k`` outcomes of the choice, without replacement, and weight the
   others 0: with the uniform choice of a study and ``k`` the number of
   studies of a term, ``RESAMPLE`` computes the label-permutation null of
-  ``P(hit | term)`` (Nichols and Holmes, 2002).  ``resampling_options``
-  keeps the options of every resampling.
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
+  drawn with the same seed are nested: each size is a valid null for its own
+  set, but the replicates of two sizes joined on ``b`` are not the
+  permutation null of a contrast.
 
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain

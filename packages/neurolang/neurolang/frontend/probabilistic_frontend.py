@@ -350,7 +350,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             check_qbased_pfact_tuple_unicity
         )
         self.resamplings = {}
-        self.resampling_options = {}
         self._resampled_versions = {}
 
     def load_ontology(
@@ -2056,7 +2055,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         scheme: str = "bayesian",
         seed: int = 0,
         size: Optional[int] = None,
-    ) -> Optional[fe.Symbol]:
+    ) -> fe.Symbol:
         """
         Add *n* replicates of the probabilistic choice *choice*, resampling
         its outcomes, for confidence intervals on the probabilities over it
@@ -2087,14 +2086,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         size : int, optional
             number of outcomes of a subsample, between 1 and the number of
             outcomes of the choice; only for the ``"subsample"`` scheme.
-            Without one, the resampling is a template, whose options are
-            kept in :attr:`resampling_options` and whose relation is
-            drawn by ``RESAMPLE[name, size]``.
 
         Returns
         -------
-        fe.Symbol or None
-            the resampling relation, None for a template.
+        fe.Symbol
+            the resampling relation.
 
         Examples
         --------
@@ -2116,10 +2112,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             raise ValueError(f"{choice} is not a probabilistic choice")
         if n < 1:
             raise ValueError(f"A resampling needs replicates, not n={n}")
-        options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
-        if scheme == "subsample" and size is None:
-            self.resampling_options[name] = options
-            return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
 
         def compute():
@@ -2135,7 +2127,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             compute,
         )
         symbol = self.add_tuple_set(relation, name=name)
-        self.resampling_options[name] = options
         self.resamplings[name] = choice_symbol, relation_sums(relation, n)
         return symbol
 
