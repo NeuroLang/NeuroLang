@@ -445,8 +445,9 @@ Replace the last rule, ``ans``, of the block above by these rules, which
 reuse the others::
 
     n_hit(i, j, k, count(b)) :- p_a_given_t('pain', i, j, k, x), null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= x - tol)
+    some_hit(i, j, k) :- n_hit(i, j, k, e)
     p_voxel(i, j, k, p) :- n_hit(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
-    p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~n_hit(i, j, k, e), n_replicates(n), (p == 1.0 / (n + 1.0))
+    p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~some_hit(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
     cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
     ans(i, j, k, z, p) :- z_obs(i, j, k, z), p_voxel(i, j, k, p), cutoff(c), (p <= c)
 
