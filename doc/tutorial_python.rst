@@ -144,6 +144,17 @@ does:
     >>> 0 < low < 2 / 3 < high < 1
     True
 
+The ``"subsample"`` scheme keeps ``size`` studies of each replicate, the
+permutation null of a set of that many studies.  Declared without a size, it
+is a template, and the size is written in the query:
+
+    >>> _ = nl.add_resampling(
+    ...     "perm_studies", choice="selected_study", n=200, scheme="subsample"
+    ... )
+    >>> result = nl.execute_datalog_program(
+    ...     "null(b, p) :- RESAMPLE[perm_studies, 2](p_a(p)) = b."
+    ... )
+
 ``add_probabilistic_facts_from_tuples`` and
 ``add_probabilistic_choice_from_tuples`` add probabilistic facts and choices
 with probabilities of their own, the first column holding the probability.

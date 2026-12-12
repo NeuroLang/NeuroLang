@@ -2144,9 +2144,27 @@ class NeurolangPDL(QueryBuilderDatalog):
         adding the rewritten rules they depend on to the program."""
         programs = {}
 
-        def resampled_predicate(name, functor):
-            if name.name not in self.resamplings:
+        def resampled_predicate(name, functor, size=None):
+            if name.name not in self.resampling_options:
                 raise ValueError(f"{name.name} is not a resampling")
+            options = self.resampling_options[name.name]
+            if size is not None:
+                if options["scheme"] != "subsample":
+                    raise ValueError(
+                        f"RESAMPLE[{name.name}, {size.value}]: a size is "
+                        f"for a subsample, not for {options['scheme']!r}"
+                    )
+                sized = f"{name.name}[{size.value}]"
+                if sized not in self.resamplings:
+                    self.add_resampling(
+                        sized, **{**options, "size": size.value}
+                    )
+                name = ir.Symbol(sized)
+            elif name.name not in self.resamplings:
+                raise ValueError(
+                    f"{name.name} is a template of subsamples: it needs a "
+                    f"size, as RESAMPLE[{name.name}, n_T]"
+                )
             if name not in programs:
                 choice, sums = self.resamplings[name.name]
                 arity = len(

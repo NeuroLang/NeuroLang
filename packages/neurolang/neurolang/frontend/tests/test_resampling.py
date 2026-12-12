@@ -4,7 +4,10 @@ import pytest
 
 from nl_expr.exceptions import ForbiddenExpressionError
 from neurolang.frontend import NeurolangPDL
-from neurolang.frontend.resampling import resampling_ratios
+from neurolang.frontend.datalog.standard_syntax import parser
+from neurolang.frontend.resampling import (
+    RESAMPLE_MARKER, resampling_ratios,
+)
 
 STUDIES = [f"s{i:02d}" for i in range(12)]
 RNG = np.random.default_rng(0)
@@ -340,3 +343,57 @@ def test_subsample_sizes_are_checked():
         )
     with pytest.raises(ValueError, match="size"):
         nl.add_resampling("boot", "selected_study", n=2, size=3)
+
+
+QUERY = "ans(b, r, p) :- RESAMPLE[perm{size}](region_probability(r, p)) = b."
+
+
+def test_resample_size_is_the_eager_subsample():
+    eager = engine(uniform)
+    eager.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", size=5
+    )
+    template = engine(uniform)
+    template.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    assert "perm" not in template.resamplings
+    assert rows(template, QUERY.format(size=", 5")) == pytest.approx(
+        rows(eager, QUERY.format(size=""))
+    )
+
+
+def test_resample_size_reuses_the_relation():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = rows(nl, QUERY.format(size=", 5"))
+    relation = nl.resamplings["perm[5]"]
+    assert rows(nl, QUERY.format(size=", 5")) == first
+    assert nl.resamplings["perm[5]"] is relation
+    assert rows(nl, QUERY.format(size=", 6")) != first
+    assert {"perm[5]", "perm[6]"} <= set(nl.resamplings)
+
+
+def test_resample_size_refusals():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    nl.add_resampling("boot", "selected_study", n=N)
+    with pytest.raises(ValueError, match="needs a size"):
+        nl.execute_datalog_program(QUERY.format(size=""))
+    with pytest.raises(ValueError, match="subsample"):
+        nl.execute_datalog_program(
+            QUERY.format(size=", 5").replace("perm", "boot")
+        )
+    with pytest.raises(ValueError, match="not a resampling"):
+        nl.execute_datalog_program(
+            QUERY.format(size=", 5").replace("perm", "other")
+        )
+
+
+def test_the_parser_gives_the_size_of_a_resample_marker():
+    for size, args in (("", 3), (", 5", 4)):
+        body = parser(
+            "q(b, x) :- RESAMPLE[perm%s](p(x)) = b." % size
+        ).formulas[0].antecedent
+        marker = getattr(body, "formulas", (body,))[0]
+        assert marker.functor == RESAMPLE_MARKER and len(marker.args) == args
+        assert marker.args[1].functor.name == "p"
+    assert marker.args[3].value == 5
