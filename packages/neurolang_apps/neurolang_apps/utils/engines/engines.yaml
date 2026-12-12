@@ -599,6 +599,13 @@ engines:
       # and NiMARE do; ``tal`` converts them as Talairach; ``drop`` leaves
       # them out. An engine extending this one can set its own value.
       unknown_space: mni
+      # The Harvard-Oxford cortical atlas (maximum probability, 25%
+      # threshold, 2 mm) of FSL, in the collection of FSL's atlases of
+      # NeuroVault: nilearn's fetcher reads it from NITRC, which now answers
+      # with a page for humans. The same file is in FSL's data.
+      cortical_atlas:
+        url: https://neurovault.org/media/images/262/HarvardOxford-cort-maxprob-thr25-2mm.nii.gz
+        md5: ef7f44cf12f62dc424b3126fd21074d5
     # The radius of the sphere a peak activates, in millimetres, at every
     # resolution: that of ``activated`` (``{kernel_radius_voxels}``, in
     # voxels of the grid), of the activations of the atlases and of the

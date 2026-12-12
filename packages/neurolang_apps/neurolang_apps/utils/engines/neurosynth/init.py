@@ -68,7 +68,7 @@ ABSTRACTS_FILE = "pubmed_abstracts.json"
 
 def init_engine(
     nl: NeurolangPDL, mask: nib.Nifti1Image, data_dir: Path,
-    unknown_space: str = "mni",
+    unknown_space: str = "mni", cortical_atlas: dict = None,
 ) -> None:
     """Populate a fresh engine with NeuroSynth data.
 
@@ -83,6 +83,10 @@ def init_engine(
     unknown_space :
         How the peaks of the studies of ``UNKNOWN`` space are taken (see
         :func:`process_peaks`); the engine's ``python_init_options``.
+    cortical_atlas :
+        The ``url`` and ``md5`` of the cortical atlas (see
+        :func:`fetch_cortical_atlas`); the engine's
+        ``python_init_options``.
 
     """
     activations = fetch_neurosynth_peak_data(data_dir, verbose=0)
@@ -93,7 +97,9 @@ def init_engine(
     )
     term_data = term_data.rename(columns={"id": "study_id"})
     term_data["study_id"] = term_data["study_id"].astype(StudyID)
-    study_ids = register_tables(nl, mask, data_dir, peak_data, term_data)
+    study_ids = register_tables(
+        nl, mask, data_dir, peak_data, term_data, cortical_atlas
+    )
     metadata = fetch_study_metadata(data_dir, verbose=0)
     nl.add_tuple_set(study_titles(metadata, study_ids), name="study_title")
     metadata = metadata.rename(columns={"id": "study_id"}).astype(
@@ -200,6 +206,7 @@ def register_tables(
     data_dir: Path,
     peak_data: pd.DataFrame,
     term_data: pd.DataFrame,
+    cortical_atlas: dict,
 ) -> pd.DataFrame:
     """Register the predicates every coordinate-based engine provides.
 
@@ -218,6 +225,9 @@ def register_tables(
         :func:`process_peaks`.
     term_data :
         Columns ``study_id, term, tfidf`` with ``StudyID`` ids.
+    cortical_atlas :
+        The ``url`` and ``md5`` of the cortical atlas, see
+        :func:`fetch_cortical_atlas`.
 
     Returns
     -------
@@ -253,7 +263,9 @@ def register_tables(
         getattr(nl, "engine_cache_dir", None), "voxels",
         engine_cache.grid_digest(mask),
         lambda: {
-            "cortical": _cortical_voxels(fetch_cortical_atlas(data_dir), mask),
+            "cortical": _cortical_voxels(
+                fetch_cortical_atlas(data_dir, cortical_atlas), mask
+            ),
             "brain": _brain_voxels(mask),
         },
     )
@@ -288,13 +300,22 @@ def peak_mni(peak_data: pd.DataFrame, mask: nib.Nifti1Image) -> pd.DataFrame:
     })
 
 
-def fetch_cortical_atlas(data_dir: Path) -> nib.Nifti1Image:
+def fetch_cortical_atlas(data_dir: Path, source: dict) -> nib.Nifti1Image:
     """The Harvard–Oxford cortical atlas, maximum probability at a 25%
-    threshold, on its 2 mm grid; 0 is outside the cortex."""
-    atlas = nilearn_datasets().fetch_atlas_harvard_oxford(
-        "cort-maxprob-thr25-2mm", data_dir=str(data_dir), verbose=0
-    )
-    return nilearn_image().load_img(atlas.maps)
+    threshold, on its 2 mm grid; 0 is outside the cortex.
+
+    Downloaded from ``source["url"]``, checked against ``source["md5"]``:
+    nilearn's fetcher reads it from NITRC, which answers with a page for
+    humans."""
+    path = fetch_files(
+        str(Path(data_dir) / "cortical_atlas"),
+        [(
+            Path(source["url"]).name, source["url"],
+            {"md5sum": source["md5"]},
+        )],
+        verbose=0,
+    )[0]
+    return nilearn_image().load_img(path)
 
 
 def fetch_cognitive_atlas_tasks(data_dir: Path) -> pd.DataFrame:

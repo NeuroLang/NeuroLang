@@ -416,7 +416,7 @@ def _annotation_columns(path) -> List[str]:
 def init_engine(
     nl: NeurolangPDL, mask: nib.Nifti1Image, data_dir: Path,
     unknown_space: str = "mni", cache_dir=None,
-    release_listing_ttl_hours: float = 0
+    release_listing_ttl_hours: float = 0, cortical_atlas: dict = None,
 ) -> None:
     """Populate a fresh engine with NeuroStore data.
 
@@ -438,6 +438,10 @@ def init_engine(
         How long the kept listing of the releases is used before the
         network is asked again (see :func:`fetch_neurostore_dir`); the
         engine's ``python_init_options``.
+    cortical_atlas :
+        The ``url`` and ``md5`` of the cortical atlas (see
+        :func:`~neurolang_apps.utils.engines.neurosynth.init.fetch_cortical_atlas`);
+        the engine's ``python_init_options``.
 
     """
     release_dir = fetch_neurostore_dir(data_dir, release_listing_ttl_hours)
@@ -464,7 +468,7 @@ def init_engine(
     )
     register_tables(
         nl, mask, data_dir, peak_data,
-        tfidf[["study_id", "term", "tfidf"]],
+        tfidf[["study_id", "term", "tfidf"]], cortical_atlas,
     )
 
     for name, column, values in (
