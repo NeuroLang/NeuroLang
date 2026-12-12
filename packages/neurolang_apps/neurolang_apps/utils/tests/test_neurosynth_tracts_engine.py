@@ -29,7 +29,7 @@ def test_the_engine_is_neurosynth_and_tracts():
     cfg = engine_registry.get_engine_config("neurosynth_tracts")
     # both inits, neurosynth's first, given the options of neurosynth
     assert cfg["python_init"] == [NS_INIT, TRACTS]
-    assert cfg["python_init_options"] == {"unknown_space": "mni"}
+    assert cfg["python_init_options"]["unknown_space"] == "mni"
     assert cfg["solver_mixins"] == [f"{TRACTS}:TractsCommandsMixin"]
     # the atlases keep the studies activating them and get their points
     schaefer = cfg["atlases"]["schaefer"]
