@@ -60,6 +60,10 @@ def resampling_ratios(probabilities, n, scheme="bayesian", seed=0, size=None):
     set of ``size`` outcomes, such as the studies of a term (Nichols and
     Holmes, 2002).  The replicate's probability of ``c`` is then
     ``P(C = c) m_bc``, normalised.
+
+    Subsets of different sizes drawn with the same seed are nested: each size
+    is a valid null for its own set, but the replicates of two sizes joined
+    on ``b`` are not the permutation null of a contrast.
     """
     if scheme not in RESAMPLING_SCHEMES:
         raise ValueError(
@@ -109,7 +113,8 @@ def resampling_relation(
     )
     ratios = resampling_ratios(choice[0].to_numpy(), n, scheme, seed, size)
     outcomes = choice.iloc[:, 1:]
-    columns = {"b": np.repeat(np.arange(n), len(choice))}
+    size = len(choice)
+    columns = {"b": np.repeat(np.arange(n), size)}
     for i, column in enumerate(outcomes.columns):
         columns[f"c{i}"] = np.tile(outcomes[column].to_numpy(), n)
     columns["w"] = ratios.ravel()
