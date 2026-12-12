@@ -766,9 +766,12 @@ class TestNeurosynthDeclarations:
         signatures = engine_registry.get_signatures("neurosynth")
         with small_neurosynth.scope:
             solution = small_neurosynth.solve_all()
-        assert set(signatures) == set(predicates)
+        templates = set(small_neurosynth.resampling_options) - set(
+            small_neurosynth.resamplings
+        )
+        assert set(signatures) == set(predicates) - templates
         for name, arguments in signatures.items():
-            if name in FREE_TEXT_PREDICATES:
+            if name in FREE_TEXT_PREDICATES or name in templates:
                 continue
             frame = _relation(small_neurosynth, solution, name)
             probability = int(bool(predicates[name].get("probability")))
@@ -936,7 +939,7 @@ class TestDeclaredSorts:
         config = engine_registry.get_engine_config(engine)
         sorts = engine_registry.get_sorts(engine)
         for name, info in config["predicates"].items():
-            for argument in info["arguments"]:
+            for argument in info.get("arguments", []):
                 assert isinstance(argument, str), (name, argument)
                 assert argument in sorts, (name, argument)
 

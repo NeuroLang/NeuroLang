@@ -361,15 +361,22 @@ replacement, and :math:`P^{(b)}(A_v)` is the proportion of them that
 activate the voxel :math:`v`, on the replicate :math:`b` of
 :math:`B`.  Its mean over the permutations is :math:`P(A_v)`, the
 probability over all the studies, and its standard deviation over the
-replicates is :math:`s_v`.  The statistic of the term, and its null on
-each replicate, are
+replicates is :math:`\sigma_v`, which is known exactly, since the labels
+do not matter: with :math:`N` studies,
+:math:`\sigma_v^2 = P(A_v)(1 - P(A_v)) / n_T \cdot (N - n_T) / (N - 1)`.
+(Estimating it from the :math:`B` replicates instead makes the maximum
+statistic anti-conservative: the replicates would not be exchangeable with
+the observed statistic.)  The statistic of the term, and its null on each
+replicate, are
 
 .. math::
 
-   z_v = \frac{P(A_v \mid T) - P(A_v)}{s_v}, \qquad
-   z_v^{(b)} = \frac{P^{(b)}(A_v) - P(A_v)}{s_v},
+   z_v = \frac{P(A_v \mid T) - P(A_v)}{\sigma_v}, \qquad
+   z_v^{(b)} = \frac{P^{(b)}(A_v) - P(A_v)}{\sigma_v},
 
-for the voxels with :math:`s_v > 0`.  The maximum statistic of a
+for the voxels with :math:`P(A_v) < 1`.  The test is one-sided, as
+Neurosynth's positive map: it looks for activation above the base rate.
+The maximum statistic of a
 replicate is :math:`M^{(b)} = \max_u z_u^{(b)}`, and the corrected
 :math:`p`-value of the voxel is
 
@@ -390,18 +397,21 @@ studies, never ``p_a_given_t``: the latter would condition on the term
 inside each subsample, which is not the null.  The size is a number
 written in the query, so count the studies of the term first::
 
-    ans(n) :- term_studies('pain', n)
+    ans(count(s)) :- term_in_study(s, 'pain'), study(s)
 
-which gives 516 studies, of the 14,371 of the ``neurosynth`` engine.  The
+which gives 516 studies, of the 14,371 of the ``neurosynth`` engine; the
+``study(s)`` keeps the studies with peaks, which are those the replicates
+draw from.  The
 query for the term *pain* is then, the term and the size being the two
 numbers to change::
 
     null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
-    null_sd(i, j, k, std(x)) :- null(b, i, j, k, x)
-    z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+    n_studies(count(s)) :- study(s)
+    sd(i, j, k, d) :- p_a(i, j, k, m), n_studies(t), (m < 1), (d == (m * (1 - m) / 516 * (t - 516) / (t - 1)) ** 0.5)
+    z_null(b, i, j, k, z) :- null(b, i, j, k, x), p_a(i, j, k, m), sd(i, j, k, d), (z == (x - m) / d)
     max_null(b, max(z)) :- z_null(b, i, j, k, z)
     n_replicates(count(b)) :- max_null(b, y)
-    z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), null_sd(i, j, k, d), (d > 0), (z == (x - m) / d)
+    z_obs(i, j, k, z) :- p_a_given_t('pain', i, j, k, x), p_a(i, j, k, m), sd(i, j, k, d), (z == (x - m) / d)
     exceeding(i, j, k, b) :- z_obs(i, j, k, z), max_null(b, y), fwe_tie_tolerance(tol), (y >= z - tol)
     some_exceeding(i, j, k) :- exceeding(i, j, k, b)
     n_exceeding(i, j, k, count(b)) :- exceeding(i, j, k, b)
@@ -409,8 +419,8 @@ numbers to change::
     p_fwe(i, j, k, p) :- z_obs(i, j, k, z), ~some_exceeding(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
     ans(i, j, k, z, p) :- z_obs(i, j, k, z), p_fwe(i, j, k, p)
 
-The rules, in order: the null on each replicate, its standard deviation
-:math:`s_v` over the replicates, :math:`z_v^{(b)}`, :math:`M^{(b)}` and
+The rules, in order: the null on each replicate, the number of studies
+:math:`N`, :math:`\sigma_v`, :math:`z_v^{(b)}`, :math:`M^{(b)}` and
 :math:`B`, then :math:`z_v`, the replicates whose maximum reaches the
 :math:`z_v` of a voxel, and the two cases of :math:`p^{\mathrm{FWE}}_v`:
 a voxel that some replicates reach, and one that none does, for which
@@ -426,24 +436,34 @@ tolerance, a tie lost to rounding would make :math:`p` too small.
 
 The false discovery rate of the same test needs no maximum: each voxel
 has the permutation :math:`p`-value of its own statistic,
-:math:`p_v = (1 + \#\{b : z_v^{(b)} \ge z_v\}) / (B + 1)`, to which
-the builtin ``fdr_threshold(p, alpha)``, the procedure of Benjamini and
-Hochberg, gives the cutoff.  Add to the rules above, which it reuses::
+:math:`p_v = (1 + \#\{b : P^{(b)}(A_v) \ge P(A_v \mid T)\}) / (B + 1)`
+(:math:`z_v` is a monotone function of the proportion, so it is the same
+test), to which the builtin ``fdr_threshold(p, alpha)``, the procedure of
+Benjamini and Hochberg, gives the cutoff.  Its family is the voxels the
+term activates at least once, those with a row in ``p_a_given_t``.
+Replace the last rule, ``ans``, of the block above by these rules, which
+reuse the others::
 
-    n_hit(i, j, k, count(b)) :- z_obs(i, j, k, z), z_null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= z - tol)
-    some_hit(i, j, k) :- n_hit(i, j, k, e)
+    n_hit(i, j, k, count(b)) :- p_a_given_t('pain', i, j, k, x), null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= x - tol)
     p_voxel(i, j, k, p) :- n_hit(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
-    p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~some_hit(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
+    p_voxel(i, j, k, p) :- z_obs(i, j, k, z), ~n_hit(i, j, k, e), n_replicates(n), (p == 1.0 / (n + 1.0))
     cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
     ans(i, j, k, z, p) :- z_obs(i, j, k, z), p_voxel(i, j, k, p), cutoff(c), (p <= c)
+
+With :math:`B` replicates the smallest :math:`p`-value is :math:`1 / (B +
+1)`, and the procedure rejects :math:`k` voxels only if :math:`p_{(k)} \le
+k \alpha / m`, for :math:`m` voxels in the family: it can reject only when
+at least :math:`m / (\alpha (B + 1))` voxels reach :math:`p = 1 / (B +
+1)`, about 20% of the voxels at :math:`B = 100`.  The map is therefore
+usually empty at 100 replicates, and the number of replicates must be
+larger for the false discovery rate than for the family-wise error rate.
 
 On the ``neurosynth`` engine on the 2 mm grid, over the whole brain, the
 query for *pain* (:math:`n_T = 516` of 14,371 studies) took 7.0 minutes and
 18 GB of memory at most for the 100 replicates of the engine, and 5.4
 minutes and 12.8 GB for 20.  The replicates of a size are drawn once and
 kept for the engine's life, so the next query of the same size does not
-draw them again.  With 100 replicates the smallest :math:`p`-value is
-:math:`1 / 101`; the engine's ``perm_studies`` in ``engines.yaml`` sets
+draw them again.  The engine's ``perm_studies`` in ``engines.yaml`` sets
 their number.  These rules were checked against the same test computed
 with numpy on a small example, with the same :math:`p`-values.
 
@@ -456,4 +476,5 @@ with numpy on a small example, with the same :math:`p`-values.
 .. [phipson2010] B. Phipson and G. K. Smyth. Permutation p-values should
    never be zero: calculating exact p-values when permutations are
    randomly drawn. *Statistical Applications in Genetics and Molecular
-   Biology* 9(1), 2010. https://www.alphaxiv.org/abs/1603.05766
+   Biology* 9(1), Article 39, 2010. doi:10.2202/1544-6115.1585
+   https://arxiv.org/abs/1603.05766 (https://www.alphaxiv.org/abs/1603.05766)
