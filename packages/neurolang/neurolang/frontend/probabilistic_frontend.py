@@ -61,6 +61,7 @@ from nl_core.datalog.expression_processing import (
     reachable_code,
 )
 from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_core.datalog.ontologies_parser import OntologyParser
@@ -1032,13 +1033,18 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _open_world_scope(self, query=None):
         """Within a scope where the negations of open-world predicates of
         the rules ``query`` reach, or all, are rewritten, none if there
-        are no such predicates (see ``_rewrite_open_world_negations``)."""
+        are no such predicates (see ``_rewrite_open_world_negations``), and
+        the transitive closures of on-demand relations are those relations
+        (see ``_close_on_demand_paths``)."""
         open_world = self._open_world_rules(query)
-        if not open_world:
+        closures = on_demand_closures(self.program_ir)
+        if not open_world and not closures:
             yield
             return
         with self.scope:
-            self._rewrite_open_world_negations(open_world)
+            self._close_on_demand_paths()
+            if open_world:
+                self._rewrite_open_world_negations(open_world)
             yield
 
     def _open_world_rules(self, query=None):

@@ -19,6 +19,15 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: the transitive closure of a live property of IRIs
+  defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
+  T(y, z)`` (or ``T(x, y), p(y, z)``) is asked as the property path
+  ``?x <p>+ ?y``, in one request: a recursive class hierarchy (Wikidata's
+  ``wdt:P279``, ``rdfs:subClassOf``, MeSH's ``broaderDescriptor``) is no
+  longer read whole nor round by round.  A closure with neither end bound is
+  an error that says to bind one (``path_unbound: allow`` asks it anyway);
+  ``paths: false`` leaves the rules alone.
+
 - Live SPARQL endpoints, etiquette towards public ones (Wikidata, DBpedia):
   a reply with as many rows as the endpoint's cap (``row_cap_header``,
   ``X-SPARQL-MaxRows``) is an error, no longer a truncated answer taken for

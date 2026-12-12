@@ -98,6 +98,10 @@ and SPARQL evaluates it, the endpoint joining on the shared variables.
      - ``GROUP BY (STR(?g) AS ?g0)`` with ``COUNT(DISTINCT STR(?v))``, if every
        filter of the body is a ``VALUES`` constant.  Another aggregation
        or an aggregation joined with something: ``NotPushed``.
+   * - a recursive pair of rules over a live property of IRIs
+       (:ref:`closure <pushdown-closure>`)
+     - one triple pattern ``?s <p>+ ?o``: the predicate of the pair is a
+       live relation carrying ``path="+"``.
    * - ``Projection``
      - the variables of ``SELECT DISTINCT``, plus those a filter reads.
    * - ``Union``, anything else
@@ -131,6 +135,40 @@ the ontology.  An aggregation counts by the text of terms
 texts; a flag ``?odd`` (``MAX(IF(isBlank(..) || isLiteral(..) && datatype
 not in (xsd:string, rdf:langString), 1, 0))``) says that some term is
 neither, and then the rows are asked and counted here.
+
+.. _pushdown-closure:
+
+Transitive closures
+-------------------
+
+The pair of rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y), T(y, z)``
+(or, left-linear, ``T(x, z) :- T(x, y), p(y, z)``), where ``p`` is a live
+property declared ``owl:ObjectProperty`` and ``T`` has no other rule, is
+recognised before the query is rewritten by magic sets and solved
+(``nl_core/datalog/transitive_closure.py``, ``TransitiveClosureRules``, a
+``PatternWalker`` over the rules of a predicate).  In the scope of the query
+``T`` is then a live relation of the same endpoint with ``path="+"``
+(``LiveSet.closure``); the rules are not evaluated.  The leaf stays a live
+relation, so ``PushToSources`` is unchanged: ``SparqlPattern`` writes it
+``?s <p>+ ?o``, and an atom alone (``LiveSet.rows``) asks the same with its
+constants in ``VALUES``.  ``wd:Q11081 wdt:P279+ ?c`` is one request, where
+the rules read the relation whole (5 M triples) or round by round.
+
+*Exactness.*  A SPARQL ``p+`` path matches the pairs of nodes joined by one
+step or more, as a set: the least fixpoint of the two rules, cycles
+included (``a`` is its own ancestor on a cycle, here and there).  ``+`` is
+used, never ``*``, whose zero-length paths match terms the rules do not
+derive.  The columns are IRIs, the property being declared
+``owl:ObjectProperty``; a property of literals is not rewritten, nor is a
+predicate with a third rule or a second rule of another shape.
+
+*Refusal.*  Unbound at both ends, a closure is the whole of it: Wikidata
+answers ``P31/P279*`` unanchored in about 51 s, near its limit of 60 s.  It
+is asked only if one end is a constant, a ``VALUES`` binding, or a variable
+of another triple of the same pattern (a join); otherwise ``NotPushed``, the
+atom is asked alone and raises an error that says to bind a column (set
+``path_unbound: allow`` to ask it anyway).  A closure in a negation is
+``NotPushed``.  ``paths: false`` leaves the rules alone.
 
 Worked examples
 ---------------
@@ -175,6 +213,7 @@ this shape.)  A negated atom ``~UBERON_2(c)`` in a body adds
 Configuration
 -------------
 
+``paths`` and ``path_unbound`` (:ref:`pushdown-closure`),
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
 functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
 ``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),

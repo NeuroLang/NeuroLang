@@ -2,6 +2,7 @@
 properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
 import logging
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1761,3 +1762,188 @@ def test_a_comment_in_a_string_does_not_say_the_note(endpoint, tmp_path):
     nl = _labelled(endpoint, tmp_path)
     program = f"ans(x) :- worksFor(x, y), (x == 'a%works for ({EX}worksFor)')"
     assert identifier_notes(nl, program, [])
+
+
+# The transitive closure of a live property, asked as a property path.
+PART_OF = f"<{EX}partOf>"
+TBOX_PATHS = TBOX + (
+    f"{PART_OF} <{RDF}type> <{OWL}ObjectProperty> .\n"
+    f"<{EX}label> <{RDF}type> <{OWL}DatatypeProperty> .\n"
+).encode()
+CLOSURE = "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), tc(y, z)\n"
+#: A chain a>b>c>d, a diamond e>f,g>h and a cycle i>j>k>i, partOf edges.
+EDGES = [
+    ("a", "b"), ("b", "c"), ("c", "d"), ("e", "f"), ("e", "g"), ("f", "h"),
+    ("g", "h"), ("i", "j"), ("j", "k"), ("k", "i"),
+]
+
+
+def _graph(edges):
+    return [(s, "partOf", rdflib.URIRef(EX + o)) for s, o in edges] + [
+        (s, "label", rdflib.Literal(f"the {s}")) for s, _ in edges
+    ]
+
+
+def _paths_session(endpoint, tmp_path, edges=EDGES, **entry):
+    endpoint.tbox = TBOX_PATHS
+    return _live(endpoint, tmp_path, _graph(edges), **entry)
+
+
+def _closed(edges):
+    """The naive least fixpoint of the two rules."""
+    closed = {(EX + s, EX + o) for s, o in edges}
+    while True:
+        new = {(a, d) for a, b in closed for c, d in closed if b == c}
+        if new <= closed:
+            return closed
+        closed |= new
+
+
+@pytest.mark.parametrize("right", [True, False])
+def test_a_closure_is_asked_as_a_property_path_in_one_request(
+    endpoint, tmp_path, right
+):
+    nl = _paths_session(endpoint, tmp_path)
+    step = "partOf(x, y), tc(y, z)" if right else "tc(x, y), partOf(y, z)"
+    answer = nl.execute_datalog_program(
+        f"tc(x, y) :- partOf(x, y)\ntc(x, z) :- {step}\n"
+        f"ans(d) :- tc(\"{EX}a\", d)"
+    )
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query and "VALUES" in query
+
+
+@pytest.mark.parametrize("start", ["a", "e", "i"])
+def test_a_closure_answers_as_the_chase_of_its_rules(
+    endpoint, tmp_path, start
+):
+    """The chain, the diamond and the cycle: the rows of the closure are
+    those of the least fixpoint of the rules, from either end."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    closed = _closed(EDGES)
+    down = nl.execute_datalog_program(f'ans(d) :- tc("{EX}{start}", d)')
+    assert set(down) == {(d,) for s, d in closed if s == EX + start}
+    up = nl.execute_datalog_program(f'ans(s) :- tc(s, "{EX}{start}")')
+    assert set(up) == {(s,) for s, d in closed if d == EX + start}
+    assert all(f"{PART_OF}+" in q for q in endpoint.selects)
+    assert len(endpoint.selects) == 2
+
+
+def test_an_unbound_closure_is_refused_with_its_advice(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(x, y) :- tc(x, y)")
+    assert endpoint.selects == []
+
+
+def test_an_unbound_closure_is_asked_if_the_entry_allows_it(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path, path_unbound="allow")
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program("ans(x, y) :- tc(x, y)")
+    assert set(answer) == _closed(EDGES)
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query
+
+
+def test_a_closure_joined_with_a_live_atom_is_one_select(endpoint, tmp_path):
+    """The label of the ancestor: neither end of the closure is a constant,
+    the one is bound by the other atom and, by it, the other end."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(
+        f'ans(l) :- tc("{EX}a", d), label(d, l)'
+    )
+    assert set(answer) == {("the b",), ("the c",)}
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query and f"<{EX}label>" in query
+    answer = nl.execute_datalog_program(
+        "ans(s, l) :- label(s, l), tc(s, d)"
+    )  # the closure is bound by the label, from its other end
+    assert {s for s, _ in answer} == {s for s, _ in _closed(EDGES)}
+    assert endpoint.selects[-1].count("SELECT") == 1
+    assert f"{PART_OF}+" in endpoint.selects[-1]
+
+
+@pytest.mark.parametrize("rules", [
+    "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), partOf(y, z)\n",
+    CLOSURE + "tc(x, y) :- label(x, y)\n",
+    CLOSURE + "tc(x, y) :- partOf(y, x)\n",
+    "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), tc(z, y)\n",
+])
+def test_other_rules_are_not_a_closure(endpoint, tmp_path, rules):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(rules)
+    nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_other_rules_evaluate_as_before(endpoint, tmp_path):
+    """Two steps, which is no closure, are two joins of the property."""
+    nl = _paths_session(endpoint, tmp_path)
+    answer = nl.execute_datalog_program(
+        "tc(x, y) :- partOf(x, y)\n"
+        "tc(x, z) :- partOf(x, y), partOf(y, z)\n"
+        f'ans(d) :- tc("{EX}a", d)'
+    )
+    assert set(answer) == {(EX + "b",), (EX + "c",)}
+
+
+def test_paths_false_leaves_the_rules_alone(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path, paths=False)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+    assert not any("+" in query for query in endpoint.selects)
+    assert len(endpoint.selects) > 1  # round by round
+
+
+def test_a_closure_of_a_property_of_literals_is_not_asked(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(
+        "tc(x, y) :- age(x, y)\ntc(x, z) :- age(x, y), tc(y, z)\n"
+    )
+    nl.execute_datalog_program("ans(d) :- tc(x, d)")
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_path_unbound_is_refused_if_it_is_not_known(endpoint, tmp_path):
+    with pytest.raises(EndpointError, match="path_unbound"):
+        _paths_session(endpoint, tmp_path, path_unbound="sometimes")
+
+
+LIVE = "NEUROLANG_LIVE_WIKIDATA"
+WIKIDATA = "https://query.wikidata.org/sparql"
+P279 = "http://www.wikidata.org/prop/direct/P279"
+WD = "http://www.wikidata.org/entity/"
+
+
+@pytest.mark.skipif(not os.environ.get(LIVE), reason=f"set {LIVE} to ask "
+                    "query.wikidata.org")
+@pytest.mark.parametrize("query, minimum", [
+    (f'ans(c) :- sub("{WD}Q11081", c)', 200),
+    (f'ans(d) :- sub(d, "{WD}Q41112")', 100),
+])
+def test_wikidata_subclasses_are_one_request(query, minimum, tmp_path, caplog):
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": WIKIDATA, "live": True, "names": "local",
+        "query": f"CONSTRUCT {{ <{P279}> a <{OWL}ObjectProperty> }} WHERE {{}}",
+    }, tmp_path, "engine")
+    assert live_relations(nl) == {"P279"}
+    caplog.clear()  # the load asked the label of the property
+    answer = nl.execute_datalog_program(
+        "sub(x, y) :- P279(x, y)\nsub(x, z) :- P279(x, y), sub(y, z)\n"
+        + query
+    )
+    assert len(answer) >= minimum
+    queries = [r.getMessage() for r in caplog.records if "SPARQL" in
+               r.getMessage() and "rows in" in r.getMessage()]
+    assert len(queries) == 1 and f"<{P279}>+" in queries[0]
