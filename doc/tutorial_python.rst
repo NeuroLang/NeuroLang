@@ -152,9 +152,9 @@ is a template, and the size is written in the query:
     ...     "perm_studies", choice="selected_study", n=200, scheme="subsample"
     ... )
     >>> result = nl.execute_datalog_program(
-    ...     "null(b, p) :- RESAMPLE[perm_studies, 2](p_a(p)) = b."
+    ...     "ans(b, p) :- RESAMPLE[perm_studies, 2](p_a(p)) = b"
     ... )
-    >>> sorted({round(p, 6) for _, p in result.as_pandas_dataframe().itertuples(index=False)})
+    >>> sorted({round(float(p), 6) for _, p in result.as_pandas_dataframe().itertuples(index=False)})
     [0.5, 1.0]
 
 ``add_probabilistic_facts_from_tuples`` and
