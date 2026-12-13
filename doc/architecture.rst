@@ -76,7 +76,10 @@ A query, for ``NeurolangPDL``, goes through these steps:
 #. **Rewrite.** Walkers check and transform the program: logic
    transformations (``nl_expr/logic/transformations.py``), the processing of
    Datalog programs (``nl_core/datalog/expression_processing.py``), the
-   stratification of negation and probabilistic rules.
+   restriction of the query to the rules it needs by magic sets
+   (``nl_core/probabilistic/magic_sets_processing.py``), and the
+   stratification of negation and probabilistic rules
+   (``stratify_program`` in ``nl_core/probabilistic/stratification.py``).
 #. **Chase.** The deterministic rules are evaluated to their fixpoint by the
    chase (``nl_core/datalog/chase``) on relational algebra plans
    (``nl_core/relational_algebra``), translated from the rules by
@@ -85,9 +88,12 @@ A query, for ``NeurolangPDL``, goes through these steps:
    ``MARG``...) is given to the solvers of ``probabilistic_solvers`` in this
    order, the next one taking over when one raises ``UnsupportedSolverError``:
    the solver of the small dichotomy theorem, the lifted plans of Dalvi and
-   Suciu (:doc:`probabilistic_lifting`), then weighted model counting on a
-   sentential decision diagram, the general fallback, which grounds the
-   program.
+   Suciu (:doc:`probabilistic_lifting`), then weighted model counting, the
+   general fallback, which compiles the
+   lineage of each answer to a sentential decision diagram and counts its
+   models.
+#. **Chase the rules over the probabilities.** The rules of the
+   post-probabilistic stratum, which use the probabilities, are chased again.
 
 The engines of :mod:`neurolang_apps` sit on top: an entry of
 ``engines.yaml`` (:doc:`engine_configuration`) builds a frontend, loads its

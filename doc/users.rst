@@ -10,6 +10,7 @@ engines. To work on NeuroLang itself, see :doc:`developers`.
 .. toctree::
    :caption: Start
    :maxdepth: 1
+   :hidden:
 
    install
    repl
@@ -18,6 +19,7 @@ engines. To work on NeuroLang itself, see :doc:`developers`.
 .. toctree::
    :caption: Learn
    :maxdepth: 1
+   :hidden:
 
    tutorial_datalog
    tutorial_python
@@ -30,6 +32,7 @@ engines. To work on NeuroLang itself, see :doc:`developers`.
 .. toctree::
    :caption: Reference
    :maxdepth: 1
+   :hidden:
 
    concepts
    ontologies

@@ -10,6 +10,7 @@ algorithms of its solvers, and how to run the REPL server. To use it, see
 .. toctree::
    :caption: Get started
    :maxdepth: 1
+   :hidden:
 
    contributing
    architecture
@@ -18,6 +19,7 @@ algorithms of its solvers, and how to run the REPL server. To use it, see
 .. toctree::
    :caption: Internals
    :maxdepth: 1
+   :hidden:
 
    probabilistic_lifting
    inclusion_exclusion
@@ -27,12 +29,14 @@ algorithms of its solvers, and how to run the REPL server. To use it, see
 .. toctree::
    :caption: Operating
    :maxdepth: 1
+   :hidden:
 
    repl_server
 
 .. toctree::
    :caption: Project
    :maxdepth: 1
+   :hidden:
 
    authors
 

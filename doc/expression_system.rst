@@ -18,7 +18,7 @@ sit.
 Expressions
 -----------
 
-An :class:`~nl_expr.expressions.Expression` is an immutable tree. Its
+An :class:`~nl_expr.expressions.Expression` is a tree that is never changed once built. Its
 classes are :class:`~nl_expr.expressions.Symbol` (a name),
 :class:`~nl_expr.expressions.Constant` (a Python value),
 :class:`~nl_expr.expressions.FunctionApplication` (built by calling an
@@ -68,8 +68,10 @@ result, and walks, with ``self.walk``, what it wants rewritten further.
    only what its patterns say, nothing is visited unless a rule walks it;
 :class:`~nl_expr.expression_walker.ExpressionWalker`
    a ``PatternWalker`` with a last rule that walks the arguments of every
-   expression no other rule matched and, if one changed, rebuilds it with
-   ``apply``: a rule only states what changes;
+   expression no other rule matched (tuple arguments too) and, if one
+   changed, rebuilds it with ``apply``, then walks the rebuilt expression
+   again, until no rule changes it (a rule that never converges loops
+   forever): a rule only states what changes;
 :class:`~nl_expr.expression_walker.IdentityWalker`
    a catch-all that returns what it is given, to end a stack of mixins.
 
@@ -93,9 +95,9 @@ changes a symbol, the walker doing the rest:
                return symbol
 
 A walker of several steps is *composed*: each step is a mixin, a
-``PatternWalker`` of the rules of one logical equivalence, and the class
+``PatternWalker`` of the rules of one or a few equivalences, and the class
 that uses them lists them with the walker that visits the nodes. From
-:file:`nl_expr/logic/transformations.py`:
+:file:`nl_expr/logic/transformations.py`, a mixin:
 
 .. code-block:: python
 
@@ -108,25 +110,29 @@ that uses them lists them with the walker that visits the nodes. From
        def remove_double_negation(self, expression):
            return self.walk(expression.formula.formula)
 
-The mixins of the logic transformations (negation normal form, the order of
-quantifiers, the distribution of conjunctions and disjunctions), of Datalog
-(:file:`nl_core/datalog/expression_processing.py`) and of the probabilistic
-programs (:file:`nl_core/probabilistic/transforms.py`) are those to reuse
-before writing a new walker.
+and the composition itself, in the same file:
 
-``WalkExpressionsOnceMixin`` keeps the result of walking an expression for
-the duration of a walk, which a plan that uses an operand twice (a DAG, whose
-tree is exponentially larger) needs to be walked in linear time.
+.. code-block:: python
+
+   class CollapseConjunctions(CollapseConjunctionsMixin, ExpressionWalker):
+       pass
+
+The mixins to reuse before writing a new walker are those of the logic
+transformations, of Datalog (:file:`nl_core/datalog/expression_processing.py`)
+and of the probabilistic programs (:file:`nl_core/probabilistic/transforms.py`).
+
+``WalkExpressionsOnceMixin`` keeps the result of walking an expression, keyed
+by the identity of the object, for the duration of a walk, which a plan that
+uses an operand twice (a DAG, whose tree is exponentially larger) needs to be
+walked in linear time; it is only for walkers whose result does not change
+during a walk.  ``WalkSharedExpressionsOnceMixin`` keeps only the results of
+the expressions that are the argument of several others.
 ``EntryPointPatternWalker`` forces every walk to begin with one pattern, to
-check a program against a grammar.
+check a program against a grammar: the entry point is declared with
+``add_entry_point_match``, and the class raises without one.
 
 
 Writing one
 -----------
 
-Put the rewrite in a walker, with the smallest pattern for the shape it
-changes, and a guard only for what a pattern cannot say, never in a
-recursive function over ``isinstance`` tests; build a new expression rather
-than changing one; document the rewrite as the logical equivalence it is, and
-test it where the walkers it composes with are tested, in the ``tests`` of
-its package. These are the *Code Rules* of :doc:`contributing`.
+A new walker follows the *Code Rules* of :doc:`contributing`.
