@@ -614,6 +614,12 @@ Unreleased
   properties of the classes (``part of``, with its label), which it
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
+- The quick start of ``neurolang-query -i --engine neurosynth`` and the
+  neurostore engine no longer fail on NITRC's anti-bot page (#1646): the
+  Harvard-Oxford cortical atlas is downloaded from the URL and md5 of
+  ``python_init_options.cortical_atlas`` of ``coordinate_meta_analysis``
+  (``engines.yaml``), and the Destrieux 2009 atlas from the ``url`` of the
+  ``destrieux`` atlas entries (neurolang-hcp-connectivity, tag v2.6).
 
 **Performance:**
 

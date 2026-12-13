@@ -35,8 +35,8 @@ engines:
         yeo_networks: 17
         points: {predicate_name: schaefer_points}
       # nilearn downloads destrieux2009.tgz from NITRC, which now answers
-      # with a page for humans: the archive of its files, from the dataset
-      # of the connectivity (atlases/README.md).
+      # with a page for humans; the same archive is in
+      # neurolang-hcp-connectivity, tag v2.6 (its atlases/README.md).
       destrieux:
         predicate_name: destrieux
         url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
@@ -1291,6 +1291,7 @@ engines:
     atlases:
       destrieux:
         predicate_name: destrieux
+        # The archive of nilearn's files, see mni_atlases.
         url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
         description: "Cortical region name and ExplicitVBR geometry"
     datalog_init: |

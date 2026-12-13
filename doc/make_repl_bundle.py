@@ -31,8 +31,8 @@ embeddings instead of embedding them again (the same ids give the same
 
 The engine downloads its data on first use (about 100 MB, 190 MB with the
 tractogram). The browser
-needs less: of the MNI152 and Harvard-Oxford images only the ones the
-engine reads are kept, and the others are emptied rather than removed,
+needs less: of the MNI152 images only the ones the engine reads are
+kept, and the others are emptied rather than removed,
 because the fetchers of nilearn look for every file of a dataset; of the
 NeuroStore release only the columns of three of its tables. The
 tables that take the engine long to build are kept in the data directory by
@@ -114,9 +114,8 @@ def data_zip(engine: str = ENGINE) -> str:
 # The images of the datasets the engine reads; the other ones are emptied.
 KEPT_IMAGES = {
     "mni_icbm152_t1_tal_nlin_sym_09a.nii.gz",
-    "HarvardOxford-cort-maxprob-thr25-2mm.nii.gz",
 }
-TRIMMED_DATASETS = ("icbm", "fsl")
+TRIMMED_DATASETS = ("icbm",)
 
 # GitHub refuses files of more than 100 MB, and the documentation is
 # deployed by committing it: a larger file is written in parts of this
@@ -190,9 +189,9 @@ def _build_engine(
     """
     Build the engine on *data_dir*, which downloads what it lacks.
 
-    The certificate of a host, nitrc.org's for the Harvard-Oxford atlas,
-    may be refused with the authorities of ``certifi`` and accepted with
-    those of the system: the download is then tried again with them.
+    The certificate of a host may be refused with the authorities of
+    ``certifi`` and accepted with those of the system: the download is then
+    tried again with them.
     """
     import requests
     from neurolang_apps.utils import engine_registry

@@ -42,6 +42,7 @@ import json
 import sys
 import warnings
 from pathlib import Path
+from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -68,7 +69,7 @@ ABSTRACTS_FILE = "pubmed_abstracts.json"
 
 def init_engine(
     nl: NeurolangPDL, mask: nib.Nifti1Image, data_dir: Path,
-    unknown_space: str = "mni", cortical_atlas: dict = None,
+    unknown_space: str = "mni", cortical_atlas: Optional[dict] = None,
 ) -> None:
     """Populate a fresh engine with NeuroSynth data.
 
@@ -86,7 +87,8 @@ def init_engine(
     cortical_atlas :
         The ``url`` and ``md5`` of the cortical atlas (see
         :func:`fetch_cortical_atlas`); the engine's
-        ``python_init_options``.
+        ``python_init_options``.  None only for callers that do not fetch
+        the atlas (tests).
 
     """
     activations = fetch_neurosynth_peak_data(data_dir, verbose=0)
@@ -261,7 +263,9 @@ def register_tables(
     # seconds to import, so they are kept (see engine_cache).
     voxels = engine_cache.keep_arrays(
         getattr(nl, "engine_cache_dir", None), "voxels",
-        engine_cache.grid_digest(mask),
+        engine_cache.digest(
+            engine_cache.grid_digest(mask), (cortical_atlas or {}).get("md5")
+        ),
         lambda: {
             "cortical": _cortical_voxels(
                 fetch_cortical_atlas(data_dir, cortical_atlas), mask
