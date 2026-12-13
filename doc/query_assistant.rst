@@ -5,7 +5,10 @@ LLM Query Assistant
 
 The query assistant writes a NeuroLang Datalog query
 that answers a question asked in natural language. It uses a large
-language model (LLM). In the interactive mode, ``.ask`` puts the query
+language model (LLM), which you configure first: :ref:`install-llm` gives the
+two steps, the ``llm`` extra and a key, and `Configuration`_ below the whole
+file. On https://neurolang.inria.fr nothing is to be set up, see
+:doc:`online`. In the interactive mode, ``.ask`` puts the query
 in the prompt, where it can be read, edited and run:
 
 .. code-block:: text
@@ -237,6 +240,8 @@ rule is not passed on, and the query fails with an
 come from the engine's text encoder, SPECTER2 by default; ``similar_study``
 keeps a share of the studies rather than a threshold, so the queries do
 not depend on it.
+
+.. _llm-configuration:
 
 Configuration
 -------------
