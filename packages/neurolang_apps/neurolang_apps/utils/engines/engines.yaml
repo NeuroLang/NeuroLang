@@ -970,7 +970,9 @@ engines:
           Replicates b of a random subset of the studies, of the size
           written in the query, for the permutation null of a term:
           RESAMPLE[perm_studies, n](p_a(i, j, k, x)) = b is p_a(i, j, k,
-          x) over n studies drawn at random, on replicate b
+          x) over n studies drawn at random, on replicate b; slow
+          (minutes on the whole brain), the exact test
+          hypergeometric_pvalue is preferred
       voxel:
         description: "Every voxel index (i, j, k) of the MNI template grid"
         arguments:

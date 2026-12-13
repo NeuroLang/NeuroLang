@@ -230,40 +230,50 @@ class _AdjustedTable:
     a column of it, as in the body of a rule, is hashed row by row, and
     that of a tuple of the p-values of a brain is not cheap."""
 
-    p_values: tuple
-    adjusted: tuple
+    p_values: np.ndarray
+    adjusted: np.ndarray
 
 
 def _builtin_fdr_adjust(p_values: Iterable):
     """Return the Benjamini-Hochberg adjusted p-values of *p_values*, the
-    m p-values of a group, as a table of the distinct p-values and
-    their adjusted p-values, both sorted: the adjusted p-value min over j >= i of
-    min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg, 1995,
-    doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values have the
-    largest rank among them (an aggregation: in the head of a rule, over
-    a group's p-values; ``fdr_adjusted`` looks a p-value up in it)."""
+    m p-values of a group, as a table of the distinct p-values and their
+    adjusted p-values, both sorted: the adjusted p-value min over j >= i
+    of min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg,
+    1995, doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values
+    have the largest rank among them (an aggregation: in the head of a
+    rule, over a group's p-values; ``fdr_adjusted`` looks a p-value up in
+    it)."""
     p = np.sort(np.asarray(list(p_values), dtype=float))
     distinct, first = np.unique(p, return_index=True)
     ranks = np.append(first[1:], len(p))
     adjusted = np.minimum.accumulate(
         np.minimum(1.0, len(p) * distinct / ranks)[::-1])[::-1]
-    return _AdjustedTable(tuple(distinct.tolist()), tuple(adjusted.tolist()))
+    return _AdjustedTable(distinct, adjusted)
 
 
 def _builtin_fdr_adjusted(table, p):
     """Return the adjusted p-value of *p*, a number or a column
     (``columnwise``), in *table*, the table of ``fdr_adjust`` of the group
-    that contains it.  A test is significant at the false discovery rate
-    alpha when this is at most alpha, as when ``fdr_threshold`` keeps it."""
+    that contains it: on a column, each row is looked up in its own
+    table.  A test is significant at the false discovery rate alpha when
+    this is at most alpha, as when ``fdr_threshold`` keeps it."""
     import pandas as pd
 
-    if isinstance(table, pd.Series):
-        # The table of the group, the same on all the rows of a column.
-        table = table.iloc[0]
-    distinct, adjusted = (
-        np.asarray(t, dtype=float) for t in (table.p_values, table.adjusted))
-    q = adjusted[np.searchsorted(distinct, np.asarray(p, dtype=float))]
-    return q if q.shape else float(q)
+    p = np.asarray(p, dtype=float)
+    tables = table if isinstance(table, pd.Series) else pd.Series([table])
+    codes, uniques = pd.factorize(tables.map(id))
+    flat = np.broadcast_to(p, codes.shape)
+    q = np.empty(codes.shape)
+    for code in range(len(uniques)):
+        rows = codes == code
+        group = tables[rows].iloc[0]
+        i = np.searchsorted(group.p_values, flat[rows])
+        found = i < len(group.p_values)
+        if not found.all() or (group.p_values[i] != flat[rows]).any():
+            raise ValueError(
+                "fdr_adjusted: a p-value is not one of its group's")
+        q[rows] = group.adjusted[i]
+    return q.reshape(p.shape) if p.shape else float(q[0])
 
 
 _builtin_fdr_adjusted.columnwise = True
@@ -333,11 +343,13 @@ def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
     scale-free margin, not their rule): on the boundary the problem has a
     single parameter, xi.  With fewer than *min_exceedances* excesses
     the tail is not fitted: u is infinite, and ``gpd_pvalue`` gives the
-    empirical p-value."""
+    empirical p-value.  The infinite statistics (a p-value that
+    underflowed) are left out of the fit."""
     from scipy.optimize import minimize
     from scipy.stats import genpareto
 
     m = np.asarray(list(maxima), dtype=float)
+    m = m[np.isfinite(m)]
     fraction, largest, min_exceedances = (
         _constant(a, n) for a, n in (
             (fraction, "fraction"), (largest, "largest"),
@@ -345,11 +357,11 @@ def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
     u = float(np.quantile(m, 1 - fraction))
     y = m[m > u] - u
     unfitted = (float("inf"), 1.0, 0.0, 0.0)
-    if len(y) < min_exceedances or len(y) < 3:
+    if len(y) < min_exceedances:
         return unfitted
     rate = len(y) / len(m)
     xi, _, sigma = genpareto.fit(y, floc=0)
-    top = max(largest, m.max()) - u
+    top = max(largest if np.isfinite(largest) else m.max(), m.max()) - u
     reach = top * (1 + 1 / len(y))
     if xi < 0 and -sigma / xi <= reach:
         # sigma = -xi reach, xi = -exp(t): the end of the support is reach.
@@ -372,14 +384,15 @@ def _builtin_gpd_pvalue(fit, statistic, p_emp) -> float:
     empirical p-value, is kept elsewhere and when the tail was not fitted
     (u infinite).  The statistic is -log of the p-value of a voxel, and the
     maximum over the voxels is at least as likely to reach it as the voxel
-    itself, so the p-value is not below exp(-statistic)."""
+    itself, so the p-value is not below exp(-statistic), and never 0: it
+    is at least the smallest normal float, for an infinite statistic."""
     from scipy.stats import genpareto
 
     u, sigma, xi, rate = fit
     if float(statistic) <= u:
         return float(p_emp)
     p = rate * genpareto.sf(float(statistic) - u, xi, scale=sigma)
-    return float(max(p, np.exp(-float(statistic))))
+    return float(max(p, np.exp(-float(statistic)), np.finfo(float).tiny))
 
 
 BUILTIN_SYMBOLS: Dict[str, object] = {

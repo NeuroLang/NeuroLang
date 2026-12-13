@@ -2119,14 +2119,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         if n < 1:
             raise ValueError(f"A resampling needs replicates, not n={n}")
         options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
+        # Whatever its new scheme, a redeclaration drops the sizes drawn
+        # for the old template.
+        for sized in [
+            k for k in self.resamplings if k.startswith(f"{name}[")
+        ]:
+            del self.resamplings[sized]
+            del self.resampling_options[sized]
+            self._resampled_versions.pop(sized, None)
         if scheme == "subsample" and size is None:
             self.resamplings.pop(name, None)
-            for sized in [
-                k for k in self.resamplings if k.startswith(f"{name}[")
-            ]:
-                del self.resamplings[sized]
-                del self.resampling_options[sized]
-                self._resampled_versions.pop(sized, None)
             self.resampling_options[name] = options
             return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()

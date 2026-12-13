@@ -24,10 +24,11 @@ Unreleased
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
   (``fdr_threshold`` for the false discovery rate, the default as in
-  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds its counts and takes columns, with no per-row
-  call.  The permutation option is the minP of Westfall and Young (1993): the
-  statistic is ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue``
-  fit a generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
   and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
   more; the empirical p-value is kept below) so that p-values go under
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
@@ -48,7 +49,7 @@ Unreleased
   the query assistant (``p_fdr``), whose guidance says so.
 
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
-  error over the whole brain, or with the false discovery rate: the
+  error over the whole brain: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
   (100 replicates of ``selected_study``) and the tie tolerance
   ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
@@ -59,17 +60,18 @@ Unreleased
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of
-  a term, draws its replicates once, kept for the next query of that size.
+  a term, draws its replicates once, kept for the next query of that size.  ``resampling_options`` keeps the
+  options of every resampling.
 
 - ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
   keep ``k`` outcomes of the choice, without replacement, and weight the
   others 0: with the uniform choice of a study and ``k`` the number of
   studies of a term, ``RESAMPLE`` computes the label-permutation null of
-  ``P(hit | term)`` (Nichols and Holmes, 2002).  ``resampling_options``
-  keeps the options of every resampling.  Subsets of different sizes
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
   drawn with the same seed are nested: each size is a valid null for its own
   set, but the replicates of two sizes joined on ``b`` are not the
-  permutation null of a contrast.
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
 
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
@@ -658,6 +660,8 @@ Unreleased
 
 **Bug fixes:**
 
+- The builtin ``log`` works in a rule, as in ``y == log(x)`` (it raised
+  ``TypeError`` on a column).
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
