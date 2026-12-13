@@ -1,0 +1,2162 @@
+[
+ {
+  "id": "F1-2-0",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "FAM215B",
+    "KANSL1-AS1"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes FAM215B and KANSL1-AS1 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-1",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "PPIL1",
+    "RP11-46C24.7"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes PPIL1 and RP11-46C24.7 has evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-2",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "APOC2",
+    "GOLGA8N"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes APOC2 and GOLGA8N has evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-3",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "DOK3",
+    "JAZF1"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes DOK3 and JAZF1 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-4",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "PPP2R2D",
+    "TMEM170B"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes PPP2R2D and TMEM170B has evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-5",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "RP4-799D16.1",
+    "ZDHHC13"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 2 genes RP4-799D16.1 and ZDHHC13 has evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-6",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "C12orf52",
+    "INO80E"
+   ],
+   "D": "LBD"
+  },
+  "split": "dev",
+  "question": "What is the probability that each of the 2 genes C12orf52 and INO80E has evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-2-7",
+  "family": "F1",
+  "knob": 2,
+  "template": "F1-2",
+  "level": "F1-2",
+  "params": {
+   "genes": [
+    "KANSL1",
+    "MAEL"
+   ],
+   "D": "PD"
+  },
+  "split": "dev",
+  "question": "What is the probability that each of the 2 genes KANSL1 and MAEL has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-0",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "C9orf72",
+    "SCFD1",
+    "SLC9A8",
+    "ZNF391"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes C9orf72, SCFD1, SLC9A8 and ZNF391 has evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-1",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "C12orf52",
+    "GOLGA8N",
+    "INO80E",
+    "SLC26A1"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes C12orf52, GOLGA8N, INO80E and SLC26A1 has evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-2",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "ARL17B",
+    "LRRC37A2",
+    "PRSS36",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes ARL17B, LRRC37A2, PRSS36 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-3",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "DND1P1",
+    "RP11-259G18.3",
+    "SIRPB1",
+    "ZSCAN31"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes DND1P1, RP11-259G18.3, SIRPB1 and ZSCAN31 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-4",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "IDUA",
+    "PVRL2",
+    "RNF40",
+    "TYK2"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes IDUA, PVRL2, RNF40 and TYK2 has evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-4-5",
+  "family": "F1",
+  "knob": 4,
+  "template": "F1-4",
+  "level": "F1-4",
+  "params": {
+   "genes": [
+    "FAHD1",
+    "PLEKHM1",
+    "RP11-707O23.5",
+    "STX4"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 4 genes FAHD1, PLEKHM1, RP11-707O23.5 and STX4 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-0",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "ADORA2B",
+    "ARL17A",
+    "ARL17B",
+    "CENPV",
+    "FAM47E",
+    "KANSL1",
+    "OR3A2",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes ADORA2B, ARL17A, ARL17B, CENPV, FAM47E, KANSL1, OR3A2 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-1",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "ARL17B",
+    "KANSL1",
+    "KANSL1-AS1",
+    "LRRC37A",
+    "LRRC37A4P",
+    "NSF",
+    "RP11-259G18.3"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes ARL17A, ARL17B, KANSL1, KANSL1-AS1, LRRC37A, LRRC37A4P, NSF and RP11-259G18.3 has evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-2",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "AC012146.7",
+    "AP000230.1",
+    "ARL17A",
+    "CHRNE",
+    "EARS2",
+    "PRSS36",
+    "PVRIG",
+    "RP11-259G18.3"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes AC012146.7, AP000230.1, ARL17A, CHRNE, EARS2, PRSS36, PVRIG and RP11-259G18.3 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-3",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "CRHR1-IT1",
+    "DGKQ",
+    "HPR",
+    "LRRC37A",
+    "MMRN1",
+    "RP11-259G18.3",
+    "SLC26A1"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes ARL17A, CRHR1-IT1, DGKQ, HPR, LRRC37A, MMRN1, RP11-259G18.3 and SLC26A1 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-4",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "AP4M1",
+    "ARL17A",
+    "CRHR1-IT1",
+    "NSFP1",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "RP11-798G7.6",
+    "RPSA"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes AP4M1, ARL17A, CRHR1-IT1, NSFP1, RP11-259G18.2, RP11-259G18.3, RP11-798G7.6 and RPSA has evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-8-5",
+  "family": "F1",
+  "knob": 8,
+  "template": "F1-8",
+  "level": "F1-8",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "BIN1",
+    "GRIN3B",
+    "IFNAR2",
+    "IL10RB",
+    "INO80E",
+    "LRRC37A2",
+    "LYPD5"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 8 genes ARL17A, BIN1, GRIN3B, IFNAR2, IL10RB, INO80E, LRRC37A2 and LYPD5 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-0",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "AC012146.7",
+    "ACE",
+    "ANXA11",
+    "AP000230.1",
+    "C12orf52",
+    "CEACAM19",
+    "CRHR1-IT1",
+    "DND1P1",
+    "RP11-259G18.2",
+    "SIRPB1",
+    "STX4",
+    "VWA5B2"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes AC012146.7, ACE, ANXA11, AP000230.1, C12orf52, CEACAM19, CRHR1-IT1, DND1P1, RP11-259G18.2, SIRPB1, STX4 and VWA5B2 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-1",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "ARL17B",
+    "CRHR1-IT1",
+    "DND1P1",
+    "KANSL1-AS1",
+    "LRRC37A",
+    "NSFP1",
+    "PLEKHM1",
+    "RP11-259G18.1",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "STX6"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes ARL17A, ARL17B, CRHR1-IT1, DND1P1, KANSL1-AS1, LRRC37A, NSFP1, PLEKHM1, RP11-259G18.1, RP11-259G18.3, RP11-707O23.5 and STX6 has evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-2",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "ANKRD54",
+    "AP000230.1",
+    "APOC2",
+    "ARL17B",
+    "EARS2",
+    "EGFR",
+    "GPC2",
+    "KANSL1-AS1",
+    "SERPINB1",
+    "SNX31",
+    "SNX32",
+    "TBX6"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes ANKRD54, AP000230.1, APOC2, ARL17B, EARS2, EGFR, GPC2, KANSL1-AS1, SERPINB1, SNX31, SNX32 and TBX6 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-3",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "ADORA2B",
+    "ARL17A",
+    "ARL17B",
+    "CENPV",
+    "FAHD1",
+    "GPNMB",
+    "HPR",
+    "LRRC37A",
+    "LRRC37A2",
+    "OR3A2",
+    "PRSS36",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes ADORA2B, ARL17A, ARL17B, CENPV, FAHD1, GPNMB, HPR, LRRC37A, LRRC37A2, OR3A2, PRSS36 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-4",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "CRHR1-IT1",
+    "FAM215B",
+    "FMNL1",
+    "KANSL1",
+    "KANSL1-AS1",
+    "LAMTOR4",
+    "LRRC37A2",
+    "NSFP1",
+    "RP11-259G18.1",
+    "RP11-707O23.5",
+    "RP11-798G7.8"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes ARL17A, CRHR1-IT1, FAM215B, FMNL1, KANSL1, KANSL1-AS1, LAMTOR4, LRRC37A2, NSFP1, RP11-259G18.1, RP11-707O23.5 and RP11-798G7.8 has evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-12-5",
+  "family": "F1",
+  "knob": 12,
+  "template": "F1-12",
+  "level": "F1-12",
+  "params": {
+   "genes": [
+    "CRHR1",
+    "DGKQ",
+    "DND1P1",
+    "MAPT",
+    "MCCC1",
+    "MMRN1",
+    "NUPL2",
+    "PIGL",
+    "RP11-259G18.2",
+    "SNHG9",
+    "TMEM163",
+    "WNT3"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 12 genes CRHR1, DGKQ, DND1P1, MAPT, MCCC1, MMRN1, NUPL2, PIGL, RP11-259G18.2, SNHG9, TMEM163 and WNT3 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-0",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "AC012146.7",
+    "CHRNE",
+    "CRHR1-IT1",
+    "DND1P1",
+    "EARS2",
+    "KANSL1-AS1",
+    "KAT8",
+    "LACTB",
+    "LRRC37A2",
+    "POLR2E",
+    "PRSS36",
+    "RP11-259G18.2",
+    "RP5-874C20.3",
+    "SLC26A1",
+    "SNX32",
+    "ZSCAN31"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes AC012146.7, CHRNE, CRHR1-IT1, DND1P1, EARS2, KANSL1-AS1, KAT8, LACTB, LRRC37A2, POLR2E, PRSS36, RP11-259G18.2, RP5-874C20.3, SLC26A1, SNX32 and ZSCAN31 has evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-1",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "ARHGAP27",
+    "CENPV",
+    "CRHR1-IT1",
+    "DND1P1",
+    "FAM47E",
+    "GPNMB",
+    "KANSL1",
+    "KAT8",
+    "LINC00339",
+    "LRRC37A",
+    "LRRC37A2",
+    "NSFP1",
+    "NUPL2",
+    "RP11-196G11.2",
+    "RP11-259G18.3",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes ARHGAP27, CENPV, CRHR1-IT1, DND1P1, FAM47E, GPNMB, KANSL1, KAT8, LINC00339, LRRC37A, LRRC37A2, NSFP1, NUPL2, RP11-196G11.2, RP11-259G18.3 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-2",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "ARHGAP27",
+    "ARL17A",
+    "ARL17B",
+    "CRHR1-IT1",
+    "DND1P1",
+    "KANSL1",
+    "KANSL1-AS1",
+    "LRRC37A",
+    "LRRC37A4P",
+    "NSFP1",
+    "PLEKHM1",
+    "RP11-259G18.1",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "STX6"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes ARHGAP27, ARL17A, ARL17B, CRHR1-IT1, DND1P1, KANSL1, KANSL1-AS1, LRRC37A, LRRC37A4P, NSFP1, PLEKHM1, RP11-259G18.1, RP11-259G18.2, RP11-259G18.3, RP11-707O23.5 and STX6 has evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-3",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "ADORA2B",
+    "ARL17A",
+    "CRHR1-IT1",
+    "DND1P1",
+    "FAHD1",
+    "FAM200B",
+    "GPNMB",
+    "HPR",
+    "KAT8",
+    "LRRC37A",
+    "NUPL2",
+    "RP11-259G18.3",
+    "SH3GL2",
+    "SLC26A1",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes ADORA2B, ARL17A, CRHR1-IT1, DND1P1, FAHD1, FAM200B, GPNMB, HPR, KAT8, LRRC37A, NUPL2, RP11-259G18.3, SH3GL2, SLC26A1, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-4",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "AC005082.12",
+    "ARSA",
+    "HPR",
+    "KANSL1-AS1",
+    "KAT8",
+    "KLHL7-AS1",
+    "LRRC37A",
+    "LRRC37A2",
+    "MAPT-AS1",
+    "MMRN1",
+    "PRSS36",
+    "RAB7L1",
+    "RP11-259G18.1",
+    "STX4",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes AC005082.12, ARSA, HPR, KANSL1-AS1, KAT8, KLHL7-AS1, LRRC37A, LRRC37A2, MAPT-AS1, MMRN1, PRSS36, RAB7L1, RP11-259G18.1, STX4, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-16-5",
+  "family": "F1",
+  "knob": 16,
+  "template": "F1-16",
+  "level": "F1-16",
+  "params": {
+   "genes": [
+    "ARL17B",
+    "C16orf93",
+    "CRHR1-IT1",
+    "DND1P1",
+    "FAM200B",
+    "HPR",
+    "KANSL1-AS1",
+    "KAT8",
+    "LRRC37A",
+    "LRRC37A2",
+    "NSFP1",
+    "NUPL2",
+    "RP11-196G11.2",
+    "RP11-259G18.2",
+    "RP11-707O23.5",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 16 genes ARL17B, C16orf93, CRHR1-IT1, DND1P1, FAM200B, HPR, KANSL1-AS1, KAT8, LRRC37A, LRRC37A2, NSFP1, NUPL2, RP11-196G11.2, RP11-259G18.2, RP11-707O23.5 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-0",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "ARHGAP27",
+    "ARL17A",
+    "C16orf93",
+    "CRHR1-IT1",
+    "CTSB",
+    "DND1P1",
+    "FAHD1",
+    "GPNMB",
+    "HPR",
+    "KANSL1",
+    "KAT8",
+    "KLHL7-AS1",
+    "MEIOB",
+    "MMRN1",
+    "PRSS36",
+    "RNF40",
+    "RP11-196G11.2",
+    "RP11-259G18.1",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "SLC26A1",
+    "TTC19",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes ARHGAP27, ARL17A, C16orf93, CRHR1-IT1, CTSB, DND1P1, FAHD1, GPNMB, HPR, KANSL1, KAT8, KLHL7-AS1, MEIOB, MMRN1, PRSS36, RNF40, RP11-196G11.2, RP11-259G18.1, RP11-259G18.3, RP11-707O23.5, SLC26A1, TTC19, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-1",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "ARL17B",
+    "ARSA",
+    "C16orf93",
+    "CENPV",
+    "CRHR1-IT1",
+    "DGKQ",
+    "DND1P1",
+    "FAHD1",
+    "FAM200B",
+    "GPNMB",
+    "HPR",
+    "KAT8",
+    "KLHL7-AS1",
+    "LRRC37A",
+    "LRRC37A2",
+    "MMRN1",
+    "NSFP1",
+    "NUPL2",
+    "RP11-196G11.2",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes ARL17A, ARL17B, ARSA, C16orf93, CENPV, CRHR1-IT1, DGKQ, DND1P1, FAHD1, FAM200B, GPNMB, HPR, KAT8, KLHL7-AS1, LRRC37A, LRRC37A2, MMRN1, NSFP1, NUPL2, RP11-196G11.2, RP11-259G18.2, RP11-259G18.3, RP11-707O23.5 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-2",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "AC005082.12",
+    "CRHR1",
+    "FAHD1",
+    "FAM215B",
+    "HPR",
+    "HSD3B7",
+    "KANSL1-AS1",
+    "LRRC37A",
+    "LRRK2",
+    "MAPT-AS1",
+    "MMRN1",
+    "NCOR1",
+    "NUPL2",
+    "RN7SL199P",
+    "RP11-196G11.2",
+    "RP11-293E1.1",
+    "RP11-798G7.7",
+    "RPS26P8",
+    "SPPL2C",
+    "STX4",
+    "WNT3",
+    "ZNF184",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes AC005082.12, CRHR1, FAHD1, FAM215B, HPR, HSD3B7, KANSL1-AS1, LRRC37A, LRRK2, MAPT-AS1, MMRN1, NCOR1, NUPL2, RN7SL199P, RP11-196G11.2, RP11-293E1.1, RP11-798G7.7, RPS26P8, SPPL2C, STX4, WNT3, ZNF184, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-3",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "AC074117.10",
+    "ARL17B",
+    "CENPV",
+    "CRHR1-IT1",
+    "CTD-2020K17.1",
+    "ELOVL7",
+    "FAM200B",
+    "FMNL1",
+    "HPR",
+    "KANSL1-AS1",
+    "KAT8",
+    "LINC00339",
+    "LRRC37A",
+    "LRRC37A4P",
+    "MMRN1",
+    "PLEKHM1",
+    "RAB7L1",
+    "RP11-259G18.1",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "RP11-798G7.8",
+    "SLC26A1",
+    "TMEM175",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes AC074117.10, ARL17B, CENPV, CRHR1-IT1, CTD-2020K17.1, ELOVL7, FAM200B, FMNL1, HPR, KANSL1-AS1, KAT8, LINC00339, LRRC37A, LRRC37A4P, MMRN1, PLEKHM1, RAB7L1, RP11-259G18.1, RP11-259G18.3, RP11-707O23.5, RP11-798G7.8, SLC26A1, TMEM175 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-4",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "ADORA2B",
+    "CENPV",
+    "DGKQ",
+    "DND1P1",
+    "FAHD1",
+    "FAM200B",
+    "FAM47E",
+    "GPNMB",
+    "HPR",
+    "KLHL7-AS1",
+    "LRRC37A",
+    "LRRC37A2",
+    "LRRC37A4P",
+    "MMRN1",
+    "NUPL2",
+    "PDLIM2",
+    "PLEKHM1",
+    "PRSS36",
+    "RP11-259G18.1",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "SH3GL2",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes ADORA2B, CENPV, DGKQ, DND1P1, FAHD1, FAM200B, FAM47E, GPNMB, HPR, KLHL7-AS1, LRRC37A, LRRC37A2, LRRC37A4P, MMRN1, NUPL2, PDLIM2, PLEKHM1, PRSS36, RP11-259G18.1, RP11-259G18.2, RP11-259G18.3, SH3GL2, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-5",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "AC005082.12",
+    "ARL17A",
+    "ARL17B",
+    "ARSA",
+    "CENPV",
+    "CRHR1-IT1",
+    "DND1P1",
+    "FAHD1",
+    "FAM200B",
+    "HPR",
+    "KAT8",
+    "LRRC37A",
+    "LRRC37A2",
+    "LRRC37A4P",
+    "MAPT-AS1",
+    "MMRN1",
+    "NUPL2",
+    "RAB7L1",
+    "RP11-259G18.1",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "STX4",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that each of the 24 genes AC005082.12, ARL17A, ARL17B, ARSA, CENPV, CRHR1-IT1, DND1P1, FAHD1, FAM200B, HPR, KAT8, LRRC37A, LRRC37A2, LRRC37A4P, MAPT-AS1, MMRN1, NUPL2, RAB7L1, RP11-259G18.1, RP11-259G18.2, RP11-259G18.3, RP11-707O23.5, STX4 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-6",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "ARL17A",
+    "CENPV",
+    "CRHR1-IT1",
+    "DND1P1",
+    "FAHD1",
+    "FAM200B",
+    "GPNMB",
+    "HPR",
+    "KANSL1-AS1",
+    "KLHL7-AS1",
+    "LINC00339",
+    "LRRC37A",
+    "LRRC37A2",
+    "LRRC37A4P",
+    "MMRN1",
+    "NUPL2",
+    "PLEKHM1",
+    "RP11-259G18.1",
+    "RP11-259G18.2",
+    "RP11-259G18.3",
+    "RP11-707O23.5",
+    "STX4",
+    "ZNF391",
+    "ZSWIM7"
+   ],
+   "D": "PD"
+  },
+  "split": "dev",
+  "question": "What is the probability that each of the 24 genes ARL17A, CENPV, CRHR1-IT1, DND1P1, FAHD1, FAM200B, GPNMB, HPR, KANSL1-AS1, KLHL7-AS1, LINC00339, LRRC37A, LRRC37A2, LRRC37A4P, MMRN1, NUPL2, PLEKHM1, RP11-259G18.1, RP11-259G18.2, RP11-259G18.3, RP11-707O23.5, STX4, ZNF391 and ZSWIM7 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F1-24-7",
+  "family": "F1",
+  "knob": 24,
+  "template": "F1-24",
+  "level": "F1-24",
+  "params": {
+   "genes": [
+    "AC005082.12",
+    "ARHGAP27",
+    "ARL17A",
+    "ARSA",
+    "C16orf93",
+    "CENPV",
+    "CTSB",
+    "FAM200B",
+    "KANSL1-AS1",
+    "KAT8",
+    "LINC00339",
+    "LRRC37A2",
+    "LRRC37A4P",
+    "MAPT-AS1",
+    "MMRN1",
+    "NSFP1",
+    "NUPL2",
+    "PRSS36",
+    "RAB7L1",
+    "RNF40",
+    "RP11-259G18.1",
+    "RP11-259G18.3",
+    "TTC19",
+    "ZNF391"
+   ],
+   "D": "PD"
+  },
+  "split": "dev",
+  "question": "What is the probability that each of the 24 genes AC005082.12, ARHGAP27, ARL17A, ARSA, C16orf93, CENPV, CTSB, FAM200B, KANSL1-AS1, KAT8, LINC00339, LRRC37A2, LRRC37A4P, MAPT-AS1, MMRN1, NSFP1, NUPL2, PRSS36, RAB7L1, RNF40, RP11-259G18.1, RP11-259G18.3, TTC19 and ZNF391 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?"
+ },
+ {
+  "id": "F2-3-0",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "GOLGA6L10",
+    "MIS12",
+    "ZDHHC6"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes GOLGA6L10, MIS12 and ZDHHC6 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-1",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "RP11-46C24.7",
+    "RP4-799D16.1",
+    "ZDHHC13"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes RP11-46C24.7, RP4-799D16.1 and ZDHHC13 have evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-2",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "INO80E",
+    "RNF40",
+    "TNRC6A"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes INO80E, RNF40 and TNRC6A have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-3",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "BZRAP1",
+    "RP11-455F5.4",
+    "SLC39A13"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes BZRAP1, RP11-455F5.4 and SLC39A13 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-4",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "METTL1",
+    "UBA7",
+    "WHAMM"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes METTL1, UBA7 and WHAMM have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-5",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "MDFIC",
+    "PPIL1",
+    "ZC3H3"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 3 genes MDFIC, PPIL1 and ZC3H3 have evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-6",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "DGKQ",
+    "PPP4C",
+    "PVRL2"
+   ],
+   "D": "LBD"
+  },
+  "split": "dev",
+  "question": "What is the probability that at least 2 of the 3 genes DGKQ, PPP4C and PVRL2 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-3-7",
+  "family": "F2",
+  "knob": 3,
+  "template": "F2-3",
+  "level": "F2-3",
+  "params": {
+   "genes": [
+    "B4GALNT1",
+    "DEGS1",
+    "GLI4"
+   ],
+   "D": "ALS"
+  },
+  "split": "dev",
+  "question": "What is the probability that at least 2 of the 3 genes B4GALNT1, DEGS1 and GLI4 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-0",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "AC016725.4",
+    "AP000230.1",
+    "GRN",
+    "RRP12"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes AC016725.4, AP000230.1, GRN and RRP12 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-1",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "AC069282.6",
+    "LSG1",
+    "RP11-46C24.7",
+    "SCN2B"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes AC069282.6, LSG1, RP11-46C24.7 and SCN2B have evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-2",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "CDC37",
+    "EFNA3",
+    "RP11-455F5.3",
+    "SNCA"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes CDC37, EFNA3, RP11-455F5.3 and SNCA have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-3",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "DENND6B",
+    "PLXNB2",
+    "RP11-804H8.6",
+    "ZNF391"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes DENND6B, PLXNB2, RP11-804H8.6 and ZNF391 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-4",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "CHRM2",
+    "FAM43A",
+    "MRGPRX2",
+    "SLC45A4"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes CHRM2, FAM43A, MRGPRX2 and SLC45A4 have evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-4-5",
+  "family": "F2",
+  "knob": 4,
+  "template": "F2-4",
+  "level": "F2-4",
+  "params": {
+   "genes": [
+    "GOLGA8N",
+    "HSD3B7",
+    "PVRL2",
+    "RP11-1000B6.3"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 2 of the 4 genes GOLGA8N, HSD3B7, PVRL2 and RP11-1000B6.3 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-0",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "C12orf52",
+    "C16orf93",
+    "GAK",
+    "ICAM3",
+    "RNF40",
+    "RP11-67M1.1"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes C12orf52, C16orf93, GAK, ICAM3, RNF40 and RP11-67M1.1 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-1",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "CBY1",
+    "FMNL1",
+    "FNBP4",
+    "LILRB1",
+    "TMEM259",
+    "USP32P2"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes CBY1, FMNL1, FNBP4, LILRB1, TMEM259 and USP32P2 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-2",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "C9orf72",
+    "DENND6B",
+    "SLC9A8",
+    "TRIP11",
+    "WDR66",
+    "ZNF391"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes C9orf72, DENND6B, SLC9A8, TRIP11, WDR66 and ZNF391 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-3",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "AC069282.6",
+    "MDFIC",
+    "PPIL1",
+    "SCN2B",
+    "SUV420H1",
+    "ZDHHC13"
+   ],
+   "D": "FTD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes AC069282.6, MDFIC, PPIL1, SCN2B, SUV420H1 and ZDHHC13 have evidence for frontotemporal dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-4",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "APOC4",
+    "GOLGA8O",
+    "INO80E",
+    "RITA1",
+    "RNF40",
+    "SLC26A1"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes APOC4, GOLGA8O, INO80E, RITA1, RNF40 and SLC26A1 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-6-5",
+  "family": "F2",
+  "knob": 6,
+  "template": "F2-6",
+  "level": "F2-6",
+  "params": {
+   "genes": [
+    "AC062029.1",
+    "COA6",
+    "MAP3K14",
+    "RP11-259G18.2",
+    "TAF6",
+    "ZNF3"
+   ],
+   "D": "PSP"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 3 of the 6 genes AC062029.1, COA6, MAP3K14, RP11-259G18.2, TAF6 and ZNF3 have evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-0",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "AZGP1",
+    "CCDC6",
+    "CR1",
+    "CTD-2384B9.1",
+    "LRRC37A4P",
+    "RP11-521O16.1",
+    "SERPINB1",
+    "STAG3L5P"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes AZGP1, CCDC6, CR1, CTD-2384B9.1, LRRC37A4P, RP11-521O16.1, SERPINB1 and STAG3L5P have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-1",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "BCL7A",
+    "C9orf72",
+    "HEMK1",
+    "MESDC2",
+    "PLEC",
+    "PLOD2",
+    "PLXNB2",
+    "TMEM170B"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes BCL7A, C9orf72, HEMK1, MESDC2, PLEC, PLOD2, PLXNB2 and TMEM170B have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-2",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "CEACAM19",
+    "CHRNA2",
+    "DGKQ",
+    "LRRC37A",
+    "LRRC37A2",
+    "PGAP6",
+    "SERPINB1",
+    "UHRF1BP1"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes CEACAM19, CHRNA2, DGKQ, LRRC37A, LRRC37A2, PGAP6, SERPINB1 and UHRF1BP1 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-3",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "DENND6B",
+    "GPX3",
+    "HRNR",
+    "MESDC2",
+    "NLRP1",
+    "PIGW",
+    "RP1-153G14.4",
+    "ZDHHC6"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes DENND6B, GPX3, HRNR, MESDC2, NLRP1, PIGW, RP1-153G14.4 and ZDHHC6 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-4",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "APOC4",
+    "FDX2",
+    "GOLGA8N",
+    "IDUA",
+    "PICK1",
+    "PRSS36",
+    "RITA1",
+    "SLC26A1"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes APOC4, FDX2, GOLGA8N, IDUA, PICK1, PRSS36, RITA1 and SLC26A1 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-8-5",
+  "family": "F2",
+  "knob": 8,
+  "template": "F2-8",
+  "level": "F2-8",
+  "params": {
+   "genes": [
+    "AP4M1",
+    "DCAF16",
+    "GDPD3",
+    "IGHGP",
+    "RP11-388M20.6",
+    "RP5-874C20.3",
+    "TREML4",
+    "ZNF192P1"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 4 of the 8 genes AP4M1, DCAF16, GDPD3, IGHGP, RP11-388M20.6, RP5-874C20.3, TREML4 and ZNF192P1 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-0",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "AC009506.1",
+    "AP2M1",
+    "CLN5",
+    "CRHR1-IT1",
+    "EPHX2",
+    "KLF16",
+    "LRRFIP2",
+    "MARK4",
+    "SEZ6L2",
+    "STX6",
+    "TUBG2",
+    "ZCWPW1"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes AC009506.1, AP2M1, CLN5, CRHR1-IT1, EPHX2, KLF16, LRRFIP2, MARK4, SEZ6L2, STX6, TUBG2 and ZCWPW1 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-1",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "B4GALNT1",
+    "C9orf72",
+    "CHERP",
+    "FAM173A",
+    "NFASC",
+    "PLXNB2",
+    "PPP2R2D",
+    "RP11-716O23.2",
+    "SIRT5",
+    "WDR66",
+    "WHAMM",
+    "ZFYVE28"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes B4GALNT1, C9orf72, CHERP, FAM173A, NFASC, PLXNB2, PPP2R2D, RP11-716O23.2, SIRT5, WDR66, WHAMM and ZFYVE28 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-2",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "CCDC6",
+    "DGKQ",
+    "GOLGA8O",
+    "LGMN",
+    "PVRL2",
+    "RNF40",
+    "RP11-455F5.3",
+    "TMEM175",
+    "TYK2",
+    "YPEL3",
+    "YTHDC2",
+    "ZNF668"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes CCDC6, DGKQ, GOLGA8O, LGMN, PVRL2, RNF40, RP11-455F5.3, TMEM175, TYK2, YPEL3, YTHDC2 and ZNF668 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-3",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "AC093673.5",
+    "ADAMTS1",
+    "CRIPAK",
+    "KLC3",
+    "LACTB",
+    "LAMTOR4",
+    "MARK4",
+    "RP11-345J4.5",
+    "RP11-73M18.8",
+    "RRP12",
+    "SETD1A",
+    "ZSCAN12"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes AC093673.5, ADAMTS1, CRIPAK, KLC3, LACTB, LAMTOR4, MARK4, RP11-345J4.5, RP11-73M18.8, RRP12, SETD1A and ZSCAN12 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-4",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "C12orf52",
+    "C16orf93",
+    "DGKQ",
+    "GOLGA8N",
+    "IDUA",
+    "INO80E",
+    "RP11-196G11.2",
+    "RP11-455F5.3",
+    "RP13-616I3.1",
+    "SLC26A1",
+    "STX1B",
+    "TMEM175"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes C12orf52, C16orf93, DGKQ, GOLGA8N, IDUA, INO80E, RP11-196G11.2, RP11-455F5.3, RP13-616I3.1, SLC26A1, STX1B and TMEM175 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-12-5",
+  "family": "F2",
+  "knob": 12,
+  "template": "F2-12",
+  "level": "F2-12",
+  "params": {
+   "genes": [
+    "AC005606.15",
+    "AC106782.20",
+    "BCL7C",
+    "FDFT1",
+    "ILDR2",
+    "KAT8",
+    "METTL13",
+    "NCOR1",
+    "PTCH1",
+    "SNAP47",
+    "TMEM163",
+    "ZC3H7B"
+   ],
+   "D": "PD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 6 of the 12 genes AC005606.15, AC106782.20, BCL7C, FDFT1, ILDR2, KAT8, METTL13, NCOR1, PTCH1, SNAP47, TMEM163 and ZC3H7B have evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-0",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "DENND6B",
+    "EEF1AKMT3",
+    "G2E3",
+    "GOLGA6L10",
+    "GPX3",
+    "HEMK1",
+    "MIS12",
+    "NSMAF",
+    "OSTN",
+    "PDLIM2",
+    "PRSS3",
+    "SLC9A8",
+    "TMEM97",
+    "UBXN2B",
+    "ZDHHC6",
+    "ZNF184"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes DENND6B, EEF1AKMT3, G2E3, GOLGA6L10, GPX3, HEMK1, MIS12, NSMAF, OSTN, PDLIM2, PRSS3, SLC9A8, TMEM97, UBXN2B, ZDHHC6 and ZNF184 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-1",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "APOC1",
+    "DGKQ",
+    "EFNA3",
+    "HSD3B7",
+    "IDUA",
+    "INO80E",
+    "KAT8",
+    "PVRL2",
+    "RITA1",
+    "RNF40",
+    "RP11-889L3.1",
+    "SHC2",
+    "SLC26A1",
+    "TOMM40",
+    "TYK2",
+    "YPEL3"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes APOC1, DGKQ, EFNA3, HSD3B7, IDUA, INO80E, KAT8, PVRL2, RITA1, RNF40, RP11-889L3.1, SHC2, SLC26A1, TOMM40, TYK2 and YPEL3 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-2",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "ADAM15",
+    "APOC1",
+    "APOC1P1",
+    "APOC2",
+    "APOC4",
+    "APOE",
+    "CCSER1",
+    "CSNK1G2",
+    "DOC2A",
+    "FAM57B",
+    "GAK",
+    "ICAM3",
+    "RP11-67M1.1",
+    "SLC8B1",
+    "SRCAP",
+    "VCAN"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes ADAM15, APOC1, APOC1P1, APOC2, APOC4, APOE, CCSER1, CSNK1G2, DOC2A, FAM57B, GAK, ICAM3, RP11-67M1.1, SLC8B1, SRCAP and VCAN have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-3",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "ARHGAP27",
+    "CDK10",
+    "CLPTM1",
+    "EGFR",
+    "ERCC2",
+    "FGFRL1",
+    "IL10RB",
+    "ITGA9",
+    "LACTB",
+    "LRRC37A",
+    "PCGF3",
+    "POLR2E",
+    "RHOH",
+    "TP53INP1",
+    "ZNF155",
+    "ZSCAN31"
+   ],
+   "D": "AD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes ARHGAP27, CDK10, CLPTM1, EGFR, ERCC2, FGFRL1, IL10RB, ITGA9, LACTB, LRRC37A, PCGF3, POLR2E, RHOH, TP53INP1, ZNF155 and ZSCAN31 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-4",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "AP3B2",
+    "BCL7A",
+    "C3orf18",
+    "C9orf72",
+    "HEMK1",
+    "MESDC2",
+    "PLEC",
+    "PLOD2",
+    "PLXNB2",
+    "PPP2R2D",
+    "PPP6R2",
+    "SCFD1",
+    "SLC9A8",
+    "TMEM170B",
+    "USP35",
+    "ZNF391"
+   ],
+   "D": "ALS"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes AP3B2, BCL7A, C3orf18, C9orf72, HEMK1, MESDC2, PLEC, PLOD2, PLXNB2, PPP2R2D, PPP6R2, SCFD1, SLC9A8, TMEM170B, USP35 and ZNF391 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-5",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "APOC1",
+    "CCDC6",
+    "DGKQ",
+    "EFNA3",
+    "HSD3B7",
+    "INO80E",
+    "PRSS36",
+    "PVRL2",
+    "RITA1",
+    "RNF40",
+    "RP11-889L3.1",
+    "SLC26A1",
+    "TAOK2",
+    "TOMM40",
+    "TYK2",
+    "YPEL3"
+   ],
+   "D": "LBD"
+  },
+  "split": "scored",
+  "question": "What is the probability that at least 8 of the 16 genes APOC1, CCDC6, DGKQ, EFNA3, HSD3B7, INO80E, PRSS36, PVRL2, RITA1, RNF40, RP11-889L3.1, SLC26A1, TAOK2, TOMM40, TYK2 and YPEL3 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-6",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "C12orf52",
+    "C16orf93",
+    "DGKQ",
+    "GOLGA8N",
+    "IDUA",
+    "INO80E",
+    "RNF40",
+    "RP11-196G11.2",
+    "RP11-455F5.3",
+    "RP11-67M1.1",
+    "RP13-616I3.1",
+    "SLC26A1",
+    "STX1B",
+    "TMEM175",
+    "TYK2",
+    "YPEL3"
+   ],
+   "D": "LBD"
+  },
+  "split": "dev",
+  "question": "What is the probability that at least 8 of the 16 genes C12orf52, C16orf93, DGKQ, GOLGA8N, IDUA, INO80E, RNF40, RP11-196G11.2, RP11-455F5.3, RP11-67M1.1, RP13-616I3.1, SLC26A1, STX1B, TMEM175, TYK2 and YPEL3 have evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F2-16-7",
+  "family": "F2",
+  "knob": 16,
+  "template": "F2-16",
+  "level": "F2-16",
+  "params": {
+   "genes": [
+    "C9orf72",
+    "DENND6B",
+    "EEF1AKMT3",
+    "GOLGA6L10",
+    "GPX3",
+    "HEMK1",
+    "MIS12",
+    "NSMAF",
+    "OSTN",
+    "PDLIM2",
+    "PRSS3",
+    "SCFD1",
+    "SLC9A8",
+    "TMEM97",
+    "UBXN2B",
+    "ZDHHC6"
+   ],
+   "D": "ALS"
+  },
+  "split": "dev",
+  "question": "What is the probability that at least 8 of the 16 genes C9orf72, DENND6B, EEF1AKMT3, GOLGA6L10, GPX3, HEMK1, MIS12, NSMAF, OSTN, PDLIM2, PRSS3, SCFD1, SLC9A8, TMEM97, UBXN2B and ZDHHC6 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?"
+ },
+ {
+  "id": "F3-2-0",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Treprostinil",
+   "H": "Nutritional and Metabolic Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Treprostinil succeeds for at least one indication that is 'Nutritional and Metabolic Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-1",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Fludarabine Phosphate",
+   "H": "Autoimmune Diseases of the Nervous System"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Fludarabine Phosphate succeeds for at least one indication that is 'Autoimmune Diseases of the Nervous System' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-2",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Albuterol",
+   "H": "Neuromuscular Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Albuterol succeeds for at least one indication that is 'Neuromuscular Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-3",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Clobetasol Propionate",
+   "H": "Skin Diseases, Vesiculobullous"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Clobetasol Propionate succeeds for at least one indication that is 'Skin Diseases, Vesiculobullous' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-4",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Lorazepam",
+   "H": "Dementia"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Lorazepam succeeds for at least one indication that is 'Dementia' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-5",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Cobimetinib",
+   "H": "Neoplasms, Nerve Tissue"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Cobimetinib succeeds for at least one indication that is 'Neoplasms, Nerve Tissue' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-6",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Vemurafenib",
+   "H": "Lung Diseases"
+  },
+  "split": "dev",
+  "question": "What is the probability that the drug Vemurafenib succeeds for at least one indication that is 'Lung Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-2-7",
+  "family": "F3",
+  "knob": 2,
+  "template": "F3-2",
+  "level": "F3-2",
+  "params": {
+   "x": "Vorinostat",
+   "H": "Urologic Neoplasms"
+  },
+  "split": "dev",
+  "question": "What is the probability that the drug Vorinostat succeeds for at least one indication that is 'Urologic Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-0",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Colchicine",
+   "H": "Virus Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Colchicine succeeds for at least one indication that is 'Virus Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-1",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Sirolimus",
+   "H": "Respiratory Tract Neoplasms"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Sirolimus succeeds for at least one indication that is 'Respiratory Tract Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-2",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Dabigatran",
+   "H": "Pathologic Processes"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Dabigatran succeeds for at least one indication that is 'Pathologic Processes' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-3",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Olaparib",
+   "H": "Breast Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Olaparib succeeds for at least one indication that is 'Breast Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-4",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Axitinib",
+   "H": "Genital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Axitinib succeeds for at least one indication that is 'Genital Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-4-5",
+  "family": "F3",
+  "knob": 4,
+  "template": "F3-4",
+  "level": "F3-4",
+  "params": {
+   "x": "Levodopa",
+   "H": "Eye Diseases, Hereditary"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Levodopa succeeds for at least one indication that is 'Eye Diseases, Hereditary' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-0",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Ixabepilone",
+   "H": "Female Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Ixabepilone succeeds for at least one indication that is 'Female Urogenital Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-1",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Imatinib Mesylate",
+   "H": "Female Urogenital Diseases and Pregnancy Complications"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Imatinib Mesylate succeeds for at least one indication that is 'Female Urogenital Diseases and Pregnancy Complications' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-2",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Fludarabine Phosphate",
+   "H": "Digestive System Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Fludarabine Phosphate succeeds for at least one indication that is 'Digestive System Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-3",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Lenvatinib",
+   "H": "Female Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Lenvatinib succeeds for at least one indication that is 'Female Urogenital Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-4",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Imatinib Mesylate",
+   "H": "Male Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Imatinib Mesylate succeeds for at least one indication that is 'Male Urogenital Diseases' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ },
+ {
+  "id": "F3-8-5",
+  "family": "F3",
+  "knob": 8,
+  "template": "F3-8",
+  "level": "F3-8",
+  "params": {
+   "x": "Bortezomib",
+   "H": "Neoplasms, Germ Cell and Embryonal"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Bortezomib succeeds for at least one indication that is 'Neoplasms, Germ Cell and Embryonal' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?"
+ }
+]

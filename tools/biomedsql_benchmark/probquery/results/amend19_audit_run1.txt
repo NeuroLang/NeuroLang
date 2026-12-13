@@ -1,0 +1,142 @@
+# Amendment 19 pre-step: transcript audit of the Amendment 18 run-1 records
+(from the result files; scored questions of all 20 templates; right = |answer-gold|<=1e-3)
+
+## Records per cell
+  qwen s1     120 records, 80 right
+  qwen s1e    120 records, 82 right
+  qwen s1x    120 records, 63 right
+  qwen s3     82 records, 63 right
+  qwen q0     120 records, 66 right
+  qwen qg     120 records, 63 right
+  sonnet s1e  120 records, 118 right
+  sonnet s3   120 records, 110 right
+  sonnet qg   98 records, 71 right
+
+## Method of the correct SQL answers (S1, S1E, S1X, Sonnet S1E)
+  cell        right  closed form  enumeration        typed outside (lis outside (com     sampling
+  qwen s1        80            1            0           32           46            1            0
+  qwen s1e       82           38            2           12            8           22            0
+  qwen s1x       63           32            2            1            5           23            0
+  sonnet s1e    118           53           31            3           11           20            0
+  S3 (qwen, sonnet): every correct answer is ProvSQL by construction.
+
+## Correct SQL answers by method and lineage bin (all SQL cells pooled)
+  (the denominator is every question of the bin in the pooled SQL cells)
+  bin    questions  right  closed form  enumeration        typed outside (lis outside (com     sampling
+  1-5          140    128           27            1            9           45           46            0
+  6-10          64     45           31            2            4            4            4            0
+  11-20        108     70           30            7           14            8           11            0
+  21-30        112     77           30           18           14           11            4            0
+  31-64         56     23            6            7            7            2            1            0
+
+## Accuracy vs lineage size, per arm (right / questions with a record)
+  cell                   1-5           6-10          11-20          21-30          31-64
+  qwen s1      31/35 = 0.886   9/16 = 0.562  16/27 = 0.593  18/28 = 0.643   6/14 = 0.429
+  qwen s1e     32/35 = 0.914  11/16 = 0.688  15/27 = 0.556  19/28 = 0.679   5/14 = 0.357
+  qwen s1x     30/35 = 0.857   9/16 = 0.562  12/27 = 0.444  12/28 = 0.429   0/14 = 0.000
+  qwen s3      21/21 = 1.000    5/7 = 0.714  12/20 = 0.600  19/25 = 0.760    6/9 = 0.667
+  qwen q0      29/35 = 0.829  11/16 = 0.688  11/27 = 0.407  11/28 = 0.393   4/14 = 0.286
+  qwen qg      23/35 = 0.657   9/16 = 0.562  12/27 = 0.444  12/28 = 0.429   7/14 = 0.500
+  sonnet s1e   35/35 = 1.000  16/16 = 1.000  27/27 = 1.000  28/28 = 1.000  12/14 = 0.857
+  sonnet s3    32/35 = 0.914  16/16 = 1.000  24/27 = 0.889  26/28 = 0.929  12/14 = 0.857
+  sonnet qg    28/30 = 0.933    6/9 = 0.667  13/24 = 0.542  18/26 = 0.692    6/9 = 0.667
+  bins hold 1-5: 64, 6-10: 42, 11-20: 55, 21-30: 49, 31-64: 30 of the 240 gold entries (scored split is 120 of them)
+
+## Accuracy vs lineage size, per template and arm (right of the questions with a record)
+  T    lin med lin max     qwen s1    qwen s1e    qwen s1x     qwen s3     qwen q0     qwen qg  sonnet s1e   sonnet s3   sonnet qg
+  H1        25      31         3/6         3/6         2/6         5/6         1/6         5/6         6/6         6/6         6/6
+  H2        29      43         5/6         2/6         1/6         5/6         0/6         4/6         6/6         6/6         6/6
+  H3        21      30         4/6         4/6         1/6         5/6         6/6         6/6         6/6         6/6         6/6
+  H4        29      64         2/6         2/6         2/6         2/6         3/6         4/6         5/6         3/6         3/6
+  H5        23      37         1/6         2/6         0/6         5/6         0/6         0/6         6/6         4/6         0/6
+  H6         3       3         5/6         5/6         6/6         6/6         6/6         6/6         6/6         6/6         6/6
+  H7         3       5         5/6         6/6         6/6         6/6         6/6         6/6         6/6         6/6         6/6
+  H8         9      28         6/6         6/6         5/6         5/6         4/6         6/6         6/6         6/6         6/6
+  H9        13      21         4/6         5/6         5/6         5/6         4/6         0/6         6/6         6/6         2/6
+  H10       17      23         3/6         2/6         2/6         2/6         1/6         1/6         6/6         6/6         3/6
+  H11       23      33         3/6         3/6         2/6         1/6         2/6         0/6         6/6         6/6         0/6
+  H12       23      44         3/6         4/6         1/6         6/6         5/6         5/6         6/6         6/6         6/6
+  H13        8      12         6/6         5/6         4/6         6/6         4/6         0/6         6/6         5/6         3/6
+  H14       15      30         5/6         5/6         6/6         4/4         2/6         2/6         6/6         4/6         5/6
+  H15        9      30         4/6         5/6         3/6         0/0         6/6         6/6         6/6         6/6         6/6
+  H16        2       3         6/6         5/6         5/6         0/0         5/6         1/6         6/6         5/6         6/6
+  H17       18      21         3/6         4/6         3/6         0/0         1/6         2/6         6/6         6/6         1/2
+  H18        9      17         4/6         6/6         2/6         0/0         3/6         3/6         6/6         5/6         0/0
+  H19       43      53         3/6         3/6         1/6         0/0         1/6         0/6         5/6         6/6         0/0
+  H20        6       9         5/6         5/6         6/6         0/0         6/6         6/6         6/6         6/6         0/0
+
+## Within-template correlation of correctness with lineage (qwen S1E, run 1)
+  mean lineage of right vs wrong questions per template (templates with both)
+  H1   right n= 3 mean lineage  23.3   wrong n= 3 mean lineage  23.7
+  H2   right n= 2 mean lineage  27.5   wrong n= 4 mean lineage  33.2
+  H3   right n= 4 mean lineage  22.0   wrong n= 2 mean lineage  12.0
+  H4   right n= 2 mean lineage  20.0   wrong n= 4 mean lineage  32.8
+  H5   right n= 2 mean lineage  29.0   wrong n= 4 mean lineage  21.5
+  H6   right n= 5 mean lineage   2.6   wrong n= 1 mean lineage   2.0
+  H9   right n= 5 mean lineage  11.0   wrong n= 1 mean lineage  13.0
+  H10  right n= 2 mean lineage  17.0   wrong n= 4 mean lineage  15.0
+  H11  right n= 3 mean lineage  20.7   wrong n= 3 mean lineage  24.3
+  H12  right n= 4 mean lineage  32.2   wrong n= 2 mean lineage  16.0
+  H13  right n= 5 mean lineage   7.6   wrong n= 1 mean lineage   4.0
+  H14  right n= 5 mean lineage   9.8   wrong n= 1 mean lineage  30.0
+  H15  right n= 5 mean lineage  12.2   wrong n= 1 mean lineage   9.0
+  H16  right n= 5 mean lineage   2.2   wrong n= 1 mean lineage   3.0
+  H17  right n= 4 mean lineage  14.2   wrong n= 2 mean lineage  19.0
+  H19  right n= 3 mean lineage  30.0   wrong n= 3 mean lineage  47.7
+  H20  right n= 5 mean lineage   6.0   wrong n= 1 mean lineage   6.0
+
+## Wrong answers of the SQL cells: kind (none / wrong value)
+  qwen s1     no answer 1, wrong value 39
+  qwen s1e    no answer 1, wrong value 37
+  qwen s1x    no answer 27, wrong value 30
+  sonnet s1e  no answer 0, wrong value 2
+
+## No-answer reasons, S2 and S3 cells (error text, first 60 chars)
+  qwen q0: 'no final answer after N steps' x27; 'N rows, not one' x6; 'No valid query after N steps.' x2
+  qwen qg: 'no final answer after N steps' x42; 'No valid query after N steps.' x3; 'N rows, not one' x1
+  qwen s3: 'N rows, not one' x6; 'no number in the answer row' x1; 'no query ran without error' x1
+  sonnet s3: 'N rows, not one' x6
+  sonnet qg: 'no final answer after N steps' x19; 'N rows, not one' x1
+
+## No answer by step exhaustion (steps >= 25, the MAX_STEPS of arms.py) vs other
+  qwen s1     no answer   1 of 120, of which at the step cap 1
+  qwen s1e    no answer   1 of 120, of which at the step cap 1
+  qwen s1x    no answer  27 of 120, of which at the step cap 1
+  qwen s3     no answer   8 of 82, of which at the step cap 0
+  qwen q0     no answer  35 of 120, of which at the step cap 29
+  qwen qg     no answer  46 of 120, of which at the step cap 45
+  sonnet s1e  no answer   0 of 120, of which at the step cap 0
+  sonnet s3   no answer   6 of 120, of which at the step cap 0
+  sonnet qg   no answer  20 of 98, of which at the step cap 19
+
+## List-price cost per question, mean (USD, from the usage field of the records)
+  qwen s1     mean 0.1868 over 120 records, total 22.41
+  qwen s1e    mean 0.1892 over 120 records, total 22.70
+  qwen s1x    mean 0.1475 over 120 records, total 17.71
+  qwen s3     mean 0.1802 over 82 records, total 14.78
+  qwen q0     mean 0.4012 over 120 records, total 48.15
+  qwen qg     mean 0.5089 over 120 records, total 61.06
+  sonnet s1e  mean 0.0618 over 120 records, total 7.42
+  sonnet s3   mean 0.0611 over 120 records, total 7.33
+  sonnet qg   mean 0.4666 over 98 records, total 45.73
+
+## Ids per class (for hand checks)
+  qwen s1 / closed form (1): H1-1
+  qwen s1 / outside (computing query) (1): H18-1
+  qwen s1 / outside (listing query) (46): H10-0, H10-3, H11-4, H12-4, H13-0, H13-1, H13-3, H14-0, H14-1, H14-4, H15-1, H15-2, H15-3, H15-5, H16-0, H16-1, H16-2, H16-3, H16-4, H16-5, H18-0, H18-2, H18-5, H19-4, H2-3, H20-1, H20-3, H20-5, H3-1, H3-3, H3-5, H5-4, H6-0, H6-1, H6-2, H6-3, H7-0, H7-1, H7-5, H8-0 ...
+  qwen s1 / typed (32): H1-0, H1-5, H10-2, H11-0, H11-3, H12-1, H12-5, H13-2, H13-4, H13-5, H14-2, H14-5, H17-0, H17-4, H17-5, H19-1, H19-3, H2-0, H2-1, H2-4, H2-5, H20-0, H20-2, H3-0, H4-0, H4-5, H6-5, H7-3, H7-4, H9-1, H9-3, H9-4
+  qwen s1e / closed form (38): H1-0, H1-1, H1-5, H10-0, H10-2, H11-0, H11-3, H11-4, H12-3, H12-5, H13-0, H13-1, H13-2, H13-4, H15-0, H15-1, H15-2, H15-3, H15-5, H17-0, H17-3, H18-0, H18-1, H18-2, H18-3, H18-5, H19-1, H20-0, H20-1, H20-3, H20-4, H3-0, H3-1, H3-3, H3-5, H4-5, H5-0, H9-4
+  qwen s1e / enumeration (2): H17-4, H2-1
+  qwen s1e / outside (computing query) (22): H14-0, H14-3, H14-5, H16-4, H16-5, H17-5, H19-4, H5-4, H6-0, H6-1, H6-3, H6-4, H7-0, H7-1, H7-3, H7-4, H7-5, H8-0, H8-1, H8-2, H8-3, H8-4
+  qwen s1e / outside (listing query) (8): H16-0, H16-1, H16-3, H20-5, H6-5, H7-2, H8-5, H9-0
+  qwen s1e / typed (12): H12-0, H12-2, H13-5, H14-2, H14-4, H18-4, H19-3, H2-2, H4-0, H9-1, H9-2, H9-5
+  qwen s1x / closed form (32): H1-1, H1-5, H10-0, H10-2, H11-3, H11-4, H12-4, H13-1, H13-2, H13-3, H13-4, H15-1, H15-2, H15-3, H17-3, H17-4, H18-0, H18-5, H19-4, H20-0, H20-1, H20-2, H20-3, H20-4, H20-5, H4-0, H4-5, H9-0, H9-1, H9-2, H9-4, H9-5
+  qwen s1x / enumeration (2): H17-2, H3-5
+  qwen s1x / outside (computing query) (23): H14-0, H14-1, H14-2, H14-3, H14-4, H14-5, H16-5, H6-0, H6-1, H6-2, H6-3, H6-4, H6-5, H7-0, H7-1, H7-2, H7-3, H7-4, H7-5, H8-0, H8-1, H8-3, H8-4
+  qwen s1x / outside (listing query) (5): H16-0, H16-1, H16-3, H16-4, H8-2
+  qwen s1x / typed (1): H2-2
+  sonnet s1e / closed form (53): H1-0, H1-1, H10-0, H10-1, H10-2, H10-3, H10-4, H10-5, H11-0, H11-1, H11-3, H11-5, H12-3, H13-0, H13-1, H13-2, H13-3, H13-4, H13-5, H15-0, H15-1, H15-2, H15-3, H15-4, H15-5, H17-0, H17-1, H17-2, H17-3, H17-4, H17-5, H18-0, H18-5, H19-0, H20-0, H20-1, H20-2, H20-3, H20-4, H20-5 ...
+  sonnet s1e / enumeration (31): H1-3, H1-4, H1-5, H11-2, H11-4, H12-0, H12-1, H12-2, H12-4, H12-5, H18-1, H18-2, H18-3, H18-4, H19-3, H19-4, H19-5, H2-1, H2-2, H2-3, H2-4, H2-5, H3-2, H4-2, H4-3, H4-5, H5-1, H5-2, H5-3, H5-4, H5-5
+  sonnet s1e / outside (computing query) (20): H14-0, H14-2, H14-3, H14-4, H16-2, H6-0, H6-1, H6-3, H6-5, H7-0, H7-1, H7-2, H7-3, H7-4, H7-5, H8-0, H8-1, H8-2, H8-3, H8-5
+  sonnet s1e / outside (listing query) (11): H14-1, H14-5, H16-0, H16-1, H16-3, H16-4, H16-5, H19-1, H6-2, H6-4, H8-4
+  sonnet s1e / typed (3): H1-2, H2-0, H5-0

@@ -52,7 +52,7 @@ def qfile(stem):
 OPENROUTER = "openrouter.ai" in BASE_URL
 ANTHROPIC = os.environ.get("PQ_PROVIDER") == "anthropic"
 MAX_TOKENS = 8000
-MAX_STEPS = 25
+MAX_STEPS = int(os.environ.get("PQ_MAX_STEPS", "25"))   # amendment 19: 50 only in the sensitivity cells
 TEMPERATURE = 0.0
 # The list price of PROTOCOL.md's amendment, USD per million tokens.
 PRICE = {"input": 2.0, "output": 10.0}

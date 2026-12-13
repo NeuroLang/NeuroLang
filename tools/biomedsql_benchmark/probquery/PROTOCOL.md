@@ -1282,3 +1282,231 @@ approval before writing Amendment 18 (the scored runs, its hypotheses and readin
 **Files (new only).** `sql_strict_agent.py`, `amend18_strict_runs.py`, `amend18_scored_runs.py` (the runner), `margaret/a18s_client.sbatch`, `amend18_capability.py`, `amend18.py` (reads only result files; writes `results/amend18_analysis.txt` and `results/amend18_macros.tex`), the hashes in `results/amend18_hashes.txt`, `PROTOCOL18.at`.
 
 **Not claimed whatever comes out:** that a gap on the kept templates generalises; that run 1 is typical (the repeats say how far); that Sonnet's cell is comparable to qwen's beyond the same questions and arms; that an arm that cannot answer is wrong about the engine.
+
+## Amendment 19, before any scored model call (2026-12-13): a difficulty sweep on frozen question families, qwen-3.8-27b and Sonnet 5.5
+
+Approved by the user on 2026-12-13 (text, models qwen and Sonnet, F3 kept, grids as written; STOP B decisions on 2026-12-11). Every number below is read from a file named beside it; nothing is typed from memory.
+
+### Question
+
+Amendment 18 left the SQL arms near the ceiling for Sonnet (S1E, see the right
+column of `results/amend19_audit_run1.txt`, "Accuracy vs lineage size") and left
+the NeuroLang arms limited by two things that are not the engine: the step cap
+and non-liftable queries. Amendment 19 asks: **as one difficulty knob grows on
+frozen question families, where does each arm stop answering correctly, and why?**
+The unit of evidence stays the question; the knob is the only thing that varies
+inside a family.
+
+### What already exists, said before the runs
+
+From `results/amend19_audit_run1.txt` (script `audit_a18_run1.py`, no model call,
+run-1 records of Amendment 18, read-only):
+
+1. **How correct SQL answers were produced.** The audit classes every correct
+   S1/S1E/S1X answer as closed form, enumeration in SQL, typed values copied from
+   printed rows, outside the final query, or sampling. Its table by lineage bin
+   shows the mix by bin. No correct answer uses in-SQL sampling and the SQL arms
+   do not call ProvSQL (a ProvSQL call is an error there). ProvSQL is reached only
+   by the S3 arm.
+2. **Lineage is small and weakly tied to correctness inside a template.** The
+   audit's per-template table and its right-vs-wrong lineage lines show it. The
+   realized lineage of Amendment 18 is capped at 80 rows by `questions_hard.py`.
+3. **The step cap decides most no-answers of the NeuroLang arms.** The audit
+   section "No answer by step exhaustion" gives, per cell, the no-answers that hit
+   `MAX_STEPS = 25` of `arms.py`.
+4. **Heuristics.** The method classes are regexes plus re-execution of the final
+   query; the audit writes the ids of every class so any class can be read by
+   hand. A query that computes but does not reproduce the answer is reported as
+   "outside (computing query)", not as a method.
+
+### Design
+
+#### Frozen question families (written before any dev run, hashed)
+
+Each family is one question text with one integer knob. Gene sets are drawn, as
+in `geneset_pool` of `questions_hard.py`, from the evidence of one QTL dataset for
+a disease, so the genes share reliability rows (that sharing is what makes the
+probability not a product).
+
+| Family | Text (knob in braces) | Closed form exists in SQL? | Lifted NeuroLang |
+|---|---|---|---|
+| F1 | each of the {n} genes has evidence for D in a reliable QTL dataset (generalises H1) | no (shared datasets); enumeration or inclusion-exclusion | answered in A18 (H1) |
+| F2 | at least ceil(n/2) of the {n} genes have evidence for D in a reliable QTL dataset (generalises H2/H5) | no | refused NonLiftable in A18 (H2, H5) |
+| F3 (control, conditional) | the drug succeeds for at least one indication under a heading with {m} indicated headings below it (generalises H6) | yes, 1 - prod(1-p) | answered in A18 (H6) |
+
+F3 is kept only if the dev feasibility script finds at least 6 admissible
+instances for at least 4 grid values; otherwise it is dropped and the drop is
+recorded in the dev file before any scored call. F2's k = ceil(n/2) is a fixed
+function of the knob, so it stays one knob.
+
+#### Knob grid (fixed before the dev run)
+
+* F1: n in {2, 4, 8, 12, 16, 24}.
+* F2: n in {3, 4, 6, 8, 12, 16}.
+* F3: m in {2, 4, 8, 16, 32}.
+
+Admissibility of an instance (script `draw_sweep.py`, no model call): exact
+gold by BDD (as `hard_algebra.exact_bdd`), Monte Carlo cross-check within the
+existing tolerance, answer in [0.02, 0.98], lineage at most 600 rows. The 80-row
+cap of Amendment 18 is lifted for this sweep and the lifting is reported. A grid
+cell with fewer than 6 admissible instances is dropped by the script before any
+scored call, and the realized grid is written to
+`results/amend19_realized_grid.txt`. The realized lineage and the number of
+distinct datasets touched are recorded per instance and used as a second axis in
+the analysis; the knob is the pre-registered axis.
+
+6 instances per cell, drawn with a fixed seed, stratified over diseases as far as
+the pools allow. D is part of the instance, not of the knob.
+
+#### Arms and models (unchanged: arms never change inside an amendment)
+
+Arms S1E, S3, Q0, QG, S1X as frozen in Amendment 18 (`results/amend18_hashes.txt`
+and `amend18a_hashes.txt` checked by `git diff` on the harness). S1 (plain SQL) is
+dropped from this sweep to save cost; its record stays in Amendment 18. Models:
+qwen-3.8-27b on ILAAS for all arms; Sonnet 5.5 for S1E, S3 and QG (the cells run
+in Amendment 18). The model set is both, as the user decided.
+
+#### Refusals and no-answers are their own category
+
+Every record gets one outcome: right, wrong value, no answer (step cap), no
+answer (other error), refused by the solver (NeuroLang NonLiftable / NotUnate,
+ProvSQL timeout), or not run. Accuracy is reported on three denominators, all
+printed: all questions of the cell; questions the arm attempted to answer (not a
+solver refusal); the common subset. A refusal that grows with the knob is reported
+as a solver-coverage finding and never as an accuracy loss of the model.
+
+#### Common-subset comparison
+
+Contrasts between two arms use only the questions on which both arms produced
+an outcome other than "not run" and, for the engine arms, not a solver refusal;
+the number of questions excluded and their outcomes are printed beside each
+contrast. A second reading keeps refusals as wrong. Both readings are printed;
+neither vetoes the other, as in amendment 18.
+
+#### Step limit
+
+Primary reading: the frozen 25-step limit. Sensitivity reading: the same arm with
+a 50-step limit on the questions where the 25-step run ended at the cap, run on
+those questions only, reported separately. The sensitivity run is a separate
+cell label, never merged into the primary numbers. It changes no prompt, no
+guidance and no engine code; it changes the one constant `MAX_STEPS` through an
+environment variable that the harness reads, and `git diff` of the harness is
+checked and printed.
+
+#### Readings (pre-registered, from files only)
+
+Script `amend19.py` reads only result files and writes
+`results/amend19_analysis.txt` and `results/amend19_macros.tex`.
+
+* R1: accuracy per arm and cell with 95% question-bootstrap intervals, per family,
+  against the knob (a table and a plot).
+* R2: the knob value at which an arm's accuracy first falls below 0.5 of its
+  accuracy at the lowest knob value (reported as "not reached" when it does not).
+* R3: refusal and no-answer rates per cell by outcome category.
+* R4: paired contrasts QG - S1E, QG - S3, S3 - S1E, on the common subset and with
+  refusals kept as wrong, per family, with McNemar counts.
+* R5: method audit of correct SQL answers per cell (the `audit_a18_run1.py`
+  classes, now on this sweep) against the knob.
+* R6: step-cap sensitivity (25 vs 50) on the QG and Q0 cells.
+
+#### Predictions written before the runs (not verdicts)
+
+P1: SQL enumeration (bitmask over datasets) stops working once the datasets
+touched pass the point where `2^m` worlds exceed the query timeout, and the
+accuracy of S1E falls there; closed-form families (F3) show no such fall.
+P2: F2 shows NeuroLang refusals growing with n only through NonLiftable, not a
+change with n; if the refusal rate depends on n, it is a coverage finding.
+P3: ProvSQL (S3) stays exact while it answers; its failures are timeouts and
+"rows, not one" format errors.
+A prediction that fails is reported as failed.
+
+#### Gates and STOPs
+
+* Dev: the sweep draw is checked first (gold by BDD, Monte Carlo cross-check, the
+  realized grid) with no model call. A dev run of the 10 dev questions per arm (drawn as dev split, never scored) checks
+  that the harness runs and each arm can answer at the lowest knob value.
+  Gate: every arm answers at least half of the lowest-knob dev questions
+  without a harness error; otherwise STOP, no scored call.
+* STOP A (done): the user approved the text and the model set.
+* STOP B (done): realized grid, `results/amend19_realized_grid.txt`.
+* STOP C: the dev results and the dev gate, before any scored call.
+* Commit, `PROTOCOL19.at` timestamp, push, user's approval, then the scored jobs.
+* Final report: what was done, files changed, commits, deviations and why.
+
+#### Files (new only; earlier `results/` stay read-only)
+
+`margaret/a19_client.sbatch`, `draw_sweep.py`,
+`amend19_runs.py`, `amend19.py`, `audit_a18_run1.py` (already written),
+`results/amend19_audit_run1.{txt,json}`, `results/amend19_realized_grid.txt`,
+`results/amend19_analysis.txt`, `results/amend19_macros.tex`, a `RESULTS.md`
+section. No edit to the paper draft is part of this amendment; any later edit is
+marked visibly in the PDF.
+
+#### Cost and resources
+
+The per-question list-price cost of every cell is in the last section of
+`results/amend19_audit_run1.txt`. The cost of the sweep is that mean times the
+number of realized questions per cell, computed by `amend19_runs.py --plan`
+before any scored call and written to `results/amend19_plan.txt`. Mac jobs take
+the shared heavy lock (at most 4 workers, 4 ILAAS clients). S3 runs on Margaret
+in one scratch dir for the task; ProvSQL at lineage up to 600 rows may exceed the
+300 s timeout, which is an outcome, not a deviation. Margaret quota is tight: the
+sweep writes only result JSONL there and nothing is deleted without asking.
+
+### Risks named by Fable's review
+
+1. The BDD gold must stay exact across the grid. The draw script fails closed:
+   an instance whose BDD exceeds its node cap or whose Monte Carlo estimate
+   disagrees with the BDD beyond 3 standard errors is dropped and listed.
+2. If refusals grow with the knob, that is a solver-coverage finding (reported
+   in R3), not a benchmark finding.
+
+
+### Added after Fable's plan (coordinator summary)
+
+* No third developer-authored hard set: the families above are generalisations of
+  H1, H2/H5, H6, with one knob each. H1-H20 and the 25-template results stay as the
+  small-scale regime.
+* Option G ("data too large to print"): a variant of F1/F2 in which the evidence
+  rows of the n genes exceed the row limit the SQL tool prints (`MAX_ROWS` of
+  `sql_agent.py`), so the model cannot copy rows into the query or its head. It
+  is the same families and grid; only the number of printed rows differs. Offered
+  as an option, not chosen by the user and not included.
+* Rejected, with reasons: tiny probabilities or a 1e-6 tolerance (looks tuned
+  against Monte Carlo); a new domain (highest cost); outside-written templates
+  (calendar time, kept as a later option).
+* Course-change rules, fixed now: if Sonnet S1E stays exact (accuracy within the
+  common subset not below its lowest-knob value minus its interval) at the largest
+  realized lineage, the claim shifts to guarantees (exactness without model
+  arithmetic, cost, variance, refusing instead of answering wrongly) and R3/R5 and
+  cost per question become the headline readings. If the BDD gold or the
+  admissible-instance pools run out before SQL degrades, the sweep has no usable
+  range and is reported as such.
+
+#### Said before the runs: what changed from the plan after the draw (all from files; no model call)
+
+Source: `results/amend19_realized_grid.txt` (script `draw_sweep.py`), approved by
+the user at STOP B (F3 kept as a small control; saturation of datasets accepted).
+
+* Gold of F1 and F2 is an exact dynamic programme over the 2^n subsets of satisfied
+  genes (independent datasets; each reliable dataset adds its genes independently),
+  not the BDD: the BDD exhausted memory on shared datasets (the draft's named risk 1,
+  met at n = 4). The BDD is kept as a cross-check where lineage is at most 35 rows;
+  Monte Carlo checks every instance (3 standard errors); a failing instance is
+  dropped and listed in the grid file. F3 gold is by BDD.
+* Realized grid: the cells and their kept counts are in the grid file. F3 is kept
+  for m in {2, 4, 8} only (the cells m = 16 and 32 were dropped by script: answers out
+  of range). From n = 8 the instances touch 26-27 of the 28 reliability datasets, so
+  beyond n = 8 the knob grows the number of evidence rows, not the number of shared
+  datasets; realized lineage and datasets touched are the second axis (R1).
+* 90 scored and 10 dev questions (dev: the extra instances of the lowest and highest
+  cells of each family). The dev gate applies to the dev questions of the lowest cells.
+* Step limit: the one harness change is `MAX_STEPS = int(os.environ.get("PQ_MAX_STEPS",
+  "25"))` in `arms.py` (default unchanged); it is made, hashed and `git diff`-checked
+  in the amendment's commit, never in a running worktree.
+* Runner: `amend19_runs.py` (plan, dev, scored; refuses to run without
+  `PROTOCOL19.at`). The plan file `results/amend19_plan.txt` has the cost per cell.
+  Untested until the dev run.
+* S3 (ProvSQL) on Margaret needs `margaret/a19_client.sbatch` (a copy of
+  `a18_client.sbatch` with `PQ_SET=sweep`, the template `agentdb_a18`, and the
+  sweep question files copied into one new scratch dir); written in the amendment's commit. Margaret quota is tight, so only the result files stay there.
