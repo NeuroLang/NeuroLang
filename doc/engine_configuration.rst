@@ -44,18 +44,6 @@ may specify the following keys, all of them optional:
   fetched into the data directory (``extract: true`` uncompresses an
   archive, a list of member names extracts only those members; ``name`` is
   the file's name when the URL has none, ``md5`` its checksum)
-- ``tractogram`` — ``{path, subsample, step, seed}``, for an engine whose
-  ``datalog_init`` loads the whole-brain tractogram file ``path`` (relative
-  to the data directory; usually one of its ``downloads``) with
-  ``.load_tractogram(id, path)``: how the bundle of the browser's REPL
-  (``doc/make_repl_bundle.py``) reduces it to ship it.  It replaces the file
-  in the data it ships by its subsample, at the same path and in the same
-  format (``.tck`` or ``.trk``), ``subsample`` streamlines drawn at random
-  with the seed ``seed`` (default 0), each thinned to every ``step``-th point
-  (default 1) and its last, so that the engine's program is the same there.
-  The engine itself loads the file whole, wherever it runs; the entry is read
-  by the bundle only (``neurosynth_iit``: 15,000 of the 37,980 streamlines of
-  the IIT Human Brain Atlas v3's ``IIT3mean.tck``, ``step: 3``)
 - ``templates`` — MNI templates fetched with nilearn or TemplateFlow,
   optionally registered as a ``predicate(i, j, k)`` of non-zero voxels
 - ``atlases`` — declarative atlas loading (``destrieux``, ``schaefer``,
@@ -478,10 +466,8 @@ the resolution alone, so remove the files (``--clear``) if the template
 changes.
 
 The files hold arrays, an image and text, nothing of Python or of a version of
-numpy or pandas, so the terminal REPL and the REPL in the browser read the same
-ones, whichever implementation of Python wrote them. The engine itself cannot
-be kept: its expressions cannot be pickled, and a snapshot of the memory of
-Pyodide is 780 MB (270 MB compressed).
+numpy or pandas, so any implementation of Python reads the ones another wrote.
+The engine itself cannot be kept: its expressions cannot be pickled.
 
 The tables an engine's rules derive from its source tables while it is built
 are kept apart, as Arrow files of ``DATA_DIR/derived_tables``, one directory
@@ -496,8 +482,7 @@ same data (``neurostore``, ``neurostore_iit``) find the same file. A file
 kept is read memory-mapped, in under a second, its columns views of it, whose
 pages the processes reading it share and the system may drop and read again
 when memory is short. Only the build keeps them: a session's own rules
-derive their tables as they are, and the browser, whose data zip does not
-carry them, derives them too. Remove the directory to find them again.
+derive their tables as they are. Remove the directory to find them again.
 
 The large source tables of the build are kept there the same way, each named
 by a checksum of what it is found from, which is all it depends on: the
@@ -510,18 +495,13 @@ studies (by the files of the release, the grid and the options). The next
 build maps them rather than reading the arrays of ``engine_cache`` into
 Python objects and finding them again. The tables held as Python objects
 (the regions of an atlas) are not kept. ``build_engine(...,
-map_tables=False)`` builds without any of them, as the build of the
-browser's bundle and ``python -m neurolang_apps.utils.engine_cache`` do: the
-files the browser reads are then all written.
+map_tables=False)`` builds without any of them.
 
 ``python -m neurolang_apps.utils.engine_cache ENGINE -d DATA_DIR -r MM`` builds
 the engine at the resolution it will be used with, so that the tables are
 kept; ``--list`` lists them and ``--clear`` removes them;
 ``neurolang-query --no-engine-cache`` builds the engine without reading or
-writing them. The build of the browser's bundle (``doc/make_repl_bundle.py``,
-run by the documentation workflow) keeps them in the data zip, 3.6 MB, builds
-the engine from them and without them to check that the trimmed data suffices
-for both, and stops if it kept none.
+writing them.
 
 Sharing configuration between engines
 -------------------------------------

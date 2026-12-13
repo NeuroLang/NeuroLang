@@ -3,19 +3,15 @@
 Serving the REPL
 ================
 
-The REPL page (:file:`doc/_static/repl`) runs in a browser.  NeuroLang
-answers it in one of two places:
+The REPL page (:file:`doc/_static/repl`) runs in a browser, and
+``neurolang-repl-serve`` answers it with NeuroLang in its own Python: the
+engines with all their analyses, as fast as the machine, and, with a users
+file, a session of its own for each tab of each user, the AI assistant's
+keys kept on the server, an admin console and the ratings stored with the
+user who rates.  The public server, https://neurolang.inria.fr, is one.
 
-- **in the browser**, on Pyodide, from a bundle of NeuroLang's wheels and
-  an engine's data: ``neurolang-repl-serve`` without ``--local``;
-- **on a server**, in its Python, with ``neurolang-repl-serve --local``:
-  the engines with all their analyses, as fast as the machine, and, with a
-  users file, a session of its own for each tab of each user, the AI
-  assistant's keys kept on the server, an admin console and the ratings
-  stored with the user who rates.
-
-This page is about the second: how to set up such a server for a group of
-people.  `Running the page of a checkout`_, at the end, is how to run it for
+This page is about how to set up such a server for a group of people.
+`Running the page of a checkout`_, at the end, is how to run it for
 development.
 
 .. contents:: On this page
@@ -1346,35 +1342,11 @@ Queries wait for long
 Running the page of a checkout
 ------------------------------
 
-The REPL in the browser runs NeuroLang on Pyodide, from a static page.  To run that of your checkout on your machine:
+To run the page of your checkout on your machine::
 
-.. code-block:: bash
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --data-dir neurolang_data
 
-   uv run --extra apps neurolang-repl-serve
-
-The first run builds the page's bundle (NeuroLang's wheels and the data of
-the ``neurosynth`` engine, a few minutes) in
-:file:`~/.cache/neurolang/repl-site`; later runs serve it at once,
-``--rebuild`` builds it again from the checkout, and ``--clear`` removes the
-bundle built before and then builds it from nothing (the text embeddings
-below are kept).  The page opens at
-``http://localhost:8766/_static/repl/index.html``; the browser loads Pyodide
-from its CDN.  ``--host 0.0.0.0 --server-name NAME`` serves the other
-machines of the network, which reach it by NAME,
-``--port`` changes the port, ``--no-browser`` does not open the page, and
-``--help`` lists the options.  The command is that of the workspace's root
-project (:file:`tools/serve_repl`).
-
-CI does not build the REPL in the browser: the public server,
-https://neurolang.inria.fr, serves it.  To try the REPL of a branch, build it
-locally with ``neurolang-repl-serve``, as above.
-
-The same page can run NeuroLang in the Python of this machine rather than
-in the browser::
-
-   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --local --data-dir neurolang_data
-
-builds no bundle: the page's worker (``local_worker.js``) sends what it is
+The page's worker (:file:`local_worker.js`) sends what it is
 asked to the server, which builds the engine from ``--data-dir`` (by default
 ``neurolang_data``, as ``neurolang-query``), with all of its analyses
 (``lift``, ``ratios``...) unless ``--light``, and runs the page's REPL
@@ -1395,12 +1367,3 @@ at most.
 To serve it to a group of users, with HTTPS, accounts, the AI assistant's
 keys and a service, see `Quick start`_, `HTTPS`_, `Who may use it`_,
 `Guests`_ and `Running as a service`_.
-
-``query_similarity`` needs the text embeddings in the bundle: the SPECTER2
-query model and the embeddings of the studies.  They are kept in
-:file:`~/.cache/neurolang/repl-embeddings` (``--embeddings``) and made
-there, the first time, by a build with torch: ``uv run --extra apps --extra
-embeddings neurolang-repl-serve --rebuild``, which downloads SPECTER2 and the
-abstracts of the studies from PubMed and embeds them (minutes on a GPU,
-longer on a CPU).  Without them the page works, but ``query_similarity``
-says that it was built without them.

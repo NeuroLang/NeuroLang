@@ -1,14 +1,12 @@
 """
 The REPL of the browser's page, run by this machine's Python.
 
-The page (``doc/_static/repl``) runs NeuroLang in its worker, on Pyodide,
-within the memory a tab is given. When its ``bundle.json`` says
-``"backend": "local"``, as ``neurolang-repl-serve --local`` writes it, the
-page starts ``local_worker.js`` instead, which sends what the page asks to
-the server, and so to a :class:`LocalBackend`: the engine is built by this
-machine's Python from its data directory, with all of its analyses, and the
-REPL is the page's own, :class:`~.web.WebRepl`, whose replies the page
-shows as it does those of Pyodide.
+The page (``doc/_static/repl``) starts ``local_worker.js``, which sends
+what the page asks to the server (its ``bundle.json`` says ``"backend":
+"local"``, as ``neurolang-repl-serve`` writes it), and so to a
+:class:`LocalBackend`: the engine is built by this machine's Python from its
+data directory, with all of its analyses, and the REPL is the page's own,
+:class:`~.web.WebRepl`, whose replies the page shows.
 
 What the REPL tells while it works (the steps of a build, of the AI
 assistant) goes to every page listening (:meth:`LocalBackend.listen`), the
@@ -31,7 +29,7 @@ from neurolang_apps.utils.tui.interrupt import _raise_in_thread
 
 
 def reply_payload(reply: web.Reply) -> dict:
-    """Return *reply* as the page takes it, as ``worker.js`` gives it."""
+    """Return *reply* as the page takes it, as ``local_worker.js`` gives it."""
     return {
         "html": reply.html, "viewers": reply.viewers,
         "failed": reply.failed, "tables": reply.tables,

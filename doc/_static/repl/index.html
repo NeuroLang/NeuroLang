@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuroLang interactive query REPL, in your browser</title>
-<meta name="description" content="NeuroLang's interactive query REPL, neurolang-query -i, running entirely in your browser: Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, with nothing to install.">
+<meta name="description" content="NeuroLang's interactive query REPL, neurolang-query -i, in your browser: Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases.">
 <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <script>
@@ -17,7 +17,7 @@
   })();
 </script>
 <meta property="og:title" content="NeuroLang interactive query REPL, in your browser">
-<meta property="og:description" content="Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, running entirely in your browser.">
+<meta property="og:description" content="Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, in your browser.">
 <link rel="icon" href="../logo/favicon/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../logo/favicon/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="../logo/favicon/apple-touch-icon.png">
@@ -309,12 +309,10 @@
   .guide-doc .note { white-space: pre-wrap; }
   #guide-filter { width: 100%; margin-bottom: .45rem; }
 
-  /* The engine and the version. */
+  /* The engine. */
   #engine-details > summary { font-size: .8125rem; color: var(--muted); font-weight: 500; }
   #engine-details[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   #engine-details[open] > summary { margin-bottom: .1rem; }
-  #version { font-size: .8125rem; color: var(--muted); }
-  #version input { min-width: 0; flex: 1 1 9rem; }
   #banner { overflow: auto; max-height: 22rem; background: var(--term); border-radius: var(--radius); color: #e8eef9; } /* the engine's banner: its relations scroll */
   #banner > div { padding: .6rem .8rem; }
   #banner:empty { display: none; }
@@ -725,16 +723,11 @@
 
     <section class="card">
       <details id="engine-details" class="disclosure">
-        <summary>Engine and version</summary>
-        <p class="note">The engine here leaves out the precomputed analyses <code>lift</code>, <code>relative_risk</code>, <code>uniformity</code> and <code>ratios</code>: they need several GB, more than a browser tab is given. Add <code>?engine=full</code> to the address to build them on a machine with the memory; the terminal command has them. The first query using <code>query_similarity</code> downloads the SPECTER2 query model and the embeddings of the studies, about 310 MB.</p>
+        <summary>Engine</summary>
+        <p class="note">The engine here leaves out the precomputed analyses <code>lift</code>, <code>relative_risk</code>, <code>uniformity</code> and <code>ratios</code>: they need several GB, more than a browser tab is given. Add <code>?engine=full</code> to the address to build them on a machine with the memory; the terminal command has them.</p>
         <p class="note"><strong>Neurosynth + tracts</strong> (<code>?engine=neurosynth_iit</code>) adds to the studies of Neurosynth the whole-brain tractogram of the IIT Human Brain Atlas v3, 15,000 of its 37,980 streamlines chosen at random and thinned, indexed by the atlas's Desikan&ndash;Killiany wmparc (labels of FreeSurfer's colour LUT), and tract_querier's bundles (<code>uf</code>, <code>af</code>, <code>cst</code>&hellip;) as Datalog rules. Its licence, and the sources of the data of every engine, are in the <a href="credits.html#neurosynth_iit">credits</a>.</p>
         <div id="banner"></div>
-        <form id="version" class="row">
-          NeuroLang from <input name="repo" value="NeuroLang/NeuroLang" aria-label="GitHub repository" spellcheck="false">
-          at <input name="ref" placeholder="branch, tag or commit" aria-label="Branch, tag or commit" spellcheck="false">
-          <button class="ghost">Run this version</button>
-          <span id="version-summary" class="note"></span>
-        </form>
+        <p class="note">NeuroLang runs in the Python of this machine.</p>
       </details>
     </section>
   </div>
@@ -749,7 +742,7 @@
     <div class="empty">
       <div id="boot">
         <div class="boot-track" aria-hidden="true"></div>
-        <p class="note">The first start takes about 30 s: it loads Python, the engine and its data (Neurosynth, Neurosynth + tracts or NeuroStore, as the selector at the top says), which the browser keeps for the next visit.</p>
+        <p class="note">The first start can take a while: the server loads the engine and its data (Neurosynth, Neurosynth + tracts or NeuroStore, as the selector at the top says).</p>
       </div>
       <div class="empty-ready">
         <div class="empty-busy"><h3>Running…</h3><p>The answer comes here as a table. If it has regions or studies, the Brain tab then shows it on the brain. The status above says how long it has lasted.</p></div>

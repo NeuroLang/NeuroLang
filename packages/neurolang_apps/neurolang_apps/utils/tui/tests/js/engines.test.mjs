@@ -1,20 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bundleEngines, dataParts, defaultEngine, engineChoice, joinParts, withEngine } from "../../../../../../../doc/_static/repl/engines.js";
+import { bundleEngines, defaultEngine, engineChoice, withEngine } from "../../../../../../../doc/_static/repl/engines.js";
 
 const bundle = {
-  wheels: [], default: "neurosynth",
+  backend: "local", default: "neurosynth",
   engines: {
-    neurosynth: { label: "Neurosynth", data: "a.zip", files: {} },
-    neurostore: { label: "NeuroStore", data: "b.zip", files: {} },
+    neurosynth: { label: "Neurosynth" },
+    neurostore: { label: "NeuroStore" },
   },
 };
 const params = (query) => new URLSearchParams(query);
 
-test("a bundle from before the choice has the engine neurosynth", () => {
-  const old = { wheels: [], data: "n.zip", files: { x: ["y"] } };
-  assert.deepEqual(bundleEngines(old), { neurosynth: { label: "Neurosynth", data: "n.zip", files: { x: ["y"] } } });
-  assert.equal(defaultEngine(old), "neurosynth");
+test("a bundle without engines has the engine neurosynth", () => {
+  assert.deepEqual(bundleEngines({}), { neurosynth: { label: "Neurosynth" } });
+  assert.equal(defaultEngine({}), "neurosynth");
 });
 
 test("the engine asked for is started, else the default", () => {
@@ -33,18 +32,10 @@ test("an engine that the bundle left out is not offered", () => {
 });
 
 test("the address keeps the other options and names a non-default engine", () => {
-  const next = withEngine(params("ref=main&repo=a/b"), "neurostore", bundle);
+  const next = withEngine(params("other=main"), "neurostore", bundle);
   assert.equal(next.get("engine"), "neurostore");
-  assert.equal(next.get("ref"), "main");
+  assert.equal(next.get("other"), "main");
   const back = withEngine(next, "neurosynth", bundle);
   assert.equal(back.has("engine"), false);
-  assert.equal(back.get("repo"), "a/b");
-});
-
-test("the data of an engine is a zip or its parts, joined", () => {
-  assert.deepEqual(dataParts({ data: "a.zip" }), ["a.zip"]);
-  assert.deepEqual(dataParts({ data: ["a.zip.0", "a.zip.1"] }), ["a.zip.0", "a.zip.1"]);
-  const one = new Uint8Array([1, 2]);
-  assert.equal(joinParts([one]), one);
-  assert.deepEqual([...joinParts([one, new Uint8Array([3]), new Uint8Array([4, 5])])], [1, 2, 3, 4, 5]);
+  assert.equal(back.get("other"), "main");
 });

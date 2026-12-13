@@ -1,6 +1,6 @@
 // A stand-in for the engine of the REPL page, to look at its live states
-// without Pyodide or the data: it replaces `Worker` and `fetch` and replays
-// canned messages of the protocol of worker.js. Classic script, injected in
+// without the server or the data: it replaces `Worker` and `fetch` and replays
+// canned messages of the protocol of local_worker.js. Classic script, injected in
 // the head by build.mjs before the page's own. The state shown is the
 // `?state=NAME` of the address (see STATES below).
 (() => {
@@ -121,7 +121,7 @@
   const json = (value, ok = true) => Promise.resolve({ ok, json: async () => value, text: async () => JSON.stringify(value) });
   window.fetch = (url, options) => {
     const name = String(url).split("/").pop();
-    if (name === "bundle.json") return json({ engines: { neurosynth: { label: "Neurosynth", data: "x.zip" }, neurostore: { label: "NeuroStore", data: "y.zip" } }, default: "neurosynth" });
+    if (name === "bundle.json") return json({ backend: "local", engines: { neurosynth: { label: "Neurosynth", data: "x.zip" }, neurostore: { label: "NeuroStore", data: "y.zip" } }, default: "neurosynth" });
     if (name === "feedback.json") return json({ url: "x", doc: "y" });
     if (name === "highlight.json") return json({}, false);
     if (String(url).startsWith("https://")) return Promise.reject(new TypeError("offline"));

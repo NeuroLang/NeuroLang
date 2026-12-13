@@ -1,16 +1,16 @@
 // The engines the page offers, from the bundle (bundle.json), and the one the
 // page's address asks for: ?engine=neurostore. `?engine=full` asks for the
-// default engine with its precomputed analyses (see worker.js).
+// default engine with its precomputed analyses.
 
-// The engines of the bundle, by name, with their label; a bundle from before
-// the choice has the one engine, neurosynth.
+// The engines of the bundle, by name, with their label; a bundle without any
+// (not loaded) has the one engine, neurosynth.
 export function bundleEngines(bundle) {
   if (bundle.engines && Object.keys(bundle.engines).length) {
     return Object.fromEntries(
       Object.entries(bundle.engines).map(([name, entry]) => [name, { ...entry, label: entry.label || name }]),
     );
   }
-  return { neurosynth: { label: "Neurosynth", data: bundle.data, files: bundle.files ?? {} } };
+  return { neurosynth: { label: "Neurosynth" } };
 }
 
 export function defaultEngine(bundle) {
@@ -34,22 +34,4 @@ export function withEngine(params, name, bundle) {
   if (name === defaultEngine(bundle)) next.delete("engine");
   else next.set("engine", name);
   return next;
-}
-
-// The urls of the data of an engine: one zip, or its parts, which the page
-// joins (GitHub takes no file of more than 100 MB).
-export function dataParts(entry) {
-  return [].concat(entry.data);
-}
-
-// The bytes of *chunks* (Uint8Arrays) as one.
-export function joinParts(chunks) {
-  if (chunks.length === 1) return chunks[0];
-  const joined = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return joined;
 }

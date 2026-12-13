@@ -44,10 +44,9 @@ class NeuroLangRepl(Directive):
         container = nodes.container(classes=["nl-repl"])
         container += block
         if "norun" not in self.options:
-            docname = self.state.document.settings.env.docname
             link = repl_link(
                 code, self.options.get("engine", DEFAULT_ENGINE),
-                docname.count("/"),
+                self.state.document.settings.env.config.repl_page,
             )
             paragraph = nodes.paragraph(classes=["nl-repl-run"])
             paragraph += nodes.reference(RUN_TEXT, RUN_TEXT, refuri=link)
@@ -56,5 +55,6 @@ class NeuroLangRepl(Directive):
 
 
 def setup(app):
+    app.add_config_value("repl_page", "", "html")  # the page's URL
     app.add_directive("nl-repl", NeuroLangRepl)
     return {"parallel_read_safe": True}

@@ -171,7 +171,7 @@ def study_abstracts(study_ids: pd.Series, data_dir: Path) -> pd.DataFrame:
     :func:`~neurolang_apps.utils.text_embeddings.fetch_pubmed_abstracts`),
     and kept in ``DATA_DIR/neurosynth/pubmed_abstracts.json``: the next
     builds ask for none. Without the network the rows are those kept, with
-    a warning; in a browser (Pyodide) those that came with the page.
+    a warning.
     """
     path = Path(data_dir) / "neurosynth" / ABSTRACTS_FILE
     ids = [str(study) for study in study_ids]

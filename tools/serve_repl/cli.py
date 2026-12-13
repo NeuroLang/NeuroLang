@@ -13,13 +13,11 @@ from pathlib import Path
 
 from . import orcid
 from .config import (
-    DEFAULTS, DEFAULT_SITE, CLAUDE_CODE, DEFAULT_EMBEDDINGS, DEFAULT_DOWNLOADS,
-    DEFAULT_UPLOADS, DEFAULT_MCP_RESULTS, REPOSITORY, read_password,
-    read_config, read_secrets, read_env_file, endpoints_path)
+    DEFAULTS, DEFAULT_SITE, CLAUDE_CODE, DEFAULT_UPLOADS, DEFAULT_MCP_RESULTS,
+    read_password, read_config, read_secrets, read_env_file, endpoints_path)
 from .preparation import (
-    bundle_engines, prepare_site, prepare_engines, Preparation,
-    prepare_local_site, engines_path, feedback_target, fetch_site,
-    AllowedEndpoints)
+    bundle_engines, prepare_engines, Preparation, prepare_local_site,
+    engines_path, feedback_target, AllowedEndpoints)
 from .accounts import hash_password, Users
 from .assistant import server_key_names, users_assistants, default_assistant
 from .sessions import session_identity
@@ -60,32 +58,15 @@ def parse_args(argv=None):
         "several): those of the network need it",
     )
     parser.add_argument("--site", type=Path, default=DEFAULT_SITE)
-    parser.add_argument("--rebuild", action="store_true",
-                        help="build the bundle again, from this checkout")
-    parser.add_argument(
-        "--clear", action="store_true",
-        help="remove the bundle built before, then build it again (the "
-        "text embeddings in --embeddings are kept)",
-    )
-    parser.add_argument(
-        "--embeddings", type=Path, default=DEFAULT_EMBEDDINGS,
-        help="data directory keeping the text embeddings (default: "
-        "%(default)s)",
-    )
-    parser.add_argument(
-        "--downloads", type=Path, default=DEFAULT_DOWNLOADS,
-        help="directory keeping what the engines of the bundle download, "
-        "for the next build (default: %(default)s)",
-    )
     parser.add_argument(
         "--engine", action="append", choices=bundle_engines(), dest="engines",
-        help="an engine to put in the bundle (repeat for several; default: "
-        "all of them)",
+        help="an engine to offer (repeat for several; default: all of "
+        "them)",
     )
     parser.add_argument(
         "--default-engine", choices=bundle_engines(), metavar="NAME",
-        help="with --local, the engine the page starts with (default: the "
-        "bundle's, if offered); the admin console may choose another",
+        help="the engine the page starts with (default: the bundle's, if "
+        "offered); the admin console may choose another",
     )
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument(
@@ -111,13 +92,13 @@ def parse_args(argv=None):
     parser.add_argument(
         "--users", type=Path, metavar="FILE",
         help="ask every visitor the name and the password of a user of the "
-        "YAML FILE (their hashes, --hash-password); with --local, each tab "
+        "YAML FILE (their hashes, --hash-password); each tab "
         "of a user has a session of its own, in a process of its own, "
         "with the variables (the assistant's key) FILE gives the user",
     )
     parser.add_argument(
         "--guests", action="store_true",
-        help="with --users and --local, let a visitor in as a guest, with "
+        help="with --users, let a visitor in as a guest, with "
         "sessions of their own and no key of the server's: they bring "
         "their own",
     )
@@ -177,19 +158,19 @@ def parse_args(argv=None):
     parser.add_argument(
         "--max-sessions", type=int, default=DEFAULTS["max_sessions"],
         metavar="N",
-        help="with --users and --local, the sessions at most at once "
+        help="with --users, the sessions at most at once "
         "(default: %(default)s)",
     )
     parser.add_argument(
         "--idle-minutes", type=float,
         default=float(DEFAULTS["idle_minutes"]),
         metavar="M",
-        help="with --users and --local, end a session unused for M minutes "
+        help="with --users, end a session unused for M minutes "
         "(default: %(default)s)",
     )
     parser.add_argument(
         "--mcp", action="store_true", default=DEFAULTS["mcp"],
-        help="with --users and --local, answer MCP clients (an LLM agent "
+        help="with --users, answer MCP clients (an LLM agent "
         "such as Claude Code) at /mcp, each user with the token their "
         "account page gives, in a session of their own: the assistant's "
         "tools on the engines, the client's model answering",
@@ -204,7 +185,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--uploads-dir", type=Path, default=DEFAULT_UPLOADS,
         metavar="DIR",
-        help="with --users and --local, the directory of the files the "
+        help="with --users, the directory of the files the "
         "pages upload, a folder per session, removed when it ends (stopped, "
         "or idle for --idle-minutes); emptied when the server starts "
         "(default: %(default)s)",
@@ -223,7 +204,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--max-running", type=int, metavar="N",
-        help="with --users and --local, run at most N queries at once, of "
+        help="with --users, run at most N queries at once, of "
         "all the sessions, the others waiting their turn (default: the "
         "number of CPUs of this machine)",
     )
@@ -231,27 +212,27 @@ def parse_args(argv=None):
         "--query-minutes", type=float,
         default=float(DEFAULTS["query_minutes"]),
         metavar="M",
-        help="with --users and --local, stop a query running for more than "
+        help="with --users, stop a query running for more than "
         "M minutes, ending its session's process (0: never; default: "
         "%(default)s)",
     )
     parser.add_argument(
         "--session-memory-mb", type=float,
         default=float(DEFAULTS["session_memory_mb"]), metavar="MB",
-        help="with --users and --local, on Linux, stop a query taking its "
+        help="with --users, on Linux, stop a query taking its "
         "session's process more than MB megabytes of memory of its own, "
         "the session staying (0: never; default: %(default)s)",
     )
     parser.add_argument(
         "--feedback-db", type=Path, metavar="FILE",
-        help="with --local, store the ratings of the page in the SQLite "
+        help="store the ratings of the page in the SQLite "
         "database FILE (made if need be), with the name and the groups of "
         "the user who rates (--users); the admin console shows them and "
         "exports them as YAML",
     )
     parser.add_argument(
         "--activity-db", type=Path, metavar="FILE",
-        help="with --local and --users, log what each user runs, its "
+        help="with --users, log what each user runs, its "
         "result as text, how long it took, the CPU time and the memory of "
         "their session, in the SQLite database FILE (made if need be); the "
         "admin console shows the totals of each user and gives their log; "
@@ -353,7 +334,7 @@ def parse_args(argv=None):
                         "--approve-request (admin: the admin console)")
     parser.add_argument(
         "--env-file", type=Path, metavar="FILE",
-        help="with --local and --password-file or --users, put the "
+        help="with --password-file or --users, put the "
         "NAME=VALUE lines of FILE in the server's environment: the key of "
         "the AI assistant's provider (its api_key_env), which those who "
         "log in use unless their page, or their user, gives one",
@@ -365,49 +346,49 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--daemon", choices=("install", "reinstall", "remove", "status"),
-        help="install (building its bundle now), reinstall or remove a "
+        help="install, reinstall or remove a "
         "service of this user serving the REPL as the other options say, "
         "at login: systemd's user manager, or launchd on macOS; or tell "
         "whether it runs, since when and how often it restarted",
     )
     parser.add_argument(
         "--local", action="store_true",
-        help="run NeuroLang in the Python of this machine rather than in "
-        "the browser: no bundle is built",
+        help="kept for existing configurations: it does nothing, NeuroLang "
+        "always runs in the Python of this machine",
     )
     parser.add_argument(
         "--data-dir", type=Path, default=Path(DEFAULTS["data_dir"]),
-        help="with --local, the data directory of the engines (default: "
+        help="the data directory of the engines (default: "
         "%(default)s)",
     )
     parser.add_argument(
         "--resolution", type=float, default=float(DEFAULTS["resolution"]),
         metavar="MM",
-        help="with --local, the resolution of the engines' MNI grid "
+        help="the resolution of the engines' MNI grid "
         "(default: %(default)s)",
     )
     parser.add_argument(
         "--light", action="store_true",
-        help="with --local, leave out the analyses a browser cannot hold, "
+        help="leave out the analyses a browser cannot hold, "
         "as the page does",
     )
     parser.add_argument(
         "--no-prepare", action="store_false", dest="prepare",
         default=DEFAULTS["prepare"],
-        help="with --local, do not build each engine before serving (which "
+        help="do not build each engine before serving (which "
         "keeps what it downloads in --data-dir): its first session does",
     )
     parser.add_argument(
         "--no-prebuild", action="store_false", dest="prebuild",
         default=DEFAULTS["prebuild"],
-        help="with --users and --local, do not build the engines the page "
+        help="with --users, do not build the engines the page "
         "offers when the server starts: the first session of each does, "
         "and waits for it",
     )
     parser.add_argument(
         "--prebuild-reserve", type=float,
         default=DEFAULTS["prebuild_reserve"], metavar="FRACTION",
-        help="with --users and --local, build an engine ahead only if the "
+        help="with --users, build an engine ahead only if the "
         "share FRACTION of the memory (the machine's, or the service's "
         "limit) stays for the queries of the sessions; the others are "
         "built by their first session",
@@ -415,22 +396,10 @@ def parse_args(argv=None):
     parser.add_argument(
         "--no-preload-embeddings", action="store_false",
         dest="preload_embeddings", default=DEFAULTS["preload_embeddings"],
-        help="with --local, do not load the text embeddings of an engine "
+        help="do not load the text embeddings of an engine "
         "(its documents', from their cache or computed into it, and the "
         "query model) when it is built: its first query of them does, in "
         "each session (in memory of its own, with --users)",
-    )
-    built = parser.add_mutually_exclusive_group()
-    built.add_argument(
-        "--pr", type=int,
-        help="serve the REPL that CI built for this pull request",
-    )
-    built.add_argument(
-        "--run-id", type=int, help="serve the REPL that this CI run built",
-    )
-    parser.add_argument(
-        "--repo", default=REPOSITORY,
-        help="the repository of --pr and --run-id (default: %(default)s)",
     )
     config, _ = parser.parse_known_args(argv)
     if config.config:
@@ -444,13 +413,6 @@ def parse_args(argv=None):
             parser.error(f"--{option.replace('_', '-')} or the {key} of "
                          f"{args.secrets}, not both")
     password = args.password_file or "password" in args.secret
-    if (args.pr or args.run_id) and (args.rebuild or args.clear):
-        parser.error("--pr and --run-id build nothing: no --rebuild nor "
-                     "--clear")
-    if args.local and (args.pr or args.run_id or args.rebuild
-                       or args.clear):
-        parser.error("--local builds no bundle: no --pr, --run-id, "
-                     "--rebuild nor --clear")
     if (args.key or args.key_password_file
             or "key_password" in args.secret) and not args.cert:
         parser.error("--key and --key-password-file are those of --cert")
@@ -475,46 +437,38 @@ def parse_args(argv=None):
         parser.error("--secure-cookie is that of the login of --users")
     if (args.orcid or "orcid" in args.secret) and not args.users:
         parser.error("--orcid signs in the users of --users")
-    if args.guests and not (args.users and args.local):
-        parser.error("--guests needs --users and --local")
+    if args.guests and not args.users:
+        parser.error("--guests needs --users")
     if args.guest_questions < 0:
         parser.error("--guest-questions is 0 or more")
     if args.notify_email and not (args.orcid or "orcid" in args.secret):
         parser.error("--notify-email mails the requests of --orcid")
-    if args.mcp and not (args.users and args.local):
-        parser.error("--mcp needs --users and --local")
-    if args.feedback_db and not args.local:
-        parser.error("--feedback-db stores the ratings of --local")
-    if args.default_engine and not args.local:
-        parser.error("--default-engine is that of --local")
+    if args.mcp and not args.users:
+        parser.error("--mcp needs --users")
     if args.default_engine and args.engines and \
             args.default_engine not in args.engines:
         parser.error(f"--default-engine {args.default_engine} is not one of "
                      f"--engine {', '.join(args.engines)}")
-    if args.activity_db and not (args.local and args.users):
-        parser.error("--activity-db logs the sessions of --local --users")
+    if args.activity_db and not args.users:
+        parser.error("--activity-db logs the sessions of --users")
     if args.dashboard and not args.activity_db:
         parser.error("--dashboard shows the log of --activity-db")
     if (args.env_file or "env" in args.secret) and not (
-            args.local and (password or args.users)):
+            password or args.users):
         parser.error("--env-file is the key of those who log in: with "
-                     "--local and --password-file or --users")
+                     "--password-file or --users")
     return args
 
 
 def daemon(args) -> None:
-    """Install or reinstall the service, as *args* say; the bundle of the
-    page in the browser is built now, its errors told here, and the
-    service installed before is removed only once all is ready."""
+    """Install or reinstall the service, as *args* say; the service
+    installed before is removed only once its Python can serve."""
     if args.daemon == "install" and service_file().exists():
         sys.exit(f"A service of the REPL is installed ({service_file()}): "
                  "--daemon reinstall replaces it")
     manager()
     command = service_command(args)
-    check_service_python(command, args.local, args.dashboard)
-    if not (args.local or args.pr is not None or args.run_id is not None):
-        prepare_site(args.site, args.rebuild, args.embeddings,
-                     clear=args.clear, engines=args.engines)
+    check_service_python(command, args.dashboard)
     if args.daemon == "reinstall":
         remove_service()
     install_service(command)
@@ -741,14 +695,14 @@ def main(argv=None) -> None:
         print(f"The users sign in with ORCID ({orcid_client.base}) too; "
               "the requests of an account are in "
               f"{orcid.requests_path(args.users)}", flush=True)
-    if users and args.local:
+    if users:
         for name, assistant in users_assistants(users).items():
             print(f"{name}: the AI assistant answers with "
                   f"{assistant or 'the key their page gives'}", flush=True)
     if args.daemon:
         return daemon(args)
     backend = engines = endpoints = None
-    if args.local and (users or password) and not args.unconfined:
+    if (users or password) and not args.unconfined:
         # The statements of those who log in read the engines' data only,
         # and write no file of the server: they run with its rights.
         from neurolang.confine import CONFINE_ENV
@@ -759,103 +713,95 @@ def main(argv=None) -> None:
         print("The users' statements read the data of "
               f"{args.data_dir.resolve()} only, and write no file "
               "(--unconfined lifts it)", flush=True)
-    if args.local:
-        from neurolang_apps.utils.tui.local_backend import LocalBackend
+    from neurolang_apps.utils.tui.local_backend import LocalBackend
 
-        # How large the files the pages upload may be (session.Uploads).
-        uploads = {"most_file": int(args.max_upload_mb * (1 << 20)),
-                   "most_all": int(args.max_uploads_mb * (1 << 20))}
-        args.site = args.site / "local"
-        engines = prepare_local_site(
-            args.site, args.engines, bool(users), args.default_engine,
-            users and engines_path(users.path))
-        page = engines.page
-        if endpoints is not None:  # the form's presets are the console's
-            endpoints.publish = engines.set_presets
-            endpoints.offer()
-        print(f"The page offers the engines {', '.join(engines.on())}, "
-              f"starting with {engines.default}"
-              + (f": the admin console's choice, kept in {engines.saved}, "
-                 "holds over the configuration's (remove the file to go "
-                 "back to it)" if engines.overrides else ""), flush=True)
-        to_prepare = list(args.engines or bundle_engines())
-        if args.prepare and not users:
-            prepare_engines(
-                args.data_dir.resolve(), to_prepare, args.resolution,
-                args.light, embeddings=args.preload_embeddings,
-            )
-        options = dict(resolution=args.resolution, light=args.light,
-                       feedback=feedback_target())
-        if users:
-            from neurolang_apps.utils.tui.sessions import Sessions
-
-            strip = server_key_names(env_file_names)
-
-            def identity(name):
-                return session_identity(users, name, strip, endpoints)
-
-            backend = Sessions(
-                args.data_dir, identity=identity, withhold=strip,
-                uploads={**uploads, "directory": str(args.uploads_dir)},
-                feedback_db=args.feedback_db and args.feedback_db.resolve(),
-                activity_db=args.activity_db and args.activity_db.resolve(),
-                most=args.max_sessions, idle=args.idle_minutes * 60,
-                running=args.max_running,
-                query_seconds=args.query_minutes * 60,
-                memory_mb=args.session_memory_mb,
-                preload_embeddings=args.preload_embeddings,
-                prebuild_reserve=args.prebuild_reserve,
-                **options,
-            )
-            backend.prebuilds = args.prebuild
-            backend.exit_without_builder = True
-            if args.prepare:
-                # The server serves while the engines are prepared, those
-                # the page offers first, the default first of them; each
-                # is built ahead, if it is to be (see below), once it is
-                # prepared; a session of one not yet prepared waits.
-                offered = engines.to_build()
-                order = offered + [e for e in to_prepare if e not in offered]
-                backend.preparing = Preparation(
-                    args.data_dir.resolve(), order, args.resolution,
-                    args.light, embeddings=args.preload_embeddings,
-                    ready=lambda name: (
-                        args.prebuild and name in engines.on()
-                        and backend.prebuild([name])
-                    ),
-                ).start()
-            elif args.prebuild:
-                # Their sessions then start at once (a fork), the first
-                # ones too.
-                backend.prebuild(engines.to_build())
-            if args.activity_db:
-                print("What the users run is logged in "
-                      f"{args.activity_db.resolve()}", flush=True)
-        else:
-            if args.feedback_db:
-                options["feedback"] = {
-                    "path": str(args.feedback_db.resolve()), "user": "",
-                    "groups": ""}
-            backend = LocalBackend(
-                args.data_dir, preload_embeddings=args.preload_embeddings,
-                uploads=uploads, **options)
-        if args.feedback_db:
-            from neurolang_apps.utils.llm.feedback_server import (
-                FeedbackStore,
-            )
-
-            FeedbackStore(args.feedback_db)  # made now, its errors here
-            print(f"The ratings are stored in {args.feedback_db.resolve()}",
-                  flush=True)
-        print(f"NeuroLang runs in {sys.executable}, on the data of "
-              f"{args.data_dir.resolve()}", flush=True)
-    elif args.pr is not None or args.run_id is not None:
-        page = fetch_site(args)
-    else:
-        page = prepare_site(
-            args.site, args.rebuild, args.embeddings, clear=args.clear,
-            engines=args.engines, downloads=args.downloads,
+    # How large the files the pages upload may be (session.Uploads).
+    uploads = {"most_file": int(args.max_upload_mb * (1 << 20)),
+               "most_all": int(args.max_uploads_mb * (1 << 20))}
+    args.site = args.site / "local"
+    engines = prepare_local_site(
+        args.site, args.engines, bool(users), args.default_engine,
+        users and engines_path(users.path))
+    page = engines.page
+    if endpoints is not None:  # the form's presets are the console's
+        endpoints.publish = engines.set_presets
+        endpoints.offer()
+    print(f"The page offers the engines {', '.join(engines.on())}, "
+          f"starting with {engines.default}"
+          + (f": the admin console's choice, kept in {engines.saved}, "
+             "holds over the configuration's (remove the file to go "
+             "back to it)" if engines.overrides else ""), flush=True)
+    to_prepare = list(args.engines or bundle_engines())
+    if args.prepare and not users:
+        prepare_engines(
+            args.data_dir.resolve(), to_prepare, args.resolution,
+            args.light, embeddings=args.preload_embeddings,
         )
+    options = dict(resolution=args.resolution, light=args.light,
+                   feedback=feedback_target())
+    if users:
+        from neurolang_apps.utils.tui.sessions import Sessions
+
+        strip = server_key_names(env_file_names)
+
+        def identity(name):
+            return session_identity(users, name, strip, endpoints)
+
+        backend = Sessions(
+            args.data_dir, identity=identity, withhold=strip,
+            uploads={**uploads, "directory": str(args.uploads_dir)},
+            feedback_db=args.feedback_db and args.feedback_db.resolve(),
+            activity_db=args.activity_db and args.activity_db.resolve(),
+            most=args.max_sessions, idle=args.idle_minutes * 60,
+            running=args.max_running,
+            query_seconds=args.query_minutes * 60,
+            memory_mb=args.session_memory_mb,
+            preload_embeddings=args.preload_embeddings,
+            prebuild_reserve=args.prebuild_reserve,
+            **options,
+        )
+        backend.prebuilds = args.prebuild
+        backend.exit_without_builder = True
+        if args.prepare:
+            # The server serves while the engines are prepared, those
+            # the page offers first, the default first of them; each
+            # is built ahead, if it is to be (see below), once it is
+            # prepared; a session of one not yet prepared waits.
+            offered = engines.to_build()
+            order = offered + [e for e in to_prepare if e not in offered]
+            backend.preparing = Preparation(
+                args.data_dir.resolve(), order, args.resolution,
+                args.light, embeddings=args.preload_embeddings,
+                ready=lambda name: (
+                    args.prebuild and name in engines.on()
+                    and backend.prebuild([name])
+                ),
+            ).start()
+        elif args.prebuild:
+            # Their sessions then start at once (a fork), the first
+            # ones too.
+            backend.prebuild(engines.to_build())
+        if args.activity_db:
+            print("What the users run is logged in "
+                  f"{args.activity_db.resolve()}", flush=True)
+    else:
+        if args.feedback_db:
+            options["feedback"] = {
+                "path": str(args.feedback_db.resolve()), "user": "",
+                "groups": ""}
+        backend = LocalBackend(
+            args.data_dir, preload_embeddings=args.preload_embeddings,
+            uploads=uploads, **options)
+    if args.feedback_db:
+        from neurolang_apps.utils.llm.feedback_server import (
+            FeedbackStore,
+        )
+
+        FeedbackStore(args.feedback_db)  # made now, its errors here
+        print(f"The ratings are stored in {args.feedback_db.resolve()}",
+              flush=True)
+    print(f"NeuroLang runs in {sys.executable}, on the data of "
+          f"{args.data_dir.resolve()}", flush=True)
     write_index(args.site, page)
     board = None
     if args.dashboard:

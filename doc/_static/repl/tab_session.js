@@ -1,5 +1,5 @@
 // The id of the session of a tab, for a server that keeps one per tab
-// (neurolang-repl-serve --local --users): a reload keeps it; a duplicated
+// (neurolang-repl-serve --users): a reload keeps it; a duplicated
 // tab, which has a copy of the tab's sessionStorage, takes a new one.
 
 const KEY = "neurolang-session";

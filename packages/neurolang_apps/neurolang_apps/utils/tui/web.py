@@ -4,8 +4,8 @@ The interactive REPL driven from a web page.
 :class:`WebRepl` runs what a page sends as the REPL runs what is typed
 at its prompt, with the same commands and the same output: each
 submission's output is rendered as it is on a terminal, by ``rich``, and
-returned as HTML for the page to show. It is what the in-browser REPL
-(``doc/_static/repl``) runs, on Pyodide, but works anywhere.
+returned as HTML for the page to show. It is what the REPL of the page
+(``doc/_static/repl``) runs, but works anywhere.
 
 A submission's ``.view`` pages are returned, to be shown by the page,
 rather than saved in a file and opened in a browser. So are its results,
@@ -14,7 +14,7 @@ filter and page through, in place of the text table of the terminal.
 
 The LLM assistant (``.ask``, ``.llm``) works with the visitor's own API
 key: the page gives it to :meth:`WebRepl.set_llm`, which keeps it in the
-memory of the session, and the worker sends it to the provider and to
+memory of the session, and the server sends it to the provider and to
 no one else.
 """
 

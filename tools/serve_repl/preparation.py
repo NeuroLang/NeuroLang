@@ -1,12 +1,9 @@
-"""The site, the bundle and the engines the REPL server serves, and the
-artifacts it downloads."""
+"""The site and the engines the REPL server serves."""
 
 import importlib.util
 import json
 import re
 import shutil
-import subprocess
-import sys
 import threading
 import time
 import urllib.parse
@@ -15,8 +12,7 @@ from pathlib import Path
 import yaml
 
 from .config import (
-    BUNDLE_SCRIPT, PAGE, LOGO, DEFAULT_DOWNLOADS, REPOSITORY, ARTIFACTS,
-    RUN_FILE, SPARQL_RECORDS, PRESET_FIELDS, write_json)
+    BUNDLE_SCRIPT, PAGE, LOGO, SPARQL_RECORDS, PRESET_FIELDS, write_json)
 
 
 def bundle_script():
@@ -32,60 +28,6 @@ def bundle_script():
 def bundle_engines() -> tuple:
     """Return the engines the bundle script builds by default."""
     return bundle_script().ENGINES
-
-
-def built_engines(repl: Path) -> set:
-    """Return the engines of the bundle in *repl* (none if it is not there)."""
-    try:
-        bundle = json.loads((repl / "bundle.json").read_text())
-    except (OSError, ValueError):
-        return set()
-    return set(bundle.get("engines") or ["neurosynth"])
-
-
-def build_bundle(
-    repl: Path, embeddings, engines=None, downloads=DEFAULT_DOWNLOADS,
-) -> None:
-    """Build the page's bundle in *repl*, with the text embeddings of the
-    data directory *embeddings* if given, and the data of the *engines*
-    (by default all those of the page), what they download kept in
-    *downloads* (none if None)."""
-    command = [sys.executable, str(BUNDLE_SCRIPT), str(repl)]
-    if embeddings:
-        command.append(str(embeddings))
-    if downloads is not None:
-        command += ["--downloads", str(downloads)]
-    for engine in engines or ():
-        command += ["--engine", engine]
-    subprocess.check_call(command)
-
-
-def prepare_site(
-    site: Path, rebuild: bool = False, embeddings=None, clear: bool = False,
-    engines=None, downloads=DEFAULT_DOWNLOADS,
-) -> Path:
-    """
-    Put the page and the logo in *site*, build the bundle if it is not
-    there, lacks one of the *engines* (by default all of the page's) or
-    *rebuild*, and return the path of the page.
-
-    The page is copied each time, so that it is that of the checkout.
-    *clear* removes the page and the bundle built before (wheels, data of
-    the engine and its kept tables, embeddings files), then builds it
-    again; the text embeddings kept in *embeddings* stay.
-    """
-    repl = site / "_static" / "repl"
-    if clear:
-        shutil.rmtree(repl, ignore_errors=True)
-        rebuild = True
-    repl.mkdir(parents=True, exist_ok=True)
-    wanted = set(engines or bundle_engines())
-    if rebuild or not wanted <= built_engines(repl):
-        if downloads == DEFAULT_DOWNLOADS:
-            build_bundle(repl, embeddings, engines)
-        else:
-            build_bundle(repl, embeddings, engines, downloads=downloads)
-    return copy_page(site)
 
 
 def copy_page(site: Path) -> Path:
@@ -571,87 +513,3 @@ def feedback_target() -> tuple:
     if not target.get("url"):
         return None
     return target["url"], target.get("doc", "")
-
-
-def gh(*args) -> str:
-    """Return the output of the GitHub CLI run with *args*; stop, telling
-    why, if it is not installed or fails."""
-    if shutil.which("gh") is None:
-        sys.exit("--pr and --run-id need the GitHub CLI, gh "
-                 "(https://cli.github.com), logged in: gh auth login")
-    result = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if result.returncode:
-        sys.exit(f"gh {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
-
-
-def latest_run(pr: int, repository: str = REPOSITORY):
-    """Return the run and the commit of the latest site uploaded for the
-    pull request *pr* that has not expired."""
-    found = gh(
-        "api", f"repos/{repository}/actions/artifacts"
-        f"?name={ARTIFACTS[0]}{pr}&per_page=100",
-        "--jq", "[.artifacts[] | select(.expired | not)] | sort_by("
-        ".created_at) | last | values | "
-        "\"\\(.workflow_run.id) \\(.workflow_run.head_sha)\"",
-    )
-    if not found:
-        sys.exit(
-            f"No site of pull request {pr} in {repository}: its "
-            "documentation's run has not finished, or its artifact expired "
-            f"(see https://github.com/{repository}/pull/{pr}/checks)."
-        )
-    run, commit = found.split()
-    return int(run), commit
-
-
-def run_artifact(run: int, repository: str = REPOSITORY) -> str:
-    """Return the name of the artifact holding the site of the run *run*."""
-    names = gh(
-        "api", f"repos/{repository}/actions/runs/{run}/artifacts",
-        "--jq", ".artifacts[] | select(.expired | not) | .name",
-    ).split()
-    name = next((n for n in names if n.startswith(ARTIFACTS)), None)
-    if name is None:
-        sys.exit(f"The run {run} of {repository} has no site: "
-                 f"{', '.join(names) or 'no artifacts'}.")
-    return name
-
-
-def download_site(
-    site: Path, run: int, name: str, repository: str = REPOSITORY
-) -> Path:
-    """Download the artifact *name* of the run *run* into *site*, unless it
-    is there already, and return the path of the page."""
-    if not (site / RUN_FILE).is_file() or \
-            (site / RUN_FILE).read_text() != f"{run}":
-        shutil.rmtree(site, ignore_errors=True)
-        print(f"Downloading the artifact {name} of the run {run} into {site}",
-              flush=True)
-        gh("run", "download", str(run), "-R", repository, "-n", name,
-           "-D", str(site))
-        (site / RUN_FILE).write_text(f"{run}")
-    page = site / "_static" / "repl" / "index.html"
-    if not (site / "_static" / "repl" / "bundle.json").is_file():
-        print(f"The run {run} built no bundle for the REPL: its page will "
-              "say that it cannot start.", flush=True)
-    return page
-
-
-def fetch_site(args) -> Path:
-    """Download the site of the pull request or the run of *args* into a
-    directory of its own in the site directory, which becomes
-    ``args.site``; return the page."""
-    run, name = args.run_id, None
-    if run is None:
-        run, commit = latest_run(args.pr, args.repo)
-        name = f"{ARTIFACTS[0]}{args.pr}"
-        print(f"The REPL of pull request {args.pr}, built from {commit} "
-              f"(https://github.com/{args.repo}/actions/runs/{run})",
-              flush=True)
-    else:
-        name = run_artifact(run, args.repo)
-    args.site = args.site / (
-        f"pr-{args.pr}" if args.run_id is None else f"run-{run}"
-    )
-    return download_site(args.site, run, name, args.repo)

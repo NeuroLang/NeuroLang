@@ -1,32 +1,28 @@
 """
 The tables of an engine that are kept, to start it without finding them again.
 
-Building the ``neurosynth`` engine takes 58 s natively and 112 s in a browser,
-and most of it is finding what never changes for the same data: the studies
-activating the regions of the atlases (48 s natively), and what nilearn is
+Building the ``neurosynth`` engine takes 58 s, and most of it is finding what never changes for the same data: the studies
+activating the regions of the atlases (48 s), and what nilearn is
 asked for, the MNI mask resampled to the grid of the engine and the voxels of
 the brain and of the cortex on it, which costs more than a second to import
-nilearn and scikit-learn for, and several in a browser. So
+nilearn and scikit-learn for. So
 :func:`~neurolang_apps.utils.engine_registry.build_engine` keeps them in the
 engine's data directory (``DATA_DIR/ENGINE/engine_cache``), in files named by
 their kind and by what they depend on, and reads them when it finds them
-there: with them, nilearn is not imported at all, the build takes 6 s
-natively and 8 s in a browser, and the page starts in 23 s instead of 127 s.
+there: with them, nilearn is not imported at all and the build takes 6 s.
 
 The kinds are ``atlas_activation`` (the pairs of studies and regions),
 ``atlas_coverage`` (how much the studies cover the regions),
 ``mask`` (the MNI mask), ``voxels`` (the brain and cortex voxels) and
 ``fetched`` (where nilearn put an atlas, and its labels). The files hold
 arrays, an image and text only (``.npz``, ``.nii.gz``, ``.json``), so the
-terminal REPL and the REPL in the browser use the same ones: a file written by
-CPython is read as it is by Pyodide, whatever the versions of numpy and pandas
-on each side, and there is no copy to make for each Python implementation. A
-cache of the engine's Python objects, which would be one per implementation
-and version, is not possible: the expressions of the engine cannot be pickled.
+terminal REPL and the REPL of the page use the same ones, whatever the
+versions of numpy and pandas. A cache of the engine's Python objects, which
+would be one per version, is not possible: the expressions of the engine
+cannot be pickled.
 
 ``python -m neurolang_apps.utils.engine_cache ENGINE -r MM`` builds the
-engine so that its tables are kept, with the resolution it will be used with
-(the build of the browser's bundle does it, and its data zip carries them),
+engine so that its tables are kept, with the resolution it will be used with,
 ``--list`` tells which are kept and ``--clear`` removes them.
 """
 import argparse
@@ -65,8 +61,7 @@ def digest(*parts) -> str:
     """
     Return a name for *parts*: text, numbers and arrays written out the same
     way on any platform, so that the file one build kept is found by another
-    (CPython and Pyodide, whatever the versions of numpy). Floats count to the
-    micrometre.
+    (whatever the versions of numpy). Floats count to the micrometre.
     """
     hasher = hashlib.sha256()
     hasher.update(f"{VERSION}".encode())
@@ -208,7 +203,7 @@ def keep_json(directory, kind: str, key: str, compute: Callable):
 
 #: The directory, in the data directory, of the tables of the builds of the
 #: engines (:class:`DerivedTables`): one for all engines, as engines of a
-#: family read and derive the same, and not in the browser's bundle.
+#: family read and derive the same.
 DERIVED_DIRECTORY = "derived_tables"
 
 
@@ -386,8 +381,7 @@ def keep_table(program, kind: str, frames, parameters: Callable, compute):
     *frames* and the *parameters()* (texts, numbers, :func:`file_digest`...),
     which are all it depends on: the one kept by the ``derived_tables`` of
     *program* (a :class:`DerivedTables`, while an engine is built), or else
-    *compute()*, without naming it (in a browser, the parameters are not
-    computed).
+    *compute()*, without naming it (the parameters are then not computed).
     """
     tables = getattr(program, "derived_tables", None)
     if tables is None:
@@ -402,8 +396,7 @@ def prebuild(
     """
     Build the engine so that its tables are kept in the data directory, and
     return the files they are in. They are all found and written, none read
-    from the Arrow files of the builds (:class:`DerivedTables`), which the
-    browser does not read.
+    from the Arrow files of the builds (:class:`DerivedTables`).
     """
     from neurolang_apps.utils import engine_registry
 

@@ -10,19 +10,15 @@ packages check it against the page.
 import base64
 from urllib.parse import urlencode
 
-REPL_PAGE = "_static/repl/index.html"
-
-
 def share_fragment(code: str) -> str:
     """Return the fragment of a link with *code* in the REPL's box."""
     query = base64.urlsafe_b64encode(code.encode()).decode().rstrip("=")
     return urlencode({"q": query})
 
 
-def repl_link(code: str, engine: str, depth: int = 0) -> str:
+def repl_link(code: str, engine: str, page: str) -> str:
     """
-    Return the link, from a page *depth* folders deep, to run *code* on
+    Return the link, to the REPL's *page* (its URL), to run *code* on
     *engine*, named even when it is the page's default, which may change.
     """
-    page = "../" * depth + REPL_PAGE + "?" + urlencode({"engine": engine})
-    return f"{page}#{share_fragment(code)}"
+    return f"{page}?{urlencode({'engine': engine})}#{share_fragment(code)}"

@@ -43,7 +43,7 @@ requests per second, through the environment::
     export NEUROLANG_ENTREZ_EMAIL=you@example.org
     export NCBI_API_KEY=...
 
-Without ``torch``, as in the REPL in the browser (Pyodide),
+Without ``torch``,
 queries are embedded by a numpy version of the encoder
 (:mod:`neurolang.utils.specter2_numpy`), which gives the same embeddings
 to within float16 rounding, from the base model and the query adapter

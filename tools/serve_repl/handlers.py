@@ -42,7 +42,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".js": "text/javascript",
         ".mjs": "text/javascript",
         ".json": "application/json",
-        ".whl": "application/octet-stream",
     }
 
     #: The password every request must give (HTTP Basic, any user name),

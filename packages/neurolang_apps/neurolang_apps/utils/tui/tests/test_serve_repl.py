@@ -61,79 +61,12 @@ def serve():
     _forget_serve_repl()
 
 
-def test_the_site_has_the_page_and_the_logo(serve, monkeypatch, tmp_path):
-    built = []
-    monkeypatch.setattr(serve.preparation, "build_bundle",
-                        lambda *a: built.append(a))
-    page = serve.prepare_site(tmp_path)
+def test_the_site_has_the_page_and_the_logo(serve, tmp_path):
+    page = serve.copy_page(tmp_path)
     assert page == tmp_path / "_static" / "repl" / "index.html"
-    assert (tmp_path / "_static" / "repl" / "worker.js").is_file()
+    assert (tmp_path / "_static" / "repl" / "local_worker.js").is_file()
+    assert not (tmp_path / "_static" / "repl" / "worker.js").exists()
     assert any((tmp_path / "_static" / "logo").rglob("*.svg"))
-    assert len(built) == 1
-
-
-def test_the_bundle_is_built_once_unless_asked_again(
-    serve, monkeypatch, tmp_path
-):
-    built = []
-
-    def build(repl, embeddings, engines=None):
-        built.append(embeddings)
-        (repl / "bundle.json").write_text(
-            json.dumps({"engines": dict.fromkeys(
-                    serve.bundle_script().ENGINES, {})})
-        )
-
-    monkeypatch.setattr(serve.preparation, "build_bundle", build)
-    serve.prepare_site(tmp_path)
-    serve.prepare_site(tmp_path)
-    assert built == [None]
-    serve.prepare_site(tmp_path, rebuild=True, embeddings="emb")
-    assert built == [None, "emb"]
-
-
-def test_clear_removes_the_bundle_built_before_and_builds_it_again(
-    serve, monkeypatch, tmp_path
-):
-    built = []
-
-    def build(repl, embeddings, engines=None):
-        built.append(sorted(path.name for path in repl.iterdir()))
-        (repl / "bundle.json").write_text("{}")
-
-    monkeypatch.setattr(serve.preparation, "build_bundle", build)
-    serve.prepare_site(tmp_path)
-    stale = tmp_path / "_static" / "repl" / "nl_core-0.1.dev1-py3-none-any.whl"
-    stale.write_bytes(b"wheel")
-    serve.prepare_site(tmp_path, clear=True)
-    assert built == [[], []]
-    assert not stale.exists()
-    assert (tmp_path / "_static" / "repl" / "index.html").is_file()
-    assert serve.parse_args(["--clear"]).clear
-
-
-def test_the_bundle_is_built_by_the_bundle_script(
-    serve, monkeypatch, tmp_path
-):
-    commands = []
-    monkeypatch.setattr(serve.subprocess, "check_call", commands.append)
-    serve.build_bundle(tmp_path, None, downloads=None)
-    serve.build_bundle(tmp_path, "emb", downloads=None)
-    assert commands[0][1:] == [str(serve.BUNDLE_SCRIPT), str(tmp_path)]
-    assert commands[1][-1] == "emb"
-
-
-def test_the_bundle_keeps_what_it_downloads(serve, monkeypatch, tmp_path):
-    """A source down (OSF, GitHub) does not stop a rebuild: what an engine
-    downloaded is kept, by default in DEFAULT_DOWNLOADS."""
-    commands = []
-    monkeypatch.setattr(serve.subprocess, "check_call", commands.append)
-    serve.build_bundle(tmp_path, None)
-    assert commands[0][-2:] == ["--downloads", str(serve.DEFAULT_DOWNLOADS)]
-    serve.build_bundle(tmp_path, None, downloads=tmp_path / "d")
-    assert commands[1][-2:] == ["--downloads", str(tmp_path / "d")]
-    args = serve.parse_args(["--downloads", str(tmp_path / "d")])
-    assert args.downloads == tmp_path / "d"
 
 
 def test_the_local_engines_are_prepared_before_serving(serve, capsys):
@@ -188,49 +121,6 @@ def test_the_engines_are_prepared_while_a_session_waits_for_its_own(serve):
     assert stopped == [1]
 
 
-def test_the_bundle_is_built_with_the_engines_asked_for(
-    serve, monkeypatch, tmp_path
-):
-    commands = []
-    monkeypatch.setattr(serve.subprocess, "check_call", commands.append)
-    serve.build_bundle(tmp_path, None, ["neurostore"])
-    assert commands[0][-2:] == ["--engine", "neurostore"]
-    serve.build_bundle(tmp_path, "emb", ["neurosynth", "neurostore"])
-    assert commands[1][-4:] == [
-        "--engine", "neurosynth", "--engine", "neurostore"
-    ]
-
-
-def test_a_bundle_lacking_an_engine_asked_for_is_built_again(
-    serve, monkeypatch, tmp_path
-):
-    built = []
-
-    def build(repl, embeddings, engines=None):
-        built.append(engines)
-        names = engines or serve.bundle_script().ENGINES
-        (repl / "bundle.json").write_text(
-            json.dumps({"engines": {name: {} for name in names}})
-        )
-
-    monkeypatch.setattr(serve.preparation, "build_bundle", build)
-    serve.prepare_site(tmp_path, engines=["neurosynth"])
-    serve.prepare_site(tmp_path, engines=["neurosynth"])
-    assert built == [["neurosynth"]]
-    serve.prepare_site(tmp_path)  # by default, all the engines of the page
-    assert built == [["neurosynth"], None]
-    serve.prepare_site(tmp_path)
-    assert len(built) == 2
-
-
-def test_a_bundle_from_before_the_choice_of_engine_has_neurosynth(
-    serve, tmp_path
-):
-    assert serve.built_engines(tmp_path) == set()
-    (tmp_path / "bundle.json").write_text('{"wheels": [], "data": "a.zip"}')
-    assert serve.built_engines(tmp_path) == {"neurosynth"}
-
-
 def test_the_engines_of_the_page_are_those_of_the_bundle_script(serve):
     assert serve.bundle_engines()[0] == "neurosynth"
     assert "neurostore" in serve.bundle_engines()
@@ -260,136 +150,6 @@ def test_scripts_are_served_as_javascript(serve):
     handler = serve.Handler
     assert handler.extensions_map[".js"] == "text/javascript"
     assert handler.extensions_map[".mjs"] == "text/javascript"
-
-
-def test_the_embeddings_are_kept_in_a_cache_by_default(serve, tmp_path):
-    """Made once (with torch) and then reused, as CI keeps them."""
-    args = serve.parse_args([])
-    assert args.embeddings == serve.DEFAULT_EMBEDDINGS
-    assert serve.parse_args(["--embeddings", str(tmp_path)]).embeddings == \
-        tmp_path
-
-
-@pytest.fixture
-def gh(serve, monkeypatch):
-    """A GitHub CLI answering from its dict ``answers``, by the first words
-    of the command, and recording the commands; ``run download`` writes a
-    site with the page and its bundle."""
-    commands = []
-
-    def run(command, **kwargs):
-        commands.append(command[1:])
-        if command[1:3] == ["run", "download"]:
-            repl = Path(command[command.index("-D") + 1]) / "_static" / "repl"
-            repl.mkdir(parents=True)
-            (repl / "index.html").write_text("<html>")
-            (repl / "bundle.json").write_text("{}")
-            return subprocess.CompletedProcess(command, 0, "", "")
-        for words, answer in run.answers.items():
-            if " ".join(command[1:]).startswith(words):
-                return subprocess.CompletedProcess(command, 0, answer, "")
-        return subprocess.CompletedProcess(command, 1, "", "HTTP 404")
-
-    run.answers, run.commands = {}, commands
-    monkeypatch.setattr(serve.shutil, "which", lambda name: "/usr/bin/gh")
-    monkeypatch.setattr(serve.subprocess, "run", run)
-    return run
-
-
-def test_pr_and_run_id_are_options_that_build_nothing(serve):
-    args = serve.parse_args(["--pr", "1120"])
-    assert (args.pr, args.run_id, args.repo) == (1120, None, serve.REPOSITORY)
-    assert serve.parse_args(["--run-id", "42", "--repo", "a/b"]).repo == "a/b"
-    for argv in (["--pr", "1", "--run-id", "2"], ["--pr", "1", "--rebuild"],
-                 ["--run-id", "2", "--clear"]):
-        with pytest.raises(SystemExit):
-            serve.parse_args(argv)
-
-
-def test_the_site_of_a_pull_request_is_that_of_its_latest_run(
-    serve, gh, tmp_path, monkeypatch
-):
-    gh.answers["api repos/NeuroLang/NeuroLang/actions/artifacts"
-               "?name=repl-pr-7"] = "42 abc123\n"
-    monkeypatch.setattr(serve.preparation, "build_bundle", pytest.fail)
-    args = serve.parse_args(["--pr", "7", "--site", str(tmp_path)])
-    page = serve.fetch_site(args)
-    assert page == tmp_path / "pr-7" / "_static" / "repl" / "index.html"
-    assert page.is_file()
-    assert args.site == tmp_path / "pr-7"
-    assert gh.commands[-1] == [
-        "run", "download", "42", "-R", "NeuroLang/NeuroLang",
-        "-n", "repl-pr-7", "-D", str(tmp_path / "pr-7"),
-    ]
-    # Served again, the site of the same run is not downloaded again.
-    serve.fetch_site(serve.parse_args(["--pr", "7", "--site", str(tmp_path)]))
-    assert [c[:2] for c in gh.commands].count(["run", "download"]) == 1
-
-
-def test_a_newer_run_replaces_the_site_downloaded_before(
-    serve, gh, tmp_path
-):
-    stale = tmp_path / "pr-7" / "stale.whl"
-    stale.parent.mkdir()
-    stale.write_bytes(b"old")
-    (tmp_path / "pr-7" / serve.RUN_FILE).write_text("41")
-    gh.answers["api repos/NeuroLang/NeuroLang/actions/artifacts"] = "42 abc"
-    serve.fetch_site(serve.parse_args(["--pr", "7", "--site", str(tmp_path)]))
-    assert not stale.exists()
-    assert (tmp_path / "pr-7" / serve.RUN_FILE).read_text() == "42"
-
-
-def test_the_site_of_a_run_is_its_artifact(serve, gh, tmp_path):
-    gh.answers["api repos/NeuroLang/NeuroLang/actions/runs/42/artifacts"] = \
-        "coverage\nrepl-pr-9\n"
-    page = serve.fetch_site(
-        serve.parse_args(["--run-id", "42", "--site", str(tmp_path)])
-    )
-    assert page == tmp_path / "run-42" / "_static" / "repl" / "index.html"
-    assert "repl-pr-9" in gh.commands[-1]
-
-
-def test_a_pull_request_without_a_site_is_told(serve, gh, tmp_path):
-    gh.answers["api repos/NeuroLang/NeuroLang/actions/artifacts"] = ""
-    with pytest.raises(SystemExit, match="No site of pull request 7"):
-        serve.fetch_site(
-            serve.parse_args(["--pr", "7", "--site", str(tmp_path)])
-        )
-
-
-def test_a_failing_gh_is_told(serve, gh, tmp_path):
-    with pytest.raises(SystemExit, match="HTTP 404"):
-        serve.fetch_site(
-            serve.parse_args(["--run-id", "1", "--site", str(tmp_path)])
-        )
-
-
-def test_without_gh_the_way_to_get_it_is_told(serve, monkeypatch, tmp_path):
-    monkeypatch.setattr(serve.shutil, "which", lambda name: None)
-    with pytest.raises(SystemExit, match="cli.github.com"):
-        serve.fetch_site(
-            serve.parse_args(["--pr", "7", "--site", str(tmp_path)])
-        )
-
-
-def test_main_serves_the_downloaded_site(serve, gh, tmp_path, monkeypatch):
-    gh.answers["api repos/NeuroLang/NeuroLang/actions/artifacts"] = "42 abc"
-    served = []
-
-    class Server:
-        server_address = ("127.0.0.1", 8766)
-
-        def serve_forever(self):
-            raise KeyboardInterrupt
-
-        def server_close(self):
-            pass
-
-    monkeypatch.setattr(
-        serve.cli, "make_server", lambda *a: served.append(a) or Server()
-    )
-    serve.main(["--pr", "7", "--site", str(tmp_path), "--no-browser"])
-    assert served[0][0] == tmp_path / "pr-7"
 
 
 class _FakeBackend:
@@ -479,9 +239,12 @@ def test_the_local_site_has_the_page_answered_by_this_machine(
         serve.bundle_script(), "DEFAULT_ENGINE", "neurosynth"
     )
     assert (page.parent / "highlight.json").is_file()
-    assert serve.parse_args(["--local"]).local
-    with pytest.raises(SystemExit):
-        serve.parse_args(["--local", "--rebuild"])
+    assert serve.parse_args(["--local"]).local  # kept, and does nothing
+    for removed in (["--rebuild"], ["--clear"], ["--run-id", "1"],
+                    ["--embeddings", "e"], ["--downloads", "d"],
+                    ["--repo", "a/b"]):
+        with pytest.raises(SystemExit):
+            serve.parse_args(removed)
 
 
 def test_the_local_server_answers_the_worker(serve, tmp_path, monkeypatch):
@@ -688,8 +451,7 @@ def test_the_service_serves_as_asked_with_absolute_paths(
     assert after["--cert"] == str(tmp_path / "cert.pem")
     assert after["--data-dir"] == str(tmp_path / "data")
     assert after["--engine"] == "neurosynth"
-    assert "--local" in command
-    assert after["--downloads"] == str(serve.DEFAULT_DOWNLOADS)
+    assert not {"--local", "--downloads", "--embeddings"} & set(command)
     assert "--no-prepare" not in command
     assert "--no-preload-embeddings" not in command
     command = serve.service_command(_daemon_args(
@@ -743,13 +505,6 @@ def test_the_service_has_the_path_and_the_virtual_environment(
     }
 
 
-def test_the_service_builds_nothing_again(serve, tmp_path):
-    command = serve.service_command(_daemon_args(
-        serve, tmp_path, "--rebuild", "--clear", "--daemon", "install",
-    ))
-    assert not {"--rebuild", "--clear", "--daemon"} & set(command)
-
-
 def test_the_systemd_unit_runs_the_command(serve, tmp_path):
     unit = serve.systemd_unit(["/py", "-m", "serve_repl", "--site",
                                "/a b/100%"], tmp_path)
@@ -784,12 +539,12 @@ def test_the_launchd_agent_runs_the_command(serve, tmp_path):
 @pytest.fixture(params=["linux", "darwin"])
 def manager(serve, tmp_path, monkeypatch, request):
     """The service manager of a platform, in a HOME of the test, recording
-    the verbs it runs (``managed``), the checks of the service's Python
-    (``checked``, failing if ``python``) and the builds (``built``); the
-    verbs of ``fails`` fail as many times as they say."""
+    the verbs it runs (``managed``) and the checks of the service's Python
+    (``checked``, failing if ``python``); the verbs of ``fails`` fail as
+    many times as they say."""
     state = SimpleNamespace(
-        platform=request.param, managed=[], checked=[], built=[], fails={},
-        python=0, slept=[],
+        platform=request.param, managed=[], checked=[], fails={}, python=0,
+        slept=[],
     )
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(serve.sys, "platform", request.param)
@@ -808,8 +563,6 @@ def manager(serve, tmp_path, monkeypatch, request):
             raise subprocess.CalledProcessError(5, command)
 
     monkeypatch.setattr(serve.subprocess, "run", run)
-    monkeypatch.setattr(serve.cli, "prepare_site",
-                        lambda *args, **kwargs: state.built.append(args))
     monkeypatch.setattr(serve.cli, "tls_context", lambda *args, **kw: object())
     return state
 
@@ -822,17 +575,18 @@ def test_the_service_is_installed_reinstalled_and_removed(
 
     serve.main(["--daemon", "install", "--site", str(tmp_path / "site"),
                 "--cert", "cert.pem"])
-    assert path.is_file() and len(manager.built) == 1
+    assert path.is_file()
     assert "--cert" in path.read_bytes().decode()
     with pytest.raises(SystemExit, match="reinstall"):
         serve.main(["--daemon", "install"])
     serve.main(["--daemon", "reinstall", "--site", str(tmp_path / "site")])
-    assert path.is_file() and len(manager.built) == 2
+    assert path.is_file()
     assert "--cert" not in path.read_bytes().decode()
     serve.main(["--daemon", "remove"])
     assert not path.exists()
     serve.main(["--daemon", "remove"])  # nothing installed: nothing done
-    assert manager.checked == ["import serve_repl"] * 2
+    assert manager.checked == [
+        "import serve_repl, neurolang_apps.utils.tui.local_backend"] * 2
     if manager.platform == "linux":
         assert manager.managed == [
             "daemon-reload", "enable", "disable", "daemon-reload",
@@ -843,7 +597,7 @@ def test_the_service_is_installed_reinstalled_and_removed(
 
 
 def test_a_reinstall_that_cannot_serve_keeps_the_service_installed(
-    serve, tmp_path, manager, monkeypatch
+    serve, tmp_path, manager
 ):
     serve.main(["--daemon", "install", "--site", str(tmp_path / "site")])
     path, managed = serve.service_file(), list(manager.managed)
@@ -852,13 +606,6 @@ def test_a_reinstall_that_cannot_serve_keeps_the_service_installed(
     with pytest.raises(SystemExit, match="cannot serve"):
         serve.main(["--daemon", "reinstall", "--local"])
     manager.python = 0
-
-    def fail(*args, **kwargs):
-        raise subprocess.CalledProcessError(1, ["make_repl_bundle.py"])
-
-    monkeypatch.setattr(serve.cli, "prepare_site", fail)  # the build fails
-    with pytest.raises(subprocess.CalledProcessError):
-        serve.main(["--daemon", "reinstall", "--site", str(tmp_path / "s")])
     assert path.read_bytes() == installed
     assert manager.managed == managed  # not stopped
 
@@ -912,7 +659,7 @@ def test_a_service_python_lacking_the_extras_is_told(
         subprocess.CompletedProcess(
             command, 1, "", "ModuleNotFoundError: No module named 'rich'")))
     with pytest.raises(SystemExit, match="--extra tui") as stop:
-        serve.check_service_python(["/venv/bin/python", "-m", "x"], True)
+        serve.check_service_python(["/venv/bin/python", "-m", "x"])
     assert "No module named 'rich'" in str(stop.value)
 
 
@@ -985,8 +732,7 @@ def test_a_password_in_clear_and_a_key_for_all_are_refused(serve):
     assert serve.parse_args(["--password-file", "p"]).password_file
     with pytest.raises(SystemExit):  # a key without a password
         serve.parse_args(["--local", "--env-file", "e"])
-    with pytest.raises(SystemExit):  # a key in the browser's page
-        serve.parse_args(["--password-file", "p", "--env-file", "e"])
+    assert serve.parse_args(["--password-file", "p", "--env-file", "e"])
 
 
 def test_the_env_file_gives_the_assistant_its_key(
@@ -2065,11 +1811,9 @@ def test_the_default_engine_of_the_configuration(serve, tmp_path):
         ["--local", "--default-engine", "neurostore", "--python",
          sys.executable, "--daemon", "install"]))
     assert command[command.index("--default-engine") + 1] == "neurostore"
-    for wrong in (["--default-engine", "neurostore"],  # not --local
-                  ["--local", "--engine", "neurosynth",
-                   "--default-engine", "neurostore"]):
-        with pytest.raises(SystemExit):
-            serve.parse_args(wrong)
+    with pytest.raises(SystemExit):  # not one of those offered
+        serve.parse_args(["--engine", "neurosynth",
+                          "--default-engine", "neurostore"])
 
 
 def test_without_users_there_is_no_account_page(serve, tmp_path):
@@ -3343,15 +3087,16 @@ def test_a_server_of_its_secrets(serve, tmp_path, monkeypatch, capsys):
                         lambda *a, **k: made.update(args=a, kw=k)
                         or (_ for _ in ()).throw(KeyboardInterrupt))
     monkeypatch.setattr(serve.cli, "write_index", lambda *a: None)
-    monkeypatch.setattr(serve.cli, "prepare_site", lambda *a, **k: tmp_path)
     path = _secrets(tmp_path, "password: s3cret-pw\n")
     with pytest.raises(KeyboardInterrupt):
-        serve.main(["--secrets", str(path), "--no-browser"])
+        serve.main(["--secrets", str(path), "--no-browser", "--no-prepare",
+                    "--site", str(tmp_path / "site"),
+                    "--data-dir", str(tmp_path / "data")])
     assert made["args"][5] == "s3cret-pw"
-    path = _secrets(tmp_path, "password: pw\nenv:\n  A_KEY: k\n")
+    path = _secrets(tmp_path, "env:\n  A_KEY: k\n")
     with pytest.raises(SystemExit):
         serve.parse_args(["--secrets", str(path)])
-    assert "with --local" in capsys.readouterr().err
+    assert "--password-file or --users" in capsys.readouterr().err
 
 
 def test_the_console_shows_the_usage_and_the_log_of_each_user(
@@ -3573,19 +3318,16 @@ def test_the_statements_of_a_server_of_users_are_confined(
                         lambda *a, **k: (_ for _ in ()).throw(
                             KeyboardInterrupt))
     monkeypatch.setattr(serve.cli, "write_index", lambda *a: None)
-    monkeypatch.setattr(serve.cli, "prepare_site", lambda *a, **k: tmp_path)
     path = _secrets(tmp_path, "password: s3cret-pw\n")
     data = tmp_path / "data"
+    options = ["--secrets", str(path), "--no-browser", "--no-prepare",
+               "--site", str(tmp_path / "site"), "--data-dir", str(data)]
     with pytest.raises(KeyboardInterrupt):
-        serve.main(["--secrets", str(path), "--no-browser", "--local",
-                    "--no-prepare", "--data-dir", str(data)])
+        serve.main(options)
     assert os.environ.pop(CONFINE_ENV) == str(data.resolve())
-    for lifted in (["--unconfined"], []):  # in the browser, none needed
-        with pytest.raises(KeyboardInterrupt):
-            serve.main(["--secrets", str(path), "--no-browser",
-                        "--data-dir", str(data), *lifted,
-                        *(["--local", "--no-prepare"] if lifted else [])])
-        assert CONFINE_ENV not in os.environ
+    with pytest.raises(KeyboardInterrupt):
+        serve.main([*options, "--unconfined"])
+    assert CONFINE_ENV not in os.environ
 
 
 # --- an ORCID user merged into a user, and separated -----------------------
