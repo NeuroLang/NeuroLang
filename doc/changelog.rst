@@ -33,6 +33,13 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it.
+
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
   error over the whole brain, or with the false discovery rate: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``

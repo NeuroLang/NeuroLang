@@ -222,6 +222,41 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
+def _builtin_fdr_adjust(p_values: Iterable):
+    """Return the Benjamini-Hochberg adjusted p-values of *p_values*, the
+    m p-values of a group, as a table (distinct p-values, adjusted
+    p-values), both sorted: the adjusted p-value min over j >= i of
+    min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg, 1995,
+    doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values have the
+    largest rank among them (an aggregation: in the head of a rule, over
+    a group's p-values; ``fdr_adjusted`` looks a p-value up in it)."""
+    p = np.sort(np.asarray(list(p_values), dtype=float))
+    distinct, first = np.unique(p, return_index=True)
+    ranks = np.append(first[1:], len(p))
+    adjusted = np.minimum.accumulate(
+        np.minimum(1.0, len(p) * distinct / ranks)[::-1])[::-1]
+    return tuple(distinct.tolist()), tuple(adjusted.tolist())
+
+
+def _builtin_fdr_adjusted(table, p):
+    """Return the adjusted p-value of *p*, a number or a column
+    (``columnwise``), in *table*, the (distinct p-values, adjusted
+    p-values) of ``fdr_adjust`` of the group that contains it.  A test is
+    significant at the false discovery rate alpha when this is at most
+    alpha, as when ``fdr_threshold`` keeps it."""
+    import pandas as pd
+
+    if isinstance(table, pd.Series):
+        # The table of the group, the same on all the rows of a column.
+        table = table.iloc[0]
+    distinct, adjusted = (np.asarray(t, dtype=float) for t in table)
+    q = adjusted[np.searchsorted(distinct, np.asarray(p, dtype=float))]
+    return q if q.shape else float(q)
+
+
+_builtin_fdr_adjusted.columnwise = True
+
+
 def _builtin_hypergeometric_pvalue(x, total, successes, draws):
     """Return the one-sided p-value P(X >= *x*) of the hypergeometric
     distribution of the number X of the *draws* studies, drawn without
@@ -339,6 +374,8 @@ BUILTIN_SYMBOLS: Dict[str, object] = {
     "exp": np.exp,
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
+    "fdr_adjust": _builtin_fdr_adjust,
+    "fdr_adjusted": _builtin_fdr_adjusted,
     "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
     "gpd_fit": _builtin_gpd_fit,
     "gpd_pvalue": _builtin_gpd_pvalue,
