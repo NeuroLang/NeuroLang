@@ -404,7 +404,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
                 isinstance(f, OfText) for _, f, _ in pattern.filters
             ):  # an atom alone is asked with its constants, not as a plan
                 raise NotPushed("an atom with no condition on its text")
-            rows = fetch_pattern(self.relation, pattern)
+            rows = fetch_pattern(  # of several relations: it names none
+                self.relation._replace(name="", iri=""), pattern
+            )
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
                  self.relation.endpoint, error)
@@ -617,19 +619,24 @@ def run_select(relation: LiveRelation, query):
     shown = textwrap.shorten(text, int(limits["log_characters"]))
     start = time.perf_counter()
     try:
-        kind, data = ask(entry, text, ACCEPT_JSON)
-        if kind != ACCEPT_JSON:
-            raise ValueError(f"answered {kind}")
-        bindings = json.loads(data)["results"]["bindings"]
-    except Exception as error:
-        seconds = time.perf_counter() - start
+        try:
+            kind, data = ask(entry, text, ACCEPT_JSON)
+        except (OSError, HTTPException) as error:
+            raise failure_of(
+                relation, error, time.perf_counter() - start
+            ) from error
+        try:
+            if kind != ACCEPT_JSON:
+                raise ValueError(f"answered {kind}")
+            bindings = json.loads(data)["results"]["bindings"]
+        except (ValueError, LookupError, TypeError) as error:
+            raise failure_of(
+                relation, error, time.perf_counter() - start
+            ) from error
+    except EndpointError as error:
         _log(relation, "SPARQL %s: refused in %.2f s (%s): %s",
-             relation.endpoint, seconds, error, shown)
-        if isinstance(error, EndpointError) or not isinstance(
-            error, (OSError, ValueError, LookupError, HTTPException)
-        ):
-            raise
-        raise failure_of(relation, error, seconds) from error
+             relation.endpoint, time.perf_counter() - start, error, shown)
+        raise
     _log(relation, "SPARQL %s: %d rows in %.2f s: %s", relation.endpoint,
          len(bindings), time.perf_counter() - start, shown)
     return bindings, most
@@ -857,7 +864,10 @@ def unite(nl, name, member, arity):
             ))
     if moved is not None:
         documented = nl.predicate_documentation().get(name)
-        symbol_table[moved.cast(bound.type)] = bound
+        symbol_table[moved.cast(bound.type)] = Constant[bound.type](
+            LiveSet(relation=relation._replace(name=moved.name)),
+            auto_infer_type=False, verify_type=False,
+        )  # which it is read as, in what a failure says
         if documented is not None:
             nl.document_predicate(
                 moved.name, documented.description, documented.arguments

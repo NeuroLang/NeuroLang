@@ -19,13 +19,6 @@ Unreleased
 
 **New features:**
 
-- Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
-  is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
-  host and the seconds, and the query assistant is advised not to repeat the
-  query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
-  was stopped for its time names the live relations it reads and whether
-  each has a constant.
-
 - Ontologies: ``owl:equivalentClass`` (both directions for ELI class
   expressions), ``owl:intersectionOf`` with any members in any order and
   ``owl:propertyChainAxiom`` are read.
@@ -616,6 +609,13 @@ Unreleased
   parentheses.
 
 **Bug fixes:**
+
+- Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
+  is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
+  host and the seconds, and the query assistant is advised not to repeat the
+  query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
+  was stopped for its time names the live relations it reads and whether
+  each has a constant.
 
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
   intersection, it is now dropped with a warning; an ``owl:cardinality``

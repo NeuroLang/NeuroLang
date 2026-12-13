@@ -18,8 +18,9 @@ from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, EndpointFailure, LiveRelation, LiveSet, live_relations,
-    live_endpoint_of, of_other_endpoint, prefixed, unite, union_members,
+    DEFAULTS, EndpointError, EndpointFailure, LiveRelation, LiveSet,
+    live_relations, live_endpoint_of, of_other_endpoint, prefixed, unite,
+    union_members,
 )
 from neurolang_apps.utils.tui.session import open_session_scope
 
@@ -2045,3 +2046,62 @@ def test_a_batch_or_labels_the_endpoint_refuses_are_left_out(
     assert fetch_batch(relations) == {}
     assert fetch_labels(relations[Symbol("Manager")], [EX + "m1"]) == {}
     assert "were not fetched" in caplog.text
+
+
+def test_a_relation_united_names_its_prefixed_predicate_in_a_failure(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The first endpoint's relation moved to its prefixed name is read as
+    that name: a failure and the relations a query reads name it so."""
+    from neurolang_apps.utils.llm.validation import error_message, live_reads
+
+    load_other(nl, other_endpoint, tmp_path)
+    table = nl.program_ir.symbol_table
+    moved = table[Symbol("endpoint_worksFor")]
+    assert moved.value.relation.name == "endpoint_worksFor"
+    assert isinstance(moved.value, LiveSet)
+    assert table[Symbol("localhost_worksFor")].value.relation.name == (
+        "localhost_worksFor"
+    )
+    endpoint.broken = True
+    query = f'ans(x) :- endpoint_worksFor(x, "{EX}acme")'
+    with pytest.raises(EndpointFailure) as raised:
+        nl.execute_datalog_program(query)
+    message = error_message(nl, raised.value, query, "datalog")
+    assert "the live relation endpoint_worksFor from 127.0.0.1" in message
+    # the name the endpoints share is read as each of its members
+    assert live_reads(nl, f'ans(x) :- worksFor(x, "{EX}acme")').startswith(
+        "It reads the live relations endpoint_worksFor (127.0.0.1:"
+    )
+    reads = live_reads(nl, "ans(x) :- worksFor(x, c)")
+    assert "endpoint_worksFor (127.0.0.1:" in reads
+    assert "localhost_worksFor (localhost:" in reads
+    assert reads.count("no constant: fetched whole") == 2
+    assert live_reads(nl, f'ans(x) :- worksFor(x, "{EX}acme")').count(
+        "with a constant"
+    ) == 2
+    assert live_reads(nl, "ans(x) :- worksFor(x, 3)").count(
+        "no constant"
+    ) == 2  # a number is not asked in VALUES
+    assert live_reads(nl, "ans(x :-") == ""
+
+
+def test_a_reply_that_is_not_results_fails_but_a_bad_limit_does_not(
+    endpoint, tmp_path, monkeypatch
+):
+    from neurolang_apps.utils import sparql_endpoint
+
+    relation = LiveRelation(endpoint.url, EX + "worksFor", 2)
+    monkeypatch.setattr(
+        sparql_endpoint, "ask",
+        lambda *args: ("application/sparql-results+json", b"[]"),
+    )
+    with pytest.raises(EndpointFailure, match="not SPARQL results"):
+        sparql_endpoint.run_select(relation, lambda limit: "")
+
+    def misconfigured(*args):
+        raise KeyError("timeout")
+
+    monkeypatch.setattr(sparql_endpoint, "ask", misconfigured)
+    with pytest.raises(KeyError):
+        sparql_endpoint.run_select(relation, lambda limit: "")

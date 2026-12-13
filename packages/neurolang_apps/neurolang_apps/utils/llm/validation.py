@@ -28,7 +28,8 @@ from neurolang.frontend.datalog.standard_syntax import query_symbol
 from neurolang.frontend.error_formatting import format_error
 from nl_core.datalog import Union
 from nl_core.datalog.expression_processing import (
-    extract_logic_free_variables, is_aggregation_predicate,
+    extract_logic_atoms, extract_logic_free_variables,
+    is_aggregation_predicate,
     order_conjunction_by_shared_variables,
 )
 from nl_core.datalog.expressions import (
@@ -42,8 +43,9 @@ from nl_core.probabilistic.expressions import (
     PROB, EventStatistic, ProbabilisticPredicate,
 )
 from nl_expr.expression_walker import (
-    PatternWalker, ReplaceSymbolsByConstants, add_match, expression_iterator,
+    PatternWalker, ReplaceSymbolsByConstants, add_match,
 )
+from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Query, Symbol,
 )
@@ -62,7 +64,8 @@ from neurolang_apps.utils.cli import (
 from .config import AssistantConfig
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, host_of, live_endpoint_of,
+    DEFAULTS, EndpointError, EndpointFailure, host_of, live_endpoint_of,
+    union_members,
 )
 
 LANGUAGE_NAMES = {"datalog": "Datalog"}
@@ -288,10 +291,10 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
     """Return the error *exc* of the query *text* formatted as for users."""
     if isinstance(exc, QueryCheckError):
         return str(exc)
-    if isinstance(exc, EndpointError):  # in words: it says what to do
-        return " ".join(filter(None, [
-            str(exc), DEFAULTS["agent_advice"].get(getattr(exc, "kind", None))
-        ]))
+    if isinstance(exc, EndpointFailure):  # in words: it says what to do
+        return f"{exc} {DEFAULTS['agent_advice'][exc.kind]}"
+    if isinstance(exc, EndpointError):
+        return str(exc)
     missing = left_out_symbol(nl, str(exc))
     if missing:
         return not_available(missing)
@@ -309,28 +312,36 @@ def live_reads(nl, text: str) -> str:
     """
     try:
         parsed = nl.datalog_parser(text)
-    except Exception:
+    except NeuroLangException:
         return ""
-    hosts, bound = {}, {}
-    for _, atom in expression_iterator(parsed):
-        if isinstance(atom, FunctionApplication) and isinstance(
-            atom.functor, Symbol
+    table = nl.program_ir.symbol_table
+    atoms = {}
+    for formula in parsed.formulas:
+        for atom in extract_logic_atoms(
+            formula.body if isinstance(formula, Query) else formula.antecedent
         ):
-            name = atom.functor.name
-            endpoint = live_endpoint_of(nl.program_ir.symbol_table, name)
-            if endpoint:
-                hosts[name] = host_of(endpoint)
-                bound[name] = bound.get(name, True) and any(
-                    isinstance(arg, Constant) for arg in atom.args
+            if isinstance(atom.functor, Symbol):
+                atoms.setdefault(atom.functor.name, []).append(atom)
+    reads = {}  # the live relations: those a name shared by endpoints unites
+    for name, used in atoms.items():
+        for member in union_members(table, name) or [name]:
+            if live_endpoint_of(table, member):
+                live = table[Symbol(member)].value
+                asked = any(  # as the relation asks its endpoint (LiveSet)
+                    values is not None and live.binds(values)
+                    for values in live.bound(used)
                 )
-    if not hosts:
+                reads[member] = (
+                    host_of(live.relation.endpoint),
+                    asked and reads.get(member, (None, True))[1],
+                )
+    if not reads:
         return ""
     return (
-        f"It reads the live relation{'s' * (len(hosts) > 1)} " + " and ".join(
+        f"It reads the live relation{'s' * (len(reads) > 1)} " + " and ".join(
             f"{name} ({host}, " + (
-                "with a constant" if bound[name]
-                else "no constant: fetched whole"
-            ) + ")" for name, host in hosts.items()
+                "with a constant" if asked else "no constant: fetched whole"
+            ) + ")" for name, (host, asked) in reads.items()
         ) + f". {DEFAULTS['agent_advice']['timeout']}"
     )
 
