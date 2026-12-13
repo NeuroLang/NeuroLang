@@ -1,6 +1,5 @@
 // The engines the page offers, from the bundle (bundle.json), and the one the
-// page's address asks for: ?engine=neurostore. `?engine=full` asks for the
-// default engine with its precomputed analyses.
+// page's address asks for: ?engine=neurostore.
 
 // The engines of the bundle, by name, with their label; a bundle without any
 // (not loaded) has the one engine, neurosynth.
@@ -18,14 +17,13 @@ export function defaultEngine(bundle) {
   return bundle.default in engines ? bundle.default : Object.keys(engines)[0];
 }
 
-// The engine to start and whether it is with its precomputed analyses, from
-// the page's address *params* (a URLSearchParams) and the *bundle*.
+// The engine to start, from the page's address *params* (a URLSearchParams)
+// and the *bundle*.
 export function engineChoice(params, bundle) {
   const asked = params.get("engine");
   const engines = bundleEngines(bundle);
   const fallback = defaultEngine(bundle);
-  if (asked === "full") return { name: fallback, full: true };
-  return { name: asked in engines ? asked : fallback, full: false };
+  return { name: asked in engines ? asked : fallback };
 }
 
 // *params* with the engine *name* in the address, unless it is the default.

@@ -121,7 +121,7 @@
   const json = (value, ok = true) => Promise.resolve({ ok, json: async () => value, text: async () => JSON.stringify(value) });
   window.fetch = (url, options) => {
     const name = String(url).split("/").pop();
-    if (name === "bundle.json") return json({ backend: "local", engines: { neurosynth: { label: "Neurosynth", data: "x.zip" }, neurostore: { label: "NeuroStore", data: "y.zip" } }, default: "neurosynth" });
+    if (name === "bundle.json") return json({ engines: { neurosynth: { label: "Neurosynth" }, neurostore: { label: "NeuroStore" } }, default: "neurosynth" });
     if (name === "feedback.json") return json({ url: "x", doc: "y" });
     if (name === "highlight.json") return json({}, false);
     if (String(url).startsWith("https://")) return Promise.reject(new TypeError("offline"));

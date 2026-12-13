@@ -497,7 +497,7 @@ function bytes(size) {
 // The files the sessions' pages uploaded (--uploads-dir), and erasing them.
 function showUploads(uploads) {
   if (!uploads) {
-    $("uploads-note").textContent = "The sessions keep what their pages upload in their memory: the server has no --uploads-dir (or no --users --local).";
+    $("uploads-note").textContent = "The sessions keep what their pages upload in their memory: the server has no --uploads-dir (or no --users).";
     return $("uploads").replaceChildren();
   }
   const files = uploads.folders.reduce((n, f) => n + f.files.length, 0);
@@ -601,7 +601,7 @@ async function show() {
   }
   const sessions = state.sessions;
   $("sessions").replaceChildren(...(sessions === null
-    ? [row(["The server runs no sessions of its own (without --local)."])]
+    ? [row(["The server runs no sessions of its own (without --users)."])]
     : sessions.length ? sessions.map((s) => row([
       s.user, s.tab.slice(0, 8), s.engine, minutes(s.idle), s.busy ? "at work" : s.running ? "running" : "ended",
       s.cpu == null ? "-" : `${s.cpu} s`, s.memory == null ? "-" : `${s.memory} MB` + (s.peak ? ` (${s.peak})` : ""),

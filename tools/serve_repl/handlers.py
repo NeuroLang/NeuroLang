@@ -153,7 +153,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return origin is None or \
             urllib.parse.urlsplit(origin).netloc == self.headers.get("Host")
 
-    #: The sessions of the users (--users --local), for the console.
+    #: The sessions of the users (--users), for the console.
     sessions = None
     #: The feedback database, for the console.
     feedback_db = None
@@ -676,7 +676,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/admin/api/engines":
             if self.engines is None:
                 raise ValueError("No engines here: the server runs no REPL "
-                                 "of its own (--local)")
+                                 "of its own")
             self.engines.change(body.get("on"), body.get("default"))
             if getattr(self.backend, "prebuilds", False):
                 # Those turned on now: the others are built already.
@@ -688,7 +688,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/admin/api/endpoints":
             if self.endpoints is None:
                 raise ValueError("No endpoints here: the server confines no "
-                                 "session of its own (--local, --users)")
+                                 "session of its own (--users)")
             self.endpoints.change(body.get("addresses"),
                                   body.get("max_rows"), body.get("presets"))
             print(f"{self.user} set the SPARQL endpoints the sessions may "
@@ -699,7 +699,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/admin/api/sparql":
             if self.engines is None:
                 raise ValueError("No page here: the server runs no REPL of "
-                                 "its own (--local)")
+                                 "its own")
             self.engines.change_sparql(body.get("records"),
                                        body.get("max_records"))
             print(f"{self.user} set the records of a SPARQL endpoint's "
@@ -719,7 +719,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     logged_out = {}
     #: Whether a visitor may come in as a guest (--guests).
     guests = False
-    #: The engines the page may start (--local), an EngineChoice.
+    #: The engines the page may start, an EngineChoice.
     engines = None
     #: The SPARQL endpoints the confined sessions may ask, an
     #: AllowedEndpoints.

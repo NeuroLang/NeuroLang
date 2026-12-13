@@ -34,7 +34,6 @@ On a Linux server, from a checkout of NeuroLang, with `uv
    # its options in server.yaml, its secrets in secrets.yaml (chmod 600):
    # see "Configuration files" below
    cat > server.yaml <<EOF
-   local: true
    host: 0.0.0.0
    port: 8443
    cert: cert.pem
@@ -98,9 +97,7 @@ Serving
 ~~~~~~~
 
 ``--local``
-   NeuroLang runs in this server's Python; the page's worker sends what it
-   is asked to the server (``/api/...``).  Without it, the server serves the
-   page and a bundle for the browser (see `Running the page of a checkout`_).
+   Accepted and does nothing: NeuroLang always runs in this server's Python.
 ``--data-dir DIR``
    The engines' data directory (default ``neurolang_data``, relative to
    where the command runs; give an absolute path for a service).
@@ -127,7 +124,7 @@ Serving
 ``--engine NAME``
    The engines the page offers (repeat it; default: all of them).
 ``--default-engine NAME``
-   With ``--local``, the engine the page starts with, one of ``--engine``
+   The engine the page starts with, one of ``--engine``
    (default: the bundle's, ``neurosynth_iit``, if offered).  The admin
    console may turn engines off and choose another (see `The admin
    console`_).
@@ -194,36 +191,36 @@ Who may use it
 
 ``--users users.yaml``
    The users, each with a name and a password, their groups, and their
-   assistants (see `Users and groups`_); with ``--local``, each tab of each
+   assistants (see `Users and groups`_); each tab of each
    user has a session of its own.
 ``--password-file FILE``
    Instead of users, one password (the first line of FILE), with any user
    name; the visitors share one session.
 ``--max-sessions N``, ``--idle-minutes M``
-   With ``--users`` and ``--local``: the sessions at most at once (8, at
+   With ``--users``: the sessions at most at once (8, at
    least 1), and the minutes after which an unused one ends (120, above 0).
 ``--max-running N``, ``--query-minutes M``
-   With ``--users`` and ``--local``: the queries running at once, of all
+   With ``--users``: the queries running at once, of all
    the sessions (the machine's CPUs, at least 1), and the minutes after
    which a query is stopped (60; 0, never); see `Sessions`_.
 ``--session-memory-mb MB``
-   With ``--users`` and ``--local``, on Linux: a query taking its
+   With ``--users``, on Linux: a query taking its
    session's process more than MB megabytes of memory of its own (0, never)
    is stopped; see `Sessions`_.
 ``--uploads-dir DIR``, ``--max-upload-mb MB``, ``--max-uploads-mb MB``
    The files the pages upload (**Upload data**: tables, images): with
-   ``--users`` and ``--local``, a session keeps them in a folder of its own
+   ``--users``, a session keeps them in a folder of its own
    in DIR (``~/.cache/neurolang/repl-uploads``), removed when it ends,
    stopped or unused for ``--idle-minutes``; the server empties DIR when it
    starts, and removes the folders of the sessions whose process died.  A
    file takes at most MB megabytes (50), all those of a session together
    at most MB (200).
 ``--mcp``, ``--mcp-results-dir DIR``
-   With ``--users`` and ``--local``: answer MCP clients at ``/mcp``, each
+   With ``--users``: answer MCP clients at ``/mcp``, each
    user with the token of their account page, the files of the answers in
    DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.
 ``--guests``, ``--max-guest-sessions N``, ``--max-all-guest-sessions N``
-   With ``--users`` and ``--local``: let visitors in as guests, without an
+   With ``--users``: let visitors in as guests, without an
    account, each with at most N sessions at once, one for each tab (2), and
    all the guests at most N (100); see `Guests`_.
 ``--secure-cookie``
@@ -253,18 +250,18 @@ The AI assistant
 ``--env-file llm.env``
    ``NAME=VALUE`` lines put in the server's environment: the key of the
    provider of the server's AI configuration (see `The AI assistant's
-   keys`_), the default of those who log in.  It needs ``--local``, and
+   keys`_), the default of those who log in.  It needs
    ``--users`` or ``--password-file``.
 
 Storing the ratings
 ~~~~~~~~~~~~~~~~~~~
 
 ``--feedback-db feedback.sqlite``
-   With ``--local``, store the ratings of the page on the server (see
+   Store the ratings of the page on the server (see
    `Feedback`_).
 
 ``--activity-db activity.sqlite``
-   With ``--local`` and ``--users``, log what each user runs, its result
+   With ``--users``, log what each user runs, its result
    and the resources it took (see `Activity and usage`_), which the admins
    read at ``/admin/activity`` (see `The activity page`_).
 
@@ -568,7 +565,7 @@ server runs it on the engine of the session, in the server's process; the
 sign-in is that of the *user running the server*, so what it needs, and who
 may use it, depends on how the server runs.
 
-**On your own machine** (``--local``, no ``--users``): the one who runs the
+**On your own machine** (no ``--users``): the one who runs the
 server is the one who asks.
 
 1. Install Claude Code and sign in once, in a terminal: ``claude``.
@@ -586,7 +583,7 @@ server is the one who asks.
 
 4. Serve, and ask in the page as usual::
 
-      neurolang-repl-serve --local
+      neurolang-repl-serve
 
    The page is that of the REPL's ``.ask``: the same configuration, the
    same provider.  To start with another provider, change ``default_provider``;
@@ -652,7 +649,7 @@ refusal (403).  It shows:
   in dollars and in tokens, and the *Budget a month* column, with how much
   each user has spent.
 - **Spend this month**: see `Spend`_.
-- **Engines**: with ``--local``, the engines the server prepared
+- **Engines**: the engines the server prepared
   (``--engine``), whether its page offers each, and the one it starts with
   (``--default-engine``).  A change is the page's when it is opened (or
   reloaded); the sessions running keep their engine, and the server
@@ -665,7 +662,7 @@ refusal (403).  It shows:
   endpoint*) asks by default and at most, kept in the same file, over
   ``sparql.records`` and ``sparql.max_records`` of the page's
   ``settings.yaml``.
-- **SPARQL endpoints**: with ``--local`` and ``--users``, the list of the
+- **SPARQL endpoints**: with ``--users``, the list of the
   *presets* of the page's *SPARQL endpoint* form, which it offers in its
   *Preset* menu in the pages opened from now on (Bgee, Uberon through
   Ubergraph and MeSH at first, those of ``sparql.presets`` of the page's
@@ -710,8 +707,8 @@ With ``--users``, the server has a login page, ``/login``: a page opened
 without a login leads there, and back once logged in (to a page of the
 server only).  A login is a cookie signed by the server (HttpOnly,
 SameSite=Lax, Secure over HTTPS or with ``--secure-cookie``), good for 7
-days; it ends when the user logs out (*Log out*, at the top of the REPL
-with ``--local``, ``/logout``), in every browser where they logged in
+days; it ends when the user logs out (*Log out*, at the top of the REPL,
+``/logout``), in every browser where they logged in
 before (every copy of the cookie),
 when their password changes (the browser that changed it stays logged in),
 when they are removed, and when the server restarts (it signs with a key
@@ -898,7 +895,7 @@ Claude Code::
 Accounts
 --------
 
-With ``--local``, the REPL shows the name of the user logged in at its top,
+With ``--users``, the REPL shows the name of the user logged in at its top,
 linked to their account page, ``/account``: their name and groups, whose
 assistant they have, a form that saves their own (provider, model, its
 address for ``custom``, key; the key kept on the server and never shown
@@ -942,7 +939,7 @@ hand.
 Sessions
 --------
 
-With ``--users`` and ``--local``, each tab of each user has a session of its
+With ``--users``, each tab of each user has a session of its
 own, in a process of its own (``neurolang_apps.utils.tui.sessions``):
 
 - Each engine has a *builder* process of its own, which builds the engine
@@ -996,7 +993,7 @@ own, in a process of its own (``neurolang_apps.utils.tui.sessions``):
   its sessions then share, rather than each load them, in memory of its
   own, at its first ``query_similarity`` (unless
   ``--no-preload-embeddings``, or ``preload_embeddings: false``; the
-  single-user ``--local`` server loads them when it builds an engine, and
+  single-user server loads them when it builds an engine, and
   preparing the engines writes their cache).  The query model is the numpy one
   (``specter2_numpy``) when its weights are next to the model's copies,
   ``{data_dir}/{engine}/embeddings/models/*.npz`` (for an engine extending
@@ -1233,10 +1230,9 @@ the checkout's :file:`.venv/bin/python`; ``--python PATH`` for another),
 with that environment's ``PATH``, the paths of the options made absolute,
 ``--no-browser``, and nothing built again.  ``install`` first checks that
 this Python can import what it serves with (it says which extras to add),
-checks the certificate, the password file and the keys, and builds the
-bundle (without ``--local``), here, where you see the errors; ``reinstall``
-does all that before it removes the service installed, which a failure
-leaves as it was.  It does not
+checks the certificate, the password file and the keys, here, where you
+see the errors; ``reinstall`` does all that before it removes the service
+installed, which a failure leaves as it was.  It does not
 copy your shell's other variables: an API key in your ``~/.bashrc`` does not
 reach it; put it in ``--env-file`` or the users file.
 
@@ -1257,7 +1253,7 @@ reach it; put it in ``--env-file`` or the users file.
 Security
 --------
 
-- With ``--local``, anyone who logs in runs queries and commands in the
+- Anyone who logs in runs queries and commands in the
   server's Python.  With users or a password, their statements are *confined*
   (``neurolang.confine``): ``.load``, ``.image`` and ``.load_tractogram``
   load the files they upload (**Upload data**, kept in the session's folder

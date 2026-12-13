@@ -44,9 +44,14 @@ class NeuroLangRepl(Directive):
         container = nodes.container(classes=["nl-repl"])
         container += block
         if "norun" not in self.options:
+            page = self.state.document.settings.env.config.repl_page
+            if not page:
+                raise self.error(
+                    "nl-repl needs repl_page, the URL of the REPL's page, "
+                    "in conf.py"
+                )
             link = repl_link(
-                code, self.options.get("engine", DEFAULT_ENGINE),
-                self.state.document.settings.env.config.repl_page,
+                code, self.options.get("engine", DEFAULT_ENGINE), page,
             )
             paragraph = nodes.paragraph(classes=["nl-repl-run"])
             paragraph += nodes.reference(RUN_TEXT, RUN_TEXT, refuri=link)

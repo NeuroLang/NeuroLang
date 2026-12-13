@@ -342,7 +342,7 @@ The ``api`` of a provider is one of:
     for any local command, stays.)
 
     With ``default_provider: claude-agent`` in ``llm.yaml``, the page of
-    ``neurolang-repl-serve --local`` uses it too, as it uses the machine's
+    ``neurolang-repl-serve`` uses it too, as it uses the machine's
     configuration. The ``icl`` strategy, the comments on the rules and the
     check of the answers make one request of the same provider each.
 

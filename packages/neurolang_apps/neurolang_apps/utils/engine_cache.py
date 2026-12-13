@@ -1,11 +1,11 @@
 """
 The tables of an engine that are kept, to start it without finding them again.
 
-Building the ``neurosynth`` engine takes 58 s, and most of it is finding what never changes for the same data: the studies
-activating the regions of the atlases (48 s), and what nilearn is
-asked for, the MNI mask resampled to the grid of the engine and the voxels of
-the brain and of the cortex on it, which costs more than a second to import
-nilearn and scikit-learn for. So
+Building the ``neurosynth`` engine takes 58 s, and most of it is finding what
+never changes for the same data: the studies activating the regions of the
+atlases (48 s), and what nilearn is asked for, the MNI mask resampled to the
+grid of the engine and the voxels of the brain and of the cortex on it, which
+costs more than a second to import nilearn and scikit-learn for. So
 :func:`~neurolang_apps.utils.engine_registry.build_engine` keeps them in the
 engine's data directory (``DATA_DIR/ENGINE/engine_cache``), in files named by
 their kind and by what they depend on, and reads them when it finds them

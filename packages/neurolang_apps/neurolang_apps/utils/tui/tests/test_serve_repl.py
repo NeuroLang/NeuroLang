@@ -242,7 +242,7 @@ def test_the_local_site_has_the_page_answered_by_this_machine(
     assert serve.parse_args(["--local"]).local  # kept, and does nothing
     for removed in (["--rebuild"], ["--clear"], ["--run-id", "1"],
                     ["--embeddings", "e"], ["--downloads", "d"],
-                    ["--repo", "a/b"]):
+                    ["--repo", "a/b"], ["--pr", "7"]):
         with pytest.raises(SystemExit):
             serve.parse_args(removed)
 

@@ -228,8 +228,8 @@ def study_identifiers(
     thousand (700 MB, a few minutes): the rows of the studies of the release
     are kept in the data directory (``neurostore/RELEASE-studies.parquet``)
     and read by the next builds. Without the network, the table is empty
-    with a warning, and asked for at the next build. *fetch*, which returns the JSON of a
-    URL, replaces the requests (in tests).
+    with a warning, and asked for at the next build. *fetch*, which returns
+    the JSON of a URL, replaces the requests (in tests).
     """
     path = Path(data_dir) / "neurostore" / f"{release}-studies.parquet"
     columns = ["study_id", "pmid", "doi", "year"]

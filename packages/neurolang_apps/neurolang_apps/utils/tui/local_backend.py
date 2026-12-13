@@ -89,7 +89,7 @@ class LocalBackend:
     The engine and the REPL of the page, in this process.
 
     The engines are built from *data_dir* at *resolution*, with all their
-    analyses unless *light* (those a tab can hold, as in the browser).
+    analyses unless *light* (those that need the most memory).
     *feedback*, ``(url, doc)``, is where a rated answer goes (see
     :meth:`~.web.WebRepl.set_feedback`), or ``{"path": ..., "user": ...,
     "groups": ...}`` the database of this machine where it is stored,

@@ -10,6 +10,7 @@ packages check it against the page.
 import base64
 from urllib.parse import urlencode
 
+
 def share_fragment(code: str) -> str:
     """Return the fragment of a link with *code* in the REPL's box."""
     query = base64.urlsafe_b64encode(code.encode()).decode().rstrip("=")

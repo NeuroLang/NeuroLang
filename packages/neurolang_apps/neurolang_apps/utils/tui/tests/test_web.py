@@ -570,7 +570,7 @@ def test_the_predicates_the_engine_leaves_out_are_named(repl):
 
 def test_the_full_engine_leaves_out_nothing():
     """The rules of the analyses define them in the engine of the
-    terminal, or of ``?engine=full``."""
+    terminal."""
     from unittest.mock import patch
 
     from neurolang_apps.utils.tests import test_engines

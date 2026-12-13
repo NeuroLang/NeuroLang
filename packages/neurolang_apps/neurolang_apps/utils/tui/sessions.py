@@ -1,6 +1,6 @@
 """
 Sessions of the REPL page, each in a process of its own, for the users of
-``neurolang-repl-serve --local --users FILE``.
+``neurolang-repl-serve --users FILE``.
 
 The server's process answers the pages; a *coordinator* process, started
 fresh (``spawn``) before the server answers anything, starts a *builder*

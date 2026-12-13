@@ -653,7 +653,7 @@ function start({ restore = null } = {}) {
   rerun = null; // a stop, a restart, end what ran again
   worker?.terminate();
   const params = new URLSearchParams(location.search);
-  const { name: engine, full } = engineChoice(params, bundle);
+  const { name: engine } = engineChoice(params, bundle);
   engineSelect.value = engine;
   $("credits").href = `credits.html#${engine}`;
   out.replaceChildren();
@@ -687,12 +687,12 @@ function start({ restore = null } = {}) {
   // machine's configuration, unless a key is given.
   $("ask-note").textContent =
     "Asking uses the AI assistant configured on this machine, as neurolang-query does, or the API key you give.";
-  worker.onerror = (event) => fail(event.message || "the browser ended its worker, perhaps out of memory");
+  worker.onerror = (event) => fail(event.message || "the page's worker failed");
   worker.onmessage = ({ data }) => {
     if (data.type === "reply" && replaying) replayStep(data);
     else workerMessages[data.type]?.(data, restore);
   };
-  const message = { type: "start", full, engine };
+  const message = { type: "start", engine };
   // The server keeps a session per tab: this tab's, unless restarted since.
   const current = worker;
   tabId ??= tabSession(store("sessionStorage"));

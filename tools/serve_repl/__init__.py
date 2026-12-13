@@ -98,9 +98,10 @@ other options say::
 a unit of systemd's user manager (``~/.config/systemd/user/``; ``loginctl
 enable-linger`` keeps it running after logout), or a launchd agent on macOS
 (``~/Library/LaunchAgents/``). ``install`` checks first that the Python can
-serve; the service runs ``python -m serve_repl`` with the Python of the environment
-installing it (``uv run``'s ``.venv/bin/python``), or ``--python PATH``
-(a name is looked for in the PATH), and its PATH, with no browser and the
+serve; the service runs ``python -m serve_repl`` with the Python of the
+environment installing it (``uv run``'s ``.venv/bin/python``), or
+``--python PATH`` (a name is looked for in the PATH), and its PATH, with no
+browser and the
 paths made absolute; the other variables of this shell (API keys...) it
 does not get. The service installed before is removed by ``reinstall``
 only once the new one's Python is checked to serve; if the

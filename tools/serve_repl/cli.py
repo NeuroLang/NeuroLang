@@ -31,6 +31,7 @@ def parse_args(argv=None):
     """Return the options of the command line *argv*."""
     parser = argparse.ArgumentParser(
         prog="neurolang-repl-serve", description=__doc__.split("\n\n")[0],
+        allow_abbrev=False,
     )
     parser.add_argument(
         "--config", type=Path, metavar="FILE",
@@ -369,8 +370,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--light", action="store_true",
-        help="leave out the analyses a browser cannot hold, "
-        "as the page does",
+        help="leave out the analyses that need the most memory",
     )
     parser.add_argument(
         "--no-prepare", action="store_false", dest="prepare",
