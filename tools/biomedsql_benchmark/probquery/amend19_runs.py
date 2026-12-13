@@ -18,11 +18,14 @@ results/<model>-a19-<arm>/ (dev in .../dev/). A relaunch resumes.
 
 import json
 import os
+import signal
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
-from amend11_runs import HERE, LOGS, QG, QWEN, UV, cell, script
+from amend11_runs import HERE, LOGS, QG, QWEN, UV
 from heavy import heavy_turn
 
 RES = HERE / "results"
@@ -62,15 +65,71 @@ def plan():
     print("\n".join(lines))
 
 
-def lanes(engine, model):
+WALL = 900   # seconds without a new record before the watchdog stops a cell (see below)
+UNSET = ("unset PQ_MODEL PQ_BASE_URL PQ_API_KEY_ENV PQ_GUIDANCE PQ_INSPECT "
+         "PQ_CODE_RULES PQ_SET PQ_SQL_RULES PQ_PROVIDER PQ_MAX_STEPS")
+FILE = {"S1": "S1", "S2": "S2", "S1X": "S1X"}
+
+
+def cells(engine, model):
+    """Lanes of (folder, [(arm, tag, env)]) for the model."""
     env = (QWEN if model == "qwen" else SONNET) | SWEEP
     tag = Q if model == "qwen" else S
     if model == "qwen":
-        return [(engine, [cell("S2", tag + "qg", env | QG)]),
-                (engine, [cell("S2", tag + "q0", env)]),
-                (HERE, [cell("S1", tag + "s1e", env | EXPLICIT)])]   # S1X is added in main
-    return [(engine, [cell("S2", tag + "qg", env | QG)]),
-            (HERE, [cell("S1", tag + "s1e", env | EXPLICIT)])]
+        return [(engine, [("S2", tag + "qg", env | QG)]),
+                (engine, [("S2", tag + "q0", env)]),
+                (HERE, [("S1", tag + "s1e", env | EXPLICIT),
+                        ("S1X", tag + "s1x", env | EXPLICIT)])]
+    return [(engine, [("S2", tag + "qg", env | QG)]),
+            (HERE, [("S1", tag + "s1e", env | EXPLICIT)])]
+
+
+def command(folder, arm, tag, env, dev):
+    prog = "sql_strict_agent.py" if arm == "S1X" else f"run.py {arm}"
+    exports = " ".join(f"{k}={v}" for k, v in (env | {"PQ_RESULTS_TAG": tag}).items())
+    return (f"cd {folder} && ( {UNSET}; export {exports}; {UV} run --no-sync --with duckdb "
+            f"python {prog} --no-lock{' --dev' if dev else ''} >> {LOGS}/{tag}.log 2>&1 )")
+
+
+def run_cell(folder, arm, tag, env, dev, split):
+    """Run one cell to its end. Runner-level watchdog (no arm is changed): the engine
+    can hang inside native code where its SIGALRM timeout is not delivered (seen on a
+    dev question of F1-24). If no new record appears for WALL seconds, the process
+    group is killed and a stub record (answer null, error 'wall-clock ...') is written
+    for the first question without a record; the cell then resumes. A stub is its own
+    outcome category in the analysis."""
+    ids = [q["id"] for q in json.load(open(HERE / "questions_sweep.json")) if q["split"] == split]
+    path = RES / tag / ("dev" if dev else "") / f"{FILE[arm]}.jsonl"
+
+    def done():
+        return {json.loads(l)["id"] for l in open(path)} if path.exists() else set()
+
+    while True:
+        proc = subprocess.Popen(["/bin/bash", "-c", command(folder, arm, tag, env, dev)],
+                                env=os.environ.copy(), start_new_session=True)
+        last, t, killed = len(done()), time.time(), False
+        while proc.poll() is None:
+            time.sleep(15)
+            n = len(done())
+            if n != last:
+                last, t = n, time.time()
+            elif time.time() - t > WALL:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                killed = True
+                missing = [i for i in ids if i not in done()]
+                q = next(q for q in json.load(open(HERE / "questions_sweep.json")) if q["id"] == missing[0])
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, "a") as f:
+                    f.write(json.dumps({"id": q["id"], "arm": arm, "level": q["level"], "template": q["template"],
+                                        "split": split, "set": "sweep", "answer": None,
+                                        "error": f"wall-clock: no result after {WALL} s (runner watchdog)",
+                                        "wall_clock_stub": True, "steps": 0,
+                                        "usage": {"input": 0, "cached": 0, "output": 0, "reasoning": 0, "cost": 0,
+                                                  "list_cost": 0, "model_seconds": 0, "calls": 0}}) + "\n")
+                break
+        if not killed or len(done()) >= len(ids):
+            return      # finished, or the arm stopped itself (LLM errors, a crash): not restarted
 
 
 def main():
@@ -81,16 +140,16 @@ def main():
     assert phase in ("dev", "scored")
     LOGS.mkdir(exist_ok=True)
     assert (HERE / "PROTOCOL19.at").exists(), "no scored or dev call before PROTOCOL19.at"
+    dev = phase == "dev"
     with heavy_turn(f"amendment 19 {phase} runs ({model})"):
-        procs = []
-        for folder, cells in lanes(engine, model):
-            sh = script(folder, cells, "")
-            sh = sh.replace("run.py S1 --no-lock", "run.py S1 --no-lock")
-            if phase == "dev":
-                sh = sh.replace(" --no-lock", " --no-lock --dev")
-            procs.append(subprocess.Popen(["/bin/bash", "-c", sh], env=os.environ.copy()))
-        for p in procs:
-            p.wait()
+        def lane(folder, cs):
+            for arm, tag, env in cs:
+                run_cell(folder, arm, tag, env, dev, phase)
+        threads = [threading.Thread(target=lane, args=(f, c)) for f, c in cells(engine, model)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
 
 
 if __name__ == "__main__":
