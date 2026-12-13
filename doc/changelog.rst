@@ -628,6 +628,15 @@ Unreleased
   properties of the classes (``part of``, with its label), which it
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
+- Live SPARQL endpoints: a live relation shared by name with another live
+  endpoint (``rdfs_label``) answers from all of them, as the union of one
+  relation per endpoint, named by the second-level domain of its address
+  (``nih_rdfs_label``; a later endpoint of the same domain is named by its
+  whole address, and so is the earlier one if the later moves it), not
+  silently the first's. The shared name keeps the
+  documentation of the first endpoint's relation, which is documented under
+  its own name too. A join of two atoms that both read a shared name is not
+  pushed down as one ``SELECT``: each endpoint is asked per atom.
 
 **Performance:**
 
