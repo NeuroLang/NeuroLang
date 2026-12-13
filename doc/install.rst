@@ -26,8 +26,7 @@ library without the applications.
 .. note::
 
    ``pip install "neurolang[apps]"`` installs the latest release published
-   on PyPI.
-   The commands below install the current ``master`` branch from GitHub
+   on PyPI. The commands below install the current ``master`` branch from GitHub
    instead, with the changes listed as *Unreleased* in the :doc:`changelog`.
 
 .. tab-set::

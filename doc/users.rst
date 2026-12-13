@@ -3,9 +3,9 @@
 Using NeuroLang
 ===============
 
-For neuroscientists and anyone who analyses data with NeuroLang: install it
-or open the REPL in your browser, write queries, and query the data of the
-engines. To work on NeuroLang itself, see :doc:`developers`.
+NeuroLang is used by typing queries, in a browser or in a terminal, and this
+track says how. It is for neuroscientists and for anyone who analyses data with
+the engines of NeuroLang. To change NeuroLang itself, see :doc:`developers`.
 
 .. toctree::
    :caption: Start

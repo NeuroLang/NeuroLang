@@ -1362,7 +1362,7 @@ bundle built before and then builds it from nothing (the text embeddings
 below are kept).  The page opens at
 ``http://localhost:8766/_static/repl/index.html``; the browser loads Pyodide
 from its CDN.  ``--host 0.0.0.0 --server-name NAME`` serves the other
-machines of the network, which reach it by NAME (see below),
+machines of the network, which reach it by NAME,
 ``--port`` changes the port, ``--no-browser`` does not open the page, and
 ``--help`` lists the options.  The command is that of the workspace's root
 project (:file:`tools/serve_repl`).

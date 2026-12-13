@@ -3,9 +3,10 @@
 Developing NeuroLang
 ====================
 
-For those who change NeuroLang: how it is built, how to contribute, the
-algorithms of its solvers, and how to run the REPL server. To use it, see
-:doc:`users`.
+NeuroLang is four packages whose rewrites are walkers over expressions, and
+this track says how they fit together and how to change them. It is for those
+who change NeuroLang and for those who serve its REPL to a group. To use
+NeuroLang, see :doc:`users`.
 
 .. toctree::
    :caption: Get started
