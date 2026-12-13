@@ -22,8 +22,8 @@ Unreleased
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of
-  a term, draws its replicates once, kept for the next query of that size.  ``resampling_options`` keeps the
-  options of every resampling.
+  a term, draws its replicates once, kept for the next query of that size.
+  ``resampling_options`` keeps the options of every resampling.
 
 - ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
   keep ``k`` outcomes of the choice, without replacement, and weight the

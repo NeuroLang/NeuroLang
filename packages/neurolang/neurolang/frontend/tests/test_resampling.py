@@ -382,24 +382,38 @@ def test_resample_size_in_a_scope_is_drawn_again():
     assert results[0] and results[0] == pytest.approx(results[1])
 
 
+def scoped_rows(nl, query):
+    with nl.scope:
+        return rows(nl, query)
+
+
 def test_redeclaring_a_template_drops_its_sizes():
     nl = engine(uniform)
     nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
-    first = rows(nl, QUERY.format(size=", 5"))
+    first = scoped_rows(nl, QUERY.format(size=", 5"))
     nl.add_resampling(
         "perm", "selected_study", n=N, scheme="subsample", seed=1
     )
-    assert rows(nl, QUERY.format(size=", 5")) != first
+    fresh = engine(uniform)
+    fresh.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", seed=1
+    )
+    again = scoped_rows(nl, QUERY.format(size=", 5"))
+    assert again != first
+    assert again == scoped_rows(fresh, QUERY.format(size=", 5"))
 
 
 def test_redeclaring_as_an_eager_subsample_drops_the_sizes():
     nl = engine(uniform)
     nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
-    first = rows(nl, QUERY.format(size=", 5"))
-    nl.add_resampling(
-        "perm", "selected_study", n=N, scheme="subsample", seed=1, size=3
-    )
-    assert rows(nl, QUERY.format(size=", 5")) != first
+    first = scoped_rows(nl, QUERY.format(size=", 5"))
+    options = dict(scheme="subsample", seed=1, size=3)
+    nl.add_resampling("perm", "selected_study", n=N, **options)
+    fresh = engine(uniform)
+    fresh.add_resampling("perm", "selected_study", n=N, **options)
+    again = scoped_rows(nl, QUERY.format(size=", 5"))
+    assert again != first
+    assert again == scoped_rows(fresh, QUERY.format(size=", 5"))
 
 
 def test_resample_size_refusals():
