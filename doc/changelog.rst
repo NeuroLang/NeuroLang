@@ -38,9 +38,7 @@ Unreleased
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
   test ``hypergeometric_pvalue``, and the guidance asks for these rather than
-  a permutation test.  The engines predefine the exact test over the
-  probabilities as ``association_pvalue(term, i, j, k, p)``, so that the
-  assistant's queries are two lines.
+  a permutation test.
 
 - Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
   engines: the aggregation ``fdr_adjust(p)`` and the columnwise

@@ -7,19 +7,31 @@
 #
 # A map of a term corrected for multiple comparisons is the exact test of
 # Fisher (doc/tutorial_neurosynth_tests.rst), with no RESAMPLE: from the
-# probabilities of the studies, the engine's association_pvalue is the
-# p-value of each voxel, controlling the false discovery rate with the
-# adjusted p-values fdr_adjust and fdr_adjusted (the default, first
-# below, as Neurosynth does) or, the stricter option, corrected by
-# Bonferroni (p_fwe = p * m, m the voxels of p_a) for the family-wise
-# error.
+# probabilities p_a_given_t, p_a and p_term and the number of studies
+# n_all, the p-value of a voxel is hypergeometric_pvalue (it rounds its
+# counts, so p_a_given_t * pt * n_all, the studies of the term that
+# activate it, and the others are passed as they are), controlling the
+# false discovery rate with the adjusted p-values fdr_adjust and
+# fdr_adjusted (the default, first below, as Neurosynth does) or, the
+# stricter option, corrected by Bonferroni (p_fwe = p * m, m the voxels of
+# p_a) for the family-wise error.
+# The studies are counted inside the query (n_studies), so no number is
+# written in it.
 assistant_examples:
   - question: Where in the brain is pain significant, controlling the false discovery rate at 5%?
     datalog: |-
-      fdr_table(fdr_adjust(p)) :- association_pvalue('pain', i, j, k, p)
-      ans(i, j, k, p_fdr) :- association_pvalue('pain', i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05)
+      n_studies(count(s)) :- study(s)
+      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), p_term('pain', pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+      fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
+      ans(i, j, k, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05)
 
   - question: Where in the brain is pain significant, corrected for multiple comparisons (family-wise error)?
     datalog: |-
-      n_tested(count(i, j, k)) :- association_pvalue('pain', i, j, k, p)
-      ans(i, j, k, p_fwe) :- association_pvalue('pain', i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
+      n_studies(count(s)) :- study(s)
+      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), p_term('pain', pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+      n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
+      ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
