@@ -760,9 +760,8 @@ def register_live_relations(
                 name = shared
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
-            if symbol in bound_before and not only_constraints(bound) and not (
-                isinstance(bound, Constant)
-                and isinstance(bound.value, LiveSet)
+            if symbol in bound_before and not only_constraints(bound) and (
+                live_endpoint_of(symbol_table, name) is None
             ):
                 raise EndpointError(
                     f"{name} is bound already: it cannot be a live relation"

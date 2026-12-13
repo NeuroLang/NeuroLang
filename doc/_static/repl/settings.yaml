@@ -61,7 +61,7 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
       url: "https://www.bgee.org/sparql/"
       live: true
       query: 'PREFIX genex: <http://purl.org/genex#> PREFIX orth: <http://purl.org/net/orth#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { genex:isExpressedIn a owl:ObjectProperty . orth:organism a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE {}'
-      description: "Bgee, gene expression in anatomical entities (Uberon). isExpressedIn(gene, entity): gene expressed in entity; organism(gene, species): species of a gene, human is <https://bgee.org/species/9606>. Unless the question names another species, restrict to human with organism(gene, <https://bgee.org/species/9606>), and say so; if there is no human data say that. rdfs_label(entity, text) (bgee_rdfs_label after another live endpoint): English label (search with str_contains(lcase(text), \"word\"))."
+      description: "Bgee, gene expression in anatomical entities (Uberon). isExpressedIn(gene, entity): gene expressed in entity; organism(gene, species): species of a gene, human is <https://bgee.org/species/9606>. Unless the question names another species, restrict to human with organism(gene, <https://bgee.org/species/9606>), and say so; if there is no human data say that. rdfs_label(entity, text) (bgee_rdfs_label after another live endpoint): English label (search it with str_contains(lcase(text), \"word\"))."
     uberon:
       label: "Uberon (Ubergraph), live"
       url: "https://ubergraph.apps.renci.org/sparql"
@@ -73,7 +73,7 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
       url: "https://id.nlm.nih.gov/mesh/sparql"
       live: true
       query: 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { meshv:broaderDescriptor a owl:ObjectProperty . meshv:treeNumber a owl:ObjectProperty . meshv:parentTreeNumber a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } FROM <http://id.nlm.nih.gov/mesh> WHERE {}'
-      description: "MeSH, the NLM medical subject headings (descriptors). vocab:broaderDescriptor(descriptor, broader): its direct parent; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text) (nih_rdfs_label after another live endpoint): label of a descriptor or tree number. Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs. Only the current release."
+      description: "MeSH, the NLM medical subject headings. vocab:broaderDescriptor(descriptor, broader): the direct parent of a descriptor; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text) (nih_rdfs_label after another live endpoint): label of a descriptor or tree number. Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs. Only the current release."
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl
