@@ -893,6 +893,16 @@ def test_a_non_eli_class_expression_on_the_left_of_a_subclass_axiom_warns():
     assert not _shapes(constraints)
 
 
+def test_a_class_expression_on_the_right_of_a_subclass_axiom_warns():
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :S ; owl:someValuesFrom :T ]"
+        " rdfs:subClassOf [ owl:intersectionOf ( :U [ a owl:Restriction ;"
+        " owl:onProperty :R ; owl:someValuesFrom :V ] ) ] .",
+        warning="on the right",
+    )
+    assert not _shapes(constraints)
+
+
 def test_owl_thing_in_an_eli_expression_is_no_atom():
     constraints = _parse_turtle(
         ":B a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"

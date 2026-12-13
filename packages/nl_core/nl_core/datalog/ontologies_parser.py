@@ -96,6 +96,14 @@ PROPERTY_TYPES = (
     RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
     OWL.AnnotationProperty,
 )
+NOT_IMPLEMENTED_LEFT_EXPRESSION = (
+    "Not implemented yet: subClassOf with a class expression on the left "
+    "that is not an ELI expression, or owl:Thing"
+)
+NOT_IMPLEMENTED_RIGHT_EXPRESSION = (
+    "Not implemented yet: subClassOf with a class expression on the right"
+)
+
 _PREFIXED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*:[A-Za-z_][A-Za-z0-9_-]*\Z")
 
 
@@ -999,14 +1007,10 @@ class OntologyParser:
         ):
             if not isinstance(expression, BNode):
                 continue
-            if isinstance(entity, BNode) or not self._parse_eli_subclass(
-                expression, entity
-            ):
-                warnings.warn(
-                    "Not implemented yet: subClassOf with a class "
-                    "expression on the left that is not an ELI expression "
-                    "(or with one on the right), or owl:Thing"
-                )
+            if isinstance(entity, BNode):
+                warnings.warn(NOT_IMPLEMENTED_RIGHT_EXPRESSION)
+            elif not self._parse_eli_subclass(expression, entity):
+                warnings.warn(NOT_IMPLEMENTED_LEFT_EXPRESSION)
 
     def _eli_atoms(self, expression, x):
         """The atoms, over the variable *x* and fresh ones, whose

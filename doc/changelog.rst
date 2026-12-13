@@ -75,7 +75,8 @@ Unreleased
 
 - Ontologies: ``owl:equivalentClass`` (both directions for ELI class
   expressions), ``owl:intersectionOf`` with any members in any order and
-  ``owl:propertyChainAxiom`` are read.
+  ``owl:propertyChainAxiom`` are read, as are ``rdfs:subClassOf`` axioms
+  whose left side is an ELI class expression, as ``∃S.T ⊑ U``.
 
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
