@@ -207,3 +207,13 @@ def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
     assert table.symbols_by_type(first.type, False) == {}
     assert dict(table.symbols_by_type(typing.AbstractSet)) == {symbol: second}
     assert table[symbol] is second
+
+
+def test_a_symbol_bound_in_a_scope_shadows_its_type_in_the_enclosing_one():
+    outer = TypedSymbolTable()
+    outer[S_("a")] = expressions.Constant(1)
+    inner = outer.create_scope()
+    inner[S_("a")] = expressions.Constant("text")
+    assert S_("a") in outer.symbols_by_type(int)
+    assert S_("a") not in inner.symbols_by_type(int)
+    assert S_("a") in inner.symbols_by_type(str)
