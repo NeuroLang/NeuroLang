@@ -35,6 +35,10 @@ Unreleased
   permutation null of a contrast.  ``RESAMPLE`` over a choice of one
   column, such as ``selected_study``, is about 40% faster.
 
+- Ontologies: ``owl:equivalentClass`` (both directions for ELI class
+  expressions), ``owl:intersectionOf`` with any members in any order and
+  ``owl:propertyChainAxiom`` are read.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
@@ -624,6 +628,16 @@ Unreleased
 
 - Declaring a resampling again, with another seed or scheme, outside
   ``nl.scope`` draws its replicates again (the query reused the old ones).
+- Ontologies: a ``unionOf`` in the filler of a restriction was read as an
+  intersection, it is now dropped with a warning; an ``owl:cardinality``
+  restriction is dropped with a warning too, it raised; and a class's triple
+  of rdf, rdfs or owl that is no annotation (``owl:disjointWith``) is a
+  structural fact, no longer a constraint on its instances.
+- Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
+  (default 5000, 0 for no limit) with a warning, and drops a rewriting
+  contained in one already found.
+- Ontologies: unknown restrictions (``hasSelf``) are dropped with a warning
+  instead of raising.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
@@ -632,6 +646,15 @@ Unreleased
   properties of the classes (``part of``, with its label), which it
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
+- Live SPARQL endpoints: a live relation shared by name with another live
+  endpoint (``rdfs_label``) answers from all of them, as the union of one
+  relation per endpoint, named by the second-level domain of its address
+  (``nih_rdfs_label``; a later endpoint of the same domain is named by its
+  whole address, and so is the earlier one if the later moves it), not
+  silently the first's. The shared name keeps the
+  documentation of the first endpoint's relation, which is documented under
+  its own name too. A join of two atoms that both read a shared name is not
+  pushed down as one ``SELECT``: each endpoint is asked per atom.
 
 **Performance:**
 
