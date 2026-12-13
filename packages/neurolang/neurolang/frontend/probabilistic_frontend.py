@@ -1737,7 +1737,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 self.program_ir.add_extensional_predicate_from_tuples(
                     functor, empty_relation(arity).value
                 )
-            yield by_head.keys() - {
+            yield (by_head.keys() | dead.keys()) - {
                 rule.consequent.functor for rule in rules.formulas
             }
 

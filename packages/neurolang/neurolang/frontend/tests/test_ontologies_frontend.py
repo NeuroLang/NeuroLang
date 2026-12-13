@@ -623,8 +623,8 @@ def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
 
 
 def test_probabilistic_query_through_a_rule_reading_an_ontology_class():
-    """A deterministic rule over ``Unit``, defined by the ontology from
-    probabilistic ``Dean`` facts, is solved with the probabilistic ones."""
+    """A rule over ``Unit``, which the ontology derives from probabilistic
+    ``Dean`` facts, is typed probabilistic and solved by the PROB query."""
     nl = _dean_dept_unit()
     nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
     nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
