@@ -60,15 +60,22 @@ them probabilistically.
 Quick Start
 -----------
 
-Open `the REPL in the browser <_static/repl/index.html>`_, or install
-NeuroLang and start it in a terminal:
+To get an answer, ask in English. The ReAct agent of NeuroLang looks up how
+the data are stored, writes a query, checks it and runs it, and the page shows
+the query next to its result. On the public server, https://neurolang.inria.fr,
+a visitor presses *Continue as a guest* and types a question such as *Which
+studies mention pain?* in the box *Ask in English*, with nothing to install.
+:doc:`online` follows a guest from the login page to an answer.
+
+To write the query yourself, open `the REPL in the browser
+<_static/repl/index.html>`_, or install NeuroLang and start it in a terminal:
 
 .. code-block:: bash
 
    pip install "neurolang[apps]"
    neurolang-query -i --engine neurosynth
 
-Then ask which studies of Neurosynth mention pain:
+The same question, written as a query, asks which studies of Neurosynth mention pain:
 
 .. nl-repl::
 

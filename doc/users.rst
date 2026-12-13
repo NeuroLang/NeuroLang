@@ -3,8 +3,9 @@
 Using NeuroLang
 ===============
 
-NeuroLang is used by typing queries, in a browser or in a terminal, and this
-track says how. It is for neuroscientists and for anyone who analyses data with
+NeuroLang is used by asking a question in English, which an agent turns into a
+query, or by typing the query, in a browser or in a terminal, and this track
+says how. It is for neuroscientists and for anyone who analyses data with
 the engines of NeuroLang. To change NeuroLang itself, see :doc:`developers`.
 
 .. toctree::

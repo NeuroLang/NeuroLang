@@ -18,9 +18,10 @@ NeuroLang enables the analysis of neuroimaging data through probabilistic logic 
 
 Getting started
 ===============
-- In your browser, with nothing to install: the REPL at https://neurolang.github.io/_static/repl/index.html. Type `ans(s) :- mentions(s, "pain")` and Run.
+- Ask in English, with nothing to install: on https://neurolang.inria.fr press *Continue as a guest* and type `Which studies mention pain?` in *Ask in English*. The ReAct agent writes the query, checks it, runs it and shows both.
+- Write the query yourself, in your browser, with nothing to install: the REPL at https://neurolang.github.io/_static/repl/index.html. Type `ans(s) :- mentions(s, "pain")` and Run.
 - In a terminal: `pip install "neurolang[apps]"`, then `neurolang-query -i --engine neurosynth`.
-- The documentation starts from the REPL (https://neurolang.github.io/repl.html); NeuroLang in Python has its own page (https://neurolang.github.io/tutorial_python.html).
+- The documentation starts from asking the agent (https://neurolang.github.io/online.html), then the REPL (https://neurolang.github.io/repl.html); NeuroLang in Python has its own page (https://neurolang.github.io/tutorial_python.html).
 
 Important links
 ===============
