@@ -26,7 +26,7 @@ library without the applications.
 .. note::
 
    ``pip install "neurolang[apps]"`` installs the latest release published
-   on PyPI (``0.1a22``, November 2026), the first as the four packages above.
+   on PyPI (``0.1a24``, December 2026).
    The commands below install the current ``master`` branch from GitHub
    instead, with the changes listed as *Unreleased* in the :doc:`changelog`.
 

@@ -1,0 +1,56 @@
+.. _users:
+
+Using NeuroLang
+===============
+
+For neuroscientists and anyone who analyses data with NeuroLang: install it
+or open the REPL in your browser, write queries, and query the data of the
+engines. To work on NeuroLang itself, see :doc:`developers`.
+
+.. toctree::
+   :caption: Start
+   :maxdepth: 1
+
+   install
+   repl
+   tutorial
+
+.. toctree::
+   :caption: Learn
+   :maxdepth: 1
+
+   tutorial_datalog
+   tutorial_python
+   tutorial_neurosynth_tests
+   tutorial_decoding
+   tutorial_cognitive_atlas
+   tutorial_text_embeddings
+   auto_examples/index
+
+.. toctree::
+   :caption: Reference
+   :maxdepth: 1
+
+   concepts
+   ontologies
+   engine_configuration
+   query_assistant
+   performance
+
+Start
+   :doc:`install` NeuroLang, or open the REPL in the browser (:doc:`repl`),
+   and run :doc:`a first walkthrough <tutorial>`.
+
+Learn
+   The language, from rules to probabilities (:doc:`tutorial_datalog`); the
+   same engine in a script or a notebook (:doc:`tutorial_python`); Neurosynth's
+   tests as queries (:doc:`tutorial_neurosynth_tests`); decoding an image
+   (:doc:`tutorial_decoding`); the Cognitive Atlas (:doc:`tutorial_cognitive_atlas`);
+   semantic search over abstracts (:doc:`tutorial_text_embeddings`); and the
+   :doc:`gallery of examples <auto_examples/index>`.
+
+Reference
+   The ideas behind the language (:doc:`concepts`); open-world queries over
+   :doc:`ontologies`; the data of each engine (:doc:`engine_configuration`);
+   :doc:`the AI query assistant <query_assistant>`; :doc:`performance`; and
+   the :doc:`API <api>`.

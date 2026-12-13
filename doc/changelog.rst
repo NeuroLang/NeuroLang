@@ -837,6 +837,11 @@ Unreleased
 - The contributing guide has a *Code Rules* section (smallest change, reuse,
   walkers, minimal patterns, no private imports, bugs fixed with brute-force
   tests, lifting documented, defaults in configuration).
+- The documentation has two tracks, *Using NeuroLang* and *Developing
+  NeuroLang*, each with its own page and menu entry. New pages: *Architecture*
+  (the packages and the path of a query) and *The Expression System and its
+  Walkers*. The REPL server's checkout section moved from the contributing
+  guide to *Serving the REPL*.
   
 **Changes:**
 

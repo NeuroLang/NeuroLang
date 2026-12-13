@@ -83,33 +83,14 @@ atlas:
    ans(l, n) :- pain_region(l, n)
 
 See :doc:`repl` for the REPL, :doc:`tutorial` for a first walkthrough, and
-:doc:`tutorial_datalog` for the language.
+:doc:`tutorial_datalog` for the language. :doc:`users` lists the pages for using
+NeuroLang, and :doc:`developers` those for changing it.
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   install
-   repl
-   tutorial
-   tutorial_datalog
-   tutorial_text_embeddings
-   similarity_calibration
-   tutorial_neurosynth_tests
-   tutorial_cognitive_atlas
-   tutorial_decoding
-   concepts
-   ontologies
-   probabilistic_lifting
-   inclusion_exclusion
-   engine_configuration
-   sparql_pushdown
-   query_assistant
-   repl_server
-   tutorial_python
-   performance
-   auto_examples/index
+   users
+   developers
    api
    changelog
-   contributing
-   authors

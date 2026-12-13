@@ -27,8 +27,7 @@ Important links
 - Official source code repo: https://github.com/Neurolang/Neurolang/
 - Try the interactive query REPL, `neurolang-query -i --engine neurosynth --resolution 2`, in your browser, with nothing to install (it downloads about 100 MB): https://neurolang.github.io/_static/repl/index.html. Add `?ref=BRANCH` (a branch, tag or commit; `&repo=OWNER/NAME` for a fork) to run the NeuroLang of that ref instead of the page's own. To run it from a checkout on your machine: `uv run --extra apps neurolang-repl-serve`; to run that of a pull request, which its CI builds: `uv run --extra apps neurolang-repl-serve --pr NUMBER`
 - In-development interactive gallery of examples (best viewed with Chrome) http://neurolang-u18.saclay.inria.fr/hub/gallery
-- HTML documentation (stable release): http://neurolang.github.io/
-- HTML documentation (dev release): http://neurolang.github.io/dev
+- Documentation, built from `master`: https://neurolang.github.io/. To use NeuroLang, start from [Using NeuroLang](https://neurolang.github.io/users.html); to change it, from [Developing NeuroLang](https://neurolang.github.io/developers.html).
 
 Citing
 ======
