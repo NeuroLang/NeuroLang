@@ -617,10 +617,17 @@ Unreleased
 
 **Changes:**
 
-- CI no longer builds the REPL in the browser (Pyodide) with the
-  documentation, and the check *REPL bundle* is gone: the README and the
-  documentation point to the public server, https://neurolang.inria.fr.
-  ``neurolang-repl-serve`` still builds it locally.
+- The REPL no longer runs in the browser, on Pyodide: the Python of a server
+  answers the page, as ``neurolang-repl-serve --local`` did, and the public
+  server, https://neurolang.inria.fr, is where the README and the
+  documentation (the buttons *Run in the browser REPL* too) send.  CI no
+  longer builds the page's bundle (the check *REPL bundle* is gone), and
+  ``neurolang-repl-serve`` has no ``--rebuild``, ``--clear``, ``--pr``,
+  ``--run-id``, ``--repo``, ``--embeddings`` nor ``--downloads`` (a
+  configuration file naming them is refused); ``--local`` is accepted and
+  does nothing.  The ``tractogram`` key of the engines' configuration, read
+  by the bundle only, is removed.  The login page keeps the ``#`` part of
+  the address it was opened at, so that a button's query reaches the page.
 
 **Performance:**
 

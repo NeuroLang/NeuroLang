@@ -14,8 +14,8 @@ places:
 
 Both take the same statements and the same dot-commands, so every example of
 this documentation runs in either. Under each one, *Run in the browser REPL*
-opens the page with the example in its box; press **Run**, or type it in a
-terminal.
+opens the public server's page with the example in its box (after *Continue as
+a guest*); press **Run**, or type it in a terminal.
 
 .. contents:: On this page
    :local:

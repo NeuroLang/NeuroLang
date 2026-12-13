@@ -13,11 +13,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# A pull request's site, its documentation, is the artifact repl-pr-NUMBER;
+# A pull request's site, its documentation, is the artifact docs-pr-NUMBER;
 # that of master is the artifact documentation-html, deployed to GitHub
 # Pages.
 env:
-  ARTIFACT: ${{ github.event_name == 'pull_request' && format('repl-pr-{0}', github.event.pull_request.number) || 'documentation-html' }}
+  ARTIFACT: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'documentation-html' }}
 
 jobs:
   build-docs:
