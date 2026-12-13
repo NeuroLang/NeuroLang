@@ -352,6 +352,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             check_qbased_pfact_tuple_unicity
         )
         self.resamplings = {}
+        self.resampling_options = {}
         self._resampled_versions = {}
 
     def load_ontology(
@@ -2139,7 +2140,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         n: int = 1000,
         scheme: str = "bayesian",
         seed: int = 0,
-    ) -> fe.Symbol:
+        size: Optional[int] = None,
+    ) -> Optional[fe.Symbol]:
         """
         Add *n* replicates of the probabilistic choice *choice*, resampling
         its outcomes, for confidence intervals on the probabilities over it
@@ -2161,15 +2163,25 @@ class NeurolangPDL(QueryBuilderDatalog):
             number of replicates, at least 1, by default 1000.
         scheme : str, optional
             ``"bayesian"`` (Dirichlet weights, the Bayesian bootstrap),
-            ``"multinomial"`` (the classical bootstrap) or ``"poisson"``,
-            by default ``"bayesian"``.
+            ``"multinomial"`` (the classical bootstrap), ``"poisson"`` or
+            ``"subsample"`` (``size`` outcomes drawn without replacement,
+            the others weighted 0: the permutation null of a set of
+            ``size`` outcomes), by default ``"bayesian"``.
         seed : int, optional
             seed of the random draws, by default 0.
+        size : int, optional
+            number of outcomes of a subsample, between 1 and the number of
+            outcomes of the choice; only for the ``"subsample"`` scheme.
+            Without one, the resampling is a template, whose options are
+            kept in :attr:`resampling_options` and whose relation is
+            drawn by ``RESAMPLE[name, size]``.  Each size kept is an
+            ``n × N`` relation (``N`` the number of outcomes of the
+            choice), which stays for the life of the engine.
 
         Returns
         -------
-        fe.Symbol
-            the resampling relation.
+        fe.Symbol or None
+            the resampling relation, None for a template.
 
         Examples
         --------
@@ -2191,19 +2203,36 @@ class NeurolangPDL(QueryBuilderDatalog):
             raise ValueError(f"{choice} is not a probabilistic choice")
         if n < 1:
             raise ValueError(f"A resampling needs replicates, not n={n}")
+        options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
+        # Whatever its new scheme, a redeclaration drops the sizes drawn
+        # for the old template.
+        for sized in [
+            k for k in self.resamplings if k.startswith(f"{name}[")
+        ]:
+            del self.resamplings[sized]
+            del self.resampling_options[sized]
+            self._resampled_versions.pop(sized, None)
+        self._resampled_versions.pop(name, None)
+        if scheme == "subsample" and size is None:
+            self.resamplings.pop(name, None)
+            self.resampling_options[name] = options
+            return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
 
         def compute():
-            return resampling_relation(rows, n, scheme, seed)
+            return resampling_relation(rows, n, scheme, seed, size)
 
         # The replicates follow from the choice and the draws only: a
         # program may keep them (``derived_tables``, an engine's build), as
         # it keeps the pairs of a Euclidean bound.
         derived = getattr(self.program_ir, "derived_tables", None)
         relation = compute() if derived is None else derived(
-            "resampling", [rows], (n, scheme, seed), compute
+            "resampling", [rows],
+            (n, scheme, seed) if size is None else (n, scheme, seed, size),
+            compute,
         )
         symbol = self.add_tuple_set(relation, name=name)
+        self.resampling_options[name] = options
         self.resamplings[name] = choice_symbol, relation_sums(relation, n)
         return symbol
 
@@ -2212,9 +2241,30 @@ class NeurolangPDL(QueryBuilderDatalog):
         adding the rewritten rules they depend on to the program."""
         programs = {}
 
-        def resampled_predicate(name, functor):
-            if name.name not in self.resamplings:
+        def resampled_predicate(name, functor, size=None):
+            if name.name not in self.resampling_options:
                 raise ValueError(f"{name.name} is not a resampling")
+            options = self.resampling_options[name.name]
+            if size is not None:
+                if options["scheme"] != "subsample":
+                    raise ValueError(
+                        f"RESAMPLE[{name.name}, {size.value}]: a size is "
+                        f"for a subsample, not for {options['scheme']!r}"
+                    )
+                sized = f"{name.name}[{size.value}]"
+                if (
+                    sized not in self.resamplings
+                    or ir.Symbol(sized) not in self.program_ir.symbol_table
+                ):
+                    self.add_resampling(
+                        sized, **{**options, "size": size.value}
+                    )
+                name = ir.Symbol(sized)
+            elif name.name not in self.resamplings:
+                raise ValueError(
+                    f"{name.name} is a template of subsamples: it needs a "
+                    f"size, as RESAMPLE[{name.name}, n_T]"
+                )
             if name not in programs:
                 choice, sums = self.resamplings[name.name]
                 arity = len(

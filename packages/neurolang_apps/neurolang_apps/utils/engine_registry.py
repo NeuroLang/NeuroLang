@@ -108,6 +108,7 @@ import functools
 import re
 import sys
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import (
     TYPE_CHECKING, Any, Callable, Dict, Iterable, List, NamedTuple, Optional,
@@ -222,11 +223,191 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
+@dataclass(frozen=True, eq=False)
+class _AdjustedTable:
+    """The p-values of a group and their adjusted p-values, as
+    ``fdr_adjust`` returns them.  It is compared and hashed by identity:
+    a column of it, as in the body of a rule, is hashed row by row, and
+    its arrays are not hashable."""
+
+    p_values: np.ndarray
+    adjusted: np.ndarray
+
+
+def _builtin_fdr_adjust(p_values: Iterable):
+    """Return the Benjamini-Hochberg adjusted p-values of *p_values*, the
+    m p-values of a group, as a table of the distinct p-values and their
+    adjusted p-values, both sorted: the adjusted p-value min over j >= i
+    of min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg,
+    1995, doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values
+    have the largest rank among them (an aggregation: in the head of a
+    rule, over a group's p-values; ``fdr_adjusted`` looks a p-value up in
+    it)."""
+    p = np.sort(np.asarray(list(p_values), dtype=float))
+    distinct, first = np.unique(p, return_index=True)
+    ranks = np.append(first[1:], len(p))
+    adjusted = np.minimum.accumulate(
+        np.minimum(1.0, len(p) * distinct / ranks)[::-1])[::-1]
+    return _AdjustedTable(distinct, adjusted)
+
+
+def _builtin_fdr_adjusted(table, p):
+    """Return the adjusted p-value of *p*, a number or a column
+    (``columnwise``), in *table*, the table of ``fdr_adjust`` of the group
+    that contains it: on a column, each row is looked up in its own
+    table.  A test is significant at the false discovery rate alpha when
+    this is at most alpha, as when ``fdr_threshold`` keeps it."""
+    import pandas as pd
+
+    p = np.asarray(p, dtype=float)
+    tables = table if isinstance(table, pd.Series) else pd.Series([table])
+    codes, uniques = pd.factorize(tables.map(id))
+    flat = np.broadcast_to(p, codes.shape)
+    q = np.empty(codes.shape)
+    for code in range(len(uniques)):
+        rows = codes == code
+        group = tables[rows].iloc[0]
+        i = np.searchsorted(group.p_values, flat[rows])
+        found = i < len(group.p_values)
+        if not found.all() or (group.p_values[i] != flat[rows]).any():
+            raise ValueError(
+                "fdr_adjusted: a p-value is not one of its group's")
+        q[rows] = group.adjusted[i]
+    return q.reshape(p.shape) if p.shape else float(q[0])
+
+
+_builtin_fdr_adjusted.columnwise = True
+
+
+def _builtin_hypergeometric_pvalue(x, total, successes, draws):
+    """Return the one-sided p-value P(X >= *x*) of the hypergeometric
+    distribution of the number X of the *draws* studies, drawn without
+    replacement out of *total*, that are among the *successes*: the
+    exact test of Fisher, the null of a permutation test of labels.
+
+    The counts are rounded to the nearest integer, so that a product of
+    a proportion and a number of studies can be passed as is.  The
+    arguments may be columns (``columnwise``): the distribution is
+    evaluated once for each distinct tuple of counts."""
+    import pandas as pd
+    from scipy.stats import hypergeom
+
+    counts = np.broadcast_arrays(*(
+        np.rint(np.asarray(c, dtype=float)).astype(np.int64)
+        for c in (x, total, successes, draws)))
+    shape = counts[0].shape
+    counts = [c.ravel() for c in counts]
+    key = np.zeros(len(counts[0]), dtype=np.int64)
+    for c in counts:
+        codes, uniques = pd.factorize(c)
+        key = key * len(uniques) + codes
+    codes, uniques = pd.factorize(key)
+    first = np.empty(len(uniques), dtype=np.intp)
+    first[codes[::-1]] = np.arange(len(codes))[::-1]
+    p = hypergeom.sf(counts[0][first] - 1, *(c[first] for c in counts[1:]))
+    p = p[codes].reshape(shape)
+    return p if shape else float(p)
+
+
+_builtin_hypergeometric_pvalue.columnwise = True
+
+
+def _columnwise_ufunc(ufunc):
+    """Return *ufunc* as a plain function that takes a number or a column
+    (NeuroLang does not call a ufunc such as ``np.log`` in a rule)."""
+
+    def call(x):
+        return ufunc(x)
+
+    call.columnwise = True
+    call.__name__, call.__doc__ = ufunc.__name__, ufunc.__doc__
+    return call
+
+
+def _constant(column, name):
+    """Return the value of *name*, which arrives as a column in the body
+    of a rule, and is the same on all its rows."""
+    values = np.unique(np.ravel(column))
+    if len(values) != 1:
+        raise ValueError(f"{name} must be constant, got {values}")
+    return float(values[0])
+
+
+def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
+                     min_exceedances: float):
+    """Return (u, sigma, xi, rate) of the generalized Pareto tail of
+    *maxima*, the statistics of a permutation test: u is their 1 -
+    *fraction* quantile, and sigma and xi are fitted by maximum likelihood
+    to the excesses over u, with rate the fraction of the maxima above it
+    (an aggregation: in the head of a rule, over the maxima).  When the
+    support of the fit ends before *largest*, the largest statistic of the
+    data, it is fitted again with a support that ends beyond it, so that
+    no p-value is 0 (the constraint of Peschel et al., 2026, with a simple
+    scale-free margin, not their rule): on the boundary the problem has a
+    single parameter, xi.  With fewer than *min_exceedances* excesses
+    the tail is not fitted: u is infinite, and ``gpd_pvalue`` gives the
+    empirical p-value, as it does when a maximum is not finite.  An
+    infinite *largest* (a p-value that underflowed) is left out of the
+    fit."""
+    from scipy.optimize import minimize
+    from scipy.stats import genpareto
+
+    m = np.asarray(list(maxima), dtype=float)
+    fraction, largest, min_exceedances = (
+        _constant(a, n) for a, n in (
+            (fraction, "fraction"), (largest, "largest"),
+            (min_exceedances, "min_exceedances")))
+    u = float(np.quantile(m, 1 - fraction))
+    y = m[m > u] - u
+    unfitted = (float("inf"), 1.0, 0.0, 0.0)
+    if not np.isfinite(m).all() or len(y) < min_exceedances:
+        return unfitted
+    rate = len(y) / len(m)
+    xi, _, sigma = genpareto.fit(y, floc=0)
+    top = max(largest if np.isfinite(largest) else m.max(), m.max()) - u
+    reach = top * (1 + 1 / len(y))
+    if xi < 0 and -sigma / xi <= reach:
+        # sigma = -xi reach, xi = -exp(t): the end of the support is reach.
+        best = minimize(
+            lambda t: -genpareto.logpdf(
+                y, -np.exp(t[0]), scale=np.exp(t[0]) * reach).sum(),
+            [np.log(-xi)], method="Nelder-Mead")
+        if not best.success:
+            return unfitted
+        xi = -float(np.exp(best.x[0]))
+        sigma = -xi * reach
+    return u, float(sigma), float(xi), rate
+
+
+def _builtin_gpd_pvalue(fit, statistic, p_emp) -> float:
+    """Return the p-value of *statistic* by the hybrid of Winkler et al.
+    (2016): the generalized Pareto tail *fit*, the (u, sigma, xi, rate) of
+    ``gpd_fit``, gives rate times the survival of the excess
+    statistic - u when the statistic is above u, and *p_emp*, the
+    empirical p-value, is kept elsewhere and when the tail was not fitted
+    (u infinite).  The statistic is -log of the p-value of a voxel, and the
+    maximum over the voxels is at least as likely to reach it as the voxel
+    itself, so the p-value is not below exp(-statistic), and never 0: it
+    is at least the smallest normal float, for an infinite statistic."""
+    from scipy.stats import genpareto
+
+    u, sigma, xi, rate = fit
+    if float(statistic) <= u:
+        return float(p_emp)
+    p = rate * genpareto.sf(float(statistic) - u, xi, scale=sigma)
+    return float(max(p, np.exp(-float(statistic)), np.finfo(float).tiny))
+
+
 BUILTIN_SYMBOLS: Dict[str, object] = {
-    "exp": np.exp,
+    "exp": _columnwise_ufunc(np.exp),
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
-    "log": np.log,
+    "fdr_adjust": _builtin_fdr_adjust,
+    "fdr_adjusted": _builtin_fdr_adjusted,
+    "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
+    "gpd_fit": _builtin_gpd_fit,
+    "gpd_pvalue": _builtin_gpd_pvalue,
+    "log": _columnwise_ufunc(np.log),
     "startswith": _builtin_startswith,
     # String and numeric functions of SPARQL, e.g. for RDF engines.
     "lcase": _builtin_lcase,

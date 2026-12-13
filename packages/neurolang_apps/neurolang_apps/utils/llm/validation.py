@@ -234,10 +234,17 @@ def arity_errors(nl, datalog: str) -> list:
         if info is None or info.kind == "function" or info.arity is None:
             continue
         used = _argument_count(datalog, match.end() - 1)
-        if used != info.arity:
+        if info.probabilistic and info.kind != "probabilistic":
+            # a rule defined with PROB is used with its probability as
+            # a last column; the engine rejects it without
+            expected = info.arity + 1
+            usage = f"{info.name}/{expected}"
+        else:
+            expected, usage = info.arity, info.signature()
+        if used != expected:
             errors.append(
-                f"{info.name} has {info.arity} columns, not {used}: "
-                f"use it as {info.signature()}"
+                f"{info.name} has {expected} columns, not {used}: "
+                f"use it as {usage}"
             )
     return list(dict.fromkeys(errors))
 
