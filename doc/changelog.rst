@@ -42,7 +42,7 @@ Unreleased
   exact-test tutorial returns it.
 
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
-  error over the whole brain, or with the false discovery rate: the
+  error over the whole brain: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
   (100 replicates of ``selected_study``) and the tie tolerance
   ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
