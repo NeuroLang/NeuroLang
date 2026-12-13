@@ -1182,6 +1182,8 @@ def register_live_relations(
             iri=iri, arity=arity,
             iri_values=arity == 2 and iri in nl.ontology_object_properties,
         ))
+    for name, shared, arity in united:
+        unite(nl, name, shared, arity)
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
                   endpoint, labels, file_labels(
                       files, _limits(endpoint)["text_languages"]))
