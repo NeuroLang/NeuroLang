@@ -19,8 +19,9 @@ from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
     DEFAULTS, EndpointError, LiveRelation, LiveSet, live_relations,
-    of_other_endpoint,
+    of_other_endpoint, prefixed, union_members,
 )
+from neurolang_apps.utils.tui.session import open_session_scope
 
 EX = "http://example.org/"
 RDFS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -208,12 +209,11 @@ def test_a_relation_of_two_endpoints_answers_from_both(
 ):
     """The two endpoints have the property ``worksFor``: the name is the
     union of the relations that each has under a name with its host, which
-    still answer alone; the one moved to its name is documented there."""
-    endpoint.data = rdflib.Graph()
-    endpoint.data += DATA
-    endpoint.data.add((rdflib.URIRef(EX + "worksFor"), rdflib.RDFS.label,
-                       rdflib.Literal("works for")))
+    still answer alone; the one moved to its name keeps its documentation there."""
+    nl.document_predicate("worksFor", "works for")
+    labels = len(endpoint.labels)
     load_other(nl, other_endpoint, tmp_path)
+    assert len(endpoint.labels) == labels  # its documentation is reused
     first = {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
              (f"{EX}m1", f"{EX}acme")}
     second = {(f"{EX}z1", f"{EX}initech")}
@@ -233,11 +233,11 @@ def test_a_relation_of_two_endpoints_answers_from_both(
     )
     assert f"<{EX}worksFor>" in endpoint.selects[-1]
     assert f"<{EX}worksFor>" in other_endpoint.selects[-1]
-    assert nl.live_unions["worksFor"] == [
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
         "endpoint_worksFor", "localhost_worksFor"
     ]
     assert nl.predicate_documentation()["endpoint_worksFor"].description == (
-        f"works for ({EX}worksFor)"
+        "works for"
     )
 
 
@@ -250,10 +250,49 @@ def test_a_relation_loaded_again_is_not_united_twice(
         nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
              "live": True}, tmp_path, "engine",
     )
-    assert nl.live_unions["worksFor"] == [
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
         "endpoint_worksFor", "localhost_worksFor"
     ]
     assert len(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")) == 4
+
+
+def test_a_relation_loaded_in_a_scope_shadows_the_one_of_the_scope_before(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """As the REPL does: an endpoint loaded in the base scope, the second
+    in the session's; the scope cleared, the second loaded again."""
+    ask = "ans(x, c) :- worksFor(x, c)"
+    open_session_scope(nl)
+    load_other(nl, other_endpoint, tmp_path)
+    assert len(nl.execute_datalog_program(ask)) == 4
+    nl.program_ir.pop_scope()
+    assert len(nl.execute_datalog_program(ask)) == 3  # the first's alone
+    open_session_scope(nl)
+    load_other(nl, other_endpoint, tmp_path)
+    assert len(nl.execute_datalog_program(ask)) == 4
+    load_other(nl, other_endpoint, tmp_path)
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
+        "endpoint_worksFor", "localhost_worksFor"
+    ]
+
+
+def test_endpoints_of_one_host_are_named_by_their_whole_address(
+    endpoint, other_endpoint, tmp_path
+):
+    """Two ports of one host have the one second-level domain: each is
+    named by its host and port."""
+    nl = NeurolangPDL()
+    for server in (endpoint, other_endpoint):
+        server.url = server.url.replace("127.0.0.1", "localhost")
+        engine_registry.load_ontology_entry(
+            nl, {"endpoint": server.url, "classes_under": f"{EX}Employee",
+                 "live": True}, tmp_path, "engine",
+        )
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
+        f"localhost_{server.server_port}_worksFor"
+        for server in (endpoint, other_endpoint)
+    ]
+    assert len(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")) == 3
 
 
 class Stub(dict):
@@ -273,16 +312,29 @@ def test_the_prefix_is_the_second_level_domain_of_the_host():
                  worksFor="http://a.org/sparql")
     mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
     assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
-    # a name that is a union is prefixed as well
-    assert of_other_endpoint(Stub(), "rdfs_label", mesh, {"rdfs_label": []}
-                             ) == "nih_rdfs_label"
     with pytest.raises(EndpointError, match="another"):
         of_other_endpoint(table, "worksFor",
                           {"endpoint": "http://127.0.0.1:2/sparql"})
-    # two endpoints of one second-level domain would have one name
+    # a name held under the prefix of another endpoint's is refused
     with pytest.raises(EndpointError, match="another"):
-        of_other_endpoint(Stub(rdfs_label="https://a.nih.gov/sparql"),
-                          "rdfs_label", mesh)
+        of_other_endpoint(Stub(rdfs_label="https://a.nih.gov/sparql",
+                               b_nih_gov_rdfs_label="https://x.org/"),
+                          "rdfs_label", {"endpoint": "https://b.nih.gov/s"})
+
+
+def test_endpoints_of_one_second_level_domain_have_longer_prefixes():
+    drugbank = "https://drugbank.bio2rdf.org/sparql"
+    mesh = "https://mesh.bio2rdf.org/sparql"
+    assert prefixed(mesh, "label", [mesh]) == "bio2rdf_label"
+    assert prefixed(mesh, "label", [drugbank]) == "mesh_bio2rdf_org_label"
+    for ports in (("http://127.0.0.1:1/s", "http://127.0.0.1:2/s"),
+                  ("http://h.ac.uk/s", "http://i.ac.uk/s")):
+        assert prefixed(ports[0], "n", ports[1:]) != prefixed(
+            ports[1], "n", ports[:1]
+        )
+    assert prefixed("http://127.0.0.1:1/s", "n", ["http://h.org/s"]) == (
+        "endpoint_n"
+    )
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):

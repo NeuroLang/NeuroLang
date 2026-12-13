@@ -123,7 +123,11 @@ class TypedSymbolTable(collections.abc.MutableMapping):
     def _symbols_by_type_now(self, type_, include_subtypes):
         ret = dict()
         if self.enclosing_scope is not None:
-            ret.update(self.enclosing_scope.symbols_by_type(type_))
+            ret.update({  # but those this scope binds, as of another type
+                key: value for key, value
+                in self.enclosing_scope.symbols_by_type(type_).items()
+                if key not in self._symbols
+            })
 
         for t in self.types():
             if (

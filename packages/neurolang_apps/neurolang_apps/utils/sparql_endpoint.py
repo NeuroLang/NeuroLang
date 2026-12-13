@@ -50,6 +50,8 @@ from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
 )
 from neurolang.frontend.probabilistic_frontend import only_constraints
+from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
+from nl_core.datalog.expressions import Union
 from nl_core.datalog.ontologies_parser import term_value, uniform_columns
 from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
@@ -708,27 +710,60 @@ def live_endpoint_of(symbol_table, name):
     return None
 
 
-def prefixed(endpoint, name):
+def prefixed(endpoint, name, others=()):
     """*name* prefixed by the second-level domain of the host of
-    *endpoint*."""
-    host = (urlparse(endpoint).hostname or "").split(".")
-    prefix = re.sub(r"\W+", "_", host[-2:][0]).strip("_")
-    return f"{prefix if prefix.isidentifier() else 'endpoint'}_{name}"
+    *endpoint*, or by its whole address (host and port) when that of one
+    of the other endpoints among *others* is the same."""
+    def prefix(address, whole):
+        parts = urlparse(address)
+        text = re.sub(r"\W+", "_", parts.netloc.rpartition("@")[2] if whole
+                      else (parts.hostname or "").split(".")[-2:][0])
+        text = text.strip("_")
+        if text.isidentifier():
+            return text
+        return f"endpoint_{text}" if whole else "endpoint"
+
+    clash = any(
+        other != endpoint and prefix(other, False) == prefix(endpoint, False)
+        for other in others
+    )
+    return f"{prefix(endpoint, clash)}_{name}"
 
 
-def of_other_endpoint(symbol_table, name, entry, unions=()):
+def union_members(symbol_table, name):
+    """The names of the live relations that the rules of *name* read, when
+    they all are ``name(x, y) :- member(x, y)`` of live relations: the
+    union that :func:`unite` makes of them; empty if *name* is none."""
+    rules = symbol_table.get(Symbol(name))
+    members = []
+    for rule in getattr(rules, "formulas", ()):
+        reads = getattr(rule.antecedent, "functor", None)
+        if not isinstance(reads, Symbol) or (
+            live_endpoint_of(symbol_table, reads.name) is None
+        ):
+            return []
+        members.append(reads.name)
+    return members
+
+
+def of_other_endpoint(symbol_table, name, entry):
     """The name, :func:`prefixed`, of the relation *name* of the endpoint
     of the entry *entry* when another endpoint's live relation has the
-    name, or it is one of the *unions* (see :func:`unite`); None
-    otherwise; EndpointError if that name is another endpoint's."""
+    name, or it is a union of the live relations of endpoints
+    (:func:`union_members`); None otherwise; EndpointError if that name is
+    another endpoint's."""
     endpoint = entry["endpoint"]
     held = live_endpoint_of(symbol_table, name)
-    if name not in unions and held in (None, endpoint):
+    members = union_members(symbol_table, name)
+    for member in members:  # the endpoint's own, if it was loaded already
+        if live_endpoint_of(symbol_table, member) == endpoint:
+            return member
+    if not members and held in (None, endpoint):
         return None
-    shared = prefixed(endpoint, name)
-    if live_endpoint_of(symbol_table, shared) not in (None, endpoint) or (
-        held and prefixed(held, name) == shared
-    ):
+    shared = prefixed(endpoint, name, [
+        live_endpoint_of(symbol_table, member) for member in members
+    ] or [held])
+    if live_endpoint_of(symbol_table, shared) not in (None, endpoint):
         raise EndpointError(
             f"{name} is a relation of several endpoints and {shared}, the "
             "name of the one of this endpoint, is another's"
@@ -740,29 +775,44 @@ def unite(nl, name, member, arity):
     """
     Make *name* the union of the relations of the endpoints that share
     it, one rule ``name(x, y) :- member(x, y)`` of *arity* variables per
-    relation *member* (not twice): the live relation that *name* is moved
-    to its own :func:`prefixed` name on the first clash, and documented
-    there. ``nl.live_unions`` remembers the members of each union.
+    relation *member* (not twice): the live relation that *name* is bound
+    to is moved to its own :func:`prefixed` name on the first clash, with
+    its documentation. They are bound in the current scope, which the
+    rules of *name* shadow the ones of the scopes enclosing it with, and
+    nothing is changed before all are made.
     """
     symbol_table = nl.program_ir.symbol_table
-    unions = nl.__dict__.setdefault("live_unions", {})
-    members = unions.setdefault(name, [])
+    members = union_members(symbol_table, name)
+    rules = list(getattr(symbol_table.get(Symbol(name)), "formulas", ()))
     new = [(member, arity)]
+    moved = None
     if not members:
         bound = symbol_table[Symbol(name)]
         relation = bound.value.relation
-        moved = Symbol(prefixed(relation.endpoint, name))
-        del symbol_table[Symbol(name)]
-        symbol_table[moved.cast(bound.type)] = bound
-        document_live(nl, [(moved.name, relation.iri)], relation)
+        moved = Symbol(prefixed(
+            relation.endpoint, name, [live_endpoint_of(symbol_table, member)]
+        ))
         new.insert(0, (moved.name, relation.arity))
-    for member, arity in new:
-        if member not in members:
-            members.append(member)
-            variables = tuple(Symbol.fresh() for _ in range(arity))
-            nl.program_ir.walk(Implication(
-                Symbol(name)(*variables), Symbol(member)(*variables)
+    for reads, width in new:
+        if reads not in members:
+            variables = tuple(Symbol.fresh() for _ in range(width))
+            rules.append(Implication(
+                Symbol(name)(*variables), Symbol(reads)(*variables)
             ))
+    if moved is not None:
+        documented = nl.predicate_documentation().get(name)
+        symbol_table[moved.cast(bound.type)] = bound
+        if documented is not None:
+            nl.document_predicate(
+                moved.name, documented.description, documented.arguments
+            )
+    try:  # the key keeps the type it was bound with
+        del symbol_table[Symbol(name)]
+    except KeyError:  # bound in a scope enclosing this one: shadowed
+        pass
+    symbol_table[Symbol(name).cast(UnionOfConjunctiveQueries)] = Union(
+        tuple(rules)
+    )
 
 
 def register_live_relations(
@@ -782,12 +832,11 @@ def register_live_relations(
     the endpoint when None.
     """
     symbol_table = nl.program_ir.symbol_table
-    unions = nl.__dict__.setdefault("live_unions", {})
     live, united = [], []
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
         for iri, name in names.items():
             if known.get(iri) == name:
-                shared = of_other_endpoint(symbol_table, name, entry, unions)
+                shared = of_other_endpoint(symbol_table, name, entry)
                 if shared is None:
                     continue
                 united.append((name, shared, arity))
