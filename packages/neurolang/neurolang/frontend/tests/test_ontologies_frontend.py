@@ -629,6 +629,17 @@ def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
     }
 
 
+def test_named_query_on_rewritings_over_probabilistic_facts_is_unsupported():
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_tuple_set([('z',)], name='X')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
+    with pytest.raises(UnsupportedQueryError):
+        nl.execute_datalog_program("ans[a](x) :- q(x)\nans[b](y) :- X(y)")
+
+
 def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
     """A query without PROB whose rewriting reads probabilistic facts is
     unsupported, with or without the ontology's constraints."""
@@ -636,7 +647,7 @@ def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
     nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
     nl.add_tuple_set([('Physics',)], name='Dept')
     nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
-    with pytest.raises(UnsupportedQueryError):
+    with pytest.raises(UnsupportedQueryError, match="Dean"):
         nl.execute_datalog_program("ans(x) :- headOf(x, y), Unit(y)")
 
     nl = _dean_dept_unit()

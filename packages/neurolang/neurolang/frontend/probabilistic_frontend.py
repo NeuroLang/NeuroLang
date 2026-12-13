@@ -60,7 +60,7 @@ from nl_core.datalog.expression_processing import (
     is_aggregation_rule,
     reachable_code,
 )
-from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.magic_sets import edb_with_prob_symbols, magic_rewrite
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_core.datalog.ontologies_parser import OntologyParser
@@ -964,13 +964,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             )
         query_pred_symb = predicate.expression.functor
         query_pred_args = predicate.expression.args
-        with self._rewritten_with_ontology(tuple(iter_implications(
-            self.program_ir.symbol_table.get(query_pred_symb)
-        ))):
-            if is_probabilistic_predicate_symbol(
-                query_pred_symb, self.program_ir
-            ):
-                raise self._probabilistic_query_error(predicate.expression)
+        self._check_not_probabilistic(predicate.expression)
 
         # The probabilistic query path (below) assumes the predicate functor
         # maps to a rule entry (Union.formulas) in the program_ir symbol
@@ -1301,11 +1295,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             prepared = []
             for head, body in queries:
-                if is_probabilistic_predicate_symbol(
-                    getattr(body.expression, "functor", None),
-                    self.program_ir
-                ):
-                    raise self._probabilistic_query_error(body.expression)
+                self._check_not_probabilistic(body.expression)
                 fresh = self.new_symbol()
                 self._declare_query(fresh(*head), body)
                 variables = tuple(self.new_symbol() for _ in head)
@@ -1377,6 +1367,21 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return False
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
 
+    def _check_not_probabilistic(self, atom):
+        """Raise the error of a query on a probabilistic predicate, as
+        rewritten with the ontology when there are probabilistic facts."""
+        functor = getattr(atom, "functor", None)
+        program = self.program_ir
+        with (
+            self._rewritten_with_ontology(tuple(iter_implications(
+                program.symbol_table.get(functor)
+            )))
+            if program.pfact_pred_symbs or program.pchoice_pred_symbs
+            else contextlib.nullcontext()
+        ):
+            if is_probabilistic_predicate_symbol(functor, program):
+                raise self._probabilistic_query_error(atom)
+
     def _probabilistic_query_error(self, atom):
         """
         Return the error of a query on the probabilistic predicate of
@@ -1388,11 +1393,14 @@ class NeurolangPDL(QueryBuilderDatalog):
         is solved through, whose body has the atoms of the query.
         """
         body = atom
+        bodies = [atom]
         entry = self.program_ir.symbol_table.get(atom.functor, None)
         if atom.functor.is_fresh and hasattr(entry, "formulas"):
             body = entry.formulas[0].antecedent
+            bodies = [rule.antecedent for rule in iter_implications(entry)]
         atoms = [
-            a for a in extract_logic_atoms(body)
+            a for antecedent in bodies
+            for a in extract_logic_atoms(antecedent)
             if is_probabilistic_predicate_symbol(a.functor, self.program_ir)
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
@@ -1717,8 +1725,9 @@ class NeurolangPDL(QueryBuilderDatalog):
             yield frozenset()
             return
         rules = reachable_code_from_query(query, self.program_ir)
-        rewriting = self._rewrite_idb(
-            rules, self._constraints_hold(), self._predicates_with_facts()
+        rewriting = self._rewrite_det_idb(
+            rules, self._constraints_hold(),
+            frozenset(edb_with_prob_symbols(self.program_ir)),
         )
         by_head = collections.defaultdict(list)
         for rule in rewriting.formulas:
@@ -1730,16 +1739,13 @@ class NeurolangPDL(QueryBuilderDatalog):
                 ] = Union(tuple(head_rules))
             # a predicate whose rewriting is dead has no rule: it is empty
             dead = {
-                atom.functor: len(atom.args) for atom in (
-                    *(rule.consequent for rule in rules.formulas),
-                    *(
-                        atom for rule in rewriting.formulas
-                        for atom in extract_logic_atoms(rule.antecedent)
-                        if isinstance(atom.functor, Symbol)
-                        and atom.functor.is_fresh
-                        and atom.functor not in self.program_ir.symbol_table
-                    ),
-                ) if atom.functor not in by_head
+                atom.functor: len(atom.args)
+                for rule in rewriting.formulas
+                for atom in extract_logic_atoms(rule.antecedent)
+                if isinstance(atom.functor, Symbol)
+                and atom.functor.is_fresh
+                and atom.functor not in self.program_ir.symbol_table
+                and atom.functor not in by_head
             }
             for functor, arity in dead.items():
                 self.program_ir.add_extensional_predicate_from_tuples(
@@ -1748,14 +1754,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             yield (by_head.keys() | dead.keys()) - {
                 rule.consequent.functor for rule in rules.formulas
             }
-
-    def _predicates_with_facts(self):
-        """The predicates with facts, extensional or probabilistic."""
-        program = self.program_ir
-        return (
-            frozenset(program.extensional_database())
-            | program.pfact_pred_symbs | program.pchoice_pred_symbs
-        )
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
@@ -1917,13 +1915,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         return ir.Constant[AbstractSet](query_solution)
 
     @instance_lru_cache(
-        key_fn=lambda idb, holds, stored: (
-            frozenset(idb.formulas), holds, stored
+        key_fn=lambda det_idb, holds, stored: (
+            frozenset(det_idb.formulas), holds, stored
         ),
         maxsize=32, valid_while=_constraints_of,
     )
-    def _rewrite_idb(self, idb, holds, stored):
-        """Xrewrite idb against ontology constraints, LRU-cached per instance.
+    def _rewrite_det_idb(self, det_idb, holds, stored):
+        """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
 
         Only the constraints whose antecedent can hold, from their
         predicates ``holds`` with facts or rules, are used. ``stored`` are
@@ -1936,7 +1934,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         Cache is invalidated when the constraints change (an ontology is
         loaded, a scope is popped).
         """
-        return self._rewrite_program_with_ontology(idb, holds, stored)
+        return self._rewrite_program_with_ontology(det_idb, holds, stored)
 
     @instance_lru_cache(
         key_fn=lambda holds: holds, maxsize=4, valid_while=_constraints_of
@@ -1959,7 +1957,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         ).Xrewrite())
         return tuple(rules), frozenset(valued)
 
-    def _rewrite_program_with_ontology(self, program, holds, stored):
+    def _rewrite_program_with_ontology(
+        self, deterministic_program, holds, stored
+    ):
         """Xrewrite with the constraints that can hold, those without
         existential variables only on values they introduce; the chase
         applies the latter, as rules, to the named values, with the
@@ -1968,7 +1968,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         rewrite = OntologyRewriter(
             Union(sum((
                 _split_aggregation(rule, constraints)
-                for rule in program.formulas
+                for rule in deterministic_program.formulas
             ), ())),
             constraints, chased=True, holds=holds,
         ).Xrewrite()
