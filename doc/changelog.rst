@@ -23,7 +23,7 @@ Unreleased
   ``coordinate_meta_analysis`` engines: the builtin
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
-  (``fdr_threshold`` for the false discovery rate, the default as in
+  (``fdr_adjust`` for the false discovery rate, the default as in
   Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
   its counts and takes columns, with no per-row call.  The permutation
   option is the minP of Westfall and Young (1993): the statistic is
@@ -49,9 +49,9 @@ Unreleased
   the query assistant (``p_fdr``), whose guidance says so.
 
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
-  error over the whole brain: the
-  ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
-  (100 replicates of ``selected_study``) and the tie tolerance
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
   ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
   b`` gives the label-permutation null of ``p_a_given_t`` for a term of
   ``n_T`` studies (Nichols and Holmes, 2002).  The cost
@@ -60,8 +60,8 @@ Unreleased
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of
-  a term, draws its replicates once, kept for the next query of that size.  ``resampling_options`` keeps the
-  options of every resampling.
+  a term, draws its replicates once, kept for the next query of that size.
+  ``resampling_options`` keeps the options of every resampling.
 
 - ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
   keep ``k`` outcomes of the choice, without replacement, and weight the

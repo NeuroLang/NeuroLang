@@ -228,7 +228,7 @@ class _AdjustedTable:
     """The p-values of a group and their adjusted p-values, as
     ``fdr_adjust`` returns them.  It is compared and hashed by identity:
     a column of it, as in the body of a rule, is hashed row by row, and
-    that of a tuple of the p-values of a brain is not cheap."""
+    its arrays are not hashable."""
 
     p_values: np.ndarray
     adjusted: np.ndarray
@@ -343,13 +343,13 @@ def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
     scale-free margin, not their rule): on the boundary the problem has a
     single parameter, xi.  With fewer than *min_exceedances* excesses
     the tail is not fitted: u is infinite, and ``gpd_pvalue`` gives the
-    empirical p-value.  The infinite statistics (a p-value that
-    underflowed) are left out of the fit."""
+    empirical p-value, as it does when a maximum is not finite.  An
+    infinite *largest* (a p-value that underflowed) is left out of the
+    fit."""
     from scipy.optimize import minimize
     from scipy.stats import genpareto
 
     m = np.asarray(list(maxima), dtype=float)
-    m = m[np.isfinite(m)]
     fraction, largest, min_exceedances = (
         _constant(a, n) for a, n in (
             (fraction, "fraction"), (largest, "largest"),
@@ -357,7 +357,7 @@ def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
     u = float(np.quantile(m, 1 - fraction))
     y = m[m > u] - u
     unfitted = (float("inf"), 1.0, 0.0, 0.0)
-    if len(y) < min_exceedances:
+    if not np.isfinite(m).all() or len(y) < min_exceedances:
         return unfitted
     rate = len(y) / len(m)
     xi, _, sigma = genpareto.fit(y, floc=0)
