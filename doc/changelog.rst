@@ -54,8 +54,13 @@ Unreleased
   whole; the ``User-Agent`` (``user_agent``) names NeuroLang and the entry
   may change it; a 429 or 503 with a ``Retry-After`` is waited for
   (``retry_after_max``) and asked again (``retries``); a join falls back to
-  its atoms only if the endpoint refuses it, not on a timeout or a failure,
-  which would spend its budget again.
+  its atoms only if the endpoint refuses it (an HTTP status of
+  ``refused_statuses``: 400, 413, 414, 422, 500, as Virtuoso and Blazegraph
+  reject a heavy query), or answers more than ``max_rows``, not on a timeout,
+  a dropped connection or a 429 or 503, which would spend its budget again.
+  A refused query of ``fetch_triples`` (400...) is now a ``QueryRefused``,
+  a ``ValueError``, instead of an ``HTTPError``.  A ``Retry-After`` that is
+  a date, negative or not finite is not waited for.
 
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain

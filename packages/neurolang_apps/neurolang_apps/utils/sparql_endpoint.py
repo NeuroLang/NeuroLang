@@ -32,6 +32,7 @@ import codecs
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import textwrap
@@ -111,9 +112,12 @@ class EndpointError(ValueError):
 
 
 class QueryRefused(EndpointError):
-    """The endpoint refused the query (an HTTP status of ``refused_statuses``), or answered more rows than the query may: asking the
-    atoms one by one may succeed; a failure of the endpoint (a time limit,
-    a rate limit, a 5xx) is a plain :class:`EndpointError` or OSError."""
+    """The query is too big for the endpoint, which refused it (an HTTP
+    status of ``refused_statuses``), or answered more rows than
+    ``max_rows``, or answers a column of values of different types, or
+    a term that Python does not compare: asking the atoms one by one may
+    succeed.  A time limit, a dropped connection or a rate limit is a plain
+    :class:`EndpointError` or OSError."""
 
 
 class CheckedRedirects(HTTPRedirectHandler):
@@ -198,7 +202,9 @@ def retry_wait(error: HTTPError, limits: Dict[str, Any]):
         wait = float((error.headers or {}).get("Retry-After"))
     except (TypeError, ValueError):  # no wait given, or a date
         return None
-    return min(max(wait, 0.0), float(limits["retry_after_max"]))
+    if not math.isfinite(wait) or wait < 0:
+        return None
+    return min(wait, float(limits["retry_after_max"]))
 
 
 def reply(entry: Dict[str, Any], query: str, accept: str):
@@ -696,7 +702,7 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
             ))
         except ConfinedError:
             raise
-        except (EndpointError, OSError):
+        except QueryRefused:
             continue  # each relation asks alone, and gives its own error
         if len(bindings) > most:
             continue
@@ -757,10 +763,13 @@ def run_select(relation: LiveRelation, query):
             raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
                                 "SPARQL results")
         bindings = json.loads(data)["results"]["bindings"]
-        capped = headers.get(limits["row_cap_header"])
-        if capped is not None and len(bindings) >= int(capped):
+        try:
+            capped = int(headers.get(limits["row_cap_header"]))
+        except (TypeError, ValueError):  # no cap given, or not a number
+            capped = None
+        if capped is not None and len(bindings) >= capped:
             raise EndpointError(
-                f"{entry['endpoint']} caps its answers at {int(capped)} rows "
+                f"{entry['endpoint']} caps its answers at {capped} rows "
                 f"({limits['row_cap_header']}): this answer may be cut; "
                 "bind a column to a constant in the query"
             )
@@ -814,13 +823,42 @@ def live_relations(nl) -> set:
     }
 
 
+def check_etiquette(limits):
+    """Raise EndpointError if the ``retries``, ``retry_after_max``,
+    ``retry_statuses``, ``refused_statuses``, ``row_cap_header`` or
+    ``user_agent`` among the *limits* are not of their kind."""
+    def number(name, whole):
+        value = limits[name]
+        if isinstance(value, bool) or not isinstance(
+            value, int if whole else (int, float)
+        ) or not value >= 0:
+            raise EndpointError(f"{name} is a "
+                                f"{'whole number' if whole else 'number'}"
+                                f" of at least 0: {value!r}")
+    number("retries", True)
+    number("retry_after_max", False)
+    for name in ("retry_statuses", "refused_statuses"):
+        value = limits[name]
+        if not isinstance(value, list) or not all(
+            isinstance(status, int) and not isinstance(status, bool)
+            for status in value
+        ):
+            raise EndpointError(f"{name} is a list of HTTP statuses: "
+                                f"{value!r}")
+    for name in ("row_cap_header", "user_agent"):
+        if not isinstance(limits[name], str):
+            raise EndpointError(f"{name} is a text: {limits[name]!r}")
+
+
 def check_live(entry, options):
     """Raise EndpointError if the ontology entry *entry*, loaded with the
     *options* of ``load_ontology``, cannot be live."""
     if not entry.get("endpoint"):
         raise EndpointError("live: true asks a SPARQL endpoint: the entry "
                             "needs an endpoint")
-    log_level_of(limits_of(entry)["log_level"])
+    limits = limits_of(entry)
+    log_level_of(limits["log_level"])
+    check_etiquette(limits)
     if isinstance(entry.get("text_languages"), str):
         raise EndpointError("text_languages is a list of language tags, "
                             "not a string")

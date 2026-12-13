@@ -273,7 +273,9 @@ def test_a_busy_endpoint_that_gives_no_retry_after_is_not_asked_again(
 
 
 @pytest.mark.parametrize("status, error", [
-    (400, QueryRefused), (500, HTTPError),
+    (400, QueryRefused), (413, QueryRefused), (414, QueryRefused),
+    (422, QueryRefused), (500, QueryRefused), (404, HTTPError),
+    (502, HTTPError),
 ])
 def test_only_a_refused_query_is_a_query_refused(
     endpoint, monkeypatch, status, error
@@ -281,7 +283,29 @@ def test_only_a_refused_query_is_a_query_refused(
     busy(monkeypatch, endpoint, [status])
     with pytest.raises(error) as raised:
         ask(ASKED, "q", "application/n-triples")
-    assert isinstance(raised.value, QueryRefused) == (status == 400)
+    assert isinstance(raised.value, QueryRefused) == (error is QueryRefused)
+
+
+@pytest.mark.parametrize("retry_after", ["nan", "inf", "-5", "x"])
+def test_a_retry_after_that_is_no_wait_is_not_asked_again(
+    endpoint, monkeypatch, retry_after
+):
+    slept = busy(monkeypatch, endpoint, [429], retry_after=retry_after)
+    with pytest.raises(HTTPError):
+        ask(ASKED, "q", "application/n-triples")
+    assert slept == []
+
+
+@pytest.mark.parametrize("limits", [
+    {"retries": -1}, {"retries": 1.5}, {"retry_after_max": -1},
+    {"retry_after_max": "x"}, {"retry_statuses": 429},
+    {"retry_statuses": ["429"]}, {"refused_statuses": "400"},
+    {"row_cap_header": 3}, {"user_agent": None},
+])
+def test_the_limits_of_the_etiquette_are_checked(limits):
+    entry = {"endpoint": ENDPOINT, **limits}
+    with pytest.raises(EndpointError, match=next(iter(limits))):
+        sparql_endpoint.check_live(entry, {})
 
 
 def test_the_headers_of_the_reply_are_given(endpoint):

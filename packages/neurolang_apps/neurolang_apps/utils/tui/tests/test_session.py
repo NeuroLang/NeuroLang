@@ -1121,6 +1121,7 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     for when a query reads them; a confined server asks only the endpoints
     its admin allows."""
     import json
+    import urllib.parse
 
     from neurolang.confine import CONFINE_ENV, ENDPOINTS_ENV
     from neurolang_apps.utils import sparql_endpoint
@@ -1137,7 +1138,11 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         rows = []  # none are labelled
         if "label" not in query:
             queries.append(query)
-            rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+            row = {"v0": {"type": "uri", "value": f"{EX}e9"}}
+            # the classes asked together
+            if "VALUES ?c" in urllib.parse.unquote_plus(query):
+                row["c"] = {"type": "uri", "value": f"{EX}Employee"}
+            rows = [row]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
                      "application/sparql-results+json")
 
@@ -1157,8 +1162,8 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
     assert _employees(app) == {(f"{EX}e9",)}
     assert _employees(app) == {(f"{EX}e9",)}
-    # each class the rewriting reads, once for each query
-    assert len(set(queries)) == 3 and len(queries) == 2 * 3
+    # the classes the rewriting reads, together, once for each query
+    assert len(set(queries)) == 1 and len(queries) == 2
     monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
     with pytest.raises(PermissionError):
         _employees(app)
