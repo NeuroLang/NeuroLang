@@ -35,17 +35,6 @@ OBO_LOCAL_NAME = re.compile(r"([A-Za-z]+)_[0-9]+")
 PREFERRED_LANGUAGE = "en"
 # The namespaces whose terms are named by their prefix and local name.
 BUILT_IN_NAMESPACES = tuple(str(ns) for ns in (RDF, RDFS, OWL))
-
-
-def _property_chain(q, chain, x, y, z):
-    """The constraint of ``q owl:propertyChainAxiom (p1 ... pn)``: ``q`` is
-    implied by ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z)``, the ``y`` being fresh
-    variables."""
-    ends = (x, *(Symbol.fresh() for _ in chain[1:]), z)
-    atoms = tuple(p(a, b) for p, a, b in zip(chain, ends, ends[1:]))
-    return [(atoms[0] if len(atoms) == 1 else Conjunction(atoms), q(x, z))]
-
-
 # The annotation properties of OWL 2.  A triple ``C p v`` of a class with
 # ``p`` in the vocabulary of rdf, rdfs and owl, and not one of these, as
 # ``C owl:disjointWith D``, says nothing of the instances of ``C``.
@@ -61,6 +50,17 @@ CARDINALITIES = frozenset((
     OWL.qualifiedCardinality, OWL.minQualifiedCardinality,
     OWL.maxQualifiedCardinality,
 ))
+
+
+def _property_chain(q, chain, x, y, z):
+    """The constraint of ``q owl:propertyChainAxiom (p1 ... pn)``: ``q`` is
+    implied by ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z)``, the ``y`` being fresh
+    variables."""
+    ends = (x, *(Symbol.fresh() for _ in chain[1:]), z)
+    atoms = tuple(p(a, b) for p, a, b in zip(chain, ends, ends[1:]))
+    return [(atoms[0] if len(atoms) == 1 else Conjunction(atoms), q(x, z))]
+
+
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z; for a property chain,
 # ``q`` is the list of the properties of the chain.
@@ -87,13 +87,6 @@ DISJOINTNESS_AXIOMS = {OWL.disjointWith: 1, OWL.propertyDisjointWith: 2}
 ALL_DISJOINT_AXIOMS = {
     OWL.AllDisjointClasses: 1, OWL.AllDisjointProperties: 2,
 }
-# The OWL 2 annotation properties: ``C p v`` constrains the instances of C
-# only for these and for ``p`` outside rdf, rdfs and owl.
-ANNOTATION_PROPERTIES = frozenset((
-    RDFS.label, RDFS.comment, RDFS.seeAlso, RDFS.isDefinedBy,
-    OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
-    OWL.incompatibleWith, OWL.deprecated,
-))
 # The axioms between classes.
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
@@ -659,7 +652,7 @@ class OntologyParser:
             name: uniform_columns(rows) for name, rows in facts.items()
         }
 
-    def _parse_restriction(self, entity, restriction_dic, support_prop=None):
+    def _parse_restriction(self, entity, restriction_dic):
         """Method for the identification of the type of restriction.
         Each of the possible available restrictions has its own
         method in charge of information parsing.
@@ -672,11 +665,6 @@ class OntologyParser:
         restriction_dic : dict
             dictionary containing the information of the constraint
             to be processed.
-
-        support_prop : Symbol, default None
-            Optional symbol. It is used to predefine the symbol used in
-            rules with existentials, when necessary
-            (mainly in nested definitions).
 
         Returns
         -------
@@ -692,9 +680,7 @@ class OntologyParser:
                 node = self._solve_BNode(node)
             else:
                 node = [node]
-            cons = self._parse_someValuesFrom(
-                entity, prop, node, support_prop=support_prop
-            )
+            cons = self._parse_someValuesFrom(entity, prop, node)
 
         elif OWL.allValuesFrom in restriction_dic.keys():
             node = restriction_dic[OWL.allValuesFrom]
@@ -725,7 +711,7 @@ class OntologyParser:
 
         return cons
 
-    def _parse_someValuesFrom(self, entity, prop, nodes, support_prop=None):
+    def _parse_someValuesFrom(self, entity, prop, nodes):
         """After the restriction is identified as of type `someValuesFrom`,
         this function is in charge of parsing the information and returning it
         in the form of rules that our Datalog program can interpret.
@@ -740,16 +726,10 @@ class OntologyParser:
 
         nodes : list
             list of the values associated with the entity and the property.
-
-        support_prop : Symbol, default None
-            Optional symbol. It's used to predefine the symbol used in
-            rules with existentials, when necessary
-            (mainly in nested definitions).
         """
         constraints = []
         with sure_is_not_pattern():
-            if support_prop is None:
-                support_prop = Symbol.fresh()
+            support_prop = Symbol.fresh()
             x = Symbol.fresh()
             y = Symbol.fresh()
             onProp = Symbol(self._parse_name(prop))
@@ -843,8 +823,10 @@ class OntologyParser:
         ]
 
     def _solve_BNode(self, initial_node):
-        """The named members of an ``owl:intersectionOf`` filler; no member
-        for any other class expression (weaker, not unsound).
+        """The members of the filler of a restriction that is an
+        ``owl:intersectionOf``, one constraint each.  A ``unionOf`` and any
+        other class expression are not read: no member is returned, which
+        weakens the constraint, never makes it unsound.
 
         Parameters
         ----------
@@ -859,13 +841,12 @@ class OntologyParser:
         graph = self.rdfGraph
         for list_node in graph.objects(initial_node, OWL.intersectionOf):
             members = list(graph.items(list_node))
-            named = [m for m in members if not isinstance(m, BNode)]
-            if len(named) < len(members):
+            if any(isinstance(m, BNode) for m in members):
                 warnings.warn(
-                    "Not implemented yet: a class expression in the "
-                    "intersectionOf of the filler of a restriction"
+                    "Not implemented yet: a class expression in an "
+                    "intersection"
                 )
-            return named
+            return [m for m in members if not isinstance(m, BNode)]
         if (initial_node, OWL.unionOf, None) in graph:
             warnings.warn("Not implemented yet: unionOf")
         else:
@@ -882,9 +863,10 @@ class OntologyParser:
         corresponding information. For example, the properties
         label, altLabel, definition, etc.
 
-        This function is in charge of parsing that information: a fact
-        about the class and, for annotations only, a constraint on its
-        instances.
+        This function is in charge of parsing that information: a
+        structural fact about the class and, but for the properties of rdf,
+        rdfs and owl that are not annotation properties (as
+        ``owl:disjointWith``), a constraint on its instances.
 
         Parameters
         ----------

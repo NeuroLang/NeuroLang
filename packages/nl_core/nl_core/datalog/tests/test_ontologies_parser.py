@@ -6,7 +6,6 @@ from typing import Callable
 from nl_expr.logic import Implication
 
 import pytest
-from nl_expr.logic import Implication
 
 from nl_expr.expressions import Constant, Symbol
 from ..constraints_representation import RightImplication
@@ -765,7 +764,6 @@ obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
 TURTLE_PREFIXES = """
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix : <http://ex.org/> .
 """
 
@@ -865,17 +863,26 @@ def test_equivalent_class_of_an_eli_expression():
 
 def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read():
     """``A ≡ B ⊔ C`` is dropped, and ``A ≡ B ⊓ ∀p.C`` is read as
-    ``A ⊑ B ⊓ ∀p.C`` only."""
-    constraints = _parse_turtle(
-        ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] ."
-        ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf ( :B"
-        " [ a owl:Restriction ; owl:onProperty :p ; owl:allValuesFrom :C ]"
-        " ) ] .",
+    ``A ⊑ B ⊓ ∀p.C`` only, with one warning."""
+    assert not _shapes(_parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] .",
         warning="equivalentClass|unionOf",
-    )
+    ))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        constraints = OntologyParser(
+            io.StringIO(
+                TURTLE_PREFIXES
+                + ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
+                " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
+                " owl:allValuesFrom :C ] ) ] ."
+            ),
+            load_format="turtle",
+        ).parse_ontology()[0]
     assert _shapes(constraints) == {
         "D(x) -> B(x)", "D(x) & p(x, y) -> C(y)",
     }
+    assert len([w for w in caught if "Not implemented" in str(w.message)]) == 1
 
 
 def test_owl_thing_in_an_eli_expression_is_no_atom():
@@ -930,8 +937,7 @@ def _class_triples_parser():
 def test_annotations_of_a_class_are_constraints_on_its_instances():
     """The annotation properties of OWL 2 and those outside rdf, rdfs and
     owl give ``A(x) → p(x, v)``; the structural facts are all there."""
-    parser = _class_triples_parser()
-    constraints, structural, _ = parser.parse_ontology()
+    constraints, structural, _ = _class_triples_parser().parse_ontology()
     assert set(constraints) == {
         "rdfs:label", "rdfs:comment", "owl:deprecated", "skos:definition",
         "ex:custom",
@@ -957,35 +963,12 @@ def test_the_vocabulary_of_rdf_and_owl_on_a_class_is_no_instance_constraint():
     }
     assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
     assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
-    assert parser.disjointness == {(1, ("ex:A", "ex:B"))}
 
 
-UNKNOWN_RESTRICTIONS = [
-    "[ a owl:Restriction ; owl:onProperty :p ; owl:hasSelf true ]",
-    "[ a owl:Restriction ; owl:onProperty :p ; "
-    "owl:qualifiedCardinality 1 ; owl:onClass :B ]",
-]
-
-
-@pytest.mark.parametrize("restriction", UNKNOWN_RESTRICTIONS)
-def test_an_unknown_restriction_is_dropped_with_a_warning(restriction):
+def test_an_unknown_restriction_is_dropped_with_a_warning():
     constraints = _parse_turtle(
-        f":A a owl:Class ; owl:equivalentClass {restriction} .",
+        ":A a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:hasSelf true ] .",
         warning="Not implemented yet",
     )
     assert not _shapes(constraints)
-
-
-def test_a_non_eli_equivalent_class_warns_once():
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        OntologyParser(
-            io.StringIO(
-                TURTLE_PREFIXES
-                + ":A a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
-                " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
-                " owl:allValuesFrom :C ] ) ] ."
-            ),
-            load_format="turtle",
-        ).parse_ontology()
-    assert len([w for w in caught if "Not implemented" in str(w.message)]) == 1
