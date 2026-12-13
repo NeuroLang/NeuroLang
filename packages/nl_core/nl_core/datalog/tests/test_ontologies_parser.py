@@ -514,8 +514,8 @@ PROPERTY_AXIOMS = """
 
 
 def _shapes(constraints):
-    """The constraints as strings over the variables x, y, z, named in
-    the order of their first occurrence."""
+    """The constraints as strings over the variables x, y, z, u, v, w,
+    named in the order of their first occurrence."""
     shapes = set()
     for sigmas in constraints.values():
         for sigma in sigmas:
@@ -527,7 +527,7 @@ def _shapes(constraints):
             ) + (sigma.consequent,):
                 for a in atom.args:
                     if a not in names:
-                        names[a] = "xyz"[len(names)]
+                        names[a] = "xyzuvw"[len(names)]
                 args = ", ".join(names[a] for a in atom.args)
                 text.append(f"{atom.functor.name}({args})")
             shapes.add(" & ".join(text[:-1]) + " -> " + text[-1])
@@ -824,6 +824,82 @@ def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
     }
 
 
+ELI_PARENT = (
+    ":Parent a owl:Class ; owl:equivalentClass [ a owl:Class ;"
+    " owl:intersectionOf ( :Person [ a owl:Restriction ;"
+    " owl:onProperty :hasChild ; owl:someValuesFrom :Person ] ) ] ."
+)
+
+
+def test_equivalent_class_of_a_named_class_is_two_subclass_axioms():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass :B . :B a owl:Class ."
+    )
+    assert _shapes(constraints) == {"A(x) -> B(x)", "B(x) -> A(x)"}
+
+
+def test_equivalent_class_of_an_eli_expression():
+    """``Parent ≡ Person ⊓ ∃hasChild.Person`` is ``Parent ⊑ Person``,
+    ``Parent ⊑ ∃hasChild.Person`` and the rule
+    ``Person(x) ∧ hasChild(x, y) ∧ Person(y) → Parent(x)``."""
+    constraints = _parse_turtle(ELI_PARENT)
+    assert _shapes_without_support(constraints) == {
+        "Parent(x) -> Person(x)",
+        "Parent(x) -> aux(x, y)", "aux(x, y) -> hasChild(x, y)",
+        "aux(x, y) -> Person(y)",
+        "Person(x) & hasChild(x, y) & Person(y) -> Parent(x)",
+    }
+
+
+def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read():
+    """``A ≡ B ⊔ C`` is dropped, and ``A ≡ B ⊓ ∀p.C`` is read as
+    ``A ⊑ B ⊓ ∀p.C`` only, with one warning."""
+    assert not _shapes(_parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] .",
+        warning="equivalentClass|unionOf",
+    ))
+    constraints = _parse_turtle(
+        ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
+        " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
+        " owl:allValuesFrom :C ] ) ] .",
+        warning="Not implemented",
+    )
+    assert _shapes(constraints) == {
+        "D(x) -> B(x)", "D(x) & p(x, y) -> C(y)",
+    }
+
+
+def test_owl_thing_in_an_eli_expression_is_no_atom():
+    constraints = _parse_turtle(
+        ":B a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom owl:Thing ] ."
+    )
+    assert "p(x, y) -> B(x)" in _shapes_without_support(constraints)
+
+
+def test_property_chain_axioms_are_rules():
+    """``q owl:propertyChainAxiom (p1 ... pn)`` is
+    ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z) → q(x, z)``; a chain of one property
+    is a sub-property axiom; an anonymous property or an empty chain
+    gives none."""
+    constraints = _parse_turtle(
+        ":hasUncle owl:propertyChainAxiom ( :hasParent :hasBrother ) ."
+        ":r owl:propertyChainAxiom ( :a :b :c ) ."
+        ":s owl:propertyChainAxiom ( :a ) .",
+    )
+    assert _shapes(constraints) == {
+        "hasParent(x, y) & hasBrother(y, z) -> hasUncle(x, z)",
+        "a(x, y) & b(y, z) & c(z, u) -> r(x, u)",
+        "a(x, y) -> s(x, y)",
+    }
+    constraints = _parse_turtle(
+        ":q owl:propertyChainAxiom ( :a [ owl:inverseOf :b ] ) ."
+        ":t owl:propertyChainAxiom () .",
+        warning="BNode",
+    )
+    assert constraints == {}
+
+
 CLASS_TRIPLES = """
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix ex: <http://ex.org/> .
@@ -861,3 +937,12 @@ def test_class_triples_are_constraints_only_if_not_vocabulary():
     }
     assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
     assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
+
+
+def test_an_unknown_restriction_is_dropped_with_a_warning():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:hasSelf true ] .",
+        warning="Not implemented yet",
+    )
+    assert not _shapes(constraints)

@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- Ontologies: ``owl:equivalentClass`` (both directions for ELI class
+  expressions), ``owl:intersectionOf`` with any members in any order and
+  ``owl:propertyChainAxiom`` are read.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
@@ -611,6 +615,11 @@ Unreleased
   restriction is dropped with a warning too, it raised; and a class's triple
   of rdf, rdfs or owl that is no annotation (``owl:disjointWith``) is a
   structural fact, no longer a constraint on its instances.
+- Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
+  (default 5000, 0 for no limit) with a warning, and drops a rewriting
+  contained in one already found.
+- Ontologies: unknown restrictions (``hasSelf``) are dropped with a warning
+  instead of raising.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
