@@ -2130,6 +2130,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         n: int = 1000,
         scheme: str = "bayesian",
         seed: int = 0,
+        size: Optional[int] = None,
     ) -> fe.Symbol:
         """
         Add *n* replicates of the probabilistic choice *choice*, resampling
@@ -2152,10 +2153,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             number of replicates, at least 1, by default 1000.
         scheme : str, optional
             ``"bayesian"`` (Dirichlet weights, the Bayesian bootstrap),
-            ``"multinomial"`` (the classical bootstrap) or ``"poisson"``,
-            by default ``"bayesian"``.
+            ``"multinomial"`` (the classical bootstrap), ``"poisson"`` or
+            ``"subsample"`` (``size`` outcomes drawn without replacement,
+            the others weighted 0: the permutation null of a set of
+            ``size`` outcomes), by default ``"bayesian"``.
         seed : int, optional
             seed of the random draws, by default 0.
+        size : int, optional
+            number of outcomes of a subsample, between 1 and the number of
+            outcomes of the choice; only for the ``"subsample"`` scheme.
 
         Returns
         -------
@@ -2185,14 +2191,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         rows = choices[choice_symbol].value.as_pandas_dataframe()
 
         def compute():
-            return resampling_relation(rows, n, scheme, seed)
+            return resampling_relation(rows, n, scheme, seed, size)
 
         # The replicates follow from the choice and the draws only: a
         # program may keep them (``derived_tables``, an engine's build), as
         # it keeps the pairs of a Euclidean bound.
         derived = getattr(self.program_ir, "derived_tables", None)
         relation = compute() if derived is None else derived(
-            "resampling", [rows], (n, scheme, seed), compute
+            "resampling", [rows],
+            (n, scheme, seed) if size is None else (n, scheme, seed, size),
+            compute,
         )
         symbol = self.add_tuple_set(relation, name=name)
         self.resamplings[name] = choice_symbol, relation_sums(relation, n)

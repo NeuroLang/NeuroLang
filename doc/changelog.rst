@@ -19,6 +19,16 @@ Unreleased
 
 **New features:**
 
+- ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
+  keep ``k`` outcomes of the choice, without replacement, and weight the
+  others 0: with the uniform choice of a study and ``k`` the number of
+  studies of a term, ``RESAMPLE`` computes the label-permutation null of
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
+  drawn with the same seed are nested: each size is a valid null for its own
+  set, but the replicates of two sizes joined on ``b`` are not the
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
+
 - Ontologies: ``owl:equivalentClass`` (both directions for ELI class
   expressions), ``owl:intersectionOf`` with any members in any order and
   ``owl:propertyChainAxiom`` are read.

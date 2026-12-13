@@ -142,13 +142,31 @@ ans(b, r, p) :- rep(b, r, p).
             assert got[(b, r)] == pytest.approx(p)
 
 
-@pytest.mark.parametrize("scheme", ["bayesian", "multinomial", "poisson"])
-def test_ratios_are_probabilities_of_the_replicates(scheme):
+@pytest.mark.parametrize(
+    "scheme, size",
+    [("bayesian", None), ("multinomial", None), ("poisson", None),
+     ("subsample", 4)],
+)
+def test_ratios_are_probabilities_of_the_replicates(scheme, size):
     probabilities = np.full(10, .1)
-    ratios = resampling_ratios(probabilities, 50, scheme, seed=1)
-    assert ratios.shape == (50, 10)
+    ratios = resampling_ratios(probabilities, 2000, scheme, seed=1, size=size)
+    assert ratios.shape == (2000, 10)
     assert (ratios >= 0).all()
-    assert ratios @ probabilities == pytest.approx(np.ones(50))
+    assert ratios @ probabilities == pytest.approx(np.ones(2000))
+    if size is not None:
+        assert ((ratios > 0).sum(axis=1) == size).all()
+        assert (ratios > 0).mean(axis=0) == pytest.approx(
+            np.full(10, size / 10), abs=.05
+        )
+
+
+def test_subsample_ratios_of_a_weighted_choice_are_equal_on_the_subset():
+    probabilities = np.linspace(1, 2, 10)
+    probabilities /= probabilities.sum()
+    ratios = resampling_ratios(probabilities, 2000, "subsample", 1, size=4)
+    assert (ratios > 0).mean(axis=0) == pytest.approx(np.full(10, .4), abs=.05)
+    for row in ratios:
+        assert row[row > 0] == pytest.approx(row[row > 0][0])
 
 
 def test_unknown_scheme():
@@ -203,14 +221,20 @@ ans(b, x) :- RESAMPLE[boot_studies](bayes_factor('r1', 't1', x)) = b.
     })
 
 
-@pytest.mark.parametrize("scheme", ["bayesian", "multinomial", "poisson"])
-def test_replicate_sums_are_the_weighted_sums_of_the_outcomes(scheme):
+@pytest.mark.parametrize(
+    "scheme, size",
+    [("bayesian", None), ("multinomial", None), ("poisson", None),
+     ("subsample", 4)],
+)
+def test_replicate_sums_are_the_weighted_sums_of_the_outcomes(scheme, size):
     nl = NeurolangPDL()
     nl.add_tuple_set(MENTIONS, name="mentions")
     nl.add_uniform_probabilistic_choice_over_set(
         ACTIVATES, name="selected_activation"
     )
-    nl.add_resampling("boot", "selected_activation", n=N, scheme=scheme)
+    nl.add_resampling(
+        "boot", "selected_activation", n=N, scheme=scheme, size=size
+    )
     got = rows(nl, """
 term_probability(t, PROB) :- selected_activation(s, r), mentions(s, t).
 rep(b, t, p) :- RESAMPLE[boot](term_probability(t, p)) = b.
@@ -286,3 +310,39 @@ def test_a_resampling_without_replicates_is_refused():
     nl = engine(uniform)
     with pytest.raises(ValueError, match="n=0"):
         nl.add_resampling("boot", "selected_study", n=0)
+
+
+def test_subsample_replicates_are_the_means_over_the_subsample():
+    size = 5
+    nl = engine(uniform)
+    nl.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", size=size
+    )
+    got = rows(nl, """
+rep(b, r, p) :- RESAMPLE[perm](region_probability(r, p)) = b.
+ans(b, r, p) :- rep(b, r, p).
+""")
+    perm = nl.execute_datalog_program("ans(b, s, w) :- perm(b, s, w).")
+    perm = perm.as_pandas_dataframe()
+    perm = perm[perm.iloc[:, 2] > 0]
+    for b in range(N):
+        studies = set(perm[perm.iloc[:, 0] == b].iloc[:, 1])
+        assert len(studies) == size
+        for r in ("r1", "r2"):
+            hits = sum((s, r) in ACTIVATES for s in studies)
+            assert got.get((b, r), 0.) == pytest.approx(hits / size)
+
+
+def test_subsample_sizes_are_checked():
+    probabilities = np.full(len(STUDIES), 1 / len(STUDIES))
+    for size in (0, len(STUDIES) + 1):
+        with pytest.raises(ValueError, match="size"):
+            resampling_ratios(probabilities, 3, "subsample", size=size)
+    nl = engine(uniform)
+    with pytest.raises(ValueError, match="size"):
+        nl.add_resampling(
+            "perm", "selected_study", n=2, scheme="subsample",
+            size=len(STUDIES) + 1,
+        )
+    with pytest.raises(ValueError, match="size"):
+        nl.add_resampling("boot", "selected_study", n=2, size=3)
