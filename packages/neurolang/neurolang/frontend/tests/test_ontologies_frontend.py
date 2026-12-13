@@ -2313,3 +2313,17 @@ ex:a a obo:UBERON_2 .
 """), format="turtle", names="label", individuals=True)
     answer = nl.execute_datalog_program("ans(x) :- uberon_lobe(x)")
     assert set(answer) == {("http://example.org/a",)}
+
+
+def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
+    """The rewriting of ``S(x, y), U(x)`` with ``S(x, y) & T(y) -> U(x)``
+    is the #P-hard H1 query, solved exactly by the WMC fallback."""
+    nl = NeurolangPDL()
+    with nl.environment as e:
+        nl.add_constraint(e.S[e.x, e.y] & e.T[e.y], e.U[e.x])
+    nl.add_probabilistic_facts_from_tuples([(0.31, 'a', 'b')], name='S')
+    nl.add_probabilistic_facts_from_tuples([(0.42, 'b')], name='T')
+    nl.add_probabilistic_facts_from_tuples([(0.48, 'a')], name='U')
+    assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
+        (): pytest.approx(0.216504)
+    }
