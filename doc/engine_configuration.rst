@@ -858,18 +858,19 @@ MediaWiki API, is one:
        timeout: 55
        query: "CONSTRUCT { <http://www.wikidata.org/prop/direct/P279> a <http://www.w3.org/2002/07/owl#ObjectProperty> } WHERE {}"
        templates:
-         search:
-           doc: "search(item, text): the Wikidata items that the search of text finds"
-           required: [1]
+         wikidata_search:
+           doc: "Wikidata entities whose label or alias matches the text (the search of Wikidata, in English): wikidata_search(text, entity); the text is a constant."
+           required: [0]
+           iris: [1]
            sparql: >-
              SERVICE <http://wikiba.se/ontology#mwapi> {
              <http://www.bigdata.com/rdf#serviceParam> <http://wikiba.se/ontology#endpoint> "www.wikidata.org" ;
              <http://wikiba.se/ontology#api> "EntitySearch" ;
-             <https://www.mediawiki.org/ontology#API/search> ?v1 ;
+             <https://www.mediawiki.org/ontology#API/search> ?v0 ;
              <https://www.mediawiki.org/ontology#API/language> "en" .
-             ?v0 <http://wikiba.se/ontology#apiOutputItem> <https://www.mediawiki.org/ontology#API/item> . }
+             ?v1 <http://wikiba.se/ontology#apiOutputItem> <https://www.mediawiki.org/ontology#API/item> . }
 
-``ans(q) :- search(q, "hippocampus")`` is then one request that gives the items
+``ans(e) :- wikidata_search("hippocampus", e)`` is then one request that gives the items
 (``wd:Q74363``...).  A template is joined with the other live atoms in one
 ``SELECT``, or asked alone when a required column is unbound (:doc:`sparql_pushdown`).
 Only a trusted entry has templates: a pattern may call a ``SERVICE`` of any
@@ -878,7 +879,10 @@ admin console trusts them for an address: the ``templates`` of a preset of the
 console (Wikidata's ``wikidata_search`` is one, in ``settings.yaml``), which
 the sessions get with the preset's address (``NEUROLANG_SPARQL_TEMPLATES``);
 the ``.ontology`` of that address has them, whatever its query, and no other
-address has.
+address has.  A preset carries no limits (the preset's ``wikidata_search`` is
+the template alone): the admin sets ``timeout: 55`` in the ``ontologies`` entry
+of an engine, as above; the ``.ontology`` of a session has the defaults of
+``sparql_endpoint.yaml`` (a query then ends at the endpoint's 60 s, not before).
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are

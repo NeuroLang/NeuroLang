@@ -372,9 +372,10 @@ TEMPLATE_UNBOUND = (
     "nothing does not count)"
 )
 TEMPLATE_CROWDED = (
-    "{name} is a search: its columns {columns} are bound to constants, at "
-    "most {most} (max_template_inputs) each, as every text is a search of "
-    "the endpoint's service"
+    "{name} is a search: its columns {columns} are bound to more than "
+    "{most} values (max_template_inputs), and every value is a search of "
+    "the endpoint's service: bind each of them to at most {most} constants "
+    "in the query, or raise max_template_inputs"
 )
 #: The environment variable of the templates of the endpoints a server
 #: trusts (:func:`trusted_templates`): a JSON mapping from addresses to
@@ -437,9 +438,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
     def binds(self, values):
         """Whether the *values* of a column can be asked in ``VALUES``
         (:func:`column_terms`): else the relation is asked whole."""
-        return not (self.relation.required and len(values) > _limits(
-            self.relation
-        )["max_template_inputs"]) and column_terms(
+        return column_terms(
             values, _limits(self.relation)["text_languages"]
         ) is not None
 
@@ -825,6 +824,7 @@ def live_relations(nl) -> set:
 
 def check_etiquette(limits):
     """Raise EndpointError if the ``retries``, ``retry_after_max``,
+    ``max_template_inputs``,
     ``retry_statuses``, ``refused_statuses``, ``row_cap_header`` or
     ``user_agent`` among the *limits* are not of their kind."""
     def number(name, whole):
@@ -837,6 +837,7 @@ def check_etiquette(limits):
                                 f" of at least 0: {value!r}")
     number("retries", True)
     number("retry_after_max", False)
+    number("max_template_inputs", True)
     for name in ("retry_statuses", "refused_statuses"):
         value = limits[name]
         if not isinstance(value, list) or not all(

@@ -2105,6 +2105,28 @@ def test_a_template_with_a_required_column_refuses_it_unbound(
     assert endpoint.selects == []
 
 
+def test_a_required_column_a_join_binds_to_too_many_values_is_refused_so(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    nl.add_tuple_set([(f"t{i}",) for i in range(6)], name="texts")
+    with pytest.raises(EndpointError, match="more than 5 values") as error:
+        nl.execute_datalog_program("ans(e, t) :- texts(t), employer(e, t)")
+    assert "max_template_inputs" in str(error.value)
+    assert "columns 1 bound to a constant" not in str(error.value)
+    assert endpoint.selects == []
+
+
+@pytest.mark.parametrize("value", ["5", -1, 2.5, True, None])
+def test_max_template_inputs_is_a_whole_number_of_at_least_0(
+    endpoint, tmp_path, value
+):
+    with pytest.raises(EndpointError, match="max_template_inputs is a"):
+        _templates(
+            endpoint, tmp_path, templates=TEMPLATES, max_template_inputs=value
+        )
+
+
 def test_a_template_without_required_columns_is_asked_unbound(
     endpoint, tmp_path
 ):
