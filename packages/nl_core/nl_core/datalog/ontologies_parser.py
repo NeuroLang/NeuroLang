@@ -969,13 +969,11 @@ class OntologyParser:
             return
         x = Symbol.fresh()
         atoms = self._eli_atoms(value, x)
-        if atoms is None:
+        if not atoms:
             warnings.warn(
                 "Not implemented yet: equivalentClass with a class "
-                "expression that is not an ELI expression"
+                "expression that is not an ELI expression, or owl:Thing"
             )
-        elif not atoms:
-            warnings.warn("Not implemented yet: equivalentClass of owl:Thing")
         else:
             antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
                 tuple(atoms)

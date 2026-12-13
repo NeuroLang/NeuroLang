@@ -858,21 +858,15 @@ def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read()
         ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] .",
         warning="equivalentClass|unionOf",
     ))
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        constraints = OntologyParser(
-            io.StringIO(
-                TURTLE_PREFIXES
-                + ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
-                " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
-                " owl:allValuesFrom :C ] ) ] ."
-            ),
-            load_format="turtle",
-        ).parse_ontology()[0]
+    constraints = _parse_turtle(
+        ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
+        " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
+        " owl:allValuesFrom :C ] ) ] .",
+        warning="Not implemented",
+    )
     assert _shapes(constraints) == {
         "D(x) -> B(x)", "D(x) & p(x, y) -> C(y)",
     }
-    assert len([w for w in caught if "Not implemented" in str(w.message)]) == 1
 
 
 def test_owl_thing_in_an_eli_expression_is_no_atom():

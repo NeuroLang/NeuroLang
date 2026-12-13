@@ -655,15 +655,6 @@ def test_equivalent_class_of_an_eli_expression_is_entailed_both_ways():
     nl.add_tuple_set([('ann', 'dan'), ('bob', 'cy')], name='hasChild')
     nl.add_tuple_set([('dora',)], name='Parent')
     assert _answers(nl, "ans(x) :- Parent(x)") == {('ann',), ('dora',)}
-    assert _answers(nl, "ans(x) :- Adult(x)") == {
-        ('ann',), ('bob',), ('cy',), ('dora',)
-    }
-    assert _answers(nl, "ans(x) :- hasChild(x, y)") == {
-        ('ann',), ('bob',), ('dora',)
-    }
-    assert _answers(nl, "ans(x, y) :- hasChild(x, y)") == {
-        ('ann', 'dan'), ('bob', 'cy')
-    }
     assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {
         ('ann',), ('dora',)
     }

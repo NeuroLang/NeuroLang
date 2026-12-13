@@ -681,19 +681,10 @@ class OntologyRewriter:
         """Whether an explored or pending query maps homomorphically into
         ``new_q0``: ``new_q0`` is contained in it and adds no answer to
         the union of the rewritings."""
-        functors = {
-            getattr(atom, "functor", None)
-            for atom in extract_logic_atoms(new_q0.antecedent)
-        }
         for q in chain(
             (q[0] for q in Q_rew), Q_explored
         ):
             if q.consequent.functor != new_q0.consequent.functor:
-                continue
-            if not {
-                getattr(atom, "functor", None)
-                for atom in extract_logic_atoms(q.antecedent)
-            } <= functors:
                 continue
             if is_contained_rule(q, new_q0):
                 return True

@@ -157,13 +157,9 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``p(x, y) ∧ q(x, y) → ⊥``, likewise
 
 An *ELI class expression* is a named class, an ``intersectionOf`` of ELI
-expressions, ``∃p.E`` (``someValuesFrom`` of an ELI expression ``E`` on a
-named property) or ``∃p.{v}`` (``hasValue`` of a named individual), the
-translation of DaRLing (https://arxiv.org/abs/2008.02232);
-``body(E)(x)`` is the conjunction of atoms that holds of ``x`` when it is an
-instance of ``E``, with a variable for each ``∃``:
-``Person(x) ∧ hasChild(x, y) ∧ Person(y)`` for ``Person ⊓
-∃hasChild.Person``.
+expressions, ``∃p.E`` or ``∃p.{v}`` (after DaRLing, arXiv:2008.02232); its
+``body(E)(x)`` is the atoms that hold of its instances, as ``Person(x) ∧
+hasChild(x, y) ∧ Person(y)`` for ``Person ⊓ ∃hasChild.Person``.
 
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
@@ -466,19 +462,11 @@ than 5 minutes, alone: its two atoms over variables out of the head,
 alternatives multiply.  The rewriting need not end at all when recursive
 ``allValuesFrom`` constraints apply to a variable out of the head, as
 ``C1 ⊑ ∀p.C2``, ``C2 ⊑ C1`` and ``C1 ⊑ ∃p.C3`` with the query
-``ans(y) :- C3(z), p(z, y)``.  It does not end either for a property chain
-with its own property once in its body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor``, for a query atom
-``hasAncestor(x, y)`` with ``y`` out of the head (with the property twice, as
-in ``hasAncestor ∘ hasAncestor``, the chain is transitivity, which is never
-rewritten).  The queries whose variables are all in the head are not
-rewritten with the rule, the chase applies it.  XRewrite ends for linear
-and sticky constraints [Gottlob2014]_ (Theorem 4.10, Lemma 4.13), not for
-others, as these.  A rewriting is therefore cut after ``[ONTOLOGIES]
-max_rewritings`` queries explored (5000, 0 for no limit): NeuroLang warns
-that the answers are sound for positive queries but may be incomplete
-(a cut subquery under negation as failure or inside ``COUNT`` can give extra
-or fewer answers) and evaluates the rewritings found so far.  A rewriting
-contained in one already found is dropped.
+``ans(y) :- C3(z), p(z, y)``, or for a property chain with its own property in
+its body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor`` and ``hasAncestor(x,
+y)`` with ``y`` out of the head.  A rewriting is cut after ``[ONTOLOGIES]
+max_rewritings`` queries (5000, 0 for no limit), with a warning that the
+answers are sound for positive queries but may be incomplete.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working
