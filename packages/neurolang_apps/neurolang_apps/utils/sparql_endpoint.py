@@ -46,6 +46,7 @@ from urllib.request import (
 
 import rdflib
 import yaml
+from rdflib.util import guess_format
 from rdflib.plugins.sparql import prepareQuery
 from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
@@ -348,11 +349,23 @@ PATH_REFUSED = (
 #: The keys of an entry that are no limits: how its predicates are named,
 #: the functions a live load adds, the relations it defines.
 TEMPLATE_KEYS = ("names", "live_builtins", "templates")
-TEMPLATE_COLUMN = re.compile(r"\?v(\d+)\b")  # a column of a template
+#: What the text of a template is read by (:func:`map_variables`): the IRIs
+#: and strings, which are left as they are, the variables, and the ``#``
+#: outside them, which starts a comment that one line would swallow.
+TEMPLATE_TOKENS = re.compile(
+    r"<[^<>\s]*>|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|\?(\w+)|(#)"
+)
+TEMPLATE_COLUMN = re.compile(r"v(\d+)")  # the variable of a column
+COLUMN_VARIABLE = "v{index}"  # how a column of a template is written
 TEMPLATE_UNBOUND = (
     "{name} is asked of {endpoint} only with the columns {columns} bound to "
-    "a constant: bind them in the query"
+    "a constant: bind them in the query (a join with an atom that binds "
+    "nothing does not count)"
 )
+#: The environment variable of the templates of the endpoints a server
+#: trusts (:func:`trusted_templates`): a JSON mapping from addresses to
+#: the ``templates`` of an entry.
+TEMPLATES_ENV = "NEUROLANG_SPARQL_TEMPLATES"
 
 
 class LiveRelation(NamedTuple):
@@ -365,8 +378,9 @@ class LiveRelation(NamedTuple):
     the property path the relation is made of (``+``: the transitive
     closure of the property, :meth:`LiveSet.closure`), none for the
     property itself; *template*, the triple patterns of a relation an entry
-    defines (``templates``), whose *iri* is its name, and *required*, the
-    columns of it that a query must bind to a constant."""
+    defines (``templates``), whose *iri* is its name, *required*, the
+    columns of it that a query must bind to a constant (the text of a
+    search), and *iris*, those whose values are IRIs."""
 
     endpoint: str
     iri: str
@@ -377,6 +391,7 @@ class LiveRelation(NamedTuple):
     path: str = ""
     template: str = ""
     required: tuple = ()
+    iris: tuple = ()
 
     @property
     def shown(self) -> str:
@@ -475,7 +490,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
                 {s: r.relation for s, r in relations.items()},
                 limits["text_languages"], limits["loose_text_functions"],
             ).walk(plan)
-            if len(pattern.triples) < 2 and not pattern.minus and not (
+            if len(pattern.triples) + len(pattern.blocks) < 2 and not (
+                pattern.minus
+            ) and not (
                 pattern.group or pattern.paths and pattern.named
             ) and not any(
                 isinstance(f, OfText) for _, f, _ in pattern.filters
@@ -760,6 +777,15 @@ def term_of(binding):
     )
 
 
+def live_relation(nl, name):
+    """The live relation named *name* of the program of *nl*, none if it
+    is not one."""
+    value = getattr(
+        nl.program_ir.symbol_table.get(Symbol(name)), "value", None
+    )
+    return value.relation if isinstance(value, LiveSet) else None
+
+
 def live_relations(nl) -> set:
     """The names of the live relations of the program of *nl*."""
     return {
@@ -814,17 +840,35 @@ def check_live(entry, options):
                             "other: the individuals are the endpoint's rows")
 
 
-def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple]]:
+def map_variables(text, rename) -> str:
+    """The graph pattern *text* with each of its variables ``?name``
+    written ``?`` and ``rename(name)``, those of the IRIs and strings
+    left alone."""
+    return TEMPLATE_TOKENS.sub(
+        lambda found: found.group(0) if found.group(1) is None
+        else "?" + rename(found.group(1)), text
+    )
+
+
+def template_variables(text) -> set:
+    """The names of the variables of the graph pattern *text*."""
+    return {found.group(1) for found in TEMPLATE_TOKENS.finditer(text)
+            if found.group(1)}
+
+
+def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple, tuple]]:
     """The relations the entry *entry* defines with ``templates``, by name,
-    as ``(arity, triples, documentation, required)``: *triples* is a
+    as ``(arity, triples, documentation, required, iris)``: *triples* is a
     SPARQL graph pattern of the variables ``?v0``, ``?v1``… (the columns,
-    which the constants of a query bind in ``VALUES``), and *required* the
-    columns a query must bind. Raise EndpointError for a template that is
-    not one."""
+    which the constants of a query bind in ``VALUES``), *required* the
+    columns a query must bind and *iris* those whose values are IRIs (as
+    the subjects of triples are). A prefix of the endpoint (``wikibase:``)
+    needs no declaration. Raise EndpointError for a template that is not
+    one."""
     templates = entry.get("templates") or {}
     if not isinstance(templates, dict):
         raise EndpointError("templates is a mapping from a name to its "
-                            "sparql, doc and required")
+                            "sparql, doc, required and iris")
     relations = {}
     for name, spec in templates.items():
         where = f"the template {name!r}"
@@ -832,12 +876,18 @@ def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple]]:
             raise EndpointError(f"{where} is not a name of a predicate")
         if not isinstance(spec, dict) or not isinstance(
             spec.get("sparql"), str
-        ) or set(spec) - {"sparql", "doc", "required"}:
+        ) or set(spec) - {"sparql", "doc", "required", "iris"}:
             raise EndpointError(f"{where} is a mapping of sparql (a graph "
-                                "pattern), doc and required")
-        columns = sorted({int(i) for i in TEMPLATE_COLUMN.findall(
-            spec["sparql"]
-        )})
+                                "pattern), doc, required and iris")
+        text = spec["sparql"]
+        if any(token.group(2) for token in TEMPLATE_TOKENS.finditer(text)):
+            raise EndpointError(f"{where} has a # comment, which would "
+                                "swallow what follows it: remove it")
+        columns = sorted({
+            int(found.group(1)) for found in map(
+                TEMPLATE_COLUMN.fullmatch, template_variables(text)
+            ) if found
+        })
         if columns != list(range(len(columns))) or not columns:
             raise EndpointError(
                 f"{where} has the variables ?v0, ?v1, ... for its columns "
@@ -845,18 +895,42 @@ def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple]]:
                     ", ".join(f"?v{i}" for i in columns) or "none"
                 )
             )
-        required = tuple(spec.get("required") or ())
-        if not set(required) <= set(columns):
-            raise EndpointError(f"{where} requires columns it does not have")
+        lists = {key: tuple(spec.get(key) or ()) for key in ("required",
+                                                             "iris")}
+        if not all(set(found) <= set(columns) for found in lists.values()):
+            raise EndpointError(
+                f"{where} requires or gives IRIs to columns it does not have"
+            )
+        prefixes = {
+            found for found in re.findall(
+                r"(?<![\w:<])([A-Za-z][\w-]*):",
+                TEMPLATE_TOKENS.sub("", text),
+            )
+        }
+        declared = "".join(f"PREFIX {p}: <urn:prefix:{p}/> " for p in prefixes)
         try:
-            prepareQuery(f"SELECT * WHERE {{ {spec['sparql']} }}")
+            prepareQuery(f"{declared}SELECT * WHERE {{ {text} }}")
         except Exception as error:  # rdflib's parse errors have no base
             raise EndpointError(f"{where} is not a SPARQL graph pattern: "
                                 f"{error}") from None
         relations[name] = (
-            len(columns), spec["sparql"], spec.get("doc") or "", required
+            len(columns), text, spec.get("doc") or "", lists["required"],
+            lists["iris"],
         )
     return relations
+
+
+def trusted_templates(address) -> dict:
+    """The ``templates`` that the server trusts for the endpoint at
+    *address*: those of its admin's preset for the address
+    (:data:`TEMPLATES_ENV`, set by the server in the sessions it starts),
+    none for another. The statements of a session cannot give them."""
+    try:
+        return json.loads(os.environ.get(TEMPLATES_ENV) or "{}").get(
+            address, {}
+        )
+    except (ValueError, AttributeError):
+        return {}
 
 
 def endpoint_relation(entry):
@@ -875,7 +949,7 @@ def endpoint_relation(entry):
 
 
 def register_live_relations(
-    nl, entry, before, bound_before=(), labels=None
+    nl, entry, before, bound_before=(), labels=None, files=()
 ):
     """
     Make every class and property that the ontology just loaded into *nl*
@@ -888,7 +962,8 @@ def register_live_relations(
     replaced, as the individuals are the endpoint's. The relations are
     documented with their *labels*, a function from IRIs to a dictionary
     from IRI to label (:func:`label_fetcher`), :func:`fetch_labels` of
-    the endpoint when None.
+    the endpoint when None, for those that the triples of the *files* of
+    the entry, paths, do not label (:func:`file_labels`).
     """
     symbol_table = nl.program_ir.symbol_table
     live = []
@@ -907,14 +982,16 @@ def register_live_relations(
             iri_values=arity == 2 and iri in nl.ontology_object_properties,
         ))
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
-                  endpoint, labels)
-    for name, (arity, triples, doc, required) in template_relations(
+                  endpoint, labels, file_labels(
+                      files, _limits(endpoint)["text_languages"]))
+    for name, (arity, triples, doc, required, iris) in template_relations(
         entry
     ).items():
         symbol = Symbol(name)
         check_free(symbol, symbol_table, bound_before, "a template")
         bind_live(nl, symbol, endpoint._replace(
             iri=name, arity=arity, template=triples, required=required,
+            iris=iris,
         ))
         if doc:
             nl.document_predicate(name, doc)
@@ -1021,7 +1098,28 @@ def fetch_labels(
     return {iri: min(found)[1] for iri, found in ranked.items()}
 
 
-def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
+def file_labels(files, languages) -> Dict[str, str]:
+    """The ``rdfs:label`` of each IRI that has one in the RDF *files*, a
+    list of paths: the untagged label, else that of the first of the
+    *languages* (tags) that has one."""
+    order = [_primary(tag) for tag in languages]
+    ranked = {}
+    for path in files:
+        graph = rdflib.Graph()
+        graph.parse(str(path), format=guess_format(str(path)))
+        for iri, label in graph.subject_objects(rdflib.RDFS.label):
+            tag = label.language
+            if isinstance(iri, rdflib.URIRef) and (
+                tag is None or _primary(tag) in order
+            ):
+                rank = 0 if tag is None else 1 + order.index(_primary(tag))
+                ranked.setdefault(str(iri), []).append((rank, str(label)))
+    return {iri: min(found)[1] for iri, found in ranked.items()}
+
+
+def document_live(
+    nl, names, relation: LiveRelation, labels=None, known=None
+) -> None:
     """
     Document the live relations *names*, ``(name, iri)`` pairs of the
     endpoint of *relation*, with ``label (iri)``, as ``.document`` does
@@ -1029,12 +1127,15 @@ def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
     those *labels*, a function from IRIs to a dictionary from IRI to
     label, gives, else :func:`fetch_labels`. A
     relation without a label, or with a label that is its name (as an
-    identifier, in any case), stays undocumented.
+    identifier, in any case), stays undocumented; the labels of *known*, a
+    dictionary from IRI to label, are not asked.
     """
-    iris = [iri for _, iri in names]
-    labels = (
-        labels(iris) if labels else fetch_labels(relation, iris)
-    )
+    known = known or {}
+    iris = [iri for _, iri in names if iri not in known]
+    labels = {**(
+        (labels(iris) if labels else fetch_labels(relation, iris))
+        if iris else {}
+    ), **known}
     for name, iri in names:
         if iri in labels and (
             re.sub(r"\W", "_", labels[iri]).lower() != name.lower()

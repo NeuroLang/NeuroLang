@@ -673,10 +673,12 @@ refusal (403).  It shows:
 - **SPARQL endpoints**: with ``--local`` and ``--users``, the list of the
   *presets* of the page's *SPARQL endpoint* form, which it offers in its
   *Preset* menu in the pages opened from now on (Bgee, Uberon through
-  Ubergraph and MeSH at first, those of ``sparql.presets`` of the page's
+  Ubergraph, MeSH and Wikidata at first, those of ``sparql.presets`` of the page's
   ``settings.yaml``, which the page keeps if the server gives no list).  A
   preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
-  that loads its ontology, a description for the query assistant (at most
+  that loads its ontology, optionally the ``templates`` it is trusted to
+  define for that address (JSON, see :doc:`engine_configuration`: Wikidata's
+  ``wikidata_search``; a session's ``.ontology`` has no option for them), a description for the query assistant (at most
   ``ontology.description_chars`` characters) and whether it loads live (the
   label and the query have ``ontology.label_chars`` and
   ``ontology.query_chars`` at most); the

@@ -766,7 +766,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
    paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
    path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
-   templates: {}           # relations the entry defines by a SPARQL graph pattern of ?v0, ?v1... (the columns), as {name: {sparql: "?v0 <p> ?c . ?c <q> ?v1 .", doc: "what it says", required: [1]}}: only a trusted entry (an engine's ontologies) has them, the REPL's .ontology has no option for them; a query asks a template with its constants in VALUES, alone (it is not joined at the endpoint), and required columns must be bound
+   templates: {}           # relations the entry defines by a SPARQL graph pattern of ?v0, ?v1... (the columns), as {name: {sparql: "?v0 <p> ?c . ?c <q> ?v1 .", doc: "what it says", required: [1], iris: [0]}}: only a trusted entry (an engine's ontologies, or the preset of the server's admin for the endpoint's address) has them, never a statement; a query asks a template with its constants in VALUES (alone, or as a group joined with the other live atoms in one SELECT), and required columns must be bound to constants; iris: the columns whose values are IRIs
 
 A public endpoint ends a query on its own time limit and asks its clients
 for a name and some patience: Wikidata's query service stops a query at
@@ -835,11 +835,13 @@ a text names, the class of a Wikidata item (``wdt:P31/wdt:P279*``), or a
 property of a property, is defined by a ``templates`` entry of the
 ``ontologies`` of an engine: a name, and a SPARQL graph pattern of the
 variables ``?v0``, ``?v1``, ... that are its columns (written with full IRIs,
-for a pattern has no ``PREFIX``).  The relation is live as the others: a query
+or the prefixes of the endpoint, as ``wikibase:``, which need no declaration;
+it has no ``#`` comment, which one line would swallow).  The relation is live as the others: a query
 that reads it with a constant in a column asks the endpoint the pattern with
 that constant in ``VALUES`` (a text as the literals of ``text_languages``),
 rows over ``max_rows`` are an error that asks for a constant, and the
-columns of ``required`` must be bound, which a search needs.  Wikidata's
+columns of ``required`` must be bound, which a search needs; ``iris`` are the
+columns whose values are IRIs (a join compares such columns, never literals).  Wikidata's
 entity search, a ``SERVICE`` that the endpoint answers by calling the
 MediaWiki API, is one:
 
@@ -864,12 +866,15 @@ MediaWiki API, is one:
              ?v0 <http://wikiba.se/ontology#apiOutputItem> <https://www.mediawiki.org/ontology#API/item> . }
 
 ``ans(q) :- search(q, "hippocampus")`` is then one request that gives the items
-(``wd:Q74363``...).  A template is not part of a join asked at once
-(:doc:`sparql_pushdown`): it is asked alone with its constants, as a closure's
-atom is, and the chase joins its rows with the rest.  Only the configuration of
-an engine has templates: a pattern may call a ``SERVICE`` of any endpoint, so
-the REPL's ``.ontology`` (the admin console's allowlist) has no option for
-them.
+(``wd:Q74363``...).  A template is joined with the other live atoms in one
+``SELECT``, or asked alone when a required column is unbound (:doc:`sparql_pushdown`).
+Only a trusted entry has templates: a pattern may call a ``SERVICE`` of any
+endpoint, so the REPL's ``.ontology`` has no option for them.  A server with an
+admin console trusts them for an address: the ``templates`` of a preset of the
+console (Wikidata's ``wikidata_search`` is one, in ``settings.yaml``), which
+the sessions get with the preset's address (``NEUROLANG_SPARQL_TEMPLATES``);
+the ``.ontology`` of that address has them, whatever its query, and no other
+address has.
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are
@@ -934,7 +939,7 @@ described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*):
-the addresses of its presets (Bgee, Uberon and MeSH at first, see the
+the addresses of its presets (Bgee, Uberon, MeSH and Wikidata at first, see the
 REPL page's *Preset* menu) and the other whole addresses added, kept next to
 the users file and given to the sessions, the running ones too, in
 ``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the

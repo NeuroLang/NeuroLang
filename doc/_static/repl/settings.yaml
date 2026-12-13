@@ -74,6 +74,18 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
       live: true
       query: 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { meshv:broaderDescriptor a owl:ObjectProperty . meshv:treeNumber a owl:ObjectProperty . meshv:parentTreeNumber a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } FROM <http://id.nlm.nih.gov/mesh> WHERE {}'
       description: "MeSH, the NLM medical subject headings, a hierarchy of descriptors. vocab:broaderDescriptor(descriptor, broader): the direct parent of a descriptor; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text): English label of a descriptor or tree number. Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs. Only the current release is read."
+    wikidata:
+      label: "Wikidata (entities and statements), live"
+      url: "https://query.wikidata.org/sparql"
+      live: true
+      query: 'PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { ?wdt a owl:ObjectProperty . ?wdt rdfs:label ?l . rdfs:label a owl:DatatypeProperty } WHERE { VALUES ?p { wd:P31 wd:P279 wd:P361 wd:P527 wd:P17 wd:P106 wd:P27 wd:P50 wd:P131 wd:P171 wd:P2175 wd:P1050 } ?p wikibase:directClaim ?wdt . ?p rdfs:label ?l . FILTER(lang(?l) = "en") }'
+      description: "Wikidata, whose entities are Q-ids (<http://www.wikidata.org/entity/Q74363>); name one by its label with wikidata_search(text, entity), e.g. wikidata_search('hippocampus', e), P31(e, c) (text must be a constant). Properties are named by their P-id: P31 instance of, P279 subclass of, P361 part of, P527 has part, P17 country... Close one with two recursive rules, e.g. T(x, y) :- P279(x, y); T(x, z) :- P279(x, y), T(y, z), asked with one end bound."
+      templates:          # trusted relations of this address (the admin's: a statement cannot give them), as an engine's ontologies entry has them
+        wikidata_search:
+          doc: "Wikidata entities whose label or alias matches the text (the search of Wikidata, in English): wikidata_search(text, entity); the text is a constant."
+          required: [0]
+          iris: [1]
+          sparql: 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ; wikibase:api "EntitySearch" ; mwapi:search ?v0 ; mwapi:language "en" . ?v1 wikibase:apiOutputItem mwapi:item . }'
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl

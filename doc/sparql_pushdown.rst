@@ -236,13 +236,38 @@ of the solutions of its graph pattern, one column for each variable ``?v0``,
 ``VALUES``: a ``VALUES`` joined to a pattern keeps the solutions whose variable
 is one of its terms, which is that selection (a text is its literals of
 ``text_languages`` and the rows are compared by value again, as for any live
-relation).  The walker does not look inside the pattern: ``SparqlPattern``
-raises ``NotPushed`` for a template (*a relation an entry defines with a
-template*), its triples could capture a variable of another atom, and a
-``SERVICE`` of it is the entry's, not the query's.  So the relation is asked
-alone by ``LiveSet.rows``, as a closure's leaf is, never batched with the
-properties (``rows_of_source``), and the chase joins its rows, bound by those
-of the other atoms (``bind_rows``).
+relation).  The pattern is a group ``{ pattern }`` of the ``SELECT``, with its other
+variables renamed for each atom (``?t3_o``), so that two atoms of one template
+do not share them and its triples cannot capture a variable of another atom;
+its columns are joined with the others as those of a triple are, by a shared
+variable.  A column is an IRI only if the template says so (``iris``): a join
+on a column that may hold a literal is not pushed.  A template is never a
+property: no closure ``p+`` is made of it, ``batch_iris`` does not batch it,
+and in a negation it is ``NotPushed``.  A template alone is asked by
+``LiveSet.rows`` with its constants in ``VALUES``.
+
+A template with ``required`` columns (a ``SERVICE`` that searches a text) is
+asked only with each one in ``VALUES``, a constant of an atom, which precedes
+its group in the query; the other triples follow.  A required column that is
+unbound is ``NotPushed``: the atom is asked alone, which raises the error that
+says to bind a column to a constant.  The pre-filter of the text (``FILTER``
+of :class:`~neurolang_apps.utils.sparql_pushdown.Pattern`) is not written for
+such a column, Wikidata's ``mwapi`` service failing on it, and the rows are
+filtered here, as always.  The variables of a template with its required
+columns bound count as bound for a closure (``tc(e, c)`` after
+``wikidata_search('hippocampus', e)`` is one request).
+
+.. code-block:: sparql
+
+   SELECT DISTINCT ?v2 ?v5 WHERE {
+     VALUES ?v1 { "hippocampus"^^xsd:string "hippocampus"@en }
+     { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ;
+         wikibase:api "EntitySearch" ; mwapi:search ?v1 ; mwapi:language "en" .
+         ?v2 wikibase:apiOutputItem mwapi:item . } }
+     ?v2 <http://www.wikidata.org/prop/direct/P31> ?v5 .
+   } LIMIT 100001
+
+(``wikidata_search('hippocampus', e), instance_of(e, c)`` on Wikidata.)
 
 Configuration
 -------------

@@ -1,6 +1,7 @@
 """Live relations of a SPARQL endpoint (sparql_endpoint): the classes and
 properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
+import json
 import logging
 import os
 import threading
@@ -99,6 +100,10 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
             return
+        elif getattr(self.server, "canned", None) and "SERVICE" in query:
+            self.server.selects.append(query)  # rdflib has no such service
+            kind = "application/sparql-results+json"
+            body = self.server.canned(query)
         else:
             asked = "labels" if f"<{RDFS}label>" in query else "selects"
             getattr(self.server, asked).append(query)
@@ -1260,7 +1265,7 @@ def test_a_text_with_a_quote_and_a_backslash_is_found_exactly(
     assert f"name(<{EX}e1>, " in found
 
 
-def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
+def test_a_column_with_too_many_facts_is_told_why(endpoint, tmp_path):
     from neurolang_apps.utils.llm.context import EngineContext
 
     nl = _live(endpoint, tmp_path, [
@@ -1269,7 +1274,7 @@ def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
         ("e1", "a", rdflib.URIRef(EX + "Employee")),
     ], max_rows=1)
     found = EngineContext(nl).search_values(f"{EX}acme", "worksFor")
-    assert "column 1: more than max_rows facts" in found
+    assert "column 1: " in found and "more than 1 rows" in found
 
 
 def test_a_search_without_predicate_tells_of_the_live_ones(nl):
@@ -2029,11 +2034,13 @@ EMPLOYER = (
 )
 TEMPLATES = {"employer": {
     "sparql": EMPLOYER, "doc": "employer(e, text): the label of the "
-    "organisation e works for", "required": [1],
+    "organisation e works for", "required": [1], "iris": [0],
 }}
 TEMPLATE_GRAPH = [
     ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
     ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ("e2", "a", rdflib.URIRef(EX + "Employee")),
     ("acme", "label", rdflib.Literal("Acme")),
     ("globex", "label", rdflib.Literal("Globex")),
 ]
@@ -2080,16 +2087,130 @@ def test_a_template_without_required_columns_is_asked_unbound(
     assert set(answer) == {(EX + "e1", "Acme"), (EX + "e2", "Globex")}
 
 
-def test_a_template_is_joined_here_not_at_the_endpoint(endpoint, tmp_path):
-    """The template is no triple pattern the walker takes apart: a join
-    with it is asked atom by atom, and joined by the chase."""
+def test_a_template_is_joined_with_a_live_atom_in_one_select(
+    endpoint, tmp_path
+):
+    """The template is a group of the SELECT, its own variables renamed
+    for each atom, joined with the triples of the other atoms."""
     nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
     answer = nl.execute_datalog_program(
         'ans(e, c) :- employer(e, "Acme"), worksFor(e, c)'
     )
     assert set(answer) == {(EX + "e1", EX + "acme")}
+    (query,) = endpoint.selects
+    assert query.startswith("SELECT DISTINCT") and query.count("SELECT") == 1
+    assert query.index("VALUES") < query.index("{ ?v") and (
+        f"<{EX}label>" in query
+    )
+
+
+def test_two_atoms_of_a_template_have_each_their_own_variables(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    nl.execute_datalog_program(
+        'ans(a, b) :- employer(a, "Acme"), employer(b, "Globex"), '
+        "worksFor(a, c), worksFor(b, c)"
+    )
+    (query,) = endpoint.selects
+    assert len({v for v in query.split() if v.startswith("?t")}) == 2
+
+
+def test_a_template_without_iris_is_not_joined_at_the_endpoint(
+    endpoint, tmp_path
+):
+    """A column that may hold a literal is not joined by the endpoint:
+    the atoms are asked one by one, with the constants they have."""
+    templates = {"employer": {**TEMPLATES["employer"], "iris": []}}
+    nl = _templates(endpoint, tmp_path, templates=templates)
+    answer = nl.execute_datalog_program(
+        'ans(e) :- employer(e, "Acme"), worksFor(e, c)'
+    )
+    assert set(answer) == {(EX + "e1",)}
     assert len(endpoint.selects) == 2
-    assert all(query.count("SELECT") == 1 for query in endpoint.selects)
+
+
+SEARCH = {"search": {
+    "sparql": f"SERVICE <{EX}service> {{ ?v1 <{EX}name> ?v0 }}",
+    "doc": "The entities named by a text.", "required": [0], "iris": [1],
+}}
+
+
+def _search(endpoint, tmp_path, rows=()):
+    nl = _templates(endpoint, tmp_path, templates=SEARCH)
+    endpoint.canned = lambda query: json_results(
+        ["v0", "v1"], [{"v0": literal(t), "v1": uri(i)} for t, i in rows]
+    )
+    return nl
+
+
+def json_results(variables, rows):
+    return json.dumps({"head": {"vars": variables},
+                       "results": {"bindings": rows}}).encode()
+
+
+def literal(text):
+    return {"type": "literal", "value": text}
+
+
+def uri(iri):
+    return {"type": "uri", "value": iri}
+
+
+def test_a_template_with_a_service_asks_with_its_text_bound(
+    endpoint, tmp_path
+):
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    answer = nl.execute_datalog_program("ans(e) :- search('acme', e)")
+    assert set(answer) == {(EX + "e1",)}
+    (query,) = endpoint.selects  # the text is bound outside the SERVICE
+    assert query.index("VALUES ?v0") < query.index(f"SERVICE <{EX}service>")
+    assert "FILTER" not in query
+    endpoint.selects.clear()
+    endpoint.canned = lambda query: json_results([], [])
+    nl.execute_datalog_program("ans(e) :- search('acme', e), Manager(e)")
+    (query,) = endpoint.selects  # joined: the service group, then the triple
+    assert query.index("VALUES") < query.index("SERVICE") < query.index(
+        f"a <{EX}Manager>"
+    )
+
+
+def test_a_template_with_a_service_is_not_asked_without_its_text(
+    endpoint, tmp_path
+):
+    """A join in which a required column is not bound is refused as the
+    atom alone is, with what to bind."""
+    nl = _search(endpoint, tmp_path)
+    for program in ("ans(t, e) :- search(t, e)",
+                    "ans(e) :- search(t, e), Manager(e)"):
+        with pytest.raises(EndpointError, match="columns 0 bound"):
+            nl.execute_datalog_program(program)
+    assert not any("SERVICE" in q for q in endpoint.selects)  # not asked
+
+
+def test_a_template_is_not_pushed_in_a_negation_or_batched(
+    endpoint, tmp_path
+):
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    answer = nl.execute_datalog_program(
+        "ans(e) :- Employee(e), ~search('acme', e)"
+    )
+    assert set(answer) == {(EX + "e2",)}
+    assert all("Employee" not in q for q in endpoint.selects
+               if "SERVICE" in q)  # asked alone, not in the negation
+
+
+def test_the_closure_of_a_property_is_asked_from_a_searched_entity():
+    """The variables of a search of a constant are bound, as a constant is:
+    a closure from them is asked."""
+    from neurolang_apps.utils.sparql_pushdown import Pattern
+
+    pattern = Pattern(
+        ("?v1", "?v2"), (("?v1", "<p>+", "?v2"),), paths=("<p>+",),
+        blocks=("SERVICE <s> { ?v1 <n> ?v0 }",), inputs=("?v0",),
+    )
+    assert pattern.unbound_paths() == ["<p>+"]
+    assert pattern._replace(values=(("?v0", "'a'"),)).unbound_paths() == []
 
 
 @pytest.mark.parametrize("templates, message", [
@@ -2097,6 +2218,8 @@ def test_a_template_is_joined_here_not_at_the_endpoint(endpoint, tmp_path):
     ({"employer": {"sparql": f"?x <{EX}p> ?y ."}}, "no gap"),
     ({"employer": {"sparql": "?v0 <"}}, "not a SPARQL graph pattern"),
     ({"employer": {"sparql": EMPLOYER, "required": [3]}}, "requires"),
+    ({"employer": {"sparql": EMPLOYER, "iris": [3]}}, "requires or gives"),
+    ({"employer": {"sparql": EMPLOYER + " # more"}}, "# comment"),
     ({"employer": {"sparql": EMPLOYER, "other": 1}}, "mapping of sparql"),
     ({"employer": EMPLOYER}, "mapping of sparql"),
     ({"not a name": {"sparql": EMPLOYER}}, "not a name"),
@@ -2107,6 +2230,59 @@ def test_a_template_that_is_not_one_is_refused(
 ):
     with pytest.raises(EndpointError, match=message):
         _templates(endpoint, tmp_path, templates=templates)
+
+
+def test_a_comment_mark_in_an_iri_or_a_string_is_no_comment(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates={"hash": {
+        "sparql": f'?v0 <{EX}worksFor#> ?o . FILTER(?o != "x # y")',
+    }})
+    assert "hash" in live_relations(nl)
+
+
+def test_the_prefix_of_an_endpoint_needs_no_declaration(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, templates={"search": {
+        "sparql": 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:api '
+        '"EntitySearch" ; mwapi:search ?v0 . ?v1 wikibase:apiOutputItem '
+        "mwapi:item . }",
+    }})
+    assert "search" in live_relations(nl)
+
+
+def test_the_assistant_searches_through_a_template_relation(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    context = EngineContext(nl)
+    described = context.describe("search")
+    assert "The entities named by a text." in described
+    assert "the text to search, a value of column 0" in described
+    found = context.search_values("acme", "search")
+    assert f"{EX}e1" in found
+    (query,) = endpoint.selects  # the text column only, not the entity one
+    assert "VALUES ?v0" in query
+    refused = context.search_values(f"{EX}e1", "search", column=1)
+    assert "column 1: " in refused and "columns 0 bound" in refused
+
+
+def test_the_labels_of_the_triples_of_the_entry_document_its_relations(
+    tmp_path
+):
+    from neurolang_apps.utils.sparql_endpoint import file_labels
+
+    path = tmp_path / "labels.nt"
+    path.write_text(
+        f'<{EX}p> <{RDFS}label> "instance of"@en .\n'
+        f'<{EX}p> <{RDFS}label> "instance de"@fr .\n'
+        f'<{EX}q> <{RDFS}label> "plain" .\n'
+        f'<{EX}r> <{RDFS}label> "autre"@fr .\n'
+    )
+    assert file_labels([path], ["en"]) == {
+        f"{EX}p": "instance of", f"{EX}q": "plain"
+    }
 
 
 def test_a_template_cannot_take_the_name_of_a_bound_predicate(

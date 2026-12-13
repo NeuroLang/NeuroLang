@@ -1077,6 +1077,38 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
 
 
+def test_ontology_live_has_the_templates_the_server_trusts_for_the_address(
+    app, monkeypatch, tmp_path
+):
+    """The templates of a live load of an endpoint are those the server's
+    admin trusts for its address (``TEMPLATES_ENV``), none a statement
+    gives: the address of another endpoint gets none."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    def urlopen(request, timeout):
+        if "CONSTRUCT" in request.data.decode():
+            return Reply(TRIPLES, "application/n-triples")
+        return Reply(json.dumps({"results": {"bindings": []}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    templates = {"pair": {"sparql": f"?v0 <{EX}worksFor> ?v1"}}
+    monkeypatch.setenv(sparql_endpoint.TEMPLATES_ENV, json.dumps(
+        {"https://example.org/sparql": templates}
+    ))
+    base = f"--classes-under {EX}Employee --live"
+    app._handle_dot_command(f".ontology https://other.org/sparql {base}")
+    assert "pair" not in sparql_endpoint.live_relations(app._nl)
+    app._handle_dot_command(f".ontology https://example.org/sparql {base}")
+    assert "pair" in sparql_endpoint.live_relations(app._nl)
+
+
 def test_ontology_live_asks_the_endpoint_at_each_query(
     app, monkeypatch, tmp_path
 ):

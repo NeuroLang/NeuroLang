@@ -23,9 +23,21 @@ Unreleased
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity
   search (a ``SERVICE wikibase:mwapi``) gives the items a text names in one
-  request, so that an assistant need not guess a ``Q`` identifier.  A template
-  is asked alone, with its constants in ``VALUES``, and its ``required``
-  columns must be bound; the REPL's ``.ontology`` has no option for it.
+  request, so that an assistant need not guess a ``Q`` identifier.  A
+  template is asked with its constants in ``VALUES``, alone or as a group
+  joined with the other live atoms in one ``SELECT`` (its ``iris`` columns
+  count as IRIs for the join; never batched, closed or pushed in a
+  negation), its ``required`` columns must be bound (else it is asked alone
+  and the error says what to bind), and its variables count as bound for a
+  closure once they are.  Only a trusted entry has templates: an engine's
+  ``ontologies``, or the preset of the server's admin console for the
+  endpoint's address; the REPL's ``.ontology`` has no option for them.  The
+  assistant's ``describe`` says the text of a search is a constant to give,
+  ``search_values`` on a template searches its required columns, and a
+  refusal shows the endpoint's own error.  A *Wikidata* preset (twelve
+  ``wdt:`` properties and ``wikidata_search(text, entity)``) joins the Bgee,
+  Uberon and MeSH ones; the documentation of a live property takes the
+  labels of the triples of its CONSTRUCT first.
 
 - Live SPARQL endpoints: the transitive closure of a live property of IRIs
   defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),

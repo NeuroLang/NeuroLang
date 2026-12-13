@@ -472,10 +472,14 @@ class AllowedEndpoints:
         """The presets *presets*, each with the fields of
         :data:`PRESET_FIELDS`: a label (one each), the address of an
         endpoint, a ``CONSTRUCT`` query, a description of at most
-        ``ontology.description_chars`` characters, and whether it is live;
+        ``ontology.description_chars`` characters, whether it is live, and
+        optionally the ``templates`` of the relations the endpoint is
+        trusted to define (those of an entry,
+        :func:`~neurolang_apps.utils.sparql_endpoint.template_relations`);
         the label and the query have ``ontology.label_chars`` and
         ``ontology.query_chars`` characters at most."""
         from neurolang_apps.utils.llm.config import DEFAULTS
+        from neurolang_apps.utils.sparql_endpoint import template_relations
 
         limits = DEFAULTS["ontology"]
         most = limits["description_chars"]
@@ -508,9 +512,12 @@ class AllowedEndpoints:
             urls = AllowedEndpoints._clean([preset.get("url", "")])
             if not urls:
                 raise ValueError(f"{label} has no address")
+            templates = preset.get("templates") or {}
+            template_relations({"templates": templates})  # as an entry's
             kept.append({"label": label, "url": urls[0], "query": query,
                          "description": description,
-                         "live": bool(preset.get("live"))})
+                         "live": bool(preset.get("live")),
+                         **({"templates": templates} if templates else {})})
         return kept
 
     @staticmethod

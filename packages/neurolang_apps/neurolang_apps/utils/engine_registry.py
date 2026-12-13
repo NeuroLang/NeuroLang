@@ -2188,7 +2188,8 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     )
     if live:
         sparql_endpoint.register_live_relations(
-            nl, entry, before, bound_before, labels
+            nl, entry, before, bound_before, labels,
+            sources if entry.get("endpoint") else ()
         )
         symbol_table = nl.program_ir.symbol_table
         _phase_builtins(nl, {"builtins": [  # the text functions its labels
