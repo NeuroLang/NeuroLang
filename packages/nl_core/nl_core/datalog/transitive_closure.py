@@ -96,8 +96,14 @@ def on_demand_closures(datalog, bodies=()):
     queries is not replaced: the source would be asked its closure alone,
     which the rules do not need.
     """
-    rules = TransitiveClosureRules()
     table = datalog.symbol_table
+    if not any(
+        isinstance(stored, Constant)
+        and isinstance(stored.value, OnDemandRelationalAlgebraSet)
+        for stored in datalog.extensional_database().values()
+    ):
+        return {}
+    rules = TransitiveClosureRules()
     closures = {}
     idb = datalog.intensional_database()
     negated = negated_functors(

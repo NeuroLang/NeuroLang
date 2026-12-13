@@ -809,12 +809,15 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             return (predicate.expression,)
         return ()
 
-    def _close_on_demand_paths(self, bodies=()):
+    def _close_on_demand_paths(self, bodies=(), closures=None):
         """Make, in the current scope, each predicate that is the transitive
         closure of an on-demand relation that relation, read from its
         source (see :mod:`~nl_core.datalog.transitive_closure`), before
-        the query of the *bodies* is rewritten and solved."""
-        closures = on_demand_closures(self.program_ir, bodies)
+        the query of the *bodies* is rewritten and solved. The *closures*
+        are those :func:`~nl_core.datalog.transitive_closure.
+        on_demand_closures` gives, if already computed."""
+        if closures is None:
+            closures = on_demand_closures(self.program_ir, bodies)
         for symbol, closure in closures.items():
             self.program_ir.symbol_table[symbol.cast(closure.type)] = closure
 
