@@ -616,6 +616,27 @@ def test_coordinate_meta_analysis_builtins_run_the_exact_test():
         assert np.isclose(got[v], expected, rtol=1e-9)
 
 
+def test_log_and_exp_builtins_work_in_a_rule(tmp_path):
+    """``log`` and ``exp`` take a column in a rule (they failed with
+    ``TypeError`` as bare ufuncs)."""
+    import numpy as np
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text("engines:\n  maths:\n    builtins: [log, exp]\n")
+    nl = engine_registry.build_engine(
+        "maths", tmp_path / "cache", yaml_path=config
+    )
+    xs = [1.0, 2.0, 4.0]
+    nl.add_tuple_set([(x,) for x in xs], name="num")
+    got = nl.execute_datalog_program(
+        "ans(x, l, e) :- num(x), (l == log(x)), (e == exp(x))")
+    assert sorted(got.as_pandas_dataframe().itertuples(index=False)) == [
+        (x, np.log(x), np.exp(x)) for x in xs
+    ]
+
+
 def test_gpd_fit_and_pvalue_builtins(tmp_path):
     """gpd_fit(y, q, largest, e), an aggregation, fits the generalized
     Pareto tail of the top q of y, and gpd_pvalue(fit, z, p_emp) is

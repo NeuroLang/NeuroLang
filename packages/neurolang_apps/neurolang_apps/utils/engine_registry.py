@@ -312,13 +312,16 @@ def _builtin_hypergeometric_pvalue(x, total, successes, draws):
 _builtin_hypergeometric_pvalue.columnwise = True
 
 
-def _builtin_log(x):
-    """Return the natural logarithm of *x*, a number or a column (a plain
-    function: NeuroLang does not call the ufunc ``np.log`` in a rule)."""
-    return np.log(x)
+def _columnwise_ufunc(ufunc):
+    """Return *ufunc* as a plain function that takes a number or a column
+    (NeuroLang does not call a ufunc such as ``np.log`` in a rule)."""
 
+    def call(x):
+        return ufunc(x)
 
-_builtin_log.columnwise = True
+    call.columnwise = True
+    call.__name__, call.__doc__ = ufunc.__name__, ufunc.__doc__
+    return call
 
 
 def _constant(column, name):
@@ -396,7 +399,7 @@ def _builtin_gpd_pvalue(fit, statistic, p_emp) -> float:
 
 
 BUILTIN_SYMBOLS: Dict[str, object] = {
-    "exp": np.exp,
+    "exp": _columnwise_ufunc(np.exp),
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
     "fdr_adjust": _builtin_fdr_adjust,
@@ -404,7 +407,7 @@ BUILTIN_SYMBOLS: Dict[str, object] = {
     "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
     "gpd_fit": _builtin_gpd_fit,
     "gpd_pvalue": _builtin_gpd_pvalue,
-    "log": _builtin_log,
+    "log": _columnwise_ufunc(np.log),
     "startswith": _builtin_startswith,
     # String and numeric functions of SPARQL, e.g. for RDF engines.
     "lcase": _builtin_lcase,
