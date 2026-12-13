@@ -12,9 +12,10 @@ the engines of NeuroLang. To change NeuroLang itself, see :doc:`developers`.
    :maxdepth: 1
    :hidden:
 
-   install
+   online
    repl
    tutorial
+   install
 
 .. toctree::
    :caption: Learn
@@ -41,8 +42,10 @@ the engines of NeuroLang. To change NeuroLang itself, see :doc:`developers`.
    performance
 
 Start
-   :doc:`install` NeuroLang, or open the REPL in the browser (:doc:`repl`),
-   and run :doc:`a first walkthrough <tutorial>`.
+   Ask a question in English on the :doc:`online server <online>`, as a guest
+   and with nothing to install; use the :doc:`REPL <repl>` in the browser or
+   in a terminal; run :doc:`a first walkthrough <tutorial>`; and :doc:`install`
+   NeuroLang when you want it on your machine.
 
 Learn
    The language, from rules to probabilities (:doc:`tutorial_datalog`); the
