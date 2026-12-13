@@ -11,7 +11,7 @@ from urllib.parse import parse_qs
 import pytest
 import rdflib
 
-from nl_expr.expressions import Constant
+from nl_expr.expressions import Constant, Symbol
 from nl_expr.type_system import Unknown
 from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
@@ -19,7 +19,7 @@ from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
     DEFAULTS, EndpointError, LiveRelation, LiveSet, live_relations,
-    of_other_endpoint, prefixed, union_members,
+    live_endpoint_of, of_other_endpoint, prefixed, unite, union_members,
 )
 from neurolang_apps.utils.tui.session import open_session_scope
 
@@ -144,6 +144,7 @@ def serve():
 
 endpoint = pytest.fixture(serve, name="endpoint")
 other_endpoint = pytest.fixture(serve, name="other_endpoint")
+third_endpoint = pytest.fixture(serve, name="third_endpoint")
 
 
 @pytest.fixture
@@ -270,10 +271,30 @@ def test_a_relation_loaded_in_a_scope_shadows_the_one_of_the_scope_before(
     open_session_scope(nl)
     load_other(nl, other_endpoint, tmp_path)
     assert len(nl.execute_datalog_program(ask)) == 4
+
+
+def test_a_rule_of_the_user_on_a_shared_name_does_not_stop_the_union(
+    nl, endpoint, other_endpoint, third_endpoint, tmp_path
+):
+    """The rules that read no live relation are the user's: skipped, kept;
+    a third endpoint and the load again of a member are united still."""
     load_other(nl, other_endpoint, tmp_path)
-    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
-        "endpoint_worksFor", "localhost_worksFor"
-    ]
+    nl.add_tuple_set([("u", "v")], name="mine")
+    nl.execute_datalog_program("worksFor(x, c) :- mine(x, c)")
+    third = rdflib.Graph()
+    third.add((rdflib.URIRef(EX + "t1"), rdflib.URIRef(EX + "worksFor"),
+               rdflib.URIRef(EX + "umbrella")))
+    third_endpoint.data = third
+    for server in (third_endpoint, other_endpoint):
+        engine_registry.load_ontology_entry(
+            nl, {"endpoint": server.url, "classes_under": f"{EX}Employee",
+                 "live": True}, tmp_path, "engine",
+        )
+    members = union_members(nl.program_ir.symbol_table, "worksFor")
+    assert len(members) == 3 and "localhost_worksFor" in members
+    answer = set(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)"))
+    assert len(answer) == 3 + 1 + 1 + 1  # three endpoints' rows, the user's
+    assert ("u", "v") in answer and (f"{EX}t1", f"{EX}umbrella") in answer
 
 
 def test_endpoints_of_one_host_are_named_by_their_whole_address(
@@ -304,6 +325,19 @@ class Stub(dict):
             LiveSet(relation=LiveRelation(endpoint, "", 1)),
             auto_infer_type=False, verify_type=False,
         )
+
+
+def test_a_moved_name_that_is_another_endpoints_is_refused(nl, endpoint):
+    """The first relation would move to ``endpoint_worksFor``, which a
+    relation of a third endpoint has: nothing is changed."""
+    table = nl.program_ir.symbol_table
+    for name, url in (("endpoint_worksFor", "http://127.0.0.1:1/sparql"),
+                      ("localhost_worksFor", "http://localhost:2/sparql")):
+        table[Symbol(name)] = Stub({name: url}).get(Symbol(name))
+    with pytest.raises(EndpointError, match="another"):
+        unite(nl, "worksFor", "localhost_worksFor", 2)
+    assert union_members(table, "worksFor") == []
+    assert live_endpoint_of(table, "worksFor") == endpoint.url
 
 
 def test_the_prefix_is_the_second_level_domain_of_the_host():

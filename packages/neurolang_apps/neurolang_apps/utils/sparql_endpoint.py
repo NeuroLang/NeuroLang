@@ -731,18 +731,18 @@ def prefixed(endpoint, name, others=()):
 
 
 def union_members(symbol_table, name):
-    """The names of the live relations that the rules of *name* read, when
-    they all are ``name(x, y) :- member(x, y)`` of live relations: the
-    union that :func:`unite` makes of them; empty if *name* is none."""
+    """The names of the live relations that the rules of *name* read, in
+    ``name(x, y) :- member(x, y)``: the union that :func:`unite` makes of
+    them; the rules that read none (the user's) are skipped; empty if
+    *name* has none."""
     rules = symbol_table.get(Symbol(name))
     members = []
     for rule in getattr(rules, "formulas", ()):
         reads = getattr(rule.antecedent, "functor", None)
-        if not isinstance(reads, Symbol) or (
-            live_endpoint_of(symbol_table, reads.name) is None
+        if isinstance(reads, Symbol) and (
+            live_endpoint_of(symbol_table, reads.name) is not None
         ):
-            return []
-        members.append(reads.name)
+            members.append(reads.name)
     return members
 
 
@@ -792,6 +792,14 @@ def unite(nl, name, member, arity):
         moved = Symbol(prefixed(
             relation.endpoint, name, [live_endpoint_of(symbol_table, member)]
         ))
+        if live_endpoint_of(symbol_table, moved.name) not in (
+            None, relation.endpoint
+        ):
+            raise EndpointError(
+                f"{name} is a relation of several endpoints and "
+                f"{moved.name}, the name of the one of the endpoint that "
+                "had it, is another's"
+            )
         new.insert(0, (moved.name, relation.arity))
     for reads, width in new:
         if reads not in members:
