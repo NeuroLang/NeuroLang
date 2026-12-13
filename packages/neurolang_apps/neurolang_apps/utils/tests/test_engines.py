@@ -643,7 +643,8 @@ def test_neurosynth_bank_queries_run_on_the_toy_engine():
     ]
     fdr, fwe = (
         next(e for e in load_examples("neurosynth") if text in e.question)
-        for text in ("false discovery rate", "family-wise error"))
+        for text in (
+            "pain significant, controlling", "pain significant, corrected"))
     for example, wanted in zip((fdr, fwe), expected):
         query = example.queries["datalog"]
         assert arity_errors(nl, query) == []
