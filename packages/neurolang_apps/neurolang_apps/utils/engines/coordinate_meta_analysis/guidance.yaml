@@ -156,8 +156,8 @@ assistant_guidance: >
   rate 5%, and return the adjusted p-value: fdr_table(fdr_adjust(p)) :-
   p_voxel(i, j, k, p), then p_fdr == fdr_adjusted(f, p) with
   fdr_table(f), kept when p_fdr <= 0.05.  Use Bonferroni only when the
-  user asks for the family-wise error: it returns p_fwe = p * m <= 0.05 with m the voxels
-  tested.  Voxels with no study of the term have p = 1.
+  user asks for the family-wise error: it returns p_fwe = p * m <=
+  0.05 with m the voxels tested.  Voxels with no study of the term have p = 1.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give
   a p-value under 1 / (replicates + 1).
