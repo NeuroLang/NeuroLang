@@ -1078,7 +1078,7 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
 
 
 def test_ontology_live_has_the_templates_the_server_trusts_for_the_address(
-    app, monkeypatch, tmp_path
+    monkeypatch, tmp_path
 ):
     """The templates of a live load of an endpoint are those the server's
     admin trusts for its address (``TEMPLATES_ENV``), none a statement
@@ -1097,16 +1097,21 @@ def test_ontology_live_has_the_templates_the_server_trusts_for_the_address(
                      "application/sparql-results+json")
 
     monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
-    app.settings.data_dir = str(tmp_path)
     templates = {"pair": {"sparql": f"?v0 <{EX}worksFor> ?v1"}}
     monkeypatch.setenv(sparql_endpoint.TEMPLATES_ENV, json.dumps(
         {"https://example.org/sparql": templates}
     ))
     base = f"--classes-under {EX}Employee --live"
-    app._handle_dot_command(f".ontology https://other.org/sparql {base}")
-    assert "pair" not in sparql_endpoint.live_relations(app._nl)
-    app._handle_dot_command(f".ontology https://example.org/sparql {base}")
-    assert "pair" in sparql_endpoint.live_relations(app._nl)
+    nl = NeurolangPDL()
+    console = Console(file=io.StringIO(), width=100)
+    session = InteractiveTuiApp(
+        nl, TuiSettings(data_dir=str(tmp_path)), console=console,
+        err_console=console,
+    )
+    session.run_batch([f".ontology https://other.org/sparql {base}"])
+    assert "pair" not in sparql_endpoint.live_relations(nl)
+    session.run_batch([f".ontology https://example.org/sparql {base}"])
+    assert "pair" in sparql_endpoint.live_relations(nl)
 
 
 def test_ontology_live_asks_the_endpoint_at_each_query(
