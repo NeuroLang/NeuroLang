@@ -1372,11 +1372,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         rewritten with the ontology when there are probabilistic facts."""
         functor = getattr(atom, "functor", None)
         program = self.program_ir
+        rules = tuple(iter_implications(program.symbol_table.get(functor)))
         with (
-            self._rewritten_with_ontology(tuple(iter_implications(
-                program.symbol_table.get(functor)
-            )))
-            if program.pfact_pred_symbs or program.pchoice_pred_symbs
+            self._rewritten_with_ontology(rules)
+            if rules and (
+                program.pfact_pred_symbs or program.pchoice_pred_symbs
+            )
             else contextlib.nullcontext()
         ):
             if is_probabilistic_predicate_symbol(functor, program):
@@ -1397,11 +1398,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         entry = self.program_ir.symbol_table.get(atom.functor, None)
         if atom.functor.is_fresh and hasattr(entry, "formulas"):
             body = entry.formulas[0].antecedent
-            bodies = [rule.antecedent for rule in iter_implications(entry)]
+            bodies = [
+                rule.antecedent for rule in reachable_code_from_query(
+                    tuple(iter_implications(entry)), self.program_ir
+                ).formulas
+            ] or bodies
         atoms = [
             a for antecedent in bodies
             for a in extract_logic_atoms(antecedent)
-            if is_probabilistic_predicate_symbol(a.functor, self.program_ir)
+            if not a.functor.is_fresh
+            and is_probabilistic_predicate_symbol(a.functor, self.program_ir)
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
         one = len(names) == 1

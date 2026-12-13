@@ -654,8 +654,22 @@ def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
     nl.add_tuple_set([('Lab',)], name='Lab')
     nl.execute_datalog_program("Unit(x) :- Lab(x)")
     nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
-    with pytest.raises(UnsupportedQueryError):
+    with pytest.raises(UnsupportedQueryError, match="Dept"):
         nl.execute_datalog_program("ans(y) :- Unit(y)")
+
+
+def test_negated_class_without_values_in_probabilistic_query():
+    """``~Unit(x)`` holds when ``Unit`` has no values, as without the
+    ontology."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana',), ('Juan',), ('Zed',)], name='Person')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- Dean(x), ~Unit(x)"
+    ) == {('Juan',): 0.7}
+    assert set(nl.execute_datalog_program(
+        "ans(count(x)) :- Person(x), ~Unit(x)"
+    )) == {(3,)}
 
 
 def test_probabilistic_query_through_a_rule_reading_an_ontology_class():
