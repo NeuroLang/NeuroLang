@@ -68,7 +68,7 @@ whose values the operator of the server sets: :doc:`repl_server` lists those
 of the guests, and :doc:`query_assistant` the time and memory of the agent's
 queries.
 A guest has at most two tabs at once by default, and all the guests together
-have a limit of sessions. A query the agent runs may take 30 s and 4 GB by
+have a limit of sessions, 100 by default. A query the agent runs may take 30 s and 4 GB by
 default, and a heavier one is not handed in, though the guest can run it in the
 code box within the time and memory limits of the server. A guest has no account page, and
 the login ends when they log out, after seven days, and when the server
