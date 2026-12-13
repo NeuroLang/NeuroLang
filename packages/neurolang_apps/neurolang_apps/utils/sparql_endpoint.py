@@ -57,6 +57,7 @@ from nl_core.datalog.wrapped_collections import (
 from nl_expr.expressions import (
     Constant, Symbol,
 )
+from nl_expr.logic import Implication
 from nl_expr.type_system import Unknown
 
 DEFAULTS_FILE = Path(__file__).with_name("sparql_endpoint.yaml")
@@ -707,22 +708,61 @@ def live_endpoint_of(symbol_table, name):
     return None
 
 
-def of_other_endpoint(symbol_table, name, entry):
-    """*name* prefixed by the second-level domain of the endpoint host when
-    another endpoint's live relation has the name; None otherwise;
-    EndpointError if a third holds that name."""
-    endpoint = entry["endpoint"]
-    if live_endpoint_of(symbol_table, name) in (None, endpoint):
-        return None
+def prefixed(endpoint, name):
+    """*name* prefixed by the second-level domain of the host of
+    *endpoint*."""
     host = (urlparse(endpoint).hostname or "").split(".")
     prefix = re.sub(r"\W+", "_", host[-2:][0]).strip("_")
-    shared = f"{prefix if prefix.isidentifier() else 'endpoint'}_{name}"
-    if live_endpoint_of(symbol_table, shared) not in (None, endpoint):
+    return f"{prefix if prefix.isidentifier() else 'endpoint'}_{name}"
+
+
+def of_other_endpoint(symbol_table, name, entry, unions=()):
+    """The name, :func:`prefixed`, of the relation *name* of the endpoint
+    of the entry *entry* when another endpoint's live relation has the
+    name, or it is one of the *unions* (see :func:`unite`); None
+    otherwise; EndpointError if that name is another endpoint's."""
+    endpoint = entry["endpoint"]
+    held = live_endpoint_of(symbol_table, name)
+    if name not in unions and held in (None, endpoint):
+        return None
+    shared = prefixed(endpoint, name)
+    if live_endpoint_of(symbol_table, shared) not in (None, endpoint) or (
+        held and prefixed(held, name) == shared
+    ):
         raise EndpointError(
-            f"{name} is a relation of two endpoints and {shared}, the "
-            "name of the one of this endpoint, is one of a third"
+            f"{name} is a relation of several endpoints and {shared}, the "
+            "name of the one of this endpoint, is another's"
         )
     return shared
+
+
+def unite(nl, name, member, arity):
+    """
+    Make *name* the union of the relations of the endpoints that share
+    it, one rule ``name(x, y) :- member(x, y)`` of *arity* variables per
+    relation *member* (not twice): the live relation that *name* is moved
+    to its own :func:`prefixed` name on the first clash, and documented
+    there. ``nl.live_unions`` remembers the members of each union.
+    """
+    symbol_table = nl.program_ir.symbol_table
+    unions = nl.__dict__.setdefault("live_unions", {})
+    members = unions.setdefault(name, [])
+    new = [(member, arity)]
+    if not members:
+        bound = symbol_table[Symbol(name)]
+        relation = bound.value.relation
+        moved = Symbol(prefixed(relation.endpoint, name))
+        del symbol_table[Symbol(name)]
+        symbol_table[moved.cast(bound.type)] = bound
+        document_live(nl, [(moved.name, relation.iri)], relation)
+        new.insert(0, (moved.name, relation.arity))
+    for member, arity in new:
+        if member not in members:
+            members.append(member)
+            variables = tuple(Symbol.fresh() for _ in range(arity))
+            nl.program_ir.walk(Implication(
+                Symbol(name)(*variables), Symbol(member)(*variables)
+            ))
 
 
 def register_live_relations(
@@ -742,13 +782,15 @@ def register_live_relations(
     the endpoint when None.
     """
     symbol_table = nl.program_ir.symbol_table
-    live = []
+    unions = nl.__dict__.setdefault("live_unions", {})
+    live, united = [], []
     for arity, names, known in zip((1, 2), nl.ontology_names, before):
         for iri, name in names.items():
             if known.get(iri) == name:
-                shared = of_other_endpoint(symbol_table, name, entry)
+                shared = of_other_endpoint(symbol_table, name, entry, unions)
                 if shared is None:
                     continue
+                united.append((name, shared, arity))
                 name = shared
             symbol = Symbol(name)
             bound = symbol_table.get(symbol)
@@ -773,6 +815,8 @@ def register_live_relations(
         except KeyError:
             pass
         symbol_table[symbol.cast(marker.type)] = marker
+    for name, shared, arity in united:
+        unite(nl, name, shared, arity)
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
                   endpoint, labels)
 

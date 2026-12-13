@@ -629,8 +629,9 @@ Unreleased
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
 - Live SPARQL endpoints: a live relation shared by name with another live
-  endpoint (``rdfs_label``) is named by the second-level domain of the later
-  endpoint's address (``nih_rdfs_label``), not silently the first's.
+  endpoint (``rdfs_label``) answers from all of them, as the union of one
+  relation per endpoint, named by the second-level domain of its address
+  (``nih_rdfs_label``), not silently the first's.
 
 **Performance:**
 

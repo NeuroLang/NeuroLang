@@ -189,31 +189,71 @@ def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
     assert "VALUES" not in endpoint.selects[-1]
 
 
-def test_a_relation_of_two_endpoints_is_named_by_the_second(
-    nl, endpoint, other_endpoint, tmp_path
-):
-    """The two endpoints have the property ``worksFor``: the second is not
-    read as the first's ``worksFor`` (it would be asked the wrong
-    endpoint) but under a name that has its host, and is documented."""
+def load_other(nl, other_endpoint, tmp_path):
+    """Load *other_endpoint*, of the host ``localhost`` (the one of
+    *endpoint* is ``127.0.0.1``), which has a ``worksFor`` of its own."""
     other = rdflib.Graph()
     other.add((rdflib.URIRef(EX + "z1"), rdflib.URIRef(EX + "worksFor"),
                rdflib.URIRef(EX + "initech")))
     other_endpoint.data = other
+    other_endpoint.url = other_endpoint.url.replace("127.0.0.1", "localhost")
     engine_registry.load_ontology_entry(
         nl, {"endpoint": other_endpoint.url, "classes_under": f"{EX}Employee",
              "live": True}, tmp_path, "engine",
     )
+
+
+def test_a_relation_of_two_endpoints_answers_from_both(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The two endpoints have the property ``worksFor``: the name is the
+    union of the relations that each has under a name with its host, which
+    still answer alone; the one moved to its name is documented there."""
+    endpoint.data = rdflib.Graph()
+    endpoint.data += DATA
+    endpoint.data.add((rdflib.URIRef(EX + "worksFor"), rdflib.RDFS.label,
+                       rdflib.Literal("works for")))
+    load_other(nl, other_endpoint, tmp_path)
+    first = {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
+             (f"{EX}m1", f"{EX}acme")}
+    second = {(f"{EX}z1", f"{EX}initech")}
     assert set(nl.execute_datalog_program(
         "ans(x, c) :- endpoint_worksFor(x, c)"
-    )) == {(f"{EX}z1", f"{EX}initech")}
+    )) == first
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- localhost_worksFor(x, c)"
+    )) == second
+    asked = len(endpoint.selects), len(other_endpoint.selects)
     assert set(nl.execute_datalog_program(
         "ans(x, c) :- worksFor(x, c)"
-    )) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
-           (f"{EX}m1", f"{EX}acme")}
-    # each relation asked its own endpoint, once
-    assert len(other_endpoint.selects) == 1
-    assert f"<{EX}worksFor>" in other_endpoint.selects[0]
-    assert len(endpoint.selects) == 1
+    )) == first | second
+    # each endpoint was asked as by a query of its own relation alone
+    assert (len(endpoint.selects), len(other_endpoint.selects)) == (
+        2 * asked[0], 2 * asked[1]
+    )
+    assert f"<{EX}worksFor>" in endpoint.selects[-1]
+    assert f"<{EX}worksFor>" in other_endpoint.selects[-1]
+    assert nl.live_unions["worksFor"] == [
+        "endpoint_worksFor", "localhost_worksFor"
+    ]
+    assert nl.predicate_documentation()["endpoint_worksFor"].description == (
+        f"works for ({EX}worksFor)"
+    )
+
+
+def test_a_relation_loaded_again_is_not_united_twice(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    load_other(nl, other_endpoint, tmp_path)
+    load_other(nl, other_endpoint, tmp_path)
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert nl.live_unions["worksFor"] == [
+        "endpoint_worksFor", "localhost_worksFor"
+    ]
+    assert len(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")) == 4
 
 
 class Stub(dict):
@@ -233,9 +273,16 @@ def test_the_prefix_is_the_second_level_domain_of_the_host():
                  worksFor="http://a.org/sparql")
     mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
     assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
-    with pytest.raises(EndpointError, match="third"):
+    # a name that is a union is prefixed as well
+    assert of_other_endpoint(Stub(), "rdfs_label", mesh, {"rdfs_label": []}
+                             ) == "nih_rdfs_label"
+    with pytest.raises(EndpointError, match="another"):
         of_other_endpoint(table, "worksFor",
                           {"endpoint": "http://127.0.0.1:2/sparql"})
+    # two endpoints of one second-level domain would have one name
+    with pytest.raises(EndpointError, match="another"):
+        of_other_endpoint(Stub(rdfs_label="https://a.nih.gov/sparql"),
+                          "rdfs_label", mesh)
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
