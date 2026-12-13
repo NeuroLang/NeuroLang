@@ -2111,18 +2111,6 @@ def test_a_template_with_a_required_column_refuses_it_unbound(
     assert endpoint.selects == []
 
 
-def test_a_required_column_a_join_binds_to_too_many_values_is_refused_so(
-    endpoint, tmp_path
-):
-    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
-    nl.add_tuple_set([(f"t{i}",) for i in range(6)], name="texts")
-    with pytest.raises(EndpointError, match="more than 5 values") as error:
-        nl.execute_datalog_program("ans(e, t) :- texts(t), employer(e, t)")
-    assert "max_template_inputs" in str(error.value)
-    assert "columns 1 bound to a constant" not in str(error.value)
-    assert endpoint.selects == []
-
-
 @pytest.mark.parametrize("value", ["5", -1, 2.5, True, None])
 def test_max_template_inputs_is_a_whole_number_of_at_least_0(
     endpoint, tmp_path, value
@@ -2247,7 +2235,10 @@ def test_a_search_of_several_constants_is_refused(endpoint, tmp_path):
     """A text is a search of the service: two constants of a required
     column, in a join or by the chase, are not asked."""
     nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
-    with pytest.raises(EndpointError, match="columns 0 bound"):
+    with pytest.raises(
+        EndpointError, match=r"columns 0 are bound to more than 5 values "
+        r"\(max_template_inputs\).*at most 5 constants"
+    ):
         nl.execute_datalog_program(
             "".join(f"w('{c}').\n" for c in "abcdef")
             + "ans(e) :- w(t), search(t, e)"
