@@ -19,6 +19,37 @@ Unreleased
 
 **New features:**
 
+- Exact test of a term corrected over the whole brain, in the
+  ``coordinate_meta_analysis`` engines: the builtin
+  ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
+  p-value, the null of the label permutations in closed form, with no floor
+  (``fdr_adjust`` for the false discovery rate, the default as in
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
+  more; the empirical p-value is kept below) so that p-values go under
+  ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+  al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it.
+
+- Permutation (minP statistic) maps of a term, corrected for the family-wise
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
+  ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
+  b`` gives the label-permutation null of ``p_a_given_t`` for a term of
+  ``n_T`` studies (Nichols and Holmes, 2002).  The cost
+  and the rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of
@@ -626,6 +657,8 @@ Unreleased
 
 **Bug fixes:**
 
+- The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
+  (they raised ``TypeError`` on a column).
 - Declaring a resampling again, with another seed or scheme, outside
   ``nl.scope`` draws its replicates again (the query reused the old ones).
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
