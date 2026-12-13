@@ -24,10 +24,11 @@ Unreleased
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
   (``fdr_threshold`` for the false discovery rate, the default as in
-  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds its counts and takes columns, with no per-row
-  call.  The permutation option is the minP of Westfall and Young (1993): the
-  statistic is ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue``
-  fit a generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
   and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
   more; the empirical p-value is kept below) so that p-values go under
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
@@ -651,6 +652,8 @@ Unreleased
 
 **Bug fixes:**
 
+- The builtin ``log`` works in a rule, as in ``y == log(x)`` (it raised
+  ``TypeError`` on a column).
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL

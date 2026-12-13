@@ -397,7 +397,9 @@ The rules, in order: :math:`N`, :math:`n_T`, the voxels that the studies
 of the term activate (``p_a_given_t`` has a row only for these),
 :math:`p_v` from :math:`x_v` (``pat * n``), :math:`K_v` (``pa * t``),
 :math:`N` and :math:`n_T`, the :math:`p_v = 1` of the other voxels of
-``p_a``, which the negation selects, and :math:`m`.  The voxels with a false discovery rate of 0.05, the default, are found
+``p_a``, which the negation selects, and :math:`m`.
+
+The voxels with a false discovery rate of 0.05, the default, are found
 in two rules.  ``fdr_adjust(p)`` is an aggregation in a rule head: it
 returns a table of the Benjamini-Hochberg adjusted :math:`p`-values
 [benjamini1995]_, :math:`\tilde p_{(i)} = \min_{j \ge i} \min(1, m\,
@@ -535,8 +537,8 @@ leaves a small jump at :math:`u`, as in [knijnenburg2009]_ and
 [peschel2026]_).  The fit needs enough excesses: permApprox's default is
 at least 250 [peschel2026]_, the fact ``gpd_min_exceedances`` of the
 engine, below which the empirical :math:`p`-value is kept, for any
-number of excesses, even none.  At :math:`q = 0.1` that is :math:`B \ge
-2500` replicates.  The ``perm_studies`` of the engine has :math:`B = 100`
+number of excesses, even none.  At :math:`q = 0.1` that is somewhat
+more than :math:`B = 2500` replicates.  The ``perm_studies`` of the engine has :math:`B = 100`
 (``n`` in ``engines.yaml``), too few: the rules below then return the
 empirical :math:`p`-value, and :math:`B` must be raised for the tail to
 act.  On the ``neurosynth`` engine on the 2 mm grid, over the whole
@@ -564,33 +566,10 @@ approximation.  ``gpd_pvalue`` does not return less than
 :math:`e^{-s_v} = p_v`, the exact :math:`p`-value of the voxel alone, which
 the maximum over the voxels cannot be less likely to reach.
 
-The false discovery rate of the same test needs no maximum: each voxel
-has the permutation :math:`p`-value of its own count,
-:math:`p_v = (1 + \#\{b : P^{(b)}(A_v) \ge P(A_v \mid T)\}) / (B + 1)`,
-to which the builtin ``fdr_threshold(p, alpha)``, the procedure of
-Benjamini and Hochberg, gives the cutoff.  Its family is the voxels of
-``p_a``, as in the exact test, whatever the data of the term, with
-:math:`p = 1` for those that no study of the term activates.  Replace the
-last rule, ``ans``, of the block above by these rules, which reuse the
-others::
+For the false discovery rate use the exact test's ``fdr_adjust``, as the
+permutation :math:`p`-value has a floor of :math:`1 / (B + 1)`.
 
-    n_reached(i, j, k, count(b)) :- p_a_given_t('pain', i, j, k, x), null(b, i, j, k, y), fwe_tie_tolerance(tol), (y >= x - tol)
-    reached(i, j, k) :- n_reached(i, j, k, e)
-    p_perm(i, j, k, p) :- n_reached(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
-    p_perm(i, j, k, p) :- some_hit(i, j, k), ~reached(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
-    p_perm(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
-    cutoff(fdr_threshold(p, 0.05)) :- p_perm(i, j, k, p)
-    ans(i, j, k, p) :- p_perm(i, j, k, p), cutoff(c), (p <= c)
-
-With :math:`B` replicates the smallest :math:`p`-value is :math:`1 / (B +
-1)`, and the procedure rejects :math:`k` voxels only if :math:`p_{(k)} \le
-k \alpha / m`, for :math:`m` voxels in the family: it can reject only when
-at least :math:`m / (\alpha (B + 1))` voxels reach :math:`p = 1 / (B +
-1)`, about 20% of the voxels at :math:`B = 100`.  The map is therefore
-usually empty at 100 replicates, and the number of replicates must be
-larger for the false discovery rate than for the family-wise error rate.
-
-The replicates of a size are drawn once and kept for the engine's life,
+The replicates of a size are drawn once and kept for the REPL session,
 so the next query of the same size does not draw them again.  The
 engine's ``perm_studies`` in ``engines.yaml`` sets their number.  These
 rules were checked against the same test computed with numpy on a small

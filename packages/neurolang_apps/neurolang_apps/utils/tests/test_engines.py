@@ -494,10 +494,29 @@ def test_fdr_adjust_and_adjusted(tmp_path):
     assert {x for x, in cutoff} == {
         x for x, v in q.items() if v <= alpha}
 
-    table = engine_registry._builtin_fdr_adjust([0.3])
-    assert engine_registry._builtin_fdr_adjusted(table, 0.3) == 0.3
-    table = engine_registry._builtin_fdr_adjust([0.01, 0.01, 0.5])
-    assert (table.p_values, table.adjusted) == ((0.01, 0.5), (0.015, 0.5))
+    adjust = engine_registry.BUILTIN_SYMBOLS["fdr_adjust"]
+    adjusted_in = engine_registry.BUILTIN_SYMBOLS["fdr_adjusted"]
+    table = adjust([0.3])
+    assert adjusted_in(table, 0.3) == 0.3
+    table = adjust([0.01, 0.01, 0.5])
+    assert table.p_values.tolist() == [0.01, 0.5]
+    assert table.adjusted.tolist() == [0.015, 0.5]
+
+    # Each group is adjusted within its own table.
+    groups = {"a": [0.001, 0.02, 0.03, 0.8], "b": [0.015, 0.2, 0.5, 0.9]}
+    nl.add_tuple_set(
+        [(g, f"{g}{i}", v) for g, ps in groups.items()
+         for i, v in enumerate(ps)], name="grouped")
+    adjusted = nl.execute_datalog_program(
+        "tab(g, fdr_adjust(p)) :- grouped(g, x, p)\n"
+        "ans(x, q) :- grouped(g, x, p), tab(g, f), "
+        "(q == fdr_adjusted(f, p))")
+    q = dict(adjusted.as_pandas_dataframe().itertuples(index=False))
+    for g, ps in groups.items():
+        assert np.allclose(
+            [q[f"{g}{i}"] for i in range(len(ps))], _bh_reference(ps))
+    with pytest.raises(ValueError, match="not one of"):
+        adjusted_in(pd.Series([adjust([0.1, 0.2])] * 2), np.array([0.1, 0.3]))
 
 
 def test_hypergeometric_pvalue_builtin(tmp_path):
@@ -625,6 +644,12 @@ def test_gpd_fit_and_pvalue_builtins(tmp_path):
     _, sigma, xi, _ = fit_tail(bounded, 0.2, bounded.max() + 0.5, 20)
     assert xi < 0
     assert -sigma / xi > bounded.max() + 0.5 - np.quantile(bounded, 0.8)
+    # A p-value that underflowed (an infinite statistic) leaves the fit
+    # alone, and has a p-value that is positive.
+    finite = fit_tail(list(maxima) + [np.inf], 0.5, np.inf, 250)
+    assert np.isfinite(finite[:3]).all()
+    assert 0 < engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](
+        finite, np.inf, 0.5) <= np.finfo(float).tiny * 2
     # Too few excesses, none, one or two, or ties on the top: no fit, and
     # the empirical p-value.
     for few in ([1.0] * 10, [1.0] * 9 + [2.0], [1.0] * 8 + [2.0, 3.0],
