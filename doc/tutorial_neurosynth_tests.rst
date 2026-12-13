@@ -389,13 +389,13 @@ of the term in the query, so that no number is written in it, for the term
     n_studies(count(s)) :- study(s)
     n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
     some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
-    p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(t), n_term(n), (p == hypergeometric_pvalue(pat * n, t, pa * t, n))
+    p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))
     p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
     n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
 
 The rules, in order: :math:`N`, :math:`n_T`, the voxels that the studies
 of the term activate (``p_a_given_t`` has a row only for these),
-:math:`p_v` from :math:`x_v` (``pat * n``), :math:`K_v` (``pa * t``),
+:math:`p_v` from :math:`x_v` (``pat * n``), :math:`K_v` (``pa * n_all``),
 :math:`N` and :math:`n_T`, the :math:`p_v = 1` of the other voxels of
 ``p_a``, which the negation selects, and :math:`m`.
 
@@ -433,8 +433,9 @@ A permutation test corrected over the whole brain
 -------------------------------------------------
 
 The Bonferroni rule of the exact test above, the stricter option next to
-its default false discovery rate, is valid whatever the dependence between the voxels, and conservative for the neighbouring
-voxels that the kernel of ``activated`` makes strongly dependent.  The
+its default false discovery rate, is valid whatever the dependence
+between the voxels, and conservative for the neighbouring voxels that the
+kernel of ``activated`` makes strongly dependent.  The
 minimum :math:`p`-value of a permutation test, the minP of Westfall and
 Young [westfall1993]_ (see also [nichols2002]_), controls the
 family-wise error rate, the probability of at least one false positive
@@ -489,7 +490,7 @@ to ``n_tested``, which it uses, the term and the size being the two numbers
 to change::
 
     null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
-    s_null(b, i, j, k, s) :- null(b, i, j, k, x), p_a(i, j, k, pa), n_studies(t), n_term(n), (s == 0 - log(hypergeometric_pvalue(x * n, t, pa * t, n)))
+    s_null(b, i, j, k, s) :- null(b, i, j, k, x), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (s == 0 - log(hypergeometric_pvalue(x * n, n_all, pa * n_all, n)))
     max_null(b, max(s)) :- s_null(b, i, j, k, s)
     n_replicates(count(b)) :- max_null(b, y)
     s_obs(i, j, k, s) :- p_voxel(i, j, k, p), (s == 0 - log(p))
@@ -538,8 +539,8 @@ leaves a small jump at :math:`u`, as in [knijnenburg2009]_ and
 at least 250 [peschel2026]_, the fact ``gpd_min_exceedances`` of the
 engine, below which the empirical :math:`p`-value is kept, for any
 number of excesses, even none.  At :math:`q = 0.1` that is somewhat
-more than :math:`B = 2500` replicates.  The ``perm_studies`` of the engine has :math:`B = 100`
-(``n`` in ``engines.yaml``), too few: the rules below then return the
+more than :math:`B = 2500` replicates.  The ``perm_studies`` of the engine
+has :math:`B = 100` (``n`` in ``engines.yaml``), too few: the rules below then return the
 empirical :math:`p`-value, and :math:`B` must be raised for the tail to
 act.  On the ``neurosynth`` engine on the 2 mm grid, over the whole
 brain, the replicates alone (``RESAMPLE``) already take about 3 minutes

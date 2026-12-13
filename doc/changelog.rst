@@ -23,7 +23,7 @@ Unreleased
   ``coordinate_meta_analysis`` engines: the builtin
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
-  (``fdr_threshold`` for the false discovery rate, the default as in
+  (``fdr_adjust`` for the false discovery rate, the default as in
   Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
   its counts and takes columns, with no per-row call.  The permutation
   option is the minP of Westfall and Young (1993): the statistic is
@@ -42,9 +42,9 @@ Unreleased
   exact-test tutorial returns it.
 
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
-  error over the whole brain: the
-  ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
-  (100 replicates of ``selected_study``) and the tie tolerance
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
   ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
   b`` gives the label-permutation null of ``p_a_given_t`` for a term of
   ``n_T`` studies (Nichols and Holmes, 2002).  The cost

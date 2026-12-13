@@ -604,8 +604,8 @@ def test_coordinate_meta_analysis_builtins_run_the_exact_test():
             "n_term(count(s)) :- term_in_study(s, 't'), study(s)\n"
             "some_hit(i, j, k) :- p_a_given_t('t', i, j, k, pat)\n"
             "p_voxel(i, j, k, p) :- p_a_given_t('t', i, j, k, pat), "
-            "p_a(i, j, k, pa), n_studies(t), n_term(n), "
-            "(p == hypergeometric_pvalue(pat * n, t, pa * t, n))\n"
+            "p_a(i, j, k, pa), n_studies(n_all), n_term(n), "
+            "(p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))\n"
             "p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)\n"
             "ans(i, j, k, p) :- p_voxel(i, j, k, p)"))
     for v in np.nonzero(hit.any(0))[0]:
@@ -659,10 +659,12 @@ def test_gpd_fit_and_pvalue_builtins(tmp_path):
     assert -sigma / xi > bounded.max() + 0.5 - np.quantile(bounded, 0.8)
     # A p-value that underflowed (an infinite statistic) leaves the fit
     # alone, and has a p-value that is positive.
-    finite = fit_tail(list(maxima) + [np.inf], 0.5, np.inf, 250)
+    finite = fit_tail(maxima, 0.5, np.inf, 250)
     assert np.isfinite(finite[:3]).all()
     assert 0 < engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](
         finite, np.inf, 0.5) <= np.finfo(float).tiny * 2
+    # An infinite null maximum would lower the rate of the tail: no fit.
+    assert fit_tail(list(maxima) + [np.inf], 0.5, 1.0, 250)[0] == np.inf
     # Too few excesses, none, one or two, or ties on the top: no fit, and
     # the empirical p-value.
     for few in ([1.0] * 10, [1.0] * 9 + [2.0], [1.0] * 8 + [2.0, 3.0],
