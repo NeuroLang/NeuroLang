@@ -869,6 +869,30 @@ def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read()
     }
 
 
+def test_a_class_expression_on_the_left_of_a_subclass_axiom():
+    """``∃S.T ⊑ U`` and ``∃S.(T ⊓ ∃R.V) ⊑ W`` are rules."""
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :S ;"
+        " owl:someValuesFrom :T ] rdfs:subClassOf :U ."
+        "[ a owl:Restriction ; owl:onProperty :S ;"
+        " owl:someValuesFrom [ owl:intersectionOf ( :T"
+        " [ a owl:Restriction ; owl:onProperty :R ;"
+        " owl:someValuesFrom :V ] ) ] ] rdfs:subClassOf :W ."
+    )
+    assert _shapes(constraints) == {
+        "S(x, y) & T(y) -> U(x)",
+        "S(x, y) & T(y) & R(y, z) & V(z) -> W(x)",
+    }
+
+
+def test_a_non_eli_class_expression_on_the_left_of_a_subclass_axiom_warns():
+    constraints = _parse_turtle(
+        "[ owl:unionOf ( :B :C ) ] rdfs:subClassOf :U .",
+        warning="subClassOf",
+    )
+    assert not _shapes(constraints)
+
+
 def test_owl_thing_in_an_eli_expression_is_no_atom():
     constraints = _parse_turtle(
         ":B a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"

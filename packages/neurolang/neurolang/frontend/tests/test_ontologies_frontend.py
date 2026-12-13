@@ -839,6 +839,22 @@ def test_an_eli_rule_on_the_value_an_existential_introduces_is_not_found():
     assert _answers(nl, "ans(x) :- Parent(x)") == {('juan',)}
 
 
+def test_a_class_expression_on_the_left_of_a_subclass_axiom_is_entailed():
+    """``∃S.T ⊑ U``: an element with an S-successor in T is a U."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    [ a owl:Restriction ; owl:onProperty :S ; owl:someValuesFrom :T ]
+        rdfs:subClassOf :U .
+    """), format="turtle")
+    nl.add_tuple_set([('a1', 'b0')], name='S')
+    nl.add_tuple_set([('b0',)], name='T')
+    nl.add_tuple_set([('a0',)], name='U')
+    assert _answers(nl, "ans(x) :- U(x)") == {('a0',), ('a1',)}
+
+
 def test_a_contained_rewriting_is_not_kept_so_an_equivalent_class_ends():
     """``A ≡ B ⊓ ∃p.C`` rewrites ``B`` to ``A`` to ``B, p, C`` to ...;
     each is contained in a rewriting found, so the rewriting ends
