@@ -34,8 +34,12 @@ engines:
         resolution_mm: 2
         yeo_networks: 17
         points: {predicate_name: schaefer_points}
+      # nilearn downloads destrieux2009.tgz from NITRC, which now answers
+      # with a page for humans: the archive of its files, from the dataset
+      # of the connectivity (atlases/README.md).
       destrieux:
         predicate_name: destrieux
+        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
         points: {predicate_name: destrieux_points}
       tian:
         predicate_name: tian
@@ -1287,6 +1291,7 @@ engines:
     atlases:
       destrieux:
         predicate_name: destrieux
+        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
         description: "Cortical region name and ExplicitVBR geometry"
     datalog_init: |
       left_region(N, R) :- destrieux(N, R), startswith('L ', N)
