@@ -758,6 +758,10 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
+   agent_advice:           # what the query assistant is told after a failed live request, by cause
+     timeout: "Do not run the same query again: name the entity by a constant label in a live atom, or ask for fewer rows."
+     refused: "Do not run the same query again: name the entity by a constant label in a live atom, or ask for fewer rows; if it is refused again, the endpoint cannot answer it."
+     failed: "Do not run the same query again: the endpoint cannot be read now; answer from the relations that can be read, or tell the user."
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).

@@ -36,8 +36,10 @@ import os
 import re
 import textwrap
 import time
+from http.client import HTTPException
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
 from urllib.request import (
     HTTPRedirectHandler, Request, build_opener,
@@ -109,6 +111,19 @@ CONSTRUCT {{
 
 class EndpointError(ValueError):
     """The triples of an endpoint could not be read."""
+
+
+class EndpointFailure(EndpointError):
+    """A request to an endpoint that failed, of *kind* ``timeout``,
+    ``refused`` (an HTTP status) or ``failed``: the message tells in plain
+    words which endpoint and relation, after how long, and why."""
+
+    def __init__(self, message, kind):
+        super().__init__(message, kind)
+        self.kind = kind
+
+    def __str__(self):
+        return self.args[0]
 
 
 class CheckedRedirects(HTTPRedirectHandler):
@@ -294,7 +309,8 @@ class LiveRelation(NamedTuple):
     with the *limits* the entry changes, as pairs; *unconfined* if it was
     registered by the server (an engine's own), which a confinement of the
     session does not bind; *iri_values* if it is a property declared
-    ``owl:ObjectProperty``, whose values are IRIs."""
+    ``owl:ObjectProperty``, whose values are IRIs; *name* is the predicate
+    it is read as."""
 
     endpoint: str
     iri: str
@@ -302,6 +318,7 @@ class LiveRelation(NamedTuple):
     limits: tuple = ()
     unconfined: bool = False
     iri_values: bool = False
+    name: str = ""
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -602,16 +619,46 @@ def run_select(relation: LiveRelation, query):
     try:
         kind, data = ask(entry, text, ACCEPT_JSON)
         if kind != ACCEPT_JSON:
-            raise EndpointError(f"{entry['endpoint']} answered {kind}, not "
-                                "SPARQL results")
+            raise ValueError(f"answered {kind}")
         bindings = json.loads(data)["results"]["bindings"]
     except Exception as error:
+        seconds = time.perf_counter() - start
         _log(relation, "SPARQL %s: refused in %.2f s (%s): %s",
-             relation.endpoint, time.perf_counter() - start, error, shown)
-        raise
+             relation.endpoint, seconds, error, shown)
+        if isinstance(error, EndpointError) or not isinstance(
+            error, (OSError, ValueError, LookupError, HTTPException)
+        ):
+            raise
+        raise failure_of(relation, error, seconds) from error
     _log(relation, "SPARQL %s: %d rows in %.2f s: %s", relation.endpoint,
          len(bindings), time.perf_counter() - start, shown)
     return bindings, most
+
+
+def host_of(endpoint: str) -> str:
+    """The host (and port) of the web address *endpoint*."""
+    return urlparse(endpoint).netloc.rpartition("@")[2]
+
+
+def failure_of(relation: LiveRelation, error, seconds: float):
+    """The :class:`EndpointFailure` of the *error* of a request for
+    *relation*, after *seconds*: in words, without the query."""
+    reason = getattr(error, "reason", None)
+    if isinstance(error, HTTPError):
+        kind, why = "refused", f"HTTP {error.code} {error.reason}"
+    elif isinstance(error, TimeoutError) or isinstance(reason, TimeoutError):
+        kind = "timeout"
+        why = f"no answer within {_limits(relation)['timeout']} s (timeout)"
+    elif isinstance(error, (OSError, HTTPException)):
+        kind, why = "failed", str(reason or error) or type(error).__name__
+    else:
+        kind, why = "failed", "its reply was not SPARQL results"
+    named = relation.name or relation.iri
+    return EndpointFailure(
+        f"Reading {f'the live relation {named} from ' if named else ''}"
+        f"{host_of(relation.endpoint)} failed after {seconds:.1f} s: {why}.",
+        kind,
+    )
 
 
 def _log(relation: LiveRelation, message: str, *args) -> None:
@@ -693,8 +740,9 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(given[name]) if isinstance(given[name], list)
          else given[name]) for name in DEFAULTS
-        if name in given and name not in ("names", "live_builtins")
-        # how it is named, what a load adds: not limits
+        if name in given and name not in (
+            "names", "live_builtins", "agent_advice"
+        )  # how it is named, what a load adds, what the assistant is told
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
@@ -865,6 +913,7 @@ def register_live_relations(
             LiveSet(relation=endpoint._replace(
                 iri=iri, arity=arity,
                 iri_values=arity == 2 and iri in nl.ontology_object_properties,
+                name=symbol.name,
             )), auto_infer_type=False, verify_type=False,
         )
         try:  # the key of the ontology's constraints is typed as rules

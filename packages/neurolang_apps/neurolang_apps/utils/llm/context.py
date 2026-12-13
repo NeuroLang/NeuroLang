@@ -467,7 +467,9 @@ class EngineContext:
         asked of its source with *pattern* as a constant: its rows are not
         all read. An IRI may be given between ``<`` and ``>``.
         """
-        from neurolang_apps.utils.sparql_endpoint import EndpointError
+        from neurolang_apps.utils.sparql_endpoint import (
+            EndpointError, EndpointFailure,
+        )
 
         pattern = re.sub(r"^<(.*)>$", r"\1", pattern)
         arity = self.catalog()[name].arity or 0
@@ -483,6 +485,8 @@ class EngineContext:
         for index in columns:
             try:
                 rows = self._live_rows(name, pattern, arity, index)
+            except EndpointFailure:
+                raise  # the endpoint did not answer: not a column too big
             except EndpointError:
                 refused.append(
                     f"column {index}: more than max_rows facts; give a "

@@ -255,6 +255,14 @@ once for all of them when the ontology is loaded (``part of
 that the assistant and a reader of a query see what an opaque name stands
 for; a failed request leaves them undocumented.
 
+When a live request fails, the query assistant is told in words (no SPARQL)
+which relation and host, after how long and why (an HTTP status, or no
+answer within the ``timeout``), and not to run the same query again but to
+name the entity by a constant label or ask for fewer rows
+(``agent_advice`` of ``sparql_endpoint.yaml``).  A query it ran that was
+stopped for its time names the live relations it reads, their host, and
+whether each has a constant or is fetched whole.
+
 ``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
 ontology is about and what its classes and properties mean: the text, put
 on one line and cut at 500 characters (``ontology.description_chars`` of

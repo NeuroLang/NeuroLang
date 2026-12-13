@@ -42,7 +42,7 @@ from nl_core.probabilistic.expressions import (
     PROB, EventStatistic, ProbabilisticPredicate,
 )
 from nl_expr.expression_walker import (
-    PatternWalker, ReplaceSymbolsByConstants, add_match,
+    PatternWalker, ReplaceSymbolsByConstants, add_match, expression_iterator,
 )
 from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Query, Symbol,
@@ -61,6 +61,9 @@ from neurolang_apps.utils.cli import (
 )
 from .config import AssistantConfig
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
+from neurolang_apps.utils.sparql_endpoint import (
+    DEFAULTS, EndpointError, host_of, live_endpoint_of,
+)
 
 LANGUAGE_NAMES = {"datalog": "Datalog"}
 CHILD_POLL_SECONDS = 0.25
@@ -285,6 +288,10 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
     """Return the error *exc* of the query *text* formatted as for users."""
     if isinstance(exc, QueryCheckError):
         return str(exc)
+    if isinstance(exc, EndpointError):  # in words: it says what to do
+        return " ".join(filter(None, [
+            str(exc), DEFAULTS["agent_advice"].get(getattr(exc, "kind", None))
+        ]))
     missing = left_out_symbol(nl, str(exc))
     if missing:
         return not_available(missing)
@@ -292,6 +299,40 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
         exc, text, language=LANGUAGE_NAMES[language],
         known_symbols=_known_symbol_names(nl), color=False,
     ).strip()
+
+
+def live_reads(nl, text: str) -> str:
+    """
+    Tell which live relations the query *text* reads, from which host, and
+    whether each is asked with a constant (else fetched whole); "" if it
+    reads none or does not parse.
+    """
+    try:
+        parsed = nl.datalog_parser(text)
+    except Exception:
+        return ""
+    hosts, bound = {}, {}
+    for _, atom in expression_iterator(parsed):
+        if isinstance(atom, FunctionApplication) and isinstance(
+            atom.functor, Symbol
+        ):
+            name = atom.functor.name
+            endpoint = live_endpoint_of(nl.program_ir.symbol_table, name)
+            if endpoint:
+                hosts[name] = host_of(endpoint)
+                bound[name] = bound.get(name, True) and any(
+                    isinstance(arg, Constant) for arg in atom.args
+                )
+    if not hosts:
+        return ""
+    return (
+        f"It reads the live relation{'s' * (len(hosts) > 1)} " + " and ".join(
+            f"{name} ({host}, " + (
+                "with a constant" if bound[name]
+                else "no constant: fetched whole"
+            ) + ")" for name, host in hosts.items()
+        ) + f". {DEFAULTS['agent_advice']['timeout']}"
+    )
 
 
 def check_query(
@@ -566,8 +607,11 @@ def run_preview(
     except QueryTimeout:
         return Preview(
             False,
-            f"The query ran for more than {timeout:.0f} s and was stopped: "
-            "restrict it with constants or joins before running it again.",
+            " ".join(filter(None, [
+                f"The query ran for more than {timeout:.0f} s and was "
+                "stopped: restrict it with constants or joins before "
+                "running it again.", live_reads(nl, text),
+            ])),
         )
     except QueryTooLarge:
         return Preview(
