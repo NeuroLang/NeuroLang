@@ -553,6 +553,78 @@ def test_full_rule_on_the_value_an_existential_introduces():
     assert set(res) == {(a, b) for a in names for b in names}
 
 
+def _dean_dept_unit():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT), format="turtle")
+    return nl
+
+
+def _probabilities(nl, query):
+    return {
+        row[:-1]: pytest.approx(row[-1])
+        for row in nl.execute_datalog_program(query)
+    }
+
+
+def test_probabilistic_query_on_the_value_an_existential_introduces():
+    """A PROB query is rewritten with the constraints as the deterministic
+    stratum is: the Dean Juan heads a Unit although no tuple says so."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Juan',)], name='Dean')
+    nl.add_probabilistic_facts_from_tuples([(0.2, 'Juan')], name='sel')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y), sel(x)"
+    ) == {('Juan',): 0.2}
+
+
+def test_probabilistic_query_on_a_class_derived_from_probabilistic_facts():
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
+    )
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Maths',): 0.6, ('Physics',): 0.3
+    }
+
+
+def test_probabilistic_query_on_an_existential_of_probabilistic_facts():
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
+    ) == {('Juan',): 0.7}
+
+
+def test_probabilistic_query_with_the_rewritings_independent_events():
+    """Ana is a Dean with probability 0.5 or heads Physics with 0.4: the
+    rewritings of the query are not exclusive, 1 - 0.5 * 0.6."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 'Ana')], name='Dean')
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, 'Ana', 'Physics')], name='headOf'
+    )
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
+    ) == {('Ana',): 0.7}
+
+
+def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
+    """The rewriting defines the transitive property by a rule, which a
+    probabilistic fact cannot also be: an error, not the facts alone."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :partOf a owl:TransitiveProperty .
+    """), format="turtle")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 'a', 'b'), (0.5, 'b', 'c')], name='partOf'
+    )
+    with pytest.raises(NeuroLangException, match="previously defined"):
+        nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
+
+
 def test_negation_and_solve_all_over_chased_constraints():
     """Negation is closed world over the derived facts, a negated atom
     does not stop the rewriting, and the predicates the chase adds stay

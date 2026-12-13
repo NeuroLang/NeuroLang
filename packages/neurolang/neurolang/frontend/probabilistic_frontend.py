@@ -1677,13 +1677,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         '''
         added = set()
         if "__constraints__" in self.symbol_table:
-            symbol_table = self.program_ir.symbol_table
-            holds = frozenset(
-                symbol for symbol in self.program_ir.constraints()._symbols
-                if not only_constraints(symbol_table.get(symbol, Union(())))
-            )
             heads = {rule.consequent.functor for rule in det_idb.formulas}
-            det_idb = self._rewrite_det_idb(det_idb, holds)
+            det_idb = self._rewrite_det_idb(det_idb, self._constraints_hold())
             # The predicates of the chased constraints and their copies.
             added = {
                 rule.consequent.functor for rule in det_idb.formulas
@@ -1702,7 +1697,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             del solution[symbol]
         return solution
 
+    def _constraints_hold(self):
+        """The predicates of the constraints that have facts or rules."""
+        symbol_table = self.program_ir.symbol_table
+        return frozenset(
+            symbol for symbol in self.program_ir.constraints()._symbols
+            if not only_constraints(symbol_table.get(symbol, Union(())))
+        )
+
     def _solve_probabilistic_stratum(self, solution, prob_idb):
+        if "__constraints__" in self.symbol_table:
+            prob_idb = self._rewrite_det_idb(
+                prob_idb, self._constraints_hold()
+            )
         CheckPredicateArities(self.program_ir).walk(prob_idb)
         pfact_edb = self.program_ir.probabilistic_facts()
         pchoice_edb = self.program_ir.probabilistic_choices()
@@ -2490,10 +2497,13 @@ def _has_probability(head) -> bool:
 
 
 def _split_aggregation(rule, constraints):
-    """``H(count(x)) :- B`` as ``H(count(x)) :- b(x)`` and ``b(x) :- B``
-    when ``B`` has a predicate the ``constraints`` derive: the aggregate is
-    then over the union of the rewritings of ``B``."""
-    if not is_aggregation_rule(rule) or not any(
+    """``H(count(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
+    as ``H(count(x)) :- b(x)`` and ``b(x) :- B`` when ``B`` has a predicate
+    the ``constraints`` derive: the aggregate is then over the union of the
+    rewritings of ``B``."""
+    if not (
+        is_aggregation_rule(rule) or is_within_language_prob_query(rule)
+    ) or not any(
         getattr(atom.functor, "name", None) in constraints
         for atom in extract_logic_atoms(rule.antecedent)
     ):
