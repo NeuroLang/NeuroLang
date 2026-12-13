@@ -656,6 +656,82 @@ def test_neurosynth_bank_queries_run_on_the_toy_engine():
         assert np.allclose([got[v] for v in wanted], list(wanted.values()))
 
 
+def test_log_and_exp_builtins_work_in_a_rule(tmp_path):
+    """``log`` and ``exp`` take a column in a rule (they failed with
+    ``TypeError`` as bare ufuncs)."""
+    import numpy as np
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text("engines:\n  maths:\n    builtins: [log, exp]\n")
+    nl = engine_registry.build_engine(
+        "maths", tmp_path / "cache", yaml_path=config
+    )
+    xs = [1.0, 2.0, 4.0]
+    nl.add_tuple_set([(x,) for x in xs], name="num")
+    got = nl.execute_datalog_program(
+        "ans(x, l, e) :- num(x), (l == log(x)), (e == exp(x))")
+    assert sorted(got.as_pandas_dataframe().itertuples(index=False)) == [
+        (x, np.log(x), np.exp(x)) for x in xs
+    ]
+
+
+def tutorial_block(after):
+    """Return the lines of the literal block that follows the first
+    occurrence of *after* in the neurosynth tutorial."""
+    import pathlib
+
+    path = pathlib.Path(__file__).parents[5] / "doc" / (
+        "tutorial_neurosynth_tests.rst")
+    if not path.exists():
+        pytest.skip("the documentation is not in this checkout")
+    text = path.read_text()
+    block = text[text.index("::\n\n", text.index(after)) + 4:]
+    lines = []
+    for line in block.splitlines():
+        if not line.startswith("    ") and (line.strip() or lines):
+            break
+        if line.strip():
+            lines.append(line[4:])
+    return lines
+
+
+def test_tutorial_minp_and_gpd_blocks_run_on_the_toy_engine():
+    """The minP and GPD rules of the tutorial run, and the generalized
+    Pareto tail is off at the 100 replicates of the engine: the GPD block
+    returns the empirical p-values of the minP block."""
+    from neurolang_apps.utils import engine_registry
+
+    config = engine_registry.get_engine_config("neurosynth")
+    nl, hit, n_term = neurosynth_toy_engine("pain")
+    nl.add_resampling("perm_studies", **config["resamplings"]["perm_studies"])
+    facts = [
+        line.strip() for line in config["datalog_init"].splitlines()
+        if line.strip().startswith(("fwe_tie_tolerance", "gpd_"))
+    ]
+    exact = tutorial_block("Count the studies\nof the term in the query")
+    minp = [
+        line.replace("516", str(n_term)) for line in tutorial_block(
+            "The\nquery for the term *pain* follows")
+    ]
+    gpd = tutorial_block("In\nplace of the last rule, ``ans``, of the block")
+
+    def run(rules, facts):
+        with nl.scope:
+            rows = nl.execute_datalog_program(
+                "\n".join(facts + exact + rules)
+            ).as_pandas_dataframe()
+        # the p-values, in the order of the voxels
+        return rows.sort_values(rows.columns[0]).iloc[:, -1].to_numpy()
+
+    empirical = run(minp, facts)
+    assert len(empirical) == hit.any(0).sum()
+    assert ((empirical > 0) & (empirical <= 1)).all()
+    with_gpd = run(minp[:-1] + gpd, facts)
+    assert np.allclose(with_gpd, empirical)
+
+
 def test_gpd_fit_and_pvalue_builtins(tmp_path):
     """gpd_fit(y, q, largest, e), an aggregation, fits the generalized
     Pareto tail of the top q of y, and gpd_pvalue(fit, z, p_emp) is

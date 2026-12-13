@@ -2127,6 +2127,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             del self.resamplings[sized]
             del self.resampling_options[sized]
             self._resampled_versions.pop(sized, None)
+        self._resampled_versions.pop(name, None)
         if scheme == "subsample" and size is None:
             self.resamplings.pop(name, None)
             self.resampling_options[name] = options
