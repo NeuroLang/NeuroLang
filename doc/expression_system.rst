@@ -111,6 +111,18 @@ them in front of the walker that visits the nodes. A mixin is a
        def remove_double_negation(self, expression):
            return self.walk(expression.formula.formula)
 
+The pattern of the second rule, ``Negation(Negation(...))``, matches a doubly
+negated expression and binds the hole to what lies under the two negations,
+which the rule returns:
+
+.. image:: _static/architecture/walker.svg
+   :class: only-light
+   :alt: The pattern Negation(Negation(...)) matches a doubly negated expression, binds the hole to the subexpression f(a), and the rule returns that subexpression.
+
+.. image:: _static/architecture/walker-dark.svg
+   :class: only-dark
+   :alt: The pattern Negation(Negation(...)) matches a doubly negated expression, binds the hole to the subexpression f(a), and the rule returns that subexpression.
+
 and the composition is a class of the same file:
 
 .. code-block:: python

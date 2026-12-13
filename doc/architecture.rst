@@ -51,27 +51,13 @@ evaluate, and it chooses the solver by what the query needs. The frontend
 turns the text into expressions, walkers rewrite them, the chase evaluates the
 deterministic rules and the probabilistic solvers evaluate the rest.
 
-::
+.. image:: _static/architecture/path_of_a_query.svg
+   :class: only-light
+   :alt: A query is parsed into expressions, rewritten by walkers, its deterministic rules are chased, its probabilistic stratum goes to three solvers tried in order, and the rules over the probabilities are chased again to give the answer.
 
-   ┌─────────────────────────────────────────────────────────┐
-   │                    User / Python                        │
-   │     NeurolangDL  /  NeurolangPDL  frontend              │
-   │           (packages/neurolang: neurolang.frontend)      │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Datalog/probabilistic program
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │          Intermediate Representation (IR)               │
-   │   Expressions, symbol table, type system                │
-   │   (packages/nl_expr: nl_expr.expressions, .logic)       │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Relational algebra plan
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │                     Solver                              │
-   │   Chase algorithm, relational algebra, SDD/WMC          │
-   │   (packages/nl_core: nl_core.datalog, .probabilistic)   │
-   └─────────────────────────────────────────────────────────┘
+.. image:: _static/architecture/path_of_a_query-dark.svg
+   :class: only-dark
+   :alt: A query is parsed into expressions, rewritten by walkers, its deterministic rules are chased, its probabilistic stratum goes to three solvers tried in order, and the rules over the probabilities are chased again to give the answer.
 
 A query, for ``NeurolangPDL``, goes through these steps:
 

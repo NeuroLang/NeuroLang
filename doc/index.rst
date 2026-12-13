@@ -36,19 +36,19 @@ them probabilistically.
    :gutter: 3
    :class-container: nl-feature-grid
 
-   .. grid-item-card:: 🧠  Language
+   .. grid-item-card:: Language
       :text-align: center
 
       A declarative language built on **Datalog** — a logic rule-based query
       language for relational data. Write what you want, not how to compute it.
 
-   .. grid-item-card:: 🎲  Probabilistic Solver
+   .. grid-item-card:: Probabilistic Solver
       :text-align: center
 
       Supports **discrete, probabilistic, and open-world** reasoning. Query
       over uncertain data with sound probabilistic semantics.
 
-   .. grid-item-card:: ⌨️  Interactive
+   .. grid-item-card:: Interactive
       :text-align: center
 
       Type queries in a REPL, in the browser or in a terminal, on engines of
