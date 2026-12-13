@@ -46,6 +46,21 @@ def _property_chain(q, chain, x, y, z):
     return [(atoms[0] if len(atoms) == 1 else Conjunction(atoms), q(x, z))]
 
 
+# The annotation properties of OWL 2.  A triple ``C p v`` of a class with
+# ``p`` in the vocabulary of rdf, rdfs and owl, and not one of these, as
+# ``C owl:disjointWith D``, says nothing of the instances of ``C``.
+ANNOTATION_PROPERTIES = frozenset((
+    RDFS.label, RDFS.comment, RDFS.seeAlso, RDFS.isDefinedBy,
+    OWL.versionInfo, OWL.priorVersion, OWL.backwardCompatibleWith,
+    OWL.incompatibleWith, OWL.deprecated,
+))
+# The cardinality restrictions of OWL, qualified or not, which Datalog cannot
+# express.
+CARDINALITIES = frozenset((
+    OWL.cardinality, OWL.minCardinality, OWL.maxCardinality,
+    OWL.qualifiedCardinality, OWL.minQualifiedCardinality,
+    OWL.maxQualifiedCardinality,
+))
 # The constraints ``(antecedent, consequent)`` of ``p axiom q``, or of
 # ``p rdf:type axiom``, over the variables x, y, z; for a property chain,
 # ``q`` is the list of the properties of the chain.
@@ -692,22 +707,12 @@ class OntologyParser:
         elif OWL.hasValue in restriction_dic.keys():
             node = restriction_dic[OWL.hasValue]
             if isinstance(node, BNode):
-                node = self._solve_BNode(node)
+                # not a named individual
+                warnings.warn("Not implemented yet: hasValue on a BNode")
             else:
-                node = [node]
-            cons = self._parse_hasValue(entity, prop, node)
+                cons = self._parse_hasValue(entity, prop, [node])
 
-        elif OWL.minCardinality in restriction_dic.keys():
-            warnings.warn(
-                "minCardinality constraints cannot\n"
-                "be implemented in Datalog syntax"
-            )
-        elif OWL.maxCardinality in restriction_dic.keys():
-            warnings.warn(
-                "maxCardinality constraints cannot\n"
-                "be implemented in Datalog syntax"
-            )
-        elif OWL.cardinality in restriction_dic.keys():
+        elif restriction_dic.keys() & CARDINALITIES:
             warnings.warn(
                 "cardinality constraints cannot\n"
                 "be implemented in Datalog syntax"

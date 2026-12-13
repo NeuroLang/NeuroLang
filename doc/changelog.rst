@@ -611,16 +611,18 @@ Unreleased
 **Bug fixes:**
 
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
-  intersection (unsound answers); it is dropped with a warning, and an
-  ``intersectionOf`` filler gives one constraint per member.
-- Ontologies: rdf, rdfs and owl triples of a class other than the OWL 2
-  annotation properties (``owl:disjointWith``, ``rdf:type``) were read as
-  constraints on its instances; they are kept only as ``neurolang:`` facts.
+  intersection (``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``).
+  It is now dropped with a warning.
+- Ontologies: the triples of a class with a property of rdf, rdfs or owl
+  that is no OWL 2 annotation property (``C owl:disjointWith D``) were
+  constraints on its instances; they are now structural facts only.
+- Ontologies: an ``owl:cardinality`` restriction is dropped with a warning
+  like ``minCardinality``, it raised an exception.
 - Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
   (default 5000, 0 for no limit) with a warning, and drops a rewriting
   contained in one already found.
-- Ontologies: ``owl:cardinality`` and unknown restrictions are dropped with
-  a warning instead of raising.
+- Ontologies: unknown restrictions (``hasSelf``) are dropped with a warning
+  instead of raising.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL

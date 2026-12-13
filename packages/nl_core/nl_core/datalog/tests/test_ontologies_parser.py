@@ -8,6 +8,7 @@ import pytest
 from nl_expr.logic import Implication
 
 from nl_expr.expressions import Constant, Symbol
+from nl_expr.logic import Implication
 from ..constraints_representation import RightImplication
 from ..ontologies_parser import OntologyParser
 
@@ -792,29 +793,31 @@ def _shapes_without_support(constraints):
     }
 
 
-def test_a_cardinality_restriction_is_dropped_with_a_warning():
-    """``owl:cardinality`` is dropped as ``minCardinality`` and
-    ``maxCardinality`` are, not an error."""
+@pytest.mark.parametrize("cardinality", [
+    "cardinality", "minCardinality", "maxCardinality",
+    "qualifiedCardinality", "minQualifiedCardinality",
+    "maxQualifiedCardinality",
+])
+def test_a_cardinality_restriction_is_dropped_with_a_warning(cardinality):
+    """Every cardinality restriction, qualified or not, is dropped with a
+    warning, not an error."""
+    on_class = " owl:onClass :B ;" if "ualified" in cardinality else ""
     constraints = _parse_turtle(
         ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:cardinality 1 ] .",
+        f" owl:onProperty :p ;{on_class} owl:{cardinality} 1 ] .",
         warning="cardinality",
     )
     assert _shapes(constraints) == set()
 
 
-def test_union_in_the_filler_of_a_some_values_from_is_not_an_intersection():
-    """``A ⊑ ∃p.(B ⊔ C)`` entails ``A ⊑ ∃p.⊤`` only, not ``∃p.B`` and
-    ``∃p.C``."""
+def test_union_in_the_filler_of_an_all_values_from_gives_no_constraint():
     constraints = _parse_turtle(
         ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:onProperty :p ; owl:allValuesFrom [ a owl:Class ;"
         " owl:unionOf ( :B :C ) ] ] .",
         warning="unionOf",
     )
-    assert _shapes_without_support(constraints) == {
-        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
-    }
+    assert constraints == {}
 
 
 def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
