@@ -557,12 +557,12 @@ def test_hypergeometric_pvalue_builtin(tmp_path):
     assert np.allclose(column, [fisher(x, 50, 10, 8) for x in (0, 3, 3, 7)])
 
 
-def test_coordinate_meta_analysis_builtins_run_the_exact_test():
-    """The rules of the exact test run on an engine that has exactly the
-    builtins of neurosynth (no ``round``), and give Fisher's
-    p-values."""
+def neurosynth_toy_engine(term):
+    """Return an engine that has exactly the builtins of neurosynth and
+    the facts of a small meta-analysis (60 studies, 12 voxels, the first 9
+    studies of *term*), with the number of studies of *term* and the
+    boolean array of the studies that activate each voxel."""
     import numpy as np
-    from scipy import stats
 
     from neurolang.frontend import NeurolangPDL
     from neurolang_apps.utils import engine_registry
@@ -577,7 +577,8 @@ def test_coordinate_meta_analysis_builtins_run_the_exact_test():
         nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
     nl.add_tuple_set(
         [(v, 0, 0, s) for s, v in zip(*np.nonzero(hit))], name="activated")
-    nl.add_tuple_set([(s, "t") for s in range(n_term)], name="term_in_study")
+    nl.add_tuple_set([(s, term) for s in range(n_term)],
+                     name="term_in_study")
     nl.add_tuple_set([(s,) for s in range(n_studies)], name="study")
     nl.add_uniform_probabilistic_choice_over_set(
         [(s,) for s in range(n_studies)], name="selected_study")
@@ -585,6 +586,18 @@ def test_coordinate_meta_analysis_builtins_run_the_exact_test():
         "p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)\n"
         "p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & "
         "selected_study(s)) // (term_in_study(s, t) & selected_study(s))")
+    return nl, hit, n_term
+
+
+def test_coordinate_meta_analysis_builtins_run_the_exact_test():
+    """The rules of the exact test run on an engine that has exactly the
+    builtins of neurosynth (no ``round``), and give Fisher's
+    p-values."""
+    import numpy as np
+    from scipy import stats
+
+    nl, hit, n_term = neurosynth_toy_engine("t")
+    n_studies = len(hit)
     got = dict(
         (i, p) for i, _, _, p in nl.execute_datalog_program(
             "n_studies(count(s)) :- study(s)\n"
