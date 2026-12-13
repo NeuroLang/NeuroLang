@@ -9,21 +9,13 @@
 # Fisher (doc/tutorial_neurosynth_tests.rst), with no RESAMPLE: from the
 # counts of studies of p_a and p_a_given_t, the p-value of a voxel is
 # hypergeometric_pvalue (it rounds its counts, so p_a_given_t * n and p_a *
-# t are passed as they are), corrected by Bonferroni (p_fwe = p * m, m the
-# voxels of p_a) or controlling the false discovery rate (fdr_threshold).
+# t are passed as they are), controlling the false discovery rate with
+# fdr_threshold (the default, first below, as Neurosynth does) or, the
+# stricter option, corrected by Bonferroni (p_fwe = p * m, m the voxels of
+# p_a) for the family-wise error.
 # The number of studies of the term, n_T, is counted inside the query
 # (n_term), so no number is written in it.
 assistant_examples:
-  - question: Where in the brain is pain significant, corrected for multiple comparisons (family-wise error)?
-    datalog: |-
-      n_studies(count(s)) :- study(s)
-      n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
-      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
-      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(t), n_term(n), (p == hypergeometric_pvalue(pat * n, t, pa * t, n))
-      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
-      n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
-      ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
-
   - question: Where in the brain is pain significant, controlling the false discovery rate at 5%?
     datalog: |-
       n_studies(count(s)) :- study(s)
@@ -33,3 +25,13 @@ assistant_examples:
       p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
       cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
       ans(i, j, k, p_value) :- p_voxel(i, j, k, p_value), cutoff(c), (p_value <= c)
+
+  - question: Where in the brain is pain significant, corrected for multiple comparisons (family-wise error)?
+    datalog: |-
+      n_studies(count(s)) :- study(s)
+      n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
+      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(t), n_term(n), (p == hypergeometric_pvalue(pat * n, t, pa * t, n))
+      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+      n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
+      ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)

@@ -153,10 +153,11 @@ assistant_guidance: >
   pa the p_a of the voxel (so pa * t those that activate it), all
   counted in the query from p_a and p_a_given_t (as the neurosynth
   examples do; (i, j, k) are the coordinates of the voxel, never the
-  counts).  Correct it for the family-wise error with Bonferroni, the
-  corrected p_fwe = p * m <= 0.05 with m the voxels tested, or control
-  the false discovery rate with
-  fdr_threshold(p, 0.05); voxels with no study of the term have p = 1.
+  counts).  Corrected maps default to fdr_threshold (false discovery
+  rate 5%): cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p), then
+  keep the voxels with p <= cutoff.  Use Bonferroni only when the user
+  asks for the family-wise error: the corrected p_fwe = p * m <= 0.05
+  with m the voxels tested.  Voxels with no study of the term have p = 1.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give
   a p-value under 1 / (replicates + 1).
