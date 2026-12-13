@@ -34,12 +34,19 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map controlling the false discovery rate (the default) and one
+  corrected for the family-wise error (Bonferroni, when asked), by the exact
+  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
+  a permutation test.
+
 - Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
   engines: the aggregation ``fdr_adjust(p)`` and the columnwise
   ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
   (Benjamini and Hochberg, 1995), at most alpha for the voxels that
   ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
-  exact-test tutorial returns it.
+  exact-test tutorial returns it, and so does the ``neurosynth`` example of
+  the query assistant (``p_fdr``), whose guidance says so.
 
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
   error over the whole brain: the ``coordinate_meta_analysis`` engines
@@ -657,6 +664,9 @@ Unreleased
 
 **Bug fixes:**
 
+- The assistant's check of arities accepts a rule defined with ``PROB``
+  used with its probability as a last column, as in
+  ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
 - The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
   (they raised ``TypeError`` on a column).
 - Declaring a resampling again, with another seed or scheme, outside

@@ -616,6 +616,46 @@ def test_coordinate_meta_analysis_builtins_run_the_exact_test():
         assert np.isclose(got[v], expected, rtol=1e-9)
 
 
+def test_neurosynth_bank_queries_run_on_the_toy_engine():
+    """The two corrected-map queries of the neurosynth bank, the false
+    discovery rate and Bonferroni, pass the arity check and give the
+    voxels and values of Fisher's test with the Benjamini-Hochberg and
+    Bonferroni corrections."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils.llm.examples import load_examples
+    from neurolang_apps.utils.llm.validation import arity_errors
+
+    nl, hit, n_term = neurosynth_toy_engine("pain")
+    n_studies = len(hit)
+    voxels = np.nonzero(hit.any(0))[0]
+    p = np.array([
+        stats.hypergeom.sf(
+            hit[:n_term, v].sum() - 1, n_studies, hit[:, v].sum(), n_term)
+        for v in voxels])
+    # The family is the voxels of p_a; those that no study of the term
+    # activates have p = 1.
+    bh = _bh_reference(p)
+    expected = [
+        {v: b for v, b in zip(voxels, bh) if b <= 0.05},
+        {v: q * len(p) for v, q in zip(voxels, p) if q * len(p) <= 0.05},
+    ]
+    fdr, fwe = (
+        next(e for e in load_examples("neurosynth") if text in e.question)
+        for text in (
+            "pain significant, controlling", "pain significant, corrected"))
+    for example, wanted in zip((fdr, fwe), expected):
+        query = example.queries["datalog"]
+        assert arity_errors(nl, query) == []
+        with nl.scope:
+            got = {
+                i: value for i, _, _, value in nl.execute_datalog_program(
+                    query).as_pandas_dataframe().itertuples(index=False)}
+        assert got.keys() == wanted.keys() and wanted
+        assert np.allclose([got[v] for v in wanted], list(wanted.values()))
+
+
 def test_log_and_exp_builtins_work_in_a_rule(tmp_path):
     """``log`` and ``exp`` take a column in a rule (they failed with
     ``TypeError`` as bare ufuncs)."""

@@ -423,7 +423,8 @@ moot)::
 
     ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
 
-These rules were checked against scipy's Fisher exact test
+This FDR rule is the default test of the engines' assistant.  These rules were
+checked against scipy's Fisher exact test
 (``scipy.stats.fisher_exact``) and the corrections computed with numpy on
 a small example, with the same :math:`p`-values and the same voxels.
 
