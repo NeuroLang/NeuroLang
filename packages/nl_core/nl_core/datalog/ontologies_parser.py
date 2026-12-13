@@ -823,10 +823,8 @@ class OntologyParser:
         ]
 
     def _solve_BNode(self, initial_node):
-        """The members of the filler of a restriction that is an
-        ``owl:intersectionOf``, one constraint each.  A ``unionOf`` and any
-        other class expression are not read: no member is returned, which
-        weakens the constraint, never makes it unsound.
+        """Named members of an ``owl:intersectionOf`` filler; none, with a
+        warning, for any other class expression.
 
         Parameters
         ----------
@@ -847,13 +845,7 @@ class OntologyParser:
                     "intersection"
                 )
             return [m for m in members if not isinstance(m, BNode)]
-        if (initial_node, OWL.unionOf, None) in graph:
-            warnings.warn("Not implemented yet: unionOf")
-        else:
-            warnings.warn(
-                "Not implemented yet: a class expression as the filler of "
-                "a restriction"
-            )
+        warnings.warn(f"Not implemented yet: the filler {initial_node}")
         return []
 
     def _parse_property(self, entity, prop, value):
@@ -863,10 +855,8 @@ class OntologyParser:
         corresponding information. For example, the properties
         label, altLabel, definition, etc.
 
-        This function is in charge of parsing that information: a
-        structural fact about the class and, but for the properties of rdf,
-        rdfs and owl that are not annotation properties (as
-        ``owl:disjointWith``), a constraint on its instances.
+        This function is in charge of parsing that information; a property
+        of rdf, rdfs or owl that is no annotation gives only a fact.
 
         Parameters
         ----------
@@ -979,13 +969,11 @@ class OntologyParser:
             return
         x = Symbol.fresh()
         atoms = self._eli_atoms(value, x)
-        if atoms is None:
+        if not atoms:
             warnings.warn(
                 "Not implemented yet: equivalentClass with a class "
-                "expression that is not an ELI expression"
+                "expression that is not an ELI expression, or owl:Thing"
             )
-        elif not atoms:
-            warnings.warn("Not implemented yet: equivalentClass of owl:Thing")
         else:
             antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
                 tuple(atoms)

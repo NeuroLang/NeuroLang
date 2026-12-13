@@ -611,13 +611,10 @@ Unreleased
 **Bug fixes:**
 
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
-  intersection (``A ⊑ ∃p.(B ⊔ C)`` gave ``A ⊑ ∃p.B`` and ``A ⊑ ∃p.C``).
-  It is now dropped with a warning.
-- Ontologies: the triples of a class with a property of rdf, rdfs or owl
-  that is no OWL 2 annotation property (``C owl:disjointWith D``) were
-  constraints on its instances; they are now structural facts only.
-- Ontologies: an ``owl:cardinality`` restriction is dropped with a warning
-  like ``minCardinality``, it raised an exception.
+  intersection, it is now dropped with a warning; an ``owl:cardinality``
+  restriction is dropped with a warning too, it raised; and a class's triple
+  of rdf, rdfs or owl that is no annotation (``owl:disjointWith``) is a
+  structural fact, no longer a constraint on its instances.
 - Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
   (default 5000, 0 for no limit) with a warning, and drops a rewriting
   contained in one already found.
