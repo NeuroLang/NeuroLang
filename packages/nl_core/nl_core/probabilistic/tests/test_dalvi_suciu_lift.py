@@ -49,6 +49,7 @@ from ..probabilistic_ra_utils import (
     generate_probabilistic_symbol_table_for_query,
 )
 from ..transforms import convert_rule_to_ucq
+from ..query_resolution import generate_provenance_query_solver
 from .test_lifted_negation import check
 
 TNRA = TranslateToNamedRA()
@@ -586,6 +587,55 @@ def test_simple_existential_query_plan():
     query = ExistentialPredicate(x, R(x, y))
     plan = dalvi_suciu_lift.dalvi_suciu_lift(query, symbol_table)
     assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def _plan_result_xs(formula, relations):
+    cpl_program = CPLogicProgram()
+    for name, tuples in relations.items():
+        cpl_program.add_extensional_predicate_from_tuples(
+            Symbol(name), tuples
+        )
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl_program, formula
+    )
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(formula, symbol_table)
+    solver = generate_provenance_query_solver(
+        symbol_table, True,
+        solver_class=dalvi_suciu_lift.ExtendedRAPToRAWalker
+    )
+    result = solver.walk(
+        dalvi_suciu_lift.ReplaceAllSymbolsButConstantSets(symbol_table)
+        .walk(plan)
+    )
+    return set(result.relation.value.projection("x"))
+
+
+def test_nested_union_plan_under_an_existential():
+    """∃y B(x, y) ∧ (C(y, y) ∨ D(x)): a holds through C, c through D, and
+    b has no successor in C nor D(b)."""
+    B, C, D = Symbol("B"), Symbol("C"), Symbol("D")
+    x, y = Symbol("x"), Symbol("y")
+    formula = ExistentialPredicate(y, Conjunction((
+        B(x, y), Disjunction((C(y, y), D(x)))
+    )))
+    assert _plan_result_xs(formula, {
+        "B": [("a", "c"), ("b", "d"), ("c", "e"), ("z", "f")],
+        "C": [("c", "c"), ("d", "e")],
+        "D": [("c",), ("w",)],
+    }) == {("a",), ("c",)}
+
+
+def test_same_quantified_name_in_two_conjuncts_plan():
+    """∃y B(x, y) ∧ ∃y E(x, y): the two y are different variables."""
+    B, E = Symbol("B"), Symbol("E")
+    x, y = Symbol("x"), Symbol("y")
+    formula = Conjunction((
+        ExistentialPredicate(y, B(x, y)), ExistentialPredicate(y, E(x, y))
+    ))
+    assert _plan_result_xs(formula, {
+        "B": [("a", 1), ("b", 1)],
+        "E": [("b", 2), ("c", 1)],
+    }) == {("b",)}
 
 
 def test_extract_probabilistic_root_variables_no_probabilistic_atom():
@@ -1567,12 +1617,14 @@ def test_deterministic_union_with_an_existential_in_one_disjunct():
     A, B, S, Z, ans = (Symbol(n) for n in ("A", "B", "S", "Z", "ans"))
     x, y = Symbol("x"), Symbol("y")
     cpl_program = CPLogicProgram()
-    cpl_program.add_extensional_predicate_from_tuples(A, [("a",)])
+    cpl_program.add_extensional_predicate_from_tuples(
+        A, [("a",), ("e",)]
+    )
     cpl_program.add_extensional_predicate_from_tuples(
         B, [("a", "c"), ("b", "c"), ("b", "d")]
     )
     cpl_program.add_probabilistic_facts_from_tuples(
-        S, [(0.5, "a"), (0.3, "b")]
+        S, [(0.5, "a"), (0.3, "b"), (0.2, "c"), (0.1, "e")]
     )
     cpl_program.walk(Union((
         Implication(Z(x), Conjunction((A(x), S(x)))),
@@ -1581,7 +1633,7 @@ def test_deterministic_union_with_an_existential_in_one_disjunct():
     query = Implication(ans(x), Z(x))
     result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
     assert testing.eq_prov_relations(result, testing.make_prov_set(
-        [(0.5, "a"), (0.3, "b")], ("_p_", "x")
+        [(0.5, "a"), (0.3, "b"), (0.1, "e")], ("_p_", "x")
     ))
 
 
