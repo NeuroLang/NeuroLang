@@ -143,11 +143,16 @@ def replicate_sums(outcomes, ratios):
     with the outcomes, to sum them, would take ``n`` rows per outcome.
     """
     index = pd.MultiIndex.from_frame(outcomes)
+    if index.nlevels == 1:
+        index = index.get_level_values(0)
     replicates = range(len(ratios))
 
     def sums(*columns) -> AbstractSet[Tuple[int, float]]:
         *outcome, values = columns
-        positions = index.get_indexer(pd.MultiIndex.from_arrays(outcome))
+        positions = index.get_indexer(
+            outcome[0] if len(outcome) == 1
+            else pd.MultiIndex.from_arrays(outcome)
+        )
         totals = ratios[:, positions] @ values.to_numpy(dtype=float)
         return tuple(zip(replicates, totals.tolist()))
 
