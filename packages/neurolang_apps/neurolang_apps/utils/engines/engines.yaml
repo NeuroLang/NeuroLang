@@ -591,7 +591,7 @@ engines:
       activates the voxels within {kernel_radius_mm} mm of its peaks.
     requires_mni_mask: true
     use_base_symbols: true
-    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold]
+    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold, hypergeometric_pvalue, gpd_fit, gpd_pvalue]
     python_init_options:
       # Peaks whose coordinate space is neither MNI nor Talairach
       # (Neurosynth's UNKNOWN: 53,878 peaks of 1,832 studies; NeuroStore's
@@ -634,6 +634,9 @@ engines:
     # are equal only up to the float precision, and a tie counts as
     # exceeding.  It is written once here, for the queries of
     # doc/tutorial_neurosynth_tests.rst, rather than in each of them.
+    # The fact gpd_tail_fraction is the fraction of the permutation maxima
+    # whose tail the generalized Pareto fit takes: Knijnenburg et al. and
+    # Winkler et al. fit the top of the permutation distribution.
     datalog_init: |
       study_with_peaks(s) :- peak_reported(i, j, k, s).
       mentions(s, t) :- term_in_study_tfidf(s, t, v), (v > 0.03)
@@ -644,6 +647,7 @@ engines:
       p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
       p_term(t, PROB) :- term_in_study(s, t) & selected_study(s)
       fwe_tie_tolerance(0.000000001)
+      gpd_tail_fraction(0.1)
       term_studies(t, count(s)) :- term_in_study(s, t)
       p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))
       p_any_voxel_given_t(t, PROB) :- (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))

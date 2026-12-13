@@ -222,10 +222,68 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
+def _builtin_hypergeometric_pvalue(x, total, successes, draws) -> float:
+    """Return the one-sided p-value P(X >= *x*) of the hypergeometric
+    distribution of the number X of the *draws* studies, drawn without
+    replacement out of *total*, that are among the *successes*: the
+    exact test of Fisher, the null of a permutation test of labels."""
+    from scipy.stats import hypergeom
+
+    return float(hypergeom.sf(
+        int(x) - 1, int(total), int(successes), int(draws)))
+
+
+def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float):
+    """Return (u, sigma, xi, rate) of the generalized Pareto tail of
+    *maxima*, the statistics of a permutation test: u is their 1 -
+    *fraction* quantile, and sigma and xi are fitted by maximum likelihood
+    to the excesses over u, with rate the fraction of the maxima above it
+    (an aggregation: in the head of a rule, over the maxima).  When the
+    support of the fit ends before *largest*, the largest statistic of the
+    data, it is fitted again with a support that ends after it, by one
+    excess spacing, so that no p-value is 0 (Peschel et al., 2026)."""
+    from scipy.optimize import minimize
+    from scipy.stats import genpareto
+
+    m = np.asarray(list(maxima), dtype=float)
+    # Bound in the body of the rule, *fraction* and *largest* arrive as
+    # a column, constant over the group.
+    fraction, largest = (float(np.ravel(a)[0]) for a in (fraction, largest))
+    u = float(np.quantile(m, 1 - fraction))
+    y = m[m > u] - u
+    top = max(largest, m.max()) - u
+    xi, _, sigma = genpareto.fit(y, floc=0)
+    if xi < 0 and -sigma / xi <= top:
+        reach = top * (1 + 1 / len(y))
+        best = minimize(
+            lambda q: -genpareto.logpdf(y, q[0], scale=q[1]).sum(),
+            [xi, -xi * reach], method="SLSQP", bounds=[(None, 0), (0, None)],
+            constraints={"type": "ineq", "fun": lambda q: q[1] + q[0] * reach},
+        )
+        xi, sigma = best.x
+    return u, float(sigma), float(xi), len(y) / len(m)
+
+
+def _builtin_gpd_pvalue(fit, z) -> float:
+    """Return the p-value of the statistic *z* in the tail *fit*, the
+    (u, sigma, xi, rate) of ``gpd_fit``: rate times the survival of the
+    generalized Pareto distribution of the excess z - u, and 1 when z is
+    not above u, where the tail says nothing (use the empirical p-value)."""
+    from scipy.stats import genpareto
+
+    u, sigma, xi, rate = fit
+    if float(z) <= u:
+        return 1.0
+    return float(rate * genpareto.sf(float(z) - u, xi, scale=sigma))
+
+
 BUILTIN_SYMBOLS: Dict[str, object] = {
     "exp": np.exp,
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
+    "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
+    "gpd_fit": _builtin_gpd_fit,
+    "gpd_pvalue": _builtin_gpd_pvalue,
     "log": np.log,
     "startswith": _builtin_startswith,
     # String and numeric functions of SPARQL, e.g. for RDF engines.
