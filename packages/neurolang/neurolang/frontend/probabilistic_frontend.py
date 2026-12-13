@@ -964,8 +964,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             )
         query_pred_symb = predicate.expression.functor
         query_pred_args = predicate.expression.args
-        if is_probabilistic_predicate_symbol(query_pred_symb, self.program_ir):
-            raise self._probabilistic_query_error(predicate.expression)
+        with self._rewritten_with_ontology(tuple(iter_implications(
+            self.program_ir.symbol_table.get(query_pred_symb)
+        ))):
+            if is_probabilistic_predicate_symbol(
+                query_pred_symb, self.program_ir
+            ):
+                raise self._probabilistic_query_error(predicate.expression)
 
         # The probabilistic query path (below) assumes the predicate functor
         # maps to a rule entry (Union.formulas) in the program_ir symbol
@@ -1617,44 +1622,47 @@ class NeurolangPDL(QueryBuilderDatalog):
         :class:`~neurolang.frontend.show_ra.ShowRAStratumSolver`.
         """
         with self._rewritten_with_ontology(query) as added:
-            idbs = stratify_program(query, self.program_ir)
-            det_idb = idbs.get("deterministic", Union(tuple()))
-            prob_idb = idbs.get("probabilistic", Union(tuple()))
-            postprob_idb = idbs.get("post_probabilistic", Union(tuple()))
-            if query is not None:
-                readers = prob_idb.formulas + postprob_idb.formulas
-                if "__constraints__" in self.symbol_table:
-                    # the connector's rules are added to the deterministic
-                    # ones (_solve_deterministic_stratum): not restricted
-                    if getattr(self, "connector_symbol", None) is not None:
-                        readers += tuple(
-                            rule for rule in get_list_of_intensional_rules(
-                                self.program_ir
-                            )
-                            if self.connector_symbol.expression in (
-                                atom.functor for atom in
-                                extract_logic_atoms(rule.antecedent)
-                            )
+            solution = self._solve_strata(query, show_ra, stratum_solver)
+        for symbol in added & solution.keys():
+            del solution[symbol]
+        return solution
+
+    def _solve_strata(self, query=None, show_ra=False, stratum_solver=None):
+        """Solve the strata of the program, restricted to ``query``."""
+        idbs = stratify_program(query, self.program_ir)
+        det_idb = idbs.get("deterministic", Union(tuple()))
+        prob_idb = idbs.get("probabilistic", Union(tuple()))
+        postprob_idb = idbs.get("post_probabilistic", Union(tuple()))
+        if query is not None:
+            readers, kept = prob_idb.formulas + postprob_idb.formulas, ()
+            if "__constraints__" in self.symbol_table:
+                # the ontology's constraints rewrite the deterministic
+                # rules, and its connector's rules are added to them
+                # (_solve_deterministic_stratum): neither is restricted
+                kept = self.program_ir.constraints()._symbols
+                if getattr(self, "connector_symbol", None) is not None:
+                    readers += tuple(
+                        rule for rule in get_list_of_intensional_rules(
+                            self.program_ir
                         )
-                det_idb = self._restricted_rules(
-                    det_idb,
-                    query if isinstance(query, (list, tuple)) else (query,),
-                    readers,
-                )
-            if stratum_solver is None:
-                stratum_solver = self._stratum_solver(
-                    show_ra_options(show_ra)
-                )
-            solution = stratum_solver.deterministic(det_idb)
-            if prob_idb.formulas:
-                solution = stratum_solver.probabilistic(solution, prob_idb)
-            if postprob_idb.formulas:
-                solution = stratum_solver.postprobabilistic(
-                    solution, postprob_idb
-                )
-            for symbol in added & solution.keys():
-                del solution[symbol]
-            return solution
+                        if self.connector_symbol.expression
+                        in rule.antecedent._symbols
+                    )
+            det_idb = self._restricted_rules(
+                det_idb,
+                query if isinstance(query, (list, tuple)) else (query,),
+                readers, kept,
+            )
+        if stratum_solver is None:
+            stratum_solver = self._stratum_solver(show_ra_options(show_ra))
+        solution = stratum_solver.deterministic(det_idb)
+        if prob_idb.formulas:
+            solution = stratum_solver.probabilistic(solution, prob_idb)
+        if postprob_idb.formulas:
+            solution = stratum_solver.postprobabilistic(
+                solution, postprob_idb
+            )
+        return solution
 
     def _stratum_solver(self, show_ra_opts):
         """Return the stratum solver for the ShowRAOptions (or None)."""
@@ -1705,7 +1713,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         Yields the predicates the rewriting adds, those of the chased
         constraints and their copies, which are not in the solution.
         """
-        if "__constraints__" not in self.symbol_table:
+        if _constraints_of(self) is None:
             yield frozenset()
             return
         rules = reachable_code_from_query(query, self.program_ir)
@@ -1915,19 +1923,18 @@ class NeurolangPDL(QueryBuilderDatalog):
         maxsize=32, valid_while=_constraints_of,
     )
     def _rewrite_idb(self, idb, holds, stored):
-        """Xrewrite the rules ``idb`` against ontology constraints,
-        LRU-cached per instance.
+        """Xrewrite idb against ontology constraints, LRU-cached per instance.
 
         Only the constraints whose antecedent can hold, from their
         predicates ``holds`` with facts or rules, are used. ``stored`` are
         the predicates with facts, which the chased constraints cannot
         derive into (see ``chase_rules``).
 
-        Only the rewriting is cached: the connector rules that
-        _solve_deterministic_stratum adds read the live program_ir, so EDB
-        added after load_ontology() remains visible. The cache is
-        invalidated when the constraints change (an ontology is loaded, a
-        scope is popped).
+        Only the Xrewrite step is cached. The connector_rules scan that follows
+        in _solve_deterministic_stratum accesses live program_ir and is NOT
+        cached, so EDB added after load_ontology() remains visible.
+        Cache is invalidated when the constraints change (an ontology is
+        loaded, a scope is popped).
         """
         return self._rewrite_program_with_ontology(idb, holds, stored)
 

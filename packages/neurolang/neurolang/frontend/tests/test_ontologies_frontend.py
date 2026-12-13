@@ -15,6 +15,7 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
 )
 from nl_expr.expressions import Constant, Symbol
+from nl_core.probabilistic.exceptions import UnsupportedQueryError
 from ...frontend import NeurolangPDL
 
 
@@ -620,6 +621,30 @@ def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
     assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
         ('Lab',): 1.0, ('Physics',): 0.3
     }
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_probabilistic_facts_from_tuples([(0.4, 'Lab')], name='Unit')
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Lab',): 0.4, ('Physics',): 1.0
+    }
+
+
+def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
+    """A query without PROB whose rewriting reads probabilistic facts is
+    unsupported, with or without the ontology's constraints."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    with pytest.raises(UnsupportedQueryError):
+        nl.execute_datalog_program("ans(x) :- headOf(x, y), Unit(y)")
+
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Lab',)], name='Lab')
+    nl.execute_datalog_program("Unit(x) :- Lab(x)")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
+    with pytest.raises(UnsupportedQueryError):
+        nl.execute_datalog_program("ans(y) :- Unit(y)")
 
 
 def test_probabilistic_query_through_a_rule_reading_an_ontology_class():

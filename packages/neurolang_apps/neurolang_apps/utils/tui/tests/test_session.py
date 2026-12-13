@@ -1080,6 +1080,7 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     for when a query reads them; a confined server asks only the endpoints
     its admin allows."""
     import json
+    import urllib.parse
 
     from neurolang.confine import CONFINE_ENV, ENDPOINTS_ENV
     from neurolang_apps.utils import sparql_endpoint
@@ -1097,7 +1098,8 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         if "label" not in query:
             queries.append(query)
             row = {"v0": {"type": "uri", "value": f"{EX}e9"}}
-            if "VALUES+%3Fc" in query:  # the classes asked together
+            # the classes asked together
+            if "VALUES ?c" in urllib.parse.unquote_plus(query):
                 row["c"] = {"type": "uri", "value": f"{EX}Employee"}
             rows = [row]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
