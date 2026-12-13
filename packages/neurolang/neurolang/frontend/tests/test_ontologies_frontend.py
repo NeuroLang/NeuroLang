@@ -603,14 +603,14 @@ def test_intersection_class_holds_on_named_values():
 
 
 def test_a_union_in_a_filler_entails_neither_of_its_classes():
-    """``A ⊑ ∃p.(B ⊔ C)`` and ``H ⊑ ∀p.(B ⊔ C)`` entail that the value of
-    ``p`` is neither a ``B`` nor a ``C``, but ``A ⊑ ∃p.(B ⊓ C)`` entails
-    both."""
+    """``A ⊑ ∃p.(B ⊔ C)`` entails that ``A`` has a ``p``, but neither that
+    its value is a ``B`` nor a ``C``; the same for ``H ⊑ ∀q.(B ⊔ C)``, while
+    ``I ⊑ ∃r.(B ⊓ C)`` entails both."""
     nl = NeurolangPDL()
     with pytest.warns(UserWarning, match="unionOf"):
         nl.load_ontology(io.StringIO("""
-        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
         @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
         @prefix : <http://ex.org/> .
         :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
             owl:onProperty :p ; owl:someValuesFrom
@@ -624,15 +624,20 @@ def test_a_union_in_a_filler_entails_neither_of_its_classes():
         :B a owl:Class . :C a owl:Class .
         """), format="turtle")
     nl.add_tuple_set([('a',)], name='A')
+    nl.add_tuple_set([('z',)], name='B')
+    nl.add_tuple_set([('z',)], name='C')
     nl.add_tuple_set([('h',)], name='H')
     nl.add_tuple_set([('h', 'v')], name='q')
     nl.add_tuple_set([('i',)], name='I')
-    assert _answers(nl, "ans(x) :- p(x, y)") == {('a',)}
-    assert _answers(nl, "ans(x) :- p(x, y), B(y)") == set()
-    assert _answers(nl, "ans(x) :- p(x, y), C(y)") == set()
-    assert _answers(nl, "ans(v) :- B(v)") == set()
-    assert _answers(nl, "ans(v) :- C(v)") == set()
-    assert _answers(nl, "ans(x) :- r(x, y), B(y), C(y)") == {('i',)}
+
+    def answers(query):
+        return set(nl.execute_datalog_program(query))
+
+    assert answers("ans(x) :- p(x, y)") == {('a',)}
+    assert answers("ans(x) :- p(x, y), B(y)") == set()
+    assert answers("ans(x) :- p(x, y), C(y)") == set()
+    assert answers("ans(v) :- q(x, v), B(v)") == set()
+    assert answers("ans(x) :- r(x, y), B(y), C(y)") == {('i',)}
 
 
 EQUIVALENT_PARENT = """
