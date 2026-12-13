@@ -150,7 +150,11 @@ def _get_program_deterministic_symbols(program):
             for atom in extract_logic_atoms(formula.antecedent)
             if atom.functor not in program.symbol_table
         )
-    return det_symbs
+    # one with rules or probabilistic facts is typed by them
+    return det_symbs - program.probabilistic_predicate_symbols - {
+        rule.consequent.functor
+        for rule in get_list_of_intensional_rules(program)
+    }
 
 
 def _get_idb_type_already_classified(pred_symb, grpd_symbs):
