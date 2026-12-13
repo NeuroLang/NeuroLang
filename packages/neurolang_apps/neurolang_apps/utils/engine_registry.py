@@ -108,6 +108,7 @@ import functools
 import re
 import sys
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import (
     TYPE_CHECKING, Any, Callable, Dict, Iterable, List, NamedTuple, Optional,
@@ -222,10 +223,21 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
+@dataclass(frozen=True, eq=False)
+class _AdjustedTable:
+    """The p-values of a group and their adjusted p-values, as
+    ``fdr_adjust`` returns them.  It is compared and hashed by identity:
+    a column of it, as in the body of a rule, is hashed row by row, and
+    that of a tuple of the p-values of a brain is not cheap."""
+
+    p_values: tuple
+    adjusted: tuple
+
+
 def _builtin_fdr_adjust(p_values: Iterable):
     """Return the Benjamini-Hochberg adjusted p-values of *p_values*, the
-    m p-values of a group, as a table (distinct p-values, adjusted
-    p-values), both sorted: the adjusted p-value min over j >= i of
+    m p-values of a group, as a table of the distinct p-values and
+    their adjusted p-values, both sorted: the adjusted p-value min over j >= i of
     min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg, 1995,
     doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values have the
     largest rank among them (an aggregation: in the head of a rule, over
@@ -235,21 +247,21 @@ def _builtin_fdr_adjust(p_values: Iterable):
     ranks = np.append(first[1:], len(p))
     adjusted = np.minimum.accumulate(
         np.minimum(1.0, len(p) * distinct / ranks)[::-1])[::-1]
-    return tuple(distinct.tolist()), tuple(adjusted.tolist())
+    return _AdjustedTable(tuple(distinct.tolist()), tuple(adjusted.tolist()))
 
 
 def _builtin_fdr_adjusted(table, p):
     """Return the adjusted p-value of *p*, a number or a column
-    (``columnwise``), in *table*, the (distinct p-values, adjusted
-    p-values) of ``fdr_adjust`` of the group that contains it.  A test is
-    significant at the false discovery rate alpha when this is at most
-    alpha, as when ``fdr_threshold`` keeps it."""
+    (``columnwise``), in *table*, the table of ``fdr_adjust`` of the group
+    that contains it.  A test is significant at the false discovery rate
+    alpha when this is at most alpha, as when ``fdr_threshold`` keeps it."""
     import pandas as pd
 
     if isinstance(table, pd.Series):
         # The table of the group, the same on all the rows of a column.
         table = table.iloc[0]
-    distinct, adjusted = (np.asarray(t, dtype=float) for t in table)
+    distinct, adjusted = (
+        np.asarray(t, dtype=float) for t in (table.p_values, table.adjusted))
     q = adjusted[np.searchsorted(distinct, np.asarray(p, dtype=float))]
     return q if q.shape else float(q)
 
