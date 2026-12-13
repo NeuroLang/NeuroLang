@@ -863,7 +863,9 @@ def check_live(entry, options):
     if isinstance(entry.get("text_languages"), str):
         raise EndpointError("text_languages is a list of language tags, "
                             "not a string")
-    if limits_of(entry)["path_unbound"] not in PATH_UNBOUND:
+    if not isinstance(limits["paths"], bool):
+        raise EndpointError(f"paths is true or false: {limits['paths']!r}")
+    if limits["path_unbound"] not in PATH_UNBOUND:
         raise EndpointError(
             f"path_unbound is one of {', '.join(PATH_UNBOUND)}"
         )

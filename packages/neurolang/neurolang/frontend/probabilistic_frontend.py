@@ -1045,7 +1045,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             return
         with self.scope:
             if close:
-                self._close_on_demand_paths(bodies)
+                self._close_on_demand_paths(bodies, closures)
             if open_world:
                 self._rewrite_open_world_negations(open_world)
             yield

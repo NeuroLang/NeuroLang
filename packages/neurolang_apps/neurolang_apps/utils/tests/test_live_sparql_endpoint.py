@@ -2024,6 +2024,12 @@ def test_path_unbound_is_refused_if_it_is_not_known(endpoint, tmp_path):
         _paths_session(endpoint, tmp_path, path_unbound="sometimes")
 
 
+@pytest.mark.parametrize("paths", ["false", 0, None])
+def test_paths_is_refused_if_it_is_not_a_boolean(endpoint, tmp_path, paths):
+    with pytest.raises(EndpointError, match="paths is true or false"):
+        _paths_session(endpoint, tmp_path, paths=paths)
+
+
 LIVE = "NEUROLANG_LIVE_WIKIDATA"
 WIKIDATA = "https://query.wikidata.org/sparql"
 P279 = "http://www.wikidata.org/prop/direct/P279"
