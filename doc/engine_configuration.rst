@@ -751,7 +751,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
    retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
    retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
-   refused_statuses: [400, 413, 414, 422]  # the HTTP statuses of a refused query: a join asked at once then falls back to its atoms (any other failure is the user's)
+   refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph): a join asked at once then falls back to its atoms (a time limit, a dropped connection, a 429 or 503 is the user's)
    row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
    max_rows: 100000        # the most rows a live relation asks of the endpoint
    batch_iris: 1000        # classes or properties asked together in one query
@@ -774,7 +774,9 @@ longer), and ``user_agent`` names the client (change it to give a contact).
 A reply of status ``retry_statuses`` (429, 503) that gives a ``Retry-After``
 in seconds is waited for, at most ``retry_after_max`` s, and asked again,
 ``retries`` times at most, else it is an error; one without a
-``Retry-After`` is an error at once.  An endpoint that caps its answers
+``Retry-After`` (or with one that is not a number of seconds, as a date, or
+is negative) is an error at once.  A request thus waits (``retries`` + 1) *
+``timeout`` + ``retries`` * ``retry_after_max`` seconds at most.  An endpoint that caps its answers
 tells its cap in the header ``row_cap_header`` (DBpedia: ``X-SPARQL-MaxRows:
 10000``): a reply of that many rows or more may be cut, and is an error.
 
@@ -800,7 +802,8 @@ language, matching it; a join asked at once (below) binds the constant of
 each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
 by index, except in a negation (a text there is compared by value, so
 the join is not asked at once); when a join falls back to its atoms
-(the endpoint refuses it, with a status of ``refused_statuses``, or answers
+(the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
+414, 422, 500), or answers
 more than ``max_rows``; a timeout or a failure of the endpoint is an error,
 not asked again by atoms), a text constant of an atom whose
 relation another atom reads without a constant is compared by value, so

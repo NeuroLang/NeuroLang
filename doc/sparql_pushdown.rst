@@ -31,10 +31,11 @@ Where it sits
 If the walker raises ``NotPushed`` (the reason is logged: *not asked in one
 query (...)*), the part is not asked as a whole and its atoms are asked one
 by one, by ``LiveSet.rows``, with their constants in ``VALUES``.  The same
-happens if the endpoint refuses the query (an HTTP 400), answers more than
+happens if the endpoint refuses the query (an HTTP status of ``refused_statuses``: 400, 413,
+414, 422, and 500, with which Virtuoso and Blazegraph reject a heavy query), answers more than
 ``max_rows`` rows, or answers a column of values of different types; the log then says
-*the join falls back to its atoms*.  A timeout, a rate limit or a failure
-of the endpoint does not: it is the error of the query, for asking the atoms
+*the join falls back to its atoms*.  A timeout, a dropped connection, a rate limit (429, 503) or another
+failure of the endpoint does not: it is the error of the query, for asking the atoms
 would spend the time of the endpoint again.  An atom alone is not a plan: it is
 asked with its constants unless it has a text condition, a negation or an
 aggregation.
