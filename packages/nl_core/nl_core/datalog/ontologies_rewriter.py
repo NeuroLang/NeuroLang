@@ -17,6 +17,7 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import (
     ExtractFreeVariablesWalker,
+    extract_conjuncts,
     extract_logic_free_variables,
 )
 from nl_expr.logic.transformations import (
@@ -24,7 +25,11 @@ from nl_expr.logic.transformations import (
     LogicExpressionWalker,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
-from .expression_processing import extract_logic_atoms
+from .expression_processing import (
+    conjunct_if_needed,
+    extract_logic_atoms,
+    extract_logic_predicates,
+)
 from .constraints_representation import open_world_negations
 from .ontologies_parser import RightImplication
 
@@ -60,10 +65,11 @@ def constraints_that_can_hold(constraints, holds):
 
 def valued_rules(constraints, holds, rules):
     """
-    Return the ``rules`` without an atom over a consequent of the
-    ``constraints`` that has no values, the predicates with values, from
-    ``holds`` and the heads of these rules, and the constraints without
-    existential variables that can hold from them.
+    Return the ``rules`` without a positive atom over a consequent of the
+    ``constraints`` that has no values, and without the negated atoms over
+    them, which hold, the predicates with values, from ``holds`` and the
+    heads of these rules, and the constraints without existential
+    variables that can hold from them.
     """
     without_existentials = {
         name: {s for s in sigmas if not _existential_variables(s)}
@@ -78,8 +84,20 @@ def valued_rules(constraints, holds, rules):
             for sigma in sigmas if sigma.consequent.functor.name not in full
         } - valued
         kept = [
-            rule for rule in rules if not unvalued & {
-                atom.functor for atom in extract_logic_atoms(rule.antecedent)
+            rule.apply(rule.consequent, conjunct_if_needed(tuple(
+                conjunct for conjunct in extract_conjuncts(rule.antecedent)
+                if not (
+                    isinstance(conjunct, Negation)
+                    and unvalued & {
+                        atom.functor
+                        for atom in extract_logic_atoms(conjunct)
+                    }
+                )
+            )))
+            for rule in rules if not unvalued & {
+                predicate.functor
+                for predicate in extract_logic_predicates(rule.antecedent)
+                if isinstance(predicate, FunctionApplication)
             }
         ]
         heads = {
@@ -93,9 +111,10 @@ def chase_rules(constraints, holds, rules, edb):
     """
     Return ``rules`` with, as Datalog rules, the ``constraints`` without
     existential variables that can hold from ``holds`` and that ``rules``
-    depend on, as ``valued_rules`` keeps them. A predicate of ``edb`` these
-    derive is replaced by a copy of its facts, as a rule cannot derive
-    into it.
+    depend on, as ``valued_rules`` keeps them. A predicate these derive that
+    is in ``edb``, those with facts, extensional or probabilistic, or that
+    no rule of ``rules`` defines is replaced by a fresh one, which copies
+    its facts if it has them: a rule cannot derive into them.
     """
     rules, _, full = valued_rules(constraints, holds, rules)
     chase, seen, todo = [], set(), list(rules)
@@ -112,11 +131,15 @@ def chase_rules(constraints, holds, rules, edb):
     heads = {
         rule.consequent.functor: rule.consequent for rule in rules + chase
     }
-    copies = {p.name: Symbol.fresh() for p in heads if p in edb}
+    defined = {rule.consequent.functor for rule in rules}
+    copies = {
+        p.name: Symbol.fresh() for p in heads if p in edb or p not in defined
+    }
     copy_rules = []
     for name, copy in copies.items():
-        args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
-        copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
+        if Symbol(name) in edb:
+            args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
+            copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
     return tuple(
         ReplaceSymbolWalker(copies).walk(Union(tuple(rules) + tuple(chase)))
         .formulas

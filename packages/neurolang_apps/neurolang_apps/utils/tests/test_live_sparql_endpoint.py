@@ -196,7 +196,7 @@ def test_the_subclasses_of_the_ontology_apply(nl, endpoint):
     assert set(nl.execute_datalog_program("ans(x) :- Employee(x)")) == {
         (f"{EX}e1",), (f"{EX}e2",), (f"{EX}m1",)
     }
-    assert len(endpoint.selects) == 2  # Employee and Manager
+    assert len(endpoint.selects) == 1  # Employee and Manager, together
 
 
 def test_the_relations_rules_read_are_asked_together(nl, endpoint):
