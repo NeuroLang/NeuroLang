@@ -125,6 +125,7 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         if self.enclosing_scope is not None:
             ret.update(self.enclosing_scope.symbols_by_type(type_))
 
+        own = dict()
         for t in self.types():
             if (
                 t is type_ or (
@@ -133,7 +134,10 @@ class TypedSymbolTable(collections.abc.MutableMapping):
                     is_leq_informative(t, type_)
                 )
             ):
-                ret.update(self._symbols_by_type[t])
+                own.update(self._symbols_by_type[t])
+        ret.update(own)
+        for key in self._symbols.keys() - own.keys():
+            ret.pop(key, None)  # bound here as of another type: shadowed
 
         return ret
 
