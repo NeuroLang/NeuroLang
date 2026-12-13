@@ -399,8 +399,8 @@ of the term activate (``p_a_given_t`` has a row only for these),
 :math:`N` and :math:`n_T`, the :math:`p_v = 1` of the other voxels of
 ``p_a``, which the negation selects, and :math:`m`.  The
 studies of the term can also be read from the probabilities, as
-:math:`n_T = N\, P(T)`, with ``p_term('pain', pt)`` and ``pt * n_all`` in
-place of ``n_term``, which the assistant's queries do.
+:math:`n_T = N\, P(T)`: ``p_term('pain', pt)`` in place of ``n_term(n)``,
+and ``pt * n_all`` in place of ``n``, as the assistant's queries do.
 
 The voxels with a false discovery rate of 0.05, the default, are found
 in two rules.  ``fdr_adjust(p)`` is an aggregation in a rule head: it
