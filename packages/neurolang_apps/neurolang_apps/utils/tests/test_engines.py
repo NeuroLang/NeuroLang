@@ -584,8 +584,15 @@ def neurosynth_toy_engine(term):
         [(s,) for s in range(n_studies)], name="selected_study")
     nl.execute_datalog_program(
         "p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)\n"
+        "p_term(t, PROB) :- term_in_study(s, t) & selected_study(s)\n"
         "p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & "
         "selected_study(s)) // (term_in_study(s, t) & selected_study(s))")
+    # The exact test of the engine, over the probabilities above.
+    nl.execute_datalog_program("\n".join(
+        line.strip() for line in engine_registry.get_engine_config(
+            "neurosynth")["datalog_init"].splitlines()
+        if line.strip().startswith(("study_count", "term_hit",
+                                    "association_pvalue"))))
     return nl, hit, n_term
 
 

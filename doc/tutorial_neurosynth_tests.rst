@@ -423,6 +423,20 @@ moot)::
 
     ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
 
+The ``neurosynth`` and ``neurostore`` engines predefine these rules as
+``association_pvalue(term, i, j, k, p)``, over the probabilities ``p_term``,
+``p_a`` and ``p_a_given_t`` alone, the study counts of the test being their
+products with the number of studies, ``study_count``: :math:`x_v = n_T\,
+P(A_v \mid T)`, :math:`K_v = N\, P(A_v)` and :math:`n_T = N\, P(T)`.  The
+voxels of no study of the term have :math:`p_v = 1`.  The two corrections
+above are then::
+
+    fdr_table(fdr_adjust(p)) :- association_pvalue('pain', i, j, k, p)
+    ans(i, j, k, q) :- association_pvalue('pain', i, j, k, p), fdr_table(f), (q == fdr_adjusted(f, p)), (q <= 0.05)
+
+    n_tested(count(i, j, k)) :- association_pvalue('pain', i, j, k, p)
+    ans(i, j, k, p_fwe) :- association_pvalue('pain', i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
+
 This FDR rule is the default test of the engines' assistant.  These rules were
 checked against scipy's Fisher exact test
 (``scipy.stats.fisher_exact``) and the corrections computed with numpy on
