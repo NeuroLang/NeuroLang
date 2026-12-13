@@ -22,14 +22,14 @@ Unreleased
 - ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
   query: an engine declares the template ``add_resampling(name, choice,
   scheme="subsample")``, and each size used, such as the number of studies of
-  a term, draws its replicates once, kept for the next query of that size.
+  a term, draws its replicates once, kept for the next query of that size.  ``resampling_options`` keeps the
+  options of every resampling.
 
 - ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
   keep ``k`` outcomes of the choice, without replacement, and weight the
   others 0: with the uniform choice of a study and ``k`` the number of
   studies of a term, ``RESAMPLE`` computes the label-permutation null of
-  ``P(hit | term)`` (Nichols and Holmes, 2002).  ``resampling_options``
-  keeps the options of every resampling.  Subsets of different sizes
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
   drawn with the same seed are nested: each size is a valid null for its own
   set, but the replicates of two sizes joined on ``b`` are not the
   permutation null of a contrast.  ``RESAMPLE`` over a choice of one
