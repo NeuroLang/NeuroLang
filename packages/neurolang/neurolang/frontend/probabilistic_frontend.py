@@ -123,6 +123,7 @@ from nl_core.probabilistic.query_resolution import (
 )
 from nl_core.probabilistic.stratification import (
     get_list_of_intensional_rules,
+    reachable_code_from_query,
     stratify_program,
 )
 from nl_core.probabilistic.weighted_model_counting import (
@@ -1615,40 +1616,45 @@ class NeurolangPDL(QueryBuilderDatalog):
         :class:`StratumSolver` or, if ``show_ra`` requests it, a
         :class:`~neurolang.frontend.show_ra.ShowRAStratumSolver`.
         """
-        idbs = stratify_program(query, self.program_ir)
-        det_idb = idbs.get("deterministic", Union(tuple()))
-        prob_idb = idbs.get("probabilistic", Union(tuple()))
-        postprob_idb = idbs.get("post_probabilistic", Union(tuple()))
-        if query is not None:
-            readers, kept = prob_idb.formulas + postprob_idb.formulas, ()
-            if "__constraints__" in self.symbol_table:
-                # the ontology's constraints rewrite the deterministic
-                # rules, and its connector's rules are added to them
-                # (_solve_deterministic_stratum): neither is restricted
-                kept = self.program_ir.constraints()._symbols
-                if getattr(self, "connector_symbol", None) is not None:
-                    readers += tuple(
-                        rule for rule in get_list_of_intensional_rules(
-                            self.program_ir
+        with self._rewritten_with_ontology(query) as added:
+            idbs = stratify_program(query, self.program_ir)
+            det_idb = idbs.get("deterministic", Union(tuple()))
+            prob_idb = idbs.get("probabilistic", Union(tuple()))
+            postprob_idb = idbs.get("post_probabilistic", Union(tuple()))
+            if query is not None:
+                readers = prob_idb.formulas + postprob_idb.formulas
+                if "__constraints__" in self.symbol_table:
+                    # the connector's rules are added to the deterministic
+                    # ones (_solve_deterministic_stratum): not restricted
+                    if getattr(self, "connector_symbol", None) is not None:
+                        readers += tuple(
+                            rule for rule in get_list_of_intensional_rules(
+                                self.program_ir
+                            )
+                            if self.connector_symbol.expression in (
+                                atom.functor for atom in
+                                extract_logic_atoms(rule.antecedent)
+                            )
                         )
-                        if self.connector_symbol.expression
-                        in rule.antecedent._symbols
-                    )
-            det_idb = self._restricted_rules(
-                det_idb,
-                query if isinstance(query, (list, tuple)) else (query,),
-                readers, kept,
-            )
-        if stratum_solver is None:
-            stratum_solver = self._stratum_solver(show_ra_options(show_ra))
-        solution = stratum_solver.deterministic(det_idb)
-        if prob_idb.formulas:
-            solution = stratum_solver.probabilistic(solution, prob_idb)
-        if postprob_idb.formulas:
-            solution = stratum_solver.postprobabilistic(
-                solution, postprob_idb
-            )
-        return solution
+                det_idb = self._restricted_rules(
+                    det_idb,
+                    query if isinstance(query, (list, tuple)) else (query,),
+                    readers,
+                )
+            if stratum_solver is None:
+                stratum_solver = self._stratum_solver(
+                    show_ra_options(show_ra)
+                )
+            solution = stratum_solver.deterministic(det_idb)
+            if prob_idb.formulas:
+                solution = stratum_solver.probabilistic(solution, prob_idb)
+            if postprob_idb.formulas:
+                solution = stratum_solver.postprobabilistic(
+                    solution, postprob_idb
+                )
+            for symbol in added & solution.keys():
+                del solution[symbol]
+            return solution
 
     def _stratum_solver(self, show_ra_opts):
         """Return the stratum solver for the ShowRAOptions (or None)."""
@@ -1659,9 +1665,10 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _solve_deterministic_stratum(self, det_idb):
         '''Resolution of the deterministic stratum. In case there
         are entries in the symbol table under the key __constraints__,
-        a rewrite is performed and the resulting program is assigned
-        to the variable `current_program_rewritten` to provide a way
-        to access this information.
+        the program has been rewritten (see `_rewritten_with_ontology`)
+        and the resulting stratum is assigned to the variable
+        `current_program_rewritten` to provide a way to access this
+        information.
 
         In case connector_symbol has been defined, all rules derived
         from the ontology parsing are included in the program
@@ -1675,14 +1682,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         -------
         Result obtained after resolution of the deterministic stratum
         '''
-        added = set()
         if "__constraints__" in self.symbol_table:
-            heads = {rule.consequent.functor for rule in det_idb.formulas}
-            det_idb = self._rewrite_det_idb(det_idb, self._constraints_hold())
-            # The predicates of the chased constraints and their copies.
-            added = {
-                rule.consequent.functor for rule in det_idb.formulas
-            } - heads
             if self.connector_symbol is not None:
                 connector_rules = tuple(
                     [q
@@ -1692,24 +1692,76 @@ class NeurolangPDL(QueryBuilderDatalog):
                 det_idb = Union(det_idb.formulas + connector_rules)
             self.current_program_rewritten = det_idb
         chase = self.chase_class(self.program_ir, rules=det_idb)
-        solution = chase.build_chase_solution()
-        for symbol in added & solution.keys():
-            del solution[symbol]
-        return solution
+        return chase.build_chase_solution()
+
+    @contextlib.contextmanager
+    def _rewritten_with_ontology(self, query=None):
+        """
+        Within a scope where the rules ``query`` reaches, or all, are
+        replaced by their rewriting with the constraints of the ontologies,
+        as ``_open_world_scope`` does for negations. The program is then
+        stratified: the rewritings over probabilistic facts go to the
+        probabilistic stratum, the others to the deterministic one.
+        Yields the predicates the rewriting adds, those of the chased
+        constraints and their copies, which are not in the solution.
+        """
+        if "__constraints__" not in self.symbol_table:
+            yield frozenset()
+            return
+        rules = reachable_code_from_query(query, self.program_ir)
+        rewriting = self._rewrite_idb(
+            rules, self._constraints_hold(), self._predicates_with_facts()
+        )
+        by_head = collections.defaultdict(list)
+        for rule in rewriting.formulas:
+            by_head[rule.consequent.functor].append(rule)
+        with self.scope:
+            for head, head_rules in by_head.items():
+                self.program_ir.symbol_table[
+                    head.cast(UnionOfConjunctiveQueries)
+                ] = Union(tuple(head_rules))
+            # a predicate whose rewriting is dead has no rule: it is empty
+            dead = {
+                atom.functor: len(atom.args) for atom in (
+                    *(rule.consequent for rule in rules.formulas),
+                    *(
+                        atom for rule in rewriting.formulas
+                        for atom in extract_logic_atoms(rule.antecedent)
+                        if isinstance(atom.functor, Symbol)
+                        and atom.functor.is_fresh
+                        and atom.functor not in self.program_ir.symbol_table
+                    ),
+                ) if atom.functor not in by_head
+            }
+            for functor, arity in dead.items():
+                self.program_ir.add_extensional_predicate_from_tuples(
+                    functor, empty_relation(arity).value
+                )
+            yield by_head.keys() - {
+                rule.consequent.functor for rule in rules.formulas
+            }
+
+    def _predicates_with_facts(self):
+        """The predicates with facts, extensional or probabilistic."""
+        program = self.program_ir
+        return (
+            frozenset(program.extensional_database())
+            | program.pfact_pred_symbs | program.pchoice_pred_symbs
+        )
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
         symbol_table = self.program_ir.symbol_table
         return frozenset(
-            symbol for symbol in self.program_ir.constraints()._symbols
+            symbol for symbol in {
+                atom.functor
+                for constraint in self.program_ir.constraints().formulas
+                for atom in extract_logic_atoms(constraint)
+            }
             if not only_constraints(symbol_table.get(symbol, Union(())))
         )
 
     def _solve_probabilistic_stratum(self, solution, prob_idb):
-        if "__constraints__" in self.symbol_table:
-            prob_idb = self._rewrite_det_idb(
-                prob_idb, self._constraints_hold()
-            )
         CheckPredicateArities(self.program_ir).walk(prob_idb)
         pfact_edb = self.program_ir.probabilistic_facts()
         pchoice_edb = self.program_ir.probabilistic_choices()
@@ -1857,22 +1909,27 @@ class NeurolangPDL(QueryBuilderDatalog):
         return ir.Constant[AbstractSet](query_solution)
 
     @instance_lru_cache(
-        key_fn=lambda det_idb, holds: (frozenset(det_idb.formulas), holds),
+        key_fn=lambda idb, holds, stored: (
+            frozenset(idb.formulas), holds, stored
+        ),
         maxsize=32, valid_while=_constraints_of,
     )
-    def _rewrite_det_idb(self, det_idb, holds):
-        """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
+    def _rewrite_idb(self, idb, holds, stored):
+        """Xrewrite the rules ``idb`` against ontology constraints,
+        LRU-cached per instance.
 
         Only the constraints whose antecedent can hold, from their
-        predicates ``holds`` with facts or rules, are used.
+        predicates ``holds`` with facts or rules, are used. ``stored`` are
+        the predicates with facts, which the chased constraints cannot
+        derive into (see ``chase_rules``).
 
-        Only the Xrewrite step is cached. The connector_rules scan that follows
-        in _solve_deterministic_stratum accesses live program_ir and is NOT
-        cached, so EDB added after load_ontology() remains visible.
-        Cache is invalidated when the constraints change (an ontology is
-        loaded, a scope is popped).
+        Only the rewriting is cached: the connector rules that
+        _solve_deterministic_stratum adds read the live program_ir, so EDB
+        added after load_ontology() remains visible. The cache is
+        invalidated when the constraints change (an ontology is loaded, a
+        scope is popped).
         """
-        return self._rewrite_program_with_ontology(det_idb, holds)
+        return self._rewrite_program_with_ontology(idb, holds, stored)
 
     @instance_lru_cache(
         key_fn=lambda holds: holds, maxsize=4, valid_while=_constraints_of
@@ -1895,7 +1952,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         ).Xrewrite())
         return tuple(rules), frozenset(valued)
 
-    def _rewrite_program_with_ontology(self, deterministic_program, holds):
+    def _rewrite_program_with_ontology(self, program, holds, stored):
         """Xrewrite with the constraints that can hold, those without
         existential variables only on values they introduce; the chase
         applies the latter, as rules, to the named values, with the
@@ -1904,14 +1961,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         rewrite = OntologyRewriter(
             Union(sum((
                 _split_aggregation(rule, constraints)
-                for rule in deterministic_program.formulas
+                for rule in program.formulas
             ), ())),
             constraints, chased=True, holds=holds,
         ).Xrewrite()
         projecting, valued = self._projecting_rewritings(holds)
         return Union(chase_rules(
-            constraints, valued, tuple(rewrite) + projecting,
-            self.program_ir.extensional_database(),
+            constraints, valued, tuple(rewrite) + projecting, stored
         ))
 
     def add_probabilistic_facts_from_tuples(

@@ -12,6 +12,7 @@ from nl_expr.logic import Conjunction, Implication, Union
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    UnsupportedProgramError,
 )
 from nl_expr.expressions import Constant, Symbol
 from ...frontend import NeurolangPDL
@@ -595,9 +596,9 @@ def test_probabilistic_query_on_an_existential_of_probabilistic_facts():
     ) == {('Juan',): 0.7}
 
 
-def test_probabilistic_query_with_the_rewritings_independent_events():
-    """Ana is a Dean with probability 0.5 or heads Physics with 0.4: the
-    rewritings of the query are not exclusive, 1 - 0.5 * 0.6."""
+def test_probabilistic_query_disjunction_of_rewritings():
+    """The rewritings ``Dean(x)`` and ``headOf(x, y), Dept(y)`` overlap:
+    their disjunction is 1 - 0.5 * 0.6, not a sum."""
     nl = _dean_dept_unit()
     nl.add_probabilistic_facts_from_tuples([(0.5, 'Ana')], name='Dean')
     nl.add_probabilistic_facts_from_tuples(
@@ -609,9 +610,45 @@ def test_probabilistic_query_with_the_rewritings_independent_events():
     ) == {('Ana',): 0.7}
 
 
+def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
+    """``Unit`` has a rule over certain facts and, through ``Dept ⊑ Unit``,
+    probabilistic ones: the rule's values keep probability 1."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Lab',)], name='Lab')
+    nl.execute_datalog_program("Unit(x) :- Lab(x)")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Lab',): 1.0, ('Physics',): 0.3
+    }
+
+
+def test_probabilistic_query_through_a_rule_reading_an_ontology_class():
+    """A deterministic rule over ``Unit``, defined by the ontology from
+    probabilistic ``Dean`` facts, is solved with the probabilistic ones."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
+    assert _probabilities(nl, "ans(x, PROB(x)) :- q(x)") == {('Juan',): 0.7}
+
+
+def test_conditional_probabilistic_query_on_an_ontology_class():
+    """The probability of ``Unit(y), Funded(y)`` given ``Funded(y)`` is that
+    of ``Unit(y)``, 0.3 and 0.6, not that of the conjunction."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 'Physics'), (0.25, 'Maths')], name='Funded'
+    )
+    assert _probabilities(
+        nl, "ans(y, PROB(y)) :- (Unit(y) & Funded(y)) // Funded(y)"
+    ) == {('Maths',): 0.6, ('Physics',): 0.3}
+
+
 def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
-    """The rewriting defines the transitive property by a rule, which a
-    probabilistic fact cannot also be: an error, not the facts alone."""
+    """The rewriting defines the transitive property by a recursive rule
+    over probabilistic facts, which is not solved."""
     nl = NeurolangPDL()
     nl.load_ontology(io.StringIO("""
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -621,7 +658,7 @@ def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
     nl.add_probabilistic_facts_from_tuples(
         [(0.5, 'a', 'b'), (0.5, 'b', 'c')], name='partOf'
     )
-    with pytest.raises(NeuroLangException, match="previously defined"):
+    with pytest.raises(UnsupportedProgramError, match="recursive"):
         nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
 
 

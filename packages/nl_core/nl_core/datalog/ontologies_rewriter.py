@@ -93,9 +93,10 @@ def chase_rules(constraints, holds, rules, edb):
     """
     Return ``rules`` with, as Datalog rules, the ``constraints`` without
     existential variables that can hold from ``holds`` and that ``rules``
-    depend on, as ``valued_rules`` keeps them. A predicate of ``edb`` these
-    derive is replaced by a copy of its facts, as a rule cannot derive
-    into it.
+    depend on, as ``valued_rules`` keeps them. A predicate these derive that
+    is in ``edb``, those with facts, extensional or probabilistic, or that
+    no rule of ``rules`` defines is replaced by a fresh one, which copies
+    its facts if it has them: a rule cannot derive into them.
     """
     rules, _, full = valued_rules(constraints, holds, rules)
     chase, seen, todo = [], set(), list(rules)
@@ -112,11 +113,15 @@ def chase_rules(constraints, holds, rules, edb):
     heads = {
         rule.consequent.functor: rule.consequent for rule in rules + chase
     }
-    copies = {p.name: Symbol.fresh() for p in heads if p in edb}
+    defined = {rule.consequent.functor for rule in rules}
+    copies = {
+        p.name: Symbol.fresh() for p in heads if p in edb or p not in defined
+    }
     copy_rules = []
     for name, copy in copies.items():
-        args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
-        copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
+        if Symbol(name) in edb:
+            args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
+            copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
     return tuple(
         ReplaceSymbolWalker(copies).walk(Union(tuple(rules) + tuple(chase)))
         .formulas
