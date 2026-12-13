@@ -3,6 +3,7 @@
 
 import io
 import re
+import warnings
 
 import pytest
 from typing import AbstractSet, Callable, Tuple
@@ -12,8 +13,10 @@ from nl_expr.logic import Conjunction, Implication, Union
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    UnsupportedProgramError,
 )
 from nl_expr.expressions import Constant, Symbol
+from nl_core.probabilistic.exceptions import UnsupportedQueryError
 from ...frontend import NeurolangPDL
 
 
@@ -553,6 +556,163 @@ def test_full_rule_on_the_value_an_existential_introduces():
     assert set(res) == {(a, b) for a in names for b in names}
 
 
+def _dean_dept_unit():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT), format="turtle")
+    return nl
+
+
+def _probabilities(nl, query):
+    return {
+        row[:-1]: pytest.approx(row[-1])
+        for row in nl.execute_datalog_program(query)
+    }
+
+
+def test_probabilistic_query_on_the_value_an_existential_introduces():
+    """A PROB query is rewritten with the constraints as the deterministic
+    stratum is: the Dean Juan heads a Unit although no tuple says so."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Juan',)], name='Dean')
+    nl.add_probabilistic_facts_from_tuples([(0.2, 'Juan')], name='sel')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y), sel(x)"
+    ) == {('Juan',): 0.2}
+
+
+def test_probabilistic_query_on_a_class_derived_from_probabilistic_facts():
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
+    )
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Maths',): 0.6, ('Physics',): 0.3
+    }
+
+
+def test_probabilistic_query_on_an_existential_of_probabilistic_facts():
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
+    ) == {('Juan',): 0.7}
+
+
+def test_probabilistic_query_disjunction_of_rewritings():
+    """The rewritings ``Dean(x)`` and ``headOf(x, y), Dept(y)`` overlap:
+    their disjunction is 1 - 0.5 * 0.6, not a sum."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 'Ana')], name='Dean')
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, 'Ana', 'Physics')], name='headOf'
+    )
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
+    ) == {('Ana',): 0.7}
+
+
+def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
+    """``Unit`` has a rule over certain facts and, through ``Dept ⊑ Unit``,
+    probabilistic ones: the rule's values keep probability 1."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Lab',)], name='Lab')
+    nl.execute_datalog_program("Unit(x) :- Lab(x)")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Lab',): 1.0, ('Physics',): 0.3
+    }
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_probabilistic_facts_from_tuples([(0.4, 'Lab')], name='Unit')
+    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
+        ('Lab',): 0.4, ('Physics',): 1.0
+    }
+
+
+def test_named_query_on_rewritings_over_probabilistic_facts_is_unsupported():
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_tuple_set([('z',)], name='X')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
+    with pytest.raises(UnsupportedQueryError):
+        nl.execute_datalog_program("ans[a](x) :- q(x)\nans[b](y) :- X(y)")
+
+
+def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
+    """A query without PROB whose rewriting reads probabilistic facts is
+    unsupported, with or without the ontology's constraints."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    with pytest.raises(UnsupportedQueryError, match="Dean"):
+        nl.execute_datalog_program("ans(x) :- headOf(x, y), Unit(y)")
+
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Lab',)], name='Lab')
+    nl.execute_datalog_program("Unit(x) :- Lab(x)")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
+    with pytest.raises(UnsupportedQueryError, match="Dept"):
+        nl.execute_datalog_program("ans(y) :- Unit(y)")
+
+
+def test_negated_class_without_values_in_probabilistic_query():
+    """``~Unit(x)`` holds when ``Unit`` has no values, as without the
+    ontology."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Ana',), ('Juan',), ('Zed',)], name='Person')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    assert _probabilities(
+        nl, "ans(x, PROB(x)) :- Dean(x), ~Unit(x)"
+    ) == {('Juan',): 0.7}
+    assert set(nl.execute_datalog_program(
+        "ans(count(x)) :- Person(x), ~Unit(x)"
+    )) == {(3,)}
+
+
+def test_probabilistic_query_through_a_rule_reading_an_ontology_class():
+    """A rule over ``Unit``, which the ontology derives from probabilistic
+    ``Dean`` facts, is typed probabilistic and solved by the PROB query."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
+    assert _probabilities(nl, "ans(x, PROB(x)) :- q(x)") == {('Juan',): 0.7}
+
+
+def test_conditional_probabilistic_query_on_an_ontology_class():
+    """The probability of ``Unit(y), Funded(y)`` given ``Funded(y)`` is that
+    of ``Unit(y)``, 0.3 and 0.6, not that of the conjunction."""
+    nl = _dean_dept_unit()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 'Physics'), (0.25, 'Maths')], name='Funded'
+    )
+    assert _probabilities(
+        nl, "ans(y, PROB(y)) :- (Unit(y) & Funded(y)) // Funded(y)"
+    ) == {('Maths',): 0.6, ('Physics',): 0.3}
+
+
+def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
+    """The rewriting defines the transitive property by a recursive rule
+    over probabilistic facts, which is not solved."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :partOf a owl:TransitiveProperty .
+    """), format="turtle")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 'a', 'b'), (0.5, 'b', 'c')], name='partOf'
+    )
+    with pytest.raises(UnsupportedProgramError, match="recursive"):
+        nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
+
+
 def test_negation_and_solve_all_over_chased_constraints():
     """Negation is closed world over the derived facts, a negated atom
     does not stop the rewriting, and the predicates the chase adds stay
@@ -599,6 +759,145 @@ def test_intersection_class_holds_on_named_values():
     assert set(nl.execute_datalog_program(
         "ans(x) :- headOf(x, y), Department(y)"
     )) == {('Miguel',)}
+
+
+def test_a_union_in_a_filler_entails_neither_of_its_classes():
+    """``A ⊑ ∃p.(B ⊔ C)`` entails that ``A`` has a ``p``, but neither that
+    its value is a ``B`` nor a ``C``; the same for ``H ⊑ ∀q.(B ⊔ C)``."""
+    nl = NeurolangPDL()
+    with pytest.warns(UserWarning, match="the filler"):
+        nl.load_ontology(io.StringIO("""
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        @prefix : <http://ex.org/> .
+        :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty :p ; owl:someValuesFrom
+            [ owl:unionOf ( :B :C ) ] ] .
+        :H a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty :q ; owl:allValuesFrom
+            [ owl:unionOf ( :B :C ) ] ] .
+        :B a owl:Class . :C a owl:Class .
+        """), format="turtle")
+    nl.add_tuple_set([('a',)], name='A')
+    nl.add_tuple_set([('z',)], name='B')
+    nl.add_tuple_set([('z',)], name='C')
+    nl.add_tuple_set([('h',)], name='H')
+    nl.add_tuple_set([('h', 'v')], name='q')
+
+    def answers(query):
+        return set(nl.execute_datalog_program(query))
+
+    assert answers("ans(x) :- p(x, y)") == {('a',)}
+    assert answers("ans(x) :- p(x, y), B(y)") == set()
+    assert answers("ans(x) :- p(x, y), C(y)") == set()
+    assert answers("ans(v) :- q(x, v), B(v)") == set()
+
+
+EQUIVALENT_PARENT = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:Parent a owl:Class ; owl:equivalentClass [ a owl:Class ;
+    owl:intersectionOf ( :Adult [ a owl:Restriction ;
+        owl:onProperty :hasChild ; owl:someValuesFrom :Child ] ) ] .
+:Adult a owl:Class . :Child a owl:Class .
+"""
+
+
+def test_equivalent_class_of_an_eli_expression_is_entailed_both_ways():
+    """``Parent ≡ Adult ⊓ ∃hasChild.Child``: an Adult with a Child is a
+    Parent, a Parent an Adult with a Child."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(EQUIVALENT_PARENT), format="turtle")
+    nl.add_tuple_set([('ann',), ('bob',), ('cy',)], name='Adult')
+    nl.add_tuple_set([('dan',)], name='Child')
+    nl.add_tuple_set([('ann', 'dan'), ('bob', 'cy')], name='hasChild')
+    nl.add_tuple_set([('dora',)], name='Parent')
+    assert _answers(nl, "ans(x) :- Parent(x)") == {('ann',), ('dora',)}
+    assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {
+        ('ann',), ('dora',)
+    }
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="a rule of three atoms from an unnamed value to a named one is "
+    "outside the completeness fragment of doc/ontologies.rst",
+)
+def test_an_eli_rule_on_the_value_an_existential_introduces_is_not_found():
+    """``Dean ⊑ Adult ⊓ ∃hasChild.Child`` makes a Dean a Parent through an
+    unnamed child: a rule of three atoms from an unnamed value to a named
+    one, outside the completeness fragment of doc/ontologies.rst."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(EQUIVALENT_PARENT + """
+    :Dean a owl:Class ; rdfs:subClassOf :Adult , [ a owl:Restriction ;
+        owl:onProperty :hasChild ; owl:someValuesFrom :Child ] .
+    """), format="turtle")
+    nl.add_tuple_set([('juan',)], name='Dean')
+    assert _answers(nl, "ans(x) :- Adult(x)") == {('juan',)}
+    assert _answers(nl, "ans(x) :- hasChild(x, y), Child(y)") == {('juan',)}
+    assert _answers(nl, "ans(x) :- Parent(x)") == {('juan',)}
+
+
+def test_a_contained_rewriting_is_not_kept_so_an_equivalent_class_ends():
+    """``A ≡ B ⊓ ∃p.C`` rewrites ``B`` to ``A`` to ``B, p, C`` to ...;
+    each is contained in a rewriting found, so the rewriting ends
+    without being cut."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; owl:equivalentClass [ owl:intersectionOf ( :B
+        [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :C ]
+    ) ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a', 'b'), ('a', 'd')], name='r')
+    nl.add_tuple_set([('b',), ('d',)], name='B')
+    nl.add_tuple_set([('b', 'c')], name='p')
+    nl.add_tuple_set([('c',)], name='C')
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _answers(nl, "ans(x) :- r(x, y), B(y)") == {('a',)}
+
+
+def test_intersection_on_the_right_of_a_subclass_axiom_is_entailed():
+    """Three members, the restrictions first and last."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :A a owl:Class ; rdfs:subClassOf [ owl:intersectionOf (
+        [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :B ]
+        :C :D
+        [ a owl:Restriction ; owl:onProperty :q ; owl:someValuesFrom :E ]
+    ) ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a',)], name='A')
+    assert _answers(nl, "ans(x) :- C(x), D(x)") == {('a',)}
+    assert _answers(nl, "ans(x) :- p(x, y), B(y)") == {('a',)}
+    assert _answers(nl, "ans(x) :- q(x, y), E(y)") == {('a',)}
+    assert _answers(nl, "ans(x) :- p(x, y), E(y)") == set()
+    assert _answers(nl, "ans(x) :- p(x, y), q(x, y)") == set()
+
+
+def test_property_chain_is_entailed_on_individuals():
+    """``hasParent ∘ hasBrother ⊑ hasUncle``."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :hasUncle a owl:ObjectProperty ;
+        owl:propertyChainAxiom ( :hasParent :hasBrother ) .
+    """), format="turtle")
+    nl.add_tuple_set(
+        [('ann', 'bob'), ('bob', 'cy'), ('dan', 'ann')], name='hasParent'
+    )
+    nl.add_tuple_set([('bob', 'ed'), ('cy', 'flo')], name='hasBrother')
+    assert _answers(nl, "ans(x, y) :- hasUncle(x, y)") == {
+        ('ann', 'ed'), ('bob', 'flo')
+    }
+    assert _answers(nl, "ans(x) :- hasUncle(x, y), hasBrother(y, z)") == set()
 
 
 def test_query_over_a_high_class_instance_ends():
