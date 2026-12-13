@@ -497,7 +497,7 @@ def test_fdr_adjust_and_adjusted(tmp_path):
     table = engine_registry._builtin_fdr_adjust([0.3])
     assert engine_registry._builtin_fdr_adjusted(table, 0.3) == 0.3
     table = engine_registry._builtin_fdr_adjust([0.01, 0.01, 0.5])
-    assert table == ((0.01, 0.5), (0.015, 0.5))
+    assert (table.p_values, table.adjusted) == ((0.01, 0.5), (0.015, 0.5))
 
 
 def test_hypergeometric_pvalue_builtin(tmp_path):
