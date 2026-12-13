@@ -1096,7 +1096,10 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
         rows = []  # none are labelled
         if "label" not in query:
             queries.append(query)
-            rows = [{"v0": {"type": "uri", "value": f"{EX}e9"}}]
+            row = {"v0": {"type": "uri", "value": f"{EX}e9"}}
+            if "VALUES+%3Fc" in query:  # the classes asked together
+                row["c"] = {"type": "uri", "value": f"{EX}Employee"}
+            rows = [row]
         return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
                      "application/sparql-results+json")
 
@@ -1116,8 +1119,8 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
     assert _employees(app) == {(f"{EX}e9",)}
     assert _employees(app) == {(f"{EX}e9",)}
-    # each class the rewriting reads, once for each query
-    assert len(set(queries)) == 3 and len(queries) == 2 * 3
+    # the classes the rewriting reads, together, once for each query
+    assert len(set(queries)) == 1 and len(queries) == 2
     monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
     with pytest.raises(PermissionError):
         _employees(app)
