@@ -445,6 +445,71 @@ def test_fdr_threshold_aggregation(tmp_path):
     assert engine_registry._builtin_fdr_threshold([0.5, 0.9], 0.05) == 0.0
 
 
+def test_hypergeometric_pvalue_builtin(tmp_path):
+    """hypergeometric_pvalue(x, total, successes, draws) is P(X >= x) of
+    the hypergeometric distribution, as scipy's survival function."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n    builtins: [hypergeometric_pvalue]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    cases = [(0, 50, 10, 8), (3, 50, 10, 8), (7, 50, 10, 8),
+             (500, 1000, 600, 40)]
+    nl.add_tuple_set(cases, name="case")
+    got = dict(nl.execute_datalog_program(
+        "ans(x, p) :- case(x, t, k, n), "
+        "(p == hypergeometric_pvalue(x, t, k, n))"))
+    for x, t, k, n in cases:
+        assert np.isclose(got[x], stats.hypergeom.sf(x - 1, t, k, n))
+    assert got[0] == 1.0
+
+
+def test_gpd_fit_and_pvalue_builtins(tmp_path):
+    """gpd_fit(y, q, largest), an aggregation, fits the generalized Pareto
+    tail of the top q of y, and gpd_pvalue(fit, z) is positive beyond the
+    end of the sample, even when the fitted support ends before it."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n    builtins: [gpd_fit, gpd_pvalue]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    maxima = stats.genpareto.rvs(0.2, scale=2.0, size=2000, random_state=0)
+    nl.add_tuple_set(list(enumerate(maxima)), name="max_null")
+    nl.add_tuple_set([(0.5,)], name="tail_fraction")
+    nl.add_tuple_set([(maxima.max() + 1.0,)], name="top")
+    nl.add_tuple_set([(maxima.max() + 1.0,), (maxima.max(),)], name="z_obs")
+    (fit,), = nl.execute_datalog_program(
+        "tail(gpd_fit(y, q, zm)) :- max_null(b, y), tail_fraction(q), top(zm)\n"
+        "ans(f) :- tail(f)")
+    u, sigma, xi, rate = fit
+    assert np.isclose(u, np.median(maxima), rtol=0.1)
+    assert np.isclose(rate, 0.5, atol=0.01)
+    assert np.isclose(xi, 0.2, atol=0.1)
+    assert np.isclose(sigma, 2.0 + 0.2 * u, rtol=0.3)
+    p = dict(nl.execute_datalog_program(
+        "ans(z, p) :- z_obs(z), tail(f), (p == gpd_pvalue(f, z))"))
+    assert 0 < p[maxima.max() + 1.0] < p[maxima.max()] < 1 / len(maxima)
+    assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](fit, u) == 1.0
+    # A bounded tail whose fitted support ends before the largest statistic.
+    bounded = stats.genpareto.rvs(-0.5, scale=1.0, size=500, random_state=1)
+    _, sigma, xi, _ = engine_registry.BUILTIN_SYMBOLS["gpd_fit"](
+        bounded, 0.2, bounded.max() + 0.5)
+    assert xi < 0
+    assert -sigma / xi > bounded.max() + 0.5 - np.quantile(bounded, 0.8)
+
+
 class TestNeurosynthEngineVocabulary:
     """Check the vocabulary predicates the neurosynth engine defines."""
 

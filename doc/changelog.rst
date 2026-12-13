@@ -19,11 +19,22 @@ Unreleased
 
 **New features:**
 
+- Exact test of a term corrected over the whole brain, the default of the
+  ``coordinate_meta_analysis`` engines: the builtin
+  ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
+  p-value, the null of the label permutations in closed form, with no floor
+  (Bonferroni for the family-wise error, ``fdr_threshold`` for the false
+  discovery rate).  For the permutation maximum statistic, ``gpd_fit`` and
+  ``gpd_pvalue`` fit a generalized Pareto tail of the maxima (fraction
+  ``gpd_tail_fraction``, a fact of the engines) so that p-values go under
+  ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+  al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
-  examples, a map significant corrected for the family-wise error and one
-  controlling the false discovery rate, by the permutation null
-  ``RESAMPLE[perm_studies, n_T]`` (516 studies for *pain*), and the guidance
-  asks for ``n_T`` with ``run_query`` on ``term_studies`` first.
+  examples, a map significant corrected for the family-wise error (Bonferroni)
+  and one controlling the false discovery rate, by the exact test
+  ``hypergeometric_pvalue``, and the guidance asks for these rather than a
+  permutation test.
 
 - Permutation (maximum statistic) maps of a term, corrected for the family-wise
   error over the whole brain, or with the false discovery rate: the

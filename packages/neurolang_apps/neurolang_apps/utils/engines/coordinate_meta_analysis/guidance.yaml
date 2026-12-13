@@ -145,13 +145,18 @@ assistant_guidance: >
   measures join their replicates on the same b.  Ask it for one
   region or term at a time, never for voxels or every term: each
   replicate recomputes the measure.
-  The exception is a corrected map of a term (significant, corrected,
-  family-wise, FWE, FDR, multiple comparisons): the permutation null
-  RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) = b, over p_a and never
-  over the conditional p_a_given_t, with n_T the number of studies of
-  the term, found first with run_query as count(s) over
-  term_in_study(s, term), study(s), and written as a number in the query.  Ask for one term per query; it takes minutes on
-  the whole brain.
+  A corrected map of a term (significant, corrected, family-wise,
+  FWE, FDR, multiple comparisons) is the exact test of Fisher, not a
+  resampling: for each voxel p = hypergeometric_pvalue(x, t, k, n),
+  with x the studies of the term that activate it, t all the studies,
+  k those that activate it and n those of the term, all counted in
+  the query from p_a and p_a_given_t (as the neurosynth examples do).
+  Correct it for the family-wise error with Bonferroni, p * m <= 0.05
+  with m the voxels tested, or control the false discovery rate with
+  fdr_threshold(p, 0.05); voxels with no study of the term have p = 1.
+  Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
+  is only an option of the tutorial: it takes minutes and cannot give
+  a p-value under 1 / (replicates + 1).
   The publications of the studies restrict them to a time or a
   journal: study_year(s, y), study_journal(s, j), with the journal
   named as the engine names it (find it with search_values), and
