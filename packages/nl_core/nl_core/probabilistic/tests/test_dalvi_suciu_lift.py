@@ -1558,3 +1558,26 @@ def test_independent_components_apart_when_one_is_not_liftable(
     _declined_in_at_most(
         monkeypatch, 4 * (cores + atoms) + 4, query, cpl_program
     )
+
+
+def test_deterministic_union_with_an_existential_in_one_disjunct():
+    """(∃y B(x, y) ∨ A(x)) ∧ S(x), with A and B deterministic: the union
+    is of the disjuncts projected on x, not of relations of different
+    columns."""
+    A, B, S, Z, ans = (Symbol(n) for n in ("A", "B", "S", "Z", "ans"))
+    x, y = Symbol("x"), Symbol("y")
+    cpl_program = CPLogicProgram()
+    cpl_program.add_extensional_predicate_from_tuples(A, [("a",)])
+    cpl_program.add_extensional_predicate_from_tuples(B, [("b", "c")])
+    cpl_program.add_probabilistic_facts_from_tuples(
+        S, [(0.5, "a"), (0.3, "b")]
+    )
+    cpl_program.walk(Union((
+        Implication(Z(x), Conjunction((A(x), S(x)))),
+        Implication(Z(x), Conjunction((B(x, y), S(x)))),
+    )))
+    query = Implication(ans(x), Z(x))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
+    assert testing.eq_prov_relations(result, testing.make_prov_set(
+        [(0.5, "a"), (0.3, "b")], ("_p_", "x")
+    ))
