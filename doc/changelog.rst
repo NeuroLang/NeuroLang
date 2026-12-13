@@ -23,8 +23,8 @@ Unreleased
   ``coordinate_meta_analysis`` engines: the builtin
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
-  (Bonferroni for the family-wise error, ``fdr_threshold`` for the false
-  discovery rate).  It rounds its counts and takes columns, with no per-row
+  (``fdr_threshold`` for the false discovery rate, the default as in
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds its counts and takes columns, with no per-row
   call.  The permutation option is the minP of Westfall and Young (1993): the
   statistic is ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue``
   fit a generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``

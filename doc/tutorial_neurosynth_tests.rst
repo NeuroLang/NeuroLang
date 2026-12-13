@@ -349,7 +349,9 @@ The :math:`z`-score of the association test of a term is one test per
 voxel, and its false discovery rate (0.01 in Neurosynth) controls the
 proportion of false positives among the voxels it keeps, not the chance
 of one at all.  To correct the tests over the whole brain, the default
-here needs no permutation: the null that the term is unrelated to the
+here is the false discovery rate, as in Neurosynth, with Bonferroni's
+family-wise error rate as the stricter option; neither needs a
+permutation: the null that the term is unrelated to the
 activations has a closed form.
 
 Let :math:`N` be the number of studies, :math:`n_T` those of the term
@@ -374,7 +376,7 @@ that some study activates (those of ``p_a``), among which the voxels of
 no study of the term have :math:`p_v = 1`.  The family-wise error rate
 is controlled by Bonferroni's rule, :math:`m\, p_v \le \alpha`, which
 holds whatever the dependence between the voxels, and the false
-discovery rate by the procedure of Benjamini and Hochberg
+discovery rate, the default, by the procedure of Benjamini and Hochberg
 (``fdr_threshold``), as Neurosynth does [yarkoni2011]_.
 
 The builtin ``hypergeometric_pvalue(x, total, successes, draws)`` is
@@ -395,17 +397,20 @@ The rules, in order: :math:`N`, :math:`n_T`, the voxels that the studies
 of the term activate (``p_a_given_t`` has a row only for these),
 :math:`p_v` from :math:`x_v` (``pat * n``), :math:`K_v` (``pa * t``),
 :math:`N` and :math:`n_T`, the :math:`p_v = 1` of the other voxels of
-``p_a``, which the negation selects, and :math:`m`.  The voxels with a
-family-wise error rate of 0.05 are, with the corrected :math:`p`-value
-:math:`m\, p_v` (not capped at 1, which the condition makes moot)::
-
-    ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
-
-and those with a false discovery rate of 0.05, in place of the last rule,
-``ans``::
+``p_a``, which the negation selects, and :math:`m`.  The voxels with a false discovery rate of 0.05, the default, are found
+in two rules.  ``fdr_threshold(p, alpha)`` is an aggregation in a rule
+head: it returns the Benjamini-Hochberg cutoff, the largest :math:`p_v`
+that the procedure keeps, and a second rule filters on it::
 
     cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
     ans(i, j, k, p) :- p_voxel(i, j, k, p), cutoff(c), (p <= c)
+
+The stricter alternative controls the family-wise error rate at 0.05 with
+Bonferroni's rule, in place of the last two rules, with the corrected
+:math:`p`-value :math:`m\, p_v` (not capped at 1, which the condition makes
+moot)::
+
+    ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
 
 These rules were checked against scipy's Fisher exact test
 (``scipy.stats.fisher_exact``) and the corrections computed with numpy on
@@ -416,8 +421,8 @@ a small example, with the same :math:`p`-values and the same voxels.
 A permutation test corrected over the whole brain
 -------------------------------------------------
 
-Bonferroni's rule of the exact test above is valid whatever the
-dependence between the voxels, and conservative for the neighbouring
+The Bonferroni rule of the exact test above, the stricter option next to
+its default false discovery rate, is valid whatever the dependence between the voxels, and conservative for the neighbouring
 voxels that the kernel of ``activated`` makes strongly dependent.  The
 minimum :math:`p`-value of a permutation test, the minP of Westfall and
 Young [westfall1993]_ (see also [nichols2002]_), controls the
