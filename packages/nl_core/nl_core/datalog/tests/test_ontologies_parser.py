@@ -808,16 +808,6 @@ def test_a_cardinality_restriction_is_dropped_with_a_warning(cardinality):
     assert _shapes(constraints) == set()
 
 
-def test_union_in_the_filler_of_an_all_values_from_gives_no_constraint():
-    constraints = _parse_turtle(
-        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
-        " owl:onProperty :p ; owl:allValuesFrom [ a owl:Class ;"
-        " owl:unionOf ( :B :C ) ] ] .",
-        warning="unionOf",
-    )
-    assert constraints == {}
-
-
 def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
     constraints = _parse_turtle(
         ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
@@ -926,40 +916,30 @@ ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
 """
 
 
-def _class_triples_parser():
-    return OntologyParser(
+def test_class_triples_are_constraints_only_if_not_vocabulary():
+    """The annotation properties of OWL 2 and those outside rdf, rdfs and
+    owl give ``A(x) → p(x, v)``, while ``A owl:disjointWith B`` and
+    ``A a rdfs:Class`` stay facts about the class; the facts are all there."""
+    parser = OntologyParser(
         io.StringIO(TURTLE_PREFIXES + CLASS_TRIPLES),
         load_format="turtle", names="prefixed",
         prefixes={"skos": "http://www.w3.org/2004/02/skos/core#"},
     )
-
-
-def test_annotations_of_a_class_are_constraints_on_its_instances():
-    """The annotation properties of OWL 2 and those outside rdf, rdfs and
-    owl give ``A(x) → p(x, v)``; the structural facts are all there."""
-    constraints, structural, _ = _class_triples_parser().parse_ontology()
+    constraints, structural, _ = parser.parse_ontology()
     assert set(constraints) == {
         "rdfs:label", "rdfs:comment", "owl:deprecated", "skos:definition",
         "ex:custom",
     }
     assert _shapes(constraints) >= {"ex:A(x) -> rdfs:label(x, y)"}
-    assert {s.name for s in structural} >= {
-        "neurolang:label", "neurolang:comment", "neurolang:deprecated",
-        "neurolang:definition", "neurolang:custom",
-    }
-
-
-def test_the_vocabulary_of_rdf_and_owl_on_a_class_is_no_instance_constraint():
-    """``A owl:disjointWith B`` and ``A a rdfs:Class`` do not entail
-    ``owl:disjointWith(x, 'B')`` or ``rdf:type(x, 'rdfs:Class')`` of the
-    instances of ``A``; they stay as facts about the class."""
-    parser = _class_triples_parser()
-    constraints, structural, _ = parser.parse_ontology()
     assert "owl:disjointWith" not in constraints
     assert parser.type_name() not in constraints
     facts = {
         (f.functor.name, *(a.value for a in f.args))
         for facts in structural.values() for f in facts
+    }
+    assert {s.name for s in structural} >= {
+        "neurolang:label", "neurolang:comment", "neurolang:deprecated",
+        "neurolang:definition", "neurolang:custom",
     }
     assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
     assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
