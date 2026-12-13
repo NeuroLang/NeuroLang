@@ -257,6 +257,18 @@ filtered here, as always.  The variables of a template with its required
 columns bound count as bound for a closure (``tc(e, c)`` after
 ``wikidata_search('hippocampus', e)`` is one request).
 
+Required inputs are meant for constants: each constant of a required column
+is a search of the endpoint's service (and a text is three literals of
+``VALUES``).  A column bound to more than one constant in a join is
+``NotPushed``, and one bound by the chase to more than ``max_template_inputs``
+values (the bind join of ``bind_rows``), or by an atom alone to as many
+constants, is refused.  A template must also be written as it is sent: a
+graph pattern of balanced braces, the columns ``?v0``, ``?v1``... written
+plainly (no ``?v01``), its ``$x`` variables read as ``?x``.  An aggregation
+whose pattern has a template and a text filter on one of its required
+columns is ``NotPushed`` (the filter is not written for it, and an aggregate
+cannot be filtered again here): it is evaluated here.
+
 .. code-block:: sparql
 
    SELECT DISTINCT ?v2 ?v5 WHERE {
@@ -267,7 +279,7 @@ columns bound count as bound for a closure (``tc(e, c)`` after
      ?v2 <http://www.wikidata.org/prop/direct/P31> ?v5 .
    } LIMIT 100001
 
-(``wikidata_search('hippocampus', e), instance_of(e, c)`` on Wikidata.)
+(``wikidata_search('hippocampus', e), P31(e, c)`` on Wikidata.)
 
 Configuration
 -------------
@@ -275,7 +287,7 @@ Configuration
 ``paths`` and ``path_unbound`` (:ref:`pushdown-closure`), ``templates``
 (:ref:`pushdown-templates`),
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
-functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
+functions a live load adds to the engine), ``max_rows``, ``max_template_inputs``, ``batch_iris``,
 ``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),
 ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
 or of ``sparql_endpoint.yaml``, are described, with their defaults, in

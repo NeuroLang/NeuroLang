@@ -754,6 +754,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    refused_statuses: [400, 413, 414, 422]  # the HTTP statuses of a refused query: a join asked at once then falls back to its atoms (any other failure is the user's)
    row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
    max_rows: 100000        # the most rows a live relation asks of the endpoint
+   max_template_inputs: 5  # the most constants a required column of a template (a search) is bound to, each a search of the endpoint's service; more is refused
    batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
    graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph

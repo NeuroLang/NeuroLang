@@ -617,7 +617,17 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if unbound:  # asked atom by atom, which tells what to bind
         raise NotPushed("a template with an input column not bound to a "
                         "constant")
+    crowded = [v for v in pattern.inputs if len(
+        {t for u, t in pattern.values if u == v}
+    ) > 1]
+    if crowded:  # each constant is a search of the endpoint
+        raise NotPushed("a template input bound to more than one constant")
     if pattern.group:
+        if pattern.blocks and any(
+            v in pattern.inputs and isinstance(f, OfText)
+            for v, f, _ in pattern.filters
+        ):  # that filter is not asked, and the counts are not filtered here
+            raise NotPushed("an aggregation filtered on a template input")
         return _fetch_aggregation(relation, pattern)
     variables = list(dict.fromkeys(
         [v for _, v in pattern.columns] + [

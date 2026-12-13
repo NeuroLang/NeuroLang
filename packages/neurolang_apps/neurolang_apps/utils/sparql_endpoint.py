@@ -353,7 +353,10 @@ TEMPLATE_KEYS = ("names", "live_builtins", "templates")
 #: and strings, which are left as they are, the variables, and the ``#``
 #: outside them, which starts a comment that one line would swallow.
 TEMPLATE_TOKENS = re.compile(
-    r"<[^<>\s]*>|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|\?(\w+)|(#)"
+    r"<[^<>\s]*>"
+    r"|\"\"\"(?:[^\"\\]|\\.|\"{1,2}(?!\"))*\"\"\""
+    r"|\'\'\'(?:[^'\\]|\\.|'{1,2}(?!'))*\'\'\'"
+    r"|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|[?$](\w+)|(#)"
 )
 TEMPLATE_COLUMN = re.compile(r"v(\d+)")  # the variable of a column
 COLUMN_VARIABLE = "v{index}"  # how a column of a template is written
@@ -361,6 +364,11 @@ TEMPLATE_UNBOUND = (
     "{name} is asked of {endpoint} only with the columns {columns} bound to "
     "a constant: bind them in the query (a join with an atom that binds "
     "nothing does not count)"
+)
+TEMPLATE_CROWDED = (
+    "{name} is a search: its columns {columns} are bound to constants, at "
+    "most {most} (max_template_inputs) each, as every text is a search of "
+    "the endpoint's service"
 )
 #: The environment variable of the templates of the endpoints a server
 #: trusts (:func:`trusted_templates`): a JSON mapping from addresses to
@@ -423,7 +431,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
     def binds(self, values):
         """Whether the *values* of a column can be asked in ``VALUES``
         (:func:`column_terms`): else the relation is asked whole."""
-        return column_terms(
+        return not (self.relation.required and len(values) > _limits(
+            self.relation
+        )["max_template_inputs"]) and column_terms(
             values, _limits(self.relation)["text_languages"]
         ) is not None
 
@@ -610,6 +620,15 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
         if column_terms(bound[column], _limits(relation)["text_languages"])
         is None
     ]
+    crowded = [
+        column for column in relation.required
+        if len(bound[column] or ()) > _limits(relation)["max_template_inputs"]
+    ]
+    if crowded:
+        raise EndpointError(TEMPLATE_CROWDED.format(
+            name=relation.shown, columns=", ".join(map(str, crowded)),
+            most=_limits(relation)["max_template_inputs"],
+        ))
     if unbound:
         raise EndpointError(TEMPLATE_UNBOUND.format(
             name=relation.shown, endpoint=relation.endpoint,
@@ -883,11 +902,15 @@ def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple, tuple]]:
         if any(token.group(2) for token in TEMPLATE_TOKENS.finditer(text)):
             raise EndpointError(f"{where} has a # comment, which would "
                                 "swallow what follows it: remove it")
-        columns = sorted({
-            int(found.group(1)) for found in map(
-                TEMPLATE_COLUMN.fullmatch, template_variables(text)
-            ) if found
-        })
+        shown = [found for found in map(
+            TEMPLATE_COLUMN.fullmatch, template_variables(text)
+        ) if found]
+        if any(found.group(0) != COLUMN_VARIABLE.format(
+            index=int(found.group(1))
+        ) for found in shown):
+            raise EndpointError(f"{where} writes a column with leading "
+                                "zeros: ?v0, ?v1, ... are written plainly")
+        columns = sorted({int(found.group(1)) for found in shown})
         if columns != list(range(len(columns))) or not columns:
             raise EndpointError(
                 f"{where} has the variables ?v0, ?v1, ... for its columns "
@@ -908,8 +931,16 @@ def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple, tuple]]:
             )
         }
         declared = "".join(f"PREFIX {p}: <urn:prefix:{p}/> " for p in prefixes)
+        depth = 0
+        for brace in re.findall(r"[{}]", TEMPLATE_TOKENS.sub("", text)):
+            depth += 1 if brace == "{" else -1
+            if depth < 0:
+                break
+        if depth:
+            raise EndpointError(f"{where} has unbalanced braces: it is "
+                                "sent inside a group of its own")
         try:
-            prepareQuery(f"{declared}SELECT * WHERE {{ {text} }}")
+            prepareQuery(f"{declared}SELECT * WHERE {{ {{ {text} }} }}")
         except Exception as error:  # rdflib's parse errors have no base
             raise EndpointError(f"{where} is not a SPARQL graph pattern: "
                                 f"{error}") from None

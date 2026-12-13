@@ -3,6 +3,7 @@ properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
 import json
 import logging
+import operator
 import os
 import threading
 import time
@@ -2188,6 +2189,39 @@ def test_a_template_with_a_service_is_not_asked_without_its_text(
     assert not any("SERVICE" in q for q in endpoint.selects)  # not asked
 
 
+def test_a_search_of_several_constants_is_refused(endpoint, tmp_path):
+    """A text is a search of the service: two constants of a required
+    column, in a join or by the chase, are not asked."""
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    with pytest.raises(EndpointError, match="columns 0 bound"):
+        nl.execute_datalog_program(
+            "".join(f"w('{c}').\n" for c in "abcdef")
+            + "ans(e) :- w(t), search(t, e)"
+        )
+    assert not any("SERVICE" in q for q in endpoint.selects)
+
+
+def test_an_aggregation_filtered_on_a_search_text_is_not_pushed():
+    """The filter of a text a template searches is not written, and the
+    counts cannot be filtered again here: the aggregation is made here."""
+    from neurolang_apps.utils.sparql_pushdown import (
+        NotPushed, OfText, Pattern, fetch_pattern,
+    )
+
+    pattern = Pattern(
+        (("n", "?v1"),), (), values=(("?v0", "'a'"),),
+        filters=(("?v0", OfText((), operator.contains), "a"),),
+        blocks=("SERVICE <s> { ?v1 <n> ?v0 }",), inputs=("?v0",),
+        group=((), (("n", "?v1"),)), named=True,
+    )
+    with pytest.raises(NotPushed, match="aggregation filtered"):
+        fetch_pattern(None, pattern)
+    with pytest.raises(NotPushed, match="more than one constant"):
+        fetch_pattern(None, pattern._replace(
+            values=pattern.values + (("?v0", "'b'"),), group=()
+        ))
+
+
 def test_a_template_is_not_pushed_in_a_negation_or_batched(
     endpoint, tmp_path
 ):
@@ -2220,6 +2254,13 @@ def test_the_closure_of_a_property_is_asked_from_a_searched_entity():
     ({"employer": {"sparql": EMPLOYER, "required": [3]}}, "requires"),
     ({"employer": {"sparql": EMPLOYER, "iris": [3]}}, "requires or gives"),
     ({"employer": {"sparql": EMPLOYER + " # more"}}, "# comment"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v1 } VALUES ?z { 1"}},
+     "unbalanced"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v1 . { ?v0 <p:b> ?o"}},
+     "unbalanced"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v01 ."}}, "leading zeros"),
+    ({"employer": {"sparql": '?v0 <p:a> ?v1 . FILTER(?v1 != """a # b""") '
+                   "} VALUES ?z { 1"}}, "unbalanced"),
     ({"employer": {"sparql": EMPLOYER, "other": 1}}, "mapping of sparql"),
     ({"employer": EMPLOYER}, "mapping of sparql"),
     ({"not a name": {"sparql": EMPLOYER}}, "not a name"),
@@ -2230,6 +2271,18 @@ def test_a_template_that_is_not_one_is_refused(
 ):
     with pytest.raises(EndpointError, match=message):
         _templates(endpoint, tmp_path, templates=templates)
+
+
+@pytest.mark.parametrize("sparql", [
+    '?v0 <p:a> ?v1 . FILTER(?v1 != """x # y } z""")',
+    "?v0 <p:a> ?v1 . FILTER(?v1 != \'\'\'x # y } z\'\'\')",
+    '?v0 <p:a> $v1 . FILTER(?v1 != "a")',
+])
+def test_a_long_string_and_a_dollar_variable_are_read_as_such(
+    endpoint, tmp_path, sparql
+):
+    nl = _templates(endpoint, tmp_path, templates={"t": {"sparql": sparql}})
+    assert "t" in live_relations(nl)
 
 
 def test_a_comment_mark_in_an_iri_or_a_string_is_no_comment(
