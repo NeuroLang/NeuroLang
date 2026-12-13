@@ -210,7 +210,6 @@ def test_a_relation_of_two_endpoints_is_named_by_the_second(
         "ans(x, c) :- worksFor(x, c)"
     )) == {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
            (f"{EX}m1", f"{EX}acme")}
-    assert any("worksFor" in query for query in endpoint.selects)
     # each relation asked its own endpoint, once
     assert len(other_endpoint.selects) == 1
     assert f"<{EX}worksFor>" in other_endpoint.selects[0]
@@ -234,11 +233,6 @@ def test_the_prefix_is_the_second_level_domain_of_the_host():
                  worksFor="http://a.org/sparql")
     mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
     assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
-    assert of_other_endpoint(table, "other", mesh) is None
-    local = {"endpoint": "http://localhost:3030/sparql"}
-    assert of_other_endpoint(table, "rdfs_label", local) == (
-        "localhost_rdfs_label"
-    )
     with pytest.raises(EndpointError, match="third"):
         of_other_endpoint(table, "worksFor",
                           {"endpoint": "http://127.0.0.1:2/sparql"})

@@ -708,22 +708,14 @@ def live_endpoint_of(symbol_table, name):
 
 
 def of_other_endpoint(symbol_table, name, entry):
-    """The name of the relation of *entry* for *name* when *name* is that
-    of a live relation of another endpoint too (as ``rdfs_label``, which
-    every endpoint has): *name* prefixed by the second-level domain of
-    the host of the endpoint (``nih_rdfs_label`` at ``id.nlm.nih.gov``,
-    the host if it has one label, ``endpoint`` if that is no identifier
-    once its other characters are replaced by ``_``). None if *name* is
-    not shared, or is that of a relation of this endpoint (a reload). An
-    EndpointError if the prefixed name is that of a relation of a third
-    endpoint. The rules of the later ontology about a shared IRI
-    (``subClassOf``) attach to the first name."""
+    """*name* prefixed by the second-level domain of the endpoint host when
+    another endpoint's live relation has the name; None otherwise;
+    EndpointError if a third holds that name."""
     endpoint = entry["endpoint"]
     if live_endpoint_of(symbol_table, name) in (None, endpoint):
         return None
     host = (urlparse(endpoint).hostname or "").split(".")
-    prefix = re.sub(r"\W+", "_", host[-2] if len(host) > 1 else host[0])
-    prefix = prefix.strip("_")
+    prefix = re.sub(r"\W+", "_", host[-2:][0]).strip("_")
     shared = f"{prefix if prefix.isidentifier() else 'endpoint'}_{name}"
     if live_endpoint_of(symbol_table, shared) not in (None, endpoint):
         raise EndpointError(
