@@ -193,7 +193,8 @@ rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP brackete
 ?bracketed_conjunction : disjunction
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
-resample_body_predicate : "RESAMPLE" "[" cmd_identifier "]" "(" id_application ")" "=" argument
+// RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
+resample_body_predicate : "RESAMPLE" "[" cmd_identifier ("," integer)? "]" "(" id_application ")" "=" argument
 
 // MARG[pred] = var  —  marginal probability query inside a rule body
 // MARG[pred1, pred2] = var  —  conjunction inside MARG (same semantics as PROB)
@@ -751,8 +752,12 @@ class DatalogTransformer(Transformer):
         return self.expect_body_predicate(ast, normalised=True)
 
     def resample_body_predicate(self, ast):
-        # RESAMPLE[boot](pred(x)) = b → ast = [boot, pred(x), b]
-        return FunctionApplication(RESAMPLE_MARKER, tuple(ast))
+        # RESAMPLE[boot](pred(x)) = b     → ast = [boot, pred(x), b]
+        # RESAMPLE[boot, k](pred(x)) = b  → ast = [boot, k, pred(x), b]
+        name, *size, atom, replicate = ast
+        return FunctionApplication(
+            RESAMPLE_MARKER, (name, atom, replicate, *size)
+        )
 
     def marg_body_predicate(self, ast):
         # MARG[pred] = var              → ast = [conjunction, argument] (2 elements)

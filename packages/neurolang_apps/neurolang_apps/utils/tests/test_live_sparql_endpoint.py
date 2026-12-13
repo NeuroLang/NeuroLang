@@ -7,19 +7,24 @@ import operator
 import os
 import threading
 import time
+from typing import AbstractSet, Tuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import pytest
 import rdflib
 
+from nl_expr.expressions import Constant, Symbol
+from nl_expr.type_system import Unknown
 from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, live_relations,
+    DEFAULTS, EndpointError, LiveRelation, LiveSet, live_relations,
+    live_endpoint_of, of_other_endpoint, prefixed, unite, union_members,
 )
+from neurolang_apps.utils.tui.session import open_session_scope
 
 EX = "http://example.org/"
 RDFS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -134,8 +139,7 @@ class Endpoint(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def endpoint():
+def serve():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
     server.labels = []
@@ -147,6 +151,11 @@ def endpoint():
     yield server
     server.shutdown()
     server.server_close()
+
+
+endpoint = pytest.fixture(serve, name="endpoint")
+other_endpoint = pytest.fixture(serve, name="other_endpoint")
+third_endpoint = pytest.fixture(serve, name="third_endpoint")
 
 
 @pytest.fixture
@@ -191,6 +200,186 @@ def test_a_text_is_bound_as_its_literals_a_number_filtered_here(
         (f"{EX}e2",)
     }
     assert "VALUES" not in endpoint.selects[-1]
+
+
+def load_other(nl, other_endpoint, tmp_path):
+    """Load *other_endpoint*, of the host ``localhost`` (the one of
+    *endpoint* is ``127.0.0.1``), which has a ``worksFor`` of its own."""
+    other = rdflib.Graph()
+    other.add((rdflib.URIRef(EX + "z1"), rdflib.URIRef(EX + "worksFor"),
+               rdflib.URIRef(EX + "initech")))
+    other_endpoint.data = other
+    other_endpoint.url = other_endpoint.url.replace("127.0.0.1", "localhost")
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": other_endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+
+
+def test_a_relation_of_two_endpoints_answers_from_both(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The two endpoints have the property ``worksFor``: the name is the
+    union of the relations that each has under a name with its host, which
+    still answer alone; the one moved to its name keeps its documentation there."""
+    nl.document_predicate("worksFor", "works for")
+    labels = len(endpoint.labels)
+    load_other(nl, other_endpoint, tmp_path)
+    assert len(endpoint.labels) == labels  # its documentation is reused
+    first = {(f"{EX}e1", f"{EX}acme"), (f"{EX}e2", f"{EX}globex"),
+             (f"{EX}m1", f"{EX}acme")}
+    second = {(f"{EX}z1", f"{EX}initech")}
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- endpoint_worksFor(x, c)"
+    )) == first
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- localhost_worksFor(x, c)"
+    )) == second
+    asked = len(endpoint.selects), len(other_endpoint.selects)
+    assert set(nl.execute_datalog_program(
+        "ans(x, c) :- worksFor(x, c)"
+    )) == first | second
+    # each endpoint was asked as by a query of its own relation alone
+    assert (len(endpoint.selects), len(other_endpoint.selects)) == (
+        2 * asked[0], 2 * asked[1]
+    )
+    assert f"<{EX}worksFor>" in endpoint.selects[-1]
+    assert f"<{EX}worksFor>" in other_endpoint.selects[-1]
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
+        "endpoint_worksFor", "localhost_worksFor"
+    ]
+    assert nl.predicate_documentation()["endpoint_worksFor"].description == (
+        "works for"
+    )
+
+
+def test_a_relation_loaded_again_is_not_united_twice(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    load_other(nl, other_endpoint, tmp_path)
+    load_other(nl, other_endpoint, tmp_path)
+    engine_registry.load_ontology_entry(
+        nl, {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+             "live": True}, tmp_path, "engine",
+    )
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
+        "endpoint_worksFor", "localhost_worksFor"
+    ]
+    assert len(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")) == 4
+
+
+def test_a_relation_loaded_in_a_scope_shadows_the_one_of_the_scope_before(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """As the REPL does: an endpoint loaded in the base scope, the second
+    in the session's; the scope cleared, the second loaded again."""
+    ask = "ans(x, c) :- worksFor(x, c)"
+    open_session_scope(nl)
+    load_other(nl, other_endpoint, tmp_path)
+    assert len(nl.execute_datalog_program(ask)) == 4
+    nl.program_ir.pop_scope()
+    assert len(nl.execute_datalog_program(ask)) == 3  # the first's alone
+    open_session_scope(nl)
+    load_other(nl, other_endpoint, tmp_path)
+    assert len(nl.execute_datalog_program(ask)) == 4
+
+
+def test_a_rule_of_the_user_on_a_shared_name_does_not_stop_the_union(
+    nl, endpoint, other_endpoint, third_endpoint, tmp_path
+):
+    """The rules that read no live relation are the user's: skipped, kept;
+    a third endpoint and the load again of a member are united still."""
+    load_other(nl, other_endpoint, tmp_path)
+    nl.add_tuple_set([("u", "v")], name="mine")
+    nl.execute_datalog_program("worksFor(x, c) :- mine(x, c)")
+    third = rdflib.Graph()
+    third.add((rdflib.URIRef(EX + "t1"), rdflib.URIRef(EX + "worksFor"),
+               rdflib.URIRef(EX + "umbrella")))
+    third_endpoint.data = third
+    for server in (third_endpoint, other_endpoint):
+        engine_registry.load_ontology_entry(
+            nl, {"endpoint": server.url, "classes_under": f"{EX}Employee",
+                 "live": True}, tmp_path, "engine",
+        )
+    members = union_members(nl.program_ir.symbol_table, "worksFor")
+    assert len(members) == 3 and "localhost_worksFor" in members
+    answer = set(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)"))
+    assert len(answer) == 3 + 1 + 1 + 1  # three endpoints' rows, the user's
+    assert ("u", "v") in answer and (f"{EX}t1", f"{EX}umbrella") in answer
+
+
+def test_endpoints_of_one_host_are_named_by_their_whole_address(
+    endpoint, other_endpoint, tmp_path
+):
+    """Two ports of one host have the one second-level domain: each is
+    named by its host and port."""
+    nl = NeurolangPDL()
+    for server in (endpoint, other_endpoint):
+        server.url = server.url.replace("127.0.0.1", "localhost")
+        engine_registry.load_ontology_entry(
+            nl, {"endpoint": server.url, "classes_under": f"{EX}Employee",
+                 "live": True}, tmp_path, "engine",
+        )
+    assert union_members(nl.program_ir.symbol_table, "worksFor") == [
+        f"localhost_{server.server_port}_worksFor"
+        for server in (endpoint, other_endpoint)
+    ]
+    assert len(nl.execute_datalog_program("ans(x, c) :- worksFor(x, c)")) == 3
+
+
+class Stub(dict):
+    """A symbol table of live relations by name: name -> endpoint."""
+
+    def get(self, symbol):
+        endpoint = dict.get(self, symbol.name)
+        return endpoint and Constant[AbstractSet[Tuple[Unknown]]](
+            LiveSet(relation=LiveRelation(endpoint, "", 1)),
+            auto_infer_type=False, verify_type=False,
+        )
+
+
+def test_a_moved_name_that_is_another_endpoints_is_refused(nl, endpoint):
+    """The first relation would move to ``endpoint_worksFor``, which a
+    relation of a third endpoint has: nothing is changed."""
+    table = nl.program_ir.symbol_table
+    for name, url in (("endpoint_worksFor", "http://127.0.0.1:1/sparql"),
+                      ("localhost_worksFor", "http://localhost:2/sparql")):
+        table[Symbol(name)] = Stub({name: url}).get(Symbol(name))
+    with pytest.raises(EndpointError, match="another"):
+        unite(nl, "worksFor", "localhost_worksFor", 2)
+    assert union_members(table, "worksFor") == []
+    assert live_endpoint_of(table, "worksFor") == endpoint.url
+
+
+def test_the_prefix_is_the_second_level_domain_of_the_host():
+    table = Stub(rdfs_label="https://ubergraph.org/sparql",
+                 endpoint_worksFor="http://127.0.0.1:1/sparql",
+                 worksFor="http://a.org/sparql")
+    mesh = {"endpoint": "https://id.nlm.nih.gov/mesh/sparql"}
+    assert of_other_endpoint(table, "rdfs_label", mesh) == "nih_rdfs_label"
+    with pytest.raises(EndpointError, match="another"):
+        of_other_endpoint(table, "worksFor",
+                          {"endpoint": "http://127.0.0.1:2/sparql"})
+    # a name held under the prefix of another endpoint's is refused
+    with pytest.raises(EndpointError, match="another"):
+        of_other_endpoint(Stub(rdfs_label="https://a.nih.gov/sparql",
+                               b_nih_gov_rdfs_label="https://x.org/"),
+                          "rdfs_label", {"endpoint": "https://b.nih.gov/s"})
+
+
+def test_endpoints_of_one_second_level_domain_have_longer_prefixes():
+    drugbank = "https://drugbank.bio2rdf.org/sparql"
+    mesh = "https://mesh.bio2rdf.org/sparql"
+    assert prefixed(mesh, "label", [mesh]) == "bio2rdf_label"
+    assert prefixed(mesh, "label", [drugbank]) == "mesh_bio2rdf_org_label"
+    for ports in (("http://127.0.0.1:1/s", "http://127.0.0.1:2/s"),
+                  ("http://h.ac.uk/s", "http://i.ac.uk/s")):
+        assert prefixed(ports[0], "n", ports[1:]) != prefixed(
+            ports[1], "n", ports[:1]
+        )
+    assert prefixed("http://127.0.0.1:1/s", "n", ["http://h.org/s"]) == (
+        "endpoint_n"
+    )
 
 
 def test_each_query_asks_the_endpoint(nl, endpoint):
@@ -1171,6 +1360,30 @@ def test_a_row_cap_of_the_endpoint_makes_an_answer_that_may_be_cut_an_error(
     endpoint.row_cap = 2  # the rows it gave: it may have cut them
     with pytest.raises(EndpointError, match="caps its answers at 2 rows"):
         nl.execute_datalog_program("ans(x) :- Manager(x)")
+
+
+@pytest.mark.parametrize("cap", ["0", "-1"])
+def test_a_row_cap_of_zero_or_less_is_no_cap(endpoint, tmp_path, cap):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = cap
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
+
+
+def test_a_row_cap_reached_by_a_batch_asks_each_relation_alone(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ])
+    endpoint.row_cap = 2  # the two relations together reach it
+    endpoint.selects.clear()
+    answer = set(nl.execute_datalog_program("ans(x) :- Employee(x)"))
+    assert answer == {(f"{EX}e1",), (f"{EX}m1",)}
+    assert len(endpoint.selects) == 3  # the batch, then each alone
+    assert "VALUES ?c" in endpoint.selects[0]
 
 
 @pytest.mark.parametrize("comparison", ["!=", "=="])
