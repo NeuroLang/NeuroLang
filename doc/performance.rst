@@ -95,8 +95,14 @@ The main sections are:
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 
-``[DEFAULT]`` and ``[ONTOLOGIES]`` hold debugging, pretty-printing,
-spatial-relation and ontology namespace options.
+``[ONTOLOGIES]``
+    ``max_rewritings``
+        Maximum number of queries XRewrite explores (default ``5000``, ``0``
+        for no limit) before it stops with a warning; see
+        :ref:`ontologies-complete`.
+
+``[DEFAULT]`` holds debugging, pretty-printing and spatial-relation options,
+and ``[ONTOLOGIES]`` also the namespace of the structural knowledge.
 
 
 Switching the backend at runtime

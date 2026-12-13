@@ -119,9 +119,21 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``C(x) ∧ p(x, y) → D(y)``
    * - ``C ⊑ ∃p.{v}`` (``hasValue``)
      - ``C(x) → p(x, v)``
-   * - ``C ⊑ B ⊓ ∃p.D`` (``intersectionOf``)
-     - ``C(x) → B(x)`` and the ``someValuesFrom`` constraints
-   * - annotation ``C p v``, as ``rdfs:label``
+   * - ``C ⊑ B ⊓ ∃p.D ⊓ …`` (``intersectionOf`` of any number of classes
+       and restrictions, in any order)
+     - ``C(x) → B(x)`` for each class, and the constraints of each
+       restriction, each with its own ``aux``
+   * - ``C ≡ E`` (``equivalentClass``), E a named class
+     - ``C(x) → E(x)``, ``E(x) → C(x)``
+   * - ``C ≡ E``, E an ELI expression (below)
+     - the constraints of ``C ⊑ E``, and ``body(E)(x) → C(x)``, as
+       ``B(x) ∧ p(x, y) ∧ D(y) → C(x)`` for ``E = B ⊓ ∃p.D``
+   * - ``C ⊑ ∃p.(D ⊓ E)``, ``C ⊑ ∀p.(D ⊓ E)`` (``intersectionOf`` as the
+       filler)
+     - the constraints of ``D`` and of ``E``, as for ``∃p.D``,
+       ``∀p.D``
+   * - annotation ``C p v``, ``p`` an OWL 2 annotation property
+       (``rdfs:label``) or outside rdf, rdfs and owl (``skos:definition``)
      - ``C(x) → p(x, v)``
    * - ``p rdfs:subPropertyOf q``
      - ``p(x, y) → q(x, y)``
@@ -137,6 +149,9 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``p(x, y) → p(y, x)``
    * - ``p a owl:TransitiveProperty``
      - ``p(x, y) ∧ p(y, z) → p(x, z)``
+   * - ``q owl:propertyChainAxiom (p1 … pn)``
+     - ``p1(x, y1) ∧ … ∧ pn(y(n-1), z) → q(x, z)``; ``q ⊑ p1`` for
+       ``n = 1``
    * - ``C owl:disjointWith D``, ``C ⊑ ¬D`` (``complementOf``), each
        pair of an ``owl:AllDisjointClasses``
      - ``C(x) ∧ D(x) → ⊥``, read for :ref:`ontologies-open-negation`
@@ -145,16 +160,32 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
        ``owl:AllDisjointProperties``
      - ``p(x, y) ∧ q(x, y) → ⊥``, likewise
 
+An *ELI class expression* is a named class, an ``intersectionOf`` of ELI
+expressions, ``∃p.E`` (``someValuesFrom`` of an ELI expression ``E`` on a
+named property) or ``∃p.{v}`` (``hasValue`` of a named individual), the
+translation of DaRLing (https://arxiv.org/abs/2008.02232);
+``body(E)(x)`` is the conjunction of atoms that holds of ``x`` when it is an
+instance of ``E``, with a variable for each ``∃``:
+``Person(x) ∧ hasChild(x, y) ∧ Person(y)`` for ``Person ⊓
+∃hasChild.Person``.
+
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
-query can walk the hierarchy itself.  ``unionOf``, ``complementOf`` of a
-class expression, disjointness of a class expression,
-``equivalentClass``, enumerated classes and cardinality restrictions are
-read with a warning and dropped, as is a property axiom on a class
-expression, such as the range ``A ⊔ B`` or the anonymous inverse
-``[ owl:inverseOf p ]``.  A datatype range, as ``xsd:integer``, gives no
-constraint, and property chains, functional and reflexive properties are
-not read.  Dropping
+query can walk the hierarchy itself; so is every other triple of a class
+whose property is of rdf, rdfs or owl (``neurolang:disjointWith('C', 'D')``,
+``neurolang:type('C', 'rdf-schema:Class')``), which gives no constraint:
+under the OWL 2 Direct Semantics it says nothing of the instances of ``C``.
+``unionOf``, ``complementOf`` of a class expression, disjointness of a class
+expression, enumerated classes and cardinality restrictions are read with a
+warning and dropped, as is ``E ⊑ C`` with a class expression ``E``, and
+``E ⊑ C`` of ``C ≡ E`` with ``E`` not ELI, as is a property axiom on a
+class expression, such as the range ``A ⊔ B`` or the anonymous inverse
+``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or an
+intersection of named classes, and the value of ``hasValue`` a named
+individual; any other filler, as ``unionOf``, is read with a warning as no
+class (``C ⊑ ∃p.⊤`` for a ``someValuesFrom``, nothing otherwise).  A datatype range, as ``xsd:integer``, gives no
+constraint, and functional and reflexive properties are not read; a property
+chain with an anonymous property is dropped with a warning.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.
@@ -200,7 +231,8 @@ Two mechanisms
 
 A constraint is *full* if every variable of its head is in its body; it is
 *existential* otherwise.  Subclass, ``allValuesFrom``, ``hasValue``,
-annotation, property and ``aux(x, y) → p(x, y)`` constraints are full;
+annotation, property, property chain, ELI rules and ``aux(x, y) → p(x, y)``
+constraints are full;
 ``C(x) → ∃y aux(x, y)`` is existential.
 
 **The chase of full constraints.**  A full constraint is a Datalog rule:
@@ -382,7 +414,8 @@ When the answers are complete
 -----------------------------
 
 The answers are always sound: a chased rule and a rewriting step each derive
-only what the ontology entails, and dropping a step only loses answers.
+only what the ontology entails, and dropping a step, or cutting the rewriting
+(below), only loses answers.
 They are the certain answers under three assumptions.
 
 Firstly, the constraints are Horn: one atom in each head, no disjunction.
@@ -402,7 +435,7 @@ that only re-derive named facts, and XRewrite's completeness argument
 [Gottlob2014]_ goes through with the remaining steps.  An
 ``intersectionOf``, once read as ``aux(x, y) → B(x)``, is now read as
 ``C(x) → B(x)``.  The constraints of the parser satisfy the assumption,
-with two exceptions.  The first is an
+with three exceptions.  The first is an
 ``allValuesFrom`` on a property that leads from an unnamed value to a named
 one: a property to which a ``hasValue`` restriction or an annotation gives
 a constant, the inverse of a property in a ``someValuesFrom``, or a
@@ -412,7 +445,11 @@ On (I), with ``headedBy`` the inverse of ``headOf`` and ``Dept ⊑
 ∀headedBy.Boss``, Juan is a ``Boss``, and is not returned.  The second is
 transitivity, which the rewriting never applies.  With a symmetric and
 transitive ``headOf``, ``headOf('Juan', n1)`` and ``headOf(n1, 'Juan')``
-give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  Moreover,
+give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  The third
+is the rule of an ELI expression, as ``Adult(x) ∧ hasChild(x, y) ∧ Child(y)
+→ Parent(x)``, or of a property chain: with ``Dean ≡ Adult ⊓
+∃hasChild.Child``, a Dean is a Parent through the unnamed child it has, and
+is not returned.  Moreover,
 a chain through unnamed values is lost too: with ``A ⊑ ∃p.B``, ``B ⊑
 ∃p.C`` and a transitive ``p``, ``ans(x) :- p(x, y), C(y)`` misses the
 instances of ``A``.  In general, a transitive property makes a certain
@@ -435,7 +472,19 @@ than 5 minutes, alone: its two atoms over variables out of the head,
 alternatives multiply.  The rewriting need not end at all when recursive
 ``allValuesFrom`` constraints apply to a variable out of the head, as
 ``C1 ⊑ ∀p.C2``, ``C2 ⊑ C1`` and ``C1 ⊑ ∃p.C3`` with the query
-``ans(y) :- C3(z), p(z, y)``.
+``ans(y) :- C3(z), p(z, y)``.  It does not end either for a property chain
+with its own property once in its body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor``, for a query atom
+``hasAncestor(x, y)`` with ``y`` out of the head (with the property twice, as
+in ``hasAncestor ∘ hasAncestor``, the chain is transitivity, which is never
+rewritten).  The queries whose variables are all in the head are not
+rewritten with the rule, the chase applies it.  XRewrite ends for linear
+and sticky constraints [Gottlob2014]_ (Theorem 4.10, Lemma 4.13), not for
+others, as these.  A rewriting is therefore cut after ``[ONTOLOGIES]
+max_rewritings`` queries explored (5000, 0 for no limit): NeuroLang warns
+that the answers are sound for positive queries but may be incomplete
+(a cut subquery under negation as failure or inside ``COUNT`` can give extra
+or fewer answers) and evaluates the rewritings found so far.  A rewriting
+contained in one already found is dropped.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working
@@ -1018,7 +1067,7 @@ others are skipped, each with its reason in
 ``frontend/tests/w3c_owl_tests/skipped.tsv``: 13 consistency and
 inconsistency tests (NeuroLang does not check consistency), 7 on
 ``owl:imports``, 5 not about an OWL feature, 41 whose premises use what
-NeuroLang does not read (functional and inverse functional properties,
+the harness does not accept (functional and inverse functional properties,
 ``owl:samePropertyAs``, cardinalities, equality of individuals and
 classes, ``unionOf``, ``oneOf``, ``intersectionOf`` other than as a
 superclass, a class expression as a subclass) and 8 whose conclusion is
