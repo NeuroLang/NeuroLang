@@ -73,14 +73,13 @@ def _deterministic_symbols(rule, symbol_table):
 def _union_has_the_same_columns(formula):
     """
     Whether the disjuncts of *formula*, below its existential quantifiers,
-    all have the variables free there, as the relations of a union need
-    the same columns: ``R(x, y) ∨ S(x)`` holds for any ``y`` when ``S(x)``
-    does, which the union of their plans cannot give, ``y`` free or
-    quantified.
+    all have its free variables, as the relations of a union need the
+    same columns: ``R(x, y) ∨ S(x)`` holds for any ``y`` when ``S(x)``
+    does, which the union of their plans cannot give.
     """
+    free_variables = extract_logic_free_variables(formula)
     while isinstance(formula, ExistentialPredicate):
         formula = formula.body
-    free_variables = extract_logic_free_variables(formula)
     if not isinstance(formula, Disjunction):
         return True
     return all(
