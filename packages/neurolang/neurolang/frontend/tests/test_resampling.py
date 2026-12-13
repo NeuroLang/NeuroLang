@@ -392,6 +392,16 @@ def test_redeclaring_a_template_drops_its_sizes():
     assert rows(nl, QUERY.format(size=", 5")) != first
 
 
+def test_redeclaring_as_an_eager_subsample_drops_the_sizes():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = rows(nl, QUERY.format(size=", 5"))
+    nl.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", seed=1, size=3
+    )
+    assert rows(nl, QUERY.format(size=", 5")) != first
+
+
 def test_resample_size_refusals():
     nl = engine(uniform)
     nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
