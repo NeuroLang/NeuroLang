@@ -157,9 +157,7 @@ read with a warning and dropped, as is a property axiom on a class
 expression, such as the range ``A ⊔ B`` or the anonymous inverse
 ``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or an
 ``intersectionOf`` (one constraint per named member); a ``unionOf`` filler is
-read as no class, which leaves ``C(x) → ∃y aux(x, y)``,
-``aux(x, y) → p(x, y)`` of a ``someValuesFrom`` and nothing of an
-``allValuesFrom``.  A datatype range, as ``xsd:integer``, gives no
+read as no class.  A datatype range, as ``xsd:integer``, gives no
 constraint, and property chains, functional and reflexive properties are
 not read.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang

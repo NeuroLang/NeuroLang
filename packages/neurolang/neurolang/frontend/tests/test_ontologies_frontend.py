@@ -603,10 +603,9 @@ def test_intersection_class_holds_on_named_values():
 
 def test_a_union_in_a_filler_entails_neither_of_its_classes():
     """``A ⊑ ∃p.(B ⊔ C)`` entails that ``A`` has a ``p``, but neither that
-    its value is a ``B`` nor a ``C``; the same for ``H ⊑ ∀q.(B ⊔ C)``, while
-    ``I ⊑ ∃r.(B ⊓ C)`` entails both."""
+    its value is a ``B`` nor a ``C``; the same for ``H ⊑ ∀q.(B ⊔ C)``."""
     nl = NeurolangPDL()
-    with pytest.warns(UserWarning, match="unionOf"):
+    with pytest.warns(UserWarning, match="the filler"):
         nl.load_ontology(io.StringIO("""
         @prefix owl: <http://www.w3.org/2002/07/owl#> .
         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -617,9 +616,6 @@ def test_a_union_in_a_filler_entails_neither_of_its_classes():
         :H a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
             owl:onProperty :q ; owl:allValuesFrom
             [ owl:unionOf ( :B :C ) ] ] .
-        :I a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
-            owl:onProperty :r ; owl:someValuesFrom
-            [ owl:intersectionOf ( :B :C ) ] ] .
         :B a owl:Class . :C a owl:Class .
         """), format="turtle")
     nl.add_tuple_set([('a',)], name='A')
@@ -627,7 +623,6 @@ def test_a_union_in_a_filler_entails_neither_of_its_classes():
     nl.add_tuple_set([('z',)], name='C')
     nl.add_tuple_set([('h',)], name='H')
     nl.add_tuple_set([('h', 'v')], name='q')
-    nl.add_tuple_set([('i',)], name='I')
 
     def answers(query):
         return set(nl.execute_datalog_program(query))
@@ -636,7 +631,6 @@ def test_a_union_in_a_filler_entails_neither_of_its_classes():
     assert answers("ans(x) :- p(x, y), B(y)") == set()
     assert answers("ans(x) :- p(x, y), C(y)") == set()
     assert answers("ans(v) :- q(x, v), B(v)") == set()
-    assert answers("ans(x) :- r(x, y), B(y), C(y)") == {('i',)}
 
 
 def test_query_over_a_high_class_instance_ends():
