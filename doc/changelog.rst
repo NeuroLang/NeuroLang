@@ -660,6 +660,9 @@ Unreleased
 
 **Bug fixes:**
 
+- The assistant's check of arities accepts a rule defined with ``PROB``
+  used with its probability as a last column, as in
+  ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
 - The builtin ``log`` works in a rule, as in ``y == log(x)`` (it raised
   ``TypeError`` on a column).
 - Live SPARQL endpoints: a class with a label loads live (it failed with
