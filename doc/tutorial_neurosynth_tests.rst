@@ -580,17 +580,22 @@ example, with the same :math:`p`-values.
    discovery rate: a practical and powerful approach to multiple testing.
    *Journal of the Royal Statistical Society B* 57(1):289-300, 1995.
    doi:10.1111/j.2517-6161.1995.tb02031.x
+   (no arXiv version; the procedure is stated in https://www.alphaxiv.org/abs/2606.01854)
 
 .. [westfall1993] P. H. Westfall and S. S. Young. *Resampling-Based
    Multiple Testing: Examples and Methods for p-Value Adjustment*. Wiley,
    1993.
+   (no arXiv version; permutation family-wise error control in https://www.alphaxiv.org/abs/2012.00368)
 
 .. [yarkoni2011] T. Yarkoni, R. A. Poldrack, T. E. Nichols, D. C. Van
    Essen and T. D. Wager. Large-scale automated synthesis of human
    functional neuroimaging data. *Nature Methods* 8(8):665–670, 2011.
+   doi:10.1038/nmeth.1635
+   (no arXiv version; Neurosynth is described in https://www.alphaxiv.org/abs/2002.09261)
 .. [nichols2002] T. E. Nichols and A. P. Holmes. Nonparametric permutation
    tests for functional neuroimaging: a primer with examples. *Human Brain
    Mapping* 15(1):1–25, 2002. doi:10.1002/hbm.1058
+   (no arXiv version; cited in https://www.alphaxiv.org/abs/2012.00368)
 .. [phipson2010] B. Phipson and G. K. Smyth. Permutation p-values should
    never be zero: calculating exact p-values when permutations are
    randomly drawn. *Statistical Applications in Genetics and Molecular
@@ -600,9 +605,11 @@ example, with the same :math:`p`-values.
    Reinders and I. Shmulevich. Fewer permutations, more accurate
    P-values. *Bioinformatics* 25(12):i161–i168, 2009.
    doi:10.1093/bioinformatics/btp211
+   (no arXiv version; the tail approximation is reviewed in https://www.alphaxiv.org/abs/2602.22975)
 .. [winkler2016] A. M. Winkler, G. R. Ridgway, G. Douaud, T. E. Nichols
    and S. M. Smith. Faster permutation inference in brain imaging.
    *NeuroImage* 141:502–516, 2016. doi:10.1016/j.neuroimage.2016.05.068
+   (no arXiv version; the tail approximation is reviewed in https://www.alphaxiv.org/abs/2602.22975)
 .. [peschel2026] S. Peschel, A.-L. Boulesteix, E. von Mutius and C. L.
    Müller. permApprox: a general framework for accurate permutation
    p-value approximation. arXiv:2602.22975, 2026.
