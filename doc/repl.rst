@@ -7,8 +7,8 @@ NeuroLang is used by typing queries into a REPL: a prompt that runs each
 statement as it is entered and shows its result. The same REPL runs in two
 places:
 
-* **in the browser**, at `the REPL page <_static/repl/index.html>`_, with
-  nothing to install;
+* **in the browser**, at `the REPL of the public server <https://neurolang.inria.fr>`_,
+  with nothing to install;
 * **in a terminal**, as ``neurolang-query -i``, with all the engines and
   their precomputed analyses, files on your disk, and scripts.
 
@@ -29,16 +29,10 @@ Starting it
 
    .. tab-item:: In the browser
 
-      Open `the REPL page <_static/repl/index.html>`_. The first start takes
-      about 30 s: the browser loads Python, NeuroLang and the engine's data,
-      and keeps them for the next visit. The selector at the top of the page
-      chooses the engine; the address can name it too, as
-      ``index.html?engine=neurosynth``.
-
-      The engine of the page leaves out the precomputed analyses (``lift``,
-      ``relative_risk``, ``uniformity``, ``ratios``): they need several GB,
-      more than a browser tab is given. ``?engine=full`` builds them on a
-      machine with the memory.
+      Open `the REPL of the public server <https://neurolang.inria.fr>`_ and
+      press *Continue as a guest* (:doc:`online`). The selector at the top of
+      the page chooses the engine; the address can name it too, as
+      ``?engine=neurosynth``.
 
    .. tab-item:: In a terminal
 

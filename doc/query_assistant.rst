@@ -420,7 +420,7 @@ no argument, and does not run the query again.
 In the browser
 --------------
 
-The `REPL in the browser <_static/repl/index.html>`_ runs the assistant with
+The `REPL in the browser <https://neurolang.inria.fr>`_ runs the assistant with
 your own API key, which you give in the page: Anthropic, OpenAI, OpenRouter
 or any server speaking the OpenAI API at the address you give (it must
 accept calls from web pages). The key stays in the tab, or on the device if

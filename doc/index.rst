@@ -14,7 +14,7 @@
      </p>
      <div class="nl-cta-group">
        <a class="sd-sphinx-override sd-btn sd-btn-primary"
-          href="_static/repl/index.html">
+          href="https://neurolang.inria.fr">
          Try it in the browser →
        </a>
        <a class="sd-sphinx-override sd-btn sd-btn-outline-secondary"
@@ -68,7 +68,7 @@ studies mention pain?* in the box *Ask in English*, with nothing to install.
 :doc:`online` follows a guest from the login page to an answer.
 
 To write the query yourself, open `the REPL in the browser
-<_static/repl/index.html>`_, or install NeuroLang and start it in a terminal:
+<https://neurolang.inria.fr>`_, or install NeuroLang and start it in a terminal:
 
 .. code-block:: bash
 

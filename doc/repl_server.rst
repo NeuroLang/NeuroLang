@@ -7,8 +7,7 @@ The REPL page (:file:`doc/_static/repl`) runs in a browser.  NeuroLang
 answers it in one of two places:
 
 - **in the browser**, on Pyodide, from a bundle of NeuroLang's wheels and
-  an engine's data: the page of the documentation, or
-  ``neurolang-repl-serve`` without ``--local``;
+  an engine's data: ``neurolang-repl-serve`` without ``--local``;
 - **on a server**, in its Python, with ``neurolang-repl-serve --local``:
   the engines with all their analyses, as fast as the machine, and, with a
   users file, a session of its own for each tab of each user, the AI
@@ -1347,8 +1346,7 @@ Queries wait for long
 Running the page of a checkout
 ------------------------------
 
-The `REPL in the browser <_static/repl/index.html>`_ runs NeuroLang on
-Pyodide, from a static page.  To run that of your checkout on your machine:
+The REPL in the browser runs NeuroLang on Pyodide, from a static page.  To run that of your checkout on your machine:
 
 .. code-block:: bash
 
@@ -1367,12 +1365,9 @@ machines of the network, which reach it by NAME,
 ``--help`` lists the options.  The command is that of the workspace's root
 project (:file:`tools/serve_repl`).
 
-CI builds the REPL in the browser for ``master`` only, deployed with the
-documentation: its bundle takes an hour on a runner's CPU when the
-embeddings of the studies are not kept.  A pull request's CI uploads its
-documentation, the artifact ``repl-pr-NUMBER`` (kept 30 days), without a
-REPL that can start; to try the REPL of a branch, build it locally with
-``neurolang-repl-serve``, as above.
+CI does not build the REPL in the browser: the public server,
+https://neurolang.inria.fr, serves it.  To try the REPL of a branch, build it
+locally with ``neurolang-repl-serve``, as above.
 
 The same page can run NeuroLang in the Python of this machine rather than
 in the browser::

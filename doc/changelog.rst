@@ -615,6 +615,13 @@ Unreleased
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
 
+**Changes:**
+
+- CI no longer builds the REPL in the browser (Pyodide) with the
+  documentation, and the check *REPL bundle* is gone: the README and the
+  documentation point to the public server, https://neurolang.inria.fr.
+  ``neurolang-repl-serve`` still builds it locally.
+
 **Performance:**
 
 - The lifted solvers decline a query whose conversion to a normal form, or
