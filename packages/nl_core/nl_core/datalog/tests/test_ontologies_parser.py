@@ -3,11 +3,11 @@ import io
 import re
 import warnings
 from typing import Callable
+from nl_expr.logic import Implication
 
 import pytest
 
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Implication
 from ..constraints_representation import RightImplication
 from ..ontologies_parser import OntologyParser
 
