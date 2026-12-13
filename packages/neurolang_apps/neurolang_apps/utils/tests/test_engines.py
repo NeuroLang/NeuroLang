@@ -641,7 +641,9 @@ def test_neurosynth_bank_queries_run_on_the_toy_engine():
         {v: b for v, b in zip(voxels, bh) if b <= 0.05},
         {v: q * len(p) for v, q in zip(voxels, p) if q * len(p) <= 0.05},
     ]
-    fdr, fwe = load_examples("neurosynth")[-2:]
+    fdr, fwe = (
+        next(e for e in load_examples("neurosynth") if text in e.question)
+        for text in ("false discovery rate", "family-wise error"))
     for example, wanted in zip((fdr, fwe), expected):
         query = example.queries["datalog"]
         assert arity_errors(nl, query) == []

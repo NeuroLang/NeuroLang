@@ -9,7 +9,7 @@
 # Fisher (doc/tutorial_neurosynth_tests.rst), with no RESAMPLE: from the
 # counts of studies of p_a and p_a_given_t, the p-value of a voxel is
 # hypergeometric_pvalue (it rounds its counts, so p_a_given_t * n and p_a *
-# t are passed as they are), controlling the false discovery rate with
+# n_all are passed as they are), controlling the false discovery rate with
 # the adjusted p-values fdr_adjust and fdr_adjusted (the default, first
 # below, as Neurosynth does) or, the
 # stricter option, corrected by Bonferroni (p_fwe = p * m, m the voxels of

@@ -149,10 +149,10 @@ assistant_guidance: >
   FWE, FDR, multiple comparisons) is the exact test of Fisher, not a
   resampling: for each voxel p = hypergeometric_pvalue(pat * n, n_all,
   pa * n_all, n), with pat the p_a_given_t of the voxel and n the studies
-  of the term (so pat * n those of the term that activate it), n_all all the studies,
-  pa the p_a of the voxel (so pa * n_all those that activate it), all
-  counted in the query from p_a and p_a_given_t (as the neurosynth
-  examples do; (i, j, k) are the coordinates of the voxel, never the
+  of the term (so pat * n those of the term that activate it), n_all all
+  the studies, pa the p_a of the voxel (so pa * n_all those that
+  activate it), all counted in the query from p_a and p_a_given_t (as the
+  neurosynth examples do; (i, j, k) are the coordinates of the voxel, never the
   counts).  Corrected maps default to the false discovery rate 5%, and
   return the adjusted p-value: fdr_table(fdr_adjust(p)) :- p_voxel(i, j,
   k, p), then p_fdr == fdr_adjusted(f, p) with fdr_table(f), kept when

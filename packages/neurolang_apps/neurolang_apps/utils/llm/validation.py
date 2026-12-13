@@ -238,10 +238,7 @@ def arity_errors(nl, datalog: str) -> list:
             # a rule defined with PROB is used with its probability as
             # a last column; the engine rejects it without
             expected = info.arity + 1
-            usage = (
-                f"{info.name}({', '.join(info.columns + ('probability',))})"
-                if info.columns else f"{info.name}/{expected}"
-            )
+            usage = f"{info.name}/{expected}"
         else:
             expected, usage = info.arity, info.signature()
         if used != expected:
