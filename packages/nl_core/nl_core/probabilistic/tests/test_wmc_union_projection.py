@@ -4,7 +4,8 @@ import pytest
 
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
-    Conjunction, Disjunction, ExistentialPredicate, Implication, Union
+    Conjunction, Disjunction, ExistentialPredicate, Implication, Negation,
+    Union
 )
 from ...relational_algebra import str2columnstr_constant
 
@@ -47,7 +48,8 @@ def test_nested_union_of_rules_has_the_same_columns():
     x, y = Symbol("x"), Symbol("y")
     program = CPLogicProgram()
     for symbol, tuples in (
-        (S, {(0.31, "a", "b")}), (T, {(0.42, "b")}), (U, {(0.48, "a")})
+        (S, {(0.31, "a", "b")}), (T, {(0.42, "b")}),
+        (U, {(0.48, "a"), (0.5, "c")})
     ):
         program.add_probabilistic_facts_from_tuples(symbol, tuples)
     program.walk(Union((
@@ -58,4 +60,27 @@ def test_nested_union_of_rules_has_the_same_columns():
     )))
     result = solve_succ_query(Implication(ans(), Z()), program)
     expected = testing.make_prov_set([(0.216504,)], ("_p_",))
+    assert testing.eq_prov_relations(result, expected)
+
+
+def test_negated_union_of_rules_has_the_same_columns():
+    """``V`` is a union under the negation of ``Q``: with the facts
+    ``A(1)`` (0.5), ``A(2)`` (0.5), ``B(1, 7)`` (0.4), ``C(2)`` (0.6),
+    ``P(Q) = 1 - (1 - 0.5 * (1 - 0.4)) * (1 - 0.5 * (1 - 0.6))
+    = 1 - 0.7 * 0.8 = 0.44``."""
+    A, B, C, Q, V = (Symbol(n) for n in "ABCQV")
+    ans = Symbol("ans")
+    x, w = Symbol("x"), Symbol("w")
+    program = CPLogicProgram()
+    for symbol, tuples in (
+        (A, {(0.5, 1), (0.5, 2)}), (B, {(0.4, 1, 7)}), (C, {(0.6, 2)})
+    ):
+        program.add_probabilistic_facts_from_tuples(symbol, tuples)
+    program.walk(Union((
+        Implication(V(x), B(x, w)),
+        Implication(V(x), C(x)),
+        Implication(Q(), Conjunction((A(x), Negation(V(x))))),
+    )))
+    result = solve_succ_query(Implication(ans(), Q()), program)
+    expected = testing.make_prov_set([(0.44,)], ("_p_",))
     assert testing.eq_prov_relations(result, expected)

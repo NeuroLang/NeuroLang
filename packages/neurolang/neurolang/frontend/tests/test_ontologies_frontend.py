@@ -2323,7 +2323,7 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
         nl.add_constraint(e.S[e.x, e.y] & e.T[e.y], e.U[e.x])
     nl.add_probabilistic_facts_from_tuples([(0.31, 'a', 'b')], name='S')
     nl.add_probabilistic_facts_from_tuples([(0.42, 'b')], name='T')
-    nl.add_probabilistic_facts_from_tuples([(0.48, 'a')], name='U')
+    nl.add_probabilistic_facts_from_tuples([(0.48, 'a'), (0.5, 'c')], name='U')
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }

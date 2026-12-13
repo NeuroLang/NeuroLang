@@ -29,7 +29,14 @@ from nl_expr.expressions import (
     Symbol,
     sure_is_not_pattern,
 )
-from nl_expr.logic import FALSE, Conjunction, Disjunction, Implication
+from nl_expr.logic import (
+    FALSE,
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
     ColumnInt,
@@ -820,9 +827,9 @@ def _project_disjuncts(flat_query, variables_to_project):
 
 def _project_disjunction(formula, kept):
     """
-    *formula* with each disjunction, at any depth of its conjunctions and
-    disjunctions, having each disjunct quantified on its free variables
-    but those *kept*, and the equalities between the variables quantified
+    *formula* with each disjunction, at any depth of its conjunctions,
+    disjunctions, negations and existentials, having each disjunct
+    quantified on its free variables but those *kept*, and the equalities between the variables quantified
     unified: the equalities that the rewriting of the choices leaves
     between the choice atoms of a rule would be translated to a
     projection overwriting a column of the joined atoms, which a
@@ -846,6 +853,13 @@ def _project_disjunction(formula, kept):
             )
             for disjunct in formula.formulas
         ))
+    if isinstance(formula, Negation):
+        return Negation(_project_disjunction(formula.formula, kept))
+    if isinstance(formula, ExistentialPredicate):
+        body = _project_disjunction(formula.body, kept - {formula.head})
+        if formula.head not in extract_logic_free_variables(body):
+            return body
+        return ExistentialPredicate(formula.head, body)
     return formula
 
 
