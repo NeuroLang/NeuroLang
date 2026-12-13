@@ -433,3 +433,26 @@ def test_resample_size_refusals():
     for size in (0, -1):
         with pytest.raises(ValueError, match="size"):
             nl.execute_datalog_program(QUERY.format(size=f", {size}"))
+
+
+def test_redeclaring_an_eager_resampling_draws_again():
+    """Outside ``nl.scope``, a redeclaration with another seed does not
+    reuse the replicates that the old one drew."""
+
+    def draws(nl, head):
+        nl.execute_datalog_program(
+            f"{head}(b, r, p) :- RESAMPLE[boot](region_probability(r, p)) = b."
+        )
+        return nl.solve_all()[head].as_pandas_dataframe().to_dict("split")[
+            "data"
+        ]
+
+    nl = engine(uniform)
+    nl.add_resampling("boot", "selected_study", n=N, seed=0)
+    first = draws(nl, "first")
+    nl.add_resampling("boot", "selected_study", n=N, seed=1)
+    fresh = engine(uniform)
+    fresh.add_resampling("boot", "selected_study", n=N, seed=1)
+    again = draws(nl, "again")
+    assert sorted(again) == sorted(draws(fresh, "again"))
+    assert sorted(again) != sorted(first)

@@ -655,6 +655,8 @@ Unreleased
 
 - The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
   (they raised ``TypeError`` on a column).
+- Declaring a resampling again, with another seed or scheme, outside
+  ``nl.scope`` draws its replicates again (the query reused the old ones).
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
