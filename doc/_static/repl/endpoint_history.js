@@ -11,12 +11,12 @@ const DEFAULTS = { description: "" }; // an entry kept before a text existed has
 function entryOf(entry) {
   const texts = TEXTS.map((field) => entry?.[field] ?? DEFAULTS[field]);
   if (!texts.every((text) => typeof text === "string") || !texts[0] || typeof entry.live !== "boolean") return null;
-  const kept = { ...Object.fromEntries(TEXTS.map((field, index) => [field, texts[index]])), live: entry.live };
+  const kept = { ...Object.fromEntries(TEXTS.map((field, index) => [field, texts[index]])), live: entry.live, ...(entry.relations && typeof entry.relations === "string" ? { relations: entry.relations } : {}) }; // the live relations (JSON text), if it has some
   return entry.live ? { ...kept, name: "", records: "" } : kept;
 }
 
 // Two entries asked the same but for their description are one: the newer replaces the older.
-const same = (a, b) => a.live === b.live && TEXTS.every((field) => field === "description" || a[field] === b[field]);
+const same = (a, b) => a.live === b.live && (a.relations ?? "") === (b.relations ?? "") && TEXTS.every((field) => field === "description" || a[field] === b[field]);
 
 // The menu line of *entry*: its endpoint, a start of its query, and whether it was live.
 export function endpointLabel({ url, query, live }, width = SETTINGS.history.endpoint_width, mark = SETTINGS.history.endpoint_live) {

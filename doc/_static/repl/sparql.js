@@ -71,11 +71,13 @@ export function withDescription(statement, description) {
 }
 
 // The statement loading the endpoint *endpoint* live: its classes and
-// properties of *query* (one line), asked again at each query by the session.
-export function liveCommand(endpoint, query, description = "") {
+// properties of *query* (one line), asked again at each query by the session,
+// and the template relations *relations* (the text of a JSON mapping from names to columns and pattern), if any.
+export function liveCommand(endpoint, query, description = "", relations = "") {
   // a # outside <IRI>s and "strings" starts a comment, which one line would swallow with the rest
   if (/^(?:<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^#<"'])*#/.test(query)) {
     throw new Error("remove the # comments of the query for a live load");
   }
-  return withDescription(`.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live`, description);
+  const declared = relations.trim() ? ` --relations ${quote(JSON.stringify(JSON.parse(relations)))}` : "";
+  return withDescription(`.ontology ${quote(endpoint)} --query ${quote(query.replace(/\s+/g, " ").trim())} --live${declared}`, description);
 }

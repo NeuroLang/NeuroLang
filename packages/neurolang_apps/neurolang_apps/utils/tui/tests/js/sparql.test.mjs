@@ -76,6 +76,14 @@ test("a live load with a description ends with it, on one line and quoted; none 
   assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", " \n "), live);
 });
 
+test("a live load with relations has them as one quoted JSON mapping, and refuses a text that is not JSON", () => {
+  const live = ".ontology 'https://e.org/sparql' --query 'CONSTRUCT {} WHERE {}' --live";
+  const relations = '{ "r": {"columns": ["a"],\n "pattern": "?a ?p ?o"} }';
+  assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", "", relations), `${live} --relations '{"r":{"columns":["a"],"pattern":"?a ?p ?o"}}'`);
+  assert.equal(liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", "", "  "), live);
+  assert.throws(() => liveCommand("https://e.org/sparql", "CONSTRUCT {} WHERE {}", "", "{oops"), SyntaxError);
+});
+
 test("a description starting with -- is refused, as the REPL could not read it", () => {
   assert.throws(() => withDescription(".ontology 'a.ttl'", "  --x"), /cannot start with --/);
 });

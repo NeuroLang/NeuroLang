@@ -19,6 +19,19 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: an entry declares *template relations*,
+  ``relations`` (``.ontology … --live --relations JSON``): predicates named by
+  their ``columns`` and a SPARQL ``pattern``, in place of the fixed ``?s a
+  <class>`` / ``?s <property> ?o``, with ``inputs`` (columns that must be
+  constants, as the text of an entity search through a ``SERVICE``) and
+  ``iris``.  An atom alone or a join in one ``SELECT``, a template never
+  closed; the assistant searches an entity by name through one
+  (``search_values``).  A *Wikidata* preset (twelve ``wdt:`` properties and
+  ``wikidata_search(text, entity)``, the ``mwapi`` entity search) joins the
+  Bgee, Uberon and MeSH ones; the preset form and the admin console have a
+  *Relations* box.  The documentation of a live property takes the labels of
+  the triples of its CONSTRUCT first.
+
 - Live SPARQL endpoints: the transitive closure of a live property of IRIs
   defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
   T(y, z)`` (or ``T(x, y), p(y, z)``) is asked as the property path

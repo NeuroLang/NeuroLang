@@ -99,6 +99,10 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
             return
+        elif getattr(self.server, "canned", None) and "SERVICE" in query:
+            self.server.selects.append(query)  # rdflib has no such service
+            kind = "application/sparql-results+json"
+            body = self.server.canned(query)
         else:
             asked = "labels" if f"<{RDFS}label>" in query else "selects"
             getattr(self.server, asked).append(query)
@@ -1260,7 +1264,7 @@ def test_a_text_with_a_quote_and_a_backslash_is_found_exactly(
     assert f"name(<{EX}e1>, " in found
 
 
-def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
+def test_a_column_with_too_many_facts_is_told_why(endpoint, tmp_path):
     from neurolang_apps.utils.llm.context import EngineContext
 
     nl = _live(endpoint, tmp_path, [
@@ -1269,7 +1273,7 @@ def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
         ("e1", "a", rdflib.URIRef(EX + "Employee")),
     ], max_rows=1)
     found = EngineContext(nl).search_values(f"{EX}acme", "worksFor")
-    assert "column 1: more than max_rows facts" in found
+    assert "column 1: " in found and "more than 1 rows" in found
 
 
 def test_a_search_without_predicate_tells_of_the_live_ones(nl):
@@ -2021,3 +2025,187 @@ def test_wikidata_subclasses_are_one_request(query, minimum, tmp_path, caplog):
     queries = [r.getMessage() for r in caplog.records if "SPARQL" in
                r.getMessage() and "rows in" in r.getMessage()]
     assert len(queries) == 1 and f"<{P279}>+" in queries[0]
+
+
+# Template relations: a relation an entry declares by a graph pattern.
+COLLEAGUE = {"colleague": {
+    "columns": ["a", "b"], "iris": ["a", "b"],
+    "pattern": f"?a <{EX}worksFor> ?o . ?b <{EX}worksFor> ?o",
+}}
+#: A search: its text is an input, and the endpoint's service answers it.
+SEARCH = {"search": {
+    "columns": ["text", "entity"], "inputs": ["text"], "iris": ["entity"],
+    "description": "The entities named by a text.",
+    "pattern": f"SERVICE <{EX}service> {{ ?entity <{EX}name> ?text }}",
+}}
+
+
+def _templates(endpoint, tmp_path, relations, **entry):
+    return _live(endpoint, tmp_path, [
+        ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+        ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ], relations=relations, **entry)
+
+
+def test_a_template_relation_is_asked_alone(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, COLLEAGUE)
+    assert "colleague" in live_relations(nl)
+    answer = nl.execute_datalog_program("ans(a, b) :- colleague(a, b)")
+    assert set(answer) == {
+        (f"{EX}{a}", f"{EX}{b}") for a, b in [
+            ("e1", "e1"), ("e1", "m1"), ("m1", "e1"), ("m1", "m1"),
+            ("e2", "e2"),
+        ]
+    }
+    (query,) = endpoint.selects
+    assert query.startswith("SELECT ?v0 ?v1 WHERE { ?v0 <") and (
+        f"?v0 <{EX}worksFor> ?t_o . ?v1 <{EX}worksFor> ?t_o }}" in query
+    )
+
+
+def test_a_template_relation_is_joined_with_a_live_atom(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, COLLEAGUE)
+    answer = nl.execute_datalog_program(
+        "ans(a, b) :- colleague(a, b), Manager(a), colleague(b, c)"
+    )
+    assert set(answer) == {(f"{EX}m1", f"{EX}e1"), (f"{EX}m1", f"{EX}m1")}
+    (query,) = endpoint.selects  # one SELECT; each atom has its own ?o
+    assert query.startswith("SELECT DISTINCT")
+    assert len({v for v in query.split() if v.startswith("?t")}) == 2
+
+
+def test_a_template_with_a_service_asks_with_its_text_bound(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, SEARCH)
+    endpoint.canned = lambda query: json_results(
+        ["v0", "v1"], [{"v0": literal("acme"), "v1": uri(EX + "e1")}]
+    )
+    answer = nl.execute_datalog_program("ans(e) :- search('acme', e)")
+    assert set(answer) == {(f"{EX}e1",)}
+    (query,) = endpoint.selects
+    assert query.index("VALUES ?v0") < query.index(f"SERVICE <{EX}service>")
+    endpoint.selects.clear()
+    endpoint.canned = lambda query: json_results([], [])
+    nl.execute_datalog_program("ans(e) :- search('acme', e), Manager(e)")
+    (query,) = endpoint.selects  # joined: the service group, then the triple
+    assert query.index("VALUES") < query.index("SERVICE") < query.index(
+        f"a <{EX}Manager>"
+    )
+
+
+def test_a_template_with_a_service_is_not_asked_without_its_text(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, SEARCH)
+    for program in ("ans(t, e) :- search(t, e)",
+                    "ans(e) :- search(t, e), Manager(e)"):
+        with pytest.raises(EndpointError, match="bind them to a constant"):
+            nl.execute_datalog_program(program)
+    assert not any("SERVICE" in q for q in endpoint.selects)  # not asked
+
+
+def test_the_closure_of_a_property_is_asked_from_a_searched_entity(
+    endpoint, tmp_path
+):
+    """The variables of a search of a constant are bound, as a constant is:
+    a closure from them is asked."""
+    from neurolang_apps.utils.sparql_pushdown import Pattern
+
+    pattern = Pattern(
+        ("?v1", "?v2"), (("?v1", "<p>+", "?v2"),), paths=("<p>+",),
+        blocks=("SERVICE <s> { ?v1 <n> ?v0 }",), inputs=(("?v0", "search"),),
+    )
+    assert pattern.unbound_paths() == ["<p>+"]
+    assert pattern._replace(values=(("?v0", "'a'"),)).unbound_paths() == []
+
+
+@pytest.mark.parametrize("relations, message", [
+    ({"colleague": {"columns": ["a"], "pattern": "?a ?p ?b # more"}}, "#"),
+    ({"colleague": {"columns": ["a"], "pattern": "?a ?p ?b } {"}},
+     "graph pattern"),
+    ({"colleague": {"columns": ["a", "z"], "pattern": "?a ?p ?b"}},
+     "columns as variables"),
+    ({"colleague": {"columns": ["a", "a"], "pattern": "?a ?p ?b"}},
+     "each named once"),
+    ({"colleague": {"columns": ["a"], "inputs": ["b"],
+                    "pattern": "?a ?p ?b"}}, "among its columns"),
+    ({"colleague": {"columns": ["a"]}}, "needs a pattern"),
+    ({"colleague": {"pattern": "?a ?p ?b"}}, "needs columns"),
+    ({"co lleague": {"columns": ["a"], "pattern": "?a ?p ?b"}}, "name"),
+    ({"colleague": {"columns": ["a"], "pattern": "?a ?p ?b", "sql": "x"}},
+     "columns and pattern"),
+    (["colleague"], "mapping"),
+    ({"worksFor": {"columns": ["a"], "pattern": "?a ?p ?b"}}, "bound already"),
+])
+def test_template_relations_are_validated(
+    endpoint, tmp_path, relations, message
+):
+    with pytest.raises(EndpointError, match=message):
+        _templates(endpoint, tmp_path, relations)
+
+
+def test_a_comment_mark_in_an_iri_or_a_string_is_no_comment(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, {"hash": {
+        "columns": ["a"],
+        "pattern": f'?a <{EX}worksFor#> ?o . FILTER(?o != "x # y")',
+    }})
+    assert "hash" in live_relations(nl)
+
+
+def test_the_assistant_searches_through_a_template_relation(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _templates(endpoint, tmp_path, SEARCH)
+    endpoint.canned = lambda query: json_results(
+        ["v0", "v1"], [{"v0": literal("acme"), "v1": uri(EX + "e1")}]
+    )
+    context = EngineContext(nl)
+    described = context.describe("search")
+    assert "The entities named by a text." in described
+    assert "the text to search, a value of text" in described
+    found = context.search_values("acme", "search")
+    assert f"search('acme', <{EX}e1>)" in found or f"{EX}e1" in found
+    (query,) = endpoint.selects  # the text column only, not the entity one
+    assert "VALUES ?v0" in query
+    refused = context.search_values(f"{EX}e1", "search", column=1)
+    assert "column 1: " in refused and "bind them to a constant" in refused
+
+
+def json_results(variables, rows):
+    import json
+
+    return json.dumps({"head": {"vars": variables},
+                       "results": {"bindings": rows}}).encode()
+
+
+def literal(text):
+    return {"type": "literal", "value": text}
+
+
+def uri(iri):
+    return {"type": "uri", "value": iri}
+
+
+def test_the_labels_of_the_triples_of_the_entry_document_its_relations(
+    tmp_path
+):
+    from neurolang_apps.utils.sparql_endpoint import file_labels
+
+    path = tmp_path / "labels.nt"
+    path.write_text(
+        f'<{EX}p> <{RDFS}label> "instance of"@en .\n'
+        f'<{EX}p> <{RDFS}label> "instance de"@fr .\n'
+        f'<{EX}q> <{RDFS}label> "plain" .\n'
+        f'<{EX}r> <{RDFS}label> "autre"@fr .\n'
+    )
+    assert file_labels([path], ["en"]) == {
+        f"{EX}p": "instance of", f"{EX}q": "plain"
+    }

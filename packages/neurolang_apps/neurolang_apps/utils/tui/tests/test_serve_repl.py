@@ -1856,9 +1856,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
-    # the presets the server ships (Bgee, Uberon, MeSH) are allowed
+    # the presets the server ships (Bgee, Uberon, MeSH, Wikidata) are allowed
     shipped = [preset["url"] for preset in endpoints.default_presets()]
-    assert len(shipped) == 3 and endpoints.allowed == shipped
+    assert len(shipped) == 4 and endpoints.allowed == shipped
     assert endpoints.addresses == []
     assert ENDPOINTS_ENV not in os.environ  # not the server's own
     assert serve.session_identity(
@@ -1959,7 +1959,8 @@ def test_the_admin_console_lists_the_presets_of_the_endpoint_form(
     assert shipped == list(settings.values())
     assert [p["label"] for p in shipped] == [
         "Bgee (gene expression), live", "Uberon (Ubergraph), live",
-        "MeSH (NLM medical subject headings), live"]
+        "MeSH (NLM medical subject headings), live",
+        "Wikidata (entities and statements), live"]
     server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
                                users=users, engines=engines,
                                endpoints=endpoints)

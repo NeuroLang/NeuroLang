@@ -1477,7 +1477,7 @@ $("endpoint-live").addEventListener("change", (event) => {
   $("endpoint-records").parentElement.hidden = live;
 });
 // The recent endpoints: one chosen refills the form, for its Load button.
-const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description"];
+const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description", "relations"];
 const recentEndpoints = $("endpoint-recent-menu");
 function showEndpoints() {
   const entries = endpointHistory.newest();
@@ -1487,7 +1487,10 @@ function showEndpoints() {
 }
 // Fill the form with *entry*, a recent endpoint or a preset (which has no file name nor records).
 function fillEndpointForm(entry) {
-  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
+  for (const field of ENDPOINT_FIELDS) {
+    const value = entry[field] ?? "";
+    $(`endpoint-${field}`).value = typeof value === "object" ? JSON.stringify(value, null, 1) : value; // a preset's relations are a mapping
+  }
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
   $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
   $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
@@ -1519,11 +1522,11 @@ showEndpoints();
 endpointForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (document.body.hasAttribute("data-busy")) return;
-  const [url, query, stem, records, description] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
-  const loaded = { url, query, name: stem, records, description, live: $("endpoint-live").checked };
+  const [url, query, stem, records, description, relations] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
+  const loaded = { url, query, name: stem, records, description, relations, live: $("endpoint-live").checked };
   if (loaded.live) {
     try {
-      const command = liveCommand(url, query, description);
+      const command = liveCommand(url, query, description, relations);
       showEndpointForm(false);
       run(command, { remember: true, endpoint: loaded });
     } catch (error) {

@@ -178,6 +178,46 @@ own rules are evaluated, as without the closure.  ``paths: false`` leaves
 all the rules alone.  ``show_rewritten`` shows the predicate of a closure as
 a constant, the relation it is made of.
 
+.. _pushdown-templates:
+
+Template relations
+------------------
+
+A relation an entry declares by a template (``relations``, see
+:ref:`ontologies-from-an-endpoint`) is not a triple but the graph pattern of
+the template, whose columns are ``?v0``, ``?v1``…  ``SparqlPattern`` writes
+it as a group ``{ pattern }`` of the ``SELECT``, with its other variables
+renamed for each atom (``?t3_o``), so that two atoms of one template do not
+share them; its columns are joined with the others as those of a triple are,
+by a shared variable.  A column is an IRI only if the template says so
+(``iris``): a join on a column that may hold a literal is not pushed.  A
+template is never a property: no closure ``p+`` is made of it, and
+``batch_iris`` does not batch it.
+
+A template with ``inputs`` (a ``SERVICE`` that searches a text) is asked only
+with each input in ``VALUES``, a constant of an atom, which precedes its group
+in the query; the other triples follow.  An input that is unbound is
+``NotPushed``, the atom is asked alone and raises the error that says to bind
+a column to a constant.  The pre-filter of the text (``FILTER`` of
+:class:`~neurolang_apps.utils.sparql_pushdown.Pattern`) is not written for an
+input, Wikidata's ``mwapi`` service failing on it, and the rows are filtered
+here, as always.  The variables of a template with its inputs bound count as
+bound for a closure (``tc(e, c)`` after ``wikidata_search('hippocampus', e)``
+is one request).  A template in a negation is ``NotPushed``.
+
+.. code-block:: sparql
+
+   SELECT DISTINCT ?v2 ?v5 WHERE {
+     VALUES ?v1 { "hippocampus"^^xsd:string "hippocampus"@en }
+     { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ;
+         wikibase:api "EntitySearch" ; mwapi:search ?v1 ; mwapi:language "en" .
+         ?v2 wikibase:apiOutputItem mwapi:item . } }
+     ?v2 <http://www.wikidata.org/prop/direct/P31> ?v5 .
+   } LIMIT 100001
+
+(``wikidata_search('hippocampus', e), P31(e, c)`` on Wikidata: 51 rows in
+about 0.8 s.)
+
 Worked examples
 ---------------
 

@@ -1073,6 +1073,50 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
 
 
+def test_ontology_live_declares_relations_by_templates(
+    app, monkeypatch, tmp_path
+):
+    """``--relations`` is a JSON mapping of the template relations of a
+    live ontology; it needs ``--live`` and a mapping that is valid."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    from urllib.parse import unquote_plus
+
+    queries = []
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(TRIPLES, "application/n-triples")
+        if "label" not in query:
+            queries.append(query)
+        return Reply(json.dumps({"results": {"bindings": []}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    base = f"https://example.org/sparql --classes-under {EX}Employee"
+    relations = json.dumps({"pair": {"columns": ["a", "b"], "pattern":
+                                     f"?a <{EX}worksFor> ?b"}})
+    app._handle_dot_command(f".ontology {base} --relations '{relations}'")
+    assert "--relations declares live relations" in _said(app)
+    app._handle_dot_command(f".ontology {base} --live --relations '{{'")
+    assert "--relations is a JSON mapping" in _said(app)
+    app._handle_dot_command(
+        f".ontology {base} --live --relations '{relations}'"
+    )
+    assert "loaded the ontology" in _said(app)
+    (listed,) = app.loaded_ontologies.values()
+    assert "pair" in listed
+    assert app._nl.execute_datalog_program("ans(a, b) :- pair(a, b)") is not None
+    assert f"?v0 <{EX}worksFor> ?v1" in unquote_plus(queries[-1])
+
+
 def test_ontology_live_asks_the_endpoint_at_each_query(
     app, monkeypatch, tmp_path
 ):

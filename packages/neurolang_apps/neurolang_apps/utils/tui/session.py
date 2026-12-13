@@ -16,6 +16,7 @@ and the Datalog rules of a predicate (``.datalog``).
 """
 
 import io
+import json
 import re
 import shlex
 import shutil
@@ -754,7 +755,7 @@ ONTOLOGY_USAGE = (
     f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
     "[--format FORMAT] [--negation closed|open] [--description 'TEXT'] | "
     ".ontology ENDPOINT --query CONSTRUCT|--graph IRI|--classes-under IRI "
-    f"[--live] [--individuals] [--names {ONTOLOGY_NAMES}] "
+    f"[--live [--relations JSON]] [--individuals] [--names {ONTOLOGY_NAMES}] "
     "[--negation closed|open] [--description 'TEXT']"
 )
 
@@ -789,7 +790,7 @@ def cmd_ontology(app, arg: str) -> None:
         words, options = split_args(
             arg, {"--individuals": 0, "--live": 0, "--names": 1,
                   "--format": 1, "--negation": 1, "--description": 1,
-                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+                  "--relations": 1, **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
@@ -812,6 +813,16 @@ def cmd_ontology(app, arg: str) -> None:
         entry["endpoint"] = entry.pop("url")
         if "--live" in options:
             entry["live"] = True
+        if "--relations" in options:
+            if "--live" not in options:
+                _load_failed(app, "--relations declares live relations: "
+                             f"Usage: {ONTOLOGY_USAGE}")
+                return
+            try:
+                entry["relations"] = json.loads(options["--relations"][0])
+            except ValueError as exc:
+                _load_failed(app, f"--relations is a JSON mapping: {exc}")
+                return
         source = sparql_endpoint.describe(entry)
     elif "--live" in options:
         _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "

@@ -476,6 +476,7 @@ class AllowedEndpoints:
         the label and the query have ``ontology.label_chars`` and
         ``ontology.query_chars`` characters at most."""
         from neurolang_apps.utils.llm.config import DEFAULTS
+        from neurolang_apps.utils.sparql_endpoint import check_relations
 
         limits = DEFAULTS["ontology"]
         most = limits["description_chars"]
@@ -508,9 +509,12 @@ class AllowedEndpoints:
             urls = AllowedEndpoints._clean([preset.get("url", "")])
             if not urls:
                 raise ValueError(f"{label} has no address")
+            relations = preset.get("relations") or {}
+            check_relations({"endpoint": urls[0], "relations": relations})
             kept.append({"label": label, "url": urls[0], "query": query,
                          "description": description,
-                         "live": bool(preset.get("live"))})
+                         "live": bool(preset.get("live")),
+                         **({"relations": relations} if relations else {})})
         return kept
 
     @staticmethod

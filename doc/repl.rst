@@ -244,6 +244,14 @@ SPARQL endpoint, of which only these triples are read
 
    .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
 
+With ``--live --relations JSON`` the live ontology also has *template
+relations*, a JSON mapping from the name of a predicate to its ``columns`` and
+its SPARQL ``pattern`` (and optionally ``inputs``, ``iris`` and a
+``description``): an entity search, say, that the fixed ``?s <property> ?o`` of
+a live property cannot be (:ref:`ontologies-from-an-endpoint`).  The assistant
+finds an entity by its name through such a relation: ``search_values`` with
+the relation and a text asks the endpoint for its entities.
+
 With ``--live``, only the ontology is read, and the default naming is
 ``label`` (``--names local`` for the names of the IRIs): its classes and properties are
 asked of the endpoint when a query reads them, and nothing is kept.  A
@@ -295,9 +303,12 @@ still uploaded in the same session is a duplicate: remove it first), and
 *Forget* removes the chosen one.
 The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
-``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
+``description`` for the assistant, ``live`` and, optionally, ``relations``
+(the form's *Relations* box, JSON).  Those given are *Bgee* (gene
 expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
-relations) and *MeSH* (the NLM's medical subject headings), all live: choose
+relations), *MeSH* (the NLM's medical subject headings) and *Wikidata*
+(twelve common properties, ``wdt:P31`` as ``P31``, with the search
+``wikidata_search(text, entity)``), all live: choose
 one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
 console instead, which its admins edit.
 

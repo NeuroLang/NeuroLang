@@ -829,6 +829,51 @@ it) is an error that says to bind one, for the endpoint would enumerate the
 whole closure and may end it on its time limit; ``path_unbound: allow``
 asks it anyway, and ``paths: false`` leaves the rules to be evaluated here.
 
+*Template relations.*  A live relation is ``?v0 a <class>`` or ``?v0
+<property> ?v1``: that fits neither an entity search (Wikidata's ``mwapi``
+service, which finds an entity by its name) nor a class membership through
+``wdt:P31/wdt:P279*``.  An entry with ``live: true`` may declare such
+relations by a SPARQL template, under ``relations`` (``--relations JSON`` in
+the REPL): a mapping from the name of the predicate to its ``columns`` (the
+variables of the pattern that are its arguments, in order) and its
+``pattern``, a SPARQL group graph pattern written without its braces.
+``inputs`` (among the columns) are the arguments the relation is asked with
+bound to constants only, as the text a search is given; ``iris`` are the
+columns whose values are IRIs (a join compares such columns, never literals);
+``description`` is what the assistant reads.
+
+.. code-block:: yaml
+
+   ontologies:
+     - endpoint: https://query.wikidata.org/sparql
+       query: "CONSTRUCT { ... } WHERE { ... }"
+       live: true
+       timeout: 55
+       relations:
+         wikidata_search:          # wikidata_search('hippocampus', e)
+           columns: [text, entity]
+           inputs: [text]
+           iris: [entity]
+           description: "Wikidata entities whose label or alias matches the text"
+           pattern: 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ; wikibase:api "EntitySearch" ; mwapi:search ?text ; mwapi:language "en" . ?entity wikibase:apiOutputItem mwapi:item . }'
+         in_class:                 # a plain template: joined like a triple
+           columns: [item, class]
+           iris: [item, class]
+           pattern: "?item wdt:P31/wdt:P279* ?class"
+
+A name must be one that nothing else is bound to (not a class or property of
+the ontology, nor a predicate of the program); the pattern is checked when
+the entry is loaded: it has no ``#`` comment (the REPL runs it on one line),
+parses as a group graph pattern (the prefixes of the endpoint, as
+``wikibase:``, need no declaration, as the endpoint knows them), and has all
+its columns as variables.  The other variables of a pattern belong to each
+atom that reads it.  A template is never closed (the property paths of the
+rules above apply to properties only).  The rows of an atom alone are those
+of ``SELECT ?v0 ?v1 WHERE { VALUES ... pattern }``, the constants of the atom
+in ``VALUES``; a relation with ``inputs`` that an atom leaves unbound is an
+error that says to bind a column to a constant, for the endpoint would
+enumerate every entity.  How a template is joined is in :doc:`sparql_pushdown`.
+
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are
 asked together, ``batch_iris`` IRIs in a ``VALUES`` per query
@@ -892,7 +937,7 @@ described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*):
-the addresses of its presets (Bgee, Uberon and MeSH at first, see the
+the addresses of its presets (Bgee, Uberon, MeSH and Wikidata at first, see the
 REPL page's *Preset* menu) and the other whole addresses added, kept next to
 the users file and given to the sessions, the running ones too, in
 ``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the

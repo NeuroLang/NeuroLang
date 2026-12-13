@@ -706,6 +706,7 @@ function presetFieldset(preset) {
   field("url", "Address", "input", { type: "url", value: preset.url, required: true });
   field("query", "CONSTRUCT query", "textarea", { value: preset.query, rows: 3, cols: 60, required: true, spellcheck: false });
   field("description", "Description for the assistant", "textarea", { value: preset.description, rows: 3, cols: 60, maxLength: descriptionChars });
+  field("relations", "Relations (JSON, optional)", "textarea", { value: preset.relations ? JSON.stringify(preset.relations, null, 1) : "", rows: 3, cols: 60, spellcheck: false });
   field("live", "Live", "input", { type: "checkbox", checked: preset.live });
   fieldset.append(button("Remove", () => fieldset.remove()));
   return fieldset;
@@ -723,6 +724,7 @@ $("endpoints-form").addEventListener("submit", (event) => {
   const presets = [...document.querySelectorAll("#endpoint-presets fieldset")].map((fieldset) => ({
     ...Object.fromEntries(["label", "url", "query", "description"].map((name) => [name, fieldset.elements[name].value])),
     live: fieldset.elements.live.checked,
+    ...(fieldset.elements.relations.value.trim() ? { relations: JSON.parse(fieldset.elements.relations.value) } : {}),
   }));
   change("/admin/api/endpoints", { addresses, max_rows, presets },
     `The page offers ${presets.length ? presets.map((preset) => preset.label).join(", ") : "no preset"}; `
