@@ -346,3 +346,113 @@ def test_subsample_sizes_are_checked():
         )
     with pytest.raises(ValueError, match="size"):
         nl.add_resampling("boot", "selected_study", n=2, size=3)
+
+
+QUERY = "ans(b, r, p) :- RESAMPLE[perm{size}](region_probability(r, p)) = b."
+
+
+def test_resample_size_is_the_eager_subsample():
+    eager = engine(uniform)
+    eager.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", size=5
+    )
+    template = engine(uniform)
+    template.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    assert "perm" not in template.resamplings
+    assert rows(template, QUERY.format(size=", 5")) == pytest.approx(
+        rows(eager, QUERY.format(size=""))
+    )
+
+
+def test_resample_sizes_are_kept_apart():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = rows(nl, QUERY.format(size=", 5"))
+    assert rows(nl, QUERY.format(size=", 5")) == first
+    assert rows(nl, QUERY.format(size=", 6")) != first
+
+
+def test_resample_size_in_a_scope_is_drawn_again():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    results = []
+    for _ in range(2):
+        with nl.scope:
+            results.append(rows(nl, QUERY.format(size=", 5")))
+    assert results[0] and results[0] == pytest.approx(results[1])
+
+
+def scoped_rows(nl, query):
+    with nl.scope:
+        return rows(nl, query)
+
+
+def test_redeclaring_a_template_drops_its_sizes():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = scoped_rows(nl, QUERY.format(size=", 5"))
+    nl.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", seed=1
+    )
+    fresh = engine(uniform)
+    fresh.add_resampling(
+        "perm", "selected_study", n=N, scheme="subsample", seed=1
+    )
+    again = scoped_rows(nl, QUERY.format(size=", 5"))
+    assert again != first
+    assert again == scoped_rows(fresh, QUERY.format(size=", 5"))
+
+
+def test_redeclaring_as_an_eager_subsample_drops_the_sizes():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    first = scoped_rows(nl, QUERY.format(size=", 5"))
+    options = dict(scheme="subsample", seed=1, size=3)
+    nl.add_resampling("perm", "selected_study", n=N, **options)
+    fresh = engine(uniform)
+    fresh.add_resampling("perm", "selected_study", n=N, **options)
+    again = scoped_rows(nl, QUERY.format(size=", 5"))
+    assert again != first
+    assert again == scoped_rows(fresh, QUERY.format(size=", 5"))
+
+
+def test_resample_size_refusals():
+    nl = engine(uniform)
+    nl.add_resampling("perm", "selected_study", n=N, scheme="subsample")
+    nl.add_resampling("boot", "selected_study", n=N)
+    with pytest.raises(ValueError, match="needs a size"):
+        nl.execute_datalog_program(QUERY.format(size=""))
+    with pytest.raises(ValueError, match="subsample"):
+        nl.execute_datalog_program(
+            QUERY.format(size=", 5").replace("perm", "boot")
+        )
+    with pytest.raises(ValueError, match="not a resampling"):
+        nl.execute_datalog_program(
+            QUERY.format(size=", 5").replace("perm", "other")
+        )
+    for size in (0, -1):
+        with pytest.raises(ValueError, match="size"):
+            nl.execute_datalog_program(QUERY.format(size=f", {size}"))
+
+
+def test_redeclaring_an_eager_resampling_draws_again():
+    """Outside ``nl.scope``, a redeclaration with another seed does not
+    reuse the replicates that the old one drew."""
+
+    def draws(nl, head):
+        nl.execute_datalog_program(
+            f"{head}(b, r, p) :- RESAMPLE[boot](region_probability(r, p)) = b."
+        )
+        return nl.solve_all()[head].as_pandas_dataframe().to_dict("split")[
+            "data"
+        ]
+
+    nl = engine(uniform)
+    nl.add_resampling("boot", "selected_study", n=N, seed=0)
+    first = draws(nl, "first")
+    nl.add_resampling("boot", "selected_study", n=N, seed=1)
+    fresh = engine(uniform)
+    fresh.add_resampling("boot", "selected_study", n=N, seed=1)
+    again = draws(nl, "again")
+    assert sorted(again) == sorted(draws(fresh, "again"))
+    assert sorted(again) != sorted(first)

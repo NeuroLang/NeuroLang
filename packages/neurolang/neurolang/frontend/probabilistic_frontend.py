@@ -351,6 +351,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             check_qbased_pfact_tuple_unicity
         )
         self.resamplings = {}
+        self.resampling_options = {}
         self._resampled_versions = {}
 
     def load_ontology(
@@ -2131,7 +2132,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         scheme: str = "bayesian",
         seed: int = 0,
         size: Optional[int] = None,
-    ) -> fe.Symbol:
+    ) -> Optional[fe.Symbol]:
         """
         Add *n* replicates of the probabilistic choice *choice*, resampling
         its outcomes, for confidence intervals on the probabilities over it
@@ -2162,11 +2163,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         size : int, optional
             number of outcomes of a subsample, between 1 and the number of
             outcomes of the choice; only for the ``"subsample"`` scheme.
+            Without one, the resampling is a template, whose options are
+            kept in :attr:`resampling_options` and whose relation is
+            drawn by ``RESAMPLE[name, size]``.  Each size kept is an
+            ``n × N`` relation (``N`` the number of outcomes of the
+            choice), which stays for the life of the engine.
 
         Returns
         -------
-        fe.Symbol
-            the resampling relation.
+        fe.Symbol or None
+            the resampling relation, None for a template.
 
         Examples
         --------
@@ -2188,6 +2194,20 @@ class NeurolangPDL(QueryBuilderDatalog):
             raise ValueError(f"{choice} is not a probabilistic choice")
         if n < 1:
             raise ValueError(f"A resampling needs replicates, not n={n}")
+        options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
+        # Whatever its new scheme, a redeclaration drops the sizes drawn
+        # for the old template.
+        for sized in [
+            k for k in self.resamplings if k.startswith(f"{name}[")
+        ]:
+            del self.resamplings[sized]
+            del self.resampling_options[sized]
+            self._resampled_versions.pop(sized, None)
+        self._resampled_versions.pop(name, None)
+        if scheme == "subsample" and size is None:
+            self.resamplings.pop(name, None)
+            self.resampling_options[name] = options
+            return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
 
         def compute():
@@ -2203,6 +2223,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             compute,
         )
         symbol = self.add_tuple_set(relation, name=name)
+        self.resampling_options[name] = options
         self.resamplings[name] = choice_symbol, relation_sums(relation, n)
         return symbol
 
@@ -2211,9 +2232,30 @@ class NeurolangPDL(QueryBuilderDatalog):
         adding the rewritten rules they depend on to the program."""
         programs = {}
 
-        def resampled_predicate(name, functor):
-            if name.name not in self.resamplings:
+        def resampled_predicate(name, functor, size=None):
+            if name.name not in self.resampling_options:
                 raise ValueError(f"{name.name} is not a resampling")
+            options = self.resampling_options[name.name]
+            if size is not None:
+                if options["scheme"] != "subsample":
+                    raise ValueError(
+                        f"RESAMPLE[{name.name}, {size.value}]: a size is "
+                        f"for a subsample, not for {options['scheme']!r}"
+                    )
+                sized = f"{name.name}[{size.value}]"
+                if (
+                    sized not in self.resamplings
+                    or ir.Symbol(sized) not in self.program_ir.symbol_table
+                ):
+                    self.add_resampling(
+                        sized, **{**options, "size": size.value}
+                    )
+                name = ir.Symbol(sized)
+            elif name.name not in self.resamplings:
+                raise ValueError(
+                    f"{name.name} is a template of subsamples: it needs a "
+                    f"size, as RESAMPLE[{name.name}, n_T]"
+                )
             if name not in programs:
                 choice, sums = self.resamplings[name.name]
                 arity = len(

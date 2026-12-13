@@ -452,8 +452,9 @@ class ResampledProgram:
 def rewrite_resample_markers(formula, resampled_predicate):
     """
     *formula* with each ``RESAMPLE[boot](pred(x)) = b`` of its body replaced
-    by ``pred@boot(b, x)``, where ``resampled_predicate(boot, pred)`` gives
-    ``pred@boot``.
+    by ``pred@boot(b, x)``, where ``resampled_predicate(boot, pred, size)``
+    gives ``pred@boot``; *size* is the ``k`` of ``RESAMPLE[boot, k]``, None
+    without one.
     """
     if not uses_resampling(formula):
         return formula
@@ -464,7 +465,9 @@ def rewrite_resample_markers(formula, resampled_predicate):
     formulas = []
     for f in _body_formulas(body):
         if is_resample_marker(f):
-            name, atom, replicate = f.args
-            f = resampled_predicate(name, atom.functor)(replicate, *atom.args)
+            name, atom, replicate, *size = f.args
+            f = resampled_predicate(name, atom.functor, *size)(
+                replicate, *atom.args
+            )
         formulas.append(f)
     return formula.apply(head, Conjunction(tuple(formulas)))
