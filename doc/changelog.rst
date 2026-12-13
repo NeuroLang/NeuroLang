@@ -19,14 +19,17 @@ Unreleased
 
 **New features:**
 
-- Exact test of a term corrected over the whole brain, the default of the
+- Exact test of a term corrected over the whole brain, in the
   ``coordinate_meta_analysis`` engines: the builtin
   ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
   p-value, the null of the label permutations in closed form, with no floor
   (Bonferroni for the family-wise error, ``fdr_threshold`` for the false
-  discovery rate).  For the permutation maximum statistic, ``gpd_fit`` and
-  ``gpd_pvalue`` fit a generalized Pareto tail of the maxima (fraction
-  ``gpd_tail_fraction``, a fact of the engines) so that p-values go under
+  discovery rate).  It rounds its counts and takes columns, with no per-row
+  call.  The permutation option is the minP of Westfall and Young (1993): the
+  statistic is ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue``
+  fit a generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
+  more; the empirical p-value is kept below) so that p-values go under
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
@@ -36,7 +39,7 @@ Unreleased
   ``hypergeometric_pvalue``, and the guidance asks for these rather than a
   permutation test.
 
-- Permutation (maximum statistic) maps of a term, corrected for the family-wise
+- Permutation (minP statistic) maps of a term, corrected for the family-wise
   error over the whole brain, or with the false discovery rate: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
   (100 replicates of ``selected_study``) and the tie tolerance

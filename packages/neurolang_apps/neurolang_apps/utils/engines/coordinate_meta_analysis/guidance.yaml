@@ -147,12 +147,15 @@ assistant_guidance: >
   replicate recomputes the measure.
   A corrected map of a term (significant, corrected, family-wise,
   FWE, FDR, multiple comparisons) is the exact test of Fisher, not a
-  resampling: for each voxel p = hypergeometric_pvalue(x, t, k, n),
-  with x the studies of the term that activate it, t all the studies,
-  k those that activate it and n those of the term, all counted in
-  the query from p_a and p_a_given_t (as the neurosynth examples do).
-  Correct it for the family-wise error with Bonferroni, p * m <= 0.05
-  with m the voxels tested, or control the false discovery rate with
+  resampling: for each voxel p = hypergeometric_pvalue(pat * n, t, pa * t, n),
+  with pat the p_a_given_t of the voxel and n the studies of the term
+  (so pat * n those of the term that activate it), t all the studies,
+  pa the p_a of the voxel (so pa * t those that activate it), all
+  counted in the query from p_a and p_a_given_t (as the neurosynth
+  examples do; (i, j, k) are the coordinates of the voxel, never the
+  counts).  Correct it for the family-wise error with Bonferroni, the
+  corrected p_fwe = p * m <= 0.05 with m the voxels tested, or control
+  the false discovery rate with
   fdr_threshold(p, 0.05); voxels with no study of the term have p = 1.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give

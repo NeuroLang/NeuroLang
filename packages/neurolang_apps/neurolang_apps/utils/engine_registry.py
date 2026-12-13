@@ -222,59 +222,117 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
-def _builtin_hypergeometric_pvalue(x, total, successes, draws) -> float:
+def _builtin_hypergeometric_pvalue(x, total, successes, draws):
     """Return the one-sided p-value P(X >= *x*) of the hypergeometric
     distribution of the number X of the *draws* studies, drawn without
     replacement out of *total*, that are among the *successes*: the
-    exact test of Fisher, the null of a permutation test of labels."""
+    exact test of Fisher, the null of a permutation test of labels.
+
+    The counts are rounded to the nearest integer, so that a product of
+    a proportion and a number of studies can be passed as is.  The
+    arguments may be columns (``columnwise``): the distribution is
+    evaluated once for each distinct tuple of counts."""
+    import pandas as pd
     from scipy.stats import hypergeom
 
-    return float(hypergeom.sf(
-        int(x) - 1, int(total), int(successes), int(draws)))
+    counts = np.broadcast_arrays(*(
+        np.rint(np.asarray(c, dtype=float)).astype(np.int64)
+        for c in (x, total, successes, draws)))
+    shape = counts[0].shape
+    counts = [c.ravel() for c in counts]
+    key = np.zeros(len(counts[0]), dtype=np.int64)
+    for c in counts:
+        codes, uniques = pd.factorize(c)
+        key = key * len(uniques) + codes
+    codes, uniques = pd.factorize(key)
+    first = np.empty(len(uniques), dtype=np.intp)
+    first[codes[::-1]] = np.arange(len(codes))[::-1]
+    p = hypergeom.sf(counts[0][first] - 1, *(c[first] for c in counts[1:]))
+    p = p[codes].reshape(shape)
+    return p if shape else float(p)
 
 
-def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float):
+_builtin_hypergeometric_pvalue.columnwise = True
+
+
+def _builtin_log(x):
+    """Return the natural logarithm of *x*, a number or a column (a plain
+    function: NeuroLang does not call the ufunc ``np.log`` in a rule)."""
+    return np.log(x)
+
+
+_builtin_log.columnwise = True
+
+
+def _constant(column, name):
+    """Return the value of *name*, which arrives as a column in the body
+    of a rule, and is the same on all its rows."""
+    values = np.unique(np.ravel(column))
+    if len(values) != 1:
+        raise ValueError(f"{name} must be constant, got {values}")
+    return float(values[0])
+
+
+def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
+                     min_exceedances: float):
     """Return (u, sigma, xi, rate) of the generalized Pareto tail of
     *maxima*, the statistics of a permutation test: u is their 1 -
     *fraction* quantile, and sigma and xi are fitted by maximum likelihood
     to the excesses over u, with rate the fraction of the maxima above it
     (an aggregation: in the head of a rule, over the maxima).  When the
     support of the fit ends before *largest*, the largest statistic of the
-    data, it is fitted again with a support that ends after it, by one
-    excess spacing, so that no p-value is 0 (Peschel et al., 2026)."""
+    data, it is fitted again with a support that ends beyond it, so that
+    no p-value is 0 (the constraint of Peschel et al., 2026, with a simple
+    scale-free margin, not their rule): on the boundary the problem has a
+    single parameter, xi.  With fewer than *min_exceedances* excesses
+    the tail is not fitted: u is infinite, and ``gpd_pvalue`` gives the
+    empirical p-value."""
     from scipy.optimize import minimize
     from scipy.stats import genpareto
 
     m = np.asarray(list(maxima), dtype=float)
-    # Bound in the body of the rule, *fraction* and *largest* arrive as
-    # a column, constant over the group.
-    fraction, largest = (float(np.ravel(a)[0]) for a in (fraction, largest))
+    fraction, largest, min_exceedances = (
+        _constant(a, n) for a, n in (
+            (fraction, "fraction"), (largest, "largest"),
+            (min_exceedances, "min_exceedances")))
     u = float(np.quantile(m, 1 - fraction))
     y = m[m > u] - u
-    top = max(largest, m.max()) - u
+    unfitted = (float("inf"), 1.0, 0.0, 0.0)
+    if len(y) < min_exceedances or len(y) < 3:
+        return unfitted
+    rate = len(y) / len(m)
     xi, _, sigma = genpareto.fit(y, floc=0)
-    if xi < 0 and -sigma / xi <= top:
-        reach = top * (1 + 1 / len(y))
+    top = max(largest, m.max()) - u
+    reach = top * (1 + 1 / len(y))
+    if xi < 0 and -sigma / xi <= reach:
+        # sigma = -xi reach, xi = -exp(t): the end of the support is reach.
         best = minimize(
-            lambda q: -genpareto.logpdf(y, q[0], scale=q[1]).sum(),
-            [xi, -xi * reach], method="SLSQP", bounds=[(None, 0), (0, None)],
-            constraints={"type": "ineq", "fun": lambda q: q[1] + q[0] * reach},
-        )
-        xi, sigma = best.x
-    return u, float(sigma), float(xi), len(y) / len(m)
+            lambda t: -genpareto.logpdf(
+                y, -np.exp(t[0]), scale=np.exp(t[0]) * reach).sum(),
+            [np.log(-xi)], method="Nelder-Mead")
+        if not best.success:
+            return unfitted
+        xi = -float(np.exp(best.x[0]))
+        sigma = -xi * reach
+    return u, float(sigma), float(xi), rate
 
 
-def _builtin_gpd_pvalue(fit, z) -> float:
-    """Return the p-value of the statistic *z* in the tail *fit*, the
-    (u, sigma, xi, rate) of ``gpd_fit``: rate times the survival of the
-    generalized Pareto distribution of the excess z - u, and 1 when z is
-    not above u, where the tail says nothing (use the empirical p-value)."""
+def _builtin_gpd_pvalue(fit, statistic, p_emp) -> float:
+    """Return the p-value of *statistic* by the hybrid of Winkler et al.
+    (2016): the generalized Pareto tail *fit*, the (u, sigma, xi, rate) of
+    ``gpd_fit``, gives rate times the survival of the excess
+    statistic - u when the statistic is above u, and *p_emp*, the
+    empirical p-value, is kept elsewhere and when the tail was not fitted
+    (u infinite).  The statistic is -log of the p-value of a voxel, and the
+    maximum over the voxels is at least as likely to reach it as the voxel
+    itself, so the p-value is not below exp(-statistic)."""
     from scipy.stats import genpareto
 
     u, sigma, xi, rate = fit
-    if float(z) <= u:
-        return 1.0
-    return float(rate * genpareto.sf(float(z) - u, xi, scale=sigma))
+    if float(statistic) <= u:
+        return float(p_emp)
+    p = rate * genpareto.sf(float(statistic) - u, xi, scale=sigma)
+    return float(max(p, np.exp(-float(statistic))))
 
 
 BUILTIN_SYMBOLS: Dict[str, object] = {
@@ -284,7 +342,7 @@ BUILTIN_SYMBOLS: Dict[str, object] = {
     "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
     "gpd_fit": _builtin_gpd_fit,
     "gpd_pvalue": _builtin_gpd_pvalue,
-    "log": np.log,
+    "log": _builtin_log,
     "startswith": _builtin_startswith,
     # String and numeric functions of SPARQL, e.g. for RDF engines.
     "lcase": _builtin_lcase,
