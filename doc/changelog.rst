@@ -19,6 +19,60 @@ Unreleased
 
 **New features:**
 
+- Exact test of a term corrected over the whole brain, in the
+  ``coordinate_meta_analysis`` engines: the builtin
+  ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
+  p-value, the null of the label permutations in closed form, with no floor
+  (``fdr_adjust`` for the false discovery rate, the default as in
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
+  more; the empirical p-value is kept below) so that p-values go under
+  ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+  al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map controlling the false discovery rate (the default) and one
+  corrected for the family-wise error (Bonferroni, when asked), by the exact
+  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
+  a permutation test.
+
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it, and so does the ``neurosynth`` example of
+  the query assistant (``p_fdr``), whose guidance says so.
+
+- Permutation (minP statistic) maps of a term, corrected for the family-wise
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
+  ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
+  b`` gives the label-permutation null of ``p_a_given_t`` for a term of
+  ``n_T`` studies (Nichols and Holmes, 2002).  The cost
+  and the rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
+  query: an engine declares the template ``add_resampling(name, choice,
+  scheme="subsample")``, and each size used, such as the number of studies of
+  a term, draws its replicates once, kept for the next query of that size.
+  ``resampling_options`` keeps the options of every resampling.
+
+- ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
+  keep ``k`` outcomes of the choice, without replacement, and weight the
+  others 0: with the uniform choice of a study and ``k`` the number of
+  studies of a term, ``RESAMPLE`` computes the label-permutation null of
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
+  drawn with the same seed are nested: each size is a valid null for its own
+  set, but the replicates of two sizes joined on ``b`` are not the
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
+
 - Ontologies: ``owl:equivalentClass`` (both directions for ELI class
   expressions), ``owl:intersectionOf`` with any members in any order and
   ``owl:propertyChainAxiom`` are read.
@@ -610,13 +664,19 @@ Unreleased
 
 **Bug fixes:**
 
+- The assistant's check of arities accepts a rule defined with ``PROB``
+  used with its probability as a last column, as in
+  ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
+- The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
+  (they raised ``TypeError`` on a column).
+- Declaring a resampling again, with another seed or scheme, outside
+  ``nl.scope`` draws its replicates again (the query reused the old ones).
 - Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
   is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
   host and the seconds, and the query assistant is advised not to repeat the
   query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
   was stopped for its time names the live relations it reads and whether
   each has a constant.
-
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
   intersection, it is now dropped with a warning; an ``owl:cardinality``
   restriction is dropped with a warning too, it raised; and a class's triple

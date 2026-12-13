@@ -147,7 +147,8 @@ may specify the following keys, all of them optional:
 - ``resamplings`` — replicates of a probabilistic choice for confidence
   intervals, ``name: {choice: selected_study, n: 500, scheme: bayesian,
   seed: 0}``, queried with ``RESAMPLE[name](pred(x)) = b`` (see the
-  tutorial :doc:`tutorial_datalog`, section 10.7)
+  tutorial :doc:`tutorial_datalog`, section 10.7); a ``scheme: subsample``
+  without ``size`` is a template, queried with ``RESAMPLE[name, size](...)``
 - ``sparse_views`` — relations also kept as sparse matrices, built with
   the engine (so before the REPL server forks its sessions, which share
   them): ``activated: [voxel, study]`` holds ``activated`` as a matrix
