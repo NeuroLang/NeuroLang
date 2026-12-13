@@ -26,7 +26,8 @@ Unreleased
   ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
   drawn with the same seed are nested: each size is a valid null for its own
   set, but the replicates of two sizes joined on ``b`` are not the
-  permutation null of a contrast.
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
 
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
