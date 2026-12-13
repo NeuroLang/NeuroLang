@@ -113,7 +113,7 @@ class EndpointError(ValueError):
 class QueryRefused(EndpointError):
     """The query is too big for the endpoint, which refused it (an HTTP
     status of ``refused_statuses``), or answered more rows than
-    ``max_rows``, or answers a column of values of different types, or
+    ``max_rows`` or the row cap of the endpoint, or answers a column of values of different types, or
     a term that Python does not compare: asking the atoms one by one may
     succeed.  A time limit, a dropped connection or a rate limit is a plain
     :class:`EndpointError` or OSError."""
@@ -663,9 +663,9 @@ def run_select(relation: LiveRelation, query):
         try:
             capped = int(headers.get(limits["row_cap_header"]))
         except (TypeError, ValueError):  # no cap given, or not a number
-            capped = None
-        if capped is not None and len(bindings) >= capped:
-            raise EndpointError(
+            capped = None  # (a cap of 0 or less is no cap either)
+        if capped is not None and capped > 0 and len(bindings) >= capped:
+            raise QueryRefused(
                 f"{entry['endpoint']} caps its answers at {capped} rows "
                 f"({limits['row_cap_header']}): this answer may be cut; "
                 "bind a column to a constant in the query"

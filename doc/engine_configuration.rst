@@ -751,7 +751,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
    retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
    retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
-   refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph): a join asked at once then falls back to its atoms (a time limit, a dropped connection, a 429 or 503 is the user's)
+   refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
    row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
    max_rows: 100000        # the most rows a live relation asks of the endpoint
    batch_iris: 1000        # classes or properties asked together in one query
@@ -802,8 +802,10 @@ by index, except in a negation (a text there is compared by value, so
 the join is not asked at once); when a join falls back to its atoms
 (the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
 414, 422, 500), or answers
-more than ``max_rows``; a timeout or a failure of the endpoint is an error,
-not asked again by atoms), a text constant of an atom whose
+more than ``max_rows`` or its ``row_cap_header``; a client ``timeout``, a
+dropped connection or a failure of the endpoint is an error, not asked again
+by atoms, but on Blazegraph and Virtuoso a server-side timeout is an HTTP 500,
+a refused status, so it is asked again atom by atom), a text constant of an atom whose
 relation another atom reads without a constant is compared by value, so
 that a literal in another language may then match; the other
 conditions (a number) filter the rows afterwards, as literals of any

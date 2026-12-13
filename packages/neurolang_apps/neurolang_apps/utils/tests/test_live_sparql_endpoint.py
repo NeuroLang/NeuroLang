@@ -1166,6 +1166,30 @@ def test_a_row_cap_of_the_endpoint_makes_an_answer_that_may_be_cut_an_error(
         nl.execute_datalog_program("ans(x) :- Manager(x)")
 
 
+@pytest.mark.parametrize("cap", ["0", "-1"])
+def test_a_row_cap_of_zero_or_less_is_no_cap(endpoint, tmp_path, cap):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = cap
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
+
+
+def test_a_row_cap_reached_by_a_batch_asks_each_relation_alone(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ])
+    endpoint.row_cap = 2  # the two relations together reach it
+    endpoint.selects.clear()
+    answer = set(nl.execute_datalog_program("ans(x) :- Employee(x)"))
+    assert answer == {(f"{EX}e1",), (f"{EX}m1",)}
+    assert len(endpoint.selects) == 3  # the batch, then each alone
+    assert "VALUES ?c" in endpoint.selects[0]
+
+
 @pytest.mark.parametrize("comparison", ["!=", "=="])
 def test_a_text_with_a_line_break_is_compared_here(
     endpoint, tmp_path, comparison
