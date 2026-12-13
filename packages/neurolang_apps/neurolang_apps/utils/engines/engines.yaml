@@ -637,6 +637,10 @@ engines:
     # The fact gpd_tail_fraction is the fraction of the permutation maxima
     # whose tail the generalized Pareto fit takes: Knijnenburg et al. and
     # Winkler et al. fit the top of the permutation distribution.
+    # The fact gpd_min_exceedances is the least number of maxima above the
+    # threshold for the fit to be used, and the empirical p-value is kept
+    # below it: the 250 of the default of permApprox (Peschel et al.,
+    # 2026), after Knijnenburg et al.
     datalog_init: |
       study_with_peaks(s) :- peak_reported(i, j, k, s).
       mentions(s, t) :- term_in_study_tfidf(s, t, v), (v > 0.03)
@@ -648,6 +652,7 @@ engines:
       p_term(t, PROB) :- term_in_study(s, t) & selected_study(s)
       fwe_tie_tolerance(0.000000001)
       gpd_tail_fraction(0.1)
+      gpd_min_exceedances(250)
       term_studies(t, count(s)) :- term_in_study(s, t)
       p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))
       p_any_voxel_given_t(t, PROB) :- (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))

@@ -446,12 +446,17 @@ def test_fdr_threshold_aggregation(tmp_path):
 
 
 def test_hypergeometric_pvalue_builtin(tmp_path):
-    """hypergeometric_pvalue(x, total, successes, draws) is P(X >= x) of
-    the hypergeometric distribution, as scipy's survival function."""
+    """hypergeometric_pvalue(x, total, successes, draws) is P(X >= x), as
+    the one-sided Fisher exact test, rounds its counts, and takes columns."""
     import numpy as np
     from scipy import stats
 
     from neurolang_apps.utils import engine_registry
+
+    def fisher(x, total, k, n):
+        return stats.fisher_exact(
+            [[x, n - x], [k - x, total - k - n + x]],
+            alternative="greater")[1]
 
     config = tmp_path / "engines.yaml"
     config.write_text(
@@ -460,25 +465,81 @@ def test_hypergeometric_pvalue_builtin(tmp_path):
         "stats", tmp_path / "cache", yaml_path=config
     )
     cases = [(0, 50, 10, 8), (3, 50, 10, 8), (7, 50, 10, 8),
-             (500, 1000, 600, 40)]
+             (30, 1000, 600, 40)]
     nl.add_tuple_set(cases, name="case")
     got = dict(nl.execute_datalog_program(
         "ans(x, p) :- case(x, t, k, n), "
         "(p == hypergeometric_pvalue(x, t, k, n))"))
     for x, t, k, n in cases:
-        assert np.isclose(got[x], stats.hypergeom.sf(x - 1, t, k, n))
+        assert np.isclose(got[x], fisher(x, t, k, n), rtol=1e-9)
     assert got[0] == 1.0
+    # Counts that are products of floats are rounded, not truncated, and
+    # a column is computed as the scalars are.
+    function = engine_registry.BUILTIN_SYMBOLS["hypergeometric_pvalue"]
+    assert function.columnwise
+    assert function(2.9999999999, 50, 10.0000001, 8) == function(3, 50, 10, 8)
+    column = function(
+        np.array([0, 3, 3, 7]), 50, np.array([10, 10, 10, 10]), 8)
+    assert np.allclose(column, [fisher(x, 50, 10, 8) for x in (0, 3, 3, 7)])
+
+
+def test_coordinate_meta_analysis_builtins_run_the_exact_test():
+    """The rules of the exact test run on an engine that has exactly the
+    builtins of neurosynth (no ``round``), and give Fisher's
+    p-values."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang.frontend import NeurolangPDL
+    from neurolang_apps.utils import engine_registry
+
+    rng = np.random.default_rng(0)
+    n_studies, n_voxels, n_term = 60, 12, 9
+    hit = rng.random((n_studies, n_voxels)) < 0.3
+    hit[:n_term, :3] |= True
+    nl = NeurolangPDL()
+    for name in engine_registry.get_engine_config(
+            "neurosynth")["builtins"]:
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    nl.add_tuple_set(
+        [(v, 0, 0, s) for s, v in zip(*np.nonzero(hit))], name="activated")
+    nl.add_tuple_set([(s, "t") for s in range(n_term)], name="term_in_study")
+    nl.add_tuple_set([(s,) for s in range(n_studies)], name="study")
+    nl.add_uniform_probabilistic_choice_over_set(
+        [(s,) for s in range(n_studies)], name="selected_study")
+    nl.execute_datalog_program(
+        "p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)\n"
+        "p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & "
+        "selected_study(s)) // (term_in_study(s, t) & selected_study(s))")
+    got = dict(
+        (i, p) for i, _, _, p in nl.execute_datalog_program(
+            "n_studies(count(s)) :- study(s)\n"
+            "n_term(count(s)) :- term_in_study(s, 't'), study(s)\n"
+            "some_hit(i, j, k) :- p_a_given_t('t', i, j, k, pat)\n"
+            "p_voxel(i, j, k, p) :- p_a_given_t('t', i, j, k, pat), "
+            "p_a(i, j, k, pa), n_studies(t), n_term(n), "
+            "(p == hypergeometric_pvalue(pat * n, t, pa * t, n))\n"
+            "p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)\n"
+            "ans(i, j, k, p) :- p_voxel(i, j, k, p)"))
+    for v in np.nonzero(hit.any(0))[0]:
+        x, k = hit[:n_term, v].sum(), hit[:, v].sum()
+        expected = stats.fisher_exact(
+            [[x, n_term - x], [k - x, n_studies - k - n_term + x]],
+            alternative="greater")[1]
+        assert np.isclose(got[v], expected, rtol=1e-9)
 
 
 def test_gpd_fit_and_pvalue_builtins(tmp_path):
-    """gpd_fit(y, q, largest), an aggregation, fits the generalized Pareto
-    tail of the top q of y, and gpd_pvalue(fit, z) is positive beyond the
-    end of the sample, even when the fitted support ends before it."""
+    """gpd_fit(y, q, largest, e), an aggregation, fits the generalized
+    Pareto tail of the top q of y, and gpd_pvalue(fit, z, p_emp) is
+    positive beyond the end of the sample, even when the fitted support
+    ends before it, and the empirical p-value below u or without a fit."""
     import numpy as np
     from scipy import stats
 
     from neurolang_apps.utils import engine_registry
 
+    fit_tail = engine_registry.BUILTIN_SYMBOLS["gpd_fit"]
     config = tmp_path / "engines.yaml"
     config.write_text(
         "engines:\n  stats:\n    builtins: [gpd_fit, gpd_pvalue]\n")
@@ -488,10 +549,12 @@ def test_gpd_fit_and_pvalue_builtins(tmp_path):
     maxima = stats.genpareto.rvs(0.2, scale=2.0, size=2000, random_state=0)
     nl.add_tuple_set(list(enumerate(maxima)), name="max_null")
     nl.add_tuple_set([(0.5,)], name="tail_fraction")
+    nl.add_tuple_set([(250,)], name="min_exceedances")
     nl.add_tuple_set([(maxima.max() + 1.0,)], name="top")
     nl.add_tuple_set([(maxima.max() + 1.0,), (maxima.max(),)], name="z_obs")
     (fit,), = nl.execute_datalog_program(
-        "tail(gpd_fit(y, q, zm)) :- max_null(b, y), tail_fraction(q), top(zm)\n"
+        "tail(gpd_fit(y, q, zm, e)) :- max_null(b, y), tail_fraction(q), "
+        "min_exceedances(e), top(zm)\n"
         "ans(f) :- tail(f)")
     u, sigma, xi, rate = fit
     assert np.isclose(u, np.median(maxima), rtol=0.1)
@@ -499,15 +562,22 @@ def test_gpd_fit_and_pvalue_builtins(tmp_path):
     assert np.isclose(xi, 0.2, atol=0.1)
     assert np.isclose(sigma, 2.0 + 0.2 * u, rtol=0.3)
     p = dict(nl.execute_datalog_program(
-        "ans(z, p) :- z_obs(z), tail(f), (p == gpd_pvalue(f, z))"))
+        "ans(z, p) :- z_obs(z), tail(f), (p == gpd_pvalue(f, z, 0.5))"))
     assert 0 < p[maxima.max() + 1.0] < p[maxima.max()] < 1 / len(maxima)
-    assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](fit, u) == 1.0
+    assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](fit, u, 0.5) == 0.5
     # A bounded tail whose fitted support ends before the largest statistic.
     bounded = stats.genpareto.rvs(-0.5, scale=1.0, size=500, random_state=1)
-    _, sigma, xi, _ = engine_registry.BUILTIN_SYMBOLS["gpd_fit"](
-        bounded, 0.2, bounded.max() + 0.5)
+    _, sigma, xi, _ = fit_tail(bounded, 0.2, bounded.max() + 0.5, 20)
     assert xi < 0
     assert -sigma / xi > bounded.max() + 0.5 - np.quantile(bounded, 0.8)
+    # Too few excesses, none, one or two, or ties on the top: no fit, and
+    # the empirical p-value.
+    for few in ([1.0] * 10, [1.0] * 9 + [2.0], [1.0] * 8 + [2.0, 3.0],
+                list(maxima[:100]), [0.25 * i for i in range(100)]):
+        fit = fit_tail(few, 0.1, max(few), 250)
+        assert fit[0] == np.inf
+        assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](
+            fit, max(few) + 1, 0.37) == 0.37
 
 
 class TestNeurosynthEngineVocabulary:
