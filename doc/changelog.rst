@@ -19,6 +19,14 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: an ``ontologies`` entry may define relations with
+  ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
+  (the columns), for what is no single class or property: Wikidata's entity
+  search (a ``SERVICE wikibase:mwapi``) gives the items a text names in one
+  request, so that an assistant need not guess a ``Q`` identifier.  A template
+  is asked alone, with its constants in ``VALUES``, and its ``required``
+  columns must be bound; the REPL's ``.ontology`` has no option for it.
+
 - Live SPARQL endpoints: the transitive closure of a live property of IRIs
   defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
   T(y, z)`` (or ``T(x, y), p(y, z)``) is asked as the property path

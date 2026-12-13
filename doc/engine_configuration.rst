@@ -766,6 +766,7 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
    paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
    path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
+   templates: {}           # relations the entry defines by a SPARQL graph pattern of ?v0, ?v1... (the columns), as {name: {sparql: "?v0 <p> ?c . ?c <q> ?v1 .", doc: "what it says", required: [1]}}: only a trusted entry (an engine's ontologies) has them, the REPL's .ontology has no option for them; a query asks a template with its constants in VALUES, alone (it is not joined at the endpoint), and required columns must be bound
 
 A public endpoint ends a query on its own time limit and asks its clients
 for a name and some patience: Wikidata's query service stops a query at
@@ -828,6 +829,47 @@ end bound (by a constant, or by another atom of the body, which is joined to
 it) is an error that says to bind one, for the endpoint would enumerate the
 whole closure and may end it on its time limit; ``path_unbound: allow``
 asks it anyway, and ``paths: false`` leaves the rules to be evaluated here.
+
+A relation of an endpoint that is no single class or property, as the entities
+a text names, the class of a Wikidata item (``wdt:P31/wdt:P279*``), or a
+property of a property, is defined by a ``templates`` entry of the
+``ontologies`` of an engine: a name, and a SPARQL graph pattern of the
+variables ``?v0``, ``?v1``, ... that are its columns (written with full IRIs,
+for a pattern has no ``PREFIX``).  The relation is live as the others: a query
+that reads it with a constant in a column asks the endpoint the pattern with
+that constant in ``VALUES`` (a text as the literals of ``text_languages``),
+rows over ``max_rows`` are an error that asks for a constant, and the
+columns of ``required`` must be bound, which a search needs.  Wikidata's
+entity search, a ``SERVICE`` that the endpoint answers by calling the
+MediaWiki API, is one:
+
+.. code-block:: yaml
+
+   ontologies:
+     - endpoint: https://query.wikidata.org/sparql
+       live: true
+       names: local
+       timeout: 55
+       query: "CONSTRUCT { <http://www.wikidata.org/prop/direct/P279> a <http://www.w3.org/2002/07/owl#ObjectProperty> } WHERE {}"
+       templates:
+         search:
+           doc: "search(item, text): the Wikidata items that the search of text finds"
+           required: [1]
+           sparql: >-
+             SERVICE <http://wikiba.se/ontology#mwapi> {
+             <http://www.bigdata.com/rdf#serviceParam> <http://wikiba.se/ontology#endpoint> "www.wikidata.org" ;
+             <http://wikiba.se/ontology#api> "EntitySearch" ;
+             <https://www.mediawiki.org/ontology#API/search> ?v1 ;
+             <https://www.mediawiki.org/ontology#API/language> "en" .
+             ?v0 <http://wikiba.se/ontology#apiOutputItem> <https://www.mediawiki.org/ontology#API/item> . }
+
+``ans(q) :- search(q, "hippocampus")`` is then one request that gives the items
+(``wd:Q74363``...).  A template is not part of a join asked at once
+(:doc:`sparql_pushdown`): it is asked alone with its constants, as a closure's
+atom is, and the chase joins its rows with the rest.  Only the configuration of
+an engine has templates: a pattern may call a ``SERVICE`` of any endpoint, so
+the REPL's ``.ontology`` (the admin console's allowlist) has no option for
+them.
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are

@@ -345,6 +345,14 @@ PATH_REFUSED = (
     "bound: bind a column to a constant in the query (a join with an atom "
     "that binds nothing does not count), or set path_unbound: allow"
 )
+#: The keys of an entry that are no limits: how its predicates are named,
+#: the functions a live load adds, the relations it defines.
+TEMPLATE_KEYS = ("names", "live_builtins", "templates")
+TEMPLATE_COLUMN = re.compile(r"\?v(\d+)\b")  # a column of a template
+TEMPLATE_UNBOUND = (
+    "{name} is asked of {endpoint} only with the columns {columns} bound to "
+    "a constant: bind them in the query"
+)
 
 
 class LiveRelation(NamedTuple):
@@ -356,7 +364,9 @@ class LiveRelation(NamedTuple):
     ``owl:ObjectProperty``, whose values are IRIs; *path*, the operator of
     the property path the relation is made of (``+``: the transitive
     closure of the property, :meth:`LiveSet.closure`), none for the
-    property itself."""
+    property itself; *template*, the triple patterns of a relation an entry
+    defines (``templates``), whose *iri* is its name, and *required*, the
+    columns of it that a query must bind to a constant."""
 
     endpoint: str
     iri: str
@@ -365,6 +375,14 @@ class LiveRelation(NamedTuple):
     unconfined: bool = False
     iri_values: bool = False
     path: str = ""
+    template: str = ""
+    required: tuple = ()
+
+    @property
+    def shown(self) -> str:
+        """The relation as the errors name it: ``<iri>`` and its path, or
+        the name of a template."""
+        return self.iri if self.template else f"<{self.iri}>{self.path}"
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -424,8 +442,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         for arity in LIVE_TRIPLES:
             of_arity = {
                 s: r.relation for s, r in relations.items()
-                if r.relation.arity == arity and not r.relation.path
-            }  # a closure is no property: its rows are not batched
+                if r.relation.arity == arity
+                and not (r.relation.path or r.relation.template)
+            }  # a closure or a template is no property: not batched
             rows.update(fetch_batch(of_arity))
         return {
             s: Constant[AbstractSet](
@@ -569,17 +588,27 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     values = live_values(bound, _limits(relation)["text_languages"])
     if relation.path and not values:
         refuse_unbound_path(relation)
+    unbound = [
+        column for column in relation.required
+        if column_terms(bound[column], _limits(relation)["text_languages"])
+        is None
+    ]
+    if unbound:
+        raise EndpointError(TEMPLATE_UNBOUND.format(
+            name=relation.shown, endpoint=relation.endpoint,
+            columns=", ".join(map(str, unbound)),
+        ))
     bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
         dataset=dataset_clause(relation), values=values,
-        triples=LIVE_TRIPLES[relation.arity].format(
+        triples=relation.template or LIVE_TRIPLES[relation.arity].format(
             iri=rdflib.URIRef(relation.iri).n3() + relation.path
         ),
         limit=limit,
     ))
     if len(bindings) > most:
         raise EndpointError(
-            f"<{relation.iri}>{relation.path} has more than {most} rows at "
+            f"{relation.shown} has more than {most} rows at "
             f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )
@@ -779,9 +808,55 @@ def check_live(entry, options):
             "live_builtins is a list of builtins of the engines "
             f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
         )
+    template_relations(entry)
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
+
+
+def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple]]:
+    """The relations the entry *entry* defines with ``templates``, by name,
+    as ``(arity, triples, documentation, required)``: *triples* is a
+    SPARQL graph pattern of the variables ``?v0``, ``?v1``… (the columns,
+    which the constants of a query bind in ``VALUES``), and *required* the
+    columns a query must bind. Raise EndpointError for a template that is
+    not one."""
+    templates = entry.get("templates") or {}
+    if not isinstance(templates, dict):
+        raise EndpointError("templates is a mapping from a name to its "
+                            "sparql, doc and required")
+    relations = {}
+    for name, spec in templates.items():
+        where = f"the template {name!r}"
+        if not (isinstance(name, str) and name.isidentifier()):
+            raise EndpointError(f"{where} is not a name of a predicate")
+        if not isinstance(spec, dict) or not isinstance(
+            spec.get("sparql"), str
+        ) or set(spec) - {"sparql", "doc", "required"}:
+            raise EndpointError(f"{where} is a mapping of sparql (a graph "
+                                "pattern), doc and required")
+        columns = sorted({int(i) for i in TEMPLATE_COLUMN.findall(
+            spec["sparql"]
+        )})
+        if columns != list(range(len(columns))) or not columns:
+            raise EndpointError(
+                f"{where} has the variables ?v0, ?v1, ... for its columns "
+                "and no gap: it has " + (
+                    ", ".join(f"?v{i}" for i in columns) or "none"
+                )
+            )
+        required = tuple(spec.get("required") or ())
+        if not set(required) <= set(columns):
+            raise EndpointError(f"{where} requires columns it does not have")
+        try:
+            prepareQuery(f"SELECT * WHERE {{ {spec['sparql']} }}")
+        except Exception as error:  # rdflib's parse errors have no base
+            raise EndpointError(f"{where} is not a SPARQL graph pattern: "
+                                f"{error}") from None
+        relations[name] = (
+            len(columns), spec["sparql"], spec.get("doc") or "", required
+        )
+    return relations
 
 
 def endpoint_relation(entry):
@@ -791,8 +866,8 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(given[name]) if isinstance(given[name], list)
          else given[name]) for name in DEFAULTS
-        if name in given and name not in ("names", "live_builtins")
-        # how it is named, what a load adds: not limits
+        if name in given and name not in TEMPLATE_KEYS
+        # how it is named, what a load adds, what it defines: not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
@@ -822,31 +897,53 @@ def register_live_relations(
             if known.get(iri) == name:
                 continue
             symbol = Symbol(name)
-            bound = symbol_table.get(symbol)
-            if symbol in bound_before and not only_constraints(bound) and not (
-                isinstance(bound, Constant)
-                and isinstance(bound.value, LiveSet)
-            ):
-                raise EndpointError(
-                    f"{name} is bound already: it cannot be a live relation"
-                )
+            check_free(symbol, symbol_table, bound_before, "a live relation")
             live.append((arity, iri, symbol))
     # the relation of each IRI, and the endpoint's (its IRI is not read)
     endpoint = endpoint_relation(entry)
     for arity, iri, symbol in live:
-        marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-            LiveSet(relation=endpoint._replace(
-                iri=iri, arity=arity,
-                iri_values=arity == 2 and iri in nl.ontology_object_properties,
-            )), auto_infer_type=False, verify_type=False,
-        )
-        try:  # the key of the ontology's constraints is typed as rules
-            del symbol_table[symbol]
-        except KeyError:
-            pass
-        symbol_table[symbol.cast(marker.type)] = marker
+        bind_live(nl, symbol, endpoint._replace(
+            iri=iri, arity=arity,
+            iri_values=arity == 2 and iri in nl.ontology_object_properties,
+        ))
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
                   endpoint, labels)
+    for name, (arity, triples, doc, required) in template_relations(
+        entry
+    ).items():
+        symbol = Symbol(name)
+        check_free(symbol, symbol_table, bound_before, "a template")
+        bind_live(nl, symbol, endpoint._replace(
+            iri=name, arity=arity, template=triples, required=required,
+        ))
+        if doc:
+            nl.document_predicate(name, doc)
+
+
+def check_free(symbol, symbol_table, bound_before, what: str) -> None:
+    """Raise EndpointError if *symbol*, bound before the load (among
+    *bound_before*) to something else than the constraints of an ontology
+    or a live relation, cannot be *what*."""
+    bound = symbol_table.get(symbol)
+    if symbol in bound_before and not only_constraints(bound) and not (
+        isinstance(bound, Constant) and isinstance(bound.value, LiveSet)
+    ):
+        raise EndpointError(
+            f"{symbol.name} is bound already: it cannot be {what}"
+        )
+
+
+def bind_live(nl, symbol, relation: LiveRelation) -> None:
+    """Make *symbol* the live relation *relation* in the program of *nl*."""
+    symbol_table = nl.program_ir.symbol_table
+    marker = Constant[AbstractSet[Tuple[(Unknown,) * relation.arity]]](
+        LiveSet(relation=relation), auto_infer_type=False, verify_type=False,
+    )
+    try:  # the key of the ontology's constraints is typed as rules
+        del symbol_table[symbol]
+    except KeyError:
+        pass
+    symbol_table[symbol.cast(marker.type)] = marker
 
 
 def _primary(tag: str) -> str:

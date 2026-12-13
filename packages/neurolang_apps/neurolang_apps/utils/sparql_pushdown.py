@@ -286,6 +286,8 @@ class SparqlPattern(ExpressionWalker):
         if symbol not in self.relations:
             raise NotPushed("a relation that is not live at the endpoint")
         relation = self.relations[symbol]
+        if relation.template:
+            raise NotPushed("a relation an entry defines with a template")
         columns = tuple(self._variable() for _ in range(relation.arity))
         iri = rdflib.URIRef(relation.iri).n3() + relation.path
         triple = (columns[0], "a", iri) if relation.arity == 1 else (

@@ -218,10 +218,37 @@ A count of the same kind, ``ans(t, count(c)) :- BFO_0000050(c, t) &
 this shape.)  A negated atom ``~UBERON_2(c)`` in a body adds
 ``MINUS { <the triples of the body> ?v1 a obo:UBERON_2 . }``.
 
+.. _pushdown-templates:
+
+Templates
+---------
+
+A relation an ``ontologies`` entry defines with ``templates`` (see
+:ref:`ontologies-from-an-endpoint`) is the set
+
+.. math::
+
+   R = \{(\bar v) : \mathit{pattern}(\bar v)\}
+
+of the solutions of its graph pattern, one column for each variable ``?v0``,
+``?v1``...  Asked with constants :math:`c_i` for some columns, it is
+:math:`\sigma_{\bar v_i = c_i}(R)` computed at the endpoint, the constants in
+``VALUES``: a ``VALUES`` joined to a pattern keeps the solutions whose variable
+is one of its terms, which is that selection (a text is its literals of
+``text_languages`` and the rows are compared by value again, as for any live
+relation).  The walker does not look inside the pattern: ``SparqlPattern``
+raises ``NotPushed`` for a template (*a relation an entry defines with a
+template*), its triples could capture a variable of another atom, and a
+``SERVICE`` of it is the entry's, not the query's.  So the relation is asked
+alone by ``LiveSet.rows``, as a closure's leaf is, never batched with the
+properties (``rows_of_source``), and the chase joins its rows, bound by those
+of the other atoms (``bind_rows``).
+
 Configuration
 -------------
 
-``paths`` and ``path_unbound`` (:ref:`pushdown-closure`),
+``paths`` and ``path_unbound`` (:ref:`pushdown-closure`), ``templates``
+(:ref:`pushdown-templates`),
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
 functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
 ``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),

@@ -2021,3 +2021,137 @@ def test_wikidata_subclasses_are_one_request(query, minimum, tmp_path, caplog):
     queries = [r.getMessage() for r in caplog.records if "SPARQL" in
                r.getMessage() and "rows in" in r.getMessage()]
     assert len(queries) == 1 and f"<{P279}>+" in queries[0]
+
+
+# A relation an entry defines with a template of triple patterns.
+EMPLOYER = (
+    f"?v0 <{EX}worksFor> ?c . ?c <{EX}label> ?v1 ."
+)
+TEMPLATES = {"employer": {
+    "sparql": EMPLOYER, "doc": "employer(e, text): the label of the "
+    "organisation e works for", "required": [1],
+}}
+TEMPLATE_GRAPH = [
+    ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("acme", "label", rdflib.Literal("Acme")),
+    ("globex", "label", rdflib.Literal("Globex")),
+]
+
+
+def _templates(endpoint, tmp_path, **entry):
+    endpoint.tbox = TBOX_PATHS
+    return _live(endpoint, tmp_path, TEMPLATE_GRAPH, **entry)
+
+
+def test_a_template_is_a_relation_asked_with_its_constants(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    assert "employer" in live_relations(nl)
+    answer = nl.execute_datalog_program('ans(e) :- employer(e, "Acme")')
+    assert set(answer) == {(EX + "e1",)}
+    (query,) = endpoint.selects
+    assert EMPLOYER in query and 'VALUES ?v1 { "Acme"' in query
+    assert query.count("SELECT") == 1
+
+
+def test_a_template_is_documented_for_the_assistant(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    documented = nl.predicate_documentation()["employer"]
+    assert "the label of the organisation" in documented.description
+
+
+def test_a_template_with_a_required_column_refuses_it_unbound(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    with pytest.raises(EndpointError, match="columns 1 bound"):
+        nl.execute_datalog_program("ans(e, t) :- employer(e, t)")
+    assert endpoint.selects == []
+
+
+def test_a_template_without_required_columns_is_asked_unbound(
+    endpoint, tmp_path
+):
+    templates = {"employer": {"sparql": EMPLOYER}}
+    nl = _templates(endpoint, tmp_path, templates=templates)
+    answer = nl.execute_datalog_program("ans(e, t) :- employer(e, t)")
+    assert set(answer) == {(EX + "e1", "Acme"), (EX + "e2", "Globex")}
+
+
+def test_a_template_is_joined_here_not_at_the_endpoint(endpoint, tmp_path):
+    """The template is no triple pattern the walker takes apart: a join
+    with it is asked atom by atom, and joined by the chase."""
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    answer = nl.execute_datalog_program(
+        'ans(e, c) :- employer(e, "Acme"), worksFor(e, c)'
+    )
+    assert set(answer) == {(EX + "e1", EX + "acme")}
+    assert len(endpoint.selects) == 2
+    assert all(query.count("SELECT") == 1 for query in endpoint.selects)
+
+
+@pytest.mark.parametrize("templates, message", [
+    ({"employer": {"sparql": f"?v0 <{EX}p> ?v2 ."}}, "no gap"),
+    ({"employer": {"sparql": f"?x <{EX}p> ?y ."}}, "no gap"),
+    ({"employer": {"sparql": "?v0 <"}}, "not a SPARQL graph pattern"),
+    ({"employer": {"sparql": EMPLOYER, "required": [3]}}, "requires"),
+    ({"employer": {"sparql": EMPLOYER, "other": 1}}, "mapping of sparql"),
+    ({"employer": EMPLOYER}, "mapping of sparql"),
+    ({"not a name": {"sparql": EMPLOYER}}, "not a name"),
+    (["employer"], "mapping from a name"),
+])
+def test_a_template_that_is_not_one_is_refused(
+    endpoint, tmp_path, templates, message
+):
+    with pytest.raises(EndpointError, match=message):
+        _templates(endpoint, tmp_path, templates=templates)
+
+
+def test_a_template_cannot_take_the_name_of_a_bound_predicate(
+    endpoint, tmp_path
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="employer")
+    with pytest.raises(EndpointError, match="bound already"):
+        _templates(endpoint, tmp_path, nl=nl, templates=TEMPLATES)
+
+
+def test_a_template_is_no_limit_of_the_endpoint():
+    from neurolang_apps.utils.sparql_endpoint import endpoint_relation
+
+    relation = endpoint_relation({"endpoint": "http://e/", "live": True,
+                                  "templates": TEMPLATES})
+    assert all(name != "templates" for name, _ in relation.limits)
+
+
+@pytest.mark.skipif(not os.environ.get(LIVE), reason=f"set {LIVE} to ask "
+                    "query.wikidata.org")
+def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    search = (
+        '?v0 <http://wikiba.se/ontology#apiOutputItem> '
+        '<https://www.mediawiki.org/ontology#API/item> .'
+    )
+    service = (
+        "SERVICE <http://wikiba.se/ontology#mwapi> { "
+        '<http://www.bigdata.com/rdf#serviceParam> '
+        '<http://wikiba.se/ontology#endpoint> "www.wikidata.org" ; '
+        '<http://wikiba.se/ontology#api> "EntitySearch" ; '
+        "<https://www.mediawiki.org/ontology#API/search> ?v1 ; "
+        '<https://www.mediawiki.org/ontology#API/language> "en" . '
+        + search + " }"
+    )
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": WIKIDATA, "live": True, "names": "local",
+        "query": f"CONSTRUCT {{ <{P279}> a <{OWL}ObjectProperty> }} WHERE {{}}",
+        "templates": {"search": {"sparql": service, "required": [1]}},
+    }, tmp_path, "engine")
+    caplog.clear()
+    answer = nl.execute_datalog_program('ans(q) :- search(q, "hippocampus")')
+    assert WD + "Q74363" in {row[0] for row in answer}
+    queries = [r.getMessage() for r in caplog.records if "rows in" in
+               r.getMessage()]
+    assert len(queries) == 1 and "mwapi" in queries[0]

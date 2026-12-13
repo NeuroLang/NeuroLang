@@ -1009,6 +1009,10 @@ def test_ontology_negation_open(app, ontology):
         ("", "Usage: .ontology"),
         ("a.ttl --names iri", "Usage: .ontology"),
         ("a.ttl --zoom 2", "Unknown option --zoom"),
+        # a template may call a service of any endpoint: only an entry of
+        # an engine's configuration has them, the REPL's .ontology has none
+        ("http://e/sparql --query q --live --templates t",
+         "Unknown option --templates"),
         ("no_such_file.ttl", "Cannot load the ontology no_such_file.ttl"),
     ],
 )
