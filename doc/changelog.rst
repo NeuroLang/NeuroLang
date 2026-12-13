@@ -623,9 +623,9 @@ Unreleased
   documentation (the buttons *Run in the browser REPL* too) send.  CI no
   longer builds the page's bundle (the check *REPL bundle* is gone), and
   ``neurolang-repl-serve`` has no ``--rebuild``, ``--clear``, ``--pr``,
-  ``--run-id``, ``--repo``, ``--embeddings`` nor ``--downloads`` (a
-  configuration file naming them is refused); ``--local`` is accepted and
-  does nothing.  The ``tractogram`` key of the engines' configuration, read
+  ``--run-id`` nor ``--repo`` (a configuration file naming them is
+  refused); ``--local``, ``--embeddings`` and ``--downloads`` are accepted
+  and do nothing.  The ``tractogram`` key of the engines' configuration, read
   by the bundle only, is removed.  The login page keeps the ``#`` part of
   the address it was opened at, so that a button's query reaches the page.
 

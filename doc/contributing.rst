@@ -128,7 +128,7 @@ This will build the HTML docs into ``doc/_build/html/``. Open
 Running the REPL of a Checkout
 ------------------------------
 
-``uv run --extra apps neurolang-repl-serve`` runs the REPL page of your
+``uv run --extra apps --extra tui --extra llm neurolang-repl-serve`` runs the REPL page of your
 checkout in the browser. Its options, and how to serve it to a group of
 users, are in :ref:`repl-checkout`.
 

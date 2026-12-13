@@ -130,7 +130,7 @@ def test_the_engines_of_the_page_are_those_of_the_bundle_script(serve):
 
 
 def test_files_are_served_uncached(serve, tmp_path):
-    (tmp_path / "bundle.json").write_text(json.dumps({"wheels": []}))
+    (tmp_path / "bundle.json").write_text(json.dumps({"engines": {}}))
     server = serve.make_server(tmp_path, "127.0.0.1", 0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -140,7 +140,7 @@ def test_files_are_served_uncached(serve, tmp_path):
             f"http://127.0.0.1:{port}/bundle.json"
         ) as response:
             assert response.headers["Cache-Control"] == "no-store"
-            assert json.load(response) == {"wheels": []}
+            assert json.load(response) == {"engines": {}}
     finally:
         server.shutdown()
         server.server_close()
@@ -240,8 +240,11 @@ def test_the_local_site_has_the_page_answered_by_this_machine(
     )
     assert (page.parent / "highlight.json").is_file()
     assert serve.parse_args(["--local"]).local  # kept, and does nothing
+    # kept too, for the units installed before: accepted, and ignored
+    serve.parse_args(["--embeddings", "e", "--downloads", "d"])
+    with pytest.raises(SystemExit):
+        serve.parse_args(["--res", "2"])  # no abbreviation
     for removed in (["--rebuild"], ["--clear"], ["--run-id", "1"],
-                    ["--embeddings", "e"], ["--downloads", "d"],
                     ["--repo", "a/b"], ["--pr", "7"]):
         with pytest.raises(SystemExit):
             serve.parse_args(removed)
@@ -335,7 +338,7 @@ def test_https_serves_with_the_certificate_even_with_a_silent_client(
     serve, tmp_path, certificate
 ):
     cert, key = certificate
-    (tmp_path / "bundle.json").write_text(json.dumps({"wheels": []}))
+    (tmp_path / "bundle.json").write_text(json.dumps({"engines": {}}))
     server = serve.make_server(
         tmp_path, "127.0.0.1", 0, tls=serve.tls_context(cert, key)
     )
@@ -350,7 +353,7 @@ def test_https_serves_with_the_certificate_even_with_a_silent_client(
             f"https://127.0.0.1:{port}/bundle.json", context=context,
             timeout=10,
         ) as response:
-            assert json.load(response) == {"wheels": []}
+            assert json.load(response) == {"engines": {}}
     finally:
         silent.close()
         server.shutdown()
@@ -3022,6 +3025,7 @@ def test_the_options_of_a_configuration_file(serve, tmp_path):
     ("engines: neurosynth\n", "engines is a list"),
     ("port: [1, 2]\n", "port is one value"),
     ("local: yes please\n", "local is true or false"),
+    ("local: true\npr: 3\n", "no option 'pr'"),
     ("port: eighty\n", "port is not a int"),
     ("engines: [nowhere]\n", "engines is one of"),
     ("daemon: install\n", "no option 'daemon'"),

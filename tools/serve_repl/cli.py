@@ -23,7 +23,7 @@ from .assistant import server_key_names, users_assistants, default_assistant
 from .sessions import session_identity
 from .service import (
     service_file, service_command, manager, check_service_python,
-    install_service, remove_service, service_status)
+    install_service, remove_service, service_status, LOCAL_EXTRAS)
 from .handlers import tls_context, make_server, write_index
 
 
@@ -357,6 +357,10 @@ def parse_args(argv=None):
         help="kept for existing configurations: it does nothing, NeuroLang "
         "always runs in the Python of this machine",
     )
+    # Kept, doing nothing, for the units installed before (their ExecStart
+    # has them, and the admin console's update runs that argv).
+    for ignored in ("--embeddings", "--downloads"):
+        parser.add_argument(ignored, metavar="PATH", help=argparse.SUPPRESS)
     parser.add_argument(
         "--data-dir", type=Path, default=Path(DEFAULTS["data_dir"]),
         help="the data directory of the engines (default: "
@@ -713,7 +717,12 @@ def main(argv=None) -> None:
         print("The users' statements read the data of "
               f"{args.data_dir.resolve()} only, and write no file "
               "(--unconfined lifts it)", flush=True)
-    from neurolang_apps.utils.tui.local_backend import LocalBackend
+    try:
+        from neurolang_apps.utils.tui.local_backend import LocalBackend
+    except ImportError as error:
+        sys.exit(f"The server cannot serve: {error}. Install it from the "
+                 f"environment that has what it needs: uv run "
+                 f"{LOCAL_EXTRAS} neurolang-repl-serve ...")
 
     # How large the files the pages upload may be (session.Uploads).
     uploads = {"most_file": int(args.max_upload_mb * (1 << 20)),

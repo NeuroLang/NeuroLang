@@ -29,7 +29,7 @@ On a Linux server, from a checkout of NeuroLang, with `uv
    uv sync --extra apps --extra tui --extra llm
 
    # the first user, an admin (asks their password; makes users.yaml)
-   uv run --extra apps neurolang-repl-serve --users users.yaml --add-user ann --groups admin
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --users users.yaml --add-user ann --groups admin
 
    # its options in server.yaml, its secrets in secrets.yaml (chmod 600):
    # see "Configuration files" below
@@ -78,8 +78,8 @@ Requirements
   without them leaves the packages there: it installs what it lacks, and
   removes nothing).
 - Memory for the engines: several GB for Neurosynth with all its analyses
-  (``lift``, ``relative_risk``...; ``--light`` leaves them out, as the page
-  in the browser does).  The sessions of the users share the memory of the
+  (``lift``, ``relative_risk``...; ``--light`` leaves out the analyses that
+  need the most memory).  The sessions of the users share the memory of the
   engine's data (see `Sessions`_).
 - On Linux, forking the sessions (``--users``); macOS works too.
 - Access to the internet from the server, for the first download of the
@@ -120,7 +120,7 @@ Serving
 ``--resolution MM``
    The resolution of the engines' MNI grid (default 2).
 ``--light``
-   Leave out the analyses a browser cannot hold, as the page does.
+   Leave out the analyses that need the most memory.
 ``--engine NAME``
    The engines the page offers (repeat it; default: all of them).
 ``--default-engine NAME``

@@ -600,7 +600,7 @@ class WebRepl:
         left_out = sorted(self.app.left_out_predicates)
         if left_out:
             self.console.print(
-                "The analyses that need gigabytes are not in the browser: "
+                "The analyses that need the most memory are left out (--light): "
                 + ", ".join(left_out), style="dim", markup=False,
                 highlight=False, soft_wrap=True,
             )
