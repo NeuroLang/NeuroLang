@@ -591,7 +591,7 @@ engines:
       activates the voxels within {kernel_radius_mm} mm of its peaks.
     requires_mni_mask: true
     use_base_symbols: true
-    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold, hypergeometric_pvalue, gpd_fit, gpd_pvalue]
+    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold, fdr_adjust, fdr_adjusted, hypergeometric_pvalue, gpd_fit, gpd_pvalue]
     python_init_options:
       # Peaks whose coordinate space is neither MNI nor Talairach
       # (Neurosynth's UNKNOWN: 53,878 peaks of 1,832 studies; NeuroStore's

@@ -377,7 +377,7 @@ no study of the term have :math:`p_v = 1`.  The family-wise error rate
 is controlled by Bonferroni's rule, :math:`m\, p_v \le \alpha`, which
 holds whatever the dependence between the voxels, and the false
 discovery rate, the default, by the procedure of Benjamini and Hochberg
-(``fdr_threshold``), as Neurosynth does [yarkoni2011]_.
+(``fdr_adjust``), as Neurosynth does [yarkoni2011]_.
 
 The builtin ``hypergeometric_pvalue(x, total, successes, draws)`` is
 :math:`P(X \ge x)`; it rounds its counts to the nearest integer, so that
@@ -400,12 +400,21 @@ of the term activate (``p_a_given_t`` has a row only for these),
 ``p_a``, which the negation selects, and :math:`m`.
 
 The voxels with a false discovery rate of 0.05, the default, are found
-in two rules.  ``fdr_threshold(p, alpha)`` is an aggregation in a rule
-head: it returns the Benjamini-Hochberg cutoff, the largest :math:`p_v`
-that the procedure keeps, and a second rule filters on it::
+in two rules.  ``fdr_adjust(p)`` is an aggregation in a rule head: it
+returns a table of the Benjamini-Hochberg adjusted :math:`p`-values
+[benjamini1995]_, :math:`\tilde p_{(i)} = \min_{j \ge i} \min(1, m\,
+p_{(j)} / j)`, which ``fdr_adjusted(table, p)`` looks up for each voxel; a
+voxel has a false discovery rate of 0.05 when its adjusted :math:`p`-value
+is at most 0.05, and that is what the rule returns::
 
-    cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)
-    ans(i, j, k, p) :- p_voxel(i, j, k, p), cutoff(c), (p <= c)
+    fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
+    ans(i, j, k, q) :- p_voxel(i, j, k, p), fdr_table(f), (q == fdr_adjusted(f, p)), (q <= 0.05)
+
+``fdr_threshold(p, alpha)`` is the alternative that returns only the
+cutoff, the largest :math:`p_v` that the procedure keeps, for a rule
+``ans(i, j, k, p) :- p_voxel(i, j, k, p), cutoff(c), (p <= c)`` with
+``cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)``; it keeps the
+same voxels.
 
 The stricter alternative controls the family-wise error rate at 0.05 with
 Bonferroni's rule, in place of the last two rules, with the corrected
@@ -589,6 +598,11 @@ so the next query of the same size does not draw them again.  The
 engine's ``perm_studies`` in ``engines.yaml`` sets their number.  These
 rules were checked against the same test computed with numpy on a small
 example, with the same :math:`p`-values.
+
+.. [benjamini1995] Y. Benjamini and Y. Hochberg. Controlling the false
+   discovery rate: a practical and powerful approach to multiple testing.
+   *Journal of the Royal Statistical Society B* 57(1):289-300, 1995.
+   doi:10.1111/j.2517-6161.1995.tb02031.x
 
 .. [westfall1993] P. H. Westfall and S. S. Young. *Resampling-Based
    Multiple Testing: Examples and Methods for p-Value Adjustment*. Wiley,

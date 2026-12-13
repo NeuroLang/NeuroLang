@@ -445,6 +445,61 @@ def test_fdr_threshold_aggregation(tmp_path):
     assert engine_registry._builtin_fdr_threshold([0.5, 0.9], 0.05) == 0.0
 
 
+def _bh_reference(p):
+    """Benjamini-Hochberg adjusted p-values with numpy, as statsmodels'
+    ``multipletests(p, method="fdr_bh")`` (not installed here)."""
+    import numpy as np
+
+    p = np.asarray(p, dtype=float)
+    order = np.argsort(p)
+    q = np.minimum.accumulate(
+        (p[order] * len(p) / np.arange(1, len(p) + 1))[::-1])[::-1]
+    out = np.empty(len(p))
+    out[order] = np.minimum(q, 1.0)
+    return out
+
+
+def test_fdr_adjust_and_adjusted(tmp_path):
+    """fdr_adjust(p) aggregates a group's p-values into a table that
+    fdr_adjusted(table, p) looks up: the Benjamini-Hochberg adjusted
+    p-values, whose test at alpha keeps what fdr_threshold keeps; tied
+    p-values share one, and a single p-value is its own."""
+    import numpy as np
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n"
+        "    builtins: [fdr_threshold, fdr_adjust, fdr_adjusted]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    p = [0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212,
+         0.216, 0.041, 0.9]
+    nl.add_tuple_set([(f"test{i}", v) for i, v in enumerate(p)],
+                     name="p_value")
+    adjusted = nl.execute_datalog_program(
+        "table(fdr_adjust(p)) :- p_value(x, p)\n"
+        "ans(x, q) :- p_value(x, p), table(f), (q == fdr_adjusted(f, p))")
+    q = dict(adjusted.as_pandas_dataframe().itertuples(index=False))
+    expected = _bh_reference(p)
+    assert np.allclose([q[f"test{i}"] for i in range(len(p))], expected)
+    assert q["test3"] == q["test10"]
+
+    alpha = 0.05
+    cutoff = nl.execute_datalog_program(
+        "cutoff(fdr_threshold(p, 0.05)) :- p_value(x, p)\n"
+        "ans(x) :- p_value(x, p), cutoff(c), (p <= c)")
+    assert {x for x, in cutoff} == {
+        x for x, v in q.items() if v <= alpha}
+
+    table = engine_registry._builtin_fdr_adjust([0.3])
+    assert engine_registry._builtin_fdr_adjusted(table, 0.3) == 0.3
+    table = engine_registry._builtin_fdr_adjust([0.01, 0.01, 0.5])
+    assert table == ((0.01, 0.5), (0.015, 0.5))
+
+
 def test_hypergeometric_pvalue_builtin(tmp_path):
     """hypergeometric_pvalue(x, total, successes, draws) is P(X >= x), as
     the one-sided Fisher exact test, rounds its counts, and takes columns."""

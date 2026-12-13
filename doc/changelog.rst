@@ -39,6 +39,14 @@ Unreleased
   test ``hypergeometric_pvalue``, and the guidance asks for these rather than
   a permutation test.
 
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it, and so does the ``neurosynth`` example of
+  the query assistant (``p_fdr``), whose guidance says so.
+
 - Permutation (minP statistic) maps of a term, corrected for the family-wise
   error over the whole brain, or with the false discovery rate: the
   ``coordinate_meta_analysis`` engines declare the template ``perm_studies``
