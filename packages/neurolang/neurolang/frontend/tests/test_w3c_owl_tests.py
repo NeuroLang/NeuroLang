@@ -227,7 +227,11 @@ def owl2_source(config):
     if not cached.exists():
         try:
             with urllib.request.urlopen(OWL2_URL, timeout=OWL2_TIMEOUT) as r:
-                cached.write_bytes(r.read())
+                # Each xdist worker downloads; a rename is atomic, so no
+                # worker reads another's partial file.
+                partial = cached.with_suffix(f".{os.getpid()}")
+                partial.write_bytes(r.read())
+                partial.replace(cached)
         except OSError:
             return None
     return cached.read_text(encoding="utf-8")
