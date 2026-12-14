@@ -329,7 +329,7 @@ class InteractiveTuiApp:
     @property
     def left_out_predicates(self) -> frozenset:
         """The predicates the engine leaves out, as the analyses that need
-        gigabytes in the browser (see web.WebRepl)."""
+        the most memory with ``--light`` (see web.WebRepl)."""
         return getattr(self._nl, "left_out_predicates", frozenset())
 
     def _print_not_available(self, name: str) -> None:

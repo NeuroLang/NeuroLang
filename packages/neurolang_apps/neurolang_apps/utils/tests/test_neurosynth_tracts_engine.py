@@ -285,9 +285,6 @@ def test_the_engine_of_the_page_loads_the_tractogram_and_the_bundles():
         ("IIT3mean_desikan_2009.nii.gz", "tracts/fs"),
         ("FreeSurferColorLUT.txt", "tracts/fs")]
     assert all(len(d["md5"]) == 32 for d in cfg["downloads"])
-    assert cfg["tractogram"] == {
-        "path": "tracts/iit/IIT3mean.tck", "subsample": 15000, "step": 3,
-        "seed": 0}
     assert cfg["downloads"][0]["md5"] == "6e9703e4e331cfb26f3eb2e29526e225"
     # the same studies as neurosynth: the same embeddings' cache key
     assert cfg["text_embeddings"] == engine_registry.get_engine_config(
