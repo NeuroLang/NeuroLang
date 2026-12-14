@@ -51,10 +51,11 @@ Reading and editing the answer
 ------------------------------
 
 An answer is a Datalog query, and it is the thing to check, not the table
-below it. ``.explain`` reads the last query that ran in English, whoever wrote it. The
-query stays in the code box to edit and run again, and *Past questions* keeps
-each question with the query it gave. To read the query itself, the first
-walkthrough of :doc:`tutorial` is the place to start, and :doc:`tutorial_datalog`
+below it. ``.explain`` reads the last query that ran in English, whoever wrote
+it. The query stays in the code box to edit and run again, and *Past questions* keeps
+each question with the query it gave.
+
+To read the query itself, the first walkthrough of :doc:`tutorial` is the place to start, and :doc:`tutorial_datalog`
 covers the language. Hence a guest who asked in English can leave knowing a
 query that they can run again, in a terminal or in Python, as
 :doc:`tutorial_python` shows.
@@ -64,19 +65,11 @@ What a guest is limited to
 --------------------------
 
 To keep one shared server fast for everyone, a guest is limited in a few ways,
-whose values the operator of the server sets: :doc:`repl_server` lists those
-of the guests, and :doc:`query_assistant` the time and memory of the agent's
-queries.
-A guest has at most two tabs at once by default, and all the guests together
-have a limit of sessions, 100 by default. A query the agent runs may take 30 s and 4 GB by
-default, and a heavier one is not handed in, though the guest can run it in the
-code box within the time and memory limits of the server. A guest has no account page, and
-the login ends when they log out, after seven days, and when the server
-restarts, so that a guest who comes back is a new guest. Where the server
-admits sign-in with ORCID, a guest who has asked a number of questions, three
-by default, finds under each answer a link to sign in and ask for an account.
+whose values the operator of the server sets: :ref:`repl-server-guests` lists
+them, and :doc:`query_assistant` the time and memory of the agent's queries.
+A guest has two tabs at most by default and no account page, and the login
+ends when they log out, after some days, and when the server restarts, so that
+a guest who comes back is a new guest. Where the server admits sign-in with ORCID, a guest who has asked a few
+questions finds under each answer a link to sign in and ask for an account.
 
-An agent of one's own, such as Claude Code, reaches the server through its
-``/mcp`` address with the token of an account, which a guest does not have, as
-*MCP clients* in :doc:`repl_server` explains. Hence a guest asks through the
-page, and an account is the step to an agent that works beside one's own tools.
+To use an agent of one's own, see :ref:`repl-server-mcp-clients`.

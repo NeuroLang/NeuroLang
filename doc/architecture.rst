@@ -3,8 +3,9 @@
 Architecture
 ============
 
-A query to NeuroLang crosses four packages, and each hands the next the
-expressions it can work on. This page says what each package holds and what
+To change NeuroLang, know which package owns the expression you change, since
+a query crosses four packages and each hands the next the expressions it can
+work on. This page says what each package holds and what
 happens to a query between its text and its answer. The rules that every
 change follows are in :doc:`contributing`, and the expressions and walkers
 that every rewrite is written in are in :doc:`expression_system`.
@@ -71,6 +72,8 @@ A query, for ``NeurolangPDL``, goes through these steps:
    restriction of the query to the rules it needs by magic sets, which is
    ``magic_rewrite`` in ``nl_core/datalog/magic_sets.py`` adapted to
    probabilistic programs by ``nl_core/probabilistic/magic_sets_processing.py``,
+   the rewriting of the rules by the ontology, which comes before the
+   stratification so that a probabilistic rule is rewritten as well,
    and the split of the program into its deterministic, probabilistic and
    post-probabilistic strata by ``stratify_program`` in
    ``nl_core/probabilistic/stratification.py``.
@@ -94,6 +97,6 @@ Hence a rewrite belongs to the layer that owns the expressions it changes, and
 a new solver is a new entry of ``probabilistic_solvers``, tried after those
 before it.
 
-The engines of :mod:`neurolang_apps` sit on top of this path. An entry of
+The engines of ``neurolang_apps`` sit on top of this path. An entry of
 ``engines.yaml``, described in :doc:`engine_configuration`, builds a frontend
 and loads its data, and the command line and the REPL of :doc:`repl` drive it.

@@ -665,10 +665,12 @@ refusal (403).  It shows:
 - **SPARQL endpoints**: with ``--users``, the list of the
   *presets* of the page's *SPARQL endpoint* form, which it offers in its
   *Preset* menu in the pages opened from now on (Bgee, Uberon through
-  Ubergraph and MeSH at first, those of ``sparql.presets`` of the page's
+  Ubergraph, MeSH and Wikidata at first, those of ``sparql.presets`` of the page's
   ``settings.yaml``, which the page keeps if the server gives no list).  A
   preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
-  that loads its ontology, a description for the query assistant (at most
+  that loads its ontology, optionally the ``templates`` it is trusted to
+  define for that address (JSON, see :doc:`engine_configuration`: Wikidata's
+  ``wikidata_search``; a session's ``.ontology`` has no option for them), a description for the query assistant (at most
   ``ontology.description_chars`` characters) and whether it loads live (the
   label and the query have ``ontology.label_chars`` and
   ``ontology.query_chars`` at most); the
@@ -806,6 +808,8 @@ the server refuses a users file where it names a user and is another's
 ``orcid``.
 
 
+.. _repl-server-guests:
+
 Guests
 ------
 
@@ -855,6 +859,8 @@ answer from then on, a link to sign in with ORCID.  The questions are
 counted for each login of a guest (and a guest who signs in again counts
 from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
 what the guests ran (with ``--activity-db``).
+
+.. _repl-server-mcp-clients:
 
 MCP clients
 -----------

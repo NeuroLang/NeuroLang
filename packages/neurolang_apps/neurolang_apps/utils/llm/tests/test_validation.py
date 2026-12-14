@@ -333,6 +333,22 @@ def test_arity_errors_skip_iris_and_read_prefixed_names(nl):
     ]
 
 
+def test_arity_errors_count_the_probability_of_a_prob_rule(nl):
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.7, "b")], name="chance"
+    )
+    nl.execute_datalog_program("p_a(x, PROB(x)) :- chance(x)")
+    # the probability is a column of the rule, but not of the fact
+    assert arity_errors(nl, "ans(x, p) :- p_a(x, p)") == []
+    assert arity_errors(nl, "ans(x) :- chance(x)") == []
+    assert arity_errors(nl, "ans(x) :- p_a(x)") == [
+        "p_a has 2 columns, not 1: use it as p_a/2"
+    ]
+    assert arity_errors(nl, "ans(x, p) :- chance(x, p)") == [
+        "chance has 1 columns, not 2: use it as chance/1"
+    ]
+
+
 @pytest.mark.parametrize("query, message", [
     ("n(c) :- AGGREGATE[](mentions(s, t), study(s) @ count(s)) = c\n"
      "ans(c) :- n(c)", "takes a single atom"),

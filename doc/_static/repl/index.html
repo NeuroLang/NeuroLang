@@ -525,13 +525,14 @@
     .menu-items, .rt-menu-items { position: static; } /* the others open in the flow, which has the room */
     .topbar-in { gap: .5rem .75rem; }
     .topbar { position: static; }
-    .topbar nav { margin-left: 0; width: 100%; gap: 1rem; }
+    .topbar nav { margin-left: 0; width: 100%; gap: .5rem 1rem; flex-wrap: wrap; } /* signed in, the links and the theme switch do not fit on one line */
     #theme { margin-left: auto; }
     #status { max-width: 100%; }
     input, select, textarea, .editor pre, .editor textarea, #question { font-size: 16px; }
     .card { padding: .85rem .8rem; border-radius: var(--radius); }
     #history { max-width: 9rem; }
     .rt-filter { flex-basis: 100%; }
+    #tabs button { padding-inline: .5rem; } /* Table, Network, Brain and Graph fit the card at 320 px */
     .empty { padding: 1.5rem .5rem 1.75rem; }
   }
   @media (hover: none), (pointer: coarse) { #run-help, #ask-help { display: none; } }

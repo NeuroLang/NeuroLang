@@ -706,6 +706,7 @@ function presetFieldset(preset) {
   field("url", "Address", "input", { type: "url", value: preset.url, required: true });
   field("query", "CONSTRUCT query", "textarea", { value: preset.query, rows: 3, cols: 60, required: true, spellcheck: false });
   field("description", "Description for the assistant", "textarea", { value: preset.description, rows: 3, cols: 60, maxLength: descriptionChars });
+  field("templates", "Templates (JSON, optional: relations trusted for this address)", "textarea", { value: preset.templates ? JSON.stringify(preset.templates, null, 1) : "", rows: 3, cols: 60, spellcheck: false });
   field("live", "Live", "input", { type: "checkbox", checked: preset.live });
   fieldset.append(button("Remove", () => fieldset.remove()));
   return fieldset;
@@ -720,10 +721,16 @@ $("endpoints-form").addEventListener("submit", (event) => {
   const form = new FormData(event.target);
   const addresses = form.get("addresses").split("\n").map((line) => line.trim()).filter(Boolean);
   const max_rows = form.get("max_rows") === "" ? null : Number(form.get("max_rows"));
-  const presets = [...document.querySelectorAll("#endpoint-presets fieldset")].map((fieldset) => ({
-    ...Object.fromEntries(["label", "url", "query", "description"].map((name) => [name, fieldset.elements[name].value])),
-    live: fieldset.elements.live.checked,
-  }));
+  let presets;
+  try {
+    presets = [...document.querySelectorAll("#endpoint-presets fieldset")].map((fieldset) => ({
+      ...Object.fromEntries(["label", "url", "query", "description"].map((name) => [name, fieldset.elements[name].value])),
+      live: fieldset.elements.live.checked,
+      ...(fieldset.elements.templates.value.trim() ? { templates: JSON.parse(fieldset.elements.templates.value) } : {}),
+    }));
+  } catch (error) {
+    return say(`The templates are not JSON: ${error.message}`, true);
+  }
   change("/admin/api/endpoints", { addresses, max_rows, presets },
     `The page offers ${presets.length ? presets.map((preset) => preset.label).join(", ") : "no preset"}; `
     + `the sessions may ask ${[...presets.map((preset) => preset.url), ...addresses].join(", ") || "no endpoint"}, ${max_rows ?? "the default"} rows a live relation at most.`);

@@ -226,7 +226,9 @@ file, or downloads an address into the engines' data directory:
 names the predicates by the prefixes of the file (``pv:Employee``) rather
 than by their local name, ``--names label`` by their prefix and label
 (``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
-``rdfs:label``), and ``--format``
+``rdfs:label``; when ``--live`` endpoints share a name, it answers from
+all of them, and each is also named by the second-level domain of its
+address, ``nih_rdfs_label``), and ``--format``
 gives the format of the file
 (``turtle``, ``xml``...) when its extension does not.  ``--negation
 open`` makes ``~`` of the ontology's classes and properties hold of what
@@ -246,6 +248,15 @@ once for all of them when the ontology is loaded (``part of
 (http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
 that the assistant and a reader of a query see what an opaque name stands
 for; a failed request leaves them undocumented.
+
+When a live request fails, the query assistant is told in words (no SPARQL)
+which relation and host, after how long and why, and what to do instead
+of running the same query again (``agent_advice`` of
+``sparql_endpoint.yaml``): after a timeout or a refusal (an HTTP status),
+to name the entity by a constant label or ask for fewer rows, and when the
+endpoint cannot be read, to answer from the relations that can.  A query
+it ran that was stopped for its time names the live relations it reads,
+their host, and whether each has a constant or is fetched whole.
 
 ``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
 ontology is about and what its classes and properties mean: the text, put

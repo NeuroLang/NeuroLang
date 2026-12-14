@@ -1587,6 +1587,34 @@ def test_the_admin_console_chooses_the_engines_of_the_page(serve, tmp_path):
             ["neurosynth", "neurostore"], "neurostore", False)
 
 
+def test_the_templates_of_a_preset_are_trusted_for_its_address_only(
+    serve, tmp_path
+):
+    """A preset the admin keeps may have templates: sessions get them, by
+    the address, in their identity; an invalid one is refused."""
+    import json
+
+    from neurolang_apps.utils.sparql_endpoint import (
+        TEMPLATES_ENV, trusted_templates,
+    )
+
+    users = _users(serve, tmp_path, bob=("bob-pw", ["lab"]))
+    endpoints = serve.AllowedEndpoints(serve.endpoints_path(users.path))
+    env = serve.session_identity(users, "bob", endpoints=endpoints)[0]
+    trusted = {preset["url"]: preset["templates"]
+               for preset in endpoints.presets if "templates" in preset}
+    assert list(trusted) == ["https://query.wikidata.org/sparql"]
+    assert list(trusted.popitem()[1]) == ["wikidata_search"]
+    assert json.loads(env[TEMPLATES_ENV]) == {
+        preset["url"]: preset["templates"]
+        for preset in endpoints.presets if "templates" in preset
+    }
+    preset = {**endpoints.presets[0], "templates": {"a b": {"sparql": "?v0"}}}
+    with pytest.raises(ValueError, match="not a name"):
+        endpoints.change([], presets=[preset])
+    assert trusted_templates("https://example.org/sparql") == {}
+
+
 def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
     serve, tmp_path, monkeypatch
 ):
@@ -1605,9 +1633,9 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
-    # the presets the server ships (Bgee, Uberon, MeSH) are allowed
+    # the presets the server ships (Bgee, Uberon, MeSH, Wikidata) are allowed
     shipped = [preset["url"] for preset in endpoints.default_presets()]
-    assert len(shipped) == 3 and endpoints.allowed == shipped
+    assert len(shipped) == 4 and endpoints.allowed == shipped
     assert endpoints.addresses == []
     assert ENDPOINTS_ENV not in os.environ  # not the server's own
     assert serve.session_identity(
@@ -1708,7 +1736,8 @@ def test_the_admin_console_lists_the_presets_of_the_endpoint_form(
     assert shipped == list(settings.values())
     assert [p["label"] for p in shipped] == [
         "Bgee (gene expression), live", "Uberon (Ubergraph), live",
-        "MeSH (NLM medical subject headings), live"]
+        "MeSH (NLM medical subject headings), live",
+        "Wikidata (entities and statements), live"]
     server = serve.make_server(tmp_path, "127.0.0.1", 0, _FakeSessions(),
                                users=users, engines=engines,
                                endpoints=endpoints)

@@ -13,22 +13,29 @@
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FNeuroLang%2FNeuroLang%2Fmaster%2Fpyproject.toml&color=brightgreen)](https://github.com/NeuroLang/NeuroLang/blob/master/pyproject.toml)
 
 
-NeuroLang enables the analysis of neuroimaging data through probabilistic logic programming. It seamlessly combines images, databases, and ontologies within a single framework.
+Neuroimaging studies are analysed with questions that cross images, databases and ontologies, such as which regions are active in the studies that mention pain. Each source has its own format and tools, and the answers carry an uncertainty that scripts rarely track. NeuroLang states such a question as a probabilistic logic program, which one engine evaluates over all the sources.
 
 
 Getting started
 ===============
-- Ask in English, with nothing to install: on https://neurolang.inria.fr press *Continue as a guest* and type `Which studies mention pain?` in *Ask in English*. The ReAct agent writes the query, checks it, runs it and shows both.
-- Write the query yourself, in your browser, with nothing to install: the REPL of the same server. Type `ans(s) :- mentions(s, "pain")` and Run.
-- In a terminal: `pip install "neurolang[apps]"`, then `neurolang-query -i --engine neurosynth`.
-- The documentation starts from asking the agent (https://neurolang.github.io/online.html), then the REPL (https://neurolang.github.io/repl.html); NeuroLang in Python has its own page (https://neurolang.github.io/tutorial_python.html).
+To try NeuroLang, nothing needs to be installed:
 
-Important links
-===============
-- Official source code repo: https://github.com/Neurolang/Neurolang/
-- Public demo server, with the REPL and the ReAct agent, in your browser: https://neurolang.inria.fr
-- In-development interactive gallery of examples (best viewed with Chrome) http://neurolang-u18.saclay.inria.fr/hub/gallery
-- Documentation, built from `master`: https://neurolang.github.io/. To use NeuroLang, start from [Using NeuroLang](https://neurolang.github.io/users.html); to change it, from [Developing NeuroLang](https://neurolang.github.io/developers.html).
+- Ask in English: on https://neurolang.inria.fr press *Continue as a guest* and type `Which studies mention pain?` in *Ask in English*. The ReAct agent writes the query, checks it, runs it and shows both.
+- Write the query yourself: on the same server, type `ans(s) :- mentions(s, "pain")` in the REPL and Run.
+
+To use NeuroLang on your machine, with Python 3.12 or later:
+
+- In a terminal: `pip install "neurolang[apps]"`, then `neurolang-query -i --engine neurosynth --resolution 2`. At its prompt, `.ask Which studies mention pain?` asks in English once a model is configured, with one exported key: see [Installing NeuroLang](https://neurolang.github.io/install.html#the-query-assistant).
+- In Python, as a library: [NeuroLang in Python](https://neurolang.github.io/tutorial_python.html).
+
+Documentation
+=============
+The documentation, built from `master`, is at https://neurolang.github.io/. To use NeuroLang, start from [Using NeuroLang](https://neurolang.github.io/users.html), which begins with asking the agent. To change it, start from [Developing NeuroLang](https://neurolang.github.io/developers.html), which holds the architecture, the expression system and the rules every change follows.
+
+Links
+=====
+- Official source code repo: https://github.com/NeuroLang/NeuroLang/
+- To serve the REPL page from a checkout, `uv run --extra apps --extra tui --extra llm neurolang-repl-serve --engine neurosynth`; see [Running the page of a checkout](https://neurolang.github.io/repl_server.html#running-the-page-of-a-checkout).
 
 Citing
 ======
