@@ -74,7 +74,7 @@ LOG_THEME = TerminalTheme(
 
 # The precomputed analyses of the meta-analysis engines: ``activated``
 # materialises every voxel within kernel_radius_mm of a reported peak, which
-# takes gigabytes, more than a browser tab is given, and what is defined
+# takes gigabytes, more than ``--light`` gives, and what is defined
 # from it.
 HEAVY_PREDICATES = frozenset({
     "activated", "p_a", "p_a_given_t", "p_any_voxel_given_t", "lift",
@@ -91,7 +91,7 @@ def lightweight_engines_yaml(directory) -> Path:
     The rules defining :data:`HEAVY_PREDICATES` and their declarations
     are left out of the shared configuration of the meta-analysis
     engines; the file is the one to give ``build_engine`` as
-    ``yaml_path`` to fit a browser tab. Return its path.
+    ``yaml_path`` for ``--light``. Return its path.
     """
     import yaml
 

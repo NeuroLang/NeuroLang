@@ -26,7 +26,7 @@ def bundle_script():
 
 
 def bundle_engines() -> tuple:
-    """Return the engines the bundle script builds by default."""
+    """Return the engines the server offers by default."""
     return bundle_script().ENGINES
 
 

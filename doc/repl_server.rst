@@ -1228,7 +1228,7 @@ other options given:
 It runs the Python of the environment that installs it (that of ``uv run``,
 the checkout's :file:`.venv/bin/python`; ``--python PATH`` for another),
 with that environment's ``PATH``, the paths of the options made absolute,
-``--no-browser``, and nothing built again.  ``install`` first checks that
+``--no-browser``.  ``install`` first checks that
 this Python can import what it serves with (it says which extras to add),
 checks the certificate, the password file and the keys, here, where you
 see the errors; ``reinstall`` does all that before it removes the service
@@ -1340,7 +1340,7 @@ Running the page of a checkout
 
 To run the page of your checkout on your machine::
 
-   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --data-dir neurolang_data
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --engine neurosynth --data-dir neurolang_data
 
 The page's worker (:file:`local_worker.js`) sends what it is
 asked to the server, which builds the engine from ``--data-dir`` (by default

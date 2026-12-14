@@ -568,7 +568,7 @@
         </div>
         <button id="ask-run" class="ghost" disabled title="Add an API key to use the assistant">Ask</button>
         <div class="ask-foot">
-          <p id="ask-note" class="note">Asking needs your own API key from an AI provider. It stays in this tab: click <em>API key</em>.</p>
+          <p id="ask-note" class="note">Asking needs your own API key from an AI provider. It stays in this tab and goes to this server: click <em>API key</em>.</p>
           <select id="assistant-choice" hidden aria-label="AI assistant" title="The AI assistant that answers"></select>
           <button id="key" type="button" class="ghost" title="Your API key">API key</button>
           <button id="refine-run" type="button" class="ghost" hidden title="Change the last query for this question, keeping what the assistant and the engine said about it">Refine</button>
@@ -600,7 +600,7 @@
           <button class="primary" disabled>Use</button>
           <button id="llm-forget" type="button" class="quiet">Forget</button>
           <p id="llm-error" role="alert" hidden></p>
-          <p class="note">The key stays in this tab (or on this device, if you ask) and goes only to the provider, with your question, the engine's relations and previews of query rows. <code>.ask</code> puts the query it writes in the box below.</p>
+          <p class="note">The key stays in this tab (or on this device, if you ask) and is sent to this REPL's server, which calls the provider with your question, the engine's relations and previews of query rows. <code>.ask</code> puts the query it writes in the box below.</p>
         </form>
       </details>
       <details id="live" class="disclosure" hidden>

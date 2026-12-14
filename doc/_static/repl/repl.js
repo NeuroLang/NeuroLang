@@ -629,7 +629,7 @@ async function loadEngines() {
   try {
     bundle = await (await fetch("bundle.json", { cache: "no-store" })).json();
   } catch {
-    bundle = {}; // the worker tells that the bundle is missing
+    bundle = {}; // the start of the engine, answered by the server, tells what is wrong
   }
   // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
   Object.assign(SETTINGS.sparql, bundle.sparql);
@@ -1476,7 +1476,7 @@ function fillEndpointForm(entry) {
   for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
   $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
-  $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
+  $("endpoint-live").checked = entry.live;
   $("endpoint-live").dispatchEvent(new Event("change"));
 }
 recentEndpoints.addEventListener("change", () => {
