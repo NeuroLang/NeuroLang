@@ -9,7 +9,6 @@ from ..datalog.expression_processing import (
     extract_logic_atoms,
 )
 from ..datalog.constraints_representation import (
-    RightImplication,
     get_list_of_intensional_rules,
     iter_implications,
     reachable_code,
@@ -47,11 +46,14 @@ def reachable_code_from_query(query, program):
     # The code reachable from a rule is that of all the rules of its
     # predicate: one rule of each predicate starts a single search.
     idb = program.intensional_database()
+    constraints = getattr(program, "categorized_constraints", {})
     starts = {}
     for pred in predicates:
-        for rule in iter_implications(idb.get(pred.functor, None)):
-            if not isinstance(rule, RightImplication):
-                starts.setdefault(rule.consequent.functor, rule)
+        for rule in (
+            *iter_implications(idb.get(pred.functor, None)),
+            *constraints.get(getattr(pred.functor, "name", None), ()),
+        ):
+            starts.setdefault(rule.consequent.functor, rule)
     reachable = set(reachable_code(list(starts.values()), program).formulas)
     return Union(tuple(reachable))
 

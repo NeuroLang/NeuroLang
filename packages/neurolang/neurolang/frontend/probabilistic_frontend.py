@@ -1012,8 +1012,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return self._execute_query_through_rule(
                     head, predicate, show_rewritten, dry_run, show_ra
                 )
-            if not is_edb and self._depends_on_probabilistic_queries(
-                predicate
+            if not is_edb and (
+                "__constraints__" in self.symbol_table
+                or self._depends_on_probabilistic_queries(predicate)
             ):
                 return self._execute_query_computing_terms(
                     head, predicate, show_rewritten, dry_run, show_ra
@@ -1645,8 +1646,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         :class:`StratumSolver` or, if ``show_ra`` requests it, a
         :class:`~neurolang.frontend.show_ra.ShowRAStratumSolver`.
         """
-        with self._rewritten_with_ontology(query) as added:
+        with self._rewritten_with_ontology(query) as (added, copies):
             solution = self._solve_strata(query, show_ra, stratum_solver)
+        # a predicate with facts has, in its copy, what is chased into it
+        for name, copy in copies.items():
+            if copy in solution:
+                solution[Symbol(name)] = solution[copy]
         for symbol in added & solution.keys():
             del solution[symbol]
         return solution
@@ -1735,13 +1740,14 @@ class NeurolangPDL(QueryBuilderDatalog):
         stratified: the rewritings over probabilistic facts go to the
         probabilistic stratum, the others to the deterministic one.
         Yields the predicates the rewriting adds, those of the chased
-        constraints and their copies, which are not in the solution.
+        constraints and their copies, which are not in the solution, and
+        the copies by the name of the predicate they replace.
         """
         if _constraints_of(self) is None:
-            yield frozenset()
+            yield frozenset(), {}
             return
         rules = reachable_code_from_query(query, self.program_ir)
-        rewriting = self._rewrite_det_idb(
+        rewriting, copies = self._rewrite_det_idb(
             rules, self._constraints_hold(),
             frozenset(edb_with_prob_symbols(self.program_ir)),
         )
@@ -1769,7 +1775,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 )
             yield (by_head.keys() | dead.keys()) - {
                 rule.consequent.functor for rule in rules.formulas
-            }
+            }, copies
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
@@ -1989,9 +1995,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraints, chased=True, holds=holds,
         ).Xrewrite()
         projecting, valued = self._projecting_rewritings(holds)
-        return Union(chase_rules(
+        rules, copies = chase_rules(
             constraints, valued, tuple(rewrite) + projecting, stored
-        ))
+        )
+        return Union(rules), copies
 
     def add_probabilistic_facts_from_tuples(
         self,

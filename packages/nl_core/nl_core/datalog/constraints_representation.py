@@ -248,16 +248,19 @@ def reachable_code(query, datalog):
 
     reachable_code = []
     idb = datalog.intensional_database()
+    # the constraints of a predicate are in the program's, whether or not
+    # its symbol-table entry, replaced by its facts, still has them
+    constraints = getattr(datalog, "categorized_constraints", {})
     to_reach = [q.consequent.functor for q in query]
     reached = set()
     seen_rules = set()
     while to_reach:
         p = to_reach.pop()
         reached.add(p)
-        rules = idb[p]
-        if isinstance(rules, Constant):
-            continue
-        for rule in rules.formulas:
+        for rule in (
+            *iter_implications(idb.get(p)),
+            *constraints.get(getattr(p, "name", None), ()),
+        ):
             if rule in seen_rules:
                 continue
             seen_rules.add(rule)
@@ -266,9 +269,8 @@ def reachable_code(query, datalog):
             if not isinstance(rule, RightImplication):
                 reachable_code.append(rule)
             for predicate in extract_logic_atoms(rule.antecedent):
-                functor = predicate.functor
-                if functor not in reached and functor in idb:
-                    to_reach.append(functor)
+                if predicate.functor not in reached:
+                    to_reach.append(predicate.functor)
 
     return Union(reachable_code[::-1])
 
