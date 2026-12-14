@@ -586,8 +586,7 @@ def test_rewritings_with_a_blocked_atom_without_values_are_left_out():
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
-    query = Union((I_(q(s), body),))
+    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
 
@@ -627,8 +626,7 @@ def test_a_dead_rewriting_is_not_built(monkeypatch):
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
-    query = Union((I_(q(s), body),))
+    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
     built = []
@@ -681,8 +679,7 @@ def test_a_step_surely_dead_is_not_tested_for_applicability(monkeypatch):
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
-    query = Union((I_(q(s), body),))
+    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
     tested = []
