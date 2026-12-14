@@ -1984,10 +1984,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
-                _split_aggregation(
-                    UnifyVariableEqualities().walk(rule), constraints
-                )
-                for rule in deterministic_program.formulas
+                _split_aggregation(rule, constraints)
+                for rule in UnifyVariableEqualities().walk(
+                    deterministic_program
+                ).formulas
             ), ())),
             constraints, chased=True, holds=holds,
         ).Xrewrite()

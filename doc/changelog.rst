@@ -707,11 +707,11 @@ Unreleased
 
 **Bug fixes:**
 
-- The ontology rewriter no longer misses answers when a query repeats an
-  atom, as ``r(x, y), r(x, y)``, or a rewriting step does, and when a query
-  equates two variables, as ``headOf(x, y), Unit(z), (y == z)``: a repeated
-  atom or an equality made its variable shared, so an existential constraint,
-  as ``C1 ⊑ ∃r.C2``, never applied.
+- The ontology rewriter no longer misses answers when a query, or one of its
+  rewritings, repeats an atom, as ``r(x, y), r(x, y)`` with ``C1 ⊑ ∃r.C2``,
+  or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with
+  ``Dean ⊑ ∃headOf.Dept``: the repeated atom or the equality made ``y``
+  shared, so the existential constraint did not rewrite its atom.
 
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
