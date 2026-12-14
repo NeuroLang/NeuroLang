@@ -58,7 +58,9 @@ from nl_core.datalog.expression_processing import (
     InlineEqualityConstantsMixin,
     UnifyVariableEqualities,
     extract_logic_atoms,
+    extract_logic_predicates,
     is_aggregation_rule,
+    is_symb_to_const_equality,
     reachable_code,
 )
 from nl_core.datalog.magic_sets import edb_with_prob_symbols, magic_rewrite
@@ -1974,20 +1976,34 @@ class NeurolangPDL(QueryBuilderDatalog):
         ).Xrewrite())
         return tuple(rules), frozenset(valued)
 
+    @staticmethod
+    def _unify_variable_equalities(rule):
+        """``rule`` with the variables it equates unified, as XRewrite takes
+        an equality for an occurrence of its variables; a rule equating a
+        variable to a constant is kept, as the unifier keeps only one of two
+        constants."""
+        if any(
+            is_symb_to_const_equality(predicate)
+            for predicate in extract_logic_predicates(rule.antecedent)
+        ):
+            return rule
+        return UnifyVariableEqualities().walk(rule)
+
     def _rewrite_program_with_ontology(
         self, deterministic_program, holds, stored
     ):
         """Xrewrite with the constraints that can hold, those without
-        existential variables only on values they introduce; the chase
-        applies the latter, as rules, to the named values, with the
-        rewritings of those that project a variable out."""
+        existential variables only on values they introduce, after unifying
+        the variables that the rules equate; the chase applies the latter,
+        as rules, to the named values, with the rewritings of those that
+        project a variable out."""
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
-                _split_aggregation(rule, constraints)
-                for rule in UnifyVariableEqualities().walk(
-                    deterministic_program
-                ).formulas
+                _split_aggregation(
+                    self._unify_variable_equalities(rule), constraints
+                )
+                for rule in deterministic_program.formulas
             ), ())),
             constraints, chased=True, holds=holds,
         ).Xrewrite()

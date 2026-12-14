@@ -877,6 +877,8 @@ class OntologyRewriter:
         return var in q.consequent._symbols
 
     def _is_shared(self, a, q):
+        """Whether ``a`` occurs more than once in ``q``, whose body counts as
+        a set of atoms."""
         if isinstance(q, NaryLogicOperator):
             count = sum(
                 a == var for term in set(q.formulas)

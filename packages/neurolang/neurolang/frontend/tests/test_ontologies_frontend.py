@@ -2418,3 +2418,18 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }
+
+
+def test_a_variable_equal_to_two_constants_holds_of_no_value():
+    """``(y == 'Physics') & (y == 'Chem')`` never holds: the equalities of
+    a disjunct are not unified into one of its constants."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set(
+        [('Ana', 'Physics'), ('Bob', 'Chem'), ('Eve', 'Bio')], name='headOf'
+    )
+    nl.add_tuple_set([('Bio',)], name='Lab')
+    res = nl.execute_datalog_program(
+        "ans(x) :- headOf(x, y), "
+        "(((y == 'Physics') & (y == 'Chem')) | Lab(y))"
+    )
+    assert set(res) == {('Eve',)}

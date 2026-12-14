@@ -2,6 +2,7 @@
 
 Changelog
 =========
+
 All notable changes to NeuroLang are documented here.
 
 NeuroLang is in alpha.  Pre-release versions (``0.1aN``) are published on
@@ -712,7 +713,6 @@ Unreleased
   or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with
   ``Dean ⊑ ∃headOf.Dept``: the repeated atom or the equality made ``y``
   shared, so the existential constraint did not rewrite its atom.
-
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
   the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
