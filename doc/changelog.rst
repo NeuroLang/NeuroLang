@@ -665,6 +665,12 @@ Unreleased
 
 **Bug fixes:**
 
+- The ontology rewriter only chases, on named values, a full constraint
+  whose body has an atom of its head's predicate with a variable out of
+  the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
+  hasAncestor``.  The queries over them that ran until ``max_rewritings``
+  now end in well under a second, but answers through unnamed values are
+  not found.
 - The assistant's check of arities accepts a rule defined with ``PROB``
   used with its probability as a last column, as in
   ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).

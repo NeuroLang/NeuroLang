@@ -369,7 +369,8 @@ class OntologyRewriter:
     on the named values, as the chase applied them as rules. They then
     rewrite only atoms with a variable not in the rule's head, the only
     ones that can stand for a value an existential introduces.
-    Transitivity is left to the chase.
+    The constraints ``_chased_only`` selects, as transitivity, are left
+    to the chase.
 
     With ``holds``, the predicates with facts or rules, a rewriting with
     an atom that is never rewritten and has no values is left out, with
