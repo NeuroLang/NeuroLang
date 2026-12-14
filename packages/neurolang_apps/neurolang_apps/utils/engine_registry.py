@@ -2561,12 +2561,12 @@ def build_engine(
         ontologies``…), e.g. for a page to show; only the steps the engine
         has are told.
     map_tables :
-        With *use_cache*, and not in a browser, whether the large tables of
+        With *use_cache*, whether the large tables of
         the build, those its rules derive and its source tables, are kept
         in ``DATA_DIR/derived_tables`` as Arrow files and read from there
         memory-mapped (see
         :class:`~neurolang_apps.utils.engine_cache.DerivedTables`). The
-        build of the browser's bundle, which does not read them, builds
+        ``prebuild`` of ``engine_cache``, which does not read them, builds
         without.
 
     Returns

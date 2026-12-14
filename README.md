@@ -21,7 +21,7 @@ Getting started
 To try NeuroLang, nothing needs to be installed:
 
 - Ask in English: on https://neurolang.inria.fr press *Continue as a guest* and type `Which studies mention pain?` in *Ask in English*. The ReAct agent writes the query, checks it, runs it and shows both.
-- Write the query yourself: open the REPL at https://neurolang.github.io/_static/repl/index.html, type `ans(s) :- mentions(s, "pain")` and Run. It runs in your browser and downloads about 100 MB.
+- Write the query yourself: on the same server, type `ans(s) :- mentions(s, "pain")` in the REPL and Run.
 
 To use NeuroLang on your machine, with Python 3.12 or later:
 
@@ -35,7 +35,7 @@ The documentation, built from `master`, is at https://neurolang.github.io/. To u
 Links
 =====
 - Official source code repo: https://github.com/NeuroLang/NeuroLang/
-- The REPL page can run another version of NeuroLang: add `?ref=BRANCH` (a branch, tag or commit; `&repo=OWNER/NAME` for a fork) to its address. To serve the page from a checkout, `uv run --extra apps neurolang-repl-serve`, and with `--pr NUMBER` that of a pull request, which its CI builds; see [Running the page of a checkout](https://neurolang.github.io/repl_server.html#running-the-page-of-a-checkout).
+- To serve the REPL page from a checkout, `uv run --extra apps --extra tui --extra llm neurolang-repl-serve --engine neurosynth`; see [Running the page of a checkout](https://neurolang.github.io/repl_server.html#running-the-page-of-a-checkout).
 
 Citing
 ======

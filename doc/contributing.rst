@@ -128,7 +128,7 @@ This will build the HTML docs into ``doc/_build/html/``. Open
 Running the REPL of a Checkout
 ------------------------------
 
-``uv run --extra apps neurolang-repl-serve`` runs the REPL page of your
+``uv run --extra apps --extra tui --extra llm neurolang-repl-serve --engine neurosynth`` runs the REPL page of your
 checkout in the browser. Its options, and how to serve it to a group of
 users, are in :ref:`repl-checkout`.
 
@@ -147,7 +147,7 @@ Submitting a Pull Request
 CI runs on every pull request, also one whose base is the branch of another
 pull request (a stacked pull request): the tests are those of the packages
 it changes with respect to its base.  Its documentation is the artifact
-``repl-pr-NUMBER``; the REPL in the browser of a branch is built locally
+``docs-pr-NUMBER``; the REPL of a branch is run locally
 (see `Running the REPL of a Checkout`_).
 
 **PR checklist:**

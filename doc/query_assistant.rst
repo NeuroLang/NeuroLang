@@ -341,7 +341,7 @@ The ``api`` of a provider is one of:
     for any local command, stays.)
 
     With ``default_provider: claude-agent`` in ``llm.yaml``, the page of
-    ``neurolang-repl-serve --local`` uses it too, as it uses the machine's
+    ``neurolang-repl-serve`` uses it too, as it uses the machine's
     configuration. The ``icl`` strategy, the comments on the rules and the
     check of the answers make one request of the same provider each.
 
@@ -419,11 +419,12 @@ no argument, and does not run the query again.
 In the browser
 --------------
 
-The `REPL in the browser <_static/repl/index.html>`_ runs the assistant with
+The `REPL in the browser <https://neurolang.inria.fr>`_ runs the assistant its
+server is configured with (:doc:`repl_server`) or, if the server allows it,
 your own API key, which you give in the page: Anthropic, OpenAI, OpenRouter
-or any server speaking the OpenAI API at the address you give (it must
-accept calls from web pages). The key stays in the tab, or on the device if
-you ask, and is sent to the provider and nowhere else. ``.ask`` and ``.llm``
+or any server speaking the OpenAI API at the address you give. The key stays
+in the tab, or on the device if you ask, and is sent to the server with your
+questions, which calls the provider. ``.ask`` and ``.llm``
 work as in a terminal; the query they write is put in the input of the page.
 
 The section *Assistant steps*, under the question, shows the work of the

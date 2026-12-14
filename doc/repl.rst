@@ -7,15 +7,15 @@ NeuroLang is used by typing queries into a REPL: a prompt that runs each
 statement as it is entered and shows its result. The same REPL runs in two
 places:
 
-* **in the browser**, at `the REPL page <_static/repl/index.html>`_, with
-  nothing to install;
+* **in the browser**, at `the REPL of the public server <https://neurolang.inria.fr>`_,
+  with nothing to install;
 * **in a terminal**, as ``neurolang-query -i``, with all the engines and
   their precomputed analyses, files on your disk, and scripts.
 
 Both take the same statements and the same dot-commands, so every example of
 this documentation runs in either. Under each one, *Run in the browser REPL*
-opens the page with the example in its box; press **Run**, or type it in a
-terminal.
+opens the public server's page with the example in its box (after *Continue as
+a guest*); press **Run**, or type it in a terminal.
 
 .. contents:: On this page
    :local:
@@ -29,16 +29,10 @@ Starting it
 
    .. tab-item:: In the browser
 
-      Open `the REPL page <_static/repl/index.html>`_. The first start takes
-      about 30 s: the browser loads Python, NeuroLang and the engine's data,
-      and keeps them for the next visit. The selector at the top of the page
-      chooses the engine; the address can name it too, as
-      ``index.html?engine=neurosynth``.
-
-      The engine of the page leaves out the precomputed analyses (``lift``,
-      ``relative_risk``, ``uniformity``, ``ratios``): they need several GB,
-      more than a browser tab is given. ``?engine=full`` builds them on a
-      machine with the memory.
+      Open `the REPL of the public server <https://neurolang.inria.fr>`_ and
+      press *Continue as a guest* (:doc:`online`). The selector at the top of
+      the page chooses the engine; the address can name it too, as
+      ``?engine=neurosynth``.
 
    .. tab-item:: In a terminal
 
@@ -174,11 +168,11 @@ gzipped) into a relation whose columns are the file's header:
 
 On the page, **Upload data** sends a CSV or TSV file of yours (at most
 50 MB) to the session and loads it, with ``.load NAME``; ``.load NAME``
-loads it again later, under another relation name if given.  The page in
-the browser keeps the file in the memory of the session; a server
-(``neurolang-repl-serve``) keeps it in a folder of the session, removed
-when the session ends, stopped or unused for a while (its limits and its
-folder are its options, see :doc:`repl_server`).  The page sends the file
+loads it again later, under another relation name if given.  The server
+(``neurolang-repl-serve``) keeps it in the memory of the session, or, with
+``--uploads-dir``, in a folder of the session, removed when the session
+ends, stopped or unused for a while (its limits and its folder are its
+options, see :doc:`repl_server`).  The page sends the file
 again when it gives the session's rules back (after **Stop**, or when a
 saved session is opened), and forgets it on **Restart**.  A server loads
 the files you upload, and no path of its own.  ``.uploads`` lists the files
