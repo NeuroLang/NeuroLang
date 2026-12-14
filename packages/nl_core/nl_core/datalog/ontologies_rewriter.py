@@ -118,6 +118,12 @@ def chase_rules(constraints, holds, rules, edb):
     is in ``edb``, those with facts, extensional or probabilistic, or that
     no rule of ``rules`` defines is replaced by a fresh one, which copies
     its facts if it has them: a rule cannot derive into them.
+
+    Returns
+    -------
+    tuple of Implication, dict of str to Symbol
+        the rules, and the fresh predicate replacing each predicate, by
+        name.
     """
     rules, _, full = valued_rules(constraints, holds, rules)
     chase, seen, todo = [], set(), list(rules)
@@ -146,7 +152,7 @@ def chase_rules(constraints, holds, rules, edb):
     return tuple(
         ReplaceSymbolWalker(copies).walk(Union(tuple(rules) + tuple(chase)))
         .formulas
-    ) + tuple(copy_rules)
+    ) + tuple(copy_rules), copies
 
 
 class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):

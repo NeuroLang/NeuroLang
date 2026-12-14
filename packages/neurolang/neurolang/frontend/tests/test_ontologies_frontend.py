@@ -2421,6 +2421,86 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     }
 
 
+def test_aggregate_over_a_rule_applies_the_ontology():
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([("Juan",)], name="Dean")
+    nl.add_tuple_set([("Ana", "Physics")], name="headOf")
+    rule = "leads(x) :- headOf(x, y)\n"
+    assert set(nl.execute_datalog_program(rule + "ans(x) :- leads(x)")) == {
+        ("Ana",), ("Juan",)
+    }
+    assert set(
+        nl.execute_datalog_program(rule + "ans(count(x)) :- leads(x)")
+    ) == {(2,)}
+
+
+def test_rule_behind_a_constraint_of_a_predicate_with_facts():
+    """``Staff`` is reached only through ``Professor ⊑ Staff ⊑ Person``, and
+    ``Person`` has facts: the rule of ``Staff`` still applies."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(DISJOINT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("bob",)], name="Professor")
+    nl.add_tuple_set([("eve",)], name="employee")
+    nl.add_tuple_set([("zed",)], name="Person")
+    nl.execute_datalog_program("Staff(x) :- employee(x)")
+    answer = nl.execute_datalog_program("ans(x) :- Person(x)")
+    assert set(answer) == {("bob",), ("eve",), ("zed",)}
+
+
+@pytest.mark.parametrize("with_facts", [True, False])
+def test_solve_all_has_what_is_chased_into_a_predicate(with_facts):
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT + """
+:headOf rdfs:domain :Manager .
+:Manager a owl:Class .
+"""), format="turtle")
+    nl.add_tuple_set([("Juan",)], name="Dean")
+    nl.add_tuple_set([("Ana", "Physics")], name="headOf")
+    expected = {("Ana",), ("Juan",)}
+    if with_facts:
+        nl.add_tuple_set([("Eva",)], name="Manager")
+        expected.add(("Eva",))
+    answer = nl.execute_datalog_program("ans(x) :- Manager(x)")
+    solution = nl.solve_all()
+    assert set(solution["Manager"]) == set(answer) == expected
+
+
+TERM = "term(c, n) :- rdfs:label(c, n)\n"
+HEADS_A_UNIT = "rdf:type(u, k), term(k, 'unit')"
+
+
+TYPED_BY_TERM = "rdf:type(p, c) :- staff(p, n), term(c, n)\n"
+
+
+@pytest.mark.parametrize("typed_in_program", [False, True])
+@pytest.mark.parametrize("program", [
+    TERM + f"ans(p) :- staff(p, n), exists(u, k; ex:headOf(p, u), "
+    f"{HEADS_A_UNIT})",
+    TERM + f"h(p) :- staff(p, n), ex:headOf(p, u), {HEADS_A_UNIT}\n"
+    "ans(p) :- h(p)",
+])
+def test_rules_of_a_program_type_the_classes_it_names(
+    program, typed_in_program
+):
+    nl = _labelled_deans()
+    if typed_in_program:
+        program = TYPED_BY_TERM + program
+    else:
+        nl.execute_datalog_program(TYPED_BY_TERM)
+    assert _rows(nl, program) == {("Ana",)}
+
+
+@pytest.mark.xfail(strict=True, reason="solve_all does not rewrite")
+def test_solve_all_has_what_the_rewriting_gives_a_predicate_with_facts():
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([("Physics",)], name="Dept")
+    nl.add_tuple_set([("Bio",)], name="Unit")
+    answer = nl.execute_datalog_program("ans(x) :- Unit(x)")
+    assert set(nl.solve_all()["Unit"]) == set(answer) == {
+        ("Bio",), ("Physics",)
+    }
+
+
 def test_a_variable_equal_to_two_constants_holds_of_no_value():
     """``(y == 'Physics') & (y == 'Chem')`` never holds: the equalities of
     a disjunct are not unified into one of its constants."""

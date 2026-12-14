@@ -541,7 +541,7 @@ def test_chase_rules():
         RI_(Dean(x), aux(x, y)), RI_(aux(x, y), Dept(y)),
         RI_(Dept(x), Unit(x)),
     ])
-    rules = chase_rules(
+    rules, copies = chase_rules(
         constraints, {Dept, Unit}, [I_(q(x), Unit(x)), I_(q(x), aux(x, y))],
         {Unit, Dept},
     )
@@ -552,6 +552,7 @@ def test_chase_rules():
     assert chased.antecedent.functor == Dept
     assert copy.consequent.functor == unit
     assert copy.antecedent.functor == Unit
+    assert copies["Unit"] == unit
 
 
 def valued(rewritings):

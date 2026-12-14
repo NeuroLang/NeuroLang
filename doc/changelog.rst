@@ -708,6 +708,20 @@ Unreleased
 
 **Bug fixes:**
 
+- A head that computes a term over a rule's predicate
+  (``ans(count(x)) :- leads(x)``) applies the ontology's constraints as
+  ``ans(x) :- leads(x)`` does.
+- The rule of a class, or the constraints of a predicate, that a query
+  reaches only through the constraints of a predicate with facts are no
+  longer left out of the rewriting.
+- ``solve_all()`` has what the constraints chased on the facts of a
+  predicate derive into it (``headOf rdfs:domain Manager``), with or without
+  facts of its own.  What a subclass gives it through the rewriting
+  (``Dept ⊑ Unit``) is still only in a query on it.
+- A rule of the program of a query, or of a rule, that names classes with
+  ``rdf:type`` (``term(c, n) :- rdfs:label(c, n)`` for ``rdf:type(l, k),
+  term(k, 'lobe')``) is run before their types are resolved, as when
+  written in an earlier call (#1668).
 - The ontology rewriter no longer misses answers when a query, or one of its
   rewritings, repeats an atom, as ``r(x, y), r(x, y)`` with ``C1 ⊑ ∃r.C2``,
   or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with

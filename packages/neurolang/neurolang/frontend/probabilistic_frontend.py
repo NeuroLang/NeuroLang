@@ -729,22 +729,34 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _typed_rules(self, rules):
         """The ``rules`` of a program, those with an ``rdf:type`` atom in
         their body translated to Datalog and with the classes they name
-        (:meth:`_resolve_types`), with the rules they need."""
+        (:meth:`_resolve_types`), resolved with the program's other rules,
+        with the rules they need."""
+        rules = list(rules)
         if self._type_predicate is None:
-            return list(rules)
-        typed = []
-        for rule in rules:
-            if not isinstance(rule, Implication) or self._type_predicate not in {
+            return rules
+        typed = [
+            isinstance(rule, Implication) and self._type_predicate in {
                 getattr(atom.functor, "name", None)
                 for atom in extract_logic_atoms(rule.antecedent)
                 if hasattr(atom, "functor")
-            }:
-                typed.append(rule)
-                continue
-            translated, needed = rule_to_datalog(rule, self.symbol_table)
-            resolved, more = self._resolve_types(translated)
-            typed += [resolved] + needed + more
-        return typed
+            }
+            for rule in rules
+        ]
+        if not any(typed):
+            return rules
+        resolved_rules = []
+        with self.scope:
+            self._walk_program(
+                [rule for rule, t in zip(rules, typed) if not t]
+            )
+            for rule, t in zip(rules, typed):
+                if not t:
+                    resolved_rules.append(rule)
+                    continue
+                translated, needed = rule_to_datalog(rule, self.symbol_table)
+                resolved, more = self._resolve_types(translated)
+                resolved_rules += [resolved] + needed + more
+        return resolved_rules
 
     def _resolve_types(self, rule):
         """
@@ -987,11 +999,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         #      is not in the symbol table at all.
         #   3. Heads computing a term, such as count(s): the path below
         #      only restricts the predicate's relation to its variables.
-        # Conjunction queries, and EDB predicates when the program has an
+        # Conjunction queries, and any predicate when the program has an
         # ontology's constraints, are queried through a fresh rule defining
-        # them, which takes the probabilistic path. The other cases fall
-        # through to the base QueryBuilderDatalog implementation, which
-        # creates a fresh query rule and only runs the deterministic chase.
+        # them, which takes the probabilistic path. The other cases, without
+        # constraints, fall through to the base QueryBuilderDatalog
+        # implementation, which creates a fresh query rule and only runs
+        # the deterministic chase.
         # A predicate the ontology constrains, as ``headOf`` by
         # ``Dean(x) -> exists y. headOf(x, y)``, is queried as an EDB one:
         # its constraints are not rules to solve, they rewrite the rule.
@@ -1021,8 +1034,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return self._execute_query_through_rule(
                     head, predicate, show_rewritten, dry_run, show_ra
                 )
-            if not is_edb and self._depends_on_probabilistic_queries(
-                predicate
+            if not is_edb and (
+                _constraints_of(self) is not None
+                or self._depends_on_probabilistic_queries(predicate)
             ):
                 return self._execute_query_computing_terms(
                     head, predicate, show_rewritten, dry_run, show_ra
@@ -1654,8 +1668,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         :class:`StratumSolver` or, if ``show_ra`` requests it, a
         :class:`~neurolang.frontend.show_ra.ShowRAStratumSolver`.
         """
-        with self._rewritten_with_ontology(query) as added:
+        with self._rewritten_with_ontology(query) as (added, copies):
             solution = self._solve_strata(query, show_ra, stratum_solver)
+        # a predicate the chase derives into, with facts or no rule, has
+        # its values in its copy
+        for name, copy in copies.items():
+            if copy in solution:
+                solution[Symbol(name)] = solution[copy]
         for symbol in added & solution.keys():
             del solution[symbol]
         return solution
@@ -1744,13 +1763,14 @@ class NeurolangPDL(QueryBuilderDatalog):
         stratified: the rewritings over probabilistic facts go to the
         probabilistic stratum, the others to the deterministic one.
         Yields the predicates the rewriting adds, those of the chased
-        constraints and their copies, which are not in the solution.
+        constraints and their copies, which are not in the solution, and
+        the copies by the name of the predicate they replace.
         """
         if _constraints_of(self) is None:
-            yield frozenset()
+            yield frozenset(), {}
             return
         rules = reachable_code_from_query(query, self.program_ir)
-        rewriting = self._rewrite_det_idb(
+        rewriting, copies = self._rewrite_det_idb(
             rules, self._constraints_hold(),
             frozenset(edb_with_prob_symbols(self.program_ir)),
         )
@@ -1776,9 +1796,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                 self.program_ir.add_extensional_predicate_from_tuples(
                     functor, empty_relation(arity).value
                 )
-            yield (by_head.keys() | dead.keys()) - {
-                rule.consequent.functor for rule in rules.formulas
-            }
+            yield frozenset(
+                symbol for symbol in (by_head.keys() | dead.keys()) - {
+                    rule.consequent.functor for rule in rules.formulas
+                }
+                if symbol.is_fresh
+            ), copies
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
@@ -1947,6 +1970,7 @@ class NeurolangPDL(QueryBuilderDatalog):
     )
     def _rewrite_det_idb(self, det_idb, holds, stored):
         """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
+        Returns the rewriting and the copies of ``chase_rules``.
 
         Only the constraints whose antecedent can hold, from their
         predicates ``holds`` with facts or rules, are used. ``stored`` are
@@ -2002,7 +2026,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         existential variables only on values they introduce, after unifying
         the variables that the rules equate; the chase applies the latter,
         as rules, to the named values, with the rewritings of those that
-        project a variable out."""
+        project a variable out. Returns the rewriting and the copies of
+        ``chase_rules``."""
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
@@ -2014,9 +2039,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraints, chased=True, holds=holds,
         ).Xrewrite()
         projecting, valued = self._projecting_rewritings(holds)
-        return Union(chase_rules(
+        rules, copies = chase_rules(
             constraints, valued, tuple(rewrite) + projecting, stored
-        ))
+        )
+        return Union(rules), copies
 
     def add_probabilistic_facts_from_tuples(
         self,

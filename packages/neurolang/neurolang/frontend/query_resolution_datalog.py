@@ -393,15 +393,17 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             rule, helpers = rule_to_datalog(logic.Implication(
                 queries[0].head, queries[0].body
             ), self.symbol_table)
-            rule, types = self._resolve_types(rule)
-            helpers = helpers + types
-            query = ir.Query(rule.consequent, rule.antecedent)
             counts = self._rule_counts()
+            # The rules of the program come first: the types of the query
+            # are resolved with them.
             self._walk_program(self._typed_rules([
                 rule
                 for rule in intermediate_representation.formulas
                 if not isinstance(rule, ir.Query)
-            ]) + helpers)
+            ]))
+            rule, types = self._resolve_types(rule)
+            query = ir.Query(rule.consequent, rule.antecedent)
+            self._walk_program(helpers + types)
             self._warn_added_rules(counts)
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
