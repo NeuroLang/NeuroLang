@@ -87,8 +87,10 @@ Unreleased
   of ``1 - p``, exact in the far tail), in the ``coordinate_meta_analysis``
   engines, so that a query does not write an approximation of it; the
   ``neurosynth`` bank has a corrected map of a concept by its definition
-  that returns it, and the guidance asks for the studies of a concept as a
-  rule of their own, written once.
+  that returns the z-score, and the guidance asks for the text carried as
+  the first argument ``q`` of the probabilistic rules, with the condition
+  ``similar_study(q, s) & selected_study(s)`` inline (several times faster
+  than conditioning on a rule of the query).
 
 - Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
   engines: the aggregation ``fdr_adjust(p)`` and the columnwise
