@@ -56,6 +56,7 @@ from nl_expr.exceptions import SymbolNotFoundError
 from nl_core.datalog.expression_processing import (
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
+    UnifyVariableEqualities,
     extract_logic_atoms,
     is_aggregation_rule,
     reachable_code,
@@ -1983,7 +1984,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
-                _split_aggregation(rule, constraints)
+                _split_aggregation(
+                    UnifyVariableEqualities().walk(rule), constraints
+                )
                 for rule in deterministic_program.formulas
             ), ())),
             constraints, chased=True, holds=holds,
