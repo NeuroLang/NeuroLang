@@ -129,8 +129,10 @@ assistant_guidance: >
   with a rule of yours taking the text as its first argument, close(q,
   s) :- similar_study(q, s), selected_study(s), then p(q, l, PROB) :-
   active(l, s) // close(q, s); inside another rule the text is not
-  known and the query fails.  Rank by similarity rather than with a
-  fixed threshold.
+  known and the query fails (a rule that names the text itself, with a
+  constant, similar_study('text', s) or cogat_definition('concept', d)
+  joined with similar_study(d, s), is fine).  Rank by similarity
+  rather than with a fixed threshold.
   Cognitive Atlas classes are named by cogat_term, their lower-case
   label (the terms of mentions), both to find a class and to answer
   with one, not by rdfs:label or skos:prefLabel; cogat_subclass_of(x,
@@ -172,12 +174,17 @@ assistant_guidance: >
   studies of the term are a rule of their own, about(s) :-
   cogat_definition('concept', d), similar_study(d, s),
   selected_study(s) (similar_study('text', s) for a text), written
-  once, in place of term_in_study(s, 'term') in the three rules, and
-  say in the answer that similar_study keeps the closest 5% of the
-  studies.  The z-score of a p-value is z == pvalue_zscore(p), exact
-  (infinite for a p-value that underflowed to 0, so no guard (p > 0)):
+  once, in place of term_in_study(s, 'term') & selected_study(s) in
+  P(T) and P(A_v | T) only (about(s) already contains
+  selected_study(s), so the rules become p_t(PROB) :- about(s) and
+  (activated(i, j, k, s) & selected_study(s)) // about(s)), and say
+  in the answer which studies similar_study kept (the closest ones by
+  text similarity, see its description; none when the text is about no
+  study, then report that the result is empty).  The z-score of a p-value is z ==
+  pvalue_zscore(p), exact (infinite for a p-value that underflowed to
+  0, so no guard (p > 0)):
   never an approximation of the normal quantile written in the query,
-  and never a number.
+  and never a fixed z threshold such as 1.96.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give
   a p-value under 1 / (replicates + 1).

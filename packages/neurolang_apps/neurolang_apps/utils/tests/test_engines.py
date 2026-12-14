@@ -579,6 +579,8 @@ def test_pvalue_zscore_builtin(tmp_path):
     function = engine_registry.BUILTIN_SYMBOLS["pvalue_zscore"]
     assert function.columnwise
     assert function(0.0) == np.inf
+    assert function(1.0) == -np.inf
+    assert np.isclose(function(0.025), 1.959963984540054)
     assert np.allclose(function(np.array(ps)), stats.norm.isf(ps))
 
 

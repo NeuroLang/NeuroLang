@@ -315,7 +315,8 @@ _builtin_hypergeometric_pvalue.columnwise = True
 def _builtin_pvalue_zscore(p):
     """Return the z-score of the one-sided p-value *p*, a number or a
     column (``columnwise``): the normal quantile of 1 - p, exact in the
-    far tail (infinite for a p-value that underflowed to 0)."""
+    far tail (infinite for a p-value that underflowed to 0, -inf for
+    p = 1, NaN for a value outside [0, 1])."""
     from scipy.special import ndtri
 
     z = -ndtri(np.asarray(p, dtype=float))
