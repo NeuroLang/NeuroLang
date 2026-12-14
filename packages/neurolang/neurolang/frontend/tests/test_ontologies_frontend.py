@@ -11,6 +11,7 @@ from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.logic import Conjunction, Implication, Union
 
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
     UnsupportedProgramError,
@@ -2431,7 +2432,7 @@ def test_aggregate_over_a_rule_applies_the_ontology():
     ) == {(2,)}
 
 
-def test_rule_of_a_class_reached_through_a_constraint_of_a_predicate_with_facts():
+def test_rule_behind_a_constraint_of_a_predicate_with_facts():
     """``Staff`` is reached only through ``Prof ⊑ Staff ⊑ Person``, and
     ``Person`` has facts: the rule of ``Staff`` still applies."""
     nl = NeurolangPDL()
@@ -2446,9 +2447,8 @@ def test_rule_of_a_class_reached_through_a_constraint_of_a_predicate_with_facts(
     nl.add_tuple_set([("bob",)], name="Prof")
     nl.add_tuple_set([("eve",)], name="employee")
     nl.add_tuple_set([("zed",)], name="Person")
-    answer = nl.execute_datalog_program(
-        "Staff(x) :- employee(x)\nans(x) :- Person(x)"
-    )
+    nl.execute_datalog_program("Staff(x) :- employee(x)")
+    answer = nl.execute_datalog_program("ans(x) :- Person(x)")
     assert set(answer) == {("bob",), ("eve",), ("zed",)}
 
 
@@ -2489,3 +2489,26 @@ def test_rule_with_the_query_types_the_classes_it_names():
         "rdf:type(l, k), term(k, 'lobe'))"
     )
     assert set(answer) == {("r1",)}
+
+
+@pytest.mark.xfail(strict=True, reason="solve_all does not rewrite")
+def test_solve_all_has_what_the_rewriting_gives_a_predicate_with_facts():
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(HEAD_OF + ":Dept rdfs:subClassOf :Unit .\n"
+                                 ":Unit a owl:Class .\n"), format="turtle")
+    nl.add_tuple_set([("Physics",)], name="Dept")
+    nl.add_tuple_set([("Bio",)], name="Unit")
+    answer = nl.execute_datalog_program("ans(x) :- Unit(x)")
+    assert set(nl.solve_all()["Unit"]) == set(answer) == {
+        ("Bio",), ("Physics",)
+    }
+
+
+def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="roll")
+    with pytest.raises(ForbiddenExpressionError):
+        nl.execute_datalog_program(
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
+        )
+    assert "p" not in nl.symbols

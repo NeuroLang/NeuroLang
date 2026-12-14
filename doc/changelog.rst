@@ -707,17 +707,21 @@ Unreleased
 
 **Bug fixes:**
 
-- Four queries on a program with an ontology no longer lose answers
-  silently.  A head that computes a term over a rule's predicate
+- A head that computes a term over a rule's predicate
   (``ans(count(x)) :- leads(x)``) applies the ontology's constraints as
-  ``ans(x) :- leads(x)`` does.  The rule of a class, or the constraints
-  of a predicate, that a query reaches only through the constraints of a
-  predicate with facts are no longer left out of the rewriting.
-  ``solve_all()`` has, for a predicate with facts, what the constraints
-  derive into it.  A rule in the program of a query that names classes
-  with ``rdf:type`` (``term(c, n) :- rdfs:label(c, n)``, then ``rdf:type(l,
-  k), term(k, 'lobe')``) is run before the query's types are resolved, as
-  when written in an earlier call (#1668).
+  ``ans(x) :- leads(x)`` does.
+- The rule of a class, or the constraints of a predicate, that a query
+  reaches only through the constraints of a predicate with facts are no
+  longer left out of the rewriting.
+- ``solve_all()`` has, for a predicate with facts, what the constraints
+  chased on its facts derive into it (``headOf rdfs:domain Manager``).
+  What a subclass gives it through the rewriting (``Dept ⊑ Unit``) is
+  still only in a query on it.
+- A rule in the program of a query that names classes with ``rdf:type``
+  (``term(c, n) :- rdfs:label(c, n)``, then ``rdf:type(l, k), term(k,
+  'lobe')``) is run before the query's types are resolved, as when written
+  in an earlier call (part of #1668: a *rule* of the program that names
+  classes with ``rdf:type`` is still resolved before the others).
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
   the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑

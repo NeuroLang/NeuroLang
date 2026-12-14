@@ -259,7 +259,7 @@ def reachable_code(query, datalog):
         reached.add(p)
         for rule in (
             *iter_implications(idb.get(p)),
-            *constraints.get(getattr(p, "name", None), ()),
+            *constraints.get(p, ()),
         ):
             if rule in seen_rules:
                 continue

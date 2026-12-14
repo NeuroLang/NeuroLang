@@ -388,19 +388,19 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             )
             return
         elif len(queries) == 1:
-            # The rules of the program come first: the types of the query
-            # are resolved with them.
-            counts = self._rule_counts()
-            self._walk_program(self._typed_rules([
-                rule
-                for rule in intermediate_representation.formulas
-                if not isinstance(rule, ir.Query)
-            ]))
             # The query in Datalog, as the other rules: an exists(...) of
             # its body becomes rules, which the program gets.
             rule, helpers = rule_to_datalog(logic.Implication(
                 queries[0].head, queries[0].body
             ), self.symbol_table)
+            counts = self._rule_counts()
+            # The rules of the program come first: the types of the query
+            # are resolved with them.
+            self._walk_program(self._typed_rules([
+                rule
+                for rule in intermediate_representation.formulas
+                if not isinstance(rule, ir.Query)
+            ]))
             rule, types = self._resolve_types(rule)
             query = ir.Query(rule.consequent, rule.antecedent)
             self._walk_program(helpers + types)

@@ -117,8 +117,13 @@ def chase_rules(constraints, holds, rules, edb):
     depend on, as ``valued_rules`` keeps them. A predicate these derive that
     is in ``edb``, those with facts, extensional or probabilistic, or that
     no rule of ``rules`` defines is replaced by a fresh one, which copies
-    its facts if it has them: a rule cannot derive into them. The copies,
-    by the name of the predicate they replace, are returned with the rules.
+    its facts if it has them: a rule cannot derive into them.
+
+    Returns
+    -------
+    tuple of Implication, dict of str to Symbol
+        the rules, and the fresh predicate replacing each predicate, by
+        name.
     """
     rules, _, full = valued_rules(constraints, holds, rules)
     chase, seen, todo = [], set(), list(rules)

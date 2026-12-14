@@ -978,11 +978,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         #      is not in the symbol table at all.
         #   3. Heads computing a term, such as count(s): the path below
         #      only restricts the predicate's relation to its variables.
-        # Conjunction queries, and EDB predicates when the program has an
+        # Conjunction queries, and any predicate when the program has an
         # ontology's constraints, are queried through a fresh rule defining
-        # them, which takes the probabilistic path. The other cases fall
-        # through to the base QueryBuilderDatalog implementation, which
-        # creates a fresh query rule and only runs the deterministic chase.
+        # them, which takes the probabilistic path. The other cases, without
+        # constraints, fall through to the base QueryBuilderDatalog
+        # implementation, which creates a fresh query rule and only runs
+        # the deterministic chase.
         # A predicate the ontology constrains, as ``headOf`` by
         # ``Dean(x) -> exists y. headOf(x, y)``, is queried as an EDB one:
         # its constraints are not rules to solve, they rewrite the rule.
@@ -1013,7 +1014,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                     head, predicate, show_rewritten, dry_run, show_ra
                 )
             if not is_edb and (
-                "__constraints__" in self.symbol_table
+                _constraints_of(self) is not None
                 or self._depends_on_probabilistic_queries(predicate)
             ):
                 return self._execute_query_computing_terms(
@@ -1648,7 +1649,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         with self._rewritten_with_ontology(query) as (added, copies):
             solution = self._solve_strata(query, show_ra, stratum_solver)
-        # a predicate with facts has, in its copy, what is chased into it
+        # a predicate the chase derives into, with facts or no rule, has
+        # its values in its copy
         for name, copy in copies.items():
             if copy in solution:
                 solution[Symbol(name)] = solution[copy]
