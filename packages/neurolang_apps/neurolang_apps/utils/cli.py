@@ -754,12 +754,12 @@ def left_out_symbol(nl, message: str) -> str:
 
 
 def not_available(name: str, command: str = "") -> str:
-    """Return that the predicate *name* is left out of the browser's
-    engine, and that the REPL of *command* has it."""
+    """Return that the predicate *name* is left out of the engine (started
+    with ``--light``), and that the REPL of *command* has it."""
     return (
-        f"{name} is not available in the browser, whose engine leaves out "
-        "the analyses that need gigabytes: run the REPL on your machine "
-        "for it" + (f" ({command})." if command else ".")
+        f"{name} is not available: this engine leaves out the analyses "
+        "that need the most memory (--light), run the REPL without it "
+        "for them" + (f" ({command})." if command else ".")
     )
 
 

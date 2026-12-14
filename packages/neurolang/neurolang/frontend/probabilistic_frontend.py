@@ -56,8 +56,11 @@ from nl_expr.exceptions import SymbolNotFoundError
 from nl_core.datalog.expression_processing import (
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
+    UnifyVariableEqualities,
     extract_logic_atoms,
+    extract_logic_predicates,
     is_aggregation_rule,
+    is_symb_to_const_equality,
     reachable_code,
 )
 from nl_core.datalog.magic_sets import edb_with_prob_symbols, magic_rewrite
@@ -197,6 +200,8 @@ class LoadedOntologies(NamedTuple):
     class_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each property, by its IRI
     property_names: Mapping[str, str] = MappingProxyType({})
+    #: the predicate of each IRI they name, by its IRI
+    iri_names: Mapping[str, str] = MappingProxyType({})
     #: the IRIs of their properties declared owl:ObjectProperty
     object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
@@ -498,6 +503,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 **self._loaded_ontologies.property_names,
                 **onto.property_names()
             }),
+            iri_names=MappingProxyType({
+                **self._loaded_ontologies.iri_names, **onto.iri_names()
+            }),
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
         )
@@ -583,8 +591,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The IRI of each name of the loaded ontologies, None for the
         other symbols of the program."""
         taken = {s.name: None for s in self.program_ir.symbol_table}
-        for names in self.ontology_names:
-            taken.update({name: iri for iri, name in names.items()})
+        taken.update({
+            name: iri for iri, name in self._loaded_ontologies.iri_names.items()
+        })
         return taken
 
     @property
@@ -1997,18 +2006,34 @@ class NeurolangPDL(QueryBuilderDatalog):
         ).Xrewrite())
         return tuple(rules), frozenset(valued)
 
+    @staticmethod
+    def _unify_variable_equalities(rule):
+        """``rule`` with the variables it equates unified, as XRewrite takes
+        an equality for an occurrence of its variables; a rule equating a
+        variable to a constant is kept, as the unifier keeps only one of two
+        constants."""
+        if any(
+            is_symb_to_const_equality(predicate)
+            for predicate in extract_logic_predicates(rule.antecedent)
+        ):
+            return rule
+        return UnifyVariableEqualities().walk(rule)
+
     def _rewrite_program_with_ontology(
         self, deterministic_program, holds, stored
     ):
         """Xrewrite with the constraints that can hold, those without
-        existential variables only on values they introduce; the chase
-        applies the latter, as rules, to the named values, with the
-        rewritings of those that project a variable out. Returns the
-        rewriting and the copies of ``chase_rules``."""
+        existential variables only on values they introduce, after unifying
+        the variables that the rules equate; the chase applies the latter,
+        as rules, to the named values, with the rewritings of those that
+        project a variable out. Returns the rewriting and the copies of
+        ``chase_rules``."""
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
-                _split_aggregation(rule, constraints)
+                _split_aggregation(
+                    self._unify_variable_equalities(rule), constraints
+                )
                 for rule in deterministic_program.formulas
             ), ())),
             constraints, chased=True, holds=holds,

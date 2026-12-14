@@ -1221,7 +1221,7 @@ engines:
   neurosynth:
     extends: coordinate_meta_analysis
     # The name of the engine on the REPL page, which offers the engines
-    # with one (doc/make_repl_bundle.py reads it here, not inherited).
+    # with one (serve_repl reads it here, not inherited).
     label: "Neurosynth"
     description: >
       Neurosynth database — forward and reverse inference over
@@ -1554,11 +1554,6 @@ engines:
       - url: https://raw.githubusercontent.com/freesurfer/freesurfer/18761d34d14d62216ec1ca3b0056fb9b04ea2f59/distribution/FreeSurferColorLUT.txt
         md5: ce7f38b53a507ac1990e0795353417d7
         dest: tracts/fs
-    # The tractogram of the bundle of the REPL: the file path is replaced in
-    # the bundle's data directory by subsample of its streamlines drawn at
-    # random (seed), each thinned to every step-th point
-    # (doc/make_repl_bundle.py)
-    tractogram: {path: tracts/iit/IIT3mean.tck, subsample: 15000, step: 3, seed: 0}
     datalog_init: |
       .load_tractogram("iit", "tracts/iit/IIT3mean.tck", space="MNI152")
       .load_atlas("fs", "tracts/fs/IIT3mean_desikan_2009.nii.gz", "tracts/fs/FreeSurferColorLUT.txt", kind="freesurfer", space="MNI152")
@@ -1593,9 +1588,7 @@ engines:
       index the tractogram by it and import the bundles of tract_querier's
       freesurfer_queries.qry, so that ans(x) :- uf(x, "left") and .view work
       at the prompt. The files are read relative to the data directory,
-      from which datalog_init runs. The entry tractogram tells the bundle of
-      the REPL in the browser how to subsample the file it ships in its
-      place, so that this program is the same there.
+      from which datalog_init runs.
 
   neurostore_tracts:
     extends: [neurostore, meta_analysis_tracts]
@@ -1653,9 +1646,6 @@ engines:
       - url: https://raw.githubusercontent.com/freesurfer/freesurfer/18761d34d14d62216ec1ca3b0056fb9b04ea2f59/distribution/FreeSurferColorLUT.txt
         md5: ce7f38b53a507ac1990e0795353417d7
         dest: tracts/fs
-    # The bundle of the REPL ships a subsample (the points are already
-    # compressed: every point kept)
-    tractogram: {path: tracts/disconnectome7t/disconnectome7t.tck, subsample: 15000, step: 1, seed: 0}
     datalog_init: |
       .load_tractogram("d7t", "tracts/disconnectome7t/disconnectome7t.tck", space="MNI152")
       .load_atlas("fs", "tracts/disconnectome7t/disconnectome7t_wmparc.nii.gz", "tracts/fs/FreeSurferColorLUT.txt", kind="freesurfer", space="MNI152")

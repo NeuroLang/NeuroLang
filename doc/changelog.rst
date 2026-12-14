@@ -1,7 +1,8 @@
 .. _changelog:
 
 Changelog
-==
+=========
+
 All notable changes to NeuroLang are documented here.
 
 NeuroLang is in alpha.  Pre-release versions (``0.1aN``) are published on
@@ -721,13 +722,43 @@ Unreleased
   ``rdf:type`` (``term(c, n) :- rdfs:label(c, n)`` for ``rdf:type(l, k),
   term(k, 'lobe')``) is run before their types are resolved, as when
   written in an earlier call (#1668).
+- The ontology rewriter no longer misses answers when a query, or one of its
+  rewritings, repeats an atom, as ``r(x, y), r(x, y)`` with ``C1 ⊑ ∃r.C2``,
+  or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with
+  ``Dean ⊑ ∃headOf.Dept``: the repeated atom or the equality made ``y``
+  shared, so the existential constraint did not rewrite its atom.
+- Ontology parser, silent wrong answers:
+
+  - the name of a labelled class was an instance of the class, of its
+    superclasses and of the classes of the same label, in any load (the rule
+    of the connector symbol read the class's own row);
+  - with ``names="local"`` or ``"label"``, IRIs named as predicates (classes
+    and properties) with the same local name, in the files or in an
+    ontology loaded before, were one predicate, and now are named by their
+    full IRI, with a warning; so ``dc:title`` and ``dcterms:title`` of an
+    ontology, which were both ``title``, are named by their full IRI.  An
+    IRI keeps the name an earlier load gave it;
+  - a triple ``C p v`` of a class was a constraint for an object or datatype
+    property (an assertion on the individual ``C``), and the ``rdfs:domain``
+    and ``rdfs:range`` of an annotation property were applied; both give
+    none now;
+  - with ``individuals=True`` the individual of ``owl:hasValue`` was named by
+    its local name, not its IRI, and a literal was its string, not its value
+    in the type of the column of the property; in a class ontology a literal
+    is also its value now (``age(x, 30)``, not ``age(x, '30')``), so facts of
+    a numeric-literal property must be loaded as numbers; a boolean stays
+    its lexical form (``'true'``);
+  - a datatype filler of ``someValuesFrom`` was read as a class;
+  - ``owl:hasKey`` raised an error with no message in a class ontology and
+    was dropped with none in an individuals one, and is now dropped with a
+    warning.
+
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
   the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
   hasAncestor``.  The queries over them that ran until ``max_rewritings``
   now end in well under a second, but answers through unnamed values are
   not found.
-=======
 - Probabilistic queries: the weighted model counting solver projects the
   unions nested in a query, under conjunctions, negations and
   existentials, and for the negation of a predicate defined by several
@@ -776,6 +807,11 @@ Unreleased
   pushed down as one ``SELECT``: each endpoint is asked per atom.
 
 **Performance:**
+
+- XRewrite tests a new rewriting for containment (#1642) only against the
+  queries found whose predicates all occur in it, looked up by predicate:
+  the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
+  200 s since #1642, 4 s before, and takes 5 s, with the same rewritings.
 
 - The lifted solvers decline a query whose conversion to a normal form, or
   whose inclusion–exclusion, would make more than ``max_expansion_terms``
@@ -997,8 +1033,32 @@ Unreleased
 - The contributing guide has a *Code Rules* section (smallest change, reuse,
   walkers, minimal patterns, no private imports, bugs fixed with brute-force
   tests, lifting documented, defaults in configuration).
+- The documentation has two tracks, *Using NeuroLang* and *Developing
+  NeuroLang*, each with its own page and menu entry. New pages: *Architecture*
+  (the packages and the path of a query) and *The Expression System and its
+  Walkers*. The REPL server's checkout section moved from the contributing
+  guide to *Serving the REPL*. A page for guests of the online server
+  (*Using NeuroLang online*) is new, and the install page now sets up the
+  query assistant.
   
 **Changes:**
+
+- The REPL no longer runs in the browser, on Pyodide: the Python of a server
+  answers the page, as ``neurolang-repl-serve --local`` did, and the public
+  server, https://neurolang.inria.fr, is where the README and the
+  documentation (the buttons *Run in the browser REPL* too) send.  CI no
+  longer builds the page's bundle (the check *REPL bundle* is gone), and
+  ``neurolang-repl-serve`` has no ``--rebuild``, ``--clear``, ``--pr``,
+  ``--run-id`` nor ``--repo`` (a configuration file naming them is
+  refused); ``--local``, ``--embeddings`` and ``--downloads`` are accepted
+  and do nothing.  The ``tractogram`` key of the engines' configuration, read
+  by the bundle only, is removed.  The login page keeps the ``#`` part of
+  the address it was opened at, so that a button's query reaches the page.
+  The page's *Engine and version* form, with ``?ref=`` and ``?repo=``, is
+  gone, and ``?engine=full`` falls back to the default engine.  A bare
+  ``neurolang-repl-serve`` needs ``--extra tui --extra llm`` (without them it
+  exits with a message naming them, and a service started before this change
+  needs its environment synced with them to restart).
 
 - **Breaking:** the SQUALL controlled English is deprecated and removed, with
   its grammar and parser (``neurolang.frontend.datalog.squall``,
