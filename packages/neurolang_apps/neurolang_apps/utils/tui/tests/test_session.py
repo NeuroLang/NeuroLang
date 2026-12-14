@@ -1009,6 +1009,10 @@ def test_ontology_negation_open(app, ontology):
         ("", "Usage: .ontology"),
         ("a.ttl --names iri", "Usage: .ontology"),
         ("a.ttl --zoom 2", "Unknown option --zoom"),
+        # a template may call a service of any endpoint: only an entry of
+        # an engine's configuration has them, the REPL's .ontology has none
+        ("http://e/sparql --query q --live --templates t",
+         "Unknown option --templates"),
         ("no_such_file.ttl", "Cannot load the ontology no_such_file.ttl"),
     ],
 )
@@ -1071,6 +1075,43 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     app._handle_dot_command(".clear")
     app._handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
+
+
+def test_ontology_live_has_the_templates_the_server_trusts_for_the_address(
+    monkeypatch, tmp_path
+):
+    """The templates of a live load of an endpoint are those the server's
+    admin trusts for its address (``TEMPLATES_ENV``), none a statement
+    gives: the address of another endpoint gets none."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    def urlopen(request, timeout):
+        if "CONSTRUCT" in request.data.decode():
+            return Reply(TRIPLES, "application/n-triples")
+        return Reply(json.dumps({"results": {"bindings": []}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    templates = {"pair": {"sparql": f"?v0 <{EX}worksFor> ?v1"}}
+    monkeypatch.setenv(sparql_endpoint.TEMPLATES_ENV, json.dumps(
+        {"https://example.org/sparql": templates}
+    ))
+    base = f"--classes-under {EX}Employee --live"
+    nl = NeurolangPDL()
+    console = Console(file=io.StringIO(), width=100)
+    session = InteractiveTuiApp(
+        nl, TuiSettings(data_dir=str(tmp_path)), console=console,
+        err_console=console,
+    )
+    session.run_batch([f".ontology https://other.org/sparql {base}"])
+    assert "pair" not in sparql_endpoint.live_relations(nl)
+    session.run_batch([f".ontology https://example.org/sparql {base}"])
+    assert "pair" in sparql_endpoint.live_relations(nl)
 
 
 def test_ontology_live_asks_the_endpoint_at_each_query(

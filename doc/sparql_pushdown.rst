@@ -219,12 +219,76 @@ A count of the same kind, ``ans(t, count(c)) :- BFO_0000050(c, t) &
 this shape.)  A negated atom ``~UBERON_2(c)`` in a body adds
 ``MINUS { <the triples of the body> ?v1 a obo:UBERON_2 . }``.
 
+.. _pushdown-templates:
+
+Templates
+---------
+
+A relation an ``ontologies`` entry defines with ``templates`` (see
+:ref:`ontologies-from-an-endpoint`) is the set
+
+.. math::
+
+   R = \{(\bar v) : \mathit{pattern}(\bar v)\}
+
+of the solutions of its graph pattern, one column for each variable ``?v0``,
+``?v1``...  Asked with constants :math:`c_i` for some columns, it is
+:math:`\sigma_{\bar v_i = c_i}(R)` computed at the endpoint, the constants in
+``VALUES``: a ``VALUES`` joined to a pattern keeps the solutions whose variable
+is one of its terms, which is that selection (a text is its literals of
+``text_languages`` and the rows are compared by value again, as for any live
+relation).  The pattern is a group ``{ pattern }`` of the ``SELECT``, with its other
+variables renamed for each atom (``?t3_o``), so that two atoms of one template
+do not share them and its triples cannot capture a variable of another atom;
+its columns are joined with the others as those of a triple are, by a shared
+variable.  A column is an IRI only if the template says so (``iris``): a join
+on a column that may hold a literal is not pushed.  A template is never a
+property: no closure ``p+`` is made of it, ``batch_iris`` does not batch it,
+and in a negation it is ``NotPushed``.  A template alone is asked by
+``LiveSet.rows`` with its constants in ``VALUES``.
+
+A template with ``required`` columns (a ``SERVICE`` that searches a text) is
+asked only with each one in ``VALUES``, a constant of an atom, which precedes
+its group in the query; the other triples follow.  A required column that is
+unbound is ``NotPushed``: the atom is asked alone, which raises the error that
+says to bind a column to a constant.  The pre-filter of the text (``FILTER``
+of :class:`~neurolang_apps.utils.sparql_pushdown.Pattern`) is not written for
+such a column, Wikidata's ``mwapi`` service failing on it, and the rows are
+filtered here, as always.  The variables of a template with its required
+columns bound count as bound for a closure (``tc(e, c)`` after
+``wikidata_search('hippocampus', e)`` is one request).
+
+Required inputs are meant for constants: each constant of a required column
+is a search of the endpoint's service (and a text is three literals of
+``VALUES``).  A column bound to more than one constant in a join is
+``NotPushed``, and one bound by the chase to more than ``max_template_inputs``
+values (the bind join of ``bind_rows``), or by an atom alone to as many
+constants, is refused.  A template must also be written as it is sent: a
+graph pattern of balanced braces, the columns ``?v0``, ``?v1``... written
+plainly (no ``?v01``), its ``$x`` variables read as ``?x``.  An aggregation
+whose pattern has a template and a text filter on one of its required
+columns is ``NotPushed`` (the filter is not written for it, and an aggregate
+cannot be filtered again here): it is evaluated here.
+
+.. code-block:: sparql
+
+   SELECT DISTINCT ?v2 ?v5 WHERE {
+     VALUES ?v1 { "hippocampus"^^xsd:string "hippocampus"@en }
+     { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ;
+         wikibase:api "EntitySearch" ; mwapi:search ?v1 ; mwapi:language "en" .
+         ?v2 wikibase:apiOutputItem mwapi:item . } }
+     ?v2 <http://www.wikidata.org/prop/direct/P31> ?v5 .
+   } LIMIT 100001
+
+(``wikidata_search('hippocampus', e), P31(e, c)`` on Wikidata.)
+
 Configuration
 -------------
 
-``paths`` and ``path_unbound`` (:ref:`pushdown-closure`),
+``paths`` and ``path_unbound`` (:ref:`pushdown-closure`), ``templates``
+(:ref:`pushdown-templates`),
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
-functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
+functions a live load adds to the engine), ``max_rows``, ``max_template_inputs``, ``batch_iris``,
 ``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),
 ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
 or of ``sparql_endpoint.yaml``, are described, with their defaults, in

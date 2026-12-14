@@ -47,6 +47,7 @@ from urllib.request import (
 
 import rdflib
 import yaml
+from rdflib.util import guess_format
 from rdflib.plugins.sparql import prepareQuery
 from neurolang.confine import (
     ConfinedError, check_read, confined_roots, is_web_address,
@@ -354,6 +355,35 @@ PATH_REFUSED = (
     "bound: bind a column to a constant in the query (a join with an atom "
     "that binds nothing does not count), or set path_unbound: allow"
 )
+#: The keys of an entry that are no limits: how its predicates are named,
+#: the functions a live load adds, the relations it defines.
+TEMPLATE_KEYS = ("names", "live_builtins", "templates")
+#: What the text of a template is read by (:func:`map_variables`): the IRIs
+#: and strings, which are left as they are, the variables, and the ``#``
+#: outside them, which starts a comment that one line would swallow.
+TEMPLATE_TOKENS = re.compile(
+    r"<[^<>\s]*>"
+    r"|\"\"\"(?:[^\"\\]|\\.|\"{1,2}(?!\"))*\"\"\""
+    r"|\'\'\'(?:[^'\\]|\\.|'{1,2}(?!'))*\'\'\'"
+    r"|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|[?$](\w+)|(#)"
+)
+TEMPLATE_COLUMN = re.compile(r"v(\d+)")  # the variable of a column
+COLUMN_VARIABLE = "v{index}"  # how a column of a template is written
+TEMPLATE_UNBOUND = (
+    "{name} is asked of {endpoint} only with the columns {columns} bound to "
+    "a constant: bind them in the query (a join with an atom that binds "
+    "nothing does not count)"
+)
+TEMPLATE_CROWDED = (
+    "{name} is a search: its columns {columns} are bound to more than "
+    "{most} values (max_template_inputs), and every value is a search of "
+    "the endpoint's service: bind each of them to at most {most} constants "
+    "in the query, or raise max_template_inputs"
+)
+#: The environment variable of the templates of the endpoints a server
+#: trusts (:func:`trusted_templates`): a JSON mapping from addresses to
+#: the ``templates`` of an entry.
+TEMPLATES_ENV = "NEUROLANG_SPARQL_TEMPLATES"
 
 
 class LiveRelation(NamedTuple):
@@ -365,7 +395,10 @@ class LiveRelation(NamedTuple):
     ``owl:ObjectProperty``, whose values are IRIs; *path*, the operator of
     the property path the relation is made of (``+``: the transitive
     closure of the property, :meth:`LiveSet.closure`), none for the
-    property itself."""
+    property itself; *template*, the triple patterns of a relation an entry
+    defines (``templates``), whose *iri* is its name, *required*, the
+    columns of it that a query must bind to a constant (the text of a
+    search), and *iris*, those whose values are IRIs."""
 
     endpoint: str
     iri: str
@@ -374,6 +407,15 @@ class LiveRelation(NamedTuple):
     unconfined: bool = False
     iri_values: bool = False
     path: str = ""
+    template: str = ""
+    required: tuple = ()
+    iris: tuple = ()
+
+    @property
+    def shown(self) -> str:
+        """The relation as the errors name it: ``<iri>`` and its path, or
+        the name of a template."""
+        return self.iri if self.template else f"<{self.iri}>{self.path}"
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -433,8 +475,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         for arity in LIVE_TRIPLES:
             of_arity = {
                 s: r.relation for s, r in relations.items()
-                if r.relation.arity == arity and not r.relation.path
-            }  # a closure is no property: its rows are not batched
+                if r.relation.arity == arity
+                and not (r.relation.path or r.relation.template)
+            }  # a closure or a template is no property: not batched
             rows.update(fetch_batch(of_arity))
         return {
             s: Constant[AbstractSet](
@@ -465,7 +508,9 @@ class LiveSet(OnDemandRelationalAlgebraSet):
                 {s: r.relation for s, r in relations.items()},
                 limits["text_languages"], limits["loose_text_functions"],
             ).walk(plan)
-            if len(pattern.triples) < 2 and not pattern.minus and not (
+            if len(pattern.triples) + len(pattern.blocks) < 2 and not (
+                pattern.minus
+            ) and not (
                 pattern.group or pattern.paths and pattern.named
             ) and not any(
                 isinstance(f, OfText) for _, f, _ in pattern.filters
@@ -578,17 +623,36 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     values = live_values(bound, _limits(relation)["text_languages"])
     if relation.path and not values:
         refuse_unbound_path(relation)
+    unbound = [
+        column for column in relation.required
+        if column_terms(bound[column], _limits(relation)["text_languages"])
+        is None
+    ]
+    crowded = [
+        column for column in relation.required
+        if len(bound[column] or ()) > _limits(relation)["max_template_inputs"]
+    ]
+    if crowded:
+        raise EndpointError(TEMPLATE_CROWDED.format(
+            name=relation.shown, columns=", ".join(map(str, crowded)),
+            most=_limits(relation)["max_template_inputs"],
+        ))
+    if unbound:
+        raise EndpointError(TEMPLATE_UNBOUND.format(
+            name=relation.shown, endpoint=relation.endpoint,
+            columns=", ".join(map(str, unbound)),
+        ))
     bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
         dataset=dataset_clause(relation), values=values,
-        triples=LIVE_TRIPLES[relation.arity].format(
+        triples=relation.template or LIVE_TRIPLES[relation.arity].format(
             iri=rdflib.URIRef(relation.iri).n3() + relation.path
         ),
         limit=limit,
     ))
     if len(bindings) > most:
         raise EndpointError(
-            f"<{relation.iri}>{relation.path} has more than {most} rows at "
+            f"{relation.shown} has more than {most} rows at "
             f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )
@@ -743,6 +807,15 @@ def term_of(binding):
     )
 
 
+def live_relation(nl, name):
+    """The live relation named *name* of the program of *nl*, none if it
+    is not one."""
+    value = getattr(
+        nl.program_ir.symbol_table.get(Symbol(name)), "value", None
+    )
+    return value.relation if isinstance(value, LiveSet) else None
+
+
 def live_relations(nl) -> set:
     """The names of the live relations of the program of *nl*."""
     return {
@@ -754,6 +827,7 @@ def live_relations(nl) -> set:
 
 def check_etiquette(limits):
     """Raise EndpointError if the ``retries``, ``retry_after_max``,
+    ``max_template_inputs``,
     ``retry_statuses``, ``refused_statuses``, ``row_cap_header`` or
     ``user_agent`` among the *limits* are not of their kind."""
     def number(name, whole):
@@ -766,6 +840,7 @@ def check_etiquette(limits):
                                 f" of at least 0: {value!r}")
     number("retries", True)
     number("retry_after_max", False)
+    number("max_template_inputs", True)
     for name in ("retry_statuses", "refused_statuses"):
         value = limits[name]
         if not isinstance(value, list) or not all(
@@ -822,9 +897,115 @@ def check_live(entry, options):
             "live_builtins is a list of builtins of the engines "
             f"({', '.join(sorted(BUILTIN_SYMBOLS))})"
         )
+    template_relations(entry)
     if options.get("individuals"):
         raise EndpointError("live: true and individuals: true exclude each "
                             "other: the individuals are the endpoint's rows")
+
+
+def map_variables(text, rename) -> str:
+    """The graph pattern *text* with each of its variables ``?name``
+    written ``?`` and ``rename(name)``, those of the IRIs and strings
+    left alone."""
+    return TEMPLATE_TOKENS.sub(
+        lambda found: found.group(0) if found.group(1) is None
+        else "?" + rename(found.group(1)), text
+    )
+
+
+def template_variables(text) -> set:
+    """The names of the variables of the graph pattern *text*."""
+    return {found.group(1) for found in TEMPLATE_TOKENS.finditer(text)
+            if found.group(1)}
+
+
+def template_relations(entry) -> Dict[str, Tuple[int, str, str, tuple, tuple]]:
+    """The relations the entry *entry* defines with ``templates``, by name,
+    as ``(arity, triples, documentation, required, iris)``: *triples* is a
+    SPARQL graph pattern of the variables ``?v0``, ``?v1``… (the columns,
+    which the constants of a query bind in ``VALUES``), *required* the
+    columns a query must bind and *iris* those whose values are IRIs (as
+    the subjects of triples are). A prefix of the endpoint (``wikibase:``)
+    needs no declaration. Raise EndpointError for a template that is not
+    one."""
+    templates = entry.get("templates") or {}
+    if not isinstance(templates, dict):
+        raise EndpointError("templates is a mapping from a name to its "
+                            "sparql, doc, required and iris")
+    relations = {}
+    for name, spec in templates.items():
+        where = f"the template {name!r}"
+        if not (isinstance(name, str) and name.isidentifier()):
+            raise EndpointError(f"{where} is not a name of a predicate")
+        if not isinstance(spec, dict) or not isinstance(
+            spec.get("sparql"), str
+        ) or set(spec) - {"sparql", "doc", "required", "iris"}:
+            raise EndpointError(f"{where} is a mapping of sparql (a graph "
+                                "pattern), doc, required and iris")
+        text = spec["sparql"]
+        if any(token.group(2) for token in TEMPLATE_TOKENS.finditer(text)):
+            raise EndpointError(f"{where} has a # comment, which would "
+                                "swallow what follows it: remove it")
+        shown = [found for found in map(
+            TEMPLATE_COLUMN.fullmatch, template_variables(text)
+        ) if found]
+        if any(found.group(0) != COLUMN_VARIABLE.format(
+            index=int(found.group(1))
+        ) for found in shown):
+            raise EndpointError(f"{where} writes a column with leading "
+                                "zeros: ?v0, ?v1, ... are written plainly")
+        columns = sorted({int(found.group(1)) for found in shown})
+        if columns != list(range(len(columns))) or not columns:
+            raise EndpointError(
+                f"{where} has the variables ?v0, ?v1, ... for its columns "
+                "and no gap: it has " + (
+                    ", ".join(f"?v{i}" for i in columns) or "none"
+                )
+            )
+        lists = {key: tuple(spec.get(key) or ()) for key in ("required",
+                                                             "iris")}
+        if not all(set(found) <= set(columns) for found in lists.values()):
+            raise EndpointError(
+                f"{where} requires or gives IRIs to columns it does not have"
+            )
+        prefixes = {
+            found for found in re.findall(
+                r"(?<![\w:<])([A-Za-z][\w-]*):",
+                TEMPLATE_TOKENS.sub("", text),
+            )
+        }
+        declared = "".join(f"PREFIX {p}: <urn:prefix:{p}/> " for p in prefixes)
+        depth = 0
+        for brace in re.findall(r"[{}]", TEMPLATE_TOKENS.sub("", text)):
+            depth += 1 if brace == "{" else -1
+            if depth < 0:
+                break
+        if depth:
+            raise EndpointError(f"{where} has unbalanced braces: it is "
+                                "sent inside a group of its own")
+        try:
+            prepareQuery(f"{declared}SELECT * WHERE {{ {{ {text} }} }}")
+        except Exception as error:  # rdflib's parse errors have no base
+            raise EndpointError(f"{where} is not a SPARQL graph pattern: "
+                                f"{error}") from None
+        relations[name] = (
+            len(columns), text, spec.get("doc") or "", lists["required"],
+            lists["iris"],
+        )
+    return relations
+
+
+def trusted_templates(address) -> dict:
+    """The ``templates`` that the server trusts for the endpoint at
+    *address*: those of its admin's preset for the address
+    (:data:`TEMPLATES_ENV`, set by the server in the sessions it starts),
+    none for another. The statements of a session cannot give them."""
+    try:
+        return json.loads(os.environ.get(TEMPLATES_ENV) or "{}").get(
+            address, {}
+        )
+    except (ValueError, AttributeError):
+        return {}
 
 
 def endpoint_relation(entry):
@@ -834,8 +1015,8 @@ def endpoint_relation(entry):
     limits = tuple(sorted(
         (name, tuple(given[name]) if isinstance(given[name], list)
          else given[name]) for name in DEFAULTS
-        if name in given and name not in ("names", "live_builtins")
-        # how it is named, what a load adds: not limits
+        if name in given and name not in TEMPLATE_KEYS
+        # how it is named, what a load adds, what it defines: not limits
     ))
     return LiveRelation(
         entry["endpoint"], "", 1, limits, confined_roots() is None
@@ -965,7 +1146,7 @@ def unite(nl, name, member, arity):
 
 
 def register_live_relations(
-    nl, entry, before, bound_before=(), labels=None
+    nl, entry, before, bound_before=(), labels=None, files=()
 ):
     """
     Make every class and property that the ontology just loaded into *nl*
@@ -978,7 +1159,8 @@ def register_live_relations(
     replaced, as the individuals are the endpoint's. The relations are
     documented with their *labels*, a function from IRIs to a dictionary
     from IRI to label (:func:`label_fetcher`), :func:`fetch_labels` of
-    the endpoint when None.
+    the endpoint when None, for those that the triples of the *files* of
+    the entry, paths, do not label (:func:`file_labels`).
     """
     symbol_table = nl.program_ir.symbol_table
     live, united = [], []
@@ -991,32 +1173,57 @@ def register_live_relations(
                 united.append((name, shared, arity))
                 name = shared
             symbol = Symbol(name)
-            bound = symbol_table.get(symbol)
-            if symbol in bound_before and not only_constraints(bound) and (
-                live_endpoint_of(symbol_table, name) is None
-            ):
-                raise EndpointError(
-                    f"{name} is bound already: it cannot be a live relation"
-                )
+            check_free(symbol, symbol_table, bound_before, "a live relation")
             live.append((arity, iri, symbol))
     # the relation of each IRI, and the endpoint's (its IRI is not read)
     endpoint = endpoint_relation(entry)
     for arity, iri, symbol in live:
-        marker = Constant[AbstractSet[Tuple[(Unknown,) * arity]]](
-            LiveSet(relation=endpoint._replace(
-                iri=iri, arity=arity,
-                iri_values=arity == 2 and iri in nl.ontology_object_properties,
-            )), auto_infer_type=False, verify_type=False,
-        )
-        try:  # the key of the ontology's constraints is typed as rules
-            del symbol_table[symbol]
-        except KeyError:
-            pass
-        symbol_table[symbol.cast(marker.type)] = marker
+        bind_live(nl, symbol, endpoint._replace(
+            iri=iri, arity=arity,
+            iri_values=arity == 2 and iri in nl.ontology_object_properties,
+        ))
     for name, shared, arity in united:
         unite(nl, name, shared, arity)
     document_live(nl, [(symbol.name, iri) for _, iri, symbol in live],
-                  endpoint, labels)
+                  endpoint, labels, file_labels(
+                      files, _limits(endpoint)["text_languages"]))
+    for name, (arity, triples, doc, required, iris) in template_relations(
+        entry
+    ).items():
+        symbol = Symbol(name)
+        check_free(symbol, symbol_table, bound_before, "a template")
+        bind_live(nl, symbol, endpoint._replace(
+            iri=name, arity=arity, template=triples, required=required,
+            iris=iris,
+        ))
+        if doc:
+            nl.document_predicate(name, doc)
+
+
+def check_free(symbol, symbol_table, bound_before, what: str) -> None:
+    """Raise EndpointError if *symbol*, bound before the load (among
+    *bound_before*) to something else than the constraints of an ontology
+    or a live relation, cannot be *what*."""
+    bound = symbol_table.get(symbol)
+    if symbol in bound_before and not only_constraints(bound) and not (
+        isinstance(bound, Constant) and isinstance(bound.value, LiveSet)
+    ):
+        raise EndpointError(
+            f"{symbol.name} is bound already: it cannot be {what}"
+        )
+
+
+def bind_live(nl, symbol, relation: LiveRelation) -> None:
+    """Make *symbol* the live relation *relation* in the program of *nl*."""
+    symbol_table = nl.program_ir.symbol_table
+    marker = Constant[AbstractSet[Tuple[(Unknown,) * relation.arity]]](
+        LiveSet(relation=relation), auto_infer_type=False, verify_type=False,
+    )
+    try:  # the key of the ontology's constraints is typed as rules
+        del symbol_table[symbol]
+    except KeyError:
+        pass
+    symbol_table[symbol.cast(marker.type)] = marker
 
 
 def _primary(tag: str) -> str:
@@ -1094,7 +1301,28 @@ def fetch_labels(
     return {iri: min(found)[1] for iri, found in ranked.items()}
 
 
-def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
+def file_labels(files, languages) -> Dict[str, str]:
+    """The ``rdfs:label`` of each IRI that has one in the RDF *files*, a
+    list of paths: the untagged label, else that of the first of the
+    *languages* (tags) that has one."""
+    order = [_primary(tag) for tag in languages]
+    ranked = {}
+    for path in files:
+        graph = rdflib.Graph()
+        graph.parse(str(path), format=guess_format(str(path)))
+        for iri, label in graph.subject_objects(rdflib.RDFS.label):
+            tag = label.language
+            if isinstance(iri, rdflib.URIRef) and (
+                tag is None or _primary(tag) in order
+            ):
+                rank = 0 if tag is None else 1 + order.index(_primary(tag))
+                ranked.setdefault(str(iri), []).append((rank, str(label)))
+    return {iri: min(found)[1] for iri, found in ranked.items()}
+
+
+def document_live(
+    nl, names, relation: LiveRelation, labels=None, known=None
+) -> None:
     """
     Document the live relations *names*, ``(name, iri)`` pairs of the
     endpoint of *relation*, with ``label (iri)``, as ``.document`` does
@@ -1102,12 +1330,15 @@ def document_live(nl, names, relation: LiveRelation, labels=None) -> None:
     those *labels*, a function from IRIs to a dictionary from IRI to
     label, gives, else :func:`fetch_labels`. A
     relation without a label, or with a label that is its name (as an
-    identifier, in any case), stays undocumented.
+    identifier, in any case), stays undocumented; the labels of *known*, a
+    dictionary from IRI to label, are not asked.
     """
-    iris = [iri for _, iri in names]
-    labels = (
-        labels(iris) if labels else fetch_labels(relation, iris)
-    )
+    known = known or {}
+    iris = [iri for _, iri in names if iri not in known]
+    labels = {**(
+        (labels(iris) if labels else fetch_labels(relation, iris))
+        if iris else {}
+    ), **known}
     for name, iri in names:
         if iri in labels and (
             re.sub(r"\W", "_", labels[iri]).lower() != name.lower()
