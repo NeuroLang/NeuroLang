@@ -61,6 +61,7 @@ from nl_core.datalog.expression_processing import (
     reachable_code,
 )
 from nl_core.datalog.magic_sets import edb_with_prob_symbols, magic_rewrite
+from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_core.datalog.ontologies_parser import OntologyParser
@@ -940,7 +941,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                 for rule in iter_implications(
                     self.program_ir.symbol_table.get(atom.functor)
                 )
-            )
+            ),
+            self._query_bodies(predicate),
         ):
             return self._execute_rewritten_query(
                 head, predicate, show_rewritten, dry_run, show_ra
@@ -1030,16 +1032,23 @@ class NeurolangPDL(QueryBuilderDatalog):
             )
 
     @contextlib.contextmanager
-    def _open_world_scope(self, query=None):
+    def _open_world_scope(self, query=None, bodies=(), close=True):
         """Within a scope where the negations of open-world predicates of
         the rules ``query`` reach, or all, are rewritten, none if there
-        are no such predicates (see ``_rewrite_open_world_negations``)."""
+        are no such predicates (see ``_rewrite_open_world_negations``), and
+        the transitive closures of on-demand relations are those relations
+        (see ``_close_on_demand_paths``) unless *close* is false, as for a
+        solution, which has them: *bodies* are those of the queries."""
         open_world = self._open_world_rules(query)
-        if not open_world:
+        closures = on_demand_closures(self.program_ir, bodies) if close else {}
+        if not open_world and not closures:
             yield
             return
         with self.scope:
-            self._rewrite_open_world_negations(open_world)
+            if close:
+                self._close_on_demand_paths(bodies, closures)
+            if open_world:
+                self._rewrite_open_world_negations(open_world)
             yield
 
     def _open_world_rules(self, query=None):
@@ -1624,7 +1633,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
-        with self._open_world_scope():
+        with self._open_world_scope(close=False):
             solution_ir = self._solve(show_ra=show_ra)
             return self._solution_to_named_sets(solution_ir)
 

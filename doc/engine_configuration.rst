@@ -748,7 +748,14 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_triples: 500000     # the most triples of a reply, else it is refused
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
+   user_agent: "NeuroLang (+https://github.com/NeuroLang/NeuroLang)"  # sent to the endpoint, which public endpoints (Wikidata, DBpedia) ask to identify the client
+   retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
+   retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
+   retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
+   refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
+   row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
    max_rows: 100000        # the most rows a live relation asks of the endpoint
+   max_template_inputs: 5  # the most constants a required column of a template (a search) is bound to, each a search of the endpoint's service; more is refused
    batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
    graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph
@@ -763,6 +770,22 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
      timeout: "Do not run the same query again: name the entity by a constant label in a live atom, or ask for fewer rows."
      refused: "Do not run the same query again: name the entity by a constant label in a live atom, or ask for fewer rows; if it is refused again, the endpoint cannot answer it."
      failed: "Do not run the same query again: the endpoint cannot be read now; answer from the relations that can be read, or tell the user."
+   paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
+   path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
+   templates: {}           # relations the entry defines by a SPARQL graph pattern of ?v0, ?v1... (the columns), as {name: {sparql: "?v0 <p> ?c . ?c <q> ?v1 .", doc: "what it says", required: [1], iris: [0]}}: only a trusted entry (an engine's ontologies, or the preset of the server's admin for the endpoint's address) has them, never a statement; a query asks a template with its constants in VALUES (alone, or as a group joined with the other live atoms in one SELECT), and required columns must be bound to constants; iris: the columns whose values are IRIs
+
+A public endpoint ends a query on its own time limit and asks its clients
+for a name and some patience: Wikidata's query service stops a query at
+60 s, so an entry for it should set ``timeout: 55`` (the default is
+longer), and ``user_agent`` names the client (change it to give a contact).
+A reply of status ``retry_statuses`` (429, 503) that gives a ``Retry-After``
+in seconds is waited for, at most ``retry_after_max`` s, and asked again,
+``retries`` times at most, else it is an error; one without a
+``Retry-After`` (or with one that is not a number of seconds, as a date, or
+is negative) is an error at once.  A request thus waits (``retries`` + 1) *
+``timeout`` + ``retries`` * ``retry_after_max`` seconds at most.  An endpoint that caps its answers
+tells its cap in the header ``row_cap_header`` (DBpedia: ``X-SPARQL-MaxRows:
+10000``): a reply of that many rows or more may be cut, and is an error.
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
@@ -786,7 +809,12 @@ language, matching it; a join asked at once (below) binds the constant of
 each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
 by index, except in a negation (a text there is compared by value, so
 the join is not asked at once); when a join falls back to its atoms
-(an endpoint error or timeout), a text constant of an atom whose
+(the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
+414, 422, 500), or answers
+more than ``max_rows`` or its ``row_cap_header``; a client ``timeout``, a
+dropped connection or a failure of the endpoint is an error, not asked again
+by atoms, but on Blazegraph and Virtuoso a server-side timeout is an HTTP 500,
+a refused status, so it is asked again atom by atom), a text constant of an atom whose
 relation another atom reads without a constant is compared by value, so
 that a literal in another language may then match; the other
 conditions (a number) filter the rows afterwards, as literals of any
@@ -801,6 +829,67 @@ REPL shows it in the log of the query that asked it, the records at the
 default ``log_level`` and above. A part of a body that is not asked in one
 query is logged too, with the reason (*not asked in one query (a join of
 columns by position, or a cross product)*), before its atoms are asked.
+
+A live property declared ``owl:ObjectProperty`` whose transitive closure the
+rules of a program define, ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
+T(y, z)`` (or ``T(x, z) :- T(x, y), p(y, z)``), with no other rule for
+``T``, is asked as the property path ``?x <p>+ ?y`` in one query, not
+derived round by round (``rdfs:subClassOf``, Wikidata's ``wdt:P279``, MeSH's
+``broaderDescriptor``); see :doc:`sparql_pushdown`.  A closure with neither
+end bound (by a constant, or by another atom of the body, which is joined to
+it) is an error that says to bind one, for the endpoint would enumerate the
+whole closure and may end it on its time limit; ``path_unbound: allow``
+asks it anyway, and ``paths: false`` leaves the rules to be evaluated here.
+
+A relation of an endpoint that is no single class or property, as the entities
+a text names, the class of a Wikidata item (``wdt:P31/wdt:P279*``), or a
+property of a property, is defined by a ``templates`` entry of the
+``ontologies`` of an engine: a name, and a SPARQL graph pattern of the
+variables ``?v0``, ``?v1``, ... that are its columns (written with full IRIs,
+or the prefixes of the endpoint, as ``wikibase:``, which need no declaration;
+it has no ``#`` comment, which one line would swallow).  The relation is live as the others: a query
+that reads it with a constant in a column asks the endpoint the pattern with
+that constant in ``VALUES`` (a text as the literals of ``text_languages``),
+rows over ``max_rows`` are an error that asks for a constant, and the
+columns of ``required`` must be bound, which a search needs; ``iris`` are the
+columns whose values are IRIs (a join compares such columns, never literals).  Wikidata's
+entity search, a ``SERVICE`` that the endpoint answers by calling the
+MediaWiki API, is one:
+
+.. code-block:: yaml
+
+   ontologies:
+     - endpoint: https://query.wikidata.org/sparql
+       live: true
+       names: local
+       timeout: 55
+       query: "CONSTRUCT { <http://www.wikidata.org/prop/direct/P279> a <http://www.w3.org/2002/07/owl#ObjectProperty> } WHERE {}"
+       templates:
+         wikidata_search:
+           doc: "Wikidata entities whose label or alias matches the text (the search of Wikidata, in English): wikidata_search(text, entity); the text is a constant."
+           required: [0]
+           iris: [1]
+           sparql: >-
+             SERVICE <http://wikiba.se/ontology#mwapi> {
+             <http://www.bigdata.com/rdf#serviceParam> <http://wikiba.se/ontology#endpoint> "www.wikidata.org" ;
+             <http://wikiba.se/ontology#api> "EntitySearch" ;
+             <https://www.mediawiki.org/ontology#API/search> ?v0 ;
+             <https://www.mediawiki.org/ontology#API/language> "en" .
+             ?v1 <http://wikiba.se/ontology#apiOutputItem> <https://www.mediawiki.org/ontology#API/item> . }
+
+``ans(e) :- wikidata_search("hippocampus", e)`` is then one request that gives the items
+(``wd:Q74363``...).  A template is joined with the other live atoms in one
+``SELECT``, or asked alone when a required column is unbound (:doc:`sparql_pushdown`).
+Only a trusted entry has templates: a pattern may call a ``SERVICE`` of any
+endpoint, so the REPL's ``.ontology`` has no option for them.  A server with an
+admin console trusts them for an address: the ``templates`` of a preset of the
+console (Wikidata's ``wikidata_search`` is one, in ``settings.yaml``), which
+the sessions get with the preset's address (``NEUROLANG_SPARQL_TEMPLATES``);
+the ``.ontology`` of that address has them, whatever its query, and no other
+address has.  A preset carries no limits (the preset's ``wikidata_search`` is
+the template alone): the admin sets ``timeout: 55`` in the ``ontologies`` entry
+of an engine, as above; the ``.ontology`` of a session has the defaults of
+``sparql_endpoint.yaml`` (a query then ends at the endpoint's 60 s, not before).
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are
@@ -865,7 +954,7 @@ described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*):
-the addresses of its presets (Bgee, Uberon and MeSH at first, see the
+the addresses of its presets (Bgee, Uberon, MeSH and Wikidata at first, see the
 REPL page's *Preset* menu) and the other whole addresses added, kept next to
 the users file and given to the sessions, the running ones too, in
 ``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the

@@ -28,8 +28,9 @@ def session_identity(users: "Users", name: str, strip=(),
     and that the sessions of the admins fetch any address
     (``neurolang.confine.ANY_ADDRESS_ENV``); and, if *endpoints* (an
     :class:`AllowedEndpoints`) is given, the endpoints they may ask
-    (``neurolang.confine.ENDPOINTS_ENV``), which ``use_identity`` updates
-    in the running sessions."""
+    (``neurolang.confine.ENDPOINTS_ENV``) and the ``templates`` of their
+    presets (``sparql_endpoint.TEMPLATES_ENV``), which ``use_identity``
+    updates in the running sessions."""
     if name.startswith(GUEST_PREFIX):
         env, groups = guest_identity(strip)
         if users.assistant(name):  # the guests' own, set by an admin
@@ -48,6 +49,13 @@ def session_identity(users: "Users", name: str, strip=(),
         from neurolang.confine import ENDPOINTS_ENV
 
         env = {**env, ENDPOINTS_ENV: "\n".join(endpoints.allowed)}
+        from neurolang_apps.utils.sparql_endpoint import TEMPLATES_ENV
+
+        # the templates of the presets: the endpoints' trusted relations
+        env = {**env, TEMPLATES_ENV: json.dumps({
+            preset["url"]: preset["templates"]
+            for preset in endpoints.presets if preset.get("templates")
+        })}
         if endpoints.max_rows:
             from neurolang_apps.utils.sparql_endpoint import MAX_ROWS_ENV
 

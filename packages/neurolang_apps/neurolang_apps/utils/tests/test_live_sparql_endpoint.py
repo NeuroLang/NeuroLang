@@ -1,7 +1,10 @@
 """Live relations of a SPARQL endpoint (sparql_endpoint): the classes and
 properties of its ontology are asked for at each query, from an endpoint
 served here, which counts the requests."""
+import json
 import logging
+import operator
+import os
 import threading
 import time
 from typing import AbstractSet, Tuple
@@ -91,7 +94,8 @@ class Endpoint(BaseHTTPRequestHandler):
             kind = "application/n-triples"
             body = getattr(self.server, "tbox", TBOX)
         elif "DISTINCT" in query and getattr(self.server, "rejects", False):
-            self.send_response(500)
+            self.server.rejected.append(query)
+            self.send_response(self.server.rejects)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -110,6 +114,10 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
             return
+        elif getattr(self.server, "canned", None) and "SERVICE" in query:
+            self.server.selects.append(query)  # rdflib has no such service
+            kind = "application/sparql-results+json"
+            body = self.server.canned(query)
         else:
             asked = "labels" if f"<{RDFS}label>" in query else "selects"
             getattr(self.server, asked).append(query)
@@ -121,6 +129,8 @@ class Endpoint(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
+        if getattr(self.server, "row_cap", None):
+            self.send_header("X-SPARQL-MaxRows", str(self.server.row_cap))
         self.end_headers()
         self.wfile.write(body)
 
@@ -140,6 +150,7 @@ def serve():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
     server.selects = []
     server.labels = []
+    server.rejected = []
     server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -833,7 +844,7 @@ def test_a_join_the_endpoint_rejects_is_asked_atom_by_atom(
     monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
     wanted = set(nl.execute_datalog_program(query))
     monkeypatch.undo()
-    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    endpoint.rejects = 400  # HTTP 400 to the SELECT DISTINCT
     assert set(nl.execute_datalog_program(query)) == wanted
     assert wanted
 
@@ -970,13 +981,13 @@ def test_the_log_of_a_repl_query_has_its_sparql_queries(endpoint, tmp_path):
     (select,) = endpoint.selects
     assert f"SPARQL {endpoint.url}: 1 rows in " in said
     assert said.index(select) < said.index("Query completed")
-    endpoint.rejects = True  # HTTP 500 to the SELECT DISTINCT
+    endpoint.rejects = 400  # HTTP 400 to the SELECT DISTINCT
     said = log("ans(x, n) :- worksFor(x, c), name(x, n)")
     assert f"SPARQL {endpoint.url}: refused in " in said
     assert "the join falls back to its atoms" in said
     assert "SELECT ?c ?v0 ?v1 WHERE" in said and "Query completed" in said
     assert log("ans(x) :- Manager(x)").count("SPARQL ") == 1  # its own
-    endpoint.rejects = False
+    endpoint.rejects = 0
     said = log("ans(x, c) :- worksFor(x, c), name(x, n)")  # pushed
     assert "not asked in one query" not in said and "DISTINCT" in said
     endpoint.selects.clear()
@@ -1301,27 +1312,85 @@ def test_the_constant_of_an_atom_is_bound_in_values(
 @pytest.mark.parametrize("fault, entry", [
     ("drops", {}), ("slow", {"timeout": 0.3}),
 ])
-def test_a_join_the_endpoint_does_not_answer_is_asked_atom_by_atom(
+def test_a_join_the_endpoint_does_not_answer_is_not_asked_again(
     endpoint, tmp_path, monkeypatch, fault, entry
 ):
-    """A dropped connection or a time limit on the join (an OSError) is
-    not an error of the query: each atom is asked on its own."""
-    from neurolang_apps.utils.sparql_endpoint import LiveSet
-
+    """A dropped connection or a time limit on the join is not a refusal
+    of the query: the error is the user's, and the atoms are not asked,
+    which would spend the budget of the endpoint again."""
     nl = _live(endpoint, tmp_path, [
         ("m1", "a", rdflib.URIRef(EX + "Manager")),
         ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
     ], **entry)
     query = "ans(x, c) :- Manager(x), worksFor(x, c)"
-    monkeypatch.setattr(LiveSet, "source", None)  # each atom on its own
-    wanted = set(nl.execute_datalog_program(query))
-    monkeypatch.undo()
-    assert wanted == {(EX + "m1", EX + "acme")}
     endpoint.selects.clear()
-    setattr(endpoint, fault, 0.6 if fault == "slow" else True)
-    assert set(nl.execute_datalog_program(query)) == wanted
-    assert not any("DISTINCT" in s for s in endpoint.selects)
-    assert len(endpoint.selects) == 2  # the atoms
+    setattr(endpoint, fault, {"slow": 0.6}.get(fault, True))
+    with pytest.raises((OSError, EndpointError)):
+        nl.execute_datalog_program(query)
+    assert not endpoint.selects
+
+
+def test_a_join_the_endpoint_rejects_with_a_500_falls_back_to_its_atoms(
+    endpoint, tmp_path
+):
+    """Virtuoso and Blazegraph answer a heavy query with HTTP 500."""
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ])
+    endpoint.selects.clear()
+    endpoint.rejects = 500
+    answer = set(nl.execute_datalog_program(
+        "ans(x, c) :- Manager(x), worksFor(x, c)"
+    ))
+    assert answer == {(EX + "m1", EX + "acme")}
+    assert endpoint.rejected and endpoint.selects  # DISTINCT sent, rejected
+
+
+def test_a_malformed_row_cap_header_is_no_cap(endpoint, tmp_path):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = "many"
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
+
+
+def test_a_row_cap_of_the_endpoint_makes_an_answer_that_may_be_cut_an_error(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m2", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = 5  # more than the rows: the answer is whole
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 2
+    endpoint.row_cap = 2  # the rows it gave: it may have cut them
+    with pytest.raises(EndpointError, match="caps its answers at 2 rows"):
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+
+
+@pytest.mark.parametrize("cap", ["0", "-1"])
+def test_a_row_cap_of_zero_or_less_is_no_cap(endpoint, tmp_path, cap):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+    ])
+    endpoint.row_cap = cap
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
+
+
+def test_a_row_cap_reached_by_a_batch_asks_each_relation_alone(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ])
+    endpoint.row_cap = 2  # the two relations together reach it
+    endpoint.selects.clear()
+    answer = set(nl.execute_datalog_program("ans(x) :- Employee(x)"))
+    assert answer == {(f"{EX}e1",), (f"{EX}m1",)}
+    assert len(endpoint.selects) == 3  # the batch, then each alone
+    assert "VALUES ?c" in endpoint.selects[0]
 
 
 @pytest.mark.parametrize("comparison", ["!=", "=="])
@@ -1443,7 +1512,7 @@ def test_a_text_with_a_quote_and_a_backslash_is_found_exactly(
     assert f"name(<{EX}e1>, " in found
 
 
-def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
+def test_a_column_with_too_many_facts_is_told_why(endpoint, tmp_path):
     from neurolang_apps.utils.llm.context import EngineContext
 
     nl = _live(endpoint, tmp_path, [
@@ -1452,7 +1521,7 @@ def test_a_column_with_too_many_facts_is_told(endpoint, tmp_path):
         ("e1", "a", rdflib.URIRef(EX + "Employee")),
     ], max_rows=1)
     found = EngineContext(nl).search_values(f"{EX}acme", "worksFor")
-    assert "column 1: more than max_rows facts" in found
+    assert "column 1: " in found and "more than 1 rows" in found
 
 
 def test_a_search_without_predicate_tells_of_the_live_ones(nl):
@@ -2093,8 +2162,8 @@ def test_a_reply_that_is_not_results_fails_but_a_bad_limit_does_not(
 
     relation = LiveRelation(endpoint.url, EX + "worksFor", 2)
     monkeypatch.setattr(
-        sparql_endpoint, "ask",
-        lambda *args: ("application/sparql-results+json", b"[]"),
+        sparql_endpoint, "reply",
+        lambda *args: ("application/sparql-results+json", b"[]", {}),
     )
     with pytest.raises(EndpointFailure, match="not SPARQL results"):
         sparql_endpoint.run_select(relation, lambda limit: "")
@@ -2102,6 +2171,641 @@ def test_a_reply_that_is_not_results_fails_but_a_bad_limit_does_not(
     def misconfigured(*args):
         raise KeyError("timeout")
 
-    monkeypatch.setattr(sparql_endpoint, "ask", misconfigured)
+    monkeypatch.setattr(sparql_endpoint, "reply", misconfigured)
     with pytest.raises(KeyError):
         sparql_endpoint.run_select(relation, lambda limit: "")
+
+
+# The transitive closure of a live property, asked as a property path.
+PART_OF = f"<{EX}partOf>"
+TBOX_PATHS = TBOX + (
+    f"{PART_OF} <{RDF}type> <{OWL}ObjectProperty> .\n"
+    f"<{EX}label> <{RDF}type> <{OWL}DatatypeProperty> .\n"
+).encode()
+CLOSURE = "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), tc(y, z)\n"
+#: A chain a>b>c>d, a diamond e>f,g>h and a cycle i>j>k>i, partOf edges.
+EDGES = [
+    ("a", "b"), ("b", "c"), ("c", "d"), ("e", "f"), ("e", "g"), ("f", "h"),
+    ("g", "h"), ("i", "j"), ("j", "k"), ("k", "i"),
+]
+
+
+def _graph(edges):
+    return [(s, "partOf", rdflib.URIRef(EX + o)) for s, o in edges] + [
+        (s, "label", rdflib.Literal(f"the {s}")) for s, _ in edges
+    ]
+
+
+def _paths_session(endpoint, tmp_path, edges=EDGES, **entry):
+    endpoint.tbox = TBOX_PATHS
+    return _live(endpoint, tmp_path, _graph(edges), **entry)
+
+
+def _closed(edges):
+    """The naive least fixpoint of the two rules."""
+    closed = {(EX + s, EX + o) for s, o in edges}
+    while True:
+        new = {(a, d) for a, b in closed for c, d in closed if b == c}
+        if new <= closed:
+            return closed
+        closed |= new
+
+
+@pytest.mark.parametrize("right", [True, False])
+def test_a_closure_is_asked_as_a_property_path_in_one_request(
+    endpoint, tmp_path, right
+):
+    nl = _paths_session(endpoint, tmp_path)
+    step = "partOf(x, y), tc(y, z)" if right else "tc(x, y), partOf(y, z)"
+    answer = nl.execute_datalog_program(
+        f"tc(x, y) :- partOf(x, y)\ntc(x, z) :- {step}\n"
+        f"ans(d) :- tc(\"{EX}a\", d)"
+    )
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query and "VALUES" in query
+
+
+@pytest.mark.parametrize("start", ["a", "e", "i"])
+def test_a_closure_answers_as_the_chase_of_its_rules(
+    endpoint, tmp_path, start
+):
+    """The chain, the diamond and the cycle: the rows of the closure are
+    those of the least fixpoint of the rules, from either end."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    closed = _closed(EDGES)
+    down = nl.execute_datalog_program(f'ans(d) :- tc("{EX}{start}", d)')
+    assert set(down) == {(d,) for s, d in closed if s == EX + start}
+    up = nl.execute_datalog_program(f'ans(s) :- tc(s, "{EX}{start}")')
+    assert set(up) == {(s,) for s, d in closed if d == EX + start}
+    assert all(f"{PART_OF}+" in q for q in endpoint.selects)
+    assert len(endpoint.selects) == 2
+
+
+def test_an_unbound_closure_is_refused_with_its_advice(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(x, y) :- tc(x, y)")
+    assert endpoint.selects == []
+
+
+def test_an_unbound_closure_is_asked_if_the_entry_allows_it(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path, path_unbound="allow")
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program("ans(x, y) :- tc(x, y)")
+    assert set(answer) == _closed(EDGES)
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query
+
+
+def test_a_closure_joined_with_a_live_atom_is_one_select(endpoint, tmp_path):
+    """The label of the ancestor: neither end of the closure is a constant,
+    the one is bound by the other atom and, by it, the other end."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(
+        f'ans(l) :- tc("{EX}a", d), label(d, l)'
+    )
+    assert set(answer) == {("the b",), ("the c",)}
+    (query,) = endpoint.selects
+    assert f"{PART_OF}+" in query and f"<{EX}label>" in query
+    answer = nl.execute_datalog_program(
+        'ans(d) :- label(s, "the a"), tc(s, d)'
+    )  # the closure is bound by the label, from its other end
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+    assert endpoint.selects[-1].count("SELECT") == 1
+    assert f"{PART_OF}+" in endpoint.selects[-1]
+
+
+def test_a_closure_joined_with_an_unselective_atom_is_refused(
+    endpoint, tmp_path
+):
+    """A join with an atom that binds nothing is the whole closure."""
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(s, l) :- label(s, l), tc(s, d)")
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_two_joined_closures_with_nothing_bound_are_refused(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match="bind a column"):
+        nl.execute_datalog_program("ans(x, z) :- tc(x, y), tc(y, z)")
+    assert endpoint.selects == []
+
+
+def test_a_closure_chained_from_a_constant_is_one_select(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(
+        f'ans(z) :- tc("{EX}a", y), tc(y, z)'
+    )
+    assert set(answer) == {(EX + "c",), (EX + "d",)}
+    (query,) = endpoint.selects
+    assert query.count(f"{PART_OF}+") == 2
+
+
+def test_an_equality_with_a_constant_binds_a_closure(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(f'ans(d) :- tc(x, d), (x == "{EX}a")')
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+
+
+def test_a_negated_closure_is_evaluated_by_its_rules(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program("ans(x) :- partOf(x, y), ~tc(y, x)")
+    assert set(answer) == {(EX + s,) for s in "abcefg"}
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_several_queries_of_a_program_each_ask_the_closure(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    for start in "ae":
+        nl.execute_datalog_program(f'ans(d) :- tc("{EX}{start}", d)')
+    assert len(endpoint.selects) == 2
+    assert all(f"{PART_OF}+" in query for query in endpoint.selects)
+
+
+def test_the_rows_of_a_closure_over_max_rows_are_refused(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path, max_rows=1)
+    nl.execute_datalog_program(CLOSURE)
+    with pytest.raises(EndpointError, match=r"partOf>\+ has more than 1"):
+        nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+
+
+def test_solve_all_keeps_the_closure_predicate(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(CLOSURE)
+    solution = nl.solve_all()
+    assert set(solution["tc"].as_pandas_dataframe().itertuples(
+        index=False, name=None
+    )) == _closed(EDGES)
+
+
+@pytest.mark.parametrize("rules", [
+    "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), partOf(y, z)\n",
+    CLOSURE + "tc(x, y) :- label(x, y)\n",
+    CLOSURE + "tc(x, y) :- partOf(y, x)\n",
+    "tc(x, y) :- partOf(x, y)\ntc(x, z) :- partOf(x, y), tc(z, y)\n",
+])
+def test_other_rules_are_not_a_closure(endpoint, tmp_path, rules):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(rules)
+    nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_other_rules_evaluate_as_before(endpoint, tmp_path):
+    """Two steps, which is no closure, are two joins of the property."""
+    nl = _paths_session(endpoint, tmp_path)
+    answer = nl.execute_datalog_program(
+        "tc(x, y) :- partOf(x, y)\n"
+        "tc(x, z) :- partOf(x, y), partOf(y, z)\n"
+        f'ans(d) :- tc("{EX}a", d)'
+    )
+    assert set(answer) == {(EX + "b",), (EX + "c",)}
+
+
+def test_paths_false_leaves_the_rules_alone(endpoint, tmp_path):
+    nl = _paths_session(endpoint, tmp_path, paths=False)
+    nl.execute_datalog_program(CLOSURE)
+    answer = nl.execute_datalog_program(f'ans(d) :- tc("{EX}a", d)')
+    assert set(answer) == {(EX + "b",), (EX + "c",), (EX + "d",)}
+    assert not any("+" in query for query in endpoint.selects)
+    assert len(endpoint.selects) > 1  # round by round
+
+
+def test_a_closure_of_a_property_of_literals_is_not_asked(
+    endpoint, tmp_path
+):
+    nl = _paths_session(endpoint, tmp_path)
+    nl.execute_datalog_program(
+        "tc(x, y) :- age(x, y)\ntc(x, z) :- age(x, y), tc(y, z)\n"
+    )
+    nl.execute_datalog_program("ans(d) :- tc(x, d)")
+    assert not any("+" in query for query in endpoint.selects)
+
+
+def test_path_unbound_is_refused_if_it_is_not_known(endpoint, tmp_path):
+    with pytest.raises(EndpointError, match="path_unbound"):
+        _paths_session(endpoint, tmp_path, path_unbound="sometimes")
+
+
+@pytest.mark.parametrize("paths", ["false", 0, None])
+def test_paths_is_refused_if_it_is_not_a_boolean(endpoint, tmp_path, paths):
+    with pytest.raises(EndpointError, match="paths is true or false"):
+        _paths_session(endpoint, tmp_path, paths=paths)
+
+
+LIVE = "NEUROLANG_LIVE_WIKIDATA"
+WIKIDATA = "https://query.wikidata.org/sparql"
+P279 = "http://www.wikidata.org/prop/direct/P279"
+WD = "http://www.wikidata.org/entity/"
+
+
+@pytest.mark.skipif(not os.environ.get(LIVE), reason=f"set {LIVE} to ask "
+                    "query.wikidata.org")
+@pytest.mark.parametrize("query, minimum", [
+    (f'ans(c) :- sub("{WD}Q11081", c)', 200),
+    (f'ans(d) :- sub(d, "{WD}Q41112")', 100),
+])
+def test_wikidata_subclasses_are_one_request(query, minimum, tmp_path, caplog):
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": WIKIDATA, "live": True, "names": "local",
+        "query": f"CONSTRUCT {{ <{P279}> a <{OWL}ObjectProperty> }} WHERE {{}}",
+    }, tmp_path, "engine")
+    assert live_relations(nl) == {"P279"}
+    caplog.clear()  # the load asked the label of the property
+    answer = nl.execute_datalog_program(
+        "sub(x, y) :- P279(x, y)\nsub(x, z) :- P279(x, y), sub(y, z)\n"
+        + query
+    )
+    assert len(answer) >= minimum
+    queries = [r.getMessage() for r in caplog.records if "SPARQL" in
+               r.getMessage() and "rows in" in r.getMessage()]
+    assert len(queries) == 1 and f"<{P279}>+" in queries[0]
+
+
+# A relation an entry defines with a template of triple patterns.
+EMPLOYER = (
+    f"?v0 <{EX}worksFor> ?c . ?c <{EX}label> ?v1 ."
+)
+TEMPLATES = {"employer": {
+    "sparql": EMPLOYER, "doc": "employer(e, text): the label of the "
+    "organisation e works for", "required": [1], "iris": [0],
+}}
+TEMPLATE_GRAPH = [
+    ("e1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ("e2", "worksFor", rdflib.URIRef(EX + "globex")),
+    ("e1", "a", rdflib.URIRef(EX + "Employee")),
+    ("e2", "a", rdflib.URIRef(EX + "Employee")),
+    ("acme", "label", rdflib.Literal("Acme")),
+    ("globex", "label", rdflib.Literal("Globex")),
+]
+
+
+def _templates(endpoint, tmp_path, **entry):
+    endpoint.tbox = TBOX_PATHS
+    return _live(endpoint, tmp_path, TEMPLATE_GRAPH, **entry)
+
+
+def test_a_template_is_a_relation_asked_with_its_constants(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    assert "employer" in live_relations(nl)
+    answer = nl.execute_datalog_program('ans(e) :- employer(e, "Acme")')
+    assert set(answer) == {(EX + "e1",)}
+    (query,) = endpoint.selects
+    assert EMPLOYER in query and 'VALUES ?v1 { "Acme"' in query
+    assert query.count("SELECT") == 1
+
+
+def test_a_template_is_documented_for_the_assistant(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    documented = nl.predicate_documentation()["employer"]
+    assert "the label of the organisation" in documented.description
+
+
+def test_a_template_with_a_required_column_refuses_it_unbound(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    with pytest.raises(EndpointError, match="columns 1 bound"):
+        nl.execute_datalog_program("ans(e, t) :- employer(e, t)")
+    assert endpoint.selects == []
+
+
+@pytest.mark.parametrize("value", ["5", -1, 2.5, True, None])
+def test_max_template_inputs_is_a_whole_number_of_at_least_0(
+    endpoint, tmp_path, value
+):
+    with pytest.raises(EndpointError, match="max_template_inputs is a"):
+        _templates(
+            endpoint, tmp_path, templates=TEMPLATES, max_template_inputs=value
+        )
+
+
+def test_a_template_without_required_columns_is_asked_unbound(
+    endpoint, tmp_path
+):
+    templates = {"employer": {"sparql": EMPLOYER}}
+    nl = _templates(endpoint, tmp_path, templates=templates)
+    answer = nl.execute_datalog_program("ans(e, t) :- employer(e, t)")
+    assert set(answer) == {(EX + "e1", "Acme"), (EX + "e2", "Globex")}
+
+
+def test_a_template_is_joined_with_a_live_atom_in_one_select(
+    endpoint, tmp_path
+):
+    """The template is a group of the SELECT, its own variables renamed
+    for each atom, joined with the triples of the other atoms."""
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    answer = nl.execute_datalog_program(
+        'ans(e, c) :- employer(e, "Acme"), worksFor(e, c)'
+    )
+    assert set(answer) == {(EX + "e1", EX + "acme")}
+    (query,) = endpoint.selects
+    assert query.startswith("SELECT DISTINCT") and query.count("SELECT") == 1
+    assert query.index("VALUES") < query.index("{ ?v") and (
+        f"<{EX}label>" in query
+    )
+
+
+def test_two_atoms_of_a_template_have_each_their_own_variables(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
+    nl.execute_datalog_program(
+        'ans(a, b) :- employer(a, "Acme"), employer(b, "Globex"), '
+        "worksFor(a, c), worksFor(b, c)"
+    )
+    (query,) = endpoint.selects
+    assert len({v for v in query.split() if v.startswith("?t")}) == 2
+
+
+def test_a_template_without_iris_is_not_joined_at_the_endpoint(
+    endpoint, tmp_path
+):
+    """A column that may hold a literal is not joined by the endpoint:
+    the atoms are asked one by one, with the constants they have."""
+    templates = {"employer": {**TEMPLATES["employer"], "iris": []}}
+    nl = _templates(endpoint, tmp_path, templates=templates)
+    answer = nl.execute_datalog_program(
+        'ans(e) :- employer(e, "Acme"), worksFor(e, c)'
+    )
+    assert set(answer) == {(EX + "e1",)}
+    assert len(endpoint.selects) == 2
+
+
+SEARCH = {"search": {
+    "sparql": f"SERVICE <{EX}service> {{ ?v1 <{EX}name> ?v0 }}",
+    "doc": "The entities named by a text.", "required": [0], "iris": [1],
+}}
+
+
+def _search(endpoint, tmp_path, rows=()):
+    nl = _templates(endpoint, tmp_path, templates=SEARCH)
+    endpoint.canned = lambda query: json_results(
+        ["v0", "v1"], [{"v0": literal(t), "v1": uri(i)} for t, i in rows]
+    )
+    return nl
+
+
+def json_results(variables, rows):
+    return json.dumps({"head": {"vars": variables},
+                       "results": {"bindings": rows}}).encode()
+
+
+def literal(text):
+    return {"type": "literal", "value": text}
+
+
+def uri(iri):
+    return {"type": "uri", "value": iri}
+
+
+def test_a_template_with_a_service_asks_with_its_text_bound(
+    endpoint, tmp_path
+):
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    answer = nl.execute_datalog_program("ans(e) :- search('acme', e)")
+    assert set(answer) == {(EX + "e1",)}
+    (query,) = endpoint.selects  # the text is bound outside the SERVICE
+    assert query.index("VALUES ?v0") < query.index(f"SERVICE <{EX}service>")
+    assert "FILTER" not in query
+    endpoint.selects.clear()
+    endpoint.canned = lambda query: json_results([], [])
+    nl.execute_datalog_program("ans(e) :- search('acme', e), Manager(e)")
+    (query,) = endpoint.selects  # joined: the service group, then the triple
+    assert query.index("VALUES") < query.index("SERVICE") < query.index(
+        f"a <{EX}Manager>"
+    )
+
+
+def test_a_template_with_a_service_is_not_asked_without_its_text(
+    endpoint, tmp_path
+):
+    """A join in which a required column is not bound is refused as the
+    atom alone is, with what to bind."""
+    nl = _search(endpoint, tmp_path)
+    for program in ("ans(t, e) :- search(t, e)",
+                    "ans(e) :- search(t, e), Manager(e)"):
+        with pytest.raises(EndpointError, match="columns 0 bound"):
+            nl.execute_datalog_program(program)
+    assert not any("SERVICE" in q for q in endpoint.selects)  # not asked
+
+
+def test_a_search_of_several_constants_is_refused(endpoint, tmp_path):
+    """A text is a search of the service: two constants of a required
+    column, in a join or by the chase, are not asked."""
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    with pytest.raises(
+        EndpointError, match=r"columns 0 are bound to more than 5 values "
+        r"\(max_template_inputs\).*at most 5 constants"
+    ):
+        nl.execute_datalog_program(
+            "".join(f"w('{c}').\n" for c in "abcdef")
+            + "ans(e) :- w(t), search(t, e)"
+        )
+    assert not any("SERVICE" in q for q in endpoint.selects)
+
+
+def test_an_aggregation_filtered_on_a_search_text_is_not_pushed():
+    """The filter of a text a template searches is not written, and the
+    counts cannot be filtered again here: the aggregation is made here."""
+    from neurolang_apps.utils.sparql_pushdown import (
+        NotPushed, OfText, Pattern, fetch_pattern,
+    )
+
+    pattern = Pattern(
+        (("n", "?v1"),), (), values=(("?v0", "'a'"),),
+        filters=(("?v0", OfText((), operator.contains), "a"),),
+        blocks=("SERVICE <s> { ?v1 <n> ?v0 }",), inputs=("?v0",),
+        group=((), (("n", "?v1"),)), named=True,
+    )
+    with pytest.raises(NotPushed, match="aggregation filtered"):
+        fetch_pattern(None, pattern)
+    with pytest.raises(NotPushed, match="more than one constant"):
+        fetch_pattern(None, pattern._replace(
+            values=pattern.values + (("?v0", "'b'"),), group=()
+        ))
+
+
+def test_a_template_is_not_pushed_in_a_negation_or_batched(
+    endpoint, tmp_path
+):
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    answer = nl.execute_datalog_program(
+        "ans(e) :- Employee(e), ~search('acme', e)"
+    )
+    assert set(answer) == {(EX + "e2",)}
+    assert all("Employee" not in q for q in endpoint.selects
+               if "SERVICE" in q)  # asked alone, not in the negation
+
+
+def test_the_closure_of_a_property_is_asked_from_a_searched_entity():
+    """The variables of a search of a constant are bound, as a constant is:
+    a closure from them is asked."""
+    from neurolang_apps.utils.sparql_pushdown import Pattern
+
+    pattern = Pattern(
+        ("?v1", "?v2"), (("?v1", "<p>+", "?v2"),), paths=("<p>+",),
+        blocks=("SERVICE <s> { ?v1 <n> ?v0 }",), inputs=("?v0",),
+    )
+    assert pattern.unbound_paths() == ["<p>+"]
+    assert pattern._replace(values=(("?v0", "'a'"),)).unbound_paths() == []
+
+
+@pytest.mark.parametrize("templates, message", [
+    ({"employer": {"sparql": f"?v0 <{EX}p> ?v2 ."}}, "no gap"),
+    ({"employer": {"sparql": f"?x <{EX}p> ?y ."}}, "no gap"),
+    ({"employer": {"sparql": "?v0 <"}}, "not a SPARQL graph pattern"),
+    ({"employer": {"sparql": EMPLOYER, "required": [3]}}, "requires"),
+    ({"employer": {"sparql": EMPLOYER, "iris": [3]}}, "requires or gives"),
+    ({"employer": {"sparql": EMPLOYER + " # more"}}, "# comment"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v1 } VALUES ?z { 1"}},
+     "unbalanced"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v1 . { ?v0 <p:b> ?o"}},
+     "unbalanced"),
+    ({"employer": {"sparql": "?v0 <p:a> ?v01 ."}}, "leading zeros"),
+    ({"employer": {"sparql": '?v0 <p:a> ?v1 . FILTER(?v1 != """a # b""") '
+                   "} VALUES ?z { 1"}}, "unbalanced"),
+    ({"employer": {"sparql": EMPLOYER, "other": 1}}, "mapping of sparql"),
+    ({"employer": EMPLOYER}, "mapping of sparql"),
+    ({"not a name": {"sparql": EMPLOYER}}, "not a name"),
+    (["employer"], "mapping from a name"),
+])
+def test_a_template_that_is_not_one_is_refused(
+    endpoint, tmp_path, templates, message
+):
+    with pytest.raises(EndpointError, match=message):
+        _templates(endpoint, tmp_path, templates=templates)
+
+
+@pytest.mark.parametrize("sparql", [
+    '?v0 <p:a> ?v1 . FILTER(?v1 != """x # y } z""")',
+    "?v0 <p:a> ?v1 . FILTER(?v1 != \'\'\'x # y } z\'\'\')",
+    '?v0 <p:a> $v1 . FILTER(?v1 != "a")',
+])
+def test_a_long_string_and_a_dollar_variable_are_read_as_such(
+    endpoint, tmp_path, sparql
+):
+    nl = _templates(endpoint, tmp_path, templates={"t": {"sparql": sparql}})
+    assert "t" in live_relations(nl)
+
+
+def test_a_comment_mark_in_an_iri_or_a_string_is_no_comment(
+    endpoint, tmp_path
+):
+    nl = _templates(endpoint, tmp_path, templates={"hash": {
+        "sparql": f'?v0 <{EX}worksFor#> ?o . FILTER(?o != "x # y")',
+    }})
+    assert "hash" in live_relations(nl)
+
+
+def test_the_prefix_of_an_endpoint_needs_no_declaration(endpoint, tmp_path):
+    nl = _templates(endpoint, tmp_path, templates={"search": {
+        "sparql": 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:api '
+        '"EntitySearch" ; mwapi:search ?v0 . ?v1 wikibase:apiOutputItem '
+        "mwapi:item . }",
+    }})
+    assert "search" in live_relations(nl)
+
+
+def test_the_assistant_searches_through_a_template_relation(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    nl = _search(endpoint, tmp_path, [("acme", EX + "e1")])
+    context = EngineContext(nl)
+    described = context.describe("search")
+    assert "The entities named by a text." in described
+    assert "the text to search, a value of column 0" in described
+    found = context.search_values("acme", "search")
+    assert f"{EX}e1" in found
+    (query,) = endpoint.selects  # the text column only, not the entity one
+    assert "VALUES ?v0" in query
+    refused = context.search_values(f"{EX}e1", "search", column=1)
+    assert "column 1: " in refused and "columns 0 bound" in refused
+
+
+def test_the_labels_of_the_triples_of_the_entry_document_its_relations(
+    tmp_path
+):
+    from neurolang_apps.utils.sparql_endpoint import file_labels
+
+    path = tmp_path / "labels.nt"
+    path.write_text(
+        f'<{EX}p> <{RDFS}label> "instance of"@en .\n'
+        f'<{EX}p> <{RDFS}label> "instance de"@fr .\n'
+        f'<{EX}q> <{RDFS}label> "plain" .\n'
+        f'<{EX}r> <{RDFS}label> "autre"@fr .\n'
+    )
+    assert file_labels([path], ["en"]) == {
+        f"{EX}p": "instance of", f"{EX}q": "plain"
+    }
+
+
+def test_a_template_cannot_take_the_name_of_a_bound_predicate(
+    endpoint, tmp_path
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="employer")
+    with pytest.raises(EndpointError, match="bound already"):
+        _templates(endpoint, tmp_path, nl=nl, templates=TEMPLATES)
+
+
+def test_a_template_is_no_limit_of_the_endpoint():
+    from neurolang_apps.utils.sparql_endpoint import endpoint_relation
+
+    relation = endpoint_relation({"endpoint": "http://e/", "live": True,
+                                  "templates": TEMPLATES})
+    assert all(name != "templates" for name, _ in relation.limits)
+
+
+@pytest.mark.skipif(not os.environ.get(LIVE), reason=f"set {LIVE} to ask "
+                    "query.wikidata.org")
+def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    search = (
+        '?v0 <http://wikiba.se/ontology#apiOutputItem> '
+        '<https://www.mediawiki.org/ontology#API/item> .'
+    )
+    service = (
+        "SERVICE <http://wikiba.se/ontology#mwapi> { "
+        '<http://www.bigdata.com/rdf#serviceParam> '
+        '<http://wikiba.se/ontology#endpoint> "www.wikidata.org" ; '
+        '<http://wikiba.se/ontology#api> "EntitySearch" ; '
+        "<https://www.mediawiki.org/ontology#API/search> ?v1 ; "
+        '<https://www.mediawiki.org/ontology#API/language> "en" . '
+        + search + " }"
+    )
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": WIKIDATA, "live": True, "names": "local",
+        "query": f"CONSTRUCT {{ <{P279}> a <{OWL}ObjectProperty> }} WHERE {{}}",
+        "templates": {"search": {"sparql": service, "required": [1]}},
+    }, tmp_path, "engine")
+    caplog.clear()
+    answer = nl.execute_datalog_program('ans(q) :- search(q, "hippocampus")')
+    assert WD + "Q74363" in {row[0] for row in answer}
+    queries = [r.getMessage() for r in caplog.records if "rows in" in
+               r.getMessage()]
+    assert len(queries) == 1 and "mwapi" in queries[0]

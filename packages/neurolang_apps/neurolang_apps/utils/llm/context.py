@@ -341,7 +341,8 @@ class EngineContext:
         if info.kind == "live":
             return (
                 f"{text}\n{self._bound_usage(name)} Call search_values with "
-                f"{name} to ask its endpoint for an exact value."
+                f"{name} to ask its endpoint for an exact value"
+                f"{self._live_inputs(name)}."
             )
         try:
             return f"{text}\n{self.sample_rows(name, rows)}"
@@ -452,6 +453,21 @@ class EngineContext:
             text += f" {self._live_hint(live)}"
         return text
 
+    def _live_inputs(self, name: str) -> str:
+        """Tell which columns of the live relation *name* are asked with a
+        constant, if it is a template relation with required columns (the
+        text a search finds entities of): search_values gives them."""
+        from neurolang_apps.utils.sparql_endpoint import live_relation
+
+        relation = live_relation(self.nl, name)
+        if relation is None or not relation.required:
+            return ""
+        columns = ", ".join(map(str, relation.required))
+        return (
+            f" (the text to search, a value of column {columns}, which a "
+            "query must give as a constant)"
+        )
+
     def _live_hint(self, names) -> str:
         """Tell that the live relations *names* are searched by value."""
         return (
@@ -468,12 +484,15 @@ class EngineContext:
         all read. An IRI may be given between ``<`` and ``>``.
         """
         from neurolang_apps.utils.sparql_endpoint import (
-            EndpointError, EndpointFailure,
+            EndpointError, EndpointFailure, QueryRefused, live_relation,
         )
 
         pattern = re.sub(r"^<(.*)>$", r"\1", pattern)
         arity = self.catalog()[name].arity or 0
-        if column is None:
+        relation = live_relation(self.nl, name)
+        if column is None and relation is not None and relation.required:
+            columns = relation.required
+        elif column is None:
             columns = range(arity)
         else:
             frame = pd.DataFrame(columns=self.columns(name))
@@ -485,13 +504,12 @@ class EngineContext:
         for index in columns:
             try:
                 rows = self._live_rows(name, pattern, arity, index)
-            except EndpointFailure:
-                raise  # the endpoint did not answer: not a column too big
-            except EndpointError:
-                refused.append(
-                    f"column {index}: more than max_rows facts; give a "
-                    "query binding another column"
-                )
+            except EndpointError as exc:
+                if isinstance(exc, EndpointFailure) and not isinstance(
+                    exc, QueryRefused
+                ):
+                    raise  # the endpoint did not answer: not a column too big
+                refused.append(f"column {index}: {exc}")
                 continue
             facts += [
                 _fact(name, row[:index] + [pattern] + row[index:])
