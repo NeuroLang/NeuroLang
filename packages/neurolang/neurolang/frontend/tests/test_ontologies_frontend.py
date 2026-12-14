@@ -2405,3 +2405,136 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }
+
+
+SOUNDNESS_PREFIXES = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix : <http://ex.org/> .
+"""
+
+
+def _soundness_answers(ttl, query, facts=None, **kwargs):
+    """The answers of *query* on the ontology *ttl* and the *facts*."""
+    nl = NeurolangPDL()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle", **kwargs
+        )
+        for name, rows in (facts or {}).items():
+            nl.add_tuple_set(rows, name=name)
+        result = nl.execute_datalog_program(query)
+    return set() if result is None else set(result)
+
+
+def test_the_name_of_a_labelled_class_is_no_instance():
+    ttl = (
+        ":A a owl:Class ; rdfs:label 'Thing A' ; rdfs:subClassOf :B . "
+        ":B a owl:Class . "
+        ":C a owl:Class ; rdfs:label 'region' . "
+        ":D a owl:Class ; rdfs:label 'Region' ."
+    )
+    facts = {"B": [("z",)]}
+    assert _soundness_answers(ttl, "ans(x) :- B(x)", facts) == {("z",)}
+    assert _soundness_answers(ttl, "ans(x) :- D(x)", {"C": [("c",)]}) == set()
+
+
+def test_the_connector_still_lists_the_labels_of_the_classes():
+    nl = NeurolangPDL()
+    connector = nl.load_ontology(io.StringIO(
+        SOUNDNESS_PREFIXES + ":A a owl:Class ; rdfs:label 'Thing A' ."
+    ), format="turtle")
+    with nl.scope as e:
+        e.pairs[e.x, e.y] = connector(e.x, e.y)
+        rows = set(map(tuple, nl.query(
+            (e.x, e.y), e.pairs(e.x, e.y)
+        ).as_pandas_dataframe().values))
+    assert rows == {("A", "thing a")}
+
+
+def test_classes_with_the_same_local_name_stay_apart():
+    ttl = (
+        ":Dean a owl:Class . "
+        "<http://other.org/Dean> a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class ."
+    )
+    facts = {"Dean": [("juan",)], "Criminal": [("k",)]}
+    with pytest.warns(UserWarning, match="same local name"):
+        nl = NeurolangPDL()
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle"
+        )
+    assert _soundness_answers(ttl, "ans(x) :- Criminal(x)", facts) == {("k",)}
+
+
+def test_assertions_on_a_class_are_not_constraints_unless_annotations():
+    ttl = (
+        ":reportsTo a owl:ObjectProperty . :Dean a owl:Class ; "
+        ":reportsTo :Rector ; :curator 'bob' . "
+        ":curator a owl:AnnotationProperty ; rdfs:domain :Curated . "
+        ":Curated a owl:Class ."
+    )
+    facts = {
+        "Dean": [("juan",)], "reportsTo": [("ana", "bob")],
+        "Curated": [("z",)],
+    }
+    assert _soundness_answers(ttl, "ans(x) :- reportsTo(x, y)", facts) == {("ana",)}
+    assert _soundness_answers(ttl, "ans(x) :- Curated(x)", facts) == {("z",)}
+    assert _soundness_answers(ttl, "ans(x) :- curator(x, y)", facts) == {("juan",)}
+
+
+def test_has_value_individual_is_named_as_individuals_are():
+    ttl = (
+        ":p a owl:ObjectProperty . :B a owl:Class . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; "
+        "owl:hasValue :b ] . :c a :C . :b a :B ."
+    )
+    assert _soundness_answers(ttl, "ans(x) :- p(x, y), B(y)", individuals=True) == {
+        ("http://ex.org/c",)
+    }
+
+
+def test_has_value_literal_keeps_its_python_value():
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :age ; "
+        "owl:hasValue 30 ] . :c a :C . :d :age 30 ."
+    )
+    assert _soundness_answers(ttl, "ans(x) :- age(x, 30)", individuals=True) == {
+        ("http://ex.org/c",), ("http://ex.org/d",)
+    }
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; owl:equivalentClass "
+        "[ a owl:Restriction ; owl:onProperty :age ; owl:hasValue 30 ] ."
+    )
+    facts = {"age": [("d", 30)], "C": [("z",)]}
+    assert _soundness_answers(ttl, "ans(x) :- C(x)", facts) == {("d",), ("z",)}
+
+
+def test_datatype_filler_of_some_values_from_is_no_class():
+    ttl = (
+        ":d a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :d ; "
+        "owl:someValuesFrom xsd:integer ] ."
+    )
+    with pytest.warns(UserWarning, match="datatype"):
+        nl = NeurolangPDL()
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle"
+        )
+    facts = {"C": [("c",)]}
+    assert _soundness_answers(ttl, "ans(x) :- C(x), d(x, y)", facts) == {("c",)}
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_has_key_is_dropped_with_a_warning(individuals):
+    ttl = ":C a owl:Class ; owl:hasKey ( :p ) . :p a owl:ObjectProperty ."
+    nl = NeurolangPDL()
+    with pytest.warns(UserWarning, match="hasKey"):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=individuals,
+        )
+    assert _soundness_answers(ttl, "ans(x) :- C(x)", {"C": [("z",)]}) == {("z",)}

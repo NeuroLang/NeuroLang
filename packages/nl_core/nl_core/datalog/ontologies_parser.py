@@ -1,5 +1,6 @@
 import datetime
 import decimal
+import operator
 import re
 import warnings
 from collections import defaultdict
@@ -50,6 +51,12 @@ CARDINALITIES = frozenset((
     OWL.qualifiedCardinality, OWL.minQualifiedCardinality,
     OWL.maxQualifiedCardinality,
 ))
+
+
+def is_datatype(term):
+    """Whether *term* is a datatype (``xsd:integer``, ``rdfs:Literal``),
+    whose values are literals, not individuals."""
+    return term == RDFS.Literal or str(term).startswith(str(XSD))
 
 
 def _property_chain(q, chain, x, y, z):
@@ -103,6 +110,17 @@ NOT_IMPLEMENTED_LEFT_EXPRESSION = (
 NOT_IMPLEMENTED_BOTH_EXPRESSIONS = (
     "Not implemented yet: subClassOf whose two sides are class expressions"
 )
+
+NOT_IMPLEMENTED_HAS_KEY = "Not implemented yet: owl:hasKey"
+NOT_IMPLEMENTED_DATATYPE_FILLER = (
+    "Not implemented yet: a datatype as the filler of someValuesFrom, read "
+    "as the existence of a value of the property"
+)
+NAME_COLLISION = (
+    "The classes and properties {iris} have the same local name: they are "
+    "named by their full IRI"
+)
+NOT_EQUAL = Constant(operator.ne)
 
 _PREFIXED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*:[A-Za-z_][A-Za-z0-9_-]*\Z")
 
@@ -234,6 +252,9 @@ class OntologyParser:
                 elif prop == EnumeratedClass:
                     self._parseEnumeratedClass(entity, prop, value)
 
+                elif prop == OWL.hasKey:
+                    warnings.warn(NOT_IMPLEMENTED_HAS_KEY)
+
                 elif self.individuals:
                     # Annotations of the class: facts about the class,
                     # which parse_individuals reads with all the triples.
@@ -270,8 +291,10 @@ class OntologyParser:
             if axiom == RDF.type:
                 axiom = q
             if axiom not in PROPERTY_AXIOMS or (
-                axiom == RDFS.range
-                and (q == RDFS.Literal or str(q).startswith(str(XSD)))
+                axiom == RDFS.range and is_datatype(q)
+            ) or (
+                axiom in (RDFS.domain, RDFS.range)
+                and self._is_annotation_property(p)
             ):
                 continue
             chain = axiom == OWL.propertyChainAxiom
@@ -497,7 +520,46 @@ class OntologyParser:
         -------
         String with the new name associated to the entity.
         """
-        return self._label_names.get(obj) or self._value_name(obj)
+        return (
+            self._label_names.get(obj) or self._local_names.get(obj)
+            or self._value_name(obj)
+        )
+
+    @cached_property
+    def _local_names(self):
+        """The full IRI, as name, of each class and property of ``local``
+        names whose local name another one has, with a warning."""
+        if self.names != "local":
+            return {}
+        by_name = defaultdict(set)
+        for iri in (*self._get_all_classes(), *self._get_all_properties()):
+            by_name[self._value_name(iri)].add(iri)
+        colliding = {
+            iri for iris in by_name.values() if len(iris) > 1 for iri in iris
+        }
+        if colliding:
+            warnings.warn(NAME_COLLISION.format(
+                iris=", ".join(sorted(map(str, colliding)))
+            ))
+        return {iri: str(iri) for iri in colliding}
+
+    @cached_property
+    def _labelled_classes(self):
+        """The names of the classes, by their lowercase labels."""
+        by_label = defaultdict(set)
+        for iri in self._get_all_classes():
+            for label in self.rdfGraph.objects(iri, RDFS.label):
+                by_label[self._value_name(label).lower()].add(
+                    self._parse_name(iri)
+                )
+        return by_label
+
+    def _is_annotation_property(self, iri):
+        """Whether *iri* is an annotation property of OWL 2 or declared
+        ``owl:AnnotationProperty``."""
+        return iri in ANNOTATION_PROPERTIES or (
+            iri, RDF.type, OWL.AnnotationProperty
+        ) in self.rdfGraph
 
     def _value_name(self, obj):
         """The name of *obj* as a value or in a ``neurolang:`` name: the
@@ -755,6 +817,9 @@ class OntologyParser:
                 verify_type=False
             )
             for value in nodes:
+                if is_datatype(value):
+                    warnings.warn(NOT_IMPLEMENTED_DATATYPE_FILLER)
+                    continue
                 value = self._parse_name(value)
                 value_y = FunctionApplication[bool](
                     Symbol(value), (y,), verify_type=False
@@ -822,15 +887,19 @@ class OntologyParser:
         x = Symbol.fresh()
         ent = Symbol(self._parse_name(entity))
         onProp = Symbol(self._parse_name(prop))
-        value = self._value_name(nodes[0])
         return [
-            RightImplication(
-                ent(x), onProp(
-                    x,
-                    Constant[str](value, verify_type=False)
-                )
-            )
+            RightImplication(ent(x), onProp(x, self._value_constant(nodes[0])))
         ]
+
+    def _value_constant(self, value):
+        """The constant of the individual or literal *value* of a
+        ``hasValue``: with individuals, as they are named (see
+        :func:`term_value`), else a literal as its Python value."""
+        if self.individuals or isinstance(value, Literal):
+            value = term_value(value)
+        else:
+            value = self._value_name(value)
+        return Constant[type(value)](value, verify_type=False)
 
     def _solve_BNode(self, initial_node):
         """Named members of an ``owl:intersectionOf`` filler; none, with a
@@ -898,9 +967,7 @@ class OntologyParser:
             )
             self._categorize_structural_knowledge([est])
 
-            if prop not in ANNOTATION_PROPERTIES and str(prop).startswith(
-                BUILT_IN_NAMESPACES
-            ):
+            if not self._is_annotation_property(prop):
                 return
 
             x = Symbol.fresh()
@@ -919,20 +986,30 @@ class OntologyParser:
             if prop == RDFS.label:
                 x = Symbol.fresh()
                 lower_name = self._value_name(value).lower()
+                # the names of the classes with this label are not instances
+                # of the class: they are the entities of the connector's facts
                 rule = Implication(
                     FunctionApplication[bool](
                         entity,
                         (x,),
                         verify_type=False
                     ),
-                    FunctionApplication[bool](
-                        self.connector_symbol,
-                        (
-                            x,
-                            Constant[str](lower_name, verify_type=False)
+                    Conjunction((
+                        FunctionApplication[bool](
+                            self.connector_symbol,
+                            (
+                                x,
+                                Constant[str](lower_name, verify_type=False)
+                            ),
+                            verify_type=False
                         ),
-                        verify_type=False
-                    )
+                        *(
+                            NOT_EQUAL(x, Constant[str](name))
+                            for name in sorted(
+                                self._labelled_classes[lower_name]
+                            )
+                        )
+                    ))
                 )
                 self._add_rules([rule])
                 # Also populate the connector EDB with (entity_uri, lower_label)
@@ -1024,6 +1101,8 @@ class OntologyParser:
         graph = self.rdfGraph
         if expression == OWL.Thing:
             return []
+        if is_datatype(expression):
+            return None
         if not isinstance(expression, BNode):
             return [Symbol(self._parse_name(expression))(x)]
         for members in graph.objects(expression, OWL.intersectionOf):
@@ -1044,9 +1123,7 @@ class OntologyParser:
             return None if atoms is None else [prop(x, y)] + atoms
         for value in graph.objects(expression, OWL.hasValue):
             if not isinstance(value, BNode):
-                return [prop(x, Constant[str](
-                    self._value_name(value), verify_type=False
-                ))]
+                return [prop(x, self._value_constant(value))]
         return None
 
     def _categorize_constraints(self, formulas):

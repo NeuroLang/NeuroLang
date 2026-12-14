@@ -707,6 +707,21 @@ Unreleased
 
 **Bug fixes:**
 
+- Ontology parser, silent wrong answers: the name of a labelled class was
+  an instance of the class, of its superclasses and of the classes of the
+  same label (the rule of the connector symbol read the class's own row);
+  classes and properties of ``names="local"`` with the same local name were
+  one predicate, and now are named by their full IRI, with a warning; a
+  triple ``C p v`` of a class was a constraint for any ``p``, as an object
+  or datatype property (an assertion on the individual ``C``), and the
+  ``rdfs:domain`` of an annotation property was applied, and now only the
+  annotation properties of OWL 2 and the declared ones give the constraint;
+  with ``individuals=True`` the individual of ``owl:hasValue`` was named by
+  its local name, not its IRI, and a literal was its string, not its value;
+  a datatype filler of ``someValuesFrom`` was read as a class; ``owl:hasKey``
+  raised an error with no message in a class ontology and was dropped with
+  none in an individuals one, and is now dropped with a warning.
+
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
   the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
