@@ -49,7 +49,12 @@ examples:
 # unless the question names the subcortex, the brainstem, the
 # cerebellum or the whole brain: few studies report peaks below the
 # cortex, and a single study activating such a voxel gives it a large
-# lift (that of the brainstem crowds the maps of lift_llm otherwise).
+# lift (that of the brainstem crowds the maps of lifts otherwise).
+#
+# A map of probabilities or lifts writes its probabilistic rules itself
+# (over activated, term_in_study or about(s) and selected_study), as the
+# corrected maps of neurosynth/examples.yaml do, instead of the engine
+# predicates lift, lift_llm, uniformity_llm and p_a_given_similar.
 #
 # A topic given as a description, or a cognitive process, task or
 # concept, is matched to the studies by the similarity of their title
@@ -96,7 +101,9 @@ assistant_examples:
 
   - question: Where in the brain is pain reported?
     datalog: |-
-      ans(i, j, k, lift) :- lift('pain', i, j, k, lift), cortical_mask(i, j, k)
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_active_pain(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, 'pain') & selected_study(s))
+      ans(i, j, k, lift) :- p_active_pain(i, j, k, pat), p_active(i, j, k, pa), cortical_mask(i, j, k), (lift == pat / pa)
 
   - question: Which voxels are activated by studies that mention pain?
     datalog: |-
@@ -349,15 +356,23 @@ assistant_examples:
 
   - question: Which voxels do the studies about maintenance of visual information during a delay period activate?
     datalog: |-
-      ans(i, j, k, probability) :- p_a_given_similar('maintenance of visual information during a delay period', i, j, k, probability), cortical_mask(i, j, k)
+      about(s) :- similar_study('maintenance of visual information during a delay period', s), selected_study(s)
+      p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // about(s)
+      ans(i, j, k, probability) :- p_active_about(i, j, k, probability), cortical_mask(i, j, k)
 
   - question: Which voxels are associated with cortical responses to noxious heat applied to the skin, with a lift above 2?
     datalog: |-
-      ans(i, j, k, lift) :- lift_llm('cortical response to noxious heat applied to the skin', i, j, k, lift), cortical_mask(i, j, k), (lift > 2)
+      about(s) :- similar_study('cortical response to noxious heat applied to the skin', s), selected_study(s)
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // about(s)
+      ans(i, j, k, lift) :- p_active_about(i, j, k, pat), p_active(i, j, k, pa), cortical_mask(i, j, k), (lift == pat / pa), (lift > 2)
 
   - question: Where in the brain is working memory, by its definition in the Cognitive Atlas?
     datalog: |-
-      ans(i, j, k, uniformity) :- cogat_definition('working memory', d), uniformity_llm(d, i, j, k, uniformity), cortical_mask(i, j, k)
+      about(s) :- cogat_definition('working memory', d), similar_study(d, s), selected_study(s)
+      p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // about(s)
+      p_any_voxel_about(PROB) :- (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s)) // about(s)
+      ans(i, j, k, uniformity) :- p_active_about(i, j, k, pat), p_any_voxel_about(pbar), cortical_mask(i, j, k), (uniformity == pat / pbar)
 
   - question: How likely is a study about fear, by its Cognitive Atlas definition, to report an amygdala activation?
     datalog: |-
