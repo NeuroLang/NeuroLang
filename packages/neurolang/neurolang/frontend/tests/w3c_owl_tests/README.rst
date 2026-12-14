@@ -43,3 +43,23 @@ functional and inverse functional properties, ``owl:samePropertyAs``,
 equality of individuals or classes, ``unionOf``, ``complementOf`` of a
 class expression or ``oneOf``; and a conclusion that is an axiom on classes
 or properties is not a query on individuals.
+
+OWL 2 test cases
+----------------
+
+The OWL 2 test cases (https://www.w3.org/2009/11/owl-test/all.rdf) are
+online at that URL but carry no license, so they are not copied here and
+not redistributed: ``test_w3c_owl_tests.py`` reads them at test time, from
+the file whose path is in the environment variable ``NEUROLANG_OWL2_TESTS``
+or, failing that, downloaded from that URL into pytest's cache; with
+neither, these tests are skipped.  Of the 229 entailment tests (206 positive,
+23 negative), those kept are the ones whose premises
+``classify`` accepts (it also reads ``owl:AllDisjointClasses``,
+``owl:AllDisjointProperties``, ``owl:propertyDisjointWith``,
+``owl:NamedIndividual`` and ``owl:complementOf`` of a named class) and whose
+conclusion is a set of facts: 20.  The others are left out, most for a
+conclusion that is an axiom (64) or for a construct NeuroLang does not read
+(``owl:equivalentClass``, ``owl:oneOf``, cardinalities, functional
+properties, ``owl:sameAs``, ``owl:unionOf``, property chains).  A kept test
+that fails is marked ``xfail(strict=True)`` with its reason in
+``OWL2_XFAIL``.
