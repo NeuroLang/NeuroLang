@@ -132,7 +132,8 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
    * - ``E ⊑ C``, E an ELI expression (a blank node)
      - ``body(E)(x) → C(x)``
    * - annotation ``C p v``, an annotation property of OWL 2 (as
-       ``rdfs:label``) or one declared ``owl:AnnotationProperty``
+       ``rdfs:label``) or a property outside rdf, rdfs and owl that is not
+       declared an object or datatype property
      - ``C(x) → p(x, v)``; ``rdfs:domain`` and ``rdfs:range`` of an
        annotation property give no constraint
    * - ``p rdfs:subPropertyOf q``
@@ -165,14 +166,17 @@ expressions, ``∃p.E`` or ``∃p.{v}`` (after DaRLing, arXiv:2008.02232); its
 ``body(E)(x)`` is the atoms that hold of its instances, as ``Person(x) ∧
 hasChild(x, y) ∧ Person(y)`` for ``Person ⊓ ∃hasChild.Person``.
 
-A triple ``C p v`` of a class with ``p`` an object or datatype property, or
-undeclared, is an assertion on the individual ``C`` (punning), not on the
-instances of ``C``: it gives a fact about ``C``, and no constraint.  With
-``names="local"``, classes and properties of different IRIs with the same
-local name are named by their full IRI, with a warning.  The name of a
-class is never an instance of it: the facts of the connector symbol
-``connector('C', 'label')`` are the labels of the classes, and the rule
-``C(x) :- connector(x, 'label')`` excludes the classes of that label.
+A triple ``C p v`` of a class with ``p`` declared an object or datatype
+property is an assertion on the individual ``C`` (punning), not on the
+instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``;
+also ``p(C, v)`` with ``individuals=True``), and no constraint.  With
+``names="local"`` or ``"label"``, IRIs of the files, or of an ontology loaded
+before, with the same local name are named by their full IRI, with a warning.
+The name of a class is never an instance of it: the facts of the connector
+symbol ``connector('C', 'label')`` are the labels of the classes, and the
+rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``
+excludes the classes of that label, in any load.  An entity of your own
+whose identifier is the name of a class of that label is excluded as well.
 
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
@@ -180,18 +184,18 @@ query can walk the hierarchy itself; so is every other triple of a class
 whose property is of rdf, rdfs or owl (``neurolang:disjointWith('C', 'D')``),
 which gives no constraint on the instances of ``C``.  ``unionOf``,
 ``complementOf`` of a class expression, disjointness of a class expression,
-enumerated classes, ``owl:hasKey`` and cardinality restrictions are read with
-a warning and dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not ELI, as is a subclass
-axiom whose left side is not ELI or whose two sides are class expressions,
-as is a property axiom on a class expression, such as the range ``A ⊔ B``
-or the anonymous inverse ``[ owl:inverseOf p ]``.  The filler of a
-restriction is a named class or an
+enumerated classes, ``owl:hasKey`` and cardinality restrictions are read
+with a warning and dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not
+ELI, as is a subclass axiom whose left side is not ELI or whose two sides
+are class expressions, as is a property axiom on a class expression, such
+as the range ``A ⊔ B`` or the anonymous inverse ``[ owl:inverseOf p ]``.
+The filler of a restriction is a named class or an
 ``intersectionOf`` (one constraint per named member); a ``unionOf`` filler is
 read as no class.  A datatype range, as ``xsd:integer``, gives no
 constraint, and a datatype filler of ``someValuesFrom`` is read, with a
-warning, as no filler (``C ⊑ ∃d`` for ``C ⊑ ∃d.xsd:integer``), and functional and reflexive properties are not read; a
-property chain with an anonymous property is dropped with a warning.
-Dropping
+warning, as no filler (``C ⊑ ∃d`` for ``C ⊑ ∃d.xsd:integer``), and
+functional and reflexive properties are not read; a property chain with an
+anonymous property is dropped with a warning.  Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.

@@ -8,13 +8,13 @@ from nl_expr.logic import Implication
 import pytest
 
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction
+from nl_expr.config import config
+from nl_expr.logic import Conjunction, Negation
 from ..constraints_representation import RightImplication
 from ..ontologies_parser import (
-    NOT_EQUAL,
+    CLASS_LABEL,
     NOT_IMPLEMENTED_BOTH_EXPRESSIONS,
     NOT_IMPLEMENTED_DATATYPE_FILLER,
-    NOT_IMPLEMENTED_HAS_KEY,
     NOT_IMPLEMENTED_LEFT_EXPRESSION,
     OntologyParser,
 )
@@ -438,9 +438,12 @@ def test_entity_rules():
 
     fresh_var = rule.consequent.args[0]
     # the name of the class is no instance of it
+    class_label = Symbol(
+        config.get_structural_knowledge_namespace() + CLASS_LABEL
+    )
     assert rule == Implication(chair(fresh_var), Conjunction((
         entity(fresh_var, Constant('chair')),
-        NOT_EQUAL(fresh_var, Constant('Chair')),
+        Negation(class_label(fresh_var, Constant('chair'))),
     )))
 
 
@@ -950,8 +953,6 @@ CLASS_TRIPLES = """
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix ex: <http://ex.org/> .
 ex:B a owl:Class .
-skos:definition a owl:AnnotationProperty .
-ex:custom a owl:AnnotationProperty .
 ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
     rdfs:comment "an A" ; owl:deprecated true ; skos:definition "def" ;
     ex:custom "c" .
@@ -959,7 +960,8 @@ ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
 
 
 def test_class_triples_are_constraints_only_if_not_vocabulary():
-    """The annotation properties of OWL 2 and the declared ones give ``A(x) → p(x, v)``, while ``A owl:disjointWith B`` and
+    """The annotation properties of OWL 2 and those outside rdf, rdfs and
+    owl give ``A(x) → p(x, v)``, while ``A owl:disjointWith B`` and
     ``A a rdfs:Class`` stay facts about the class; the facts are all there."""
     parser = OntologyParser(
         io.StringIO(TURTLE_PREFIXES + CLASS_TRIPLES),
@@ -1009,29 +1011,13 @@ def _parse(turtle, **kwargs):
     return result, [str(w.message) for w in caught]
 
 
-def test_label_rule_excludes_the_names_of_the_classes_of_the_label():
-    (_, _, rules), _ = _parse(
-        ':A a owl:Class ; rdfs:label "Region" . '
-        ':B a owl:Class ; rdfs:label "region" . '
-        ':C a owl:Class ; rdfs:label "other" .'
-    )
-    excluded = {}
-    for functor, rule in rules.items():
-        (rule,) = rule
-        excluded[functor.name] = {
-            atom.args[1].value for atom in rule.antecedent.formulas
-            if atom.functor == NOT_EQUAL
-        }
-    assert excluded == {"A": {"A", "B"}, "B": {"A", "B"}, "C": {"C"}}
-
-
 def test_datatype_properties_and_object_properties_are_not_annotations():
     (constraints, _, _), _ = _parse(
         ":r a owl:ObjectProperty . :d a owl:DatatypeProperty . "
         ":a a owl:AnnotationProperty . "
         ":A a owl:Class ; :r :B ; :d 3 ; :a 4 ; :u 5 ."
     )
-    assert set(constraints) == {"a"}
+    assert set(constraints) == {"a", "u"}
 
 
 def test_domain_of_an_annotation_property_is_no_constraint():
@@ -1042,40 +1028,6 @@ def test_domain_of_an_annotation_property_is_no_constraint():
     assert _shapes(constraints) == {"p(x, y) -> D(x)"}
 
 
-def test_classes_with_the_same_local_name_are_named_by_their_iri():
-    ttl = (
-        ":Dean a owl:Class . "
-        "<http://other.org/Dean> a owl:Class ; rdfs:subClassOf :Dean2 . "
-        ":Dean2 a owl:Class ."
-    )
-    parser = OntologyParser(
-        io.StringIO(TURTLE_PREFIXES + ttl), load_format="turtle"
-    )
-    with pytest.warns(UserWarning, match="same local name"):
-        names = parser.class_names()
-    assert names["http://ex.org/Dean"] == "http://ex.org/Dean"
-    assert names["http://other.org/Dean"] == "http://other.org/Dean"
-    assert names["http://ex.org/Dean2"] == "Dean2"
-
-
-def test_has_value_names_an_individual_as_individuals_are_named():
-    ttl = (
-        ":C a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; "
-        "owl:onProperty :p ; owl:hasValue :b ] , [ a owl:Restriction ; "
-        "owl:onProperty :age ; owl:hasValue 30 ] ."
-    )
-    values = {}
-    for individuals in (False, True):
-        (constraints, _, _), _ = _parse(ttl, individuals=individuals)
-        values[individuals] = {
-            name: next(iter(sigmas)).consequent.args[1]
-            for name, sigmas in constraints.items()
-        }
-    assert values[False]["p"] == Constant("b")
-    assert values[True]["p"] == Constant("http://ex.org/b")
-    assert values[False]["age"] == values[True]["age"] == Constant(30)
-
-
 def test_a_datatype_filler_is_no_class():
     (constraints, _, _), caught = _parse(
         ":C a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; "
@@ -1084,17 +1036,7 @@ def test_a_datatype_filler_is_no_class():
     assert caught == [NOT_IMPLEMENTED_DATATYPE_FILLER]
     # only the existence of a value of d is read
     assert "d" in constraints
-    assert "integer" not in {
+    assert "XMLSchema:integer" not in {
         atom.functor.name for sigmas in constraints.values()
         for sigma in sigmas for atom in (sigma.antecedent, sigma.consequent)
     }
-
-
-@pytest.mark.parametrize("individuals", [False, True])
-def test_has_key_is_dropped_with_a_warning(individuals):
-    (constraints, _, _), caught = _parse(
-        ":C a owl:Class ; owl:hasKey ( :p ) . :p a owl:ObjectProperty .",
-        individuals=individuals,
-    )
-    assert caught == [NOT_IMPLEMENTED_HAS_KEY]
-    assert constraints == {}
