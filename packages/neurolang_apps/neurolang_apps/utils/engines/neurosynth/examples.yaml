@@ -17,8 +17,8 @@
 # default, first below, as Neurosynth does) or, the stricter option,
 # Bonferroni (p_fwe = p * m, m the voxels of p_active) for the family-wise
 # error.  No number is written in the query: the studies are counted in it.
-# A concept by its definition (the last example) is written once, in the
-# rules that consume p_active_about and p_about, and the text is carried
+# A concept by its definition (the last example) is written in the
+# rules that consume p_active_about and p_about, the text being carried
 # as their first argument q; the z-score of a p-value is the builtin
 # pvalue_zscore.
 assistant_examples:
