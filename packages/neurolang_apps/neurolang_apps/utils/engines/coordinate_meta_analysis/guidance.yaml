@@ -176,13 +176,13 @@ assistant_guidance: >
   selected_study(s) (similar_study('text', s) for a text), written
   once, in place of term_in_study(s, 'term') & selected_study(s) in
   P(T) and P(A_v | T) only (about(s) already contains
-  selected_study(s), so the rules become p_t(PROB) :- about(s) and
-  (activated(i, j, k, s) & selected_study(s)) // about(s)), and say
-  in the answer which studies similar_study kept (the closest ones by
-  text similarity, see its description; none when the text is about no
-  study, then report that the result is empty).  The z-score of a p-value is z ==
-  pvalue_zscore(p), exact (infinite for a p-value that underflowed to
-  0, so no guard (p > 0)):
+  selected_study(s), so the rules become p_about(PROB) :- about(s) and
+  p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) &
+  selected_study(s)) // about(s)).  An empty about(s) gives an empty
+  map: then say the text is about no study.  To list the studies,
+  ans(s, title) :- about(s), study_title(s, title).  The z-score of a
+  voxel is z == pvalue_zscore(p) of its p-value (not of p_fdr), exact
+  (infinite for a p-value that underflowed to 0, so no guard (p > 0));
   never an approximation of the normal quantile written in the query,
   and never a fixed z threshold such as 1.96.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which

@@ -34,18 +34,18 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map controlling the false discovery rate (the default) and one
+  corrected for the family-wise error (Bonferroni, when asked), by the exact
+  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
+  a permutation test.
+
 - ``pvalue_zscore(p)``, the z-score of a one-sided p-value (the normal quantile
   of ``1 - p``, exact in the far tail), in the ``coordinate_meta_analysis``
   engines, so that a query does not write an approximation of it; the
   ``neurosynth`` bank has a corrected map of a concept by its definition
   that returns it, and the guidance asks for the studies of a concept as a
   rule of their own, written once.
-
-- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
-  examples, a map controlling the false discovery rate (the default) and one
-  corrected for the family-wise error (Bonferroni, when asked), by the exact
-  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
-  a permutation test.
 
 - Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
   engines: the aggregation ``fdr_adjust(p)`` and the columnwise
