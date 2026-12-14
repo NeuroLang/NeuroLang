@@ -4,6 +4,7 @@
 """
 import logging
 import operator as op
+from collections import Counter
 from typing import AbstractSet
 
 import numpy as np
@@ -829,20 +830,23 @@ def _project_disjunction(formula, kept):
     """
     *formula* with each disjunction, at any depth of its conjunctions,
     disjunctions, negations and existentials, having each disjunct
-    quantified on its free variables but those *kept*, and the equalities between the variables quantified
-    unified: the equalities that the rewriting of the choices leaves
+    quantified on its free variables but those *kept*, and the equalities
+    between the variables quantified unified: the equalities that the rewriting of the choices leaves
     between the choice atoms of a rule would be translated to a
     projection overwriting a column of the joined atoms, which a
     provenance set does not allow.
     """
     if isinstance(formula, Conjunction):
         formulas = formula.formulas
+        occurrences = Counter(
+            variable for conjunct in formulas
+            for variable in extract_logic_free_variables(conjunct)
+        )
+        shared = kept.union(
+            variable for variable, count in occurrences.items() if count > 1
+        )
         return Conjunction(tuple(
-            _project_disjunction(conjunct, kept.union(*(
-                extract_logic_free_variables(other)
-                for other in formulas[:i] + formulas[i + 1:]
-            )))
-            for i, conjunct in enumerate(formulas)
+            _project_disjunction(conjunct, shared) for conjunct in formulas
         ))
     if isinstance(formula, Disjunction):
         return Disjunction(tuple(
@@ -854,7 +858,10 @@ def _project_disjunction(formula, kept):
             for disjunct in formula.formulas
         ))
     if isinstance(formula, Negation):
-        return Negation(_project_disjunction(formula.formula, kept))
+        return Negation(_project_disjunction(
+            formula.formula,
+            kept.union(extract_logic_free_variables(formula))
+        ))
     if isinstance(formula, ExistentialPredicate):
         body = _project_disjunction(formula.body, kept - {formula.head})
         if formula.head not in extract_logic_free_variables(body):

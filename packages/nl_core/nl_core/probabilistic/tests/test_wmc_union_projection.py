@@ -2,6 +2,7 @@
 
 import pytest
 
+from nl_expr.exceptions import NegativeFormulaNotSafeRangeException
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     Conjunction, Disjunction, ExistentialPredicate, Implication, Negation,
@@ -84,3 +85,25 @@ def test_negated_union_of_rules_has_the_same_columns():
     result = solve_succ_query(Implication(ans(), Q()), program)
     expected = testing.make_prov_set([(0.44,)], ("_p_",))
     assert testing.eq_prov_relations(result, expected)
+
+
+def test_negated_union_with_a_variable_only_in_the_negation_is_refused():
+    """``w`` is free only in the negation of ``V``, a union of rules, so
+    the query is not safe range and must not be answered by quantifying
+    ``w`` inside the negation."""
+    A, B, D, E, V = (Symbol(n) for n in "ABDEV")
+    ans = Symbol("ans")
+    x, y, w = Symbol("x"), Symbol("y"), Symbol("w")
+    program = CPLogicProgram()
+    for symbol, tuples in (
+        (A, {(0.5, 1)}), (B, {(0.4, 1, 7)}), (D, {(0.3, 1)}),
+        (E, {(0.2, 7)}),
+    ):
+        program.add_probabilistic_facts_from_tuples(symbol, tuples)
+    program.walk(Union((
+        Implication(V(x, y), B(x, y)),
+        Implication(V(x, y), Conjunction((D(x), E(y)))),
+    )))
+    query = Implication(ans(), Conjunction((A(x), Negation(V(x, w)))))
+    with pytest.raises(NegativeFormulaNotSafeRangeException):
+        solve_succ_query(query, program)

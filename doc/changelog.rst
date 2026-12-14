@@ -666,7 +666,8 @@ Unreleased
 
 - Probabilistic queries: the weighted model counting solver projects the
   unions nested in a query, under conjunctions, negations and
-  existentials, so the exact fallback no longer fails with "All
+  existentials, and for the negation of a predicate defined by several
+  rules, so the exact fallback no longer fails with "All
   non-provenance columns must be the same", as for an ontology rewriting
   that makes a safe query the #P-hard H1.
 - The assistant's check of arities accepts a rule defined with ``PROB``
