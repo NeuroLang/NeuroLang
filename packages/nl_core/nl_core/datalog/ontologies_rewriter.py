@@ -662,9 +662,10 @@ class OntologyRewriter:
 
     def _get_related_sigmas(self, q0, sigma_free_vars):
         new_sigmas = []
-        # a body of one literal, a negation as well, is not a conjunction
+        # a body of one literal, a negation as well, is not a conjunction,
+        # and that of a fact is the constant true
         for f in getattr(q0.antecedent, "formulas", (q0.antecedent,)):
-            if isinstance(f, Negation):
+            if isinstance(f, (Negation, Constant)):
                 continue
             if f.functor in sigma_free_vars.keys():
                 new_sigmas = new_sigmas + list(sigma_free_vars[f.functor])
