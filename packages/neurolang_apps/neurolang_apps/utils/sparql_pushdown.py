@@ -30,7 +30,8 @@ from nl_expr.expressions import (
 from .engine_registry import BUILTIN_SYMBOLS
 from .sparql_endpoint import (
     EndpointError, LiveRelation, QueryRefused, dataset_clause, iri_n3,
-    literal_n3, literals_n3, run_select, term_of, terms_n3,
+    literal_n3, literals_n3, refuse_unbound_path, run_select, term_of,
+    terms_n3,
 )
 
 #: What a join of live relations asks (:func:`fetch_pattern`).
@@ -169,6 +170,31 @@ class Pattern(NamedTuple):
     minus: tuple = ()
     iris: tuple = ()
     group: tuple = ()
+    paths: tuple = ()
+
+    def unbound_paths(self):
+        """The predicates of the *paths* (transitive closures of live
+        properties, written as their property path) of the triples with
+        neither end bound. A variable is bound if it is in ``VALUES``,
+        equal to a constant, or an end of a triple whose other end is
+        bound: a chain of triples back to a constant."""
+        bound = {v for v, _ in self.values} | {
+            v for v, function, constant in self.filters
+            if function is eq_.value and not isinstance(
+                constant, OtherColumn
+            )
+        }
+        size = None
+        while size != len(bound):
+            size = len(bound)
+            for subject, _, end in self.triples:
+                if subject in bound or end in bound:
+                    bound |= {subject, end}
+        return [
+            triple[1] for triple in self.triples
+            if triple[1] in self.paths
+            and not {triple[0], triple[2]} & bound
+        ]
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -200,6 +226,7 @@ class Pattern(NamedTuple):
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
             tuple(r(v) for v in self.iris),
+            paths=self.paths,
         )
 
 
@@ -260,11 +287,14 @@ class SparqlPattern(ExpressionWalker):
             raise NotPushed("a relation that is not live at the endpoint")
         relation = self.relations[symbol]
         columns = tuple(self._variable() for _ in range(relation.arity))
-        iri = rdflib.URIRef(relation.iri).n3()
+        iri = rdflib.URIRef(relation.iri).n3() + relation.path
         triple = (columns[0], "a", iri) if relation.arity == 1 else (
             columns[0], iri, columns[1]
         )
-        return Pattern(columns, (triple,), iris=columns[1:] if relation.iri_values else ())
+        return Pattern(
+            columns, (triple,), iris=columns[1:] if relation.iri_values else (),
+            paths=(iri,) if relation.path else (),
+        )
 
     def _plain(self, relation):
         """The pattern of *relation*, if it is not aggregated yet."""
@@ -431,6 +461,7 @@ class SparqlPattern(ExpressionWalker):
                 joined.merged + pattern.merged,
                 joined.minus + pattern.minus,
                 joined.iris + pattern.iris,
+                paths=joined.paths + pattern.paths,
             )
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
@@ -456,6 +487,8 @@ class SparqlPattern(ExpressionWalker):
             right = self._plain(difference.relation_right)
         finally:
             self.negated = False
+        if right.paths:
+            raise NotPushed("a transitive closure in a negation")
         if not (left.named and right.named) or not left.columns or (
             dict(left.columns).keys() != dict(right.columns).keys()
         ) or right.filters or not all(
@@ -534,6 +567,11 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
+    if pattern.unbound_paths():
+        try:  # asked atom by atom, which tells what to bind
+            refuse_unbound_path(relation)
+        except EndpointError as error:
+            raise NotPushed(str(error)) from None
     if pattern.group:
         return _fetch_aggregation(relation, pattern)
     variables = list(dict.fromkeys(

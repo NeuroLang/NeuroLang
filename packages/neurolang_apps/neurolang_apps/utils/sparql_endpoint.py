@@ -343,6 +343,17 @@ LIVE_TRIPLES = {
     1: "?v0 a {iri} .",
     2: "?v0 {iri} ?v1 .",
 }
+#: The operator of the property path of a transitive closure (``+``, never
+#: ``*``: a path of no step matches terms the rules do not derive), and what
+#: the closure of an unbound relation is told to do (``path_unbound``).
+CLOSURE_PATH = "+"
+PATH_UNBOUND_REFUSED = "refuse"
+PATH_UNBOUND = (PATH_UNBOUND_REFUSED, "allow")
+PATH_REFUSED = (
+    "the transitive closure of <{iri}>+ is asked of {endpoint} only with one end "
+    "bound: bind a column to a constant in the query (a join with an atom "
+    "that binds nothing does not count), or set path_unbound: allow"
+)
 
 
 class LiveRelation(NamedTuple):
@@ -351,7 +362,10 @@ class LiveRelation(NamedTuple):
     with the *limits* the entry changes, as pairs; *unconfined* if it was
     registered by the server (an engine's own), which a confinement of the
     session does not bind; *iri_values* if it is a property declared
-    ``owl:ObjectProperty``, whose values are IRIs."""
+    ``owl:ObjectProperty``, whose values are IRIs; *path*, the operator of
+    the property path the relation is made of (``+``: the transitive
+    closure of the property, :meth:`LiveSet.closure`), none for the
+    property itself."""
 
     endpoint: str
     iri: str
@@ -359,6 +373,7 @@ class LiveRelation(NamedTuple):
     limits: tuple = ()
     unconfined: bool = False
     iri_values: bool = False
+    path: str = ""
 
 
 class LiveSet(OnDemandRelationalAlgebraSet):
@@ -388,6 +403,18 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             values, _limits(self.relation)["text_languages"]
         ) is not None
 
+    def closure(self):
+        """The live relation of the transitive closure of this property,
+        asked of its endpoint as the property path ``+``, if it is one of
+        IRIs and the entry has not set ``paths: false``."""
+        relation = self.relation
+        if (
+            relation.arity == 2 and relation.iri_values
+            and not relation.path and _limits(relation)["paths"]
+        ):
+            return LiveSet(relation=relation._replace(path=CLOSURE_PATH))
+        return None
+
     def rows(self, atoms):
         """The relation for the *atoms* of a body that read it, as a
         constant: the constants of the atoms are asked in the query, the
@@ -406,8 +433,8 @@ class LiveSet(OnDemandRelationalAlgebraSet):
         for arity in LIVE_TRIPLES:
             of_arity = {
                 s: r.relation for s, r in relations.items()
-                if r.relation.arity == arity
-            }
+                if r.relation.arity == arity and not r.relation.path
+            }  # a closure is no property: its rows are not batched
             rows.update(fetch_batch(of_arity))
         return {
             s: Constant[AbstractSet](
@@ -439,7 +466,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
                 limits["text_languages"], limits["loose_text_functions"],
             ).walk(plan)
             if len(pattern.triples) < 2 and not pattern.minus and not (
-                pattern.group
+                pattern.group or pattern.paths and pattern.named
             ) and not any(
                 isinstance(f, OfText) for _, f, _ in pattern.filters
             ):  # an atom alone is asked with its constants, not as a plan
@@ -548,18 +575,20 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     with the constants *bound* of its columns, as tuples of the values
     :func:`~nl_core.datalog.ontologies_parser.term_value` gives.
     """
+    values = live_values(bound, _limits(relation)["text_languages"])
+    if relation.path and not values:
+        refuse_unbound_path(relation)
     bindings, most = run_select(relation, lambda limit: LIVE_QUERY.format(
         columns=" ".join(f"?v{i}" for i in range(relation.arity)),
-        dataset=dataset_clause(relation),
-        values=live_values(bound, _limits(relation)["text_languages"]),
+        dataset=dataset_clause(relation), values=values,
         triples=LIVE_TRIPLES[relation.arity].format(
-            iri=rdflib.URIRef(relation.iri).n3()
+            iri=rdflib.URIRef(relation.iri).n3() + relation.path
         ),
         limit=limit,
     ))
     if len(bindings) > most:
         raise EndpointError(
-            f"<{relation.iri}> has more than {most} rows at "
+            f"<{relation.iri}>{relation.path} has more than {most} rows at "
             f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )
@@ -568,6 +597,15 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
             term_value(term_of(row[f"v{i}"])) for i in range(relation.arity)
         ) for row in bindings
     })
+
+
+def refuse_unbound_path(relation: LiveRelation) -> None:
+    """Raise EndpointError, telling to bind an end, if the entry of the
+    closure *relation* refuses it unbound (``path_unbound``)."""
+    if _limits(relation)["path_unbound"] == PATH_UNBOUND_REFUSED:
+        raise EndpointError(PATH_REFUSED.format(
+            iri=relation.iri, endpoint=relation.endpoint
+        ))
 
 
 def fetch_batch(relations) -> Dict[Symbol, set]:
@@ -753,6 +791,12 @@ def check_live(entry, options):
     if isinstance(entry.get("text_languages"), str):
         raise EndpointError("text_languages is a list of language tags, "
                             "not a string")
+    if not isinstance(limits["paths"], bool):
+        raise EndpointError(f"paths is true or false: {limits['paths']!r}")
+    if limits["path_unbound"] not in PATH_UNBOUND:
+        raise EndpointError(
+            f"path_unbound is one of {', '.join(PATH_UNBOUND)}"
+        )
     graphs = entry.get("graphs")
     if graphs is not None and not isinstance(graphs, list):
         raise EndpointError("graphs is a list of web addresses")

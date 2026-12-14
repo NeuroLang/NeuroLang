@@ -8,6 +8,7 @@ import warnings
 from collections import defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
 from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_expr.config import config
 from nl_core.datalog.range_restriction import (
     check_range_restriction,
@@ -800,6 +801,26 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             raise error.located(query=True) from None
         return query_expression
 
+    @staticmethod
+    def _query_bodies(predicate):
+        """The body of a query, in a tuple, if it is a front-end
+        expression, not the condition of a probabilistic query."""
+        if isinstance(predicate, fe.Expression):
+            return (predicate.expression,)
+        return ()
+
+    def _close_on_demand_paths(self, bodies=(), closures=None):
+        """Make, in the current scope, each predicate that is the transitive
+        closure of an on-demand relation that relation, read from its
+        source (see :mod:`~nl_core.datalog.transitive_closure`), before
+        the query of the *bodies* is rewritten and solved. The *closures*
+        are those :func:`~nl_core.datalog.transitive_closure.
+        on_demand_closures` gives, if already computed."""
+        if closures is None:
+            closures = on_demand_closures(self.program_ir, bodies)
+        for symbol, closure in closures.items():
+            self.program_ir.symbol_table[symbol.cast(closure.type)] = closure
+
     def _magic_sets_rewrite_query(
         self,
         head: Union[fe.Symbol, Tuple[fe.Expression, ...]],
@@ -835,6 +856,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             new_head = self.new_symbol()(*head)
         else:
             raise ValueError("Wrong head syntax")
+        self._close_on_demand_paths(self._query_bodies(predicate))
         query_expression = self._declare_query(new_head, predicate)
 
         try:

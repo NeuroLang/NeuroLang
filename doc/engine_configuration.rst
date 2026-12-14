@@ -765,6 +765,8 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
+   paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
+   path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
 
 A public endpoint ends a query on its own time limit and asks its clients
 for a name and some patience: Wikidata's query service stops a query at
@@ -821,6 +823,17 @@ REPL shows it in the log of the query that asked it, the records at the
 default ``log_level`` and above. A part of a body that is not asked in one
 query is logged too, with the reason (*not asked in one query (a join of
 columns by position, or a cross product)*), before its atoms are asked.
+
+A live property declared ``owl:ObjectProperty`` whose transitive closure the
+rules of a program define, ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
+T(y, z)`` (or ``T(x, z) :- T(x, y), p(y, z)``), with no other rule for
+``T``, is asked as the property path ``?x <p>+ ?y`` in one query, not
+derived round by round (``rdfs:subClassOf``, Wikidata's ``wdt:P279``, MeSH's
+``broaderDescriptor``); see :doc:`sparql_pushdown`.  A closure with neither
+end bound (by a constant, or by another atom of the body, which is joined to
+it) is an error that says to bind one, for the endpoint would enumerate the
+whole closure and may end it on its time limit; ``path_unbound: allow``
+asks it anyway, and ``paths: false`` leaves the rules to be evaluated here.
 
 The live relations that the rules of a program read without a constant, as
 the classes and properties a rule reads on every row of the ontology, are
