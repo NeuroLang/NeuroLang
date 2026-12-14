@@ -19,6 +19,108 @@ Unreleased
 
 **New features:**
 
+- Live SPARQL endpoints: an ``ontologies`` entry may define relations with
+  ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
+  (the columns), for what is no single class or property: Wikidata's entity
+  search (a ``SERVICE wikibase:mwapi``) gives the items a text names in one
+  request, so that an assistant need not guess a ``Q`` identifier.  A
+  template is asked with its constants in ``VALUES``, alone or as a group
+  joined with the other live atoms in one ``SELECT`` (its ``iris`` columns
+  count as IRIs for the join; never batched, closed or pushed in a
+  negation), its ``required`` columns must be bound (else it is asked alone
+  and the error says what to bind), and its variables count as bound for a
+  closure once they are.  Only a trusted entry has templates: an engine's
+  ``ontologies``, or the preset of the server's admin console for the
+  endpoint's address; the REPL's ``.ontology`` has no option for them.  The
+  assistant's ``describe`` says the text of a search is a constant to give,
+  ``search_values`` on a template searches its required columns, and a
+  refusal shows the endpoint's own error.  A *Wikidata* preset (twelve
+  ``wdt:`` properties and ``wikidata_search(text, entity)``) joins the Bgee,
+  Uberon and MeSH ones; the documentation of a live property takes the
+  labels of the triples of its CONSTRUCT first.
+
+- Live SPARQL endpoints: the transitive closure of a live property of IRIs
+  defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
+  T(y, z)`` (or ``T(x, y), p(y, z)``) is asked as the property path
+  ``?x <p>+ ?y``, in one request: a recursive class hierarchy (Wikidata's
+  ``wdt:P279``, ``rdfs:subClassOf``, MeSH's ``broaderDescriptor``) is no
+  longer read whole nor round by round.  A closure with neither end bound is
+  an error that says to bind one (``path_unbound: allow`` asks it anyway);
+  ``paths: false`` leaves the rules alone.
+
+- Live SPARQL endpoints, etiquette towards public ones (Wikidata, DBpedia):
+  a reply with as many rows as the endpoint's cap (``row_cap_header``,
+  ``X-SPARQL-MaxRows``) is an error, no longer a truncated answer taken for
+  whole; the ``User-Agent`` (``user_agent``) names NeuroLang and the entry
+  may change it; a 429 or 503 with a ``Retry-After`` is waited for
+  (``retry_after_max``) and asked again (``retries``); a join falls back to
+  its atoms only if the endpoint refuses it (an HTTP status of
+  ``refused_statuses``: 400, 413, 414, 422, 500, as Virtuoso and Blazegraph
+  reject a heavy query), or answers more than ``max_rows``, not on a timeout,
+  a dropped connection or a 429 or 503, which would spend its budget again.
+  A refused query of ``fetch_triples`` (400...) is now a ``QueryRefused``,
+  a ``ValueError``, instead of an ``HTTPError``.  A ``Retry-After`` that is
+  a date, negative or not finite is not waited for.
+
+- Exact test of a term corrected over the whole brain, in the
+  ``coordinate_meta_analysis`` engines: the builtin
+  ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
+  p-value, the null of the label permutations in closed form, with no floor
+  (``fdr_adjust`` for the false discovery rate, the default as in
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
+  more; the empirical p-value is kept below) so that p-values go under
+  ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+  al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map controlling the false discovery rate (the default) and one
+  corrected for the family-wise error (Bonferroni, when asked), by the exact
+  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
+  a permutation test.
+
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it, and so does the ``neurosynth`` example of
+  the query assistant (``p_fdr``), whose guidance says so.
+
+- Permutation (minP statistic) maps of a term, corrected for the family-wise
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
+  ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
+  b`` gives the label-permutation null of ``p_a_given_t`` for a term of
+  ``n_T`` studies (Nichols and Holmes, 2002).  The cost
+  and the rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
+  query: an engine declares the template ``add_resampling(name, choice,
+  scheme="subsample")``, and each size used, such as the number of studies of
+  a term, draws its replicates once, kept for the next query of that size.
+  ``resampling_options`` keeps the options of every resampling.
+
+- ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
+  keep ``k`` outcomes of the choice, without replacement, and weight the
+  others 0: with the uniform choice of a study and ``k`` the number of
+  studies of a term, ``RESAMPLE`` computes the label-permutation null of
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
+  drawn with the same seed are nested: each size is a valid null for its own
+  set, but the replicates of two sizes joined on ``b`` are not the
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
+
+- Ontologies: ``owl:equivalentClass`` (both directions for ELI class
+  expressions), ``owl:intersectionOf`` with any members in any order and
+  ``owl:propertyChainAxiom`` are read, as are ``rdfs:subClassOf`` axioms
+  whose left side is an ELI class expression, as ``∃S.T ⊑ U``.
+
 - Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
   and a literal of each of ``text_languages``, no longer also as a plain
   literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
@@ -606,6 +708,23 @@ Unreleased
 
 **Bug fixes:**
 
+- The assistant's check of arities accepts a rule defined with ``PROB``
+  used with its probability as a last column, as in
+  ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
+- The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
+  (they raised ``TypeError`` on a column).
+- Declaring a resampling again, with another seed or scheme, outside
+  ``nl.scope`` draws its replicates again (the query reused the old ones).
+- Ontologies: a ``unionOf`` in the filler of a restriction was read as an
+  intersection, it is now dropped with a warning; an ``owl:cardinality``
+  restriction is dropped with a warning too, it raised; and a class's triple
+  of rdf, rdfs or owl that is no annotation (``owl:disjointWith``) is a
+  structural fact, no longer a constraint on its instances.
+- Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
+  (default 5000, 0 for no limit) with a warning, and drops a rewriting
+  contained in one already found.
+- Ontologies: unknown restrictions (``hasSelf``) are dropped with a warning
+  instead of raising.
 - Live SPARQL endpoints: a class with a label loads live (it failed with
   "is bound already": the load made a rule of it, which the live relation
   replaces), and a live class with a subclass no longer crashes the REPL
@@ -614,6 +733,15 @@ Unreleased
   properties of the classes (``part of``, with its label), which it
   left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
   ontology.
+- Live SPARQL endpoints: a live relation shared by name with another live
+  endpoint (``rdfs_label``) answers from all of them, as the union of one
+  relation per endpoint, named by the second-level domain of its address
+  (``nih_rdfs_label``; a later endpoint of the same domain is named by its
+  whole address, and so is the earlier one if the later moves it), not
+  silently the first's. The shared name keeps the
+  documentation of the first endpoint's relation, which is documented under
+  its own name too. A join of two atoms that both read a shared name is not
+  pushed down as one ``SELECT``: each endpoint is asked per atom.
 
 **Performance:**
 

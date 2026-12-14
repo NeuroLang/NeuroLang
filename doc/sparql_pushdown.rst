@@ -31,9 +31,12 @@ Where it sits
 If the walker raises ``NotPushed`` (the reason is logged: *not asked in one
 query (...)*), the part is not asked as a whole and its atoms are asked one
 by one, by ``LiveSet.rows``, with their constants in ``VALUES``.  The same
-happens if the endpoint errors, times out, answers more than ``max_rows``
-rows, or answers a column of values of different types; the log then says
-*the join falls back to its atoms*.  An atom alone is not a plan: it is
+happens if the endpoint refuses the query (an HTTP status of ``refused_statuses``: 400, 413,
+414, 422, and 500, with which Virtuoso and Blazegraph reject a heavy query), answers more than
+``max_rows`` rows, or answers a column of values of different types; the log then says
+*the join falls back to its atoms*.  A timeout, a dropped connection, a rate limit (429, 503) or another
+failure of the endpoint does not: it is the error of the query, for asking the atoms
+would spend the time of the endpoint again.  An atom alone is not a plan: it is
 asked with its constants unless it has a text condition, a negation or an
 aggregation.
 
@@ -96,6 +99,10 @@ and SPARQL evaluates it, the endpoint joining on the shared variables.
      - ``GROUP BY (STR(?g) AS ?g0)`` with ``COUNT(DISTINCT STR(?v))``, if every
        filter of the body is a ``VALUES`` constant.  Another aggregation
        or an aggregation joined with something: ``NotPushed``.
+   * - a recursive pair of rules over a live property of IRIs
+       (:ref:`closure <pushdown-closure>`)
+     - one triple pattern ``?s <p>+ ?o``: the predicate of the pair is a
+       live relation carrying ``path="+"``.
    * - ``Projection``
      - the variables of ``SELECT DISTINCT``, plus those a filter reads.
    * - ``Union``, anything else
@@ -129,6 +136,48 @@ the ontology.  An aggregation counts by the text of terms
 texts; a flag ``?odd`` (``MAX(IF(isBlank(..) || isLiteral(..) && datatype
 not in (xsd:string, rdf:langString), 1, 0))``) says that some term is
 neither, and then the rows are asked and counted here.
+
+.. _pushdown-closure:
+
+Transitive closures
+-------------------
+
+The pair of rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y), T(y, z)``
+(or, left-linear, ``T(x, z) :- T(x, y), p(y, z)``), where ``p`` is a live
+property declared ``owl:ObjectProperty`` and ``T`` has no other rule, is
+recognised before the query is rewritten by magic sets and solved
+(``nl_core/datalog/transitive_closure.py``, ``TransitiveClosureRules``, a
+``PatternWalker`` over the rules of a predicate).  In the scope of the query
+``T`` is then a live relation of the same endpoint with ``path="+"``
+(``LiveSet.closure``); the rules are not evaluated.  The leaf stays a live
+relation, so ``PushToSources`` is unchanged: ``SparqlPattern`` writes it
+``?s <p>+ ?o``, and an atom alone (``LiveSet.rows``) asks the same with its
+constants in ``VALUES``.  ``wd:Q11081 wdt:P279+ ?c`` is one request, where
+the rules read the relation whole (5 M triples) or round by round.
+
+*Exactness.*  A SPARQL ``p+`` path matches the pairs of nodes joined by one
+step or more, as a set: the least fixpoint of the two rules, cycles
+included (``a`` is its own ancestor on a cycle, here and there).  ``+`` is
+used, never ``*``, whose zero-length paths match terms the rules do not
+derive.  The columns are IRIs, the property being declared
+``owl:ObjectProperty``; a property of literals is not rewritten, nor is a
+predicate with a third rule or a second rule of another shape.
+
+*Refusal.*  Unbound at both ends, a closure is the whole of it: Wikidata
+answers ``P31/P279*`` unanchored in about 51 s, near its limit of 60 s.  It
+is asked only if one of its ends is *bound*.  A variable is bound if it is
+a ``VALUES`` variable (a constant of an atom), is equal to a constant
+(``x == "..."`` binds), or is an end of a triple whose other end is bound:
+the binding is propagated along the triples of the pattern, closures
+included, from the constants, to a fixpoint.  So ``tc("a", y), tc(y, z)`` is
+one request, while ``tc(x, y), tc(y, z)``, or ``label(s, l), tc(s, d)``,
+where no variable is tied to a constant, is not: the closure is then
+``NotPushed``, asked alone, and raises an error that says to bind a column
+to a constant (set ``path_unbound: allow`` to ask it anyway).  A predicate
+negated in a rule of the program, or in the query, is not rewritten: its
+own rules are evaluated, as without the closure.  ``paths: false`` leaves
+all the rules alone.  ``show_rewritten`` shows the predicate of a closure as
+a constant, the relation it is made of.
 
 Worked examples
 ---------------
@@ -170,11 +219,76 @@ A count of the same kind, ``ans(t, count(c)) :- BFO_0000050(c, t) &
 this shape.)  A negated atom ``~UBERON_2(c)`` in a body adds
 ``MINUS { <the triples of the body> ?v1 a obo:UBERON_2 . }``.
 
+.. _pushdown-templates:
+
+Templates
+---------
+
+A relation an ``ontologies`` entry defines with ``templates`` (see
+:ref:`ontologies-from-an-endpoint`) is the set
+
+.. math::
+
+   R = \{(\bar v) : \mathit{pattern}(\bar v)\}
+
+of the solutions of its graph pattern, one column for each variable ``?v0``,
+``?v1``...  Asked with constants :math:`c_i` for some columns, it is
+:math:`\sigma_{\bar v_i = c_i}(R)` computed at the endpoint, the constants in
+``VALUES``: a ``VALUES`` joined to a pattern keeps the solutions whose variable
+is one of its terms, which is that selection (a text is its literals of
+``text_languages`` and the rows are compared by value again, as for any live
+relation).  The pattern is a group ``{ pattern }`` of the ``SELECT``, with its other
+variables renamed for each atom (``?t3_o``), so that two atoms of one template
+do not share them and its triples cannot capture a variable of another atom;
+its columns are joined with the others as those of a triple are, by a shared
+variable.  A column is an IRI only if the template says so (``iris``): a join
+on a column that may hold a literal is not pushed.  A template is never a
+property: no closure ``p+`` is made of it, ``batch_iris`` does not batch it,
+and in a negation it is ``NotPushed``.  A template alone is asked by
+``LiveSet.rows`` with its constants in ``VALUES``.
+
+A template with ``required`` columns (a ``SERVICE`` that searches a text) is
+asked only with each one in ``VALUES``, a constant of an atom, which precedes
+its group in the query; the other triples follow.  A required column that is
+unbound is ``NotPushed``: the atom is asked alone, which raises the error that
+says to bind a column to a constant.  The pre-filter of the text (``FILTER``
+of :class:`~neurolang_apps.utils.sparql_pushdown.Pattern`) is not written for
+such a column, Wikidata's ``mwapi`` service failing on it, and the rows are
+filtered here, as always.  The variables of a template with its required
+columns bound count as bound for a closure (``tc(e, c)`` after
+``wikidata_search('hippocampus', e)`` is one request).
+
+Required inputs are meant for constants: each constant of a required column
+is a search of the endpoint's service (and a text is three literals of
+``VALUES``).  A column bound to more than one constant in a join is
+``NotPushed``, and one bound by the chase to more than ``max_template_inputs``
+values (the bind join of ``bind_rows``), or by an atom alone to as many
+constants, is refused.  A template must also be written as it is sent: a
+graph pattern of balanced braces, the columns ``?v0``, ``?v1``... written
+plainly (no ``?v01``), its ``$x`` variables read as ``?x``.  An aggregation
+whose pattern has a template and a text filter on one of its required
+columns is ``NotPushed`` (the filter is not written for it, and an aggregate
+cannot be filtered again here): it is evaluated here.
+
+.. code-block:: sparql
+
+   SELECT DISTINCT ?v2 ?v5 WHERE {
+     VALUES ?v1 { "hippocampus"^^xsd:string "hippocampus"@en }
+     { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ;
+         wikibase:api "EntitySearch" ; mwapi:search ?v1 ; mwapi:language "en" .
+         ?v2 wikibase:apiOutputItem mwapi:item . } }
+     ?v2 <http://www.wikidata.org/prop/direct/P31> ?v5 .
+   } LIMIT 100001
+
+(``wikidata_search('hippocampus', e), P31(e, c)`` on Wikidata.)
+
 Configuration
 -------------
 
+``paths`` and ``path_unbound`` (:ref:`pushdown-closure`), ``templates``
+(:ref:`pushdown-templates`),
 ``text_languages``, ``loose_text_functions``, ``live_builtins`` (the text
-functions a live load adds to the engine), ``max_rows``, ``batch_iris``,
+functions a live load adds to the engine), ``max_rows``, ``max_template_inputs``, ``batch_iris``,
 ``timeout``, ``graphs`` (the ``FROM`` of every pushed ``SELECT``),
 ``log_level`` and ``log_characters`` of the ``ontologies`` entry,
 or of ``sparql_endpoint.yaml``, are described, with their defaults, in

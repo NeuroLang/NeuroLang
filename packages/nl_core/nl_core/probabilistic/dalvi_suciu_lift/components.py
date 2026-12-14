@@ -208,12 +208,13 @@ def symbol_or_deterministic_plan(rule, symbol_table):
             for atom in extract_logic_atoms(rule)
         )
         and _union_has_the_same_columns(
-            convert_to_pnf_with_dnf_matrix(rule)
+            matrix := MakeExistentialsImplicit().walk(
+                convert_to_pnf_with_dnf_matrix(rule)
+            )
         )
     ):
         free_vars = extract_logic_free_variables(rule)
-        rule = MakeExistentialsImplicit().walk(rule)
-        result = TranslateToNamedRA().walk(rule)
+        result = TranslateToNamedRA().walk(matrix)
         proj_cols = tuple(Constant(ColumnStr(v.name)) for v in free_vars)
         has_safe_plan = True
         res = rap.Support(rap.Projection(result, proj_cols))

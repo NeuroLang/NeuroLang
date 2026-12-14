@@ -9,7 +9,14 @@
 max_triples: 500000     # the most triples of a reply, else it is refused
 max_megabytes: 200      # the most megabytes of a reply, else it is refused
 timeout: 120            # seconds to wait for the endpoint
+user_agent: "NeuroLang (+https://github.com/NeuroLang/NeuroLang)"  # sent to the endpoint, which public endpoints (Wikidata, DBpedia) ask to identify the client
+retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
+retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
+retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
+refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
+row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
 max_rows: 100000        # the most rows a live relation asks of the endpoint
+max_template_inputs: 5  # the most constants a required column of a template (a search) is bound to, each a search of the endpoint's service; more is refused
 batch_iris: 1000        # classes or properties asked together in one query
 text_languages: [en]    # a text of a live query matches these language tags too
 graphs: []              # the graphs a live query reads (FROM); default: the FROM of the entry's query, else the endpoint's default graph
@@ -20,3 +27,6 @@ xml_head_bytes: 1024      # the bytes of the start of a reply looked at for xml_
 names: label            # how a live ontology's predicates are named, unless the entry sets names
 live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
 loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
+paths: true             # a recursive pair of rules over a live property of IRIs (T(x, y) :- p(x, y); T(x, z) :- p(x, y), T(y, z)) is asked of the endpoint as the property path p+; false: the rules are evaluated here
+path_unbound: refuse    # refuse: such a closure with neither end bound (not tied to a constant, directly or by the triples of the query) is an error; allow: it is asked anyway, which may exceed the endpoint's time limit
+templates: {}           # relations the entry defines by a SPARQL graph pattern of ?v0, ?v1... (the columns), as {name: {sparql: "?v0 <p> ?c . ?c <q> ?v1 .", doc: "what it says", required: [1], iris: [0]}}: only a trusted entry (an engine's ontologies, or the preset of the server's admin for the endpoint's address) has them, never a statement; a query asks a template with its constants in VALUES (alone, or as a group joined with the other live atoms in one SELECT), and required columns must be bound to constants; iris: the columns whose values are IRIs

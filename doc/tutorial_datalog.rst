@@ -1443,6 +1443,11 @@ Bayes factor above 4, in under a minute: ``ffa``, 8.92 [5.96, 13.64];
 ``fusiform face``, 7.34 [5.39, 10.23]; ``visual stream``, 4.50 [2.92, 7.09];
 ``fusiform``, 4.18 [3.73, 4.69].
 
+``RESAMPLE[perm_studies, n_T](pred(x)) = b`` takes the replicates of a
+subsample of ``n_T`` studies, such as the ``n_T`` studies of a term, from an
+engine's ``perm_studies`` of scheme ``subsample``: their measures are the
+permutation null of the measure of that set of studies.
+
 The replicates of a resampling are the same in every query, so that two
 measures computed on them can be compared replicate by replicate, joining
 them on ``b``:

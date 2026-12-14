@@ -14,7 +14,7 @@ document points to (owl.semanticweb.org) no longer resolves.
 (entailment, non-entailment, consistency, inconsistency, imports and
 not-OWL-feature tests), the ones kept here are the entailment and
 non-entailment tests whose premises use only what NeuroLang reads
-(``rdfs:subClassOf``; ``owl:someValuesFrom``, ``owl:allValuesFrom`` and
+(``rdfs:subClassOf`` with a named class as subclass; ``owl:someValuesFrom``, ``owl:allValuesFrom`` and
 ``owl:hasValue`` restrictions; ``owl:intersectionOf`` as a superclass;
 ``rdfs:subPropertyOf``, ``rdfs:domain``, ``rdfs:range``, ``owl:inverseOf``,
 ``owl:equivalentProperty``, ``owl:SymmetricProperty`` and

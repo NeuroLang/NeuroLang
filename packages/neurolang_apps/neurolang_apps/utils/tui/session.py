@@ -812,6 +812,11 @@ def cmd_ontology(app, arg: str) -> None:
         entry["endpoint"] = entry.pop("url")
         if "--live" in options:
             entry["live"] = True
+            # no option gives templates: only the server's admin does, for
+            # the address of a preset it trusts
+            entry["templates"] = sparql_endpoint.trusted_templates(
+                entry["endpoint"]
+            )
         source = sparql_endpoint.describe(entry)
     elif "--live" in options:
         _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "

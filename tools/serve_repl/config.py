@@ -21,7 +21,8 @@ PAGE = DOC / "_static" / "repl"
 #: The page's settings (settings.yaml, sparql) the admin console may change.
 SPARQL_RECORDS = ("records", "max_records")
 #: The fields of a preset of the endpoint form (settings.yaml, sparql.presets).
-PRESET_FIELDS = ("label", "url", "query", "description", "live")
+PRESET_FIELDS = ("label", "url", "query", "description", "live",
+                 "templates")
 
 
 LOGO = DOC / "_static" / "logo"
