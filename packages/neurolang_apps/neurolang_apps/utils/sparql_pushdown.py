@@ -29,8 +29,10 @@ from nl_expr.expressions import (
 )
 from .engine_registry import BUILTIN_SYMBOLS
 from .sparql_endpoint import (
-    EndpointError, LiveRelation, dataset_clause, iri_n3, literal_n3,
-    literals_n3, run_select, term_of, terms_n3,
+    COLUMN_VARIABLE, EndpointError, LiveRelation,
+    QueryRefused, dataset_clause, iri_n3, literal_n3, literals_n3,
+    map_variables, refuse_unbound_path, run_select, template_variables,
+    term_of, terms_n3,
 )
 
 #: What a join of live relations asks (:func:`fetch_pattern`).
@@ -157,7 +159,10 @@ class Pattern(NamedTuple):
     of properties declared ``owl:ObjectProperty`` (*iris*); a filter may
     be of the text of a variable (:class:`OfText`) or compare it with
     another variable (:class:`OtherColumn`); the *group* of the counts of
-    an aggregation (its groups and counts, as (name, variable) pairs).
+    an aggregation (its groups and counts, as (name, variable) pairs);
+    the *blocks* of the template relations (graph patterns written whole,
+    as the endpoint reads them), and the *inputs* of those, the variables
+    that are asked bound to constants only.
     """
 
     columns: tuple
@@ -169,6 +174,45 @@ class Pattern(NamedTuple):
     minus: tuple = ()
     iris: tuple = ()
     group: tuple = ()
+    paths: tuple = ()
+    blocks: tuple = ()
+    inputs: tuple = ()
+
+    def unbound_inputs(self):
+        """The *inputs* that are not in ``VALUES``: a constant of an atom
+        is."""
+        bound = {v for v, _ in self.values}
+        return [v for v in self.inputs if v not in bound]
+
+    def unbound_paths(self):
+        """The predicates of the *paths* (transitive closures of live
+        properties, written as their property path) of the triples with
+        neither end bound. A variable is bound if it is in ``VALUES``,
+        equal to a constant, or an end of a triple whose other end is
+        bound: a chain of triples back to a constant; the variables of a
+        template are bound if its inputs are."""
+        bound = {v for v, _ in self.values} | {
+            v for v, function, constant in self.filters
+            if function is eq_.value and not isinstance(
+                constant, OtherColumn
+            )
+        }
+        for block in self.blocks:  # what a template gives, if it has its
+            variables = {"?" + v for v in template_variables(block)}
+            inputs = {v for v in self.inputs if v in variables}
+            if inputs and inputs <= bound:  # the search of a constant
+                bound |= variables
+        size = None
+        while size != len(bound):
+            size = len(bound)
+            for subject, _, end in self.triples:
+                if subject in bound or end in bound:
+                    bound |= {subject, end}
+        return [
+            triple[1] for triple in self.triples
+            if triple[1] in self.paths
+            and not {triple[0], triple[2]} & bound
+        ]
 
     def is_iri(self, variable):
         """Whether *variable* is an IRI (or a blank node), not a literal:
@@ -200,6 +244,12 @@ class Pattern(NamedTuple):
             tuple(r(v) for v in self.merged) + (new,),
             tuple(m.renamed(old, new) for m in self.minus),
             tuple(r(v) for v in self.iris),
+            paths=self.paths,
+            blocks=tuple(
+                map_variables(b, lambda v: new[1:] if "?" + v == old else v)
+                for b in self.blocks
+            ),
+            inputs=tuple(r(v) for v in self.inputs),
         )
 
 
@@ -260,11 +310,29 @@ class SparqlPattern(ExpressionWalker):
             raise NotPushed("a relation that is not live at the endpoint")
         relation = self.relations[symbol]
         columns = tuple(self._variable() for _ in range(relation.arity))
-        iri = rdflib.URIRef(relation.iri).n3()
+        if relation.template:  # its own variables are this atom's
+            self.fresh += 1
+            names = {COLUMN_VARIABLE.format(index=i): c[1:]
+                     for i, c in enumerate(columns)}
+            return Pattern(
+                columns, (), blocks=(map_variables(
+                    relation.template, lambda v: names.get(
+                        v, f"t{self.fresh}_{v}"
+                    )
+                ),),
+                iris=tuple(c for i, c in enumerate(columns)
+                           if i in relation.iris),
+                inputs=tuple(c for i, c in enumerate(columns)
+                             if i in relation.required),
+            )
+        iri = rdflib.URIRef(relation.iri).n3() + relation.path
         triple = (columns[0], "a", iri) if relation.arity == 1 else (
             columns[0], iri, columns[1]
         )
-        return Pattern(columns, (triple,), iris=columns[1:] if relation.iri_values else ())
+        return Pattern(
+            columns, (triple,), iris=columns[1:] if relation.iri_values else (),
+            paths=(iri,) if relation.path else (),
+        )
 
     def _plain(self, relation):
         """The pattern of *relation*, if it is not aggregated yet."""
@@ -431,6 +499,9 @@ class SparqlPattern(ExpressionWalker):
                 joined.merged + pattern.merged,
                 joined.minus + pattern.minus,
                 joined.iris + pattern.iris,
+                paths=joined.paths + pattern.paths,
+                blocks=joined.blocks + pattern.blocks,
+                inputs=joined.inputs + pattern.inputs,
             )
             for i, (name, _) in enumerate(pattern.columns):
                 left = dict(both.columns[:size]).get(name)
@@ -456,6 +527,9 @@ class SparqlPattern(ExpressionWalker):
             right = self._plain(difference.relation_right)
         finally:
             self.negated = False
+        if right.paths or right.blocks:
+            raise NotPushed("a transitive closure or a template in a "
+                            "negation")
         if not (left.named and right.named) or not left.columns or (
             dict(left.columns).keys() != dict(right.columns).keys()
         ) or right.filters or not all(
@@ -534,7 +608,26 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if not names or not all(map(pattern.is_iri, pattern.merged)):
         raise NotPushed("nothing to select, or a join on a column that may "
                         "hold a literal")
+    if pattern.unbound_paths():
+        try:  # asked atom by atom, which tells what to bind
+            refuse_unbound_path(relation)
+        except EndpointError as error:
+            raise NotPushed(str(error)) from None
+    unbound = pattern.unbound_inputs()
+    if unbound:  # asked atom by atom, which tells what to bind
+        raise NotPushed("a template with an input column not bound to a "
+                        "constant")
+    crowded = [v for v in pattern.inputs if len(
+        {t for u, t in pattern.values if u == v}
+    ) > 1]
+    if crowded:  # each constant is a search of the endpoint
+        raise NotPushed("a template input bound to more than one constant")
     if pattern.group:
+        if pattern.blocks and any(
+            v in pattern.inputs and isinstance(f, OfText)
+            for v, f, _ in pattern.filters
+        ):  # that filter is not asked, and the counts are not filtered here
+            raise NotPushed("an aggregation filtered on a template input")
         return _fetch_aggregation(relation, pattern)
     variables = list(dict.fromkeys(
         [v for _, v in pattern.columns] + [
@@ -550,7 +643,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
         ),
     )
     if len(bindings) > most:  # each atom may still be within the cap
-        raise EndpointError(f"more than {most} rows (max_rows)")
+        raise QueryRefused(f"more than {most} rows (max_rows)")
     rows = {
         tuple(term_value(term_of(row[v[1:]])) for v in variables)
         for row in bindings
@@ -558,7 +651,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if any(len({type(row[i]) for row in rows}) > 1
            for i in range(len(variables))):
         # atom by atom, the column is typed from the rows of each atom
-        raise EndpointError("a column of values of different types")
+        raise QueryRefused("a column of values of different types")
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
@@ -597,13 +690,13 @@ def _fetch_aggregation(relation, pattern):
         ),
     )
     if len(bindings) > most:
-        raise EndpointError(f"more than {most} groups (max_rows)")
+        raise QueryRefused(f"more than {most} groups (max_rows)")
     if any(
         "odd" not in row or term_value(term_of(row["odd"]))
         for row in bindings
         if all(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
     ):  # a row of no count is no group, whatever its ?odd
-        raise EndpointError("a term that is neither an IRI nor a text")
+        raise QueryRefused("a term that is neither an IRI nor a text")
     rows = {
         tuple(term_value(term_of(row[k[1:]])) for k in keys)
         + tuple(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
@@ -622,9 +715,14 @@ def _where(pattern: Pattern) -> str:
         f"VALUES {v} {{ {iri} }} " for v, iri in sorted(set(pattern.values))
     )  # one per pair: SPARQL joins them, two conditions on a variable are
     # both to hold
-    triples = " ".join(" ".join(triple) + " ." for triple in pattern.triples)
+    triples = "".join(f"{{ {block} }} " for block in pattern.blocks) + " ".join(
+        " ".join(triple) + " ." for triple in pattern.triples
+    )  # a template first: the search is what the other triples are asked of
     filters = ""
+    inputs = set(pattern.inputs)
     for v, f, c in pattern.filters:
+        if v in inputs:  # a text a template searches: Wikidata's service
+            continue  # fails if it is filtered; the rows are, afterwards
         if isinstance(f, OfText):
             filters += _text_filter(pattern, v, f, c)
             continue

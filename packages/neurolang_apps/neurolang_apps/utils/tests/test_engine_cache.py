@@ -565,11 +565,11 @@ def test_the_tables_of_an_atlas_are_read_mapped_by_the_next_build(
     assert not np.asarray(container.iloc[:, 1].array).flags.writeable
 
 
-def test_prebuild_writes_the_tables_of_the_browser_the_arrow_files_hold(
+def test_prebuild_writes_the_tables_the_arrow_files_hold(
     engine, finds
 ):
-    """The tables of the browser's bundle are all written, even those of
-    which an Arrow file is kept, which the browser does not read."""
+    """The tables are all written, even those of which an Arrow file is
+    kept, which the prebuild does not read."""
     engine_registry.build_engine("e", engine)
     engine_cache.clear(engine, "e")
     assert len(engine_cache.prebuild("e", engine)) == 2
@@ -615,7 +615,7 @@ def test_a_table_is_computed_without_a_program_keeping_tables(tmp_path):
         pass
 
     program = Program()
-    # nor are its parameters computed (in a browser)
+    # nor are its parameters computed
     assert engine_cache.keep_table(
         program, "t", [], lambda: pytest.fail("named"), lambda: frame
     ) is frame

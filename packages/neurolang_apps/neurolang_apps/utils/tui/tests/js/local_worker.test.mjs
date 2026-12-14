@@ -74,7 +74,7 @@ test("the events of the server go to the page", () => {
   assert.deepEqual(posted, [{ type: "agent", event: "ask" }]);
 });
 
-test("a query is answered as worker.js answers it", async () => {
+test("a query is answered with its reply", async () => {
   assert.deepEqual(await send({ id: 3, text: "ans(x) :- r(x)" }), [{ type: "reply", id: 3, html: "ans(x) :- r(x)", failed: false }]);
   const [failed] = await send({ id: 4, text: "boom" });
   assert.equal(failed.failed, true);

@@ -595,7 +595,7 @@ engines:
       activates the voxels within {kernel_radius_mm} mm of its peaks.
     requires_mni_mask: true
     use_base_symbols: true
-    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold]
+    builtins: [exp, log, startswith, lcase, t_pvalue, fdr_threshold, fdr_adjust, fdr_adjusted, hypergeometric_pvalue, gpd_fit, gpd_pvalue]
     python_init_options:
       # Peaks whose coordinate space is neither MNI nor Talairach
       # (Neurosynth's UNKNOWN: 53,878 peaks of 1,832 studies; NeuroStore's
@@ -640,6 +640,18 @@ engines:
       tian:
         activated: {predicate_name: tian_activated}
         covered: {predicate_name: tian_covered}
+    # The fact fwe_tie_tolerance is the tolerance under which two
+    # statistics of a permutation test tie: hits are 0 or 1, so statistics
+    # are equal only up to the float precision, and a tie counts as
+    # exceeding.  It is written once here, for the queries of
+    # doc/tutorial_neurosynth_tests.rst, rather than in each of them.
+    # The fact gpd_tail_fraction is the fraction of the permutation maxima
+    # whose tail the generalized Pareto fit takes: Knijnenburg et al. and
+    # Winkler et al. fit the top of the permutation distribution.
+    # The fact gpd_min_exceedances is the least number of maxima above the
+    # threshold for the fit to be used, and the empirical p-value is kept
+    # below it: the 250 of the default of permApprox (Peschel et al.,
+    # 2026), after Knijnenburg et al.
     datalog_init: |
       study_with_peaks(s) :- peak_reported(i, j, k, s).
       mentions(s, t) :- term_in_study_tfidf(s, t, v), (v > 0.03)
@@ -649,6 +661,9 @@ engines:
       activated(i, j, k, s) :- brain_mask(i, j, k) & peak_reported(i1, j1, k1, s) & (EUCLIDEAN(i, j, k, i1, j1, k1) <= {kernel_radius_voxels})
       p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
       p_term(t, PROB) :- term_in_study(s, t) & selected_study(s)
+      fwe_tie_tolerance(0.000000001)
+      gpd_tail_fraction(0.1)
+      gpd_min_exceedances(250)
       term_studies(t, count(s)) :- term_in_study(s, t)
       p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))
       p_any_voxel_given_t(t, PROB) :- (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s)) // (term_in_study(s, t) & selected_study(s))
@@ -679,6 +694,17 @@ engines:
         choice: selected_study
         n: 500
         scheme: bayesian
+        seed: 0
+      # The label-permutation null of a term, to correct its map over the
+      # whole brain: a template, its size written in the query,
+      # RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) = b, with n_T the
+      # number of studies of the term.  Each of the 100 replicates keeps a
+      # random n_T of the studies.  The cost on the whole brain is in
+      # doc/tutorial_neurosynth_tests.rst.
+      perm_studies:
+        choice: selected_study
+        n: 100
+        scheme: subsample
         seed: 0
     # The query decoding an image (.image loads a NIfTI image as one), from
     # the probability that each of its voxels is active,
@@ -950,6 +976,14 @@ engines:
           confidence intervals: RESAMPLE[boot_studies](pred(x)) = b is
           pred(x), any rule over PROB of selected_study, on replicate b
         arguments: [replicate, study, weight]
+      perm_studies:
+        description: >
+          Replicates b of a random subset of the studies, of the size
+          written in the query, for the permutation null of a term:
+          RESAMPLE[perm_studies, n](p_a(i, j, k, x)) = b is p_a(i, j, k,
+          x) over n studies drawn at random, on replicate b; slow
+          (minutes on the whole brain), the exact test
+          hypergeometric_pvalue is preferred
       voxel:
         description: "Every voxel index (i, j, k) of the MNI template grid"
         arguments:
@@ -1198,7 +1232,7 @@ engines:
   neurosynth:
     extends: coordinate_meta_analysis
     # The name of the engine on the REPL page, which offers the engines
-    # with one (doc/make_repl_bundle.py reads it here, not inherited).
+    # with one (serve_repl reads it here, not inherited).
     label: "Neurosynth"
     description: >
       Neurosynth database — forward and reverse inference over
@@ -1533,11 +1567,6 @@ engines:
       - url: https://raw.githubusercontent.com/freesurfer/freesurfer/18761d34d14d62216ec1ca3b0056fb9b04ea2f59/distribution/FreeSurferColorLUT.txt
         md5: ce7f38b53a507ac1990e0795353417d7
         dest: tracts/fs
-    # The tractogram of the bundle of the REPL: the file path is replaced in
-    # the bundle's data directory by subsample of its streamlines drawn at
-    # random (seed), each thinned to every step-th point
-    # (doc/make_repl_bundle.py)
-    tractogram: {path: tracts/iit/IIT3mean.tck, subsample: 15000, step: 3, seed: 0}
     datalog_init: |
       .load_tractogram("iit", "tracts/iit/IIT3mean.tck", space="MNI152")
       .load_atlas("fs", "tracts/fs/IIT3mean_desikan_2009.nii.gz", "tracts/fs/FreeSurferColorLUT.txt", kind="freesurfer", space="MNI152")
@@ -1572,9 +1601,7 @@ engines:
       index the tractogram by it and import the bundles of tract_querier's
       freesurfer_queries.qry, so that ans(x) :- uf(x, "left") and .view work
       at the prompt. The files are read relative to the data directory,
-      from which datalog_init runs. The entry tractogram tells the bundle of
-      the REPL in the browser how to subsample the file it ships in its
-      place, so that this program is the same there.
+      from which datalog_init runs.
 
   neurostore_tracts:
     extends: [neurostore, meta_analysis_tracts]
@@ -1632,9 +1659,6 @@ engines:
       - url: https://raw.githubusercontent.com/freesurfer/freesurfer/18761d34d14d62216ec1ca3b0056fb9b04ea2f59/distribution/FreeSurferColorLUT.txt
         md5: ce7f38b53a507ac1990e0795353417d7
         dest: tracts/fs
-    # The bundle of the REPL ships a subsample (the points are already
-    # compressed: every point kept)
-    tractogram: {path: tracts/disconnectome7t/disconnectome7t.tck, subsample: 15000, step: 1, seed: 0}
     datalog_init: |
       .load_tractogram("d7t", "tracts/disconnectome7t/disconnectome7t.tck", space="MNI152")
       .load_atlas("fs", "tracts/disconnectome7t/disconnectome7t_wmparc.nii.gz", "tracts/fs/FreeSurferColorLUT.txt", kind="freesurfer", space="MNI152")

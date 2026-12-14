@@ -1,5 +1,7 @@
+import warnings
 from itertools import permutations, product
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
@@ -17,6 +19,7 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import (
     ExtractFreeVariablesWalker,
+    extract_conjuncts,
     extract_logic_free_variables,
 )
 from nl_expr.logic.transformations import (
@@ -24,7 +27,12 @@ from nl_expr.logic.transformations import (
     LogicExpressionWalker,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
-from .expression_processing import extract_logic_atoms
+from .expression_processing import (
+    conjunct_if_needed,
+    extract_logic_atoms,
+    extract_logic_predicates,
+)
+from ..probabilistic.containment import is_contained_rule
 from .constraints_representation import open_world_negations
 from .ontologies_parser import RightImplication
 
@@ -60,10 +68,11 @@ def constraints_that_can_hold(constraints, holds):
 
 def valued_rules(constraints, holds, rules):
     """
-    Return the ``rules`` without an atom over a consequent of the
-    ``constraints`` that has no values, the predicates with values, from
-    ``holds`` and the heads of these rules, and the constraints without
-    existential variables that can hold from them.
+    Return the ``rules`` without a positive atom over a consequent of the
+    ``constraints`` that has no values, and without the negated atoms over
+    them, which hold, the predicates with values, from ``holds`` and the
+    heads of these rules, and the constraints without existential
+    variables that can hold from them.
     """
     without_existentials = {
         name: {s for s in sigmas if not _existential_variables(s)}
@@ -78,8 +87,20 @@ def valued_rules(constraints, holds, rules):
             for sigma in sigmas if sigma.consequent.functor.name not in full
         } - valued
         kept = [
-            rule for rule in rules if not unvalued & {
-                atom.functor for atom in extract_logic_atoms(rule.antecedent)
+            rule.apply(rule.consequent, conjunct_if_needed(tuple(
+                conjunct for conjunct in extract_conjuncts(rule.antecedent)
+                if not (
+                    isinstance(conjunct, Negation)
+                    and unvalued & {
+                        atom.functor
+                        for atom in extract_logic_atoms(conjunct)
+                    }
+                )
+            )))
+            for rule in rules if not unvalued & {
+                predicate.functor
+                for predicate in extract_logic_predicates(rule.antecedent)
+                if isinstance(predicate, FunctionApplication)
             }
         ]
         heads = {
@@ -93,9 +114,16 @@ def chase_rules(constraints, holds, rules, edb):
     """
     Return ``rules`` with, as Datalog rules, the ``constraints`` without
     existential variables that can hold from ``holds`` and that ``rules``
-    depend on, as ``valued_rules`` keeps them. A predicate of ``edb`` these
-    derive is replaced by a copy of its facts, as a rule cannot derive
-    into it.
+    depend on, as ``valued_rules`` keeps them. A predicate these derive that
+    is in ``edb``, those with facts, extensional or probabilistic, or that
+    no rule of ``rules`` defines is replaced by a fresh one, which copies
+    its facts if it has them: a rule cannot derive into them.
+
+    Returns
+    -------
+    tuple of Implication, dict of str to Symbol
+        the rules, and the fresh predicate replacing each predicate, by
+        name.
     """
     rules, _, full = valued_rules(constraints, holds, rules)
     chase, seen, todo = [], set(), list(rules)
@@ -112,15 +140,19 @@ def chase_rules(constraints, holds, rules, edb):
     heads = {
         rule.consequent.functor: rule.consequent for rule in rules + chase
     }
-    copies = {p.name: Symbol.fresh() for p in heads if p in edb}
+    defined = {rule.consequent.functor for rule in rules}
+    copies = {
+        p.name: Symbol.fresh() for p in heads if p in edb or p not in defined
+    }
     copy_rules = []
     for name, copy in copies.items():
-        args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
-        copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
+        if Symbol(name) in edb:
+            args = tuple(Symbol.fresh() for _ in heads[Symbol(name)].args)
+            copy_rules.append(Implication(copy(*args), Symbol(name)(*args)))
     return tuple(
         ReplaceSymbolWalker(copies).walk(Union(tuple(rules) + tuple(chase)))
         .formulas
-    ) + tuple(copy_rules)
+    ) + tuple(copy_rules), copies
 
 
 class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
@@ -169,12 +201,17 @@ def _repeated_functors(q):
 
 
 def _chased_only(sigma):
-    """Whether the body of ``sigma`` has two atoms of its head's predicate,
-    as ``p(x, y) ∧ p(y, z) → p(x, z)``: a rewriting with it never ends."""
-    return sum(
-        atom.functor == sigma.consequent.functor
-        for atom in extract_logic_atoms(sigma.antecedent)
-    ) > 1
+    """Whether a rewriting with ``sigma`` never ends: its body has two
+    atoms of its head's predicate, as ``p(x, y) ∧ p(y, z) → p(x, z)``, or
+    one with a variable out of the head, as ``S(x, y) ∧ U(y) → U(x)``,
+    which each rewriting step renews."""
+    same = [
+        atom for atom in extract_logic_atoms(sigma.antecedent)
+        if atom.functor == sigma.consequent.functor
+    ]
+    return len(same) > 1 or any(
+        set(atom.args) - set(sigma.consequent.args) for atom in same
+    )
 
 
 def _instance(general, atom):
@@ -338,7 +375,8 @@ class OntologyRewriter:
     on the named values, as the chase applied them as rules. They then
     rewrite only atoms with a variable not in the rule's head, the only
     ones that can stand for a value an existential introduces.
-    Transitivity is left to the chase.
+    The constraints ``_chased_only`` selects, as transitivity, are left
+    to the chase.
 
     With ``holds``, the predicates with facts or rules, a rewriting with
     an atom that is never rewritten and has no values is left out, with
@@ -382,11 +420,16 @@ class OntologyRewriter:
         """Algorithm based on the one proposed in
         G. Gottlob, G. Orsi, and A. Pieris,
         “Query Rewriting and Optimization for Ontological Databases,”
-        ACM Transactions on Database Systems, vol. 39, May 2014."""
+        ACM Transactions on Database Systems, vol. 39, May 2014.
+
+        Stops with a warning after ``[ONTOLOGIES] max_rewritings`` queries."""
+        limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
+        found = {}
         for t in self.query.formulas:
             Q_rew.add((t, "r", "u"))
+            self._register(found, t)
 
         Q_temp = set({})
         Q_explored = set({})
@@ -405,10 +448,13 @@ class OntologyRewriter:
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
                         if (
-                            self._is_new_rewriting(new_q0, Q_rew, Q_explored)
+                            self._is_new_rewriting(
+                                new_q0, Q_rew, Q_explored, found
+                            )
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "r", "u"))
+                            self._register(found, new_q0)
                     if sigma.consequent.functor not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
@@ -421,9 +467,18 @@ class OntologyRewriter:
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "f", "u"))
+                            self._register(found, new_q0)
 
                 Q_rew.remove(q)
                 Q_explored.add(q[0])
+                if 0 < limit <= len(Q_explored):
+                    warnings.warn(
+                        f"The rewriting of a query with the constraints of "
+                        f"the ontologies was cut after {limit} queries "
+                        f"([ONTOLOGIES] max_rewritings): its answers are "
+                        f"sound for positive queries but may be incomplete."
+                    )
+                    return Q_explored | {q[0] for q in Q_rew}
 
         return Q_explored
 
@@ -655,8 +710,45 @@ class OntologyRewriter:
 
         return list_q0
 
-    def _is_new_rewriting(self, new_q0, Q_rew, Q_explored):
-        return (new_q0, "r", "u") not in Q_rew and (new_q0, "r", "e",) not in Q_explored
+    def _is_new_rewriting(self, new_q0, Q_rew, Q_explored, found):
+        return (
+            (new_q0, "r", "u") not in Q_rew
+            and (new_q0, "r", "e",) not in Q_explored
+            and not self._subsumed(new_q0, found)
+        )
+
+    @staticmethod
+    def _signature(q):
+        """The predicate of the head of ``q`` and those of its body."""
+        return (
+            q.consequent.functor,
+            frozenset(
+                atom.functor for atom in extract_logic_atoms(q.antecedent)
+            ),
+        )
+
+    @staticmethod
+    def _register(found, q):
+        """Add ``q`` to the queries ``found``, under the least used of the
+        predicates of its body."""
+        head, functors = OntologyRewriter._signature(q)
+        key = min(functors, key=lambda f: len(found.get(f, ())), default=None)
+        found.setdefault(key, []).append((head, functors, q))
+
+    @staticmethod
+    def _subsumed(new_q0, found):
+        """Whether a query found maps homomorphically into ``new_q0``:
+        ``new_q0`` is contained in it and adds no answer to the union of
+        the rewritings.  A homomorphism maps each atom to one of the same
+        predicate, so it is searched only among the queries found under a
+        predicate of ``new_q0``, and with all of theirs in it."""
+        head, functors = OntologyRewriter._signature(new_q0)
+        return any(
+            q_head == head and q_functors <= functors
+            and is_contained_rule(q, new_q0)
+            for key in (None, *functors)
+            for q_head, q_functors, q in found.get(key, ())
+        )
 
     def factorization_step(self, q0, sigma):
         """Unify the atoms of ``q0`` that ``sigma`` factorizes, in all of
@@ -816,9 +908,12 @@ class OntologyRewriter:
         return var in q.consequent._symbols
 
     def _is_shared(self, a, q):
+        """Whether ``a`` occurs more than once in ``q``, whose body counts as
+        a set of atoms."""
         if isinstance(q, NaryLogicOperator):
             count = sum(
-                a == var for term in q.formulas for var in _arguments(term)
+                a == var for term in set(q.formulas)
+                for var in _arguments(term)
             )
         else:
             count = sum(a == term for term in q.args)

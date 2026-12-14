@@ -19,7 +19,6 @@ are never sent; the home directory is written ``~`` in the texts.
 
 import json
 import os
-import sys
 import time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -116,10 +115,6 @@ class FeedbackClient:
         self, url: str, user: str = "", say: Callable = print,
         transport=None,
     ):
-        if transport is None and sys.platform == "emscripten":
-            from .browser import BrowserTransport
-
-            transport = BrowserTransport()
         self.url = url
         self.user = user
         self.say = say

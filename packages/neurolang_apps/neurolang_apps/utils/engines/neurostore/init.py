@@ -177,8 +177,7 @@ def fetch_neurostore_dir(data_dir: Path, release_listing_ttl_hours=0) -> Path:
 
     The network is asked only for a listing older than
     *release_listing_ttl_hours* (see the module documentation), and, without
-    it, the newest downloaded release matching the request is used. In a
-    browser (Pyodide) the release is the one that came with the page.
+    it, the newest downloaded release matching the request is used.
     """
     version = os.environ.get(RELEASE_ENV_VAR, "latest")
     root = Path(data_dir) / "neurostore"
@@ -229,9 +228,8 @@ def study_identifiers(
     thousand (700 MB, a few minutes): the rows of the studies of the release
     are kept in the data directory (``neurostore/RELEASE-studies.parquet``)
     and read by the next builds. Without the network, the table is empty
-    with a warning, and asked for at the next build; in a browser, it is
-    the one that came with the page. *fetch*, which returns the JSON of a
-    URL, replaces the requests (in tests).
+    with a warning, and asked for at the next build. *fetch*, which returns
+    the JSON of a URL, replaces the requests (in tests).
     """
     path = Path(data_dir) / "neurostore" / f"{release}-studies.parquet"
     columns = ["study_id", "pmid", "doi", "year"]

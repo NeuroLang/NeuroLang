@@ -333,6 +333,22 @@ def test_arity_errors_skip_iris_and_read_prefixed_names(nl):
     ]
 
 
+def test_arity_errors_count_the_probability_of_a_prob_rule(nl):
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.7, "b")], name="chance"
+    )
+    nl.execute_datalog_program("p_a(x, PROB(x)) :- chance(x)")
+    # the probability is a column of the rule, but not of the fact
+    assert arity_errors(nl, "ans(x, p) :- p_a(x, p)") == []
+    assert arity_errors(nl, "ans(x) :- chance(x)") == []
+    assert arity_errors(nl, "ans(x) :- p_a(x)") == [
+        "p_a has 2 columns, not 1: use it as p_a/2"
+    ]
+    assert arity_errors(nl, "ans(x, p) :- chance(x, p)") == [
+        "chance has 1 columns, not 2: use it as chance/1"
+    ]
+
+
 @pytest.mark.parametrize("query, message", [
     ("n(c) :- AGGREGATE[](mentions(s, t), study(s) @ count(s)) = c\n"
      "ans(c) :- n(c)", "takes a single atom"),
@@ -484,10 +500,10 @@ def test_a_predicate_the_engine_leaves_out_is_not_available(nl):
         nl, "ans(i, j, k, u) :- uniformity('pain', i, j, k, u)", "datalog"
     )
     assert not result.ok
-    assert "uniformity is not available in the browser" in result.message
+    assert "uniformity is not available" in result.message
     assert "has no facts or rules" not in result.message
     described = EngineContext(nl).describe("uniformity")
-    assert "uniformity is not available in the browser" in described
+    assert "uniformity is not available" in described
 
 
 @pytest.mark.skipif(

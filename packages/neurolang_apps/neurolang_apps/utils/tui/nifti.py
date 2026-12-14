@@ -2697,8 +2697,7 @@ def _tell_decoding(app, name: str, probable: bool, voxels: str) -> None:
     if missing:
         app.console.print(
             "The engine cannot decode the image: it has no "
-            f"{', '.join(missing)} (in the browser, add ?engine=full to the "
-            "address).", style="yellow", markup=False,
+            f"{', '.join(missing)}.", style="yellow", markup=False,
         )
         return
     if not probable:

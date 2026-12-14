@@ -28,7 +28,8 @@ from neurolang.frontend.datalog.standard_syntax import query_symbol
 from neurolang.frontend.error_formatting import format_error
 from nl_core.datalog import Union
 from nl_core.datalog.expression_processing import (
-    extract_logic_free_variables, is_aggregation_predicate,
+    extract_logic_atoms, extract_logic_free_variables,
+    is_aggregation_predicate,
     order_conjunction_by_shared_variables,
 )
 from nl_core.datalog.expressions import (
@@ -44,6 +45,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.expression_walker import (
     PatternWalker, ReplaceSymbolsByConstants, add_match,
 )
+from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Query, Symbol,
 )
@@ -234,10 +236,17 @@ def arity_errors(nl, datalog: str) -> list:
         if info is None or info.kind == "function" or info.arity is None:
             continue
         used = _argument_count(datalog, match.end() - 1)
-        if used != info.arity:
+        if info.probabilistic and info.kind != "probabilistic":
+            # a rule defined with PROB is used with its probability as
+            # a last column; the engine rejects it without
+            expected = info.arity + 1
+            usage = f"{info.name}/{expected}"
+        else:
+            expected, usage = info.arity, info.signature()
+        if used != expected:
             errors.append(
-                f"{info.name} has {info.arity} columns, not {used}: "
-                f"use it as {info.signature()}"
+                f"{info.name} has {expected} columns, not {used}: "
+                f"use it as {usage}"
             )
     return list(dict.fromkeys(errors))
 
@@ -283,7 +292,15 @@ def aggregation_errors(text: str) -> list:
 
 def error_message(nl, exc: BaseException, text: str, language: str) -> str:
     """Return the error *exc* of the query *text* formatted as for users."""
+    from neurolang_apps.utils.sparql_endpoint import (
+        DEFAULTS, EndpointError, EndpointFailure,
+    )
+
     if isinstance(exc, QueryCheckError):
+        return str(exc)
+    if isinstance(exc, EndpointFailure):  # in words: it says what to do
+        return f"{exc} {DEFAULTS['agent_advice'][exc.kind]}"
+    if isinstance(exc, EndpointError):
         return str(exc)
     missing = left_out_symbol(nl, str(exc))
     if missing:
@@ -292,6 +309,54 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
         exc, text, language=LANGUAGE_NAMES[language],
         known_symbols=_known_symbol_names(nl), color=False,
     ).strip()
+
+
+def live_reads(nl, text: str) -> str:
+    """
+    Tell which live relations the query *text* reads, from which host, and
+    whether each is asked with a constant (else fetched whole); "" if it
+    reads none or does not parse. A relation that a recursive rule reads
+    as its transitive closure (asked as a property path, which may be bound
+    at one end) is told as the relation, as the symbol table has it.
+    """
+    from neurolang_apps.utils.sparql_endpoint import (
+        DEFAULTS, host_of, live_endpoint_of, union_members,
+    )
+
+    try:
+        parsed = nl.datalog_parser(text)
+    except NeuroLangException:
+        return ""
+    table = nl.program_ir.symbol_table
+    atoms = {}
+    for formula in parsed.formulas:
+        for atom in extract_logic_atoms(
+            formula.body if isinstance(formula, Query) else formula.antecedent
+        ):
+            if isinstance(atom.functor, Symbol):
+                atoms.setdefault(atom.functor.name, []).append(atom)
+    reads = {}  # the live relations: those a name shared by endpoints unites
+    for name, used in atoms.items():
+        for member in union_members(table, name) or [name]:
+            if live_endpoint_of(table, member):
+                live = table[Symbol(member)].value
+                asked = any(  # as the relation asks its endpoint (LiveSet)
+                    values is not None and live.binds(values)
+                    for values in live.bound(used)
+                )
+                reads[member] = (
+                    host_of(live.relation.endpoint),
+                    asked and reads.get(member, (None, True))[1],
+                )
+    if not reads:
+        return ""
+    return (
+        f"It reads the live relation{'s' * (len(reads) > 1)} " + " and ".join(
+            f"{name} ({host}, " + (
+                "with a constant" if asked else "no constant: fetched whole"
+            ) + ")" for name, (host, asked) in reads.items()
+        ) + f". {DEFAULTS['agent_advice']['timeout']}"
+    )
 
 
 def check_query(
@@ -566,8 +631,11 @@ def run_preview(
     except QueryTimeout:
         return Preview(
             False,
-            f"The query ran for more than {timeout:.0f} s and was stopped: "
-            "restrict it with constants or joins before running it again.",
+            " ".join(filter(None, [
+                f"The query ran for more than {timeout:.0f} s and was "
+                "stopped: restrict it with constants or joins before "
+                "running it again.", live_reads(nl, text),
+            ])),
         )
     except QueryTooLarge:
         return Preview(
