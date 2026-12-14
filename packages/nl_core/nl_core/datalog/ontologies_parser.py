@@ -96,6 +96,14 @@ PROPERTY_TYPES = (
     RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
     OWL.AnnotationProperty,
 )
+NOT_IMPLEMENTED_LEFT_EXPRESSION = (
+    "Not implemented yet: subClassOf with a class expression on the left "
+    "that is not an ELI expression, or owl:Thing"
+)
+NOT_IMPLEMENTED_RIGHT_EXPRESSION = (
+    "Not implemented yet: subClassOf with a class expression on the right"
+)
+
 _PREFIXED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*:[A-Za-z_][A-Za-z0-9_-]*\Z")
 
 
@@ -236,6 +244,8 @@ class OntologyParser:
                         self._parse_property(entity, prop, value)
                     else:
                         raise NeuroLangNotImplementedError
+
+        self._parse_class_expression_inclusions()
 
     def _parse_headers(self):
         """The IRIs of the ontologies the files declare, ``owl:Ontology``
@@ -967,20 +977,40 @@ class OntologyParser:
         if not isinstance(value, BNode):
             self._parseSubClass(value, entity)
             return
-        x = Symbol.fresh()
-        atoms = self._eli_atoms(value, x)
-        if not atoms:
+        if not self._parse_eli_subclass(value, entity):
             warnings.warn(
                 "Not implemented yet: equivalentClass with a class "
                 "expression that is not an ELI expression, or owl:Thing"
             )
-        else:
-            antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
-                tuple(atoms)
-            )
-            self._categorize_constraints([RightImplication(
-                antecedent, Symbol(self._parse_name(entity))(x)
-            )])
+
+    def _parse_eli_subclass(self, expression, entity):
+        """``E ⊑ C`` for the ELI class expression *expression* and the
+        named class *entity*. Returns False, with nothing read, if
+        *expression* is not an ELI expression or is ``owl:Thing``."""
+        x = Symbol.fresh()
+        atoms = self._eli_atoms(expression, x)
+        if not atoms:
+            return False
+        antecedent = atoms[0] if len(atoms) == 1 else Conjunction(
+            tuple(atoms)
+        )
+        self._categorize_constraints([RightImplication(
+            antecedent, Symbol(self._parse_name(entity))(x)
+        )])
+        return True
+
+    def _parse_class_expression_inclusions(self):
+        """The inclusions ``E ⊑ C`` whose left side is a class expression
+        (a blank node), which no named class holds."""
+        for expression, _, entity in self.rdfGraph.triples(
+            (None, RDFS.subClassOf, None)
+        ):
+            if not isinstance(expression, BNode):
+                continue
+            if isinstance(entity, BNode):
+                warnings.warn(NOT_IMPLEMENTED_RIGHT_EXPRESSION)
+            elif not self._parse_eli_subclass(expression, entity):
+                warnings.warn(NOT_IMPLEMENTED_LEFT_EXPRESSION)
 
     def _eli_atoms(self, expression, x):
         """The atoms, over the variable *x* and fresh ones, whose
