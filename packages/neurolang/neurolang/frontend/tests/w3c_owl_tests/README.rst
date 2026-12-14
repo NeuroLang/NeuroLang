@@ -8,7 +8,8 @@ https://www.w3.org/2002/03owlt/proposed.zip (``proposed/``), downloaded on
 2026-11-14 and copied without modification.  They are distributed under the
 W3C Software Notice and License, reproduced in ``NOTICE``; each file keeps its
 copyright notice.  The OWL 2 test repository that the OWL 2 conformance
-document points to (owl.semanticweb.org) no longer resolves.
+document points to (owl.semanticweb.org) no longer resolves; W3C keeps an
+archive of it, read as described under "OWL 2 test cases" below.
 
 ``test_w3c_owl_tests.py`` runs them.  Of the 84 tests of the two archives
 (entailment, non-entailment, consistency, inconsistency, imports and
@@ -30,9 +31,10 @@ if it is false.
 The other disjointness axioms NeuroLang reads, ``owl:AllDisjointClasses``,
 ``owl:propertyDisjointWith`` and ``owl:AllDisjointProperties`` (OWL 2) and
 ``owl:complementOf`` of a named class, are not verified against W3C test
-cases: the two archives have no entailment test on them with a conclusion
-on individuals, and the OWL 2 test cases are not available.  The unit tests
-of the parser and of the open-world negation cover them.
+cases in the two OWL 1 archives, which have no entailment test on them
+with a conclusion on individuals; among the OWL 2 test cases below,
+``owl:propertyDisjointWith`` has one.  The unit tests of the parser and of
+the open-world negation cover them.
 
 ``skipped.tsv`` lists every other test of the two archives with the reason it
 is left out: its type, or the first construct that the test module's
