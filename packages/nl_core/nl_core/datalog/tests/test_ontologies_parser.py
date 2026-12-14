@@ -9,7 +9,11 @@ import pytest
 
 from nl_expr.expressions import Constant, Symbol
 from ..constraints_representation import RightImplication
-from ..ontologies_parser import OntologyParser
+from ..ontologies_parser import (
+    NOT_IMPLEMENTED_BOTH_EXPRESSIONS,
+    NOT_IMPLEMENTED_LEFT_EXPRESSION,
+    OntologyParser,
+)
 
 
 def test_1():
@@ -888,17 +892,17 @@ def test_a_class_expression_on_the_left_of_a_subclass_axiom():
 def test_a_non_eli_class_expression_on_the_left_of_a_subclass_axiom_warns():
     constraints = _parse_turtle(
         "[ owl:unionOf ( :B :C ) ] rdfs:subClassOf :U .",
-        warning="subClassOf",
+        warning=re.escape(NOT_IMPLEMENTED_LEFT_EXPRESSION),
     )
     assert not _shapes(constraints)
 
 
-def test_a_class_expression_on_the_right_of_a_subclass_axiom_warns():
+def test_a_class_expression_on_both_sides_of_a_subclass_axiom_warns():
     constraints = _parse_turtle(
         "[ a owl:Restriction ; owl:onProperty :S ; owl:someValuesFrom :T ]"
         " rdfs:subClassOf [ owl:intersectionOf ( :U [ a owl:Restriction ;"
         " owl:onProperty :R ; owl:someValuesFrom :V ] ) ] .",
-        warning="on the right",
+        warning=re.escape(NOT_IMPLEMENTED_BOTH_EXPRESSIONS),
     )
     assert not _shapes(constraints)
 

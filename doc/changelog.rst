@@ -1,8 +1,7 @@
 .. _changelog:
 
 Changelog
-=========
-
+==
 All notable changes to NeuroLang are documented here.
 
 NeuroLang is in alpha.  Pre-release versions (``0.1aN``) are published on
@@ -708,6 +707,19 @@ Unreleased
 
 **Bug fixes:**
 
+- The ontology rewriter only chases, on named values, a full constraint
+  whose body has an atom of its head's predicate with a variable out of
+  the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
+  hasAncestor``.  The queries over them that ran until ``max_rewritings``
+  now end in well under a second, but answers through unnamed values are
+  not found.
+=======
+- Probabilistic queries: the weighted model counting solver projects the
+  unions nested in a query, under conjunctions, negations and
+  existentials, and for the negation of a predicate defined by several
+  rules, so the exact fallback no longer fails with "All
+  non-provenance columns must be the same", as for an ontology rewriting
+  that makes a safe query the #P-hard H1.
 - The assistant's check of arities accepts a rule defined with ``PROB``
   used with its probability as a last column, as in
   ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
@@ -715,6 +727,12 @@ Unreleased
   (they raised ``TypeError`` on a column).
 - Declaring a resampling again, with another seed or scheme, outside
   ``nl.scope`` draws its replicates again (the query reused the old ones).
+- Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
+  is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
+  host and the seconds, and the query assistant is advised not to repeat the
+  query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
+  was stopped for its time names the live relations it reads and whether
+  each has a constant.
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
   intersection, it is now dropped with a warning; an ``owl:cardinality``
   restriction is dropped with a warning too, it raised; and a class's triple

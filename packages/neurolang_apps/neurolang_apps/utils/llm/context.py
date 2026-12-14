@@ -484,7 +484,7 @@ class EngineContext:
         all read. An IRI may be given between ``<`` and ``>``.
         """
         from neurolang_apps.utils.sparql_endpoint import (
-            EndpointError, live_relation,
+            EndpointError, EndpointFailure, QueryRefused, live_relation,
         )
 
         pattern = re.sub(r"^<(.*)>$", r"\1", pattern)
@@ -505,6 +505,10 @@ class EngineContext:
             try:
                 rows = self._live_rows(name, pattern, arity, index)
             except EndpointError as exc:
+                if isinstance(exc, EndpointFailure) and not isinstance(
+                    exc, QueryRefused
+                ):
+                    raise  # the endpoint did not answer: not a column too big
                 refused.append(f"column {index}: {exc}")
                 continue
             facts += [

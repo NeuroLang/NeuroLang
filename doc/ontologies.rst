@@ -128,7 +128,7 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
    * - ``C ≡ E``, E an ELI expression (below)
      - the constraints of ``C ⊑ E``, and ``body(E)(x) → C(x)``, as
        ``B(x) ∧ p(x, y) ∧ D(y) → C(x)`` for ``E = B ⊓ ∃p.D``
-   * - ``E rdfs:subClassOf C``, E an ELI expression (a blank node)
+   * - ``E ⊑ C``, E an ELI expression (a blank node)
      - ``body(E)(x) → C(x)``
    * - annotation ``C p v``, an annotation property of OWL 2 (as
        ``rdfs:label``) or a property outside rdf, rdfs and owl
@@ -171,10 +171,10 @@ which gives no constraint on the instances of ``C``.  ``unionOf``,
 ``complementOf`` of a class expression, disjointness of a class expression,
 enumerated classes and cardinality restrictions are read with a warning and
 dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not ELI, as is a subclass
-axiom whose left side is not ELI or whose right side is a class expression,
-as is a property
-axiom on a class expression, such as the range ``A ⊔ B`` or the anonymous inverse
-``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or an
+axiom whose left side is not ELI or whose two sides are class expressions,
+as is a property axiom on a class expression, such as the range ``A ⊔ B``
+or the anonymous inverse ``[ owl:inverseOf p ]``.  The filler of a
+restriction is a named class or an
 ``intersectionOf`` (one constraint per named member); a ``unionOf`` filler is
 read as no class.  A datatype range, as ``xsd:integer``, gives no
 constraint, and functional and reflexive properties are not read; a
@@ -339,9 +339,12 @@ never creates.  NeuroLang rewrites such a constraint as the rule
 out of the head, and adds its rewritings, among which ``Manager(x) :-
 Dean(x)``, to the chased rules.  Hence ``Manager('Juan')`` is a named fact
 of the chase, and every full constraint applies to it.  Secondly,
-transitivity, ``p(x, y) ∧ p(y, z) → p(x, z)``, is applied by the chase
-only.  A rewriting step with it replaces ``p(x, y)`` by ``p(x, w) ∧ p(w,
-y)``, whose two atoms it rewrites again, without end.
+a constraint whose body has an atom of its head's predicate with a
+variable out of the head is applied by the chase only, as transitivity,
+``p(x, y) ∧ p(y, z) → p(x, z)``, or ``A(x) ∧ p(x, y) → A(y)`` of (II).  A
+rewriting step with it renews such an atom: with transitivity it replaces
+``p(x, y)`` by ``p(x, w) ∧ p(w, y)``, whose two atoms it rewrites again,
+without end.
 
 Why split
 ---------
@@ -441,17 +444,19 @@ transitivity, which the rewriting never applies.  With a symmetric and
 transitive ``headOf``, ``headOf('Juan', n1)`` and ``headOf(n1, 'Juan')``
 give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  The third
 is the rule of an ELI expression, as ``Adult(x) ∧ hasChild(x, y) ∧ Child(y)
-→ Parent(x)``, a subclass axiom as ``∃S.T ⊑ U``, or of a property chain: with ``Dean ≡ Adult ⊓
-∃hasChild.Child``, a Dean is a Parent through the unnamed child it has, and
-is not returned.  A rule of this kind whose head predicate is also in its
-body on a variable out of the head, as ``∃S.U ⊑ U``, has a rewriting that
-never ends: it is only chased, on named values.  Moreover,
+→ Parent(x)``, a subclass axiom as ``∃S.T ⊑ U``, or of a property chain:
+with ``Dean ≡ Adult ⊓ ∃hasChild.Child``, a Dean is a Parent through the
+unnamed child it has, and is not returned.  Moreover,
 a chain through unnamed values is lost too: with ``A ⊑ ∃p.B``, ``B ⊑
 ∃p.C`` and a transitive ``p``, ``ans(x) :- p(x, y), C(y)`` misses the
 instances of ``A``.  In general, a transitive property makes a certain
 answer a question of reachability, which no union of conjunctive queries
 expresses, as (II) shows; OWL 2 QL, the profile designed for such
-rewritings, has no transitive properties.
+rewritings, has no transitive properties.  A full constraint whose body
+has an atom of its head's predicate with a variable out of the head, as
+``A ⊑ ∀p.A``, ``hasParent ∘ hasAncestor ⊑ hasAncestor`` or ``∃S.U ⊑ U``,
+is only chased, on named values.  With ``A ⊑ ∀p.A`` and ``A ⊑ ∃p.B``,
+``ans(x) :- p(x, y), B(y), A(y)`` misses the instances of A.
 
 Finally, the rewriting ends.  It does on (I) and on (III), with 333
 rewritings for ``ro:has_part`` and 615 for ``ro:part_of``.  The rewritings
@@ -468,9 +473,7 @@ than 5 minutes, alone: its two atoms over variables out of the head,
 alternatives multiply.  The rewriting need not end at all when recursive
 ``allValuesFrom`` constraints apply to a variable out of the head, as
 ``C1 ⊑ ∀p.C2``, ``C2 ⊑ C1`` and ``C1 ⊑ ∃p.C3`` with the query
-``ans(y) :- C3(z), p(z, y)``, or for a property chain with its own property in
-its body, as ``hasParent ∘ hasAncestor ⊑ hasAncestor`` and ``hasAncestor(x,
-y)`` with ``y`` out of the head.  A rewriting is cut after ``[ONTOLOGIES]
+``ans(y) :- C3(z), p(z, y)``.  A rewriting is cut after ``[ONTOLOGIES]
 max_rewritings`` queries (5000, 0 for no limit), with a warning that the
 answers are sound for positive queries but may be incomplete.
 
