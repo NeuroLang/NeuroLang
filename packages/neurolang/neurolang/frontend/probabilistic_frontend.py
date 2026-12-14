@@ -197,6 +197,8 @@ class LoadedOntologies(NamedTuple):
     class_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each property, by its IRI
     property_names: Mapping[str, str] = MappingProxyType({})
+    #: the predicate of each IRI they name, by its IRI
+    iri_names: Mapping[str, str] = MappingProxyType({})
     #: the IRIs of their properties declared owl:ObjectProperty
     object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
@@ -498,6 +500,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 **self._loaded_ontologies.property_names,
                 **onto.property_names()
             }),
+            iri_names=MappingProxyType({
+                **self._loaded_ontologies.iri_names, **onto.iri_names()
+            }),
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
         )
@@ -583,8 +588,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The IRI of each name of the loaded ontologies, None for the
         other symbols of the program."""
         taken = {s.name: None for s in self.program_ir.symbol_table}
-        for names in self.ontology_names:
-            taken.update({name: iri for iri, name in names.items()})
+        taken.update({
+            name: iri for iri, name in self._loaded_ontologies.iri_names.items()
+        })
         return taken
 
     @property

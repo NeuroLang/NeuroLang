@@ -167,11 +167,14 @@ expressions, ``∃p.E`` or ``∃p.{v}`` (after DaRLing, arXiv:2008.02232); its
 hasChild(x, y) ∧ Person(y)`` for ``Person ⊓ ∃hasChild.Person``.
 
 A triple ``C p v`` of a class with ``p`` declared an object or datatype
-property is an assertion on the individual ``C`` (punning), not on the
-instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``;
-also ``p(C, v)`` with ``individuals=True``), and no constraint.  With
-``names="local"`` or ``"label"``, IRIs of the files, or of an ontology loaded
-before, with the same local name are named by their full IRI, with a warning.
+property (or one of a type that makes it so, as ``owl:FunctionalProperty``)
+is an assertion on the individual ``C`` (punning), not on the
+instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``,
+or with ``individuals=True`` ``p('<IRI of C>', '<IRI of v>')``), and no
+constraint.  With ``names="local"`` or ``"label"``, the classes and
+properties of the files, or of an ontology loaded before, with the same local
+name are named by their full IRI, with a warning; an IRI keeps the name an
+earlier load gave it.
 The name of a class is never an instance of it: the facts of the connector
 symbol ``connector('C', 'label')`` are the labels of the classes, and the
 rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``

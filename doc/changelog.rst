@@ -712,16 +712,22 @@ Unreleased
   - the name of a labelled class was an instance of the class, of its
     superclasses and of the classes of the same label, in any load (the rule
     of the connector symbol read the class's own row);
-  - with ``names="local"`` or ``"label"``, IRIs with the same local name,
-    in the files or in an ontology loaded before, were one predicate, and
-    now are named by their full IRI, with a warning;
+  - with ``names="local"`` or ``"label"``, IRIs named as predicates (classes
+    and properties) with the same local name, in the files or in an
+    ontology loaded before, were one predicate, and now are named by their
+    full IRI, with a warning; so ``dc:title`` and ``dcterms:title`` of an
+    ontology, which were both ``title``, are named by their full IRI.  An
+    IRI keeps the name an earlier load gave it;
   - a triple ``C p v`` of a class was a constraint for an object or datatype
     property (an assertion on the individual ``C``), and the ``rdfs:domain``
     and ``rdfs:range`` of an annotation property were applied; both give
     none now;
   - with ``individuals=True`` the individual of ``owl:hasValue`` was named by
     its local name, not its IRI, and a literal was its string, not its value
-    in the type of the column of the property;
+    in the type of the column of the property; in a class ontology a literal
+    is also its value now (``age(x, 30)``, not ``age(x, '30')``), so facts of
+    a numeric-literal property must be loaded as numbers; a boolean stays
+    its lexical form (``'true'``);
   - a datatype filler of ``someValuesFrom`` was read as a class;
   - ``owl:hasKey`` raised an error with no message in a class ontology and
     was dropped with none in an individuals one, and is now dropped with a

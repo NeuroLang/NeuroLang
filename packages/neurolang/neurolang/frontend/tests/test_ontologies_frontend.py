@@ -17,6 +17,9 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expressions import Constant, Symbol
 from nl_core.probabilistic.exceptions import UnsupportedQueryError
+from nl_core.datalog.ontologies_parser import (
+    NAME_COLLISION, NOT_IMPLEMENTED_DATATYPE_FILLER, NOT_IMPLEMENTED_HAS_KEY,
+)
 from ...frontend import NeurolangPDL
 
 
@@ -373,7 +376,6 @@ def test_entity_rules_inclusion():
     assert rule.consequent.functor == chair
     assert len(rule.consequent.args) == 1 and rule.consequent.args[0].is_fresh
 
-    fresh_var = rule.consequent.args[0]
 
 
 def test_connector_edb_populated_for_word_lower():
@@ -2467,7 +2469,9 @@ def test_classes_with_the_same_local_name_stay_apart():
     )
     facts = {"Dean": [("juan",)], "Criminal": [("k",)]}
     _, caught = _load_soundness(ttl)
-    assert any("local name" in message for message in caught)
+    assert caught == [NAME_COLLISION.format(
+        count=1, iris="http://other.org/Dean"
+    )]
     assert _soundness_answers(ttl, "ans(x) :- Criminal(x)", facts) == {("k",)}
 
 
@@ -2481,14 +2485,15 @@ def test_an_undeclared_iri_and_a_declared_one_stay_apart():
     assert _soundness_answers(ttl, "ans(x) :- Criminal(x)", facts) == set()
 
 
-def test_unlabelled_classes_of_names_label_stay_apart():
+@pytest.mark.parametrize("names", ["local", "label"])
+def test_unlabelled_classes_stay_apart(names):
     ttl = (
         ":Dean a owl:Class ; rdfs:subClassOf :Criminal . "
         "<http://other.org/Dean> a owl:Class . :Criminal a owl:Class ."
     )
     facts = {"Dean": [("k",)], "http://other.org/Dean": [("k",)]}
     assert _soundness_answers(
-        ttl, "ans(x) :- Criminal(x)", facts, names="label"
+        ttl, "ans(x) :- Criminal(x)", facts, names=names
     ) == set()
 
 
@@ -2500,6 +2505,38 @@ def test_classes_with_the_same_local_name_stay_apart_in_a_later_load():
     )
     facts = {"Dean": [("juan",)]}
     assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == set()
+
+
+def test_an_undeclared_iri_of_an_earlier_load_stays_apart():
+    ttls = (
+        ":X a owl:Class ; rdfs:subClassOf <http://other.org/Dean> .",
+        "<http://o2.org/Dean> a owl:Class ; "
+        "rdfs:subClassOf <http://o2.org/Criminal> . "
+        "<http://o2.org/Criminal> a owl:Class .",
+    )
+    facts = {"X": [("x1",)]}
+    assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == set()
+
+
+def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
+    ttls = (
+        ":Dean a owl:Class .",
+        ":Dean a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class . <http://other.org/Dean> a owl:Class .",
+    )
+    facts = {"Dean": [("juan",)]}
+    assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == {
+        ("juan",)
+    }
+
+
+def test_the_version_iri_of_an_ontology_is_no_collision():
+    ttl = (
+        "<http://ex.org/o> a owl:Ontology ; "
+        "owl:versionIRI <http://ex.org/1/o> . :A a owl:Class ."
+    )
+    _, caught = _load_soundness(ttl)
+    assert caught == []
 
 
 def test_assertions_on_a_class_are_not_constraints_on_declared_properties():
@@ -2552,6 +2589,18 @@ def test_has_value_literal_keeps_its_python_value():
     }
 
 
+def test_has_value_literal_of_a_class_is_its_name():
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :age ; "
+        "owl:hasValue true ] ."
+    )
+    facts = {"C": [("c",)]}
+    assert _soundness_answers(ttl, "ans(x, y) :- age(x, y)", facts) == {
+        ("c", "true")
+    }
+
+
 def test_has_value_literal_of_a_property_with_mixed_values():
     ttl = (
         ":age a owl:DatatypeProperty . :C a owl:Class ; "
@@ -2573,7 +2622,7 @@ def test_datatype_filler_of_some_values_from_is_no_class():
         "owl:someValuesFrom xsd:integer ] ."
     )
     nl, caught = _load_soundness(ttl, {"C": [("c",)]})
-    assert any("datatype" in message for message in caught)
+    assert NOT_IMPLEMENTED_DATATYPE_FILLER in caught
     assert "XMLSchema:integer" not in nl.ontology_predicates
 
 
@@ -2584,7 +2633,7 @@ def test_has_key_is_dropped_with_a_warning(individuals):
         ":z a :C ."
     )
     nl, caught = _load_soundness(ttl, individuals=individuals)
-    assert any("hasKey" in message for message in caught)
+    assert NOT_IMPLEMENTED_HAS_KEY in caught
     if not individuals:
         nl.add_tuple_set([("z",)], name="C")
     result = nl.execute_datalog_program("ans(x) :- C(x)")

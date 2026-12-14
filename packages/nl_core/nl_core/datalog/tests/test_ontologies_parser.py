@@ -3,18 +3,16 @@ import io
 import re
 import warnings
 from typing import Callable
-from nl_expr.logic import Implication
+from nl_expr.logic import Conjunction, Implication, Negation
 
 import pytest
 
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.config import config
-from nl_expr.logic import Conjunction, Negation
 from ..constraints_representation import RightImplication
 from ..ontologies_parser import (
     CLASS_LABEL,
     NOT_IMPLEMENTED_BOTH_EXPRESSIONS,
-    NOT_IMPLEMENTED_DATATYPE_FILLER,
     NOT_IMPLEMENTED_LEFT_EXPRESSION,
     OntologyParser,
 )
@@ -997,46 +995,11 @@ def test_an_unknown_restriction_is_dropped_with_a_warning():
     assert not _shapes(constraints)
 
 
-XSD_PREFIX = "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> ."
-
-
-def _parse(turtle, **kwargs):
-    parser = OntologyParser(
-        io.StringIO(TURTLE_PREFIXES + XSD_PREFIX + turtle),
-        load_format="turtle", **kwargs
-    )
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        result = parser.parse_ontology()
-    return result, [str(w.message) for w in caught]
-
-
-def test_datatype_properties_and_object_properties_are_not_annotations():
-    (constraints, _, _), _ = _parse(
+def test_properties_with_a_declared_type_are_not_annotations():
+    constraints = _parse_turtle(
         ":r a owl:ObjectProperty . :d a owl:DatatypeProperty . "
+        ":i a owl:InverseFunctionalProperty . :f a owl:FunctionalProperty . "
         ":a a owl:AnnotationProperty . "
-        ":A a owl:Class ; :r :B ; :d 3 ; :a 4 ; :u 5 ."
+        ":A a owl:Class ; :r :B ; :d 3 ; :i :B ; :f 1 ; :a 4 ; :u 5 ."
     )
     assert set(constraints) == {"a", "u"}
-
-
-def test_domain_of_an_annotation_property_is_no_constraint():
-    (constraints, _, _), _ = _parse(
-        ":a a owl:AnnotationProperty ; rdfs:domain :D ; rdfs:range :E . "
-        ":p a owl:ObjectProperty ; rdfs:domain :D ."
-    )
-    assert _shapes(constraints) == {"p(x, y) -> D(x)"}
-
-
-def test_a_datatype_filler_is_no_class():
-    (constraints, _, _), caught = _parse(
-        ":C a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; "
-        "owl:onProperty :d ; owl:someValuesFrom xsd:integer ] ."
-    )
-    assert caught == [NOT_IMPLEMENTED_DATATYPE_FILLER]
-    # only the existence of a value of d is read
-    assert "d" in constraints
-    assert "XMLSchema:integer" not in {
-        atom.functor.name for sigmas in constraints.values()
-        for sigma in sigmas for atom in (sigma.antecedent, sigma.consequent)
-    }
