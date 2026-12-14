@@ -16,7 +16,7 @@ answers it in one of two places:
   stored with the user who rates.
 
 This page is about the second: how to set up such a server for a group of
-people.  :doc:`contributing` tells how to run the page of a checkout for
+people.  `Running the page of a checkout`_, at the end, is how to run it for
 development.
 
 .. contents:: On this page
@@ -105,7 +105,7 @@ Serving
 ``--local``
    NeuroLang runs in this server's Python; the page's worker sends what it
    is asked to the server (``/api/...``).  Without it, the server serves the
-   page and a bundle for the browser (see :doc:`contributing`).
+   page and a bundle for the browser (see `Running the page of a checkout`_).
 ``--data-dir DIR``
    The engines' data directory (default ``neurolang_data``, relative to
    where the command runs; give an absolute path for a service).
@@ -816,6 +816,8 @@ the server refuses a users file where it names a user and is another's
 ``orcid``.
 
 
+.. _repl-server-guests:
+
 Guests
 ------
 
@@ -865,6 +867,8 @@ answer from then on, a link to sign in with ORCID.  The questions are
 counted for each login of a guest (and a guest who signs in again counts
 from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
 what the guests ran (with ``--activity-db``).
+
+.. _repl-server-mcp-clients:
 
 MCP clients
 -----------
@@ -1342,3 +1346,72 @@ Too many sessions
 Queries wait for long
    The console's *Sessions* show which are at work: raise ``--max-running``
    if the machine's CPUs are not all busy, or lower ``--query-minutes``.
+
+
+.. _repl-checkout:
+
+Running the page of a checkout
+------------------------------
+
+The `REPL in the browser <_static/repl/index.html>`_ runs NeuroLang on
+Pyodide, from a static page.  To run that of your checkout on your machine:
+
+.. code-block:: bash
+
+   uv run --extra apps neurolang-repl-serve
+
+The first run builds the page's bundle (NeuroLang's wheels and the data of
+the ``neurosynth`` engine, a few minutes) in
+:file:`~/.cache/neurolang/repl-site`; later runs serve it at once,
+``--rebuild`` builds it again from the checkout, and ``--clear`` removes the
+bundle built before and then builds it from nothing (the text embeddings
+below are kept).  The page opens at
+``http://localhost:8766/_static/repl/index.html``; the browser loads Pyodide
+from its CDN.  ``--host 0.0.0.0 --server-name NAME`` serves the other
+machines of the network, which reach it by NAME,
+``--port`` changes the port, ``--no-browser`` does not open the page, and
+``--help`` lists the options.  The command is that of the workspace's root
+project (:file:`tools/serve_repl`).
+
+CI builds the REPL in the browser for ``master`` only, deployed with the
+documentation: its bundle takes an hour on a runner's CPU when the
+embeddings of the studies are not kept.  A pull request's CI uploads its
+documentation, the artifact ``repl-pr-NUMBER`` (kept 30 days), without a
+REPL that can start; to try the REPL of a branch, build it locally with
+``neurolang-repl-serve``, as above.
+
+The same page can run NeuroLang in the Python of this machine rather than
+in the browser::
+
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --local --data-dir neurolang_data
+
+builds no bundle: the page's worker (``local_worker.js``) sends what it is
+asked to the server, which builds the engine from ``--data-dir`` (by default
+``neurolang_data``, as ``neurolang-query``), with all of its analyses
+(``lift``, ``ratios``...) unless ``--light``, and runs the page's REPL
+(``neurolang_apps.utils.tui.local_backend``).  Queries take the time and the
+memory they take in ``neurolang-query``; *Stop* interrupts the query on the
+server, and the AI assistant is the one configured on this machine, unless a
+key is given in the page.  The server answers this machine only, unless
+``--host``: whoever it answers runs queries, and saves files, with its
+Python.
+
+The server answers a POST only if it is in JSON (``Content-Type:
+application/json``, which a form of another site cannot send), with the
+site's ``Origin`` if the browser gives one, with a password or without.  A
+connection that says nothing for a minute (its TLS handshake, its request)
+is closed, and the body of a request to ``/api/`` is a JSON object of 1 MB
+at most.
+
+To serve it to a group of users, with HTTPS, accounts, the AI assistant's
+keys and a service, see `Quick start`_, `HTTPS`_, `Who may use it`_,
+`Guests`_ and `Running as a service`_.
+
+``query_similarity`` needs the text embeddings in the bundle: the SPECTER2
+query model and the embeddings of the studies.  They are kept in
+:file:`~/.cache/neurolang/repl-embeddings` (``--embeddings``) and made
+there, the first time, by a build with torch: ``uv run --extra apps --extra
+embeddings neurolang-repl-serve --rebuild``, which downloads SPECTER2 and the
+abstracts of the studies from PubMed and embeds them (minutes on a GPU,
+longer on a CPU).  Without them the page works, but ``query_similarity``
+says that it was built without them.

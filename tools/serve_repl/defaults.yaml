@@ -1,6 +1,6 @@
 # The defaults of the options of neurolang-repl-serve, named as in a
 # configuration file (--config server.yaml): read by serve_repl, the one place
-# they are written; doc/repl_server.rst and doc/contributing.rst quote them,
+# they are written; doc/repl_server.rst quotes them,
 # which the tests check. A path starting with ~ is in the home directory; a
 # relative one is relative to where the command runs.
 port: 8766
