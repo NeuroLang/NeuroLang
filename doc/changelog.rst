@@ -759,6 +759,14 @@ Unreleased
   hasAncestor``.  The queries over them that ran until ``max_rewritings``
   now end in well under a second, but answers through unnamed values are
   not found.
+
+- A rewriting with the ontologies cut at ``max_rewritings`` warns at every
+  query that reads a predicate the constraints derive, not only the first
+  one: the cached rewriting kept no trace of the cut.  Its answers may be
+  incomplete, and a count or a probability over it is not exact.  A query
+  that negates, under the closed world, a predicate that depends on it,
+  whose answers would be unsound and not only incomplete, raises an
+  ``UnsupportedQueryError``; ``negation="open"`` stays sound.
 - Probabilistic queries: the weighted model counting solver projects the
   unions nested in a query, under conjunctions, negations and
   existentials, and for the negation of a predicate defined by several

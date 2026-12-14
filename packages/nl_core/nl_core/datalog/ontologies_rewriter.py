@@ -37,6 +37,24 @@ from .constraints_representation import open_world_negations
 from .ontologies_parser import RightImplication
 
 
+CUT_WARNING = (
+    "The rewriting of a query with the constraints of the ontologies was "
+    "cut after {limit} queries ([ONTOLOGIES] max_rewritings): its answers "
+    "are sound for queries without negation, aggregation or probabilities, "
+    "but may be incomplete."
+)
+
+
+class CutRewritingWarning(UserWarning):
+    """The rewriting was cut at ``max_rewritings``: its answers may be
+    incomplete."""
+
+
+warnings.filterwarnings(
+    "always", category=CutRewritingWarning, append=True
+)
+
+
 def constraints_that_can_hold(constraints, holds):
     """
     Return the ``constraints``, indexed by the name of their consequent's
@@ -422,8 +440,10 @@ class OntologyRewriter:
         “Query Rewriting and Optimization for Ontological Databases,”
         ACM Transactions on Database Systems, vol. 39, May 2014.
 
-        Stops with a warning after ``[ONTOLOGIES] max_rewritings`` queries."""
+        Stops with a warning after ``[ONTOLOGIES] max_rewritings`` queries,
+        and then ``cut_warning`` is its text; it is ``None`` otherwise."""
         limit = config.getint("ONTOLOGIES", "max_rewritings")
+        self.cut_warning = None
         rename_count = 0
         Q_rew = set({})
         found = {}
@@ -472,12 +492,8 @@ class OntologyRewriter:
                 Q_rew.remove(q)
                 Q_explored.add(q[0])
                 if 0 < limit <= len(Q_explored):
-                    warnings.warn(
-                        f"The rewriting of a query with the constraints of "
-                        f"the ontologies was cut after {limit} queries "
-                        f"([ONTOLOGIES] max_rewritings): its answers are "
-                        f"sound for positive queries but may be incomplete."
-                    )
+                    self.cut_warning = CUT_WARNING.format(limit=limit)
+                    warnings.warn(self.cut_warning, CutRewritingWarning)
                     return Q_explored | {q[0] for q in Q_rew}
 
         return Q_explored

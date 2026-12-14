@@ -1470,7 +1470,7 @@ def probabilistic_symbols(datalog: DatalogProgram) -> Set[Symbol]:
         wlq_symbols = set(datalog.within_language_prob_queries())
     except AttributeError:
         return set()
-    return _symbols_depending_on(
+    return symbols_depending_on(
         get_list_of_intensional_rules(datalog),
         random_predicate_symbols(datalog) | wlq_symbols,
     )
@@ -1491,10 +1491,10 @@ def random_predicate_symbols(datalog) -> Set[Symbol]:
         rule for rule in get_list_of_intensional_rules(datalog)
         if rule.consequent.functor not in wlq_symbols
     ]
-    return _symbols_depending_on(rules, random_symbols)
+    return symbols_depending_on(rules, random_symbols)
 
 
-def _symbols_depending_on(rules, symbols):
+def symbols_depending_on(rules, symbols):
     """Return ``symbols`` and the heads of ``rules`` depending on them."""
     new_symbols = symbols
     while new_symbols:

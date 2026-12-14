@@ -15,6 +15,8 @@ from nl_expr.exceptions import (
     NeuroLangException,
     UnsupportedProgramError,
 )
+from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
+from nl_expr.config import config
 from nl_expr.expressions import Constant, Symbol
 from nl_core.probabilistic.exceptions import UnsupportedQueryError
 from nl_core.datalog.ontologies_parser import (
@@ -2419,6 +2421,87 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }
+
+
+CUT_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:C0 a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+    owl:onProperty :s ; owl:someValuesFrom :C1 ] .
+:C1 a owl:Class . :C2 a owl:Class .
+:r owl:equivalentProperty :s .
+:r owl:propertyChainAxiom ( :p :s ) .
+:s rdfs:domain :C2 .
+:A a owl:Class . :B a owl:Class . :A rdfs:subClassOf :B .
+"""
+
+
+@pytest.fixture
+def cut_nl(monkeypatch):
+    """An ontology whose rewriting does not end, cut at 10 queries."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "10")
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("a",)], name="C0")
+    nl.add_tuple_set([("n1",)], name="A")
+    nl.add_tuple_set([("n1", "a"), ("n2", "n1")], name="p")
+    nl.add_tuple_set([("a",), ("n1",), ("n2",)], name="node")
+    return nl
+
+
+def test_a_cut_rewriting_warns_at_every_query(cut_nl):
+    answers = []
+    for _ in range(2):
+        with pytest.warns(CutRewritingWarning, match="was cut"):
+            answers.append(cut_nl.execute_datalog_program("ans(x) :- C2(x)"))
+    assert answers[0].as_pandas_dataframe().equals(
+        answers[1].as_pandas_dataframe()
+    )
+
+
+def test_the_limit_of_a_cut_rewriting_can_be_raised(cut_nl, monkeypatch):
+    with pytest.warns(CutRewritingWarning, match="after 10 queries"):
+        cut_nl.execute_datalog_program("ans(x) :- C2(x)")
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+    with pytest.warns(CutRewritingWarning, match="after 20 queries"):
+        cut_nl.execute_datalog_program("ans(x) :- C2(x)")
+
+
+def test_a_negated_cut_rewriting_is_an_error(cut_nl):
+    with pytest.warns(CutRewritingWarning, match="was cut"):
+        with pytest.raises(UnsupportedQueryError, match="C2"):
+            cut_nl.execute_datalog_program("ans(x) :- node(x), ~C2(x)")
+
+
+def test_a_negation_in_a_rule_of_a_cut_rewriting_is_an_error(cut_nl):
+    with pytest.warns(CutRewritingWarning, match="was cut"):
+        with pytest.raises(UnsupportedQueryError, match="C2"):
+            cut_nl.execute_datalog_program(
+                "N(x) :- node(x), ~C2(x)\nans(x) :- N(x)"
+            )
+
+
+def test_the_negation_of_a_predicate_the_ontologies_do_not_reach(cut_nl):
+    res = cut_nl.execute_datalog_program(
+        "R(x) :- node(x), p(x, y)\nans(x) :- node(x), ~R(x), ~B(x)"
+    )
+    assert set(res.as_pandas_dataframe().iloc[:, 0]) == {"a"}
+
+
+def test_the_negation_of_a_predicate_of_an_uncut_rewriting(cut_nl):
+    """Only the projecting rewriting is cut, which B does not depend on."""
+    res = cut_nl.execute_datalog_program("ans(x) :- node(x), ~B(x)")
+    assert set(res.as_pandas_dataframe().iloc[:, 0]) == {"a", "n2"}
+
+
+def test_the_error_names_the_ontology_predicates(cut_nl):
+    with pytest.warns(CutRewritingWarning, match="was cut"):
+        with pytest.raises(UnsupportedQueryError, match="C2") as error:
+            cut_nl.execute_datalog_program(
+                "Q(x) :- C2(x)\nans(x) :- node(x), ~Q(x)"
+            )
+    assert "^b_" not in str(error.value)
 
 
 def test_aggregate_over_a_rule_applies_the_ontology():
