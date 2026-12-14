@@ -21,6 +21,7 @@ from ..expressions import TranslateToLogic
 from ..ontologies_parser import OntologyParser, RightImplication
 from ..expression_processing import extract_logic_atoms
 from ..wrapped_collections import WrappedRelationalAlgebraSet
+from .. import ontologies_rewriter
 from ..ontologies_rewriter import (
     OntologyRewriter,
     RewriteOpenWorldNegation,
@@ -912,3 +913,48 @@ def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
         {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
         for q in rewritings
     )
+
+
+def test_containment_is_tested_only_between_queries_of_the_same_predicates(
+    monkeypatch
+):
+    """A homomorphism from ``q`` into a new rewriting maps each atom of ``q``
+    to one of its atoms, so the test of containment is run only on a pair
+    where the new rewriting has every predicate of ``q``: with ``K_i ⊑
+    ∃m.W_i`` and ``W_i ⊑ CC``, ``m(s, c) ∧ W_i(c)`` is never tested against
+    ``m(s, c) ∧ W_j(c)``."""
+    ttl = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :CC a owl:Class .
+    """ + "".join(
+        f"""
+    :K{i} a owl:Class ; rdfs:subClassOf [
+        a owl:Restriction ; owl:onProperty :m ; owl:someValuesFrom :W{i}
+    ] .
+    :W{i} a owl:Class ; rdfs:subClassOf :CC .
+    """ for i in range(4)
+    )
+    onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
+    constraints, _, _ = onto.parse_ontology()
+    s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
+
+    def functors(rule):
+        atoms = extract_logic_atoms(rule.antecedent)
+        return {atom.functor for atom in atoms}
+
+    tested = []
+    contained = ontologies_rewriter.is_contained_rule
+
+    def spy(q1, q2):
+        tested.append((functors(q1), functors(q2)))
+        return contained(q1, q2)
+
+    rewritings = OntologyRewriter(query, constraints).Xrewrite()
+    monkeypatch.setattr(ontologies_rewriter, "is_contained_rule", spy)
+    assert OntologyRewriter(query, constraints).Xrewrite() == rewritings
+    assert tested
+    assert all(found <= new for found, new in tested)

@@ -1,19 +1,14 @@
 """
 The LLM assistant in a web page, with the visitor's own API key.
 
-Python in a browser (Pyodide) has no sockets: :class:`BrowserTransport`
-sends the requests of an ``httpx`` client with the browser's
-``XMLHttpRequest``, synchronously, as the REPL runs in a Web Worker,
-where that is allowed. The page's origin is not the provider's, so the
-provider must allow calls from web pages (CORS): :data:`PROVIDERS` are
-those that do, and :func:`browser_config` is the configuration of the
-assistant for one of them and the key of the visitor.
+The page gives the REPL server its visitor's key, with the provider it
+is for: :data:`PROVIDERS` are those a visitor can choose, and
+:func:`browser_config` is the configuration of the assistant for one of
+them and the key of the visitor.
 """
 
 from dataclasses import dataclass, field
 from typing import List, Optional
-
-import httpx
 
 from .config import (
     AssistantConfig,
@@ -22,21 +17,7 @@ from .config import (
     ProviderConfig,
 )
 
-# Headers a browser sets itself, and refuses to be set.
-FORBIDDEN_HEADERS = frozenset(
-    {"host", "content-length", "accept-encoding", "connection", "user-agent"}
-)
-# The browser has decoded the body, and httpx must not do it again.
-DECODED_HEADERS = frozenset({"content-encoding", "content-length"})
-
-BLOCKED = (
-    "the browser could not send the request: there may be no network, or "
-    "the provider may not allow calls from web pages (CORS)"
-)
-
-
-# The providers a visitor can bring a key for: those that answer calls
-# from web pages (Albert, for one, does not). "custom" is any server
+# The providers a visitor can bring a key for. "custom" is any server
 # speaking the OpenAI API at the address the visitor gives (e.g. Ollama).
 PROVIDERS = {
     "anthropic": {
@@ -148,50 +129,3 @@ def browser_config(
         effort=check_effort(entry["api"], effort or None, "the assistant"),
     )
     return LLMConfig({provider_id: provider}, provider_id, assistant)
-
-
-def new_xhr():
-    """Return a new XMLHttpRequest of the browser."""
-    import js
-
-    return js.XMLHttpRequest.new()
-
-
-def _headers(text: str) -> list:
-    """Return the ``(name, value)`` headers of a response's header block."""
-    headers = []
-    for line in text.splitlines():
-        name, separator, value = line.partition(":")
-        if separator and name.strip().lower() not in DECODED_HEADERS:
-            headers.append((name.strip(), value.strip()))
-    return headers
-
-
-class BrowserTransport(httpx.BaseTransport):
-    """
-    An ``httpx`` transport sending the requests with XMLHttpRequest.
-
-    *xhr_factory* returns the request objects, by default the browser's.
-    """
-
-    def __init__(self, xhr_factory=None):
-        self._factory = xhr_factory
-
-    def handle_request(self, request: httpx.Request) -> httpx.Response:
-        """Send *request* and return its response."""
-        xhr = (self._factory or new_xhr)()
-        xhr.open(request.method, str(request.url), False)
-        for name, value in request.headers.items():
-            if name.lower() not in FORBIDDEN_HEADERS:
-                xhr.setRequestHeader(name, value)
-        body = request.content.decode("utf-8") if request.content else None
-        try:
-            xhr.send(body)
-        except Exception as exc:  # a JsException: network error or CORS
-            raise httpx.ConnectError(f"{BLOCKED} ({exc}).", request=request)
-        if not xhr.status:
-            raise httpx.ConnectError(f"{BLOCKED}.", request=request)
-        return httpx.Response(
-            xhr.status, headers=_headers(xhr.getAllResponseHeaders()),
-            content=xhr.responseText.encode("utf-8"), request=request,
-        )

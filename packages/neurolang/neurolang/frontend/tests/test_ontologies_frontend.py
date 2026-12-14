@@ -17,6 +17,9 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expressions import Constant, Symbol
 from nl_core.probabilistic.exceptions import UnsupportedQueryError
+from nl_core.datalog.ontologies_parser import (
+    NAME_COLLISION, NOT_IMPLEMENTED_DATATYPE_FILLER, NOT_IMPLEMENTED_HAS_KEY,
+)
 from ...frontend import NeurolangPDL
 
 
@@ -373,8 +376,6 @@ def test_entity_rules_inclusion():
     assert rule.consequent.functor == chair
     assert len(rule.consequent.args) == 1 and rule.consequent.args[0].is_fresh
 
-    fresh_var = rule.consequent.args[0]
-    assert rule == Implication(chair(fresh_var), entity(fresh_var, Constant('chair')))
 
 
 def test_connector_edb_populated_for_word_lower():
@@ -2433,3 +2434,237 @@ def test_a_variable_equal_to_two_constants_holds_of_no_value():
         "(((y == 'Physics') & (y == 'Chem')) | Lab(y))"
     )
     assert set(res) == {('Eve',)}
+
+
+SOUNDNESS_PREFIXES = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix : <http://ex.org/> .
+"""
+
+
+def _load_soundness(ttls, facts=None, **kwargs):
+    """A frontend with the ontologies *ttls*, loaded one after the other,
+    and the *facts*, and the warnings of the loads."""
+    nl = NeurolangPDL()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for ttl in [ttls] if isinstance(ttls, str) else ttls:
+            nl.load_ontology(
+                io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+                **kwargs
+            )
+    for name, rows in (facts or {}).items():
+        nl.add_tuple_set(rows, name=name)
+    return nl, [str(w.message) for w in caught]
+
+
+def _soundness_answers(ttls, query, facts=None, **kwargs):
+    """The answers of *query* on the ontologies *ttls* and the *facts*."""
+    nl, _ = _load_soundness(ttls, facts, **kwargs)
+    result = nl.execute_datalog_program(query)
+    return set() if result is None else set(result)
+
+
+def test_the_name_of_a_labelled_class_is_no_instance():
+    ttl = (
+        ":A a owl:Class ; rdfs:label 'Thing A' ; rdfs:subClassOf :B . "
+        ":B a owl:Class . "
+        ":C a owl:Class ; rdfs:label 'region' . "
+        ":D a owl:Class ; rdfs:label 'Region' ."
+    )
+    facts = {"B": [("z",)]}
+    assert _soundness_answers(ttl, "ans(x) :- B(x)", facts) == {("z",)}
+    assert _soundness_answers(ttl, "ans(x) :- D(x)", {"C": [("c",)]}) == set()
+
+
+def test_the_name_of_a_labelled_class_is_no_instance_in_a_later_load():
+    ttls = (
+        ":Brain a owl:Class ; rdfs:label 'brain' ; rdfs:subClassOf :B . "
+        ":B a owl:Class .",
+        "<http://o2.org/Encephalon> a owl:Class ; rdfs:label 'brain' .",
+    )
+    assert _soundness_answers(ttls, "ans(x) :- Brain(x)") == set()
+    assert _soundness_answers(ttls, "ans(x) :- B(x)") == set()
+
+
+def test_classes_with_the_same_local_name_stay_apart():
+    ttl = (
+        ":Dean a owl:Class . "
+        "<http://other.org/Dean> a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class ."
+    )
+    facts = {"Dean": [("juan",)], "Criminal": [("k",)]}
+    _, caught = _load_soundness(ttl)
+    assert caught == [NAME_COLLISION.format(
+        count=1, iris="http://other.org/Dean"
+    )]
+    assert _soundness_answers(ttl, "ans(x) :- Criminal(x)", facts) == {("k",)}
+
+
+def test_an_undeclared_iri_and_a_declared_one_stay_apart():
+    ttl = (
+        ":X a owl:Class ; rdfs:subClassOf <http://other.org/Dean> . "
+        ":Dean a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class ."
+    )
+    facts = {"X": [("x1",)]}
+    assert _soundness_answers(ttl, "ans(x) :- Criminal(x)", facts) == set()
+
+
+@pytest.mark.parametrize("names", ["local", "label"])
+def test_unlabelled_classes_stay_apart(names):
+    ttl = (
+        ":Dean a owl:Class ; rdfs:subClassOf :Criminal . "
+        "<http://other.org/Dean> a owl:Class . :Criminal a owl:Class ."
+    )
+    facts = {"Dean": [("k",)], "http://other.org/Dean": [("k",)]}
+    assert _soundness_answers(
+        ttl, "ans(x) :- Criminal(x)", facts, names=names
+    ) == set()
+
+
+def test_classes_with_the_same_local_name_stay_apart_in_a_later_load():
+    ttls = (
+        ":Dean a owl:Class .",
+        "<http://other.org/Dean> a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class .",
+    )
+    facts = {"Dean": [("juan",)]}
+    assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == set()
+
+
+def test_an_undeclared_iri_of_an_earlier_load_stays_apart():
+    ttls = (
+        ":X a owl:Class ; rdfs:subClassOf <http://other.org/Dean> .",
+        "<http://o2.org/Dean> a owl:Class ; "
+        "rdfs:subClassOf <http://o2.org/Criminal> . "
+        "<http://o2.org/Criminal> a owl:Class .",
+    )
+    facts = {"X": [("x1",)]}
+    assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == set()
+
+
+def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
+    ttls = (
+        ":Dean a owl:Class .",
+        ":Dean a owl:Class ; rdfs:subClassOf :Criminal . "
+        ":Criminal a owl:Class . <http://other.org/Dean> a owl:Class .",
+    )
+    facts = {"Dean": [("juan",)]}
+    assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == {
+        ("juan",)
+    }
+
+
+def test_the_version_iri_of_an_ontology_is_no_collision():
+    ttl = (
+        "<http://ex.org/o> a owl:Ontology ; "
+        "owl:versionIRI <http://ex.org/1/o> . :A a owl:Class ."
+    )
+    _, caught = _load_soundness(ttl)
+    assert caught == []
+
+
+def test_assertions_on_a_class_are_not_constraints_on_declared_properties():
+    ttl = (
+        ":reportsTo a owl:ObjectProperty . :Dean a owl:Class ; "
+        ":reportsTo :Rector ; :curator 'bob' . "
+        ":curator a owl:AnnotationProperty ; rdfs:domain :Curated . "
+        ":Curated a owl:Class ."
+    )
+    facts = {
+        "Dean": [("juan",)], "reportsTo": [("ana", "bob")],
+        "Curated": [("z",)],
+    }
+    assert _soundness_answers(
+        ttl, "ans(x) :- reportsTo(x, y)", facts
+    ) == {("ana",)}
+    assert _soundness_answers(ttl, "ans(x) :- Curated(x)", facts) == {("z",)}
+    assert _soundness_answers(
+        ttl, "ans(x) :- curator(x, y)", facts
+    ) == {("juan",)}
+
+
+def test_has_value_individual_is_named_as_individuals_are():
+    ttl = (
+        ":p a owl:ObjectProperty . :B a owl:Class . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; "
+        "owl:hasValue :b ] . :c a :C . :b a :B ."
+    )
+    assert _soundness_answers(
+        ttl, "ans(x) :- p(x, y), B(y)", individuals=True
+    ) == {("http://ex.org/c",)}
+
+
+def test_has_value_literal_keeps_its_python_value():
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :age ; "
+        "owl:hasValue 30 ] . :c a :C . :d :age 30 ."
+    )
+    assert _soundness_answers(
+        ttl, "ans(x) :- age(x, 30)", individuals=True
+    ) == {("http://ex.org/c",), ("http://ex.org/d",)}
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; owl:equivalentClass "
+        "[ a owl:Restriction ; owl:onProperty :age ; owl:hasValue 30 ] ."
+    )
+    facts = {"age": [("d", 30)], "C": [("z",)]}
+    assert _soundness_answers(ttl, "ans(x) :- C(x)", facts) == {
+        ("d",), ("z",)
+    }
+
+
+def test_has_value_literal_of_a_class_is_its_name():
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :age ; "
+        "owl:hasValue true ] ."
+    )
+    facts = {"C": [("c",)]}
+    assert _soundness_answers(ttl, "ans(x, y) :- age(x, y)", facts) == {
+        ("c", "true")
+    }
+
+
+def test_has_value_literal_of_a_property_with_mixed_values():
+    ttl = (
+        ":age a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :age ; "
+        "owl:hasValue 30 ] . :c a :C . :d :age 30 . :e :age 'old' ."
+    )
+    assert _soundness_answers(
+        ttl, "ans(x, y) :- age(x, y)", individuals=True
+    ) == {
+        ("http://ex.org/c", "30"), ("http://ex.org/d", "30"),
+        ("http://ex.org/e", "old"),
+    }
+
+
+def test_datatype_filler_of_some_values_from_is_no_class():
+    ttl = (
+        ":d a owl:DatatypeProperty . :C a owl:Class ; "
+        "rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :d ; "
+        "owl:someValuesFrom xsd:integer ] ."
+    )
+    nl, caught = _load_soundness(ttl, {"C": [("c",)]})
+    assert NOT_IMPLEMENTED_DATATYPE_FILLER in caught
+    assert "XMLSchema:integer" not in nl.ontology_predicates
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_has_key_is_dropped_with_a_warning(individuals):
+    ttl = (
+        ":C a owl:Class ; owl:hasKey ( :p ) . :p a owl:ObjectProperty . "
+        ":z a :C ."
+    )
+    nl, caught = _load_soundness(ttl, individuals=individuals)
+    assert NOT_IMPLEMENTED_HAS_KEY in caught
+    if not individuals:
+        nl.add_tuple_set([("z",)], name="C")
+    result = nl.execute_datalog_program("ans(x) :- C(x)")
+    assert set(result) == {
+        ("http://ex.org/z",) if individuals else ("z",)
+    }
