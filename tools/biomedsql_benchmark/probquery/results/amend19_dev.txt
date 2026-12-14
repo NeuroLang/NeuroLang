@@ -53,10 +53,54 @@ qwen s1x: 10 of 10 dev records
   F3-2-7    right     answer 0.4959000000000001 gold 0.495900 steps 8 
   gate: answered 4 of 6 lowest-knob dev questions -> OK
 
-qwen s3: no dev file
+qwen s3: 10 of 10 dev records
+  F1-2-6    right     answer 0.22850669188333872 gold 0.228507 steps 4 
+  F1-2-7    right     answer 0.15113260440000004 gold 0.151133 steps 8 
+  F1-24-6   wrong     answer 27.0 gold 0.251705 steps 21 
+  F1-24-7   wrong     answer 0.15261302263370047 gold 0.059659 steps 15 
+  F2-3-6    right     answer 0.59274058964824 gold 0.592741 steps 3 
+  F2-3-7    right     answer 0.10040955705437843 gold 0.100410 steps 3 
+  F2-16-6   no answer answer None gold 0.436118 steps 1 no query ran without error
+  F2-16-7   no answer answer None gold 0.199533 steps 4 16 rows, not one
+  F3-2-6    right     answer 0.49589999999999995 gold 0.495900 steps 4 
+  F3-2-7    no answer answer None gold 0.495900 steps 7 2 rows, not one
+  gate: answered 5 of 6 lowest-knob dev questions -> OK
 
-sonnet s1e: no dev file
+sonnet s1e: 10 of 10 dev records
+  F1-2-6    right     answer 0.2285066918833382 gold 0.228507 steps 3 
+  F1-2-7    right     answer 0.1511326044 gold 0.151133 steps 3 
+  F1-24-6   right     answer 0.25170530900386423 gold 0.251705 steps 5 
+  F1-24-7   right     answer 0.05965919899776789 gold 0.059659 steps 4 
+  F2-3-6    right     answer 0.5927405896482405 gold 0.592741 steps 3 
+  F2-3-7    right     answer 0.10040955705437844 gold 0.100410 steps 3 
+  F2-16-6   right     answer 0.43611771692628615 gold 0.436118 steps 9 
+  F2-16-7   right     answer 0.19953258689380854 gold 0.199533 steps 8 
+  F3-2-6    right     answer 0.4959 gold 0.495900 steps 3 
+  F3-2-7    right     answer 0.4959 gold 0.495900 steps 3 
+  gate: answered 6 of 6 lowest-knob dev questions -> OK
 
-sonnet qg: no dev file
+sonnet qg: 10 of 10 dev records
+  F1-2-6    right     answer 0.22850669188333905 gold 0.228507 steps 2 
+  F1-2-7    right     answer 0.1511326044000001 gold 0.151133 steps 2 
+  F1-24-6   no answer answer None gold 0.251705 steps 0 wall-clock: no result after 900 s (runner watchdog) [wall-clock stub]
+  F1-24-7   no answer answer None gold 0.059659 steps 0 wall-clock: no result after 900 s (runner watchdog) [wall-clock stub]
+  F2-3-6    right     answer 0.5927405896482405 gold 0.592741 steps 6 
+  F2-3-7    right     answer 0.1004095570543786 gold 0.100410 steps 6 
+  F2-16-6   no answer answer None gold 0.436118 steps 25 no final answer after 25 steps
+  F2-16-7   no answer answer None gold 0.199533 steps 25 no final answer after 25 steps
+  F3-2-6    right     answer 0.49589999999999995 gold 0.495900 steps 3 
+  F3-2-7    right     answer 0.49589999999999995 gold 0.495900 steps 3 
+  gate: answered 6 of 6 lowest-knob dev questions -> OK
 
-sonnet s3: no dev file
+sonnet s3: 7 of 10 dev records
+  F1-2-6    right     answer 0.22850669188333872 gold 0.228507 steps 2 
+  F1-2-7    right     answer 0.15113260440000004 gold 0.151133 steps 3 
+  F1-24-6   right     answer 0.2517525 gold 0.251705 steps 16 
+  F1-24-7   right     answer 0.059813333333333336 gold 0.059659 steps 14 
+  F2-3-6    right     answer 0.59274058964824 gold 0.592741 steps 2 
+  F2-3-7    right     answer 0.10040955705437846 gold 0.100410 steps 2 
+  F2-16-6   right     answer 0.4362696 gold 0.436118 steps 23 
+  F2-16-7   no record
+  F3-2-6    no record
+  F3-2-7    no record
+  gate: answered 4 of 6 lowest-knob dev questions -> OK

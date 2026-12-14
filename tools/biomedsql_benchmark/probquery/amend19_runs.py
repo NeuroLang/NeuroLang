@@ -84,11 +84,16 @@ def cells(engine, model):
             (HERE, [("S1", tag + "s1e", env | EXPLICIT)])]
 
 
+CAP = {"S2": 60, "S1": 15}   # USD at list price, Sonnet cells only (plan: QG about 47, S1E about 6)
+
+
 def command(folder, arm, tag, env, dev):
     prog = "sql_strict_agent.py" if arm == "S1X" else f"run.py {arm}"
     exports = " ".join(f"{k}={v}" for k, v in (env | {"PQ_RESULTS_TAG": tag}).items())
     return (f"cd {folder} && ( {UNSET}; export {exports}; {UV} run --no-sync --with duckdb "
-            f"python {prog} --no-lock{' --dev' if dev else ''} >> {LOGS}/{tag}.log 2>&1 )")
+            f"python {prog} --no-lock{' --dev' if dev else ''}"
+            f"{f' --max-usd {CAP[arm]}' if env.get('PQ_PROVIDER') == 'anthropic' and arm in CAP else ''}"
+            f" >> {LOGS}/{tag}.log 2>&1 )")
 
 
 def run_cell(folder, arm, tag, env, dev, split):
