@@ -205,15 +205,16 @@ For instance, from a clone of the repository:
 
 .. _install-llm:
 
-The query assistant
--------------------
+Configure an LLM for NeuroLang
+------------------------------
 
 To ask a question in English from your own machine, the assistant needs a
-model to talk to, and a model is a service with a key. The client is
-``httpx``, which the ``apps`` extra already installs, and a YAML file says
-which provider to use and which environment variable holds its key. Without the file, the example shipped
-with NeuroLang is read, which names Albert, the French State's LLM service, and
-the variable ``ALBERT_API_KEY``. Hence a first question needs one exported key.
+model to talk to, and a model is a service that most often asks for a key.
+The client is ``httpx``, which the ``apps`` extra already installs, so the
+configuration is a YAML file that names the provider and the environment
+variable holding its key. Without that file, the example shipped with
+NeuroLang is read, which names Albert, the French State's LLM service, and the
+variable ``ALBERT_API_KEY``. Hence a first question needs one exported key.
 
 .. code-block:: bash
 
@@ -222,16 +223,41 @@ the variable ``ALBERT_API_KEY``. Hence a first question needs one exported key.
    neurolang-query -i --engine neurosynth
    # then, at the prompt:  .ask Which studies mention pain?
 
-To use another provider, copy the example to ``~/.config/neurolang/llm.yaml``
-and set ``default_provider`` to the provider you add or edit. Any service that
-speaks the OpenAI API, such as OpenRouter, vLLM or Ollama, needs only a
-``base_url``, a ``model`` and the name of its key variable.
+To use another provider, copy the example of the repository, ``llm.example.yaml``
+in ``packages/neurolang_apps/neurolang_apps/utils/llm``, to
+``~/.config/neurolang/llm.yaml``, or point ``$NEUROLANG_LLM_CONFIG`` or
+``--llm-config`` to your copy. Then set ``default_provider`` to the provider
+you add or edit. A service that speaks the OpenAI API, such as OpenRouter,
+needs a ``base_url``, a ``model`` and the name of its key variable, and a model
+on your own machine, served by Ollama or vLLM, needs no key at all.
+
+.. code-block:: yaml
+
+   default_provider: openrouter
+   providers:
+     openrouter:
+       api: openai
+       base_url: https://openrouter.ai/api/v1
+       api_key_env: OPENROUTER_API_KEY
+       model: anthropic/claude-sonnet-5.5
+       tool_calling: native
+     local:
+       api: openai
+       base_url: http://localhost:11434/v1   # Ollama
+       model: the-name-your-server-lists
+       tool_calling: text
+
+``tool_calling: native`` suits a model trained for tool calls, and ``text``
+any chat model, through a Thought, Action and Observation protocol in plain text. With a Claude Code
+sign-in on your machine, ``pip install "neurolang[claude]"`` and a provider
+with ``api: claude-code`` and ``model: sonnet`` need no key, for your own use.
 
 The key is never written in the file, which refuses an inline key. To check
 what was read, type ``.llm`` at the prompt. The question, the descriptions of
-the predicates and the rows the agent looks at go to the provider you chose.
-The full file, the other kinds of provider and the options of the assistant
-are in :ref:`llm-configuration`.
+the predicates and the rows the agent looks at go to the provider you chose,
+so a model on your own machine keeps them there. The full file, the other
+kinds of provider and the options of the assistant are in
+:ref:`llm-configuration`.
 
 
 Alternative backend

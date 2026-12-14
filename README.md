@@ -25,7 +25,7 @@ To try NeuroLang, nothing needs to be installed:
 
 To use NeuroLang on your machine, with Python 3.12 or later:
 
-- In a terminal: `pip install "neurolang[apps]"`, then `neurolang-query -i --engine neurosynth --resolution 2`. At its prompt, `.ask Which studies mention pain?` asks in English once a model is configured, with one exported key: see [Installing NeuroLang](https://neurolang.github.io/install.html#the-query-assistant).
+- In a terminal: `pip install "neurolang[apps]"`, then `neurolang-query -i --engine neurosynth --resolution 2`. At its prompt, `.ask Which studies mention pain?` asks in English once a model is configured, with one exported key: see [Installing NeuroLang](https://neurolang.github.io/install.html#configure-an-llm-for-neurolang).
 - In Python, as a library: [NeuroLang in Python](https://neurolang.github.io/tutorial_python.html).
 
 Documentation
