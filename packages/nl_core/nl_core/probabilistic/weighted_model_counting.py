@@ -4,6 +4,7 @@
 """
 import logging
 import operator as op
+from collections import Counter
 from typing import AbstractSet
 
 import numpy as np
@@ -29,7 +30,14 @@ from nl_expr.expressions import (
     Symbol,
     sure_is_not_pattern,
 )
-from nl_expr.logic import FALSE, Conjunction, Disjunction, Implication
+from nl_expr.logic import (
+    FALSE,
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
     ColumnInt,
@@ -804,46 +812,62 @@ def _prepare_and_translate_query(query_predicate, cpl_program):
 
 def _project_disjuncts(flat_query, variables_to_project):
     """
-    Quantify existentially, in each disjunct of a disjunction of
+    Quantify existentially, in each disjunct of each disjunction of
     *flat_query*, the variables it alone has, so that the relations of
     the union of the disjuncts have the same columns: a rule of the query
     may have a variable that its head does not have, such as ``s2`` in
-    ``a(t, s) :- m(s, 'x'), m(s2, t), c(s)``. The disjunction is
-    *flat_query* or one of its conjuncts; the variables projected by the
-    query, and those of the other conjuncts, are kept. The projection of
-    a variable is the disjunction over its values, as the final
+    ``a(t, s) :- m(s, 'x'), m(s2, t), c(s)``. The variables projected by
+    the query, and those of the other conjuncts, are kept. The projection
+    of a variable is the disjunction over its values, as the final
     projection of the query computes.
     """
-    kept = {Symbol(column.value) for column in variables_to_project}
-    if not isinstance(flat_query, Conjunction):
-        return _project_disjunction(flat_query, kept)
-    formulas = flat_query.formulas
-    return Conjunction(tuple(
-        _project_disjunction(formula, kept.union(*(
-            extract_logic_free_variables(other)
-            for other in formulas[:i] + formulas[i + 1:]
-        )))
-        for i, formula in enumerate(formulas)
-    ))
+    return _project_disjunction(flat_query, {
+        Symbol(column.value) for column in variables_to_project
+    })
 
 
 def _project_disjunction(formula, kept):
     """
-    *formula*, if a disjunction with each disjunct quantified on its free
-    variables but those *kept*, and the equalities between the variables
-    quantified unified: the equalities that the rewriting of the choices
-    leaves between the choice atoms of a rule would be translated to a
+    *formula* with each disjunction, at any depth of its conjunctions,
+    disjunctions, negations and existentials, having each disjunct
+    quantified on its free variables but those *kept*, and the equalities
+    between the variables quantified unified: the equalities that the rewriting of the choices leaves
+    between the choice atoms of a rule would be translated to a
     projection overwriting a column of the joined atoms, which a
     provenance set does not allow.
     """
-    if not isinstance(formula, Disjunction):
-        return formula
-    return Disjunction(tuple(
-        UnifyExistentialVariableEqualities().walk(
-            add_existentials_except(disjunct, kept)
+    if isinstance(formula, Conjunction):
+        formulas = formula.formulas
+        occurrences = Counter(
+            variable for conjunct in formulas
+            for variable in extract_logic_free_variables(conjunct)
         )
-        for disjunct in formula.formulas
-    ))
+        shared = kept.union(
+            variable for variable, count in occurrences.items() if count > 1
+        )
+        return Conjunction(tuple(
+            _project_disjunction(conjunct, shared) for conjunct in formulas
+        ))
+    if isinstance(formula, Disjunction):
+        return Disjunction(tuple(
+            UnifyExistentialVariableEqualities().walk(
+                add_existentials_except(
+                    _project_disjunction(disjunct, kept), kept
+                )
+            )
+            for disjunct in formula.formulas
+        ))
+    if isinstance(formula, Negation):
+        return Negation(_project_disjunction(
+            formula.formula,
+            kept.union(extract_logic_free_variables(formula))
+        ))
+    if isinstance(formula, ExistentialPredicate):
+        body = _project_disjunction(formula.body, kept - {formula.head})
+        if formula.head not in extract_logic_free_variables(body):
+            return body
+        return ExistentialPredicate(formula.head, body)
+    return formula
 
 
 def sdd_solver_global_model(solver, set_probabilities):
