@@ -570,6 +570,19 @@ def _probabilities(nl, query):
     }
 
 
+def test_equality_of_variables_does_not_block_an_existential_constraint():
+    """``(y == z)`` is the query ``headOf(x, y), Unit(y)``: Juan heads a
+    Unit although no tuple says so."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set([('Juan',)], name='Dean')
+    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
+    res = nl.execute_datalog_program(
+        "ans(x) :- headOf(x, y), Unit(z), (y == z)"
+    )
+    assert set(res) == {('Ana',), ('Juan',)}
+
+
 def test_probabilistic_query_on_the_value_an_existential_introduces():
     """A PROB query is rewritten with the constraints as the deterministic
     stratum is: the Dean Juan heads a Unit although no tuple says so."""
@@ -2406,6 +2419,21 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }
+
+
+def test_a_variable_equal_to_two_constants_holds_of_no_value():
+    """``(y == 'Physics') & (y == 'Chem')`` never holds: the equalities of
+    a disjunct are not unified into one of its constants."""
+    nl = _dean_dept_unit()
+    nl.add_tuple_set(
+        [('Ana', 'Physics'), ('Bob', 'Chem'), ('Eve', 'Bio')], name='headOf'
+    )
+    nl.add_tuple_set([('Bio',)], name='Lab')
+    res = nl.execute_datalog_program(
+        "ans(x) :- headOf(x, y), "
+        "(((y == 'Physics') & (y == 'Chem')) | Lab(y))"
+    )
+    assert set(res) == {('Eve',)}
 
 
 SOUNDNESS_PREFIXES = """

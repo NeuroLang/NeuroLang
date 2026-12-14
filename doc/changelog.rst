@@ -1,7 +1,8 @@
 .. _changelog:
 
 Changelog
-==
+=========
+
 All notable changes to NeuroLang are documented here.
 
 NeuroLang is in alpha.  Pre-release versions (``0.1aN``) are published on
@@ -707,6 +708,11 @@ Unreleased
 
 **Bug fixes:**
 
+- The ontology rewriter no longer misses answers when a query, or one of its
+  rewritings, repeats an atom, as ``r(x, y), r(x, y)`` with ``C1 ⊑ ∃r.C2``,
+  or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with
+  ``Dean ⊑ ∃headOf.Dept``: the repeated atom or the equality made ``y``
+  shared, so the existential constraint did not rewrite its atom.
 - Ontology parser, silent wrong answers:
 
   - the name of a labelled class was an instance of the class, of its
@@ -739,7 +745,6 @@ Unreleased
   hasAncestor``.  The queries over them that ran until ``max_rewritings``
   now end in well under a second, but answers through unnamed values are
   not found.
-=======
 - Probabilistic queries: the weighted model counting solver projects the
   unions nested in a query, under conjunctions, negations and
   existentials, and for the negation of a predicate defined by several

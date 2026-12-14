@@ -882,6 +882,39 @@ def test_a_rewriting_that_does_not_end_is_cut():
     )
 
 
+def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
+    """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
+    ``r(x, y)``: a repeated atom does not make ``y`` shared."""
+    C1, r, ans = S_("C1"), S_("r"), S_("ans")
+    x, y, z = S_("x"), S_("y"), S_("z")
+    sigma = RI_(C1(z), r(z, y))
+    query = I_(ans(x), Conjunction((r(x, y), r(x, y))))
+    rewritings = OntologyRewriter(
+        Union((query,)), _categorize_constraints([sigma])
+    ).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
+def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
+    """``s ⊑ r`` rewrites ``r(x, y) ∧ s(x, y)`` into ``s(x, y) ∧ s(x, y)``,
+    which ``C1 ⊑ ∃s.C2`` rewrites: the repeated atom does not make ``y``
+    shared."""
+    C1, r, s, ans = S_("C1"), S_("r"), S_("s"), S_("ans")
+    a, b, x, y, z = S_("a"), S_("b"), S_("x"), S_("y"), S_("z")
+    constraints = _categorize_constraints([
+        RI_(s(a, b), r(a, b)), RI_(C1(z), s(z, y))
+    ])
+    query = I_(ans(x), Conjunction((r(x, y), s(x, y))))
+    rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
 def test_containment_is_tested_only_between_queries_of_the_same_predicates(
     monkeypatch
 ):
