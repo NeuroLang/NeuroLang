@@ -36,7 +36,6 @@ Links
 =====
 - Official source code repo: https://github.com/NeuroLang/NeuroLang/
 - The REPL page can run another version of NeuroLang: add `?ref=BRANCH` (a branch, tag or commit; `&repo=OWNER/NAME` for a fork) to its address. To serve the page from a checkout, `uv run --extra apps neurolang-repl-serve`, and with `--pr NUMBER` that of a pull request, which its CI builds; see [Running the page of a checkout](https://neurolang.github.io/repl_server.html#running-the-page-of-a-checkout).
-- In-development interactive gallery of examples (best viewed with Chrome): http://neurolang-u18.saclay.inria.fr/hub/gallery
 
 Citing
 ======
