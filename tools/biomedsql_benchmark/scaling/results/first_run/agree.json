@@ -1,0 +1,2350 @@
+[
+ {
+  "query": "S1",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 3.5726570443458265e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.1756951505296246e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.661338147750939e-16,
+     "rel": 3.5726570443458265e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6200727910181744,
+     "rel": 0.6958722084978659
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 3.9696189381620293e-16
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.229698829410848e-16
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 6.229698829410848e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.6200727910181745,
+   "rel": 0.695872208497866
+  }
+ },
+ {
+  "query": "S1",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 7.175758087408354e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 5.920000422111935e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.773959005888173e-15,
+     "rel": 7.355152039593562e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7466662669710007,
+     "rel": 0.8903401542240236
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.219646771412954e-15,
+    "rel": 1.3095758509520247e-14
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 3.552713678800501e-15,
+    "rel": 4.23632857759713e-15
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 6.328271240363392e-15,
+    "rel": 1.3275152461705453e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.746666266971002,
+   "rel": 0.8903401542240239
+  }
+ },
+ {
+  "query": "S1",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.995204332975845e-15,
+     "rel": 8.418252265507321e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.7755575615628914e-15,
+     "rel": 8.249887220197175e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.659739592076221e-15,
+     "rel": 1.1263007858553652e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7391646263788019,
+     "rel": 0.9613703630634581
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.219646771412954e-15,
+    "rel": 4.187528562795604e-15
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 2.6645352591003757e-15,
+    "rel": 3.4655408795549966e-15
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 5.88418203051333e-15,
+    "rel": 7.653069442350585e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7391646263787959,
+   "rel": 0.9613703630634578
+  }
+ },
+ {
+  "query": "S1",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2101430968414206e-14,
+     "rel": 1.515181496452615e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.392486788328824e-14,
+     "rel": 2.385240903587905e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7892209475386406,
+     "rel": 0.9881583256100249
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 8.58202398035246e-14,
+    "rel": 2.294446642388703e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7892209475386285,
+   "rel": 0.9881583256100247
+  }
+ },
+ {
+  "query": "S1",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.8405723873656825e-14,
+     "rel": 1.0722565839345662e-13
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.7969627442180354e-14,
+     "rel": 1.0754960298074799e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7867499932786772,
+     "rel": 0.9962051124958857
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.432187701766452e-14,
+    "rel": 1.8134766097773706e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7867499932787256,
+   "rel": 0.996205112495886
+  }
+ },
+ {
+  "query": "S1",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5643042416968456e-13,
+     "rel": 3.2843506456512833e-13
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.113065361048939e-13,
+     "rel": 8.152670812489834e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7832082667824598,
+     "rel": 0.9987905775714919
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.677369602745785e-13,
+    "rel": 1.102368139189051e-12
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7832082667826155,
+   "rel": 0.9987905775714921
+  }
+ },
+ {
+  "query": "S1",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.122879980807738e-13,
+     "rel": 1.3214344956021126e-12
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.991562718714704e-13,
+     "rel": 1.3157099813371303e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7934495184013728,
+     "rel": 0.9996220847945316
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.5754064719430971e-13,
+    "rel": 1.98476533838509e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7934495184019621,
+   "rel": 0.9996220847945319
+  }
+ },
+ {
+  "query": "S1",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.870060076380469e-13,
+     "rel": 2.3855934080295307e-12
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.138734048339757e-13,
+     "rel": 1.9160546994334548e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7895033265201352,
+     "rel": 0.9998798562855972
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 6.905587213168474e-14,
+    "rel": 5.880250570582923e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7895033265206851,
+   "rel": 0.9998798562855973
+  }
+ },
+ {
+  "query": "S1",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.3508308894834045e-12,
+     "rel": 7.890763653514903e-12
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.976396906717582e-12,
+     "rel": 7.724954479101984e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7892768007159477,
+     "rel": 0.9999619923457075
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.644773289262048e-12,
+    "rel": 3.350754469462791e-12
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7892768007105969,
+   "rel": 0.9999619923457073
+  }
+ },
+ {
+  "query": "S2",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.7655614944900226e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.7655614944900226e-16
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 6.913903736225054e-16
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5318915841047928,
+     "rel": 0.6624699954948969
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 4.1483422417350324e-16
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 4.1483422417350324e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.531891584104793,
+   "rel": 0.662469995494897
+  }
+ },
+ {
+  "query": "S2",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 3.5925176812473563e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.4432899320127035e-15,
+     "rel": 2.335136492810782e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.774758283725532e-15,
+     "rel": 6.10728005812047e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5261111163964816,
+     "rel": 0.8512089220061377
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.6653345369377348e-15,
+    "rel": 2.694388260935517e-15
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 3.552713678800501e-15,
+    "rel": 5.748028289995737e-15
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 5.218048215738236e-15,
+    "rel": 8.442416550931238e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.5261111163964818,
+   "rel": 0.8512089220061378
+  }
+ },
+ {
+  "query": "S2",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 8.354966133968534e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.1094237467877974e-15,
+     "rel": 3.968608913635057e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.218847493575595e-15,
+     "rel": 7.937217827270113e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5018262410794607,
+     "rel": 0.9441213964129455
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.55351295663786e-15,
+    "rel": 4.804105527031907e-15
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 4.6629367034256575e-15,
+    "rel": 8.77271444066696e-15
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 2.1094237467877974e-15,
+    "rel": 3.9686089136350724e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.5018262410794612,
+   "rel": 0.9441213964129455
+  }
+ },
+ {
+  "query": "S2",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.4424906541753444e-15,
+     "rel": 4.128600732717393e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.838174553853605e-14,
+     "rel": 1.3249055078629506e-13
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 7.506546786758927e-16
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5821448413191751,
+     "rel": 0.9840134349375755
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 8.08242361927114e-14,
+    "rel": 1.366191515190119e-13
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 2.886579864025407e-15,
+    "rel": 4.8792554113932825e-15
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 7.793765632868599e-14,
+    "rel": 1.3173989610761928e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.5821448413191775,
+   "rel": 0.9840134349375756
+  }
+ },
+ {
+  "query": "S2",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.217248937900877e-15,
+     "rel": 1.1583003897646064e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.2307490016592055e-14,
+     "rel": 6.019025239669289e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5337591801115652,
+     "rel": 0.9944164574056819
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.852473895449293e-14,
+    "rel": 7.177325629433825e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.533759180111559,
+   "rel": 0.9944164574056817
+  }
+ },
+ {
+  "query": "S2",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.0769163338864018e-14,
+     "rel": 1.8998395082919785e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.2673863614718357e-13,
+     "rel": 5.764152240106487e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5658975749265975,
+     "rel": 0.9983269235152842
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.1596947280831955e-13,
+    "rel": 5.574168289277396e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.5658975749265868,
+   "rel": 0.9983269235152841
+  }
+ },
+ {
+  "query": "S2",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.884981308350689e-14,
+     "rel": 8.404834430877274e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.2932324362254803e-13,
+     "rel": 7.386703350949639e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.580910921007689,
+     "rel": 0.9994838878526873
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.781730567060549e-13,
+    "rel": 8.227186794036746e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.5809109210076402,
+   "rel": 0.9994838878526873
+  }
+ },
+ {
+  "query": "S2",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2889689315898067e-13,
+     "rel": 2.286002909590129e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5637578429683668,
+     "rel": 0.999831755246961
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.5637578429684957,
+   "rel": 0.999831755246961
+  }
+ },
+ {
+  "query": "S2",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.57300863843102e-13,
+     "rel": 8.061371838939439e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5672442471399325,
+     "rel": 0.9999471160551213
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.5672442471394752,
+   "rel": 0.9999471160551213
+  }
+ },
+ {
+  "query": "S3",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.8735013540549517e-16,
+     "rel": 3.4598210453853354e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.6653345369377348e-16,
+     "rel": 3.075396484786966e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.03129099565698799,
+     "rel": 0.5778551751285957
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.0816681711721685e-17,
+    "rel": 3.844245605983706e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.031290995656988174,
+   "rel": 0.5778551751285972
+  }
+ },
+ {
+  "query": "S3",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.885780586188048e-16,
+     "rel": 5.528007412310084e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.412337245047638e-16,
+     "rel": 7.699724610003374e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06759115077665474,
+     "rel": 0.9615684010261198
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 9.298117831235686e-16,
+    "rel": 1.3227732022313416e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.06759115077665513,
+   "rel": 0.9615684010261201
+  }
+ },
+ {
+  "query": "S3",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.077671781985373e-16,
+     "rel": 1.1339763088109142e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.591949208711867e-16,
+     "rel": 1.0561544052650671e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.062145551477714056,
+     "rel": 0.9956887694776474
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.85722573273506e-17,
+    "rel": 7.782190354584787e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.06214555147771335,
+   "rel": 0.9956887694776473
+  }
+ },
+ {
+  "query": "S3",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2212453270876722e-15,
+     "rel": 2.2043569781197624e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.4764912343044898e-14,
+     "rel": 4.470085258471268e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05537448395885423,
+     "rel": 0.9995135900791717
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.3543667015957226e-14,
+    "rel": 4.2496495606593855e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.055374483958853006,
+   "rel": 0.9995135900791717
+  }
+ },
+ {
+  "query": "S3",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1761425167122752e-14,
+     "rel": 1.9373642622195127e-13
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1685097334179773e-14,
+     "rel": 1.9247913968009813e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06070568571451792,
+     "rel": 0.9999555695479598
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 7.632783294297951e-17,
+    "rel": 1.2572865418533711e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.06070568571452968,
+   "rel": 0.9999555695479598
+  }
+ },
+ {
+  "query": "S3",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.479855292809475e-14,
+     "rel": 6.042101926478186e-13
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.134359935103475e-14,
+     "rel": 1.586006575477705e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05759318573013832,
+     "rel": 0.9999953135158928
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.261421522791295e-13,
+    "rel": 2.1902167681245653e-12
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.05759318573017312,
+   "rel": 0.9999953135158928
+  }
+ },
+ {
+  "query": "S3",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.4804130143986072e-13,
+     "rel": 2.4969035277521083e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05928992946039632,
+     "rel": 0.9999995446564359
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.059289929460544365,
+   "rel": 0.9999995446564359
+  }
+ },
+ {
+  "query": "S3",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.57745214060634e-13,
+     "rel": 4.4306007045474025e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.0581738728639496,
+     "rel": 0.9999999535889504
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.058173872864207346,
+   "rel": 0.9999999535889504
+  }
+ },
+ {
+  "query": "S3",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.02479480036078e-13,
+     "rel": 1.5272011911128233e-11
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.059093685963868825,
+     "rel": 0.9999999954310296
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.059093685962966346,
+   "rel": 0.9999999954310296
+  }
+ },
+ {
+  "query": "S4",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.2746338306120966e-16
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6000133043401272,
+     "rel": 0.688868127903847
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.2746338306120966e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.6000133043401272,
+   "rel": 0.688868127903847
+  }
+ },
+ {
+  "query": "S4",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.3781386655665275e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3322676295501878e-15,
+     "rel": 1.6537663986798333e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7136319466260201,
+     "rel": 0.8858434357915425
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.4432899320127035e-15,
+    "rel": 1.7915802652364857e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7136319466260204,
+   "rel": 0.8858434357915427
+  }
+ },
+ {
+  "query": "S4",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.5255135980953122e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.6645352591003757e-15,
+     "rel": 3.66123263542875e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6980689956338186,
+     "rel": 0.9591890292562374
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.7755575615628914e-15,
+    "rel": 3.8137839952382805e-15
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.6980689956338187,
+   "rel": 0.9591890292562374
+  }
+ },
+ {
+  "query": "S4",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.908666305297601e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.172040739078511e-14,
+     "rel": 9.394992166111251e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.753932059534359,
+     "rel": 0.9876109256478507
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 7.149836278586008e-14,
+    "rel": 9.365905503058276e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7539320595343588,
+   "rel": 0.9876109256478507
+  }
+ },
+ {
+  "query": "S4",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.4740754879952226e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.597122599785507e-14,
+     "rel": 4.776004581104293e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.750168650058404,
+     "rel": 0.9960207943686912
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.608224830031759e-14,
+    "rel": 4.790745335984245e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7501686500584039,
+   "rel": 0.9960207943686912
+  }
+ },
+ {
+  "query": "S4",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.034239526300553e-13,
+     "rel": 4.0536871687023724e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7475651124520153,
+     "rel": 0.9987329865849583
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 3.034239526300553e-13,
+    "rel": 4.0536871687023724e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7475651124520153,
+   "rel": 0.9987329865849583
+  }
+ },
+ {
+  "query": "S4",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.887379141862766e-15,
+     "rel": 2.4907847552165874e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.5086157030027607e-13,
+     "rel": 5.950045229957966e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.757444808189859,
+     "rel": 0.9996041279205959
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.5274894944213884e-13,
+    "rel": 5.974953077510118e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7574448081898572,
+   "rel": 0.9996041279205959
+  }
+ },
+ {
+  "query": "S4",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.1094237467877974e-15,
+     "rel": 2.7999032798452194e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.524780715722045e-13,
+     "rel": 8.660542934545318e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7532967829348614,
+     "rel": 0.9998740824113547
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 6.545874953189923e-13,
+    "rel": 8.688541967343746e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7532967829348592,
+   "rel": 0.9998740824113547
+  }
+ },
+ {
+  "query": "S4",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.88418203051333e-15,
+     "rel": 7.813673349772958e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.8362867610098874e-12,
+     "rel": 3.7663379823896175e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7530321987196843,
+     "rel": 0.9999601630515197
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.830402578979374e-12,
+    "rel": 3.7585243090398745e-12
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.7530321987196784,
+   "rel": 0.9999601630515197
+  }
+ },
+ {
+  "query": "S5",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.4350205168785067e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.4350205168785067e-16
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.060289200979686264,
+     "rel": 0.06217809026294671
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.06028920097968593,
+   "rel": 0.06217809026294639
+  }
+ },
+ {
+  "query": "S5",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-15,
+     "rel": 2.30018870119179e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.8762769116165146e-14,
+     "rel": 1.9436594525070247e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06245089044272589,
+     "rel": 0.06469368288602394
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.098321516541546e-14,
+    "rel": 2.1736783226261993e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.06245089044272367,
+   "rel": 0.06469368288602179
+  }
+ },
+ {
+  "query": "S5",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.773159728050814e-15,
+     "rel": 6.029083033352666e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05694885918407011,
+     "rel": 0.05947339357461257
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.056948859184075884,
+   "rel": 0.05947339357461824
+  }
+ },
+ {
+  "query": "S5",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.216449660063518e-15,
+     "rel": 7.51301577503386e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06033630165807258,
+     "rel": 0.06281587311180861
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.060336301658079794,
+   "rel": 0.06281587311181566
+  }
+ },
+ {
+  "query": "S5",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.206146707654625e-14,
+     "rel": 6.468361726850787e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05946191164484771,
+     "rel": 0.06197422839110887
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.05946191164478565,
+   "rel": 0.06197422839104819
+  }
+ },
+ {
+  "query": "S5",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-13,
+     "rel": 2.0843337963027354e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.058772269523296394,
+     "rel": 0.06129950916552696
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.058772269523096554,
+   "rel": 0.061299509165331306
+  }
+ },
+ {
+  "query": "S5",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.76601005725297e-13,
+     "rel": 8.090138249760801e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05993539510682466,
+     "rel": 0.0624369050379217
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.05993539510604806,
+   "rel": 0.062436905037163204
+  }
+ },
+ {
+  "query": "S5",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.414757200279837e-12,
+     "rel": 1.4745655202458102e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05944003901840644,
+     "rel": 0.06195284395178979
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.059440039016991686,
+   "rel": 0.06195284395040658
+  }
+ },
+ {
+  "query": "S5",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.876987702573388e-12,
+     "rel": 5.083209309220302e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.059430825266698184,
+     "rel": 0.06194383555497904
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.05943082527157517,
+   "rel": 0.061943835559747376
+  }
+ },
+ {
+  "query": "S6",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 2.463517770244262e-16
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 1.231758885122131e-16
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.018963346808483994,
+     "rel": 0.010519630022485344
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 2.463517770244262e-16
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.231758885122131e-16
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.231758885122131e-16
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.018963346808483994,
+   "rel": 0.010519630022485344
+  }
+ },
+ {
+  "query": "S6",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.774758283725532e-15,
+     "rel": 2.5706767703789995e-15
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7319479184152442e-14,
+     "rel": 1.1794869887621292e-14
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.425526363618701e-13,
+     "rel": 9.708085215195987e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.309420885364027,
+     "rel": 0.21072106410224484
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 1.354472090042691e-14,
+    "rel": 9.224193117242316e-15
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 1.3877787807814457e-13,
+    "rel": 9.451017538158111e-14
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 1.2523315717771766e-13,
+    "rel": 8.528598226433958e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.30942088536402323,
+   "rel": 0.2107210641022428
+  }
+ },
+ {
+  "query": "S6",
+  "size": 1000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.881784197001252e-16,
+     "rel": 7.275852993886925e-16
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.329070518200751e-15,
+     "rel": 4.365511796332139e-15
+    }
+   },
+   "scallop-exact": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9539925233402755e-14,
+     "rel": 1.6006876586551247e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.12737461779200543,
+     "rel": 0.10434378652434123
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 4.440892098500626e-15,
+    "rel": 3.63792649694345e-15
+   },
+   "neurolang~scallop-exact": {
+    "ok": true,
+    "abs": 2.042810365310288e-14,
+    "rel": 1.6734461885939927e-14
+   },
+   "problog~scallop-exact": {
+    "ok": true,
+    "abs": 2.4868995751603507e-14,
+    "rel": 2.0372388382883317e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.12737461779200632,
+   "rel": 0.10434378652434188
+  }
+ },
+ {
+  "query": "S6",
+  "size": 3162,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.532107773982716e-14,
+     "rel": 1.132462010787601e-14
+    }
+   },
+   "problog": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.595701431573616e-13,
+     "rel": 1.9186204211749572e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.16441553071740045,
+     "rel": 0.12152822776750723
+    }
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.7489122089718876e-13,
+    "rel": 2.0318666222536956e-13
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.16441553071741577,
+   "rel": 0.12152822776751718
+  }
+ },
+ {
+  "query": "S6",
+  "size": 10000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.375077994860476e-14,
+     "rel": 2.564150426610254e-14
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.18718852278341291,
+     "rel": 0.1422128707195953
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.18718852278344666,
+   "rel": 0.1422128707196173
+  }
+ },
+ {
+  "query": "S6",
+  "size": 31623,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3322676295501878e-15,
+     "rel": 1.0263047412360822e-15
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.18859549236108664,
+     "rel": 0.14528345783743676
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.1885954923610853,
+   "rel": 0.14528345783743588
+  }
+ },
+ {
+  "query": "S6",
+  "size": 100000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.246114736541131e-13,
+     "rel": 4.678154446443159e-13
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.17901382983698078,
+     "rel": 0.13407604236396756
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.17901382983635616,
+   "rel": 0.13407604236356246
+  }
+ },
+ {
+  "query": "S6",
+  "size": 316228,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.8275159991153487e-12,
+     "rel": 2.145326916780402e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.18088869005847408,
+     "rel": 0.13724604063956025
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.18088869005564656,
+   "rel": 0.13724604063770934
+  }
+ },
+ {
+  "query": "S6",
+  "size": 1000000,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.010792112462696e-12,
+     "rel": 6.8414705027340135e-12
+    }
+   },
+   "scallop-topk": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.17881163534196642,
+     "rel": 0.13576326181642986
+    }
+   }
+  },
+  "pairs": {},
+  "topk_vs_neurolang": {
+   "abs": 0.17881163533295563,
+   "rel": 0.13576326181051723
+  }
+ },
+ {
+  "query": "U1",
+  "size": 100,
+  "systems": {
+   "problog": {
+    "repeats_identical": true
+   },
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {},
+  "topk_vs_problog": {
+   "abs": 0.4050507127681705,
+   "rel": 0.976124716585578
+  }
+ },
+ {
+  "query": "U1",
+  "size": 316,
+  "systems": {
+   "problog": {
+    "repeats_identical": true
+   },
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {},
+  "topk_vs_problog": {
+   "abs": 0.33337077433957074,
+   "rel": 0.9890868731211863
+  }
+ },
+ {
+  "query": "U1",
+  "size": 1000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 3162,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 10000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 31623,
+  "systems": {},
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 100,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true
+   },
+   "problog": {
+    "repeats_identical": true
+   },
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.0539125955565396e-15,
+    "rel": 1.828937967694479e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.10875794209838677,
+   "rel": 0.9684517735681093
+  }
+ },
+ {
+  "query": "U2",
+  "size": 316,
+  "systems": {
+   "neurolang": {
+    "repeats_identical": true
+   },
+   "problog": {
+    "repeats_identical": true
+   },
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {
+   "neurolang~problog": {
+    "ok": true,
+    "abs": 2.411265631607762e-16,
+    "rel": 4.931078364330388e-14
+   }
+  },
+  "topk_vs_neurolang": {
+   "abs": 0.0045183694638934345,
+   "rel": 0.9240140784738039
+  }
+ },
+ {
+  "query": "U2",
+  "size": 1000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 3162,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 10000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 31623,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": false
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 100000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 316228,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 1000000,
+  "systems": {
+   "scallop-topk": {
+    "repeats_identical": true
+   }
+  },
+  "pairs": {}
+ }
+]

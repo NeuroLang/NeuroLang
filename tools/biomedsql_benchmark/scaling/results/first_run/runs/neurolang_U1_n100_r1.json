@@ -1,0 +1,1 @@
+{"system": "neurolang", "query": "U1", "wall": 614.960062768776, "max_rss_mb": 30253.046875, "status": "error", "stderr_tail": "\ncalloc failed in resize_sdd_node_hash\n", "size": 100, "repeat": 1}

@@ -1,0 +1,1 @@
+{"system": "scallop-topk", "query": "U2", "wall": 0.9666973766870797, "max_rss_mb": 126.69140625, "status": "ok", "data": "/scratch/dwasserm/nl_scaling/data/n316", "answers": [[[], 0.000371566273185848]], "n_answers": 1, "times": {"load": 0.04242884228006005, "infer": 0.013364353682845831}, "info": {"provenance": "topkproofs(k=3)"}, "size": 316, "repeat": 1}

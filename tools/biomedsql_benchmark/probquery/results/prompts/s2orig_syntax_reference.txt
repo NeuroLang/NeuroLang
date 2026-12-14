@@ -1,0 +1,56 @@
+NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
+per line; the query is the rule whose head is `ans(...)`.
+- The variables of `ans` name the columns of the answer: name them after
+  what they hold, `ans(region, probability)`, not `ans(l, p)`. A
+  column computed in a head (an aggregation, a percentile) has no name:
+  compute it in a rule of its own, which `ans` reads with named
+  variables.
+- Several answers are named queries, `ans[name](...)`, one per kind of
+  rows: `ans[parcels](parcel) :- ...` and
+  `ans[concepts](concept, probability) :- ...`.
+- Variables are lower-case identifiers; numbers are written as is.
+- Strings are in single quotes ('pain') and hold any character but
+  the quote. An IRI is written <http://example.org/a>, and a
+  predicate named prefix:local is written as is: pv:name(e, n).
+- The body is a conjunction separated by `,`: `ans(study) :-
+  study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
+  than `,`: `ans(study) :- (mentions(study, 'pain') |
+  mentions(study, 'ache')), study(study)`.
+- Negation: `~mentions(s, 'pain')`; its variables must be bound by a
+  positive atom of the body.
+- Comparisons and arithmetic in parentheses: `(w > 0.1)`, `(c != 0)`,
+  `(bf == (a / b))` binds bf.
+- Functions are called as predicates: `startswith('lh', n)`.
+- `.import('dir/module.dl')`, a line of its own, adds the rules of a
+  Datalog module; `'package:module.dl'` is one of a Python package.
+- A yes/no question is a query without variables: `ans() :- body`.
+- When the question names the kind of its answers (a country, a book),
+  restrict them with their class:
+  `ans(country) :- located(x, country), Country(country)`.
+- The largest (or smallest) by a value: compare with the max (min),
+  `top(m) :- AGGREGATE[](value(x, v) @ max(v)) = m` and
+  `ans(item) :- value(item, m), top(m)`.
+- Only for the k largest with k > 1, rank by counting the larger values
+  among the candidates of the question (never a whole large relation):
+  `larger(x, y) :- value(x, v), value(y, w), (w > v)`,
+  `rank(x, r) :- AGGREGATE[x](larger(x, y) @ count(y)) = r`, keep
+  `(r < k)`, and add the largest, which no value beats.
+- Aggregation, in a rule of its own that the query then reads, over a
+  single atom (define a conjunction in a rule first), grouped by the
+  variables other than the aggregated one:
+  `term_count(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n` and
+  `ans(term, studies) :- term_count(term, studies)`; without group
+  `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
+- Probabilities over probabilistic relations (e.g. a probabilistic
+  choice): `ans(term, probability) :-
+  PROB[mentioned_term(term)] = probability`, conditional
+  `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
+  `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
+  (bayes_factor > 3.16)`.
+- Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
+  within 6 of a point; between the points of two relations it is fast
+  only when both are stored relations, not rules.
+- A Bayes factor of a term for a region, from the probabilities P(R),
+  P(T) and P(R, T) over the choice of a study:
+  `(bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))`.
+

@@ -1,0 +1,1 @@
+{"system": "problog", "query": "S5", "wall": 938.8936963197775, "max_rss_mb": 30875.62890625, "status": "error", "stderr_tail": "\ncalloc failed in resize_sdd_node_hash\n", "size": 1000, "repeat": 1}

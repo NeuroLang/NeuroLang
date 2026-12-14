@@ -1,0 +1,364 @@
+[
+ {
+  "system": "provsql",
+  "query": "S1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.1240601809695363,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.9825292602181435,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.9825292602181435
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.905636740848422,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 256.43275735899806,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 256.43275735899806
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "S2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.1245215991511941,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.9289369788020849,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.9289369788020849
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.24580989265814424,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 37.2184535539709,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 37.2184535539709
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "S3",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 81.25352638401091,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 81.25352638401091
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "S4",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.17893221927806735,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.5357180377468467,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.5357180377468467
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.7024976219981909,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 1.7024976219981909
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "S5",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.22288623685017228,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.807454476132989,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.807454476132989
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 2.4083708683028817,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 2.4083708683028817
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "S6",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.24285517679527402,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.8862817692570388,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.8862817692570388
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "U1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option finished at a dev size: default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "provsql",
+  "query": "U2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 13.12117668427527,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 13.12117668427527
+   },
+   {
+    "config": "method=compilation",
+    "options": {
+     "method": "compilation"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ }
+]

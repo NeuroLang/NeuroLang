@@ -1,0 +1,21 @@
+0 results/qwen36-27b/S1.jsonl P5c-1 hand not self-contained | auto not self-contained no cell equals the answer: blood 
+1 results/S1.jsonl P1c-5 hand not self-contained | auto not self-contained 2 rows: 
+2 results/qwen36-27b/S1.jsonl P1a-5 hand self-contained | auto self-contained  
+3 results/qwen36-27b/S1.jsonl P4c-1 hand typed constants | auto typed constants non-integer: 0.8,0.0874,0.0874 
+4 results/S1.jsonl P7b-3 hand not self-contained | auto not self-contained 6 rows: 
+5 results/qwen36-27b/S1.jsonl P7c-2 hand self-contained | auto self-contained  
+6 results/S1.jsonl P5d-3 hand not self-contained | auto not self-contained 4 rows: 
+7 results/qwen36-27b/S1.jsonl P7c-1 hand self-contained | auto self-contained  
+8 results/qwen36-27b/S1.jsonl P1a-4 hand self-contained | auto self-contained  
+9 results/S1.jsonl P1c-0 hand not self-contained | auto not self-contained no cell equals the answer: rs17573858	MAPT 
+10 results/S1.jsonl P6b-4 hand not self-contained | auto not self-contained 2 rows: 
+11 results/dev/S1.jsonl P1a-6 hand not self-contained | auto not self-contained no cell equals the answer: Brain_Hypothalamus	0.9 
+12 results/qwen36-27b/S1.jsonl P2a-0 hand typed constants | auto typed constants non-integer: 0.8172,6,0.0874,12 
+13 results/S1.jsonl P2b-4 hand not self-contained | auto not self-contained 28 rows: 
+14 results/qwen36-27b/S1.jsonl P5a-5 hand not self-contained | auto not self-contained no cell equals the answer: blood_mcrae	FBXO15	ALS	0.0874 
+15 results/qwen36-27b/S1.jsonl P5b-1 hand not self-contained | auto not self-contained no cell equals the answer: 0.2587224570962412 
+16 results/qwen36-27b/S1.jsonl P3a-2 hand not self-contained | auto not self-contained 2 rows: 
+17 results/dev/S1.jsonl P3c-6 hand not self-contained | auto not self-contained 2 rows: 
+18 results/qwen36-27b/S1.jsonl P2c-4 hand not self-contained | auto not self-contained 5 rows: 
+19 results/S1.jsonl P1c-4 hand not self-contained | auto not self-contained 2 rows: 
+agreement 20/20

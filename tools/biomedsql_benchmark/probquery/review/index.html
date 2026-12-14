@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corpus review</title>
+<style>
+:root{--bg:#fff;--fg:#1a2433;--mut:#5b6778;--line:#d9dfe8;--card:#f5f7fa;--acc:#1d4ed8;--ok:#15803d;--no:#b91c1c;--human:#b45309;--ai:#4338ca}
+@media(prefers-color-scheme:dark){:root{--bg:#10151d;--fg:#e4e9f0;--mut:#93a0b3;--line:#2a3442;--card:#171e29;--acc:#7aa2ff;--ok:#4ade80;--no:#f87171;--human:#fbbf24;--ai:#a5b4fc}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;z-index:5}
+header h1{font-size:17px;margin:0 0 6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+select,input,textarea,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+main{max-width:920px;margin:0 auto;padding:8px 16px 60px}
+h2{margin:28px 0 4px;font-size:18px;border-bottom:2px solid var(--line);padding-bottom:4px}
+h3{margin:18px 0 2px;font-size:15px;color:var(--mut);font-weight:600}
+.note{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
+.card.pertinent{border-left:4px solid var(--ok)}.card.not_pertinent{border-left:4px solid var(--no)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--mut);margin-bottom:4px}
+.tag{border:1px solid var(--line);border-radius:10px;padding:0 8px}
+.tag.human{color:var(--human);border-color:var(--human)}.tag.AI{color:var(--ai);border-color:var(--ai)}
+.q{margin:4px 0 6px;font-size:15px}
+.gold{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+details{font-size:12px;color:var(--mut);margin:4px 0}
+.act{display:flex;gap:8px;align-items:flex-start;margin-top:6px;flex-wrap:wrap}
+.act textarea{flex:1;min-width:220px;height:34px;resize:vertical}
+button.v.on.p{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.v.on.n{background:var(--no);color:#fff;border-color:var(--no)}
+.saved{font-size:11px;color:var(--mut);align-self:center}
+</style></head><body>
+<header><h1>Amendment 18 corpus review <span class="note" id="count"></span></h1>
+<div class="bar">
+ <label>Group by <select id="gb"><option value="prov">author (human / AI)</option><option value="template">template</option><option value="stratum">stratum</option></select></label>
+ <label>Split <select id="split"><option value="">all</option><option>dev</option><option>scored</option></select></label>
+ <label>Stratum <select id="stratum"><option value="">all</option><option>A</option><option>B</option><option>C</option></select></label>
+ <label>Template <select id="tpl"><option value="">all</option></select></label>
+ <label>Status <select id="status"><option value="">all</option><option value="todo">unreviewed</option><option value="pertinent">pertinent</option><option value="not_pertinent">not pertinent</option></select></label>
+ <input id="search" placeholder="search text / id">
+</div></header>
+<main><details id="gdoc" open><summary><b>How the gold answers were found</b></summary>
+<p class="note" style="color:var(--fg)">The gold answer is an exact probability computed by plain Python, without NeuroLang, pySDD or ProvSQL, so the engines being benchmarked never produce their own answer key.</p>
+<ol class="note" style="color:var(--fg)">
+<li><b>Model.</b> Tables are probabilistic: each uncertain row (a QTL <i>test_evidence</i> row, a dataset's <i>dataset_reliable</i> row, an <i>indication_success</i> row, a <i>snp_causal</i> row) holds independently with its own probability; certain rows (e.g. drug targets, MeSH parent links) always hold; a missing row never holds. A dataset's reliability row is shared by every gene using that dataset, which is what makes the events correlated.</li>
+<li><b>Event.</b> For each question instance, <code>gold_hard.py</code> builds the event as a tree over rows (any / all / not / at-least-k / counts compared), from the data only; the recursion templates follow <i>mesh_parent</i> links to collect a heading's subtree. For "given" questions (H12–H15) the answer is P(event and given) / P(given).</li>
+<li><b>Exact value.</b> Up to 20 uncertain rows, <code>gold.py</code> enumerates all 2<sup>m</sup> possible worlds. Beyond that, <code>hard_algebra.py</code> builds a reduced ordered BDD of the event (<code>dd</code> package) and sums it by Shannon expansion, P(f) = (1&minus;p<sub>v</sub>)P(low) + p<sub>v</sub>P(high).</li>
+<li><b>Checks.</b> Enumeration and BDD agree to 1e-9 on 20 instances per template; a Monte Carlo estimate with its standard error (shown on each question) is a third, independent check. Later, a hand-written NeuroLang program and a hand-written ProvSQL query per template matched the gold (within 1e-3) wherever the engine answered; none was ever wrong.</li>
+<li><b>Instance selection.</b> Instances were drawn with a fixed seed and kept only if the lineage has 2 to 80 uncertain rows, the gold lies in [0.02, 0.98], and it differs by more than 0.002 from the other instances of its template (so a constant guess cannot score).</li>
+</ol></details><details id="tdoc" open><summary><b>What the H templates are</b></summary><div id="tbody"></div></details><p class="note" id="pnote"></p><div id="list"></div></main>
+<script>
+let Q=[],FB={},T={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SDESC={A:'A: lifted NeuroLang reference answers',B:'B: lifted NeuroLang reference refuses (NonLiftable / NotUnate)',C:'C: no reference program (strict "more than")','?':'?'};
+async function init(){
+ const c=await (await fetch('/api/corpus')).json(); Q=c.questions;T=c.templates;tdoc(c.levers); FB=await (await fetch('/api/feedback')).json();
+ $('pnote').textContent=c.provenance_note;
+ const ts=[...new Set(Q.map(q=>q.template))].sort((a,b)=>a.slice(1)-b.slice(1));
+ $('tpl').innerHTML='<option value="">all</option>'+ts.map(t=>`<option>${t}</option>`).join('');
+ for(const id of ['gb','split','stratum','tpl','status','search'])$(id).addEventListener('input',render);
+ render();
+}
+function tdoc(L){
+ let h='<p class="note">Each template is a question shape with slots (genes, drugs, diseases, MeSH headings) filled by 12 instances (6 dev, 6 scored). Levers: '+Object.entries(L).map(([k,v])=>k+' = '+v).join('; ')+'. Stratum: '+Object.values(SDESC).slice(0,3).join('; ')+'.</p>';
+ for(const t of Object.keys(T).sort((a,b)=>a.slice(1)-b.slice(1))){const d=T[t];
+  h+=`<div class="card"><div class="meta"><b>${t}</b><span class="tag">stratum ${d.stratum}</span><span class="tag">levers ${d.levers.join(', ')}</span><span class="tag">${d.n} questions</span></div>
+  <div>${esc(d.what)}</div><div class="note">e.g. ${esc(d.example)}</div></div>`;}
+ $('tbody').innerHTML=h}
+function keyOf(q,gb){return gb==='prov'?q.provenance.author:gb==='stratum'?q.stratum:q.template}
+function render(){
+ const gb=$('gb').value,sp=$('split').value,st=$('stratum').value,tp=$('tpl').value,ss=$('status').value,s=$('search').value.toLowerCase();
+ let qs=Q.filter(q=>(!sp||q.split===sp)&&(!st||q.stratum===st)&&(!tp||q.template===tp)&&(!s||(q.id+q.question).toLowerCase().includes(s))&&
+  (!ss||(ss==='todo'?!(FB[q.id]&&FB[q.id].verdict):(FB[q.id]||{}).verdict===ss)));
+ const done=Q.filter(q=>FB[q.id]&&FB[q.id].verdict).length;
+ $('count').textContent=`· ${qs.length} shown · ${done}/${Q.length} reviewed`;
+ const groups={};qs.forEach(q=>(groups[keyOf(q,gb)]??=[]).push(q));
+ const keys=Object.keys(groups).sort((a,b)=>gb==='template'?a.slice(1)-b.slice(1):a.localeCompare(b));
+ let h='';
+ for(const k of keys){
+  const title=gb==='prov'?(k==='human'?'Human-generated':'AI-generated'):gb==='stratum'?'Stratum '+SDESC[k]:'Template '+k;
+  h+=`<h2>${esc(title)} <span class="note">(${groups[k].length})</span></h2>`;
+  const sub={};groups[k].forEach(q=>(sub[q.template]??=[]).push(q));
+  for(const t of Object.keys(sub).sort((a,b)=>a.slice(1)-b.slice(1))){
+   if(gb!=='template')h+=`<h3>${t} · ${esc(sub[t][0].provenance.label)}</h3>`;
+   h+=sub[t].map(card).join('');
+  }
+ }
+ $('list').innerHTML=h||'<p class="note">No questions match.</p>';
+}
+function card(q){
+ const f=FB[q.id]||{};const v=f.verdict||'';
+ const mc=q.mc?`MC ${q.mc.estimate.toFixed(4)} ± ${q.mc.se.toExponential(1)}`:'';
+ return `<div class="card ${v}" id="c-${q.id}"><div class="meta">
+  <b>${q.id}</b><span class="tag">${q.template}</span><span class="tag">${q.split}</span><span class="tag">stratum ${q.stratum}</span>
+  <span class="tag">levers ${q.levers.join(',')}</span><span class="tag ${q.provenance.author}">${q.provenance.author==='human'?'human':'AI'}-generated</span></div>
+  <div class="q">${esc(q.question)}</div>
+  <div class="gold">gold answer: <b>${q.gold==null?'n/a':q.gold.toFixed(6)}</b> <span class="note">· lineage rows ${q.lineage} · ${mc}</span></div>
+  <details><summary>parameters</summary><pre class="gold">${esc(JSON.stringify(q.params))}</pre></details>
+  <div class="act">
+   <button class="v p ${v==='pertinent'?'on':''}" onclick="setv('${q.id}','pertinent')">Pertinent</button>
+   <button class="v n ${v==='not_pertinent'?'on':''}" onclick="setv('${q.id}','not_pertinent')">Not pertinent</button>
+   <textarea placeholder="comment" onchange="setc('${q.id}',this.value)">${esc(f.comment||'')}</textarea>
+   <span class="saved" id="s-${q.id}">${f.updated?'saved '+f.updated:''}</span></div></div>`;
+}
+async function save(id,verdict,comment){
+ const r=await fetch('/api/feedback/'+id,{method:'POST',body:JSON.stringify({verdict,comment})});
+ const j=await r.json();if(j.verdict||j.comment)FB[id]=j;else delete FB[id];
+ const s=$('s-'+id);if(s)s.textContent=j.updated?'saved '+j.updated:'';
+}
+async function setv(id,v){const f=FB[id]||{};await save(id,f.verdict===v?null:v,f.comment||'');keep(id)}
+async function setc(id,c){const f=FB[id]||{};await save(id,f.verdict||null,c);keep(id)}
+function keep(id){const y=scrollY;render();scrollTo(0,y)}
+init();
+</script></body></html>

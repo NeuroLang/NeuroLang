@@ -1,0 +1,4 @@
+s1e: identical to results/prompts/s1e_system_prompt.txt
+s3: identical to results/prompts/s3_system_prompt.txt
+q0: identical to results/prompts/q0_system_prompt.txt
+qg: identical to results/prompts/qg_system_prompt.txt

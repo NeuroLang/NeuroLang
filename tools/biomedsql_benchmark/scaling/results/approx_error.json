@@ -1,0 +1,1142 @@
+[
+ {
+  "query": "S1",
+  "size": 100,
+  "tuples": 100,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.440892098500626e-16,
+   1.0798597568172502e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.16290700919003465,
+  "max": 0.635820805985308,
+  "mean": 0.2656502646749195
+ },
+ {
+  "query": "S1",
+  "size": 1000,
+  "tuples": 929,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.6645352591003757e-15,
+   4.350950548341742e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.879833163597697,
+  "max": 0.9543269167875224,
+  "mean": 0.863666493049914
+ },
+ {
+  "query": "S1",
+  "size": 10000,
+  "tuples": 10000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.6629367034256575e-14,
+   1.1290609736563079e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.986717397630276,
+  "max": 0.9963185344031733,
+  "mean": 0.9779257979208169
+ },
+ {
+  "query": "S1",
+  "size": 100000,
+  "tuples": 100000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   5.823119764158946e-13,
+   1.3852458591796197e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9985699541924532,
+  "max": 0.9996355904565027,
+  "mean": 0.9976951751056736
+ },
+ {
+  "query": "S1",
+  "size": 1000000,
+  "tuples": 1000000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   5.556333171341521e-12,
+   8.185241844542876e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9998563765647577,
+  "max": 0.9999637245110831,
+  "mean": 0.9997623464913183
+ },
+ {
+  "query": "S1",
+  "size": 316,
+  "tuples": 243,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.3322676295501878e-15,
+   3.4523021053411387e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.6616048055495731,
+  "max": 0.8343374975537037,
+  "mean": 0.629533867699993
+ },
+ {
+  "query": "S1",
+  "size": 3162,
+  "tuples": 3162,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.3655743202889425e-14,
+   1.8500253977292915e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9633340441633713,
+  "max": 0.9871870971230369,
+  "mean": 0.957511631572293
+ },
+ {
+  "query": "S1",
+  "size": 316228,
+  "tuples": 316228,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   6.88116230662672e-13,
+   2.359276001197118e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9995439120017363,
+  "max": 0.9998850473895835,
+  "mean": 0.999260010406232
+ },
+ {
+  "query": "S1",
+  "size": 31623,
+  "tuples": 31623,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.5842882561400984e-13,
+   3.257799319519351e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9956669866963455,
+  "max": 0.9988357727993213,
+  "mean": 0.9928331741040597
+ },
+ {
+  "query": "S1",
+  "size": "real",
+  "tuples": 5979,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.0,
+  "max": 0.7596118700415596,
+  "mean": 0.12660197834025994
+ },
+ {
+  "query": "S1",
+  "size": "realscaled",
+  "tuples": 5979,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.6542323066914832e-14,
+   1.4968316765684554e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 6,
+  "median": 0.9725667430051361,
+  "max": 0.9934024808569962,
+  "mean": 0.9653535700886824
+ },
+ {
+  "query": "S2",
+  "size": 100,
+  "tuples": 100,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.5461608713532956,
+  "max": 0.5461608713532956,
+  "mean": 0.5461608713532956
+ },
+ {
+  "query": "S2",
+  "size": 1000,
+  "tuples": 929,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   7.771561172376096e-16,
+   1.6751680366914025e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9311391463745425,
+  "max": 0.9311391463745425,
+  "mean": 0.9311391463745425
+ },
+ {
+  "query": "S2",
+  "size": 10000,
+  "tuples": 10000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   5.10702591327572e-15,
+   8.618679940285839e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.994942224136249,
+  "max": 0.994942224136249,
+  "mean": 0.994942224136249
+ },
+ {
+  "query": "S2",
+  "size": 100000,
+  "tuples": 100000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.54081217071689e-14,
+   7.541921418200257e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9995017741121403,
+  "max": 0.9995017741121403,
+  "mean": 0.9995017741121403
+ },
+ {
+  "query": "S2",
+  "size": 1000000,
+  "tuples": 1000000,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.285460875053104e-13,
+   7.038090735959855e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999507309442754,
+  "max": 0.9999507309442754,
+  "mean": 0.9999507309442754
+ },
+ {
+  "query": "S2",
+  "size": 316,
+  "tuples": 243,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.7854664378686871,
+  "max": 0.7854664378686871,
+  "mean": 0.7854664378686871
+ },
+ {
+  "query": "S2",
+  "size": 3162,
+  "tuples": 3162,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.9984014443252818e-15,
+   3.946794060463775e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9813212884320327,
+  "max": 0.9813212884320327,
+  "mean": 0.9813212884320327
+ },
+ {
+  "query": "S2",
+  "size": 316228,
+  "tuples": 316228,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.162403506782539e-13,
+   1.9101895582179838e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9998441069496466,
+  "max": 0.9998441069496466,
+  "mean": 0.9998441069496466
+ },
+ {
+  "query": "S2",
+  "size": 31623,
+  "tuples": 31623,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.659739592076221e-15,
+   1.4173410826826918e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9984477903196619,
+  "max": 0.9984477903196619,
+  "mean": 0.9984477903196619
+ },
+ {
+  "query": "S2",
+  "size": "real",
+  "tuples": 5979,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.0,
+  "max": 0.0,
+  "mean": 0.0
+ },
+ {
+  "query": "S2",
+  "size": "realscaled",
+  "tuples": 5979,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.220446049250313e-16,
+   5.2351863446500176e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.8818977825727621,
+  "max": 0.8818977825727621,
+  "mean": 0.8818977825727621
+ },
+ {
+  "query": "S3",
+  "size": 100,
+  "tuples": 104,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.3306690738754696e-16,
+   1.2090354065683725e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9058154596972232,
+  "max": 0.9058154596972232,
+  "mean": 0.9058154596972232
+ },
+ {
+  "query": "S3",
+  "size": 1000,
+  "tuples": 934,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.604228440844963e-16,
+   5.4813574656526294e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9980212965102879,
+  "max": 0.9980212965102879,
+  "mean": 0.9980212965102879
+ },
+ {
+  "query": "S3",
+  "size": 10000,
+  "tuples": 10047,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.770761894538737e-15,
+   2.0705652401237047e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.999936302008901,
+  "max": 0.999936302008901,
+  "mean": 0.999936302008901
+ },
+ {
+  "query": "S3",
+  "size": 100000,
+  "tuples": 100468,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.252296877307657e-14,
+   2.588779897381942e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999944190495862,
+  "max": 0.9999944190495862,
+  "mean": 0.9999944190495862
+ },
+ {
+  "query": "S3",
+  "size": 1000000,
+  "tuples": 1004683,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   9.693417943323901e-15,
+   1.9485578759452533e-11
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999994572514299,
+  "max": 0.9999994572514299,
+  "mean": 0.9999994572514299
+ },
+ {
+  "query": "S3",
+  "size": 316,
+  "tuples": 247,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   6.938893903907228e-16,
+   3.7749132353245664e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9761343537798345,
+  "max": 0.9761343537798345,
+  "mean": 0.9761343537798345
+ },
+ {
+  "query": "S3",
+  "size": 3162,
+  "tuples": 3177,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.1371793224034263e-15,
+   2.8912618970677796e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9996358231812248,
+  "max": 0.9996358231812248,
+  "mean": 0.9996358231812248
+ },
+ {
+  "query": "S3",
+  "size": 316228,
+  "tuples": 317709,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.226926084820008e-15,
+   5.310955912666682e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999982570517658,
+  "max": 0.9999982570517658,
+  "mean": 0.9999982570517658
+ },
+ {
+  "query": "S3",
+  "size": 31623,
+  "tuples": 31771,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   9.320669236423385e-15,
+   6.578900788673586e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999809486161821,
+  "max": 0.9999809486161821,
+  "mean": 0.9999809486161821
+ },
+ {
+  "query": "S3",
+  "size": "real",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.09999999999999998,
+  "max": 0.09999999999999998,
+  "mean": 0.09999999999999998
+ },
+ {
+  "query": "S3",
+  "size": "realscaled",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.2751579226442118e-15,
+   4.870135948770142e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9998878784927748,
+  "max": 0.9998878784927748,
+  "mean": 0.9998878784927748
+ },
+ {
+  "query": "S4",
+  "size": 100,
+  "tuples": 104,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.6169765923914176,
+  "max": 0.6169765923914176,
+  "mean": 0.6169765923914176
+ },
+ {
+  "query": "S4",
+  "size": 1000,
+  "tuples": 934,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.1102230246251565e-16,
+   1.665817309714917e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9520664676062496,
+  "max": 0.9520664676062496,
+  "mean": 0.9520664676062496
+ },
+ {
+  "query": "S4",
+  "size": 10000,
+  "tuples": 10047,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.1102230246251565e-16,
+   1.4303310437914045e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9961388806811846,
+  "max": 0.9961388806811846,
+  "mean": 0.9961388806811846
+ },
+ {
+  "query": "S4",
+  "size": 100000,
+  "tuples": 100468,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.4424906541753444e-15,
+   3.101734724062695e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.999619066150084,
+  "max": 0.999619066150084,
+  "mean": 0.999619066150084
+ },
+ {
+  "query": "S4",
+  "size": 1000000,
+  "tuples": 1004683,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.0309088572266774e-14,
+   3.8272868388453763e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9999621178127118,
+  "max": 0.9999621178127118,
+  "mean": 0.9999621178127118
+ },
+ {
+  "query": "S4",
+  "size": 316,
+  "tuples": 247,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.3306690738754696e-16,
+   4.843533502598259e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.8277532408689741,
+  "max": 0.8277532408689741,
+  "mean": 0.8277532408689741
+ },
+ {
+  "query": "S4",
+  "size": 3162,
+  "tuples": 3177,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.1102230246251565e-16,
+   1.601197308331451e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9863598292665958,
+  "max": 0.9863598292665958,
+  "mean": 0.9863598292665958
+ },
+ {
+  "query": "S4",
+  "size": 316228,
+  "tuples": 317709,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.9976021664879227e-15,
+   3.794786581525149e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9998799062069067,
+  "max": 0.9998799062069067,
+  "mean": 0.9998799062069067
+ },
+ {
+  "query": "S4",
+  "size": 31623,
+  "tuples": 31771,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.1102230246251565e-16,
+   1.4244938891940353e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9987831663665888,
+  "max": 0.9987831663665888,
+  "mean": 0.9987831663665888
+ },
+ {
+  "query": "S4",
+  "size": "real",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.0,
+  "max": 0.0,
+  "mean": 0.0
+ },
+ {
+  "query": "S4",
+  "size": "realscaled",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.220446049250313e-16,
+   3.113672459533882e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9929757682419678,
+  "max": 0.9929757682419678,
+  "mean": 0.9929757682419678
+ },
+ {
+  "query": "S5",
+  "size": 100,
+  "tuples": 104,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.220446049250313e-16,
+   2.3616663036662667e-16
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.03604876990725417,
+  "max": 0.03604876990725417,
+  "mean": 0.03604876990725417
+ },
+ {
+  "query": "S5",
+  "size": 1000,
+  "tuples": 934,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.107825191113079e-15,
+   4.372550251966413e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.04200031800685233,
+  "max": 0.04200031800685233,
+  "mean": 0.04200031800685233
+ },
+ {
+  "query": "S5",
+  "size": 10000,
+  "tuples": 10047,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   6.195044477408373e-14,
+   6.428709833573929e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.0659914086439124,
+  "max": 0.0659914086439124,
+  "mean": 0.0659914086439124
+ },
+ {
+  "query": "S5",
+  "size": 100000,
+  "tuples": 100468,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   7.998046669399628e-13,
+   8.280380945276205e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.06822031866497864,
+  "max": 0.06822031866497864,
+  "mean": 0.06822031866497864
+ },
+ {
+  "query": "S5",
+  "size": 1000000,
+  "tuples": 1004683,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.7977177786151515e-12,
+   4.963848150508551e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.0688351170437124,
+  "max": 0.0688351170437124,
+  "mean": 0.0688351170437124
+ },
+ {
+  "query": "S5",
+  "size": 316,
+  "tuples": 247,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.1102230246251565e-15,
+   1.1833613327456721e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.04071058170434875,
+  "max": 0.04071058170434875,
+  "mean": 0.04071058170434875
+ },
+ {
+  "query": "S5",
+  "size": 3162,
+  "tuples": 3177,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.881784197001252e-15,
+   9.315471570595468e-15
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.056054028382430524,
+  "max": 0.056054028382430524,
+  "mean": 0.056054028382430524
+ },
+ {
+  "query": "S5",
+  "size": 316228,
+  "tuples": 317709,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.4153123117921496e-12,
+   1.4646851378965282e-12
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.06860175509521256,
+  "max": 0.06860175509521256,
+  "mean": 0.06860175509521256
+ },
+ {
+  "query": "S5",
+  "size": 31623,
+  "tuples": 31771,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.963984530561902e-13,
+   2.0369649835887455e-13
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.0665565554603728,
+  "max": 0.0665565554603728,
+  "mean": 0.0665565554603728
+ },
+ {
+  "query": "S5",
+  "size": "real",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   0.0,
+   0.0
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.09999999999999998,
+  "max": 0.09999999999999998,
+  "mean": 0.09999999999999998
+ },
+ {
+  "query": "S5",
+  "size": "realscaled",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.6867397195928788e-14,
+   2.8057036155074892e-14
+  ],
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.06004477213316174,
+  "max": 0.06004477213316174,
+  "mean": 0.06004477213316174
+ },
+ {
+  "query": "S6",
+  "size": 100,
+  "tuples": 104,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   8.326672684688674e-17,
+   7.08860524671791e-15
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 32,
+  "median": 0.0,
+  "max": 0.2033087092986442,
+  "mean": 0.006353397165582672
+ },
+ {
+  "query": "S6",
+  "size": 1000,
+  "tuples": 934,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.682681771697503e-16,
+   2.5362855337405234e-14
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 210,
+  "median": 0.0,
+  "max": 0.37161070854362277,
+  "mean": 0.020268970901497936
+ },
+ {
+  "query": "S6",
+  "size": 10000,
+  "tuples": 10047,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   4.3368086899420177e-16,
+   7.784174636552105e-13
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 1990,
+  "median": 0.0,
+  "max": 0.7078104311412715,
+  "mean": 0.03827955244016309
+ },
+ {
+  "query": "S6",
+  "size": 100000,
+  "tuples": 100468,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.220811646218678e-15,
+   1.0476950351409488e-11
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 20888,
+  "median": 0.0,
+  "max": 0.8183381573877954,
+  "mean": 0.03877959541836924
+ },
+ {
+  "query": "S6",
+  "size": 1000000,
+  "tuples": 1004683,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.551899884641439e-15,
+   6.883816435231891e-11
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 206113,
+  "median": 0.0,
+  "max": 0.847036766088258,
+  "mean": 0.03965102881647886
+ },
+ {
+  "query": "S6",
+  "size": 316,
+  "tuples": 247,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.6653345369377348e-16,
+   1.9120094931972223e-14
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 60,
+  "median": 0.0,
+  "max": 0.06226106335720521,
+  "mean": 0.003672448739693407
+ },
+ {
+  "query": "S6",
+  "size": 3162,
+  "tuples": 3177,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   2.5500435096859064e-16,
+   2.840996020897161e-13
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 696,
+  "median": 0.0,
+  "max": 0.6783158267705148,
+  "mean": 0.027301520043124618
+ },
+ {
+  "query": "S6",
+  "size": 316228,
+  "tuples": 317709,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   1.482375420330806e-15,
+   2.8602251349610943e-11
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 64919,
+  "median": 0.0,
+  "max": 0.8586190095569884,
+  "mean": 0.039675870644581994
+ },
+ {
+  "query": "S6",
+  "size": 31623,
+  "tuples": 31771,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   6.657001339060997e-16,
+   2.0029504814891696e-12
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 6297,
+  "median": 0.0,
+  "max": 0.7961484846906507,
+  "mean": 0.03998409416430544
+ },
+ {
+  "query": "S6",
+  "size": "real",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.3306690738754696e-16,
+   9.230522287356471e-16
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 1096,
+  "median": 0.0,
+  "max": 0.7355120044186926,
+  "mean": 0.03871678563293133
+ },
+ {
+  "query": "S6",
+  "size": "realscaled",
+  "tuples": 6007,
+  "rerun_equals_timed": true,
+  "reference_vs_closed_form": [
+   3.8163916471489756e-16,
+   2.392280237109976e-13
+  ],
+  "reference": "NeuroLang per gene",
+  "n_answers": 1096,
+  "median": 0.0,
+  "max": 0.8584689609518242,
+  "mean": 0.07920470881131916
+ },
+ {
+  "query": "U1",
+  "size": 100,
+  "tuples": 647,
+  "rerun_equals_timed": true,
+  "reference": "problog:default",
+  "n_answers": 1,
+  "median": 0.9742373231792987,
+  "max": 0.9742373231792987,
+  "mean": 0.9742373231792987
+ },
+ {
+  "query": "U1",
+  "size": 1000,
+  "tuples": 6639,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U1",
+  "size": 10000,
+  "tuples": 66986,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U1",
+  "size": 316,
+  "tuples": 2103,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U1",
+  "size": 3162,
+  "tuples": 21344,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U1",
+  "size": "real",
+  "tuples": 40633,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U1",
+  "size": "realscaled",
+  "tuples": 40633,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": 100,
+  "tuples": 470,
+  "rerun_equals_timed": true,
+  "reference": "neurolang:default",
+  "n_answers": 1,
+  "median": 0.9445302877706616,
+  "max": 0.9445302877706616,
+  "mean": 0.9445302877706616
+ },
+ {
+  "query": "U2",
+  "size": 1000,
+  "tuples": 4761,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": 10000,
+  "tuples": 49245,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": 100000,
+  "tuples": 496028,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": 316,
+  "tuples": 1444,
+  "rerun_equals_timed": true,
+  "reference": "problog:default",
+  "n_answers": 1,
+  "median": 0.9772078161871746,
+  "max": 0.9772078161871746,
+  "mean": 0.9772078161871746
+ },
+ {
+  "query": "U2",
+  "size": 3162,
+  "tuples": 15606,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": 31623,
+  "tuples": 156668,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": "real",
+  "tuples": 29678,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ },
+ {
+  "query": "U2",
+  "size": "realscaled",
+  "tuples": 29678,
+  "rerun_equals_timed": true,
+  "reference": null,
+  "median": null,
+  "max": null
+ }
+]

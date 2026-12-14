@@ -1,0 +1,34 @@
+[
+ {
+  "name": "run_python",
+  "description": "Run a Python program in a fresh process and return what it prints (stdout, then stderr). Python 3 with the standard library, math, numpy and pandas, and `con`, a read-only DuckDB connection to the database (e.g. con.execute(sql).fetchall() or con.sql(sql).df()); 60 s, 2 GiB of memory, no network.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string",
+     "description": "A Python program."
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ },
+ {
+  "name": "submit",
+  "description": "Give your final answer: a Python program, run again in a fresh process, whose last printed number is the answer. Ends your work if the program runs and prints a number. Python 3 with the standard library, math, numpy and pandas, and `con`, a read-only DuckDB connection to the database (e.g. con.execute(sql).fetchall() or con.sql(sql).df()); 60 s, 2 GiB of memory, no network.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string",
+     "description": "A Python program."
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ }
+]

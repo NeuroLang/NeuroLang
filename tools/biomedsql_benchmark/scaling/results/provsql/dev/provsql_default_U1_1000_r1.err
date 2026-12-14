@@ -1,0 +1,27 @@
+server log:
+  6636570 |     696577 |    6597763 |       1884 |    4623600 |   11262089 |          0 |     696577 |       32407 |          0 | 
+c    1409024 |     204.27 |    6707875 |     704772 |    6668168 |       1885 |    4679173 |   11388968 |          0 |     704772 |       32407 |          0 | 
+c    1425408 |     206.53 |    6782623 |     712966 |    6741995 |       1886 |    4734710 |   11519256 |          0 |     712966 |       32407 |          0 | 
+c    1441792 |     208.77 |    6858224 |     721143 |    6816973 |       1887 |    4790960 |   11651109 |          0 |     721143 |       32407 |          0 | 
+c    1458176 |     211.13 |    6929845 |     729354 |    6887755 |       1889 |    4846528 |   11778294 |          0 |     729354 |       32407 |          0 | 
+c    1474560 |     213.62 |    7005640 |     737545 |    6962901 |       1890 |    4902719 |   11910284 |          0 |     737545 |       32407 |          0 | 
+c    1490944 |     216.80 |    7080723 |     745717 |    7037391 |       1891 |    4959000 |   12041645 |          0 |     745717 |       32407 |          0 | 
+c    1507328 |     219.22 |    7150812 |     753922 |    7106639 |       1892 |    5014645 |   12167379 |          0 |     753922 |       32407 |          0 | 
+c    1523712 |     221.40 2026-12-02 14:24:52.764 UTC [1351525] ERROR:  ProvSQL: probability_evaluate: std::bad_alloc
+2026-12-02 14:24:52.764 UTC [1351525] STATEMENT:  SELECT k, probability_evaluate(t) FROM unnest($1::text[], $2::uuid[]) AS x(k, t)
+
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_provsql/code/tools/biomedsql_benchmark/scaling/run_one.py", line 381, in <module>
+    main(*sys.argv[1:6])
+  File "/scratch/dwasserm/nl_provsql/code/tools/biomedsql_benchmark/scaling/run_one.py", line 363, in main
+    answers, times, info = run_provsql(query, directory, cfg)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_provsql/code/tools/biomedsql_benchmark/scaling/run_one.py", line 336, in run_provsql
+    answers = provsql_probability(conn, rows, q["eval"], cfg)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_provsql/code/tools/biomedsql_benchmark/scaling/run_one.py", line 306, in provsql_probability
+    out = conn.execute(
+          ^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_provsql/venv/lib64/python3.12/site-packages/psycopg/connection.py", line 304, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InternalError_: ProvSQL: probability_evaluate: std::bad_alloc

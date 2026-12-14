@@ -1,0 +1,3958 @@
+[
+ {
+  "query": "S1",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 1.0798597568172502e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 1.4398130090896662e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.881784197001252e-16,
+     "rel": 1.1998441742413888e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=1000": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.881784197001252e-16,
+     "rel": 1.1998441742413888e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.4731391613082293,
+     "rel": 0.6358208059853078
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 3.5995325227241656e-16
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.967824742207275e-16
+   },
+   "neurolang:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 5.967824742207275e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 7.459780927759092e-16
+   },
+   "problog:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 7.459780927759092e-16
+   },
+   "scallop-exact:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.6645352591003757e-15,
+     "rel": 4.350950548341742e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2989609388114332e-14,
+     "rel": 3.443606946026465e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.4416913763379853e-15,
+     "rel": 5.7432547238111e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=1000": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.4416913763379853e-15,
+     "rel": 5.7432547238111e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6675120918395814,
+     "rel": 0.9543269167875226
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.5654144647214707e-14,
+    "rel": 3.8359165981054286e-14
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 2.5720036852349497e-15
+   },
+   "neurolang:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 1.5543122344752192e-15,
+    "rel": 2.5720036852349497e-15
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 1.6431300764452317e-14,
+    "rel": 3.879506559447536e-14
+   },
+   "problog:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 1.6431300764452317e-14,
+    "rel": 3.879506559447536e-14
+   },
+   "scallop-exact:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.6629367034256575e-14,
+     "rel": 1.1290609736563079e-13
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.9745984281580604e-14,
+     "rel": 1.0928337572623414e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.8110812298499953,
+     "rel": 0.9963185344031731
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.432187701766452e-14,
+    "rel": 1.759275272931687e-14
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.823119764158946e-13,
+     "rel": 1.3852458591796197e-12
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.908295991867817e-13,
+     "rel": 1.381849334295844e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.8228672778184258,
+     "rel": 0.9996355904565024
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.6076029396572267e-13,
+    "rel": 1.95294813285472e-13
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.556333171341521e-12,
+     "rel": 8.185241844542876e-12
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.9626301412122302e-12,
+     "rel": 8.181457636570363e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.8269664349968842,
+     "rel": 0.9999637245110834
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.081646049452047e-12,
+    "rel": 3.726311166735282e-12
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3322676295501878e-15,
+     "rel": 3.4523021053411387e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 5.0728228936750495e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 3.7399939474529e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=1000": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 3.7399939474529e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5965375425831043,
+     "rel": 0.834337497553704
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 6.8220721673561016e-15
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 9.316771877403325e-16
+   },
+   "neurolang:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 9.316771877403325e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 3.774758283725532e-15,
+    "rel": 7.171922022092312e-15
+   },
+   "problog:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 3.774758283725532e-15,
+    "rel": 7.171922022092312e-15
+   },
+   "scallop-exact:default~scallop-exact:k=1000": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3655743202889425e-14,
+     "rel": 1.8500253977292915e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.9253938401489e-14,
+     "rel": 2.188959994625079e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.728680455309655,
+     "rel": 0.9871870971230371
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 8.559819519859957e-14,
+    "rel": 2.0465886128608752e-13
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.88116230662672e-13,
+     "rel": 2.359276001197118e-12
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.88116230662672e-13,
+     "rel": 1.843320127565691e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.8251605099985584,
+     "rel": 0.9998850473895835
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 7.205347429817266e-14,
+    "rel": 5.759150784559963e-13
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5842882561400984e-13,
+     "rel": 3.257799319519351e-13
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.1297187064183163e-13,
+     "rel": 8.837003181475042e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.8136491791166275,
+     "rel": 0.9988357727993211
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 4.714006962558415e-13,
+    "rel": 1.2094802500991514e-12
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.2244879169809747e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7582316644302314,
+     "rel": 0.7596118700415596
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.2244879169809747e-16
+   }
+  }
+ },
+ {
+  "query": "S1",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.6542323066914832e-14,
+     "rel": 1.4968316765684554e-13
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.8754776337791554e-14,
+     "rel": 5.660650970856456e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7542420020353962,
+     "rel": 0.9934024808569965
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.7041923427996153e-14,
+    "rel": 4.1638192942886247e-13
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 5.577815314753388e-16
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 9.29635885792231e-16
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 9.29635885792231e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.3261278871614498,
+     "rel": 0.5461608713532956
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.3306690738754696e-16,
+    "rel": 5.577815314753388e-16
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 9.29635885792231e-16
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 9.29635885792231e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 3.718543543168924e-16
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 3.718543543168924e-16
+   },
+   "scallop-exact:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.771561172376096e-16,
+     "rel": 1.6751680366914025e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2656542480726785e-14,
+     "rel": 2.728130802611643e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 3.3503360733828105e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 3.3503360733828105e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.4319808328205874,
+     "rel": 0.9311391463745424
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.1879386363489175e-14,
+    "rel": 2.560613998942507e-14
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 2.3314683517128287e-15,
+    "rel": 5.0255041100742075e-15
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.3314683517128287e-15,
+    "rel": 5.0255041100742075e-15
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 1.4210854715202004e-14,
+    "rel": 3.0631644099499144e-14
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 1.4210854715202004e-14,
+    "rel": 3.0631644099499144e-14
+   },
+   "scallop-exact:k=300~scallop-exact:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.10702591327572e-15,
+     "rel": 8.618679940285839e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.2085445411667024e-14,
+     "rel": 5.4147793537879837e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.33326017819000875,
+     "rel": 0.5624139883833097
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5895561450339094,
+     "rel": 0.994942224136249
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.7192471324942744e-14,
+    "rel": 6.27664734781652e-14
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.33326017819000364,
+    "rel": 0.5624139883833059
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.33326017819004083,
+    "rel": 0.5624139883833335
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.54081217071689e-14,
+     "rel": 7.541921418200257e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.57300863843102e-13,
+     "rel": 7.595397144631604e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5725203815440493,
+     "rel": 0.9509100058727049
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6017763337588015,
+     "rel": 0.9995017741121403
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 5.027089855502709e-13,
+    "rel": 8.349589286451057e-13
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.5725203815440039,
+    "rel": 0.9509100058727011
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.5725203815445066,
+    "rel": 0.9509100058727422
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.285460875053104e-13,
+     "rel": 7.038090735959855e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6058998522940282,
+     "rel": 0.9950804036443809
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6088653720458214,
+     "rel": 0.9999507309442754
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.6058998522935997,
+    "rel": 0.9950804036443774
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7763568394002505e-15,
+     "rel": 3.2174012085357956e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3322676295501878e-15,
+     "rel": 2.4130509064018546e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.3322676295501878e-15,
+     "rel": 2.4130509064018546e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.4336632544693925,
+     "rel": 0.7854664378686871
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.7763568394002505e-15,
+    "rel": 3.2174012085357956e-15
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 1.3322676295501878e-15,
+    "rel": 2.4130509064018546e-15
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 1.3322676295501878e-15,
+    "rel": 2.4130509064018546e-15
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 5.630452114937642e-15
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 5.630452114937642e-15
+   },
+   "scallop-exact:k=300~scallop-exact:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 3.946794060463775e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.0225154056797692e-13,
+     "rel": 2.0194429609373061e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.07239359488593866,
+     "rel": 0.14297558236999414
+    },
+    "exact": false
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-15,
+     "rel": 4.385326733848656e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.49687768100048096,
+     "rel": 0.9813212884320326
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.042499420123022e-13,
+    "rel": 2.058910901541936e-13
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.07239359488594066,
+    "rel": 0.14297558236999752
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 4.218847493575595e-15,
+    "rel": 8.332120794312415e-15
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.07239359488583641,
+    "rel": 0.14297558236982105
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 1.000310945187266e-13,
+    "rel": 1.9755896935988283e-13
+   },
+   "scallop-exact:k=300~scallop-exact:default": {
+    "ok": false,
+    "abs": 0.07239359488593644,
+    "rel": 0.14297558236999036
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.162403506782539e-13,
+     "rel": 1.9101895582179838e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5990857134368357,
+     "rel": 0.9844836733608722
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6084329647567231,
+     "rel": 0.9998441069496465
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.5990857134369519,
+    "rel": 0.9844836733608752
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.659739592076221e-15,
+     "rel": 1.4173410826826918e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.1541436129600697e-13,
+     "rel": 5.162392328078881e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5204645156682102,
+     "rel": 0.8518451765109509
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6100364948207664,
+     "rel": 0.998447790319662
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.0675462170393075e-13,
+    "rel": 5.020658219810684e-13
+   },
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.5204645156682015,
+    "rel": 0.8518451765109488
+   },
+   "problog:default~scallop-exact:k=300": {
+    "ok": false,
+    "abs": 0.5204645156678948,
+    "rel": 0.8518451765108744
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 5.551115123125783e-16
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 5.551115123125783e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.1102230246251565e-16
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 5.551115123125783e-16
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 5.551115123125783e-16
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1102230246251565e-16
+   },
+   "scallop-exact:k=300~scallop-exact:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "scallop-exact:k=300~problog:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.440892098500627e-16
+   },
+   "scallop-exact:default~problog:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.440892098500627e-16
+   }
+  }
+ },
+ {
+  "query": "S2",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 5.2351863446500176e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=300": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.096345236817342e-15,
+     "rel": 2.584873257670946e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.03740471338059338,
+     "rel": 0.8818977825727627
+    },
+    "exact": false
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.096345236817342e-15,
+     "rel": 2.584873257670946e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1934897514720433e-15,
+     "rel": 2.8139126602493842e-14
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=300": {
+    "ok": true,
+    "abs": 8.743006318923108e-16,
+    "rel": 2.061354623205955e-14
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 8.743006318923108e-16,
+    "rel": 2.061354623205955e-14
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 9.71445146547012e-16,
+    "rel": 2.2903940257843945e-14
+   },
+   "scallop-exact:k=300~scallop-exact:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "scallop-exact:k=300~problog:default": {
+    "ok": true,
+    "abs": 9.71445146547012e-17,
+    "rel": 2.290394025784442e-15
+   },
+   "scallop-exact:default~problog:default": {
+    "ok": true,
+    "abs": 9.71445146547012e-17,
+    "rel": 2.290394025784442e-15
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 1.2090354065683725e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.885780586188048e-16,
+     "rel": 1.410541307663101e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.2495354165693919,
+     "rel": 0.9058154596972231
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-17,
+    "rel": 2.015059010947287e-16
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.604228440844963e-16,
+     "rel": 5.4813574656526294e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.46465128492946e-15,
+     "rel": 6.029493212217529e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.1566619815951077,
+     "rel": 0.9980212965102879
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.0325074129013956e-14,
+    "rel": 6.577628958782758e-14
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.770761894538737e-15,
+     "rel": 2.0705652401237047e-13
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.86096751528953e-15,
+     "rel": 2.091860610473074e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.042356565466634896,
+     "rel": 0.9999363020089009
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 9.020562075079397e-17,
+    "rel": 2.1295370349373503e-15
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.252296877307657e-14,
+     "rel": 2.588779897381942e-12
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.2499550006150884e-14,
+     "rel": 2.583938710428823e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.004837374894497953,
+     "rel": 0.9999944190495862
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.3418766925686896e-17,
+    "rel": 4.841186953131489e-15
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.693417943323901e-15,
+     "rel": 1.9485578759452533e-11
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.0004974659876362594,
+     "rel": 0.9999994572514299
+    },
+    "exact": false
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "S3",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.938893903907228e-16,
+     "rel": 3.7749132353245664e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.4155343563970746e-15,
+     "rel": 7.700823000062056e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.17942909663339454,
+     "rel": 0.9761343537798346
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.1094237467877974e-15,
+    "rel": 1.1475736235386593e-14
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.1371793224034263e-15,
+     "rel": 2.8912618970677796e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.7192471324942744e-14,
+     "rel": 5.031546678014058e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.07389164618408686,
+     "rel": 0.9996358231812248
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.505529200253932e-14,
+    "rel": 4.742420488307417e-13
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.226926084820008e-15,
+     "rel": 5.310955912666682e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.0015490453848522366,
+     "rel": 0.9999982570517658
+    },
+    "exact": false
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "S3",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.320669236423385e-15,
+     "rel": 6.578900788673586e-13
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.4147350785597155e-14,
+     "rel": 1.7044165080661933e-12
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.014167247636286903,
+     "rel": 0.9999809486161821
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.346802002202054e-14,
+    "rel": 2.362306586932431e-12
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.09999999999999998,
+     "rel": 0.09999999999999998
+    },
+    "exact": false
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S3",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.2751579226442118e-15,
+     "rel": 4.870135948770142e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06724228525547647,
+     "rel": 0.9998878784927748
+    },
+    "exact": false
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.16093850883226e-15,
+     "rel": 1.0648263345616073e-13
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.885780586188048e-15,
+    "rel": 5.778127396846213e-14
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 6.276625920257333e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.4365285599175158,
+     "rel": 0.6169765923914176
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 6.276625920257333e-16
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 6.276625920257333e-16
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.665817309714917e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.665817309714917e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.27675647831893e-14,
+     "rel": 1.915689906172118e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.634527031953397,
+     "rel": 0.9520664676062496
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.2656542480726785e-14,
+    "rel": 1.8990317330749693e-14
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 1.2656542480726785e-14,
+    "rel": 1.8990317330749693e-14
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.4303310437914045e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.4303310437914045e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3861802251067274e-14,
+     "rel": 4.362509683563593e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7732030468450557,
+     "rel": 0.9961388806811846
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.397282455352979e-14,
+    "rel": 4.376812994001506e-14
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 3.397282455352979e-14,
+    "rel": 4.376812994001506e-14
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.4424906541753444e-15,
+     "rel": 3.101734724062695e-15
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.4424906541753444e-15,
+     "rel": 3.101734724062695e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7871595877835342,
+     "rel": 0.999619066150084
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.0309088572266774e-14,
+     "rel": 3.8272868388453763e-14
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.0309088572266774e-14,
+     "rel": 3.8272868388453763e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7918910098423746,
+     "rel": 0.9999621178127118
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 4.843533502598259e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 4.843533502598259e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 2.260315634545849e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.5692067823384599,
+     "rel": 0.8277532408689743
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.887379141862766e-15,
+    "rel": 2.7446689848056735e-15
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 1.887379141862766e-15,
+    "rel": 2.7446689848056735e-15
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.601197308331451e-16
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.601197308331451e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.0147438445073931e-13,
+     "rel": 1.4634943398149463e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.6839128365499534,
+     "rel": 0.9863598292665958
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 1.0136336214827679e-13,
+    "rel": 1.461893142506615e-13
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.0136336214827679e-13,
+    "rel": 1.461893142506615e-13
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.9976021664879227e-15,
+     "rel": 3.794786581525149e-15
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.9976021664879227e-15,
+     "rel": 3.794786581525149e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7898315514410177,
+     "rel": 0.9998799062069067
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.4244938891940353e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.4244938891940353e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7784323094117267,
+     "rel": 0.9987831663665888
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S4",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 3.113672459533882e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 3.113672459533882e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.0309088572266774e-14,
+     "rel": 4.2501629072637503e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.7081185160767481,
+     "rel": 0.9929757682419678
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.0531133177191805e-14,
+    "rel": 4.281299631859088e-14
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 3.0531133177191805e-14,
+    "rel": 4.281299631859088e-14
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.3616663036662667e-16
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.723332607332531e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.5424994554993993e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.033893166276977915,
+     "rel": 0.0360487699072544
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 6.661338147750939e-16,
+    "rel": 7.084998910998798e-16
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 5.551115123125783e-16,
+    "rel": 5.904165759165665e-16
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1808331518331329e-16
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.107825191113079e-15,
+     "rel": 4.372550251966413e-15
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.3635406767386114e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.992007221626409e-16,
+     "rel": 1.063593304532374e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.03945751435691347,
+     "rel": 0.04200031800684815
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 3.885780586188048e-15,
+    "rel": 4.136196184292552e-15
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 3.1086244689504383e-15,
+    "rel": 3.308956947434042e-15
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 7.771561172376096e-16,
+    "rel": 8.272392368585132e-16
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.60839414593113e-16
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.195044477408373e-14,
+     "rel": 6.428709833573929e-14
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.0635928082398709,
+     "rel": 0.06599140864397221
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 6.23945339839338e-14,
+    "rel": 6.474793775033237e-14
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.4482430366225176e-16
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 7.998046669399628e-13,
+     "rel": 8.280380945276205e-13
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.0658942258932248,
+     "rel": 0.0682203186657502
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 7.994716000325752e-13,
+    "rel": 8.276932702239587e-13
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.7977177786151515e-12,
+     "rel": 4.963848150508551e-12
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 1.6081333389055554e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06653133915388287,
+     "rel": 0.06883511703909023
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 4.799272090849627e-12,
+    "rel": 4.965456283847449e-12
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-16,
+     "rel": 1.1833613327456736e-16
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1102230246251565e-15,
+     "rel": 1.1833613327456721e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.03819444146377582,
+     "rel": 0.04071058170434761
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 1.2212453270876722e-15,
+    "rel": 1.3016974660202392e-15
+   },
+   "neurolang:contractions=False~problog:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-16,
+    "rel": 1.1833613327456736e-16
+   },
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 1.1102230246251565e-15,
+    "rel": 1.1833613327456721e-15
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.493301838973333e-16
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.881784197001252e-15,
+     "rel": 9.315471570595468e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05344439942651491,
+     "rel": 0.05605402838242173
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 9.2148511043888e-15,
+    "rel": 9.664801754492798e-15
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.4153123117921496e-12,
+     "rel": 1.4646851378965282e-12
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.2979057701545785e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06628927001892881,
+     "rel": 0.06860175509657676
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.4150902671872245e-12,
+    "rel": 1.464455347319513e-12
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.963984530561902e-13,
+     "rel": 2.0369649835887455e-13
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.3306690738754696e-16,
+     "rel": 3.45443468104366e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.064171964852206,
+     "rel": 0.06655655546056317
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 1.9673151996357774e-13,
+    "rel": 2.0404194182697885e-13
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.09999999999999998,
+     "rel": 0.09999999999999998
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:contractions=False~neurolang:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S5",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.6867397195928788e-14,
+     "rel": 2.8057036155074892e-14
+    },
+    "exact": true
+   },
+   "neurolang:contractions=False": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.551115123125783e-16,
+     "rel": 5.79690829650324e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05749882965268727,
+     "rel": 0.06004477213313537
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~neurolang:contractions=False": {
+    "ok": true,
+    "abs": 2.7422508708241367e-14,
+    "rel": 2.86367269847252e-14
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 100,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.0362452397826224e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.072490479565245e-16
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.220446049250313e-16,
+     "rel": 2.0362452397826224e-16
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.005974760092954723,
+     "rel": 0.005479113893458413
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.036245239782623e-16
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.0362452397826224e-16
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.0362452397826224e-16
+   },
+   "problog:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.036245239782623e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.072490479565245e-16
+   },
+   "problog:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.072490479565245e-16
+   },
+   "problog:per_answer=True~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.0362452397826224e-16
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.0362452397826224e-16
+   },
+   "scallop-exact:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 1000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.3843900462679317e-16
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.107825191113079e-14,
+     "rel": 4.055560792797672e-14
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.1300296516055823e-14,
+     "rel": 4.07748274302901e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.3843900462679317e-16
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 4.3843900462679317e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.04345477554232491,
+     "rel": 0.04290189473752413
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 4.1522341120980855e-14,
+    "rel": 4.09940469326035e-14
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 4.1744385725905886e-14,
+    "rel": 4.121326643491688e-14
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   },
+   "problog:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.1921950231338766e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 4.1522341120980855e-14,
+    "rel": 4.09940469326035e-14
+   },
+   "problog:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 4.1522341120980855e-14,
+    "rel": 4.09940469326035e-14
+   },
+   "problog:per_answer=True~scallop-exact:default": {
+    "ok": true,
+    "abs": 4.1744385725905886e-14,
+    "rel": 4.121326643491688e-14
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 4.1744385725905886e-14,
+    "rel": 4.121326643491688e-14
+   },
+   "scallop-exact:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 0.0,
+    "rel": 0.0
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 10000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.863576125695545e-14,
+     "rel": 2.734964465404622e-14
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.885780586188048e-14,
+     "rel": 2.7506826519874067e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.03281174858807634,
+     "rel": 0.023226918149574744
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.22599524036327812,
+     "rel": 0.15997845820441461
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.5718186582785182e-16
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.032811748588114975,
+    "rel": 0.02322691814960146
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.0328117485881152,
+    "rel": 0.02322691814960161
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 100000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.684341886080801e-13,
+     "rel": 3.9000058142401796e-13
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.686562332130052e-13,
+     "rel": 3.9015292540113674e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.059843517219340336,
+     "rel": 0.04105841446157731
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.2859612351867937,
+     "rel": 0.19619693928099277
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.5234397711881642e-16
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.0598435172187719,
+    "rel": 0.04105841446120332
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.05984351721877168,
+    "rel": 0.041058414461203174
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 1000000,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 9.842571202511863e-12,
+     "rel": 6.663302946648273e-12
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06621713944142504,
+     "rel": 0.04482821117372915
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.3011036586224307,
+     "rel": 0.20384357445475132
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.06621713943158247,
+    "rel": 0.04482821116736455
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 316,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.5543122344752192e-15,
+     "rel": 1.4809147523793642e-15
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.881784197001252e-15,
+     "rel": 8.462370013596308e-15
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 8.659739592076221e-15,
+     "rel": 8.250810763256402e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7763568394002505e-15,
+     "rel": 1.692474002719273e-15
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.9984014443252818e-15,
+     "rel": 1.9040332530591818e-15
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.011897813022298642,
+     "rel": 0.011335976411278972
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 7.327471962526033e-15,
+    "rel": 6.981455261216954e-15
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 7.105427357601002e-15,
+    "rel": 6.769896010877048e-15
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.1155925033990914e-16
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 4.440892098500626e-16,
+    "rel": 4.2311850067981818e-16
+   },
+   "problog:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.115592503399077e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 7.105427357601002e-15,
+    "rel": 6.769896010877047e-15
+   },
+   "problog:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 6.8833827526759706e-15,
+    "rel": 6.558336760537139e-15
+   },
+   "problog:per_answer=True~scallop-exact:default": {
+    "ok": true,
+    "abs": 6.8833827526759706e-15,
+    "rel": 6.55833676053714e-15
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 6.661338147750939e-15,
+    "rel": 6.3467775101972324e-15
+   },
+   "scallop-exact:default~scallop-exact:k=10": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 2.1155925033990909e-16
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 3162,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7319479184152442e-14,
+     "rel": 1.5489072793760112e-14
+    },
+    "exact": true
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.822186928597148e-13,
+     "rel": 2.5239245539576164e-13
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 2.831068712794149e-13,
+     "rel": 2.5318676682108267e-13
+    },
+    "exact": true
+   },
+   "scallop-exact:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7541523789077473e-14,
+     "rel": 1.5687650650090368e-14
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.007519006174708798,
+     "rel": 0.006724361208468834
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.09458193259885461,
+     "rel": 0.0845860561637833
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.9953817204386723e-13,
+    "rel": 2.6788152818951786e-13
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 3.0042635046356736e-13,
+    "rel": 2.6867583961483884e-13
+   },
+   "neurolang:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.220446049250313e-16,
+    "rel": 1.985778563302578e-16
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.007519006174726117,
+    "rel": 0.006724361208484219
+   },
+   "problog:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 8.881784197001252e-16,
+    "rel": 7.943114253212442e-16
+   },
+   "problog:default~scallop-exact:default": {
+    "ok": true,
+    "abs": 2.9976021664879227e-13,
+    "rel": 2.6808010604584806e-13
+   },
+   "problog:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.007519006174426579,
+    "rel": 0.006724361208218139
+   },
+   "problog:per_answer=True~scallop-exact:default": {
+    "ok": true,
+    "abs": 3.006483950684924e-13,
+    "rel": 2.6887441747116905e-13
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.007519006174425691,
+    "rel": 0.00672436120821735
+   },
+   "scallop-exact:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.007519006174726339,
+    "rel": 0.006724361208484416
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 316228,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 3.000932835561798e-12,
+     "rel": 2.0437515128665122e-12
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.06630065319346024,
+     "rel": 0.045153313217290075
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.29889196470450385,
+     "rel": 0.2035570066112846
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.0663006531904593,
+    "rel": 0.0451533132153386
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": 31623,
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 6.439293542825908e-15,
+     "rel": 4.535630750697647e-15
+    },
+    "exact": true
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.7048584766143904e-12,
+     "rel": 1.2008473415122997e-12
+    },
+    "exact": true
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.05867042978579784,
+     "rel": 0.04132555904204529
+    },
+    "exact": false
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.2853634424565332,
+     "rel": 0.2010008079493122
+    },
+    "exact": false
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 1.7112977701572163e-12,
+    "rel": 1.2053829722629918e-12
+   },
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.05867042978580428,
+    "rel": 0.04132555904204964
+   },
+   "problog:per_answer=True~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.05867042978409298,
+    "rel": 0.04132555904089407
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": "real",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 1.1368683772161603e-13,
+     "rel": 3.2380720408057403e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 20.232721622616452,
+     "rel": 0.057627612403140405
+    },
+    "exact": false
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 1.7923498918290761,
+     "rel": 0.005105039588034402
+    },
+    "exact": false
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.684341886080802e-14,
+     "rel": 1.6190360204028704e-16
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 1.7923498918291898,
+    "rel": 0.005105039588034725
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 5.684341886080802e-14,
+    "rel": 1.6190360204028701e-16
+   },
+   "scallop-exact:k=10~problog:per_answer=True": {
+    "ok": false,
+    "abs": 1.792349891829133,
+    "rel": 0.005105039588034563
+   }
+  }
+ },
+ {
+  "query": "S6",
+  "size": "realscaled",
+  "reference": "closed form",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 4.440892098500626e-16,
+     "rel": 3.7311364036373503e-16
+    },
+    "exact": true
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.38428128794549543,
+     "rel": 0.3228643864538343
+    },
+    "exact": false
+   },
+   "scallop-exact:k=10": {
+    "repeats_identical": false,
+    "closed_form": {
+     "ok": false,
+     "abs": 0.08199292485462895,
+     "rel": 0.06888858814405727
+    },
+    "exact": false
+   },
+   "problog:per_answer=True": {
+    "repeats_identical": true,
+    "closed_form": {
+     "ok": true,
+     "abs": 5.795364188543317e-14,
+     "rel": 4.8691330067467435e-14
+    },
+    "exact": true
+   }
+  },
+  "pairs": {
+   "neurolang:default~scallop-exact:k=10": {
+    "ok": false,
+    "abs": 0.08199292485462939,
+    "rel": 0.06888858814405761
+   },
+   "neurolang:default~problog:per_answer=True": {
+    "ok": true,
+    "abs": 5.839773109528323e-14,
+    "rel": 4.9064443707831154e-14
+   },
+   "scallop-exact:k=10~problog:per_answer=True": {
+    "ok": false,
+    "abs": 0.08199292485457099,
+    "rel": 0.06888858814401194
+   }
+  }
+ },
+ {
+  "query": "U1",
+  "size": 100,
+  "reference": "problog:default",
+  "systems": {
+   "problog:default": {
+    "repeats_identical": true,
+    "exact": true,
+    "vs_reference": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": false,
+    "vs_reference": {
+     "ok": false,
+     "abs": 0.3856960353161199,
+     "rel": 0.9742373231792987
+    }
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 1000,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 10000,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 316,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 3162,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": 31623,
+  "reference": null,
+  "systems": {},
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": "real",
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U1",
+  "size": "realscaled",
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 100,
+  "reference": "neurolang:default",
+  "systems": {
+   "neurolang:default": {
+    "repeats_identical": true,
+    "exact": true,
+    "vs_reference": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "problog:default": {
+    "repeats_identical": true,
+    "exact": true,
+    "vs_reference": {
+     "ok": true,
+     "abs": 2.400857290751901e-15,
+     "rel": 3.6602948312942903e-14
+    }
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": false,
+    "vs_reference": {
+     "ok": false,
+     "abs": 0.0619535456090111,
+     "rel": 0.9445302877706616
+    }
+   }
+  },
+  "pairs": {
+   "neurolang:default~problog:default": {
+    "ok": true,
+    "abs": 2.400857290751901e-15,
+    "rel": 3.6602948312942903e-14
+   }
+  }
+ },
+ {
+  "query": "U2",
+  "size": 1000,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 10000,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 100000,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 316,
+  "reference": "problog:default",
+  "systems": {
+   "problog:default": {
+    "repeats_identical": true,
+    "exact": true,
+    "vs_reference": {
+     "ok": true,
+     "abs": 0.0,
+     "rel": 0.0
+    }
+   },
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": false,
+    "vs_reference": {
+     "ok": false,
+     "abs": 0.019816136231695387,
+     "rel": 0.9772078161871746
+    }
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 3162,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 316228,
+  "reference": null,
+  "systems": {},
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": 31623,
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": "real",
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": false,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ },
+ {
+  "query": "U2",
+  "size": "realscaled",
+  "reference": null,
+  "systems": {
+   "scallop-topk:default": {
+    "repeats_identical": true,
+    "exact": null
+   }
+  },
+  "pairs": {}
+ }
+]

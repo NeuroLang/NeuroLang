@@ -1,0 +1,56 @@
+{
+ "mesh_version": 2024,
+ "url": "https://nlmpubs.nlm.nih.gov/projects/mesh/2024/xmlmesh/desc2024.xml",
+ "sha256": "7095bd204d08f7de282447e53d7367644ee531c2de9236d61c5b068527bf5f6b",
+ "downloaded": "2026-12-04",
+ "benchmark_mesh_ids": 1309,
+ "unmapped_ids": {
+  "D018290": "Cervical Intraepithelial Neoplasia"
+ },
+ "rows_of_unmapped_ids": 460,
+ "benchmark_rows": 1195695,
+ "outside_trees": [
+  "Aggression",
+  "Aging",
+  "Alcohol Drinking",
+  "Anesthesia",
+  "Anxiety",
+  "Depression",
+  "Intraocular Pressure",
+  "Menopause",
+  "Muscle Contraction",
+  "Pregnancy",
+  "Smoking Cessation",
+  "Suicidal Ideation"
+ ],
+ "cycle_edges_dropped": [
+  [
+   "Ocular Motility Disorders",
+   "Strabismus"
+  ]
+ ],
+ "descriptors": 1919,
+ "edges": 2967,
+ "multi_parent": 804,
+ "ancestor_rows": 13589
+}
+
+M1: 14 questions (12 scored), lineage 2-11
+  M1-0 gold 0.843032 lineage 6: What is the probability that the drug Olaparib succeeds for at least one indication under 'Neoplasms, Connective and Soft Tissue' in MeSH?
+  M1-1 gold 0.846532 lineage 3: What is the probability that the drug Estradiol succeeds for at least one indication under 'Pathologic Processes' in MeSH?
+  M1-2 gold 0.642089 lineage 3: What is the probability that the drug Tivozanib succeeds for at least one indication under 'Genital Diseases' in MeSH?
+
+M2: 14 questions (12 scored), lineage 3-20
+  M2-0 gold 0.381910 lineage 18: What is the probability that some approved drug that succeeds for an indication under 'Genetic Diseases, Inborn' in MeSH targets the gene NDUFS2, and that NDUFS2 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset?
+  M2-1 gold 0.911156 lineage 20: What is the probability that some approved drug that succeeds for an indication under 'Pathologic Processes' in MeSH targets the gene PSMC3, and that PSMC3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset?
+  M2-2 gold 0.030072 lineage 4: What is the probability that some approved drug that succeeds for an indication under 'Congenital, Hereditary, and Neonatal Diseases and Abnormalities' in MeSH targets the gene NDUFS3, and that NDUFS3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset?
+
+M3: 14 questions (12 scored), lineage 8-392
+  M3-0 gold 51.008418 lineage 221: What is the expected number of drugs that succeed for at least one indication under 'Neoplasms, Connective and Soft Tissue' in MeSH?
+  M3-1 gold 13.606701 lineage 58: What is the expected number of drugs that succeed for at least one indication under 'Bacterial Infections and Mycoses' in MeSH?
+  M3-2 gold 5.058200 lineage 15: What is the expected number of drugs that succeed for at least one indication under 'Protozoan Infections' in MeSH?
+
+M4: 14 questions (12 scored), lineage 6-18
+  M4-0 gold 0.748193 lineage 6: Given that the drug Sirolimus succeeds for at least one indication under 'RNA Virus Infections' in MeSH, what is the probability that Sirolimus succeeds for at least one indication under 'Genital Diseases' in MeSH?
+  M4-1 gold 0.659556 lineage 7: Given that the drug Regorafenib succeeds for at least one indication under 'Carcinoma' in MeSH, what is the probability that Regorafenib succeeds for at least one indication under 'Female Urogenital Diseases' in MeSH?
+  M4-2 gold 0.970323 lineage 15: Given that the drug Doxycycline succeeds for at least one indication under 'Metabolic Diseases' in MeSH, what is the probability that Doxycycline succeeds for at least one indication under 'Neoplasms by Histologic Type' in MeSH?

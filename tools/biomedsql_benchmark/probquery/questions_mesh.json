@@ -1,0 +1,618 @@
+[
+ {
+  "id": "M1-0",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Olaparib",
+   "X": "Neoplasms, Connective and Soft Tissue"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Olaparib succeeds for at least one indication under 'Neoplasms, Connective and Soft Tissue' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-1",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Estradiol",
+   "X": "Pathologic Processes"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Estradiol succeeds for at least one indication under 'Pathologic Processes' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-2",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Tivozanib",
+   "X": "Genital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Tivozanib succeeds for at least one indication under 'Genital Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-3",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Bortezomib",
+   "X": "Central Nervous System Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Bortezomib succeeds for at least one indication under 'Central Nervous System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-4",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Empagliflozin",
+   "X": "Female Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Empagliflozin succeeds for at least one indication under 'Female Urogenital Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-5",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Panobinostat",
+   "X": "Male Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Panobinostat succeeds for at least one indication under 'Male Urogenital Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-6",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Crizotinib",
+   "X": "Neoplasms, Nerve Tissue"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Crizotinib succeeds for at least one indication under 'Neoplasms, Nerve Tissue' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-7",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Testosterone",
+   "X": "Nervous System Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Testosterone succeeds for at least one indication under 'Nervous System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-8",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Simvastatin",
+   "X": "Eye Diseases"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Simvastatin succeeds for at least one indication under 'Eye Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-9",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Imiquimod",
+   "X": "Genital Diseases, Male"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Imiquimod succeeds for at least one indication under 'Genital Diseases, Male' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-10",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Azacitidine",
+   "X": "Neoplasms, Glandular and Epithelial"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Azacitidine succeeds for at least one indication under 'Neoplasms, Glandular and Epithelial' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-11",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Pemetrexed Disodium",
+   "X": "Genital Diseases, Female"
+  },
+  "split": "scored",
+  "question": "What is the probability that the drug Pemetrexed Disodium succeeds for at least one indication under 'Genital Diseases, Female' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-12",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Fludarabine Phosphate",
+   "X": "Nervous System Diseases"
+  },
+  "split": "dev",
+  "question": "What is the probability that the drug Fludarabine Phosphate succeeds for at least one indication under 'Nervous System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M1-13",
+  "level": "M1",
+  "template": "M1",
+  "params": {
+   "x": "Simvastatin",
+   "X": "Respiratory Tract Diseases"
+  },
+  "split": "dev",
+  "question": "What is the probability that the drug Simvastatin succeeds for at least one indication under 'Respiratory Tract Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-0",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Genetic Diseases, Inborn",
+   "G": "NDUFS2"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Genetic Diseases, Inborn' in MeSH targets the gene NDUFS2, and that NDUFS2 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-1",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Pathologic Processes",
+   "G": "PSMC3"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Pathologic Processes' in MeSH targets the gene PSMC3, and that PSMC3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-2",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Congenital, Hereditary, and Neonatal Diseases and Abnormalities",
+   "G": "NDUFS3"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Congenital, Hereditary, and Neonatal Diseases and Abnormalities' in MeSH targets the gene NDUFS3, and that NDUFS3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-3",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Digestive System Diseases",
+   "G": "EPHA1"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Digestive System Diseases' in MeSH targets the gene EPHA1, and that EPHA1 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-4",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Intestinal Diseases",
+   "G": "NDUFS3"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Intestinal Diseases' in MeSH targets the gene NDUFS3, and that NDUFS3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-5",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Intestinal Diseases",
+   "G": "EPHB4"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Intestinal Diseases' in MeSH targets the gene EPHB4, and that EPHB4 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-6",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Female Urogenital Diseases",
+   "G": "NDUFS3"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Female Urogenital Diseases' in MeSH targets the gene NDUFS3, and that NDUFS3 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-7",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Respiratory Tract Diseases",
+   "G": "PSMB9"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Respiratory Tract Diseases' in MeSH targets the gene PSMB9, and that PSMB9 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-8",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Vector Borne Diseases",
+   "G": "PSMB9"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Vector Borne Diseases' in MeSH targets the gene PSMB9, and that PSMB9 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-9",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Blood Protein Disorders",
+   "G": "PSMB9"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Blood Protein Disorders' in MeSH targets the gene PSMB9, and that PSMB9 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-10",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Immunoproliferative Disorders",
+   "G": "NDUFS2"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Immunoproliferative Disorders' in MeSH targets the gene NDUFS2, and that NDUFS2 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-11",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Lung Neoplasms",
+   "G": "CCDC6"
+  },
+  "split": "scored",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Lung Neoplasms' in MeSH targets the gene CCDC6, and that CCDC6 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-12",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Congenital, Hereditary, and Neonatal Diseases and Abnormalities",
+   "G": "MAP2K1"
+  },
+  "split": "dev",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Congenital, Hereditary, and Neonatal Diseases and Abnormalities' in MeSH targets the gene MAP2K1, and that MAP2K1 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M2-13",
+  "level": "M2",
+  "template": "M2",
+  "params": {
+   "X": "Female Urogenital Diseases",
+   "G": "PSMB8"
+  },
+  "split": "dev",
+  "question": "What is the probability that some approved drug that succeeds for an indication under 'Female Urogenital Diseases' in MeSH targets the gene PSMB8, and that PSMB8 has evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-0",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Neoplasms, Connective and Soft Tissue"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Neoplasms, Connective and Soft Tissue' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-1",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Bacterial Infections and Mycoses"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Bacterial Infections and Mycoses' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-2",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Protozoan Infections"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Protozoan Infections' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-3",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Bone Diseases"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Bone Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-4",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Genital Neoplasms, Female"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Genital Neoplasms, Female' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-5",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Urolithiasis"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Urolithiasis' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-6",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Immunologic Deficiency Syndromes"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Immunologic Deficiency Syndromes' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-7",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Bone Marrow Diseases"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Bone Marrow Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-8",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Blood Protein Disorders"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Blood Protein Disorders' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-9",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Demyelinating Autoimmune Diseases, CNS"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Demyelinating Autoimmune Diseases, CNS' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-10",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Leukemia, Lymphoid"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Leukemia, Lymphoid' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-11",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Diabetes Mellitus"
+  },
+  "split": "scored",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Diabetes Mellitus' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-12",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Neoplasms, Germ Cell and Embryonal"
+  },
+  "split": "dev",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Neoplasms, Germ Cell and Embryonal' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M3-13",
+  "level": "M3",
+  "template": "M3",
+  "params": {
+   "X": "Inflammation"
+  },
+  "split": "dev",
+  "question": "What is the expected number of drugs that succeed for at least one indication under 'Inflammation' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-0",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Sirolimus",
+   "X": "Genital Diseases",
+   "Y": "RNA Virus Infections"
+  },
+  "split": "scored",
+  "question": "Given that the drug Sirolimus succeeds for at least one indication under 'RNA Virus Infections' in MeSH, what is the probability that Sirolimus succeeds for at least one indication under 'Genital Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-1",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Regorafenib",
+   "X": "Female Urogenital Diseases",
+   "Y": "Carcinoma"
+  },
+  "split": "scored",
+  "question": "Given that the drug Regorafenib succeeds for at least one indication under 'Carcinoma' in MeSH, what is the probability that Regorafenib succeeds for at least one indication under 'Female Urogenital Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-2",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Doxycycline",
+   "X": "Neoplasms by Histologic Type",
+   "Y": "Metabolic Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Doxycycline succeeds for at least one indication under 'Metabolic Diseases' in MeSH, what is the probability that Doxycycline succeeds for at least one indication under 'Neoplasms by Histologic Type' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-3",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Sirolimus",
+   "X": "Respiratory Tract Diseases",
+   "Y": "Hypertension"
+  },
+  "split": "scored",
+  "question": "Given that the drug Sirolimus succeeds for at least one indication under 'Hypertension' in MeSH, what is the probability that Sirolimus succeeds for at least one indication under 'Respiratory Tract Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-4",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Ibuprofen",
+   "X": "Wounds and Injuries",
+   "Y": "Respiratory Tract Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Ibuprofen succeeds for at least one indication under 'Respiratory Tract Diseases' in MeSH, what is the probability that Ibuprofen succeeds for at least one indication under 'Wounds and Injuries' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-5",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Midazolam",
+   "X": "Pathologic Processes",
+   "Y": "Lymphoproliferative Disorders"
+  },
+  "split": "scored",
+  "question": "Given that the drug Midazolam succeeds for at least one indication under 'Lymphoproliferative Disorders' in MeSH, what is the probability that Midazolam succeeds for at least one indication under 'Pathologic Processes' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-6",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Bupivacaine",
+   "X": "Congenital, Hereditary, and Neonatal Diseases and Abnormalities",
+   "Y": "Musculoskeletal Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Bupivacaine succeeds for at least one indication under 'Musculoskeletal Diseases' in MeSH, what is the probability that Bupivacaine succeeds for at least one indication under 'Congenital, Hereditary, and Neonatal Diseases and Abnormalities' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-7",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Irinotecan Hydrochloride",
+   "X": "Infections",
+   "Y": "Immunoproliferative Disorders"
+  },
+  "split": "scored",
+  "question": "Given that the drug Irinotecan Hydrochloride succeeds for at least one indication under 'Immunoproliferative Disorders' in MeSH, what is the probability that Irinotecan Hydrochloride succeeds for at least one indication under 'Infections' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-8",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Cabozantinib",
+   "X": "Digestive System Diseases",
+   "Y": "Skin and Connective Tissue Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Cabozantinib succeeds for at least one indication under 'Skin and Connective Tissue Diseases' in MeSH, what is the probability that Cabozantinib succeeds for at least one indication under 'Digestive System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-9",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Niraparib",
+   "X": "Neoplasms by Histologic Type",
+   "Y": "Endocrine System Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Niraparib succeeds for at least one indication under 'Endocrine System Diseases' in MeSH, what is the probability that Niraparib succeeds for at least one indication under 'Neoplasms by Histologic Type' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-10",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Doxycycline",
+   "X": "Immune System Diseases",
+   "Y": "Lymphatic Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Doxycycline succeeds for at least one indication under 'Lymphatic Diseases' in MeSH, what is the probability that Doxycycline succeeds for at least one indication under 'Immune System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-11",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Fluorouracil",
+   "X": "Endocrine System Diseases",
+   "Y": "Female Urogenital Diseases"
+  },
+  "split": "scored",
+  "question": "Given that the drug Fluorouracil succeeds for at least one indication under 'Female Urogenital Diseases' in MeSH, what is the probability that Fluorouracil succeeds for at least one indication under 'Endocrine System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-12",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Trametinib",
+   "X": "Endocrine System Diseases",
+   "Y": "Neoplasms by Histologic Type"
+  },
+  "split": "dev",
+  "question": "Given that the drug Trametinib succeeds for at least one indication under 'Neoplasms by Histologic Type' in MeSH, what is the probability that Trametinib succeeds for at least one indication under 'Endocrine System Diseases' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ },
+ {
+  "id": "M4-13",
+  "level": "M4",
+  "template": "M4",
+  "params": {
+   "x": "Umbralisib Tosylate",
+   "X": "Neoplasms by Site",
+   "Y": "Neoplasms by Histologic Type"
+  },
+  "split": "dev",
+  "question": "Given that the drug Umbralisib Tosylate succeeds for at least one indication under 'Neoplasms by Histologic Type' in MeSH, what is the probability that Umbralisib Tosylate succeeds for at least one indication under 'Neoplasms by Site' in MeSH? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob. A drug that has rows for two headings (for instance a heading and a narrower one under it) has two independent success events."
+ }
+]

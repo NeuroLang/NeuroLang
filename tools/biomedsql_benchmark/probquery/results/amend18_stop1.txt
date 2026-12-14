@@ -1,0 +1,108 @@
+H1  levers [1, 2]  rows 13-38  gold 0.03-0.95
+  all of three genes (drawn from the same dataset) must have reliable evidence; they share reliability rows, so the per-gene probabilities are not independent
+  H1-0 (gold 0.702535, 25 rows): What is the probability that each of the genes CRHR1, NDUFAF2 and NUP42 has evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for every gene)?
+  H1-1 (gold 0.073152, 23 rows): What is the probability that each of the genes APOC1, HSD3B7 and YPEL3 has evidence for Lewy body dementia in a reliable QTL dataset (not necessarily the same dataset for every gene)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H2  levers [1, 2]  rows 10-43  gold 0.35-0.97
+  at least two of four genes whose evidence shares dataset-reliability rows
+  H2-0 (gold 0.938093, 43 rows): What is the probability that at least two of the four genes AP4M1, CEP57, MAPT-AS1 and MTMR2 have evidence for progressive supranuclear palsy in a reliable QTL dataset (not necessarily the same dataset for each gene)?
+  H2-1 (gold 0.351411, 29 rows): What is the probability that at least two of the four genes ERGIC1, WDR66, WHAMM and ZDHHC6 have evidence for amyotrophic lateral sclerosis in a reliable QTL dataset (not necessarily the same dataset for each gene)?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H3  levers [1]  rows 7-30  gold 0.02-0.96
+  two drugs' evidence events share reliability rows and possibly genes
+  H3-0 (gold 0.962535, 30 rows): What is the probability that both the drug Amantadine Hydrochloride and the drug Lapatinib Ditosylate target at least one gene that has evidence for Alzheimer's disease in a reliable QTL dataset?
+  H3-1 (gold 0.133733, 21 rows): What is the probability that both the drug Afatinib and the drug Larotrectinib Sulfate target at least one gene that has evidence for Alzheimer's disease in a reliable QTL dataset?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H4  levers [2]  rows 7-64  gold 0.07-0.97
+  at least three of up to 70 variants of one gene (25+ rows in 52 instances)
+  H4-0 (gold 0.089562, 11 rows): What is the probability that, among the GWAS variants whose nearest gene is LRRC37A4P, at least three are causal SNPs of LRRC37A4P for Alzheimer's disease?
+  H4-1 (gold 0.973727, 64 rows): What is the probability that, among the GWAS variants whose nearest gene is LINC02210, at least three are causal SNPs of LINC02210 for Alzheimer's disease?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 9 / 0 / 3 / 12
+H5  levers [1, 2]  rows 18-47  gold 0.06-0.89
+  at least three of six genes sharing reliability rows; lineage of 25+ rows
+  H5-0 (gold 0.699312, 21 rows): What is the probability that at least three of the six genes EFNA3, GAL, MGC57346, PDZK1IP1, RP11-448P19.1 and TTC6 have evidence for Parkinson's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?
+  H5-1 (gold 0.419100, 25 rows): What is the probability that at least three of the six genes APP, CYP21A1P, FAM63B, LILRA1, LILRA5 and RFWD3 have evidence for Alzheimer's disease in a reliable QTL dataset (not necessarily the same dataset for each gene)?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H6  levers [3]  rows 2-4  gold 0.10-0.93
+  success under a heading's whole subtree, reached through parent links only
+  H6-0 (gold 0.823600, 2 rows): What is the probability that the drug Dexmedetomidine succeeds for at least one indication that is 'Overnutrition' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?
+  H6-1 (gold 0.097500, 2 rows): What is the probability that the drug Calcipotriene succeeds for at least one indication that is 'Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H7  levers [3]  rows 2-8  gold 0.04-0.93
+  two sibling subtrees reached by recursion, overlapping under polyhierarchy
+  H7-0 (gold 0.399398, 5 rows): What is the probability that the drug Cyclosporine succeeds for at least one indication that is under 'Graft vs Host Disease' in the MeSH disease hierarchy and for at least one indication that is under 'Immunologic Deficiency Syndromes' (under means the heading itself or any heading below it, at any depth)?
+  H7-1 (gold 0.287622, 3 rows): What is the probability that the drug Estradiol succeeds for at least one indication that is under 'Mood Disorders' in the MeSH disease hierarchy and for at least one indication that is under 'Trauma and Stressor Related Disorders' (under means the heading itself or any heading below it, at any depth)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H8  levers [3, 4]  rows 2-28  gold 0.02-0.95
+  success under a heading and none under a child subtree
+  H8-0 (gold 0.950000, 16 rows): What is the probability that the drug Albuterol succeeds for at least one indication under 'Respiratory Tract Diseases' but for no indication under 'Ciliary Motility Disorders', where 'Ciliary Motility Disorders' is a child heading of 'Respiratory Tract Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?
+  H8-1 (gold 0.420000, 9 rows): What is the probability that the drug Estradiol succeeds for at least one indication under 'Mental Disorders' but for no indication under 'Trauma and Stressor Related Disorders', where 'Trauma and Stressor Related Disorders' is a child heading of 'Mental Disorders' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H9  levers [4]  rows 4-21  gold 0.03-0.21
+  at least two brain datasets and no blood dataset
+  H9-0 (gold 0.161991, 16 rows): What is the probability that gene RP11-707O23.5 has evidence for Alzheimer's disease in at least two QTL datasets of brain tissue and in no QTL dataset of blood tissue (here a dataset counts whether or not it is reliable)?
+  H9-1 (gold 0.037112, 5 rows): What is the probability that gene DHRS4 has evidence for Alzheimer's disease in at least two QTL datasets of brain tissue and in no QTL dataset of blood tissue (here a dataset counts whether or not it is reliable)?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H10  levers [1, 4, 7]  rows 6-29  gold 0.02-0.17
+  each of two genes has reliable brain evidence and neither has reliable blood evidence (forall with negated exists); free wording
+  H10-0 (gold 0.053066, 17 rows): Think of the genes SKIV2L and YPEL3 and the disease Lewy body dementia. How likely is it that each of the two genes is backed for Lewy body dementia by some reliable QTL dataset of brain tissue, while neither is backed for Lewy body dementia by any reliable QTL dataset of blood tissue?
+  H10-1 (gold 0.143732, 6 rows): Think of the genes DEPDC1B and HIP1R and the disease Parkinson's disease. How likely is it that each of the two genes is backed for Parkinson's disease by some reliable QTL dataset of brain tissue, while neither is backed for Parkinson's disease by any reliable QTL dataset of blood tissue?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H11  levers [1, 4]  rows 13-33  gold 0.05-0.94
+  some gene of two has two or more reliable datasets and no reliable blood dataset (exists, at-least-two, negation)
+  H11-0 (gold 0.084584, 23 rows): What is the probability that at least one of the genes DENND6B and UBXN2B has evidence for amyotrophic lateral sclerosis in at least two reliable QTL datasets and has no evidence for amyotrophic lateral sclerosis in any reliable QTL dataset of blood tissue?
+  H11-1 (gold 0.367308, 33 rows): What is the probability that at least one of the genes LINC00339 and VKORC1 has evidence for Parkinson's disease in at least two reliable QTL datasets and has no evidence for Parkinson's disease in any reliable QTL dataset of blood tissue?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H12  levers [1, 2, 5]  rows 12-44  gold 0.02-0.52
+  all three genes given at least one of them, same reliability rows
+  H12-0 (gold 0.027997, 23 rows): Given that at least one of the genes FAT2, MOBP and STX6 has evidence for progressive supranuclear palsy in a reliable QTL dataset, what is the probability that all three do (not necessarily in the same dataset)?
+  H12-1 (gold 0.066340, 20 rows): Given that at least one of the genes ACBD4, FAM76B and MAPT has evidence for progressive supranuclear palsy in a reliable QTL dataset, what is the probability that all three do (not necessarily in the same dataset)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 10 / 0 / 2 / 12
+H13  levers [1, 5]  rows 4-22  gold 0.04-0.98
+  two-or-more given one-or-more reliable datasets of the same gene
+  H13-0 (gold 0.189713, 8 rows): Given that gene GPX4 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?
+  H13-1 (gold 0.038439, 4 rows): Given that gene C4A has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H14  levers [3, 5]  rows 2-30  gold 0.05-0.90
+  at least two under a child subtree given one under the parent subtree
+  H14-0 (gold 0.580000, 17 rows): Given that the drug Doxycycline succeeds for at least one indication under 'Bacterial Infections', what is the probability that it succeeds for at least two indications under 'Gram-Positive Bacterial Infections', a child heading of 'Bacterial Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?
+  H14-1 (gold 0.290000, 30 rows): Given that the drug Cannabidiol succeeds for at least one indication under 'Nervous System Diseases', what is the probability that it succeeds for at least two indications under 'Neurocutaneous Syndromes', a child heading of 'Nervous System Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H15  levers [1, 5, 7]  rows 3-30  gold 0.08-0.95
+  reliable evidence for one disease of a gene given reliable evidence for another, through shared reliability rows; free wording
+  H15-0 (gold 0.945300, 15 rows): Given that gene SPPL2C is backed for Parkinson's disease by some reliable QTL dataset, how likely is it that it is also backed for Alzheimer's disease by some reliable QTL dataset (not necessarily the same one)?
+  H15-1 (gold 0.854308, 9 rows): Given that gene ITGAX is backed for Parkinson's disease by some reliable QTL dataset, how likely is it that it is also backed for Alzheimer's disease by some reliable QTL dataset (not necessarily the same one)?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H16  levers [3, 6]  rows 2-6  gold 0.05-0.71
+  compares counts of successes of two drugs under a subtree reached through parent links
+  H16-0 (gold 0.504600, 2 rows): What is the probability that the drug Nitric Oxide succeeds for strictly more indications than the drug Treprostinil among the indications under 'Foot Ulcer' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth; each heading counts once)?
+  H16-1 (gold 0.054600, 2 rows): What is the probability that the drug Celecoxib succeeds for strictly more indications than the drug Ivabradine among the indications under 'Orthostatic Intolerance' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth; each heading counts once)?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 0 / 0 / 0 / 12
+H17  levers [1, 6]  rows 6-21  gold 0.06-0.88
+  compares counts of evidenced targets of two drugs through shared reliability rows
+  H17-0 (gold 0.845482, 17 rows): What is the probability that strictly more of the genes targeted by the drug Brigatinib than of the genes targeted by the drug Baclofen have evidence for Alzheimer's disease in a reliable QTL dataset? (A gene targeted by both counts for both.)
+  H17-1 (gold 0.875097, 20 rows): What is the probability that strictly more of the genes targeted by the drug Afatinib than of the genes targeted by the drug Lifitegrast have evidence for Alzheimer's disease in a reliable QTL dataset? (A gene targeted by both counts for both.)
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 0 / 0 / 0 / 12
+H18  levers [1, 6, 7]  rows 3-17  gold 0.02-0.98
+  compares counts of reliable brain datasets for two diseases sharing reliability rows; free wording
+  H18-0 (gold 0.071785, 3 rows): How likely is it that gene FBRS shows evidence for Parkinson's disease in strictly more reliable brain-tissue QTL datasets than it shows evidence for Lewy body dementia in reliable brain-tissue QTL datasets?
+  H18-1 (gold 0.241281, 10 rows): How likely is it that gene TMEM163 shows evidence for Parkinson's disease in strictly more reliable brain-tissue QTL datasets than it shows evidence for Alzheimer's disease in reliable brain-tissue QTL datasets?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 0 / 0 / 0 / 12
+H19  levers [1, 7]  rows 23-53  gold 0.14-0.97
+  per gene: some causal variant and reliable evidence (conjunction of two lineages), any over three genes; free wording
+  H19-0 (gold 0.908622, 47 rows): How likely is it that at least one of the genes CTSH, FCER1G and PLD2 satisfies both of the following: some GWAS variant that has the gene as its nearest gene is a causal SNP of the gene for Alzheimer's disease, and the gene has evidence for Alzheimer's disease in a reliable QTL dataset?
+  H19-1 (gold 0.259541, 31 rows): How likely is it that at least one of the genes FLII, IFNAR2 and XYLT1 satisfies both of the following: some GWAS variant that has the gene as its nearest gene is a causal SNP of the gene for Alzheimer's disease, and the gene has evidence for Alzheimer's disease in a reliable QTL dataset?
+  lifted solvers (ok/wrong/refused/n): 0 / 0 / 12 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+H20  levers [1, 7]  rows 3-9  gold 0.02-0.54
+  one shared dataset and its reliability row for two genes; free wording
+  H20-0 (gold 0.020483, 9 rows): How likely is it that some single reliable QTL dataset provides evidence for Parkinson's disease for gene AC074117.10 and for gene LINC00339 alike?
+  H20-1 (gold 0.057139, 3 rows): How likely is it that some single reliable QTL dataset provides evidence for Alzheimer's disease for gene CLU and for gene CTD-2574D22.4 alike?
+  lifted solvers (ok/wrong/refused/n): 12 / 0 / 0 / 12   ProvSQL (ok/wrong/error/n): 12 / 0 / 0 / 12
+
+lever 1 (shared lineage): 13 templates: H1, H2, H3, H5, H10, H11, H12, H13, H15, H17, H18, H19, H20
+lever 2 (large lineage): 5 templates: H1, H2, H4, H5, H12
+lever 3 (recursion): 5 templates: H6, H7, H8, H14, H16
+lever 4 (negation/alternation): 4 templates: H8, H9, H10, H11
+lever 5 (overlapping conditional): 4 templates: H12, H13, H14, H15
+lever 6 (comparison): 3 templates: H16, H17, H18
+lever 7 (paraphrase): 5 templates: H10, H15, H18, H19, H20

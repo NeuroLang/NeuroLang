@@ -1,0 +1,60 @@
+== results/S2.jsonl: 143 questions
+  calls per question: mean 3.7, median 3, above 10: 7, out of steps: 0
+  calls by tool: run_query 1.72, final_answer 1.01, search_values 0.87, describe_predicate 0.04, list_predicates 0.03, check_query 0.01
+  failed query calls: 0.37 per question
+    plain query on a probabilistic relation: 22 (0.15 per question)
+    lifting refused: 22 (0.15 per question)
+    predicate not defined: 4 (0.03 per question)
+    parse error: 2 (0.01 per question)
+    other error: 2 (0.01 per question)
+    translation to Datalog: 1 (0.01 per question)
+  query calls up to the first holding the answer: 1.62 per question; after it: 0.10
+  most failed calls: P4d-2 9, P4d-3 5, P5d-2 4, P5d-3 3, P5d-1 3, P5d-0 3
+== results/sonnet-master/S2.jsonl: 143 questions
+  calls per question: mean 2.9, median 3, above 10: 0, out of steps: 0
+  calls by tool: run_query 1.20, final_answer 1.00, search_values 0.64, describe_predicate 0.03, check_query 0.01, list_predicates 0.01
+  failed query calls: 0.10 per question
+    predicate not defined: 6 (0.04 per question)
+    plain query on a probabilistic relation: 6 (0.04 per question)
+    other error: 2 (0.01 per question)
+  query calls up to the first holding the answer: 1.15 per question; after it: 0.06
+  most failed calls: P6d-2 1, P6b-3 1, P5d-5 1, P5d-2 1, P5d-1 1, P5d-0 1
+== results/sonnet-guidance/S2.jsonl: 143 questions
+  calls per question: mean 3.2, median 3, above 10: 1, out of steps: 0
+  calls by tool: run_query 1.29, final_answer 1.00, search_values 0.85, check_query 0.01, describe_predicate 0.01
+  failed query calls: 0.10 per question
+    predicate not defined: 5 (0.03 per question)
+    lifting refused: 5 (0.03 per question)
+    parse error: 2 (0.01 per question)
+    plain query on a probabilistic relation: 2 (0.01 per question)
+  query calls up to the first holding the answer: 1.14 per question; after it: 0.17
+  most failed calls: P5d-0 6, P6a-4 1, P5d-5 1, P5b-4 1, P4c-4 1, P4c-3 1
+== results/qwen36-27b/S2.jsonl: 143 questions
+  calls per question: mean 7.8, median 7, above 10: 34, out of steps: 5
+  calls by tool: run_query 4.08, search_values 2.49, final_answer 0.98, describe_predicate 0.19, answer 0.06, check_query 0.01
+  failed query calls: 1.82 per question
+    plain query on a probabilistic relation: 129 (0.90 per question)
+    parse error: 49 (0.34 per question)
+    other error: 25 (0.17 per question)
+    lifting refused: 24 (0.17 per question)
+    wrong number of columns: 18 (0.13 per question)
+    internal error: 7 (0.05 per question)
+    translation to Datalog: 6 (0.04 per question)
+    unbound variable: 1 (0.01 per question)
+    predicate not defined: 1 (0.01 per question)
+  query calls up to the first holding the answer: 2.59 per question; after it: 0.80
+  most failed calls: P7a-2 16, P5d-2 16, P5d-5 11, P5d-1 9, P6c-2 8, P7c-3 7
+== results/qwen36-27b-guidance/S2.jsonl: 143 questions
+  calls per question: mean 4.9, median 4, above 10: 5, out of steps: 1
+  calls by tool: run_query 2.19, search_values 1.55, final_answer 0.97, check_query 0.11, describe_predicate 0.06, answer 0.05
+  failed query calls: 0.93 per question
+    internal error: 51 (0.36 per question)
+    parse error: 33 (0.23 per question)
+    plain query on a probabilistic relation: 15 (0.10 per question)
+    predicate not defined: 11 (0.08 per question)
+    unbound variable: 9 (0.06 per question)
+    translation to Datalog: 6 (0.04 per question)
+    wrong number of columns: 4 (0.03 per question)
+    lifting refused: 4 (0.03 per question)
+  query calls up to the first holding the answer: 1.95 per question; after it: 0.19
+  most failed calls: P5d-0 21, P6d-1 7, P7a-2 5, P6b-3 5, P5c-5 5, P5c-4 5

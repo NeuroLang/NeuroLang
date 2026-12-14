@@ -1,0 +1,148 @@
+{
+ "rows": {
+  "analysis_study": 71933,
+  "concept_isa": 149,
+  "concept_label": 1799,
+  "concept_of": 110325,
+  "concept_partof": 408,
+  "heldout_analysis_study": 6967,
+  "heldout_concept_of": 10738,
+  "heldout_region_in": 117788,
+  "mesh_label": 842,
+  "mesh_parent": 1181,
+  "region_in": 1355757,
+  "region_label": 370,
+  "region_network": 432,
+  "selected_analysis": 71933,
+  "study_mesh": 6523
+ },
+ "closed_form_pairs": 48374,
+ "neurolang_load_seconds": 9.8,
+ "neurolang_pairs": [
+  {
+   "concept": "CAO_00694",
+   "region": 289,
+   "neurolang": 0.008051740046308441,
+   "closed_form": 0.008051740046308386
+  },
+  {
+   "concept": "CAO_00595",
+   "region": 371,
+   "neurolang": 0.018909284911664468,
+   "closed_form": 0.018909284911664447
+  },
+  {
+   "concept": "CAO_00488",
+   "region": 109,
+   "neurolang": 0.001286641306780035,
+   "closed_form": 0.0012866413067800404
+  },
+  {
+   "concept": "CAO_00164",
+   "region": 56,
+   "neurolang": 0.0036896468345889444,
+   "closed_form": 0.0036896468345889357
+  },
+  {
+   "concept": "CAO_00253",
+   "region": 354,
+   "neurolang": 0.0042272249623638725,
+   "closed_form": 0.004227224962364074
+  },
+  {
+   "concept": "CAO_00164",
+   "region": 225,
+   "neurolang": 0.007363548269585527,
+   "closed_form": 0.00736354826958551
+  },
+  {
+   "concept": "CAO_00406",
+   "region": 104,
+   "neurolang": 0.006375225368063854,
+   "closed_form": 0.006375225368063847
+  },
+  {
+   "concept": "CAO_00563",
+   "region": 314,
+   "neurolang": 0.011622724977564038,
+   "closed_form": 0.011622724977564083
+  },
+  {
+   "concept": "CAO_00372",
+   "region": 155,
+   "neurolang": 0.03408088810215883,
+   "closed_form": 0.034080888102158834
+  },
+  {
+   "concept": "CAO_00373",
+   "region": 109,
+   "neurolang": 0.0006435934638809871,
+   "closed_form": 0.000643593463880988
+  },
+  {
+   "concept": "CAO_00172",
+   "region": 43,
+   "neurolang": 0.0014115360995774642,
+   "closed_form": 0.0014115360995774556
+  },
+  {
+   "concept": "CAO_00134",
+   "region": 237,
+   "neurolang": 0.0018103589627773953,
+   "closed_form": 0.0018103589627773958
+  },
+  {
+   "concept": "CAO_00266",
+   "region": 361,
+   "neurolang": 0.0026053919075776054,
+   "closed_form": 0.0026053919075776123
+  },
+  {
+   "concept": "CAO_00116",
+   "region": 52,
+   "neurolang": 0.006242740998838557,
+   "closed_form": 0.00624274099883856
+  },
+  {
+   "concept": "CAO_00549",
+   "region": 76,
+   "neurolang": 0.009568486459843385,
+   "closed_form": 0.009568486459843345
+  },
+  {
+   "concept": "CAO_00452",
+   "region": 7,
+   "neurolang": 0.01384368197757834,
+   "closed_form": 0.013843681977578378
+  },
+  {
+   "concept": "CAO_01578",
+   "region": 393,
+   "neurolang": 0.0018810776343057502,
+   "closed_form": 0.0018810776343057547
+  },
+  {
+   "concept": "CAO_00411",
+   "region": 24,
+   "neurolang": 0.004978886998172295,
+   "closed_form": 0.004978886998172308
+  },
+  {
+   "concept": "CAO_00527",
+   "region": 231,
+   "neurolang": 0.0012355283027501902,
+   "closed_form": 0.0012355283027501945
+  },
+  {
+   "concept": "CAO_00599",
+   "region": 83,
+   "neurolang": 0.01301530152237592,
+   "closed_form": 0.013015301522375976
+  }
+ ],
+ "neurolang_max_abs_diff": 2.0122792321330962e-16,
+ "neurolang_query_seconds_median": 0.5,
+ "neurolang_query_seconds_max": 0.92,
+ "duckdb_max_abs_diff": 6.071532165918825e-18,
+ "duckdb_query_seconds_median": 0.073
+}

@@ -1,0 +1,14 @@
+# Amendment 19 plan (amend19_runs.py plan; no model call)
+questions: 90 scored, 10 dev
+cost = mean list price per question of the same cell in Amendment 18 x questions
+(a lower bound: the sweep has longer lineage than Amendment 18)
+  qwen s1e    mean 0.1892 x 100 =   18.92 USD
+  qwen s1x    mean 0.1475 x 100 =   14.75 USD
+  qwen s3     mean 0.1802 x 100 =   18.02 USD
+  qwen q0     mean 0.4012 x 100 =   40.12 USD
+  qwen qg     mean 0.5089 x 100 =   50.89 USD
+  sonnet s1e  mean 0.0618 x 100 =    6.18 USD
+  sonnet s3   mean 0.0611 x 100 =    6.11 USD
+  sonnet qg   mean 0.4666 x 100 =   46.66 USD
+  qwen total 142.70 USD list price (ILAAS bills 0); sonnet total 58.95 USD (Anthropic API)
+  25-step cap sensitivity (50 steps) re-runs only capped QG/Q0 questions, at most twice their Amendment 18 mean cost

@@ -1,0 +1,43 @@
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/formula.py", line 562, in _add
+    index = len(self._nodes) + 1
+            ~~~~~~~~~~~~~~~~~^~~
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+MemoryError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 269, in <module>
+    main(*sys.argv[1:6])
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 251, in main
+    answers, times, info = run_problog(query, directory, cfg)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/code/tools/biomedsql_benchmark/scaling/run_one.py", line 177, in run_problog
+    compiled = evaluatable.create_from(ground)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/core.py", line 156, in create_from
+    return ProbLog.convert(obj, cls, **kwdargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/core.py", line 121, in convert
+    next_obj = path[0](current_obj, path[1](**kwdargs), **kwdargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/dwasserm/nl_scaling/master/.venv/lib64/python3.12/site-packages/problog/cycles.py", line 61, in break_cycles
+    newnode = _break_cycles(
+              ^^^^^^^^^^^^^^
+MemoryError

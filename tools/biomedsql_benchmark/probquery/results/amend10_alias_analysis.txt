@@ -1,0 +1,47 @@
+
+Hand check of 20 answers (seed 20261202, 237 answered records of both cells): hand class vs classify_provsql.py
+  fresh P1a-0: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P1c-5: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P2b-4: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P3a-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P3a-3: hand declarative, script hybrid  DISAGREE (alias 'AS prob': True; correct)
+  fresh P3b-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P4d-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P5c-5: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P5d-0: hand declarative, script declarative (alias 'AS prob': False; correct)
+  fresh P7b-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P1a-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P1a-2: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P1c-1: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P3b-3: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P4b-0: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P4d-3: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P5c-0: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P5d-0: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P5d-3: hand declarative, script declarative (alias 'AS prob': False; correct)
+  original P7b-3: hand declarative, script declarative (alias 'AS prob': False; correct)
+  agreement 19/20
+
+Post hoc: declarative share with the alias 'AS prob' not counted as a read of the column prob (beside the registered one, never instead)
+
+ S3 fresh: records with the alias 1 of 136; declarative 103 (76%) against 102 registered
+  S3 registered          declarative 102 (75%)  hand-coded 4 (3%)  hand-grounded 5 (4%)  hybrid 1 (1%)  none 24 (18%)
+  S3 variant             declarative 103 (76%)  hand-coded 4 (3%)  hand-grounded 5 (4%)  none 24 (18%)
+  S3(variant) - QG fresh:  declarative share: -0.213 [-0.319, -0.109] on 136 questions (4 better, 33 worse)
+  S3(variant) - QG fresh P4-P7:  declarative share: -0.280 [-0.438, -0.119] on 82 questions (4 better, 27 worse)
+  S3(variant) - Q0 fresh:  declarative share: -0.176 [-0.279, -0.072] on 136 questions (6 better, 30 worse)
+  S3(variant) - Q0 fresh P4-P7:  declarative share: -0.220 [-0.382, -0.050] on 82 questions (6 better, 24 worse)
+  alias records classed hybrid by the registered classifier: 1; hybrids without the alias: 0
+  alias records correct: 1 of 1
+
+ S3 orig: records with the alias 3 of 143; declarative 116 (81%) against 113 registered
+  S3 registered          declarative 113 (79%)  hand-coded 5 (3%)  hand-grounded 4 (3%)  hybrid 3 (2%)  none 18 (13%)
+  S3 variant             declarative 116 (81%)  hand-coded 5 (3%)  hand-grounded 4 (3%)  none 18 (13%)
+  S3(variant) - QG orig:  declarative share: -0.168 [-0.246, -0.093] on 143 questions (2 better, 26 worse)
+  S3(variant) - QG orig P4-P7:  declarative share: -0.258 [-0.356, -0.163] on 89 questions (2 better, 25 worse)
+  S3(variant) - Q0 orig:  declarative share: -0.133 [-0.207, -0.062] on 143 questions (5 better, 24 worse)
+  S3(variant) - Q0 orig P4-P7:  declarative share: -0.202 [-0.301, -0.097] on 89 questions (5 better, 23 worse)
+  S3(variant) - original S2:  declarative share: +0.182 [+0.062, +0.313] on 143 questions (39 better, 13 worse)
+  S3(variant) - original S2 P4-P7:  declarative share: +0.202 [+0.023, +0.396] on 89 questions (30 better, 12 worse)
+  alias records classed hybrid by the registered classifier: 3; hybrids without the alias: 0
+  alias records correct: 3 of 3

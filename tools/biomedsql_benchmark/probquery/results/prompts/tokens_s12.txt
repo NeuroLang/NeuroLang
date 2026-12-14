@@ -1,0 +1,7 @@
+Tokens as counted by the server of qwen-3.8-27b (usage.prompt_tokens of a request with the prompt as system message and 'ok' as user message, minus the same request with the system message 'x'; tool definitions excluded).
+file                         characters  tokens
+s1_system_prompt.txt               8658    3375
+s1e_system_prompt.txt              9126    3465
+q0_system_prompt.txt              16034    5485
+qg_system_prompt.txt              17093    5730
+s1e_rule.txt                        467(S1E - S1)

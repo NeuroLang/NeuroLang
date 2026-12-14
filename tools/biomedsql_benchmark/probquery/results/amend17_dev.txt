@@ -1,0 +1,28 @@
+
+Dev questions of the fresh set (Sonnet 5.5)
+cell                 n           correct        verifiable  calls  lines  none
+Q0 fresh dev        44 1.000 [1.00,1.00] 0.977 [0.93,1.00]    2.9    2.3     0
+QG fresh dev        44 1.000 [1.00,1.00] 1.000 [1.00,1.00]    3.0    2.2     0
+
+Per level: correct / n
+cell                     P1       P2       P3       P4       P5       P6       P7
+Q0 fresh dev          6/6      6/6      6/6      6/6      8/8      6/6      6/6  
+QG fresh dev          6/6      6/6      6/6      6/6      8/8      6/6      6/6  
+
+Per level: verifiable
+cell                     P1       P2       P3       P4       P5       P6       P7
+Q0 fresh dev          6/6      6/6      6/6      6/6      7/8      6/6      6/6  
+QG fresh dev          6/6      6/6      6/6      6/6      8/8      6/6      6/6  
+
+Form of the final program (classify_queries)
+  Q0 fresh dev          declarative 43  hand-grounded 1  hybrid 0  hand-coded 0  none 0
+  QG fresh dev          declarative 44  hand-grounded 0  hybrid 0  hand-coded 0  none 0
+  Q0 fresh dev       calls 2.86, tool calls 2.93 (failed 0.18), model s 5.9, agent s 199.9, truncated 0, retries {}, errors {}
+  QG fresh dev       calls 3.00, tool calls 3.07 (failed 0.23), model s 6.7, agent s 169.9, truncated 0, retries {}, errors {}
+
+Spend (tokens at list price; estimated bill with the cache's prices)
+cell                  n   list $   bill $  $/q list  $/q bill  cached est bill/q  ratio   cap
+q0 fresh dev         44     2.69     0.48    0.0611    0.0110     97%     0.0130   0.84   4.0
+qg fresh dev         44     3.02     0.57    0.0686    0.0129     97%     0.0139   0.93   4.5
+
+cost check: worst ratio of bill per question to the estimate 0.93, of list cost per question 1.06 -> under 2x

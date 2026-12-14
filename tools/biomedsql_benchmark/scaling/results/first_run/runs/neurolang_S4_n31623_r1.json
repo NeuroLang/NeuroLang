@@ -1,0 +1,1 @@
+{"system": "neurolang", "query": "S4", "wall": 3.0630098837427795, "max_rss_mb": 191.80859375, "status": "ok", "data": "/scratch/dwasserm/nl_scaling/data/n31623", "answers": [[[], 0.7485134890840244]], "n_answers": 1, "times": {"load": 0.21765587804839015, "infer": 0.974779627751559}, "info": {"solver": ["dalvi_suciu_lift"]}, "size": 31623, "repeat": 1}

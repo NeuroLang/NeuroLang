@@ -1,0 +1,21 @@
+concept CAO_00420 n 80 region 151 gold 0.009481789939850618
+block 200 method default -> 0.0015471341132923574 gold 0.009481789939850618 0.1 s
+block 200 method ,'independent' -> ERR ProvSQL: Not an independent circuit gold 0.009481789939850618 0.0 s
+block 200 method ,'compilation','d4' -> 0.0015471341132923574 gold 0.009481789939850618 0.1 s
+block 200 method ,'tree-decomposition' -> 0.009481789939850613 gold 0.009481789939850618 0.1 s
+block 200 method ,'monte-carlo','20000' -> 0.010027575833542243 gold 0.009481789939850618 0.3 s
+block 2000 method default -> 0.07407648390508288 gold 0.009481789939850618 0.1 s
+block 2000 method ,'independent' -> ERR ProvSQL: Not an independent circuit gold 0.009481789939850618 0.0 s
+block 2000 method ,'compilation','d4' -> 0.07407648390508288 gold 0.009481789939850618 0.1 s
+block 2000 method ,'tree-decomposition' -> 0.009481789939850615 gold 0.009481789939850618 0.1 s
+block 2000 method ,'monte-carlo','20000' -> 0.012360939431396786 gold 0.009481789939850618 0.3 s
+block 20000 method default -> 3.657201363561699e-08 gold 0.009481789939850618 0.1 s
+block 20000 method ,'independent' -> ERR ProvSQL: Not an independent circuit gold 0.009481789939850618 0.1 s
+block 20000 method ,'compilation','d4' -> 3.657201363561699e-08 gold 0.009481789939850618 0.1 s
+block 20000 method ,'tree-decomposition' -> 0.009481789939850627 gold 0.009481789939850618 0.2 s
+block 20000 method ,'monte-carlo','20000' -> 0.0 gold 0.009481789939850618 0.3 s
+block 71933 method default -> 1.0 gold 0.009481789939850618 0.3 s
+block 71933 method ,'independent' -> ERR ProvSQL: Not an independent circuit gold 0.009481789939850618 0.2 s
+block 71933 method ,'compilation','d4' -> 1.0 gold 0.009481789939850618 0.3 s
+block 71933 method ,'tree-decomposition' -> 0.009481789939850615 gold 0.009481789939850618 0.3 s
+block 71933 method ,'monte-carlo','20000' -> 0.0 gold 0.009481789939850618 0.5 s

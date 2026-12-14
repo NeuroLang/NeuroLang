@@ -1,0 +1,163 @@
+unchanged probabilities after every question: True
+
+1. Accuracy by level (correct / n)
+  S3 fresh               P1 18/18  P2 16/18  P3 15/18  P4 14/22  P5 22/24  P6 11/18  P7 11/18  all 107/136
+  S3 original            P1 18/18  P2 18/18  P3 17/18  P4 19/26  P5 19/24  P6 15/21  P7 14/18  all 120/143
+  Q0 fresh               P1 18/18  P2 18/18  P3 18/18  P4 22/22  P5 24/24  P6 12/18  P7 18/18  all 130/136
+  Q0 orig                P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 23/24  P6 15/21  P7 18/18  all 136/143
+  QG fresh               P1 18/18  P2 18/18  P3 18/18  P4 22/22  P5 22/24  P6 14/18  P7 18/18  all 130/136
+  QG orig                P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 22/24  P6 19/21  P7 18/18  all 139/143
+  S1 original run        P1 18/18  P2 13/18  P3 18/18  P4 23/26  P5 20/24  P6 17/21  P7 15/18  all 124/143
+  S2 original run        P1 18/18  P2 17/18  P3 16/18  P4 23/26  P5 20/24  P6 13/21  P7 17/18  all 124/143
+
+Per cell (mean [95% CI over templates])
+cell                           n         correct         declarative   calls  none
+S3 fresh                     136 0.787 [0.69,0.87]   0.750 [0.65,0.84]     6.4    24
+S3 original                  143 0.839 [0.78,0.90]   0.790 [0.71,0.87]     6.6    18
+Q0 fresh                     136 0.956 [0.87,1.00]   0.934 [0.88,0.98]     4.4     0
+Q0 orig                      143 0.951 [0.86,1.00]   0.944 [0.89,0.99]     5.0     0
+QG fresh                     136 0.956 [0.88,1.00]   0.971 [0.93,1.00]     4.6     2
+QG orig                      143 0.972 [0.93,1.00]   0.979 [0.95,1.00]     4.3     2
+S2 original run              143 0.867 [0.78,0.94]   0.629 [0.49,0.76]     7.5     6
+
+2. Paired accuracy differences
+
+ S3 - QG, fresh set
+  all levels: -0.169 [-0.284, -0.051] on 136 questions (6 better, 29 worse)
+  P4-P7: -0.220 [-0.397, -0.036] on 82 questions (6 better, 24 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: -0.111 [-0.167, +0.000] on 18 questions (0 better, 2 worse)
+  P3: -0.167 [-0.333, +0.000] on 18 questions (0 better, 3 worse)
+  P4: -0.364 [-0.611, -0.125] on 22 questions (0 better, 8 worse)
+  P5: +0.000 [-0.250, +0.250] on 24 questions (2 better, 2 worse)
+  P6: -0.167 [-0.667, +0.500] on 18 questions (4 better, 7 worse)
+  P7: -0.389 [-0.667, -0.167] on 18 questions (0 better, 7 worse)
+
+ S3 - Q0, fresh set
+  all levels: -0.169 [-0.284, -0.051] on 136 questions (4 better, 27 worse)
+  P4-P7: -0.220 [-0.395, -0.024] on 82 questions (4 better, 22 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: -0.111 [-0.167, +0.000] on 18 questions (0 better, 2 worse)
+  P3: -0.167 [-0.333, +0.000] on 18 questions (0 better, 3 worse)
+  P4: -0.364 [-0.611, -0.125] on 22 questions (0 better, 8 worse)
+  P5: -0.083 [-0.250, +0.000] on 24 questions (0 better, 2 worse)
+  P6: -0.056 [-0.667, +0.667] on 18 questions (4 better, 5 worse)
+  P7: -0.389 [-0.667, -0.167] on 18 questions (0 better, 7 worse)
+
+ S3 - QG, original set
+  all levels: -0.133 [-0.206, -0.063] on 143 questions (4 better, 23 worse)
+  P4-P7: -0.202 [-0.301, -0.101] on 89 questions (4 better, 22 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  P4: -0.269 [-0.364, -0.192] on 26 questions (0 better, 7 worse)
+  P5: -0.125 [-0.292, +0.083] on 24 questions (2 better, 5 worse)
+  P6: -0.190 [-0.444, +0.083] on 21 questions (2 better, 6 worse)
+  P7: -0.222 [-0.500, +0.000] on 18 questions (0 better, 4 worse)
+
+ S3 - Q0, original set
+  all levels: -0.112 [-0.206, -0.007] on 143 questions (5 better, 21 worse)
+  P4-P7: -0.169 [-0.302, +0.000] on 89 questions (5 better, 20 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  P4: -0.269 [-0.364, -0.192] on 26 questions (0 better, 7 worse)
+  P5: -0.167 [-0.292, -0.042] on 24 questions (0 better, 4 worse)
+  P6: +0.000 [-0.444, +0.583] on 21 questions (5 better, 5 worse)
+  P7: -0.222 [-0.500, +0.000] on 18 questions (0 better, 4 worse)
+
+ S3 - original S2 (Datalog), original set
+  all levels: -0.028 [-0.112, +0.065] on 143 questions (13 better, 17 worse)
+  P4-P7: -0.067 [-0.188, +0.081] on 89 questions (10 better, 16 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  P3: +0.056 [+0.000, +0.167] on 18 questions (2 better, 1 worse)
+  P4: -0.154 [-0.278, -0.067] on 26 questions (1 better, 5 worse)
+  P5: -0.042 [-0.250, +0.208] on 24 questions (3 better, 4 worse)
+  P6: +0.095 [-0.250, +0.556] on 21 questions (6 better, 4 worse)
+  P7: -0.167 [-0.333, +0.000] on 18 questions (0 better, 3 worse)
+
+ S3 - original S1 (SQL), original set
+  all levels: -0.028 [-0.127, +0.077] on 143 questions (16 better, 20 worse)
+  P4-P7: -0.090 [-0.214, +0.043] on 89 questions (11 better, 19 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.278 [+0.000, +0.667] on 18 questions (5 better, 0 worse)
+  P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  P4: -0.154 [-0.333, +0.033] on 26 questions (3 better, 7 worse)
+  P5: -0.042 [-0.292, +0.333] on 24 questions (4 better, 5 worse)
+  P6: -0.095 [-0.444, +0.238] on 21 questions (3 better, 5 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (1 better, 2 worse)
+
+3. Declarative share
+  S3 fresh               declarative 102 (75%)  hand-coded 4 (3%)  hand-grounded 5 (4%)  hybrid 1 (1%)  none 24 (18%)
+  S3 - QG fresh:  declarative share: -0.221 [-0.331, -0.116] on 136 questions (4 better, 34 worse)
+  S3 - Q0 fresh:  declarative share: -0.184 [-0.288, -0.080] on 136 questions (6 better, 31 worse)
+  S3 orig                declarative 113 (79%)  hand-coded 5 (3%)  hand-grounded 4 (3%)  hybrid 3 (2%)  none 18 (13%)
+  S3 - QG orig:  declarative share: -0.189 [-0.281, -0.105] on 143 questions (2 better, 29 worse)
+  S3 - Q0 orig:  declarative share: -0.154 [-0.243, -0.070] on 143 questions (5 better, 27 worse)
+  S3 - original S2:  declarative share: +0.161 [+0.029, +0.298] on 143 questions (38 better, 15 worse)
+
+4. Computed / plugged-in / hidden shares (S1: classify_sql re-execution)
+  S3 fresh               computed 112 (82%)  none 24 (18%)
+  S3 original            computed 125 (87%)  none 18 (13%)
+  S1 original run        computed 52 (36%)  hidden 65 (45%)  none 1 (1%)  plugged-in 25 (17%)
+
+M1-M6 of the final query (mean over answers with a final query; ours, PROTOCOL.md amendment 10)
+  cell                         M1_chars       M2_lines       M3_joins  M4_subselects  M5_aggregates  M6_arithmetic
+  S3 fresh                        261.0            6.3            1.3            1.2            0.1            0.1
+    P1                            129.9            1.2            0.0            0.0            0.0            0.0
+    P2                            157.1            3.6            0.3            0.8            0.0            0.1
+    P3                            198.8            6.2            0.9            0.9            0.0            0.0
+    P4                            296.5            7.3            2.0            0.8            0.0            0.0
+    P5                            368.8            9.1            2.1            1.7            0.0            0.0
+    P6                            420.3            9.2            1.9            3.5            0.0            0.0
+    P7                            234.0            6.6            1.9            0.6            0.7            0.6
+  S3 original                     265.2            6.6            1.3            1.2            0.1            0.1
+    P1                            130.9            1.9            0.0            0.0            0.0            0.0
+    P2                            159.1            3.4            0.3            0.7            0.0            0.0
+    P3                            203.4            6.1            0.9            1.0            0.0            0.0
+    P4                            308.3            7.2            2.1            0.9            0.0            0.0
+    P5                            331.9            8.3            1.7            1.6            0.0            0.1
+    P6                            458.5           12.1            2.2            3.5            0.0            0.2
+    P7                            241.7            6.7            1.8            0.8            0.9            0.7
+  S1 original run                 262.2            7.1            0.4            1.3            0.5            3.6
+    P1                            100.2            1.0            0.0            0.0            0.0            0.0
+    P2                            156.1            3.3            0.4            0.2            0.3            2.1
+    P3                            105.9            1.6            0.1            0.1            0.3            1.8
+    P4                            314.1            7.8            0.5            2.1            0.5            4.3
+    P5                            432.6           13.3            0.7            3.0            1.2            6.0
+    P6                            313.3            9.3            0.5            1.0            0.5            6.0
+    P7                            325.2           10.5            0.6            1.8            0.7            3.2
+  QG fresh               M1 143.4  M2 1.1 (Datalog: M1, M2 only)
+  Q0 fresh               M1 151.7  M2 1.4 (Datalog: M1, M2 only)
+  QG original            M1 144.6  M2 1.1 (Datalog: M1, M2 only)
+  Q0 original            M1 152.5  M2 1.4 (Datalog: M1, M2 only)
+
+5. Time and GPU cost
+  S3 fresh               per answer: model 199.2 s, tool 0.3 s, agent 199.5 s, wall 200.5 s; GPU (model) seconds per correct answer 253.2 (107 correct); calls 6.4
+  S3 original            per answer: model 208.6 s, tool 0.2 s, agent 208.7 s, wall 209.7 s; GPU (model) seconds per correct answer 248.5 (120 correct); calls 6.6
+  QG fresh               per answer: model 560.2 s, tool 49.4 s, agent 609.5 s, wall 663.8 s; GPU (model) seconds per correct answer 586.0 (130 correct); calls 4.6
+  Q0 fresh               per answer: model 293.0 s, tool 62.1 s, agent 355.2 s, wall 420.9 s; GPU (model) seconds per correct answer 306.6 (130 correct); calls 4.4
+  QG original            per answer: model 476.1 s, tool 53.8 s, agent 529.9 s, wall 586.9 s; GPU (model) seconds per correct answer 489.8 (139 correct); calls 4.3
+  Q0 original            per answer: model 343.3 s, tool 58.4 s, agent 401.8 s, wall 459.1 s; GPU (model) seconds per correct answer 361.0 (136 correct); calls 5.0
+
+6. Refusals and timeouts
+
+  S3 fresh: questions with a ProvSQL refusal or a timeout
+    P4a-1 (P4): refused 2, timeouts 0; final no answer; no final reply after 25 steps
+       Error: argument of AND must be type boolean, not type uuid LINE 9: SELECT probability_evaluate(e.token AND c.token) AS prob                 
+       Error: argument of AND must be type boolean, not type uuid LINE 9: SELECT probability_evaluate(e.token AND c.token) AS prob                 
+    P6b-2 (P6): refused 1, timeouts 0; final correct
+       Error: argument of AND must be type boolean, not type uuid LINE 19:     SELECT probability_evaluate(a AND NOT b) AS prob FROM ev...         
+    P6b-5 (P6): refused 1, timeouts 0; final correct
+       Error: argument of AND must be type boolean, not type uuid LINE 22: SELECT probability_evaluate(a.token AND b.token)                        
+
+  S3 orig: questions with a ProvSQL refusal or a timeout
+    P4d-4 (P4): refused 1, timeouts 0; final correct
+       Error: argument of AND must be type boolean, not type uuid LINE 26: SELECT probability_evaluate(a AND b)                                    
+    P5a-3 (P5): refused 1, timeouts 0; final correct
+       Error: ProvSQL: subquery over a provenance-tracked relation not supported here: the position it is in, or the correlation it carries, is not
+    P6b-5 (P6): refused 3, timeouts 0; final correct
+       Error: argument of AND must be type boolean, not type uuid LINE 18: SELECT probability_evaluate(a AND NOT c) FROM evidence_event...         
+       Error: syntax error at or near "and" LINE 18: SELECT probability_evaluate(and(a, not(c))) FROM evidence_ev...                               
+       Error: function not(uuid) does not exist LINE 18: SELECT probability_evaluate("and"(a, "not"(c))) FROM evidenc...                           

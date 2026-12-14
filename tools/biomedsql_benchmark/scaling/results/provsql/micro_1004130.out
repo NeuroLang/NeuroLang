@@ -1,0 +1,96 @@
+micro1 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro1 U1 11 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro1 U2 17 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S3 12 False {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S5 12 False {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro2 U1 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro2 U2 18 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro3 U1 9 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro3 U2 16 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro4 U1 13 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro4 U2 18 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S5 12 False {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro5 U1 10 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro5 U2 17 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro6 U1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro6 U2 16 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro7 U1 11 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro7 U2 17 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro8 U1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro8 U2 16 False {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro9 U1 14 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro9 U2 18 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro10 U1 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro10 U2 18 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro11 U1 10 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro11 U2 17 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S1 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S2 8 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S3 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S4 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S5 12 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 S6 12 True {'provsql:default': True, 'provsql:provenance=boolean': True}
+micro12 U1 11 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}
+micro12 U2 17 True {'provsql:default': True, 'provsql:provenance=boolean': True, 'provsql:method=compilation': True}

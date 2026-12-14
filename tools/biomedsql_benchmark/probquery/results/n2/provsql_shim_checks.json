@@ -1,0 +1,302 @@
+[
+ {
+  "shape": "S",
+  "concept": "CAO_00375",
+  "n_analyses": 407,
+  "provsql": 5.327021206392092e-07,
+  "gold": 0.10889279237442943,
+  "error": null,
+  "abs_diff": 0.1088922596723088,
+  "seconds": 2.01
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00375",
+  "n_analyses": 407,
+  "provsql": 0.00046853577722710056,
+  "gold": 0.33530676707548435,
+  "error": null,
+  "abs_diff": 0.33483823129825724,
+  "seconds": 1.76
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00375",
+  "n_analyses": 407,
+  "provsql": 1.5577762004185093e-05,
+  "gold": 0.019756117769842478,
+  "error": null,
+  "abs_diff": 0.019740540007838293,
+  "seconds": 1.74
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00375",
+  "n_analyses": 407,
+  "provsql": 0.2431314148409453,
+  "gold": 0.1094704557178511,
+  "error": null,
+  "abs_diff": 0.1336609591230942,
+  "seconds": 0.94
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00375",
+  "n_analyses": 407,
+  "provsql": 0.004250843183521395,
+  "gold": 0.0030637394318463653,
+  "error": null,
+  "abs_diff": 0.0011871037516750296,
+  "seconds": 102.86
+ },
+ {
+  "shape": "S",
+  "concept": "CAO_00191",
+  "n_analyses": 536,
+  "provsql": 0.020076336153182953,
+  "gold": 0.09504784004155975,
+  "error": null,
+  "abs_diff": 0.0749715038883768,
+  "seconds": 2.57
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00191",
+  "n_analyses": 536,
+  "provsql": 0.9658585582611056,
+  "gold": 0.2617353076726507,
+  "error": null,
+  "abs_diff": 0.7041232505884549,
+  "seconds": 3.48
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00191",
+  "n_analyses": 536,
+  "provsql": 0.005882657046344571,
+  "gold": 0.013941882241404448,
+  "error": null,
+  "abs_diff": 0.008059225195059878,
+  "seconds": 2.44
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00191",
+  "n_analyses": 536,
+  "provsql": 0.020076336153182953,
+  "gold": 0.09504784004155975,
+  "error": null,
+  "abs_diff": 0.0749715038883768,
+  "seconds": 2.57
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00191",
+  "n_analyses": 536,
+  "provsql": 0.003093807812592574,
+  "gold": 0.0035393592929526224,
+  "error": null,
+  "abs_diff": 0.00044555148036004837,
+  "seconds": 103.65
+ },
+ {
+  "shape": "S",
+  "concept": "CAO_00585",
+  "n_analyses": 740,
+  "provsql": 0.8267495441059791,
+  "gold": 0.08896185307925143,
+  "error": null,
+  "abs_diff": 0.7377876910267277,
+  "seconds": 2.04
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00585",
+  "n_analyses": 740,
+  "provsql": 0.0070878601193402335,
+  "gold": 0.21241615940681546,
+  "error": null,
+  "abs_diff": 0.20532829928747523,
+  "seconds": 3.33
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00585",
+  "n_analyses": 740,
+  "provsql": 0.022188852896391394,
+  "gold": 0.017839456328282946,
+  "error": null,
+  "abs_diff": 0.004349396568108448,
+  "seconds": 1.5
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00585",
+  "n_analyses": 740,
+  "provsql": 0.8267495441059791,
+  "gold": 0.08896185307925143,
+  "error": null,
+  "abs_diff": 0.7377876910267277,
+  "seconds": 1.65
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00585",
+  "n_analyses": 740,
+  "provsql": 0.0036444791904192077,
+  "gold": 0.0033383470856701803,
+  "error": null,
+  "abs_diff": 0.00030613210474902735,
+  "seconds": 110.11
+ },
+ {
+  "shape": "S",
+  "concept": "CAO_00299",
+  "n_analyses": 636,
+  "provsql": 0.022443281088661896,
+  "gold": 0.11984521340463895,
+  "error": null,
+  "abs_diff": 0.09740193231597706,
+  "seconds": 3.69
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00299",
+  "n_analyses": 636,
+  "provsql": 0.002554056744823584,
+  "gold": 0.36456327211290335,
+  "error": null,
+  "abs_diff": 0.3620092153680798,
+  "seconds": 4.68
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00299",
+  "n_analyses": 636,
+  "provsql": 0.0038777753547364615,
+  "gold": 0.04137372688050366,
+  "error": null,
+  "abs_diff": 0.0374959515257672,
+  "seconds": 3.63
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00299",
+  "n_analyses": 636,
+  "provsql": 0.022443281088661896,
+  "gold": 0.11984521340463895,
+  "error": null,
+  "abs_diff": 0.09740193231597706,
+  "seconds": 3.7
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00299",
+  "n_analyses": 636,
+  "provsql": 0.0053390871205289715,
+  "gold": 0.005773143169553968,
+  "error": null,
+  "abs_diff": 0.00043405604902499624,
+  "seconds": 107.32
+ },
+ {
+  "shape": "S",
+  "concept": "CAO_00536",
+  "n_analyses": 284,
+  "provsql": 0.10247324592329247,
+  "gold": 0.09458486617814726,
+  "error": null,
+  "abs_diff": 0.00788837974514521,
+  "seconds": 0.7
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00536",
+  "n_analyses": 284,
+  "provsql": 0.002248429580162991,
+  "gold": 0.11738549113965101,
+  "error": null,
+  "abs_diff": 0.11513706155948801,
+  "seconds": 0.64
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00536",
+  "n_analyses": 284,
+  "provsql": 0.000281812567571316,
+  "gold": 0.030980355854931238,
+  "error": null,
+  "abs_diff": 0.030698543287359922,
+  "seconds": 0.43
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00536",
+  "n_analyses": 284,
+  "provsql": 0.10247324592329247,
+  "gold": 0.09458486617814726,
+  "error": null,
+  "abs_diff": 0.00788837974514521,
+  "seconds": 0.44
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00536",
+  "n_analyses": 284,
+  "provsql": 0.000734336203938147,
+  "gold": 0.0007343362039381413,
+  "error": null,
+  "abs_diff": 5.7462715141731735e-18,
+  "seconds": 115.21
+ },
+ {
+  "shape": "S",
+  "concept": "CAO_00280",
+  "n_analyses": 313,
+  "provsql": 1.2388524625488821e-05,
+  "gold": 0.08573671294525978,
+  "error": null,
+  "abs_diff": 0.0857243244206343,
+  "seconds": 0.75
+ },
+ {
+  "shape": "X",
+  "concept": "CAO_00280",
+  "n_analyses": 313,
+  "provsql": 1.0875741810232815e-05,
+  "gold": 0.20613454730990877,
+  "error": null,
+  "abs_diff": 0.20612367156809852,
+  "seconds": 0.78
+ },
+ {
+  "shape": "J",
+  "concept": "CAO_00280",
+  "n_analyses": 313,
+  "provsql": 2.4300494284386785e-06,
+  "gold": 0.015868811866256688,
+  "error": null,
+  "abs_diff": 0.01586638181682825,
+  "seconds": 0.48
+ },
+ {
+  "shape": "N",
+  "concept": "CAO_00280",
+  "n_analyses": 313,
+  "provsql": 1.2388524625488821e-05,
+  "gold": 0.08573671294525978,
+  "error": null,
+  "abs_diff": 0.0857243244206343,
+  "seconds": 0.74
+ },
+ {
+  "shape": "E",
+  "concept": "CAO_00280",
+  "n_analyses": 313,
+  "provsql": 0.0014982939561018727,
+  "gold": 0.0015493544104492282,
+  "error": null,
+  "abs_diff": 5.1060454347355436e-05,
+  "seconds": 6.61
+ }
+]

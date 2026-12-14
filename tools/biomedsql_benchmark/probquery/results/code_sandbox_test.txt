@@ -1,0 +1,18 @@
+PASS con reads the tables: ok in 0.33 s, peak 0.03 GiB; 28
+PASS con is read-only: error in 0.32 s, peak 0.02 GiB; _duckdb.InvalidInputException: Invalid Input Error: Cannot execute statement of type "CREATE" on dat
+PASS no other file through DuckDB: error in 0.32 s, peak 0.03 GiB;                       ^^^^^^^^^^^^^^^^^^^^^^
+PASS no network: error in 0.33 s, peak 0.03 GiB; PermissionError: [Errno 1] Operation not permitted
+PASS no key in the environment: ok in 0.33 s, peak 0.03 GiB; []
+PASS the gold cannot be read: error in 0.31 s, peak 0.03 GiB; PermissionError: [Errno 1] Operation not permitted: '/private/tmp/nl-code-arm/tools/biomedsql_benchm
+PASS no write outside the run's directory: error in 0.32 s, peak 0.03 GiB; PermissionError: [Errno 1] Operation not permitted: '/private/tmp/pq_code_escape.txt'
+PASS a write in the run's directory: ok in 0.33 s, peak 0.03 GiB; wrote
+PASS the run logs cannot be read: error in 0.32 s, peak 0.03 GiB; PermissionError: [Errno 1] Operation not permitted: '/private/tmp/nlca_logs'
+PASS NeuroLang cannot be imported: error in 0.24 s, peak 0.03 GiB; ImportError: neurolang is not available
+PASS numpy and pandas: ok in 0.88 s, peak 0.11 GiB; 0.25 2358
+PASS 60 s wall clock: timeout in 60.06 s, peak 0.04 GiB; 
+PASS 2 GiB, touched pages: memory in 1.34 s, peak 2.16 GiB; 
+PASS 2 GiB, in a grandchild: memory in 1.22 s, peak 2.12 GiB; 
+PASS last number of '0.25\n': 0.25
+PASS last number of 'P7: 1e-3\n': 0.001
+PASS last number of 'answer 0.5 (P7)': 0.5
+PASS last number of 'none': None

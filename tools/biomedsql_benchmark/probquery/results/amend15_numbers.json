@@ -1,0 +1,363 @@
+{
+ "estimate_usd_per_question_list": {
+  "s1": {
+   "orig": 0.031,
+   "fresh": 0.035
+  },
+  "s1e": {
+   "orig": 0.047,
+   "fresh": 0.051
+  },
+  "s3": {
+   "orig": 0.037,
+   "fresh": 0.036
+  }
+ },
+ "cached_share_of_list": 0.37,
+ "caps_usd_list": {
+  "s1": 10.0,
+  "s1e": 15.0,
+  "s3": 12.0,
+  "dev total": 10.0
+ },
+ "bill_usd_per_mtok": {
+  "input": 2.0,
+  "cache_read": 0.1,
+  "cache_write": 2.5,
+  "output": 10.0
+ },
+ "missing": "no Sonnet S0, S2, Q0 or QG cell on the fresh set: S3 - S0/S2/Q0/QG and S1E - Q0/QG are read on the original set only (against S2, run A and run B); amendment 9's prediction 4 (fresh, against Q0 and QG) cannot be tested on Sonnet",
+ "comparators": {
+  "S4 (run B) fresh": {
+   "n": 136,
+   "correct": 127,
+   "accuracy": 0.9338
+  },
+  "S1 (old) original": {
+   "n": 143,
+   "correct": 137,
+   "accuracy": 0.958
+  },
+  "S0 original": {
+   "n": 143,
+   "correct": 6,
+   "accuracy": 0.042
+  },
+  "S2 original": {
+   "n": 143,
+   "correct": 142,
+   "accuracy": 0.993
+  },
+  "S2 run A original": {
+   "n": 143,
+   "correct": 143,
+   "accuracy": 1.0
+  },
+  "S2 run B original": {
+   "n": 143,
+   "correct": 143,
+   "accuracy": 1.0
+  },
+  "S4 (run A) original": {
+   "n": 143,
+   "correct": 125,
+   "accuracy": 0.8741
+  },
+  "S4 (run B) original": {
+   "n": 143,
+   "correct": 129,
+   "accuracy": 0.9021
+  }
+ },
+ "sha256": {
+  "sql_agent.py": "41421edba17d4b2c6d00bb36354b100e08142c1bb774b722ef52e51c624c4977",
+  "provsql_agent.py": "fa88f2800c6fa5e69d2666ee8d9d030bc5f8a55e54bacee43a6f8c8ae342e871",
+  "run.py": "d6d35e6789878021d992ee30fd3d57869fb0a896a8975d5d8ffa7ce41eac8bb2",
+  "arms.py": "b614ffa1c3de738d9e4183d41798555ec250f504c769e47b5623e115ec54df1b",
+  "classify_sql.py": "6b2526e53b26928ea237adbd91256dc915e641128e18f7bc7c85148623ded621",
+  "classify_provsql.py": "3d7754d0455de8fbcad14538fd235c9931e978d85695f3e7678072da4aaf6f46",
+  "classify_queries.py": "d15f851639fed3e3aa67574b3ac0ebfc5d318754ad9ebd66dde955f358688ad4",
+  "s10_devcheck.py": "12dd75948aa6d7678cc038793805dc06560ca52c6260d8e6c5d1d2ae9caa9faa",
+  "score.py": "7dc913653846b9f3b932de0d14e7895bd2796e218a7646d8350eba7b1ac8f4c0",
+  "questions.json": "0e73b5e286cc744734f0fc4bacee9483ae666b787631f324295e4d97ce5d96a1",
+  "questions_fresh.json": "58fe07bff260217e42faa6a006dda760384ae32f68129cc2da6a7a67e7fcf4f3",
+  "gold.json": "a2fb9a28c6da2c84c7e48e8207c30475a330cef55d398df104b31238671c2fe9",
+  "gold_fresh.json": "cfe244888ab95cb50f886313d7e6f608817181a291a8acae7d4a6cb6418383ab",
+  "results/prompts/s1_system_prompt.txt": "e1dbc10f87c1e4fa964ed1d0bd7ef18c6473b7c90c796f1baa4b5859fcfb6115",
+  "results/prompts/s1e_system_prompt.txt": "d5f8c281a7c38973280988ceacc23af1e52d357163f0e613166824b86e4caefb",
+  "results/prompts/s1e_rule.txt": "0e54afdd3d622a005a3f8204084f9a8a72f59c6b0eb6b322ca375a6c564cdec9",
+  "results/prompts/s3_system_prompt.txt": "55463814e2c13191daeb728d7f287754a3e6a7a733fc7a1f8e5752df4790b59e",
+  "../scaling/provsql_server.py": "e8950dc06e2db25eb86d0e9c7948d58dbdd281a7d76e9ea5f67901d7f937003a"
+ },
+ "results": {
+  "cells": {
+   "S1 fresh": {
+    "n": 136,
+    "correct": 131,
+    "accuracy": [
+     0.9632352941176471,
+     0.8970588235294118,
+     1.0
+    ],
+    "verifiable": [
+     0.08088235294117647,
+     0.022058823529411766,
+     0.15441176470588236
+    ],
+    "list_usd": 4.235258,
+    "bill_usd": 1.5315469
+   },
+   "S1E fresh": {
+    "n": 136,
+    "correct": 131,
+    "accuracy": [
+     0.9632352941176471,
+     0.8985507246376812,
+     1.0
+    ],
+    "verifiable": [
+     0.9044117647058824,
+     0.8257018716577541,
+     0.9705882352941176
+    ],
+    "list_usd": 6.14799,
+    "bill_usd": 1.9735769
+   },
+   "S3 fresh": {
+    "n": 136,
+    "correct": 132,
+    "accuracy": [
+     0.9705882352941176,
+     0.9338235294117647,
+     1.0
+    ],
+    "verifiable": [
+     0.9117647058823529,
+     0.8405267558528429,
+     0.9710144927536232
+    ],
+    "list_usd": 4.795416,
+    "bill_usd": 1.2632507
+   },
+   "S1 original": {
+    "n": 143,
+    "correct": 138,
+    "accuracy": [
+     0.965034965034965,
+     0.8920863309352518,
+     1.0
+    ],
+    "verifiable": [
+     0.07692307692307693,
+     0.0273972602739726,
+     0.14
+    ],
+    "list_usd": 4.330374,
+    "bill_usd": 1.5979676
+   },
+   "S1E original": {
+    "n": 143,
+    "correct": 135,
+    "accuracy": [
+     0.9440559440559441,
+     0.8661971830985915,
+     0.9930555555555556
+    ],
+    "verifiable": [
+     0.8671328671328671,
+     0.762589928057554,
+     0.9466666666666667
+    ],
+    "list_usd": 6.52371,
+    "bill_usd": 2.0767597
+   },
+   "S3 original": {
+    "n": 143,
+    "correct": 139,
+    "accuracy": [
+     0.972027972027972,
+     0.9452054794520548,
+     0.9931506849315068
+    ],
+    "verifiable": [
+     0.9300699300699301,
+     0.8666666666666667,
+     0.9794520547945206
+    ],
+    "list_usd": 5.164828,
+    "bill_usd": 1.3996988
+   }
+  },
+  "s3_minus": {
+   "S1 fresh accuracy": [
+    0.007352941176470588,
+    -0.05303030303030303,
+    0.08461538461538462
+   ],
+   "S1E fresh accuracy": [
+    0.007352941176470588,
+    -0.05223880597014925,
+    0.08208955223880597
+   ],
+   "S4 (run B) fresh accuracy": [
+    0.03676470588235294,
+    -0.029411764705882353,
+    0.11594202898550725
+   ],
+   "S1 original accuracy": [
+    0.006993006993006993,
+    -0.048959667093469904,
+    0.09090909090909091
+   ],
+   "S1E original accuracy": [
+    0.027972027972027972,
+    -0.034722222222222224,
+    0.11333333333333333
+   ],
+   "S1 (old) original accuracy": [
+    0.013986013986013986,
+    -0.035211267605633804,
+    0.07246376811594203
+   ],
+   "S0 original accuracy": [
+    0.9300699300699301,
+    0.8676470588235294,
+    0.9794520547945206
+   ],
+   "S2 original accuracy": [
+    -0.02097902097902098,
+    -0.05073389400190415,
+    0.006993006993006993
+   ],
+   "S2 run A original accuracy": [
+    -0.027972027972027972,
+    -0.05442176870748299,
+    -0.00684931506849315
+   ],
+   "S2 run B original accuracy": [
+    -0.027972027972027972,
+    -0.0547945205479452,
+    -0.006802721088435374
+   ],
+   "S4 (run A) original accuracy": [
+    0.0979020979020979,
+    0.0,
+    0.21333333333333335
+   ],
+   "S4 (run B) original accuracy": [
+    0.06993006993006994,
+    -0.007093465045592703,
+    0.16328815108132771
+   ],
+   "S1 fresh verifiable": [
+    0.8308823529411765,
+    0.7238805970149254,
+    0.9264705882352942
+   ],
+   "S1E fresh verifiable": [
+    0.007352941176470588,
+    -0.10294117647058823,
+    0.12318840579710146
+   ],
+   "S1 original verifiable": [
+    0.8531468531468531,
+    0.7517287234042553,
+    0.9361702127659575
+   ],
+   "S1E original verifiable": [
+    0.06293706293706294,
+    -0.05443108750349454,
+    0.19230769230769232
+   ],
+   "S1 (old) original verifiable": [
+    0.8391608391608392,
+    0.7333219178082191,
+    0.9280575539568345
+   ],
+   "S2 original verifiable": [
+    0.14685314685314685,
+    -0.02143242548818088,
+    0.33088235294117646
+   ],
+   "S2 run A original verifiable": [
+    0.04895104895104895,
+    -0.08,
+    0.2
+   ],
+   "S2 run B original verifiable": [
+    -0.06293706293706294,
+    -0.12782406015037592,
+    -0.007246376811594203
+   ]
+  },
+  "s1e_minus_s1": {
+   "fresh": {
+    "selfc": [
+     0.8235294117647058,
+     0.7205882352941176,
+     0.9130434782608695
+    ],
+    "correct": [
+     0.0,
+     -0.022058823529411766,
+     0.022058823529411766
+    ],
+    "selfc47": [
+     0.7682926829268293,
+     0.6097560975609756,
+     0.9024390243902439
+    ],
+    "correct47": [
+     0.0,
+     -0.036585365853658534,
+     0.03571428571428571
+    ]
+   },
+   "original": {
+    "selfc": [
+     0.7902097902097902,
+     0.6850366734980046,
+     0.880007042253521
+    ],
+    "correct": [
+     -0.02097902097902098,
+     -0.04666666666666667,
+     0.0
+    ],
+    "selfc47": [
+     0.7415730337078652,
+     0.5875,
+     0.8709677419354839
+    ],
+    "correct47": [
+     -0.033707865168539325,
+     -0.06976744186046512,
+     0.0
+    ]
+   }
+  },
+  "amend9_predictions": {
+   "1": [
+    "CONFIRMED",
+    0.8235294117647058,
+    0.7205882352941176,
+    0.9130434782608695
+   ],
+   "2": [
+    "CONFIRMED",
+    0.0,
+    -0.036585365853658534,
+    0.03571428571428571,
+    0.7682926829268293
+   ],
+   "3": [
+    "CONFIRMED",
+    3.597560975609756,
+    0.7857142857142859
+   ],
+   "4": [
+    "NOT TESTABLE"
+   ]
+  }
+ }
+}

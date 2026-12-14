@@ -1,0 +1,2628 @@
+[
+ {
+  "system": "neurolang",
+  "query": "S1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.5548437521792948,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.6408387972041965,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.6408387972041965
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.0008730487897992,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.9836996323429048,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.9836996323429048
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.5620333906263113,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.6712486399337649,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.6712486399337649
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "S2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.775408357847482,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.7626679260283709,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.7626679260283709
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.7300321189686656,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.797265409026295,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.797265409026295
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "S3",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.7203294769860804,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.7624128139577806,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.7624128139577806
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.1454639812000096,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.1463319999165833,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.1463319999165833
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.8479301640763879,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.8693088470026851,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.8693088470026851
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "S4",
+  "chosen": "contractions=False",
+  "chosen_options": {
+   "contractions": false
+  },
+  "reason": "0.966 s against the default's 1.45 s at the largest dev size both finish",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.9182123909704387,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.4529393031261861,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.4529393031261861
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.9065928179770708,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.9657552023418248,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.9657552023418248
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "S5",
+  "chosen": "contractions=False",
+  "chosen_options": {
+   "contractions": false
+  },
+  "reason": "1.53 s against the default's 1.95 s at the largest dev size both finish",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.4469222440384328,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.9496759972535074,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.9496759972535074
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.7757447063922882,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.531474047806114,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.531474047806114
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "S6",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.8076667948625982,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.7193375313654542,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.7193375313654542
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.3113809889182448,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1.0369072891771793,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 1.0369072891771793
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.288128127809614,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.8007871811278164,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 0.8007871811278164
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "U1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option finished at a dev size: default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "neurolang",
+  "query": "U2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option finished at a dev size: default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "backend=polars",
+    "options": {
+     "backend": "polars"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "contractions=False",
+    "options": {
+     "contractions": false
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option at least 10% faster than the default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.3023551250807941,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 2.8489335691556334,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 2.8489335691556334
+   },
+   {
+    "config": "per_answer=True",
+    "options": {
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.39688955107703805,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 2.7555387737229466,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 2.7555387737229466
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.2092568096704781,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 3.9537652088329196,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 3.9537652088329196
+   },
+   {
+    "config": "kc=fsdd,per_answer=True",
+    "options": {
+     "kc": "fsdd",
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.40158163104206324,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 3.0476347571238875,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 3.0476347571238875
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 6.918064248748124,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "error"
+     }
+    ],
+    "count": 1,
+    "time": 6.918064248748124
+   },
+   {
+    "config": "kc=ddnnf,per_answer=True",
+    "options": {
+     "kc": "ddnnf",
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 4.530128136277199,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "error"
+     }
+    ],
+    "count": 1,
+    "time": 4.530128136277199
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.28070093179121614,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 3.9717090679332614,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 3.9717090679332614
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.26999745797365904,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 4.040413164999336,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 4.040413164999336
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.6687260149046779,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "error"
+     }
+    ],
+    "count": 1,
+    "time": 0.6687260149046779
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S3",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 2.7813996262848377,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 60.769546199124306,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 60.769546199124306
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "error"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S4",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.30731123266741633,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 25.17916851490736,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 25.17916851490736
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.2217354723252356,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 1.2217354723252356
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 24.511855764314532,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 24.511855764314532
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S5",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "default is the best",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.3535900670103729,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.3535900670103729
+   },
+   {
+    "config": "propagate_evidence=True",
+    "options": {
+     "propagate_evidence": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.3562789550051093,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.3562789550051093
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 6.545194445177913,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 6.545194445177913
+   },
+   {
+    "config": "kc=fsdd,propagate_evidence=True",
+    "options": {
+     "kc": "fsdd",
+     "propagate_evidence": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 5.920216431841254,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 5.920216431841254
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 31.54607030795887,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 31.54607030795887
+   },
+   {
+    "config": "kc=ddnnf,propagate_evidence=True",
+    "options": {
+     "kc": "ddnnf",
+     "propagate_evidence": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 33.09222355717793,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 1,
+    "time": 33.09222355717793
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "S6",
+  "chosen": "per_answer=True",
+  "chosen_options": {
+   "per_answer": true
+  },
+  "reason": "finishes 2 dev size(s), default 1",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.30071780318394303,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.30071780318394303
+   },
+   {
+    "config": "per_answer=True",
+    "options": {
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.7337164869531989,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 11.511016752570868,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 11.511016752570868
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.7693512155674398,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.7693512155674398
+   },
+   {
+    "config": "kc=fsdd,per_answer=True",
+    "options": {
+     "kc": "fsdd",
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.9450153689831495,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 14.06249231286347,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 14.06249231286347
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 4.038632307201624,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "error"
+     }
+    ],
+    "count": 1,
+    "time": 4.038632307201624
+   },
+   {
+    "config": "kc=ddnnf,per_answer=True",
+    "options": {
+     "kc": "ddnnf",
+     "per_answer": true
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 2.764815349597484,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 34.76746285287663,
+      "exact": true
+     }
+    ],
+    "count": 2,
+    "time": 34.76746285287663
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "U1",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option finished at a dev size: default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "problog",
+  "query": "U2",
+  "chosen": "default",
+  "chosen_options": {},
+  "reason": "no option finished at a dev size: default",
+  "options": [
+   {
+    "config": "default",
+    "options": {},
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "kc=fsdd",
+    "options": {
+     "kc": "fsdd"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "kc=ddnnf",
+    "options": {
+     "kc": "ddnnf"
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "timeout"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S1",
+  "chosen": "k=1000",
+  "chosen_options": {
+   "k": 1000
+  },
+  "reason": "smallest k finished and exact at 1 dev size(s)",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.09072188893333077,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.16780278412625194,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.04054618300870061,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.2895291498862207,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.33578131068497896,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.799959575291723,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 17.044851921033114,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 94.49888276914135,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 46.088844848331064,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 46.088844848331064
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 44.881107348017395,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 44.881107348017395
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 46.61323212366551,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 46.61323212366551
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 46.720770509913564,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 46.720770509913564
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S2",
+  "chosen": "k=300",
+  "chosen_options": {
+   "k": 300
+  },
+  "reason": "smallest k finished and exact at 1 dev size(s)",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.09053908102214336,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.1729645929299295,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.06298029189929366,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.1809482779353857,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.11971135344356298,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.38220938481390476,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.35131319891661406,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.5098285358399153,
+      "exact": false
+     }
+    ],
+    "count": 1,
+    "time": 0.35131319891661406
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.3483728179708123,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 414.6854979018681,
+      "exact": false
+     }
+    ],
+    "count": 1,
+    "time": 0.3483728179708123
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.33124813809990883,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.33124813809990883
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.33215461391955614,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.33215461391955614
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.310978677123785,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.310978677123785
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S3",
+  "chosen": "default",
+  "chosen_options": {
+   "k": 1000000000
+  },
+  "reason": "no k finished and exact at a dev size: default",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.08238461893051863,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.20282924361526966,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 8.473730229772627,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S4",
+  "chosen": "default",
+  "chosen_options": {
+   "k": 1000000000
+  },
+  "reason": "no k finished and exact at a dev size: default",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.08993963012471795,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.1952677657827735,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.05463307211175561,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.3647419330663979,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 3.1051236079074442,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.37857695715501904,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S5",
+  "chosen": "default",
+  "chosen_options": {
+   "k": 1000000000
+  },
+  "reason": "no k finished and exact at a dev size: default",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.11117176664993167,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.2619374571368098,
+      "exact": false
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 772.7881323620677,
+      "exact": false
+     },
+     {
+      "size": 10000,
+      "status": "timeout"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "S6",
+  "chosen": "k=10",
+  "chosen_options": {
+   "k": 10
+  },
+  "reason": "smallest k finished and exact at 1 dev size(s)",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.06301916111260653,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 2.4368233047425747,
+      "exact": false
+     }
+    ],
+    "count": 1,
+    "time": 0.06301916111260653
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.05042082676663995,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.05042082676663995
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.04911906737834215,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.04911906737834215
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.0892265671864152,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.0892265671864152
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.0893017128109932,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.0893017128109932
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.04907322581857443,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.04907322581857443
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.08934735506772995,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.08934735506772995
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.08986033080145717,
+      "exact": true
+     },
+     {
+      "size": 10000,
+      "status": "oom"
+     }
+    ],
+    "count": 1,
+    "time": 0.08986033080145717
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "U1",
+  "chosen": "default",
+  "chosen_options": {
+   "k": 1000000000
+  },
+  "reason": "no k finished and exact at a dev size: default",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 1.687018543947488,
+      "exact": null
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 117.91368680773303,
+      "exact": null
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ },
+ {
+  "system": "scallop-exact",
+  "query": "U2",
+  "chosen": "default",
+  "chosen_options": {
+   "k": 1000000000
+  },
+  "reason": "no k finished and exact at a dev size: default",
+  "options": [
+   {
+    "config": "k=10",
+    "options": {
+     "k": 10
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 0.10324148507788777,
+      "exact": null
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 0.985878846142441,
+      "exact": null
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=30",
+    "options": {
+     "k": 30
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "ok",
+      "time": 24.195135151967406,
+      "exact": null
+     },
+     {
+      "size": 10000,
+      "status": "ok",
+      "time": 1318.070474288892,
+      "exact": null
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=100",
+    "options": {
+     "k": 100
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=300",
+    "options": {
+     "k": 300
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=1000",
+    "options": {
+     "k": 1000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=3000",
+    "options": {
+     "k": 3000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "k=10000",
+    "options": {
+     "k": 10000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   },
+   {
+    "config": "default",
+    "options": {
+     "k": 1000000000
+    },
+    "sizes": [
+     {
+      "size": 1000,
+      "status": "oom"
+     },
+     {
+      "size": 10000,
+      "status": "not run"
+     }
+    ],
+    "count": 0,
+    "time": null
+   }
+  ]
+ }
+]

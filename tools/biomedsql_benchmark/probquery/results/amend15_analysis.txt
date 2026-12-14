@@ -1,0 +1,441 @@
+records: fresh: S1 136, S1E 136, S3 136; orig: S1 143, S1E 143, S3 143
+comparators: fresh: S4 (run B) 136; orig: S1 (old) 143, S0 143, S2 143, S2 run A 143, S2 run B 143, S4 (run A) 143, S4 (run B) 143
+missing: no Sonnet S0, S2, Q0 or QG cell on the fresh set: S3 - S0/S2/Q0/QG and S1E - Q0/QG are read on the original set only (against S2, run A and run B); amendment 9's prediction 4 (fresh, against Q0 and QG) cannot be tested on Sonnet
+unchanged probabilities after every S3 question: True
+
+Spend (tokens at list price; estimated bill with the cache's prices)
+cell                    n   list $   bill $  $/q list  $/q bill  cached est. bill/q  ratio
+s1 fresh              136     4.24     1.53    0.0311    0.0113     93%      0.0130   0.87
+s1 original           143     4.33     1.60    0.0303    0.0112     93%      0.0115   0.97
+s1e fresh             136     6.15     1.97    0.0452    0.0145     93%      0.0189   0.77
+s1e original          143     6.52     2.08    0.0456    0.0145     93%      0.0174   0.84
+s3 fresh              136     4.80     1.26    0.0353    0.0093     95%      0.0133   0.70
+s3 original           143     5.16     1.40    0.0361    0.0098     95%      0.0137   0.71
+  S1 fresh: truncated 0, retries Counter(), errors Counter()
+  S1E fresh: truncated 0, retries Counter(), errors Counter()
+  S3 fresh: truncated 0, retries Counter(), errors Counter()
+  S1 original: truncated 0, retries Counter(), errors Counter()
+  S1E original: truncated 0, retries Counter(), errors Counter()
+  S3 original: truncated 0, retries Counter(), errors Counter({'no number in the answer row': 1})
+
+============================================================
+A. AMENDMENT 9 on Sonnet 5.5: S1E - S1
+
+Per cell (mean [95% CI over templates])
+cell               n           correct      self-contained  typed  not none  calls  lines  chars
+S1 fresh         136 0.963 [0.90,1.00]   0.081 [0.02,0.15]      9  116    0    2.2    1.2    159
+S1E fresh        136 0.963 [0.90,1.00]   0.904 [0.83,0.97]      8    5    0    3.2    2.6    276
+S1 original      143 0.965 [0.89,1.00]   0.077 [0.03,0.14]      6  126    0    2.1    1.1    153
+S1E original     143 0.944 [0.86,0.99]   0.867 [0.76,0.95]     13    6    0    3.2    2.4    275
+S1 old (orig)    143 0.958 [0.91,0.99]   0.091 [0.03,0.16]      6  124    0    2.1    1.2    149
+
+Per level: correct/n, self-contained, mean query lines
+cell                        P1            P2            P3            P4            P5            P6            P7
+S1 fresh         18/18  4   1.0  14/18  0   1.0  18/18  0   1.0  21/22  0   1.2  24/24  1   1.0  18/18  2   1.1  18/18  4   2.1 
+S1E fresh        18/18 18   1.0  14/18 18   1.0  18/18 17   1.1  22/22 15   3.5  24/24 23   3.5  18/18 16   4.6  17/18 16   2.9 
+S1 original      18/18  4   1.0  13/18  2   1.0  18/18  0   1.0  26/26  0   1.3  24/24  0   1.0  21/21  4   1.1  18/18  1   1.6 
+S1E original     18/18 18   1.0  13/18 18   1.0  18/18 17   1.1  25/26 16   3.3  23/24 22   3.0  20/21 19   4.4  18/18 14   2.3 
+
+S1E final queries by level, mean lines:
+  S1E fresh: P1 1.0  P2 1.0  P3 1.1  P4 3.5  P5 3.5  P6 4.6  P7 2.9
+  S1E original: P1 1.0  P2 1.0  P3 1.1  P4 3.3  P5 3.0  P6 4.4  P7 2.3
+
+Typed-constants detail (non-integer = a typed probability):
+  S1 fresh         {'non-integer': 8, 'integer': 1}
+  S1E fresh        {'non-integer': 4, 'integer': 4}
+  S1 original      {'non-integer': 5, 'integer': 1}
+  S1E original     {'non-integer': 3, 'integer': 10}
+
+PRIMARY (fresh)
+
+fresh: S1E - S1, paired by question
+  self-contained share: +0.824 [+0.721, +0.913] on 136 questions (113 better, 1 worse)
+  accuracy: +0.000 [-0.022, +0.022] on 136 questions (2 better, 2 worse)
+ restricted to P4-P7
+  self-contained share P4-P7: +0.768 [+0.610, +0.902] on 82 questions (64 better, 1 worse)
+  accuracy P4-P7: +0.000 [-0.037, +0.036] on 82 questions (1 better, 1 worse)
+ per level
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P1: +0.778 [+0.667, +1.000] on 18 questions (14 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (1 better, 1 worse)
+  self-contained P2: +1.000 [+1.000, +1.000] on 18 questions (18 better, 0 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P3: +0.944 [+0.833, +1.000] on 18 questions (17 better, 0 worse)
+  accuracy P4: +0.045 [+0.000, +0.125] on 22 questions (1 better, 0 worse)
+  self-contained P4: +0.682 [+0.417, +1.000] on 22 questions (15 better, 0 worse)
+  accuracy P5: +0.000 [+0.000, +0.000] on 24 questions (0 better, 0 worse)
+  self-contained P5: +0.917 [+0.833, +1.000] on 24 questions (22 better, 0 worse)
+  accuracy P6: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P6: +0.778 [+0.500, +1.000] on 18 questions (14 better, 0 worse)
+  accuracy P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  self-contained P7: +0.667 [+0.167, +1.000] on 18 questions (13 better, 1 worse)
+ effort
+  model calls: +0.985 [+0.858, +1.101] on 136 questions (117 better, 3 worse)
+  final query lines: +1.382 [+0.743, +2.083] on 136 questions (62 better, 5 worse)
+  final query characters: +116.838 [+82.188, +152.751] on 136 questions (118 better, 18 worse)
+
+SECONDARY (original)
+
+original: S1E - S1, paired by question
+  self-contained share: +0.790 [+0.685, +0.880] on 143 questions (113 better, 0 worse)
+  accuracy: -0.021 [-0.047, +0.000] on 143 questions (0 better, 3 worse)
+ restricted to P4-P7
+  self-contained share P4-P7: +0.742 [+0.588, +0.871] on 89 questions (66 better, 0 worse)
+  accuracy P4-P7: -0.034 [-0.070, +0.000] on 89 questions (0 better, 3 worse)
+ per level
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P1: +0.778 [+0.500, +1.000] on 18 questions (14 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P2: +0.889 [+0.833, +1.000] on 18 questions (16 better, 0 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P3: +0.944 [+0.833, +1.000] on 18 questions (17 better, 0 worse)
+  accuracy P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  self-contained P4: +0.615 [+0.200, +0.933] on 26 questions (16 better, 0 worse)
+  accuracy P5: -0.042 [-0.125, +0.000] on 24 questions (0 better, 1 worse)
+  self-contained P5: +0.917 [+0.750, +1.000] on 24 questions (22 better, 0 worse)
+  accuracy P6: -0.048 [-0.125, +0.000] on 21 questions (0 better, 1 worse)
+  self-contained P6: +0.714 [+0.542, +0.917] on 21 questions (15 better, 0 worse)
+  accuracy P7: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P7: +0.722 [+0.500, +0.833] on 18 questions (13 better, 0 worse)
+ effort
+  model calls: +1.098 [+0.971, +1.238] on 143 questions (130 better, 0 worse)
+  final query lines: +1.294 [+0.734, +1.938] on 143 questions (66 better, 2 worse)
+  final query characters: +122.832 [+80.224, +169.993] on 143 questions (130 better, 13 worse)
+
+S1 (this run) - S1 old run (OpenRouter), original set
+  accuracy: +0.007 [-0.033, +0.041] on 143 questions (3 better, 2 worse)
+  self-contained share: -0.014 [-0.068, +0.027] on 143 questions (2 better, 4 worse)
+
+============================================================
+AMENDMENT 9's PREDICTIONS on Sonnet 5.5 (criteria in PROTOCOL.md, amendment 9)
+1. self-contained share S1E - S1 (fresh) = +0.824 [+0.721, +0.913]: CONFIRMED
+2. P4-P7: accuracy diff +0.000 [-0.037, +0.036], self-contained diff +0.768: CONFIRMED (accuracy does not fall)
+3. S1E lines (fresh) P4-P7 / P1-P2 = 3.60, Spearman with level 0.79: CONFIRMED
+4. S1E below Q0 and QG on P5-P7 (fresh): NOT TESTABLE (no Sonnet S0, S2, Q0 or QG cell on the fresh set: S3 - S0/S2/Q0/QG and S1E - Q0/QG are read on the original set only (against S2, run A and run B); amendment 9's prediction 4 (fresh, against Q0 and QG) cannot be tested on Sonnet); the original-set substitute is printed in section B.
+
+============================================================
+B. S1E against Sonnet's Datalog cells, original set (no fresh Datalog cell; NOT the same check)
+
+ S1E - S2, original
+  accuracy, all levels: -0.049 [-0.129, +0.000] on 143 questions (1 better, 8 worse)
+  accuracy P5-P7: -0.016 [-0.050, +0.000] on 63 questions (1 better, 2 worse)
+  verifiable share: +0.084 [-0.029, +0.215] on 143 questions (19 better, 7 worse)
+  P5-P7 point estimates: S1E 0.968, S2 0.984
+
+ S1E - S2 run A, original
+  accuracy, all levels: -0.056 [-0.136, -0.007] on 143 questions (0 better, 8 worse)
+  accuracy P5-P7: -0.032 [-0.076, +0.000] on 63 questions (0 better, 2 worse)
+  verifiable share: -0.014 [-0.156, +0.133] on 143 questions (13 better, 15 worse)
+  P5-P7 point estimates: S1E 0.968, S2 run A 1.000
+
+ S1E - S2 run B, original
+  accuracy, all levels: -0.056 [-0.134, -0.007] on 143 questions (0 better, 8 worse)
+  accuracy P5-P7: -0.032 [-0.076, +0.000] on 63 questions (0 better, 2 worse)
+  verifiable share: -0.126 [-0.232, -0.048] on 143 questions (0 better, 18 worse)
+  P5-P7 point estimates: S1E 0.968, S2 run B 1.000
+
+============================================================
+C. AMENDMENTS 10 and 14 on Sonnet 5.5: S3
+
+1. Accuracy by level (correct / n)
+
+ fresh (primary)
+  S3                     P1 18/18  P2 18/18  P3 15/18  P4 22/22  P5 23/24  P6 18/18  P7 18/18  all 132/136
+  S1                     P1 18/18  P2 14/18  P3 18/18  P4 21/22  P5 24/24  P6 18/18  P7 18/18  all 131/136
+  S1E                    P1 18/18  P2 14/18  P3 18/18  P4 22/22  P5 24/24  P6 18/18  P7 17/18  all 131/136
+  S4 (run B)             P1 18/18  P2 14/18  P3 17/18  P4 21/22  P5 24/24  P6 16/18  P7 17/18  all 127/136
+
+Per cell, fresh (primary) (mean [95% CI over templates])
+cell             n           correct        verifiable  calls  none
+S3             136 0.971 [0.93,1.00] 0.912 [0.84,0.97]    2.4     0
+S1             136 0.963 [0.90,1.00] 0.081 [0.02,0.15]    2.2     0
+S1E            136 0.963 [0.90,1.00] 0.904 [0.82,0.97]    3.2     0
+S4 (run B)     136 0.934 [0.87,0.99]                 -    2.2     0
+
+ original (secondary)
+  S3                     P1 18/18  P2 18/18  P3 18/18  P4 25/26  P5 22/24  P6 21/21  P7 17/18  all 139/143
+  S1                     P1 18/18  P2 13/18  P3 18/18  P4 26/26  P5 24/24  P6 21/21  P7 18/18  all 138/143
+  S1E                    P1 18/18  P2 13/18  P3 18/18  P4 25/26  P5 23/24  P6 20/21  P7 18/18  all 135/143
+  S1 (old)               P1 18/18  P2 15/18  P3 18/18  P4 25/26  P5 23/24  P6 20/21  P7 18/18  all 137/143
+  S0                     P1 3/18  P2 0/18  P3 0/18  P4 0/26  P5 0/24  P6 3/21  P7 0/18  all 6/143
+  S2                     P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 23/24  P6 21/21  P7 18/18  all 142/143
+  S2 run A               P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 24/24  P6 21/21  P7 18/18  all 143/143
+  S2 run B               P1 18/18  P2 18/18  P3 18/18  P4 26/26  P5 24/24  P6 21/21  P7 18/18  all 143/143
+  S4 (run A)             P1 18/18  P2 13/18  P3 17/18  P4 17/26  P5 22/24  P6 21/21  P7 17/18  all 125/143
+  S4 (run B)             P1 17/18  P2 14/18  P3 17/18  P4 23/26  P5 23/24  P6 20/21  P7 15/18  all 129/143
+
+Per cell, original (secondary) (mean [95% CI over templates])
+cell             n           correct        verifiable  calls  none
+S3             143 0.972 [0.94,0.99] 0.930 [0.87,0.98]    2.5     1
+S1             143 0.965 [0.89,1.00] 0.077 [0.03,0.14]    2.1     0
+S1E            143 0.944 [0.86,0.99] 0.867 [0.76,0.95]    3.2     0
+S1 (old)       143 0.958 [0.91,0.99] 0.091 [0.03,0.16]    2.1     0
+S0             143 0.042 [0.00,0.10]                 -    1.0     0
+S2             143 0.993 [0.98,1.00] 0.783 [0.62,0.93]    3.4     0
+S2 run A       143 1.000 [1.00,1.00] 0.881 [0.74,1.00]    2.8     0
+S2 run B       143 1.000 [1.00,1.00] 0.993 [0.98,1.00]    3.1     0
+S4 (run A)     143 0.874 [0.77,0.96]                 -    2.5     0
+S4 (run B)     143 0.902 [0.82,0.97]                 -    2.2     0
+
+2. Paired accuracy differences, S3 - comparator, same model
+
+ S3 - S1, fresh set
+  all levels: +0.007 [-0.053, +0.085] on 136 questions (5 better, 4 worse)
+  P4-P7: +0.000 [-0.037, +0.036] on 82 questions (1 better, 1 worse)
+  P5-P7: -0.017 [-0.050, +0.000] on 60 questions (0 better, 1 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.222 [+0.000, +0.667] on 18 questions (4 better, 0 worse)
+  P3: -0.167 [-0.333, +0.000] on 18 questions (0 better, 3 worse)
+  P4: +0.045 [+0.000, +0.125] on 22 questions (1 better, 0 worse)
+  P5: -0.042 [-0.125, +0.000] on 24 questions (0 better, 1 worse)
+  P6: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P7: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+
+ S3 - S1E, fresh set
+  all levels: +0.007 [-0.052, +0.082] on 136 questions (5 better, 4 worse)
+  P4-P7: +0.000 [-0.036, +0.036] on 82 questions (1 better, 1 worse)
+  P5-P7: +0.000 [-0.050, +0.050] on 60 questions (1 better, 1 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.222 [+0.000, +0.667] on 18 questions (4 better, 0 worse)
+  P3: -0.167 [-0.333, +0.000] on 18 questions (0 better, 3 worse)
+  P4: +0.000 [+0.000, +0.000] on 22 questions (0 better, 0 worse)
+  P5: -0.042 [-0.125, +0.000] on 24 questions (0 better, 1 worse)
+  P6: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P7: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+
+ S3 - S4 (run B), fresh set
+  all levels: +0.037 [-0.029, +0.116] on 136 questions (9 better, 4 worse)
+  P4-P7: +0.037 [-0.013, +0.085] on 82 questions (4 better, 1 worse)
+  P5-P7: +0.033 [-0.033, +0.100] on 60 questions (3 better, 1 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.222 [+0.000, +0.667] on 18 questions (4 better, 0 worse)
+  P3: -0.111 [-0.333, +0.000] on 18 questions (1 better, 3 worse)
+  P4: +0.045 [+0.000, +0.125] on 22 questions (1 better, 0 worse)
+  P5: -0.042 [-0.125, +0.000] on 24 questions (0 better, 1 worse)
+  P6: +0.111 [+0.000, +0.167] on 18 questions (2 better, 0 worse)
+  P7: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+
+ S3 - S1, original set
+  all levels: +0.007 [-0.049, +0.091] on 143 questions (5 better, 4 worse)
+  P4-P7: -0.045 [-0.084, -0.011] on 89 questions (0 better, 4 worse)
+  P5-P7: -0.048 [-0.095, +0.000] on 63 questions (0 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.278 [+0.000, +0.833] on 18 questions (5 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  P5: -0.083 [-0.167, +0.000] on 24 questions (0 better, 2 worse)
+  P6: +0.000 [+0.000, +0.000] on 21 questions (0 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S1E, original set
+  all levels: +0.028 [-0.035, +0.113] on 143 questions (8 better, 4 worse)
+  P4-P7: -0.011 [-0.067, +0.047] on 89 questions (3 better, 4 worse)
+  P5-P7: -0.016 [-0.083, +0.050] on 63 questions (2 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.278 [+0.000, +0.833] on 18 questions (5 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: +0.000 [-0.100, +0.100] on 26 questions (1 better, 1 worse)
+  P5: -0.042 [-0.167, +0.083] on 24 questions (1 better, 2 worse)
+  P6: +0.048 [+0.000, +0.125] on 21 questions (1 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S1 (old), original set
+  all levels: +0.014 [-0.035, +0.072] on 143 questions (6 better, 4 worse)
+  P4-P7: -0.011 [-0.067, +0.047] on 89 questions (3 better, 4 worse)
+  P5-P7: -0.016 [-0.083, +0.050] on 63 questions (2 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.167 [+0.000, +0.500] on 18 questions (3 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: +0.000 [-0.100, +0.111] on 26 questions (1 better, 1 worse)
+  P5: -0.042 [-0.167, +0.083] on 24 questions (1 better, 2 worse)
+  P6: +0.048 [+0.000, +0.125] on 21 questions (1 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S0, original set
+  all levels: +0.930 [+0.868, +0.979] on 143 questions (133 better, 0 worse)
+  P4-P7: +0.921 [+0.844, +0.978] on 89 questions (82 better, 0 worse)
+  P5-P7: +0.905 [+0.803, +0.983] on 63 questions (57 better, 0 worse)
+  P1: +0.833 [+0.500, +1.000] on 18 questions (15 better, 0 worse)
+  P2: +1.000 [+1.000, +1.000] on 18 questions (18 better, 0 worse)
+  P3: +1.000 [+1.000, +1.000] on 18 questions (18 better, 0 worse)
+  P4: +0.962 [+0.885, +1.000] on 26 questions (25 better, 0 worse)
+  P5: +0.917 [+0.833, +1.000] on 24 questions (22 better, 0 worse)
+  P6: +0.857 [+0.625, +1.000] on 21 questions (18 better, 0 worse)
+  P7: +0.944 [+0.833, +1.000] on 18 questions (17 better, 0 worse)
+
+ S3 - S2, original set
+  all levels: -0.021 [-0.051, +0.007] on 143 questions (1 better, 4 worse)
+  P4-P7: -0.034 [-0.080, +0.012] on 89 questions (1 better, 4 worse)
+  P5-P7: -0.032 [-0.091, +0.030] on 63 questions (1 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  P5: -0.042 [-0.167, +0.083] on 24 questions (1 better, 2 worse)
+  P6: +0.000 [+0.000, +0.000] on 21 questions (0 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S2 run A, original set
+  all levels: -0.028 [-0.054, -0.007] on 143 questions (0 better, 4 worse)
+  P4-P7: -0.045 [-0.085, -0.011] on 89 questions (0 better, 4 worse)
+  P5-P7: -0.048 [-0.095, +0.000] on 63 questions (0 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  P5: -0.083 [-0.167, +0.000] on 24 questions (0 better, 2 worse)
+  P6: +0.000 [+0.000, +0.000] on 21 questions (0 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S2 run B, original set
+  all levels: -0.028 [-0.055, -0.007] on 143 questions (0 better, 4 worse)
+  P4-P7: -0.045 [-0.086, -0.011] on 89 questions (0 better, 4 worse)
+  P5-P7: -0.048 [-0.095, +0.000] on 63 questions (0 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  P5: -0.083 [-0.167, +0.000] on 24 questions (0 better, 2 worse)
+  P6: +0.000 [+0.000, +0.000] on 21 questions (0 better, 0 worse)
+  P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+
+ S3 - S4 (run A), original set
+  all levels: +0.098 [+0.000, +0.213] on 143 questions (18 better, 4 worse)
+  P4-P7: +0.090 [-0.031, +0.232] on 89 questions (12 better, 4 worse)
+  P5-P7: +0.000 [-0.079, +0.093] on 63 questions (3 better, 3 worse)
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.278 [+0.000, +0.833] on 18 questions (5 better, 0 worse)
+  P3: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  P4: +0.308 [+0.000, +0.682] on 26 questions (9 better, 1 worse)
+  P5: +0.000 [-0.167, +0.208] on 24 questions (2 better, 2 worse)
+  P6: +0.000 [+0.000, +0.000] on 21 questions (0 better, 0 worse)
+  P7: +0.000 [-0.167, +0.167] on 18 questions (1 better, 1 worse)
+
+ S3 - S4 (run B), original set
+  all levels: +0.070 [-0.007, +0.163] on 143 questions (14 better, 4 worse)
+  P4-P7: +0.045 [-0.049, +0.157] on 89 questions (8 better, 4 worse)
+  P5-P7: +0.032 [-0.076, +0.159] on 63 questions (5 better, 3 worse)
+  P1: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  P2: +0.222 [+0.000, +0.667] on 18 questions (4 better, 0 worse)
+  P3: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  P4: +0.077 [-0.100, +0.333] on 26 questions (3 better, 1 worse)
+  P5: -0.042 [-0.167, +0.083] on 24 questions (1 better, 2 worse)
+  P6: +0.048 [+0.000, +0.200] on 21 questions (1 better, 0 worse)
+  P7: +0.111 [-0.167, +0.500] on 18 questions (3 better, 1 worse)
+
+3. Verifiable share (S3 declarative, registered classifier; S1, S1E self-contained; S2, run A, run B declarative: the checks differ)
+  S3 fresh               declarative 124 (91%)  hand-coded 1 (1%)  hybrid 11 (8%)
+  S3 - S1 fresh:  verifiable share: +0.831 [+0.724, +0.926] on 136 questions (115 better, 2 worse)
+  S3 - S1 fresh P4-P7:  verifiable share: +0.902 [+0.793, +0.976] on 82 questions (74 better, 0 worse)
+  S3 - S1E fresh:  verifiable share: +0.007 [-0.103, +0.123] on 136 questions (13 better, 12 worse)
+  S3 - S1E fresh P4-P7:  verifiable share: +0.134 [+0.024, +0.262] on 82 questions (12 better, 1 worse)
+  S3 original            declarative 133 (93%)  hybrid 9 (6%)  none 1 (1%)
+  S3 - S1 original:  verifiable share: +0.853 [+0.752, +0.936] on 143 questions (126 better, 4 worse)
+  S3 - S1 original P4-P7:  verifiable share: +0.899 [+0.817, +0.966] on 89 questions (81 better, 1 worse)
+  S3 - S1E original:  verifiable share: +0.063 [-0.054, +0.192] on 143 questions (19 better, 10 worse)
+  S3 - S1E original P4-P7:  verifiable share: +0.157 [+0.011, +0.333] on 89 questions (18 better, 4 worse)
+  S3 - S1 (old) original:  verifiable share: +0.839 [+0.733, +0.928] on 143 questions (124 better, 4 worse)
+  S3 - S1 (old) original P4-P7:  verifiable share: +0.854 [+0.763, +0.935] on 89 questions (77 better, 1 worse)
+  S3 - S2 original:  verifiable share: +0.147 [-0.021, +0.331] on 143 questions (30 better, 9 worse)
+  S3 - S2 original P4-P7:  verifiable share: +0.303 [+0.079, +0.552] on 89 questions (30 better, 3 worse)
+  S3 - S2 run A original:  verifiable share: +0.049 [-0.080, +0.200] on 143 questions (17 better, 10 worse)
+  S3 - S2 run A original P4-P7:  verifiable share: +0.146 [-0.035, +0.360] on 89 questions (17 better, 4 worse)
+  S3 - S2 run B original:  verifiable share: -0.063 [-0.128, -0.007] on 143 questions (1 better, 10 worse)
+  S3 - S2 run B original P4-P7:  verifiable share: -0.034 [-0.080, +0.011] on 89 questions (1 better, 4 worse)
+
+4. Computed / plugged-in / hidden shares; M1-M6 (ours, amendment 10)
+  S3 fresh               computed 136 (100%)
+  S1 fresh               computed 11 (8%)  hidden 116 (85%)  plugged-in 9 (7%)
+  S1E fresh              computed 123 (90%)  hidden 5 (4%)  plugged-in 8 (6%)
+
+M1-M6 of the final query (mean over answers with a final query; ours, PROTOCOL.md amendment 10)
+  cell                         M1_chars       M2_lines       M3_joins  M4_subselects  M5_aggregates  M6_arithmetic
+  S3 fresh                        249.4            1.5            1.5            1.5            0.1            0.2
+    P1                            143.9            1.0            0.0            0.0            0.0            0.1
+    P2                            165.2            1.0            0.4            0.7            0.1            0.1
+    P3                            170.2            1.0            0.9            0.9            0.0            0.2
+    P4                            281.4            1.1            2.4            1.2            0.0            0.0
+    P5                            327.0            3.4            2.2            1.9            0.0            0.0
+    P6                            391.4            1.7            2.3            4.2            0.0            0.0
+    P7                            233.5            1.0            1.9            1.4            1.0            1.0
+  S1 fresh                        159.3            1.2            1.0            0.4            0.3            0.7
+    P1                             60.5            1.0            0.0            0.0            0.0            1.0
+    P2                            115.7            1.0            0.5            0.1            0.4            0.7
+    P3                            124.3            1.0            0.8            0.0            0.1            0.3
+    P4                            174.4            1.2            1.0            0.4            0.3            0.7
+    P5                            188.9            1.0            1.8            0.0            0.1            0.4
+    P6                            190.1            1.1            1.5            0.3            0.0            0.6
+    P7                            247.8            2.1            1.2            1.8            1.4            1.6
+  S1E fresh                       276.1            2.6            1.3            1.8            1.8            3.8
+    P1                            108.5            1.0            0.1            0.0            0.5            0.2
+    P2                            162.4            1.0            0.6            0.4            1.1            2.9
+    P3                            172.1            1.1            0.7            0.7            1.2            3.7
+    P4                            329.9            3.5            1.5            2.4            2.2            4.0
+    P5                            350.3            3.5            1.4            2.3            2.2            5.2
+    P6                            414.4            4.6            2.4            3.8            2.2            6.7
+    P7                            358.6            2.9            2.2            2.7            3.1            3.3
+  S3 original            computed 142 (99%)  none 1 (1%)
+  S1 original            computed 11 (8%)  hidden 126 (88%)  plugged-in 6 (4%)
+  S1E original           computed 124 (87%)  hidden 6 (4%)  plugged-in 13 (9%)
+
+M1-M6 of the final query (mean over answers with a final query; ours, PROTOCOL.md amendment 10)
+  cell                         M1_chars       M2_lines       M3_joins  M4_subselects  M5_aggregates  M6_arithmetic
+  S3 original                     251.3            1.7            1.6            1.5            0.1            0.1
+    P1                            137.6            1.0            0.0            0.0            0.0            0.0
+    P2                            163.5            1.0            0.5            0.6            0.1            0.1
+    P3                            175.4            1.0            1.0            1.0            0.0            0.0
+    P4                            285.8            1.5            2.5            1.3            0.0            0.0
+    P5                            327.0            3.4            2.2            1.9            0.0            0.0
+    P6                            378.2            2.3            2.3            3.8            0.0            0.0
+    P7                            230.1            1.0            1.8            1.4            0.9            1.0
+  S1 original                     152.6            1.1            0.9            0.3            0.2            0.7
+    P1                             62.6            1.0            0.0            0.0            0.0            0.9
+    P2                            126.8            1.0            0.7            0.1            0.3            0.7
+    P3                            141.0            1.0            0.8            0.2            0.2            0.5
+    P4                            152.1            1.3            0.7            0.4            0.0            0.6
+    P5                            186.2            1.0            1.6            0.0            0.0            0.8
+    P6                            189.3            1.1            1.3            0.5            0.1            0.2
+    P7                            193.2            1.6            1.0            1.1            1.0            1.2
+  S1E original                    275.4            2.4            1.3            1.8            1.8            3.8
+    P1                            107.1            1.0            0.0            0.1            0.4            0.0
+    P2                            164.6            1.0            0.7            0.4            1.0            2.9
+    P3                            161.2            1.1            0.7            0.6            1.2            3.1
+    P4                            340.1            3.3            1.7            2.3            2.7            5.4
+    P5                            352.7            3.0            1.6            2.6            1.9            4.9
+    P6                            421.0            4.4            2.5            3.9            2.7            6.4
+    P7                            302.4            2.3            1.8            2.2            2.2            2.3
+  S2 original            M1 173.1  M2 2.8 (Datalog: M1, M2 only)
+  S2 run A original      M1 172.9  M2 2.8 (Datalog: M1, M2 only)
+  S2 run B original      M1 157.0  M2 2.6 (Datalog: M1, M2 only)
+
+5. Time per answer and model calls
+  S3 fresh               per answer: model 5.7 s, tool 0.1 s, agent 5.8 s, wall 6.8 s; GPU (model) seconds per correct answer 5.9 (132 correct); calls 2.4
+  S1 fresh               per answer: model 7.6 s, tool 0.0 s, agent 7.6 s, wall 7.6 s; GPU (model) seconds per correct answer 7.9 (131 correct); calls 2.2
+  S1E fresh              per answer: model 9.6 s, tool 0.0 s, agent 9.7 s, wall 9.7 s; GPU (model) seconds per correct answer 10.0 (131 correct); calls 3.2
+  S3 original            per answer: model 5.8 s, tool 0.1 s, agent 5.9 s, wall 6.9 s; GPU (model) seconds per correct answer 6.0 (139 correct); calls 2.5
+  S1 original            per answer: model 7.3 s, tool 0.0 s, agent 7.3 s, wall 7.3 s; GPU (model) seconds per correct answer 7.6 (138 correct); calls 2.1
+  S1E original           per answer: model 9.5 s, tool 0.0 s, agent 9.5 s, wall 9.5 s; GPU (model) seconds per correct answer 10.1 (135 correct); calls 3.2
+
+6. Refusals and timeouts
+
+  S3 fresh: questions with a ProvSQL refusal or a timeout
+    P4a-4 (P4): refused 1, timeouts 0; final correct
+       Error: ProvSQL: provenance() called on a table without provenance
+
+  S3 original: questions with a ProvSQL refusal or a timeout
+    P6c-2 (P6): refused 1, timeouts 0; final correct
+       Error: operator does not exist: uuid & uuid LINE 1: select probability_evaluate(a & b) / probability_evaluate(b)...                         
+
+8a. Hand check of 20 S3 answers (seed 20261202)
+  fresh P3a-5: hand hand-coded, script hybrid (alias 'AS prob': False)
+  original P5a-0: hand hand-coded, script hybrid (alias 'AS prob': False)
+  agreement 18/20
+
+8b. POST HOC: declarative share with the alias 'AS prob' not counted as a read of the column prob (amendment 14's variant), beside the registered one
+  S3 fresh: declarative 124 (91%) against 124 registered; records with the alias 0
+  S3(variant) - S1E fresh:  verifiable share: +0.007 [-0.103, +0.119] on 136 questions (13 better, 12 worse)
+  S3 original: declarative 133 (93%) against 133 registered; records with the alias 0
+  S3(variant) - S1E original:  verifiable share: +0.063 [-0.055, +0.194] on 143 questions (19 better, 10 worse)
+  S3(variant) - S2 original:  verifiable share: +0.147 [-0.021, +0.329] on 143 questions (30 better, 9 worse)
+  S3(variant) - S2 run A original:  verifiable share: +0.049 [-0.082, +0.200] on 143 questions (17 better, 10 worse)
+  S3(variant) - S2 run B original:  verifiable share: -0.063 [-0.129, -0.007] on 143 questions (1 better, 10 worse)

@@ -1,0 +1,99 @@
+
+Accuracy, declarative share and model calls per cell (mean [95% CI over templates])
+cell                           n         correct         declarative   calls  none
+Q0 fresh                     136 0.956 [0.87,1.00]   0.934 [0.88,0.98]     4.4     0
+QG fresh                     136 0.956 [0.88,1.00]   0.971 [0.93,1.00]     4.6     2
+Q0 original                  143 0.951 [0.86,1.00]   0.944 [0.89,0.99]     5.0     0
+QG original                  143 0.972 [0.93,1.00]   0.979 [0.95,1.00]     4.3     2
+Qwen original S2 (old)       143 0.867 [0.78,0.94]   0.629 [0.49,0.76]     7.5     6
+Qwen run B (old)             143 0.923 [0.83,0.99]   0.986 [0.97,1.00]     4.9     1
+
+Per level (correct / n; declarative / n)
+cell                                  P1          P2          P3          P4          P5          P6          P7
+Q0 fresh                        18/18 18      18/18 18      18/18 18      22/22 19      24/24 19      12/18 17      18/18 18  
+QG fresh                        18/18 18      18/18 18      18/18 18      22/22 20      22/24 22      14/18 18      18/18 18  
+Q0 original                     18/18 18      18/18 18      18/18 18      26/26 25      23/24 20      15/21 19      18/18 17  
+QG original                     18/18 18      18/18 18      18/18 18      26/26 25      22/24 22      19/21 21      18/18 18  
+Qwen original S2 (old)          18/18 18      17/18 13      16/18 14      23/26 15      20/24 17      13/21 13      17/18  0  
+Qwen run B (old)                18/18 18      17/18 18      18/18 18      26/26 26      23/24 23      21/21 20       9/18 18  
+
+Form of the final program (classify_queries)
+  Q0 fresh                    declarative 127  hand-grounded 2  hybrid 7  hand-coded 0  none 0
+  QG fresh                    declarative 132  hand-grounded 2  hybrid 0  hand-coded 0  none 2
+  Q0 original                 declarative 135  hand-grounded 2  hybrid 6  hand-coded 0  none 0
+  QG original                 declarative 140  hand-grounded 1  hybrid 0  hand-coded 0  none 2
+  Qwen original S2 (old)      declarative 90  hand-grounded 8  hybrid 38  hand-coded 1  none 6
+  Qwen run B (old)            declarative 141  hand-grounded 1  hybrid 0  hand-coded 0  none 1
+
+P7 (correct / n by template; EXPECT[COUNT] used; an anonymous `_` inside EXPECT)
+  Q0 fresh                    P7a 6/6  P7b 6/6  P7c 6/6   EXPECT[COUNT] 15
+  QG fresh                    P7a 6/6  P7b 6/6  P7c 6/6   EXPECT[COUNT] 18
+  Q0 original                 P7a 6/6  P7b 6/6  P7c 6/6   EXPECT[COUNT] 17
+  QG original                 P7a 6/6  P7b 6/6  P7c 6/6   EXPECT[COUNT] 15
+  Qwen original S2 (old)      P7a 5/6  P7b 6/6  P7c 6/6   EXPECT[COUNT] 0
+  Qwen run B (old)            P7a 1/6  P7b 2/6  P7c 6/6   EXPECT[COUNT] 0
+
+PRIMARY readings, fresh set, QG - Q0, paired by question
+  accuracy: +0.000 [-0.101, +0.118] on 136 questions (6 better, 6 worse)
+  declarative share: +0.037 [+0.007, +0.074] on 136 questions (7 better, 2 worse)
+
+SECONDARY readings
+ original set, QG - Q0
+  accuracy: +0.021 [-0.021, +0.084] on 143 questions (5 better, 2 worse)
+  declarative share: +0.035 [+0.000, +0.077] on 143 questions (7 better, 2 worse)
+ Q0 (current engine and syntax reference) - Qwen original S2, original set
+  accuracy: +0.084 [+0.034, +0.139] on 143 questions (13 better, 1 worse)
+  declarative share: +0.315 [+0.194, +0.452] on 143 questions (47 better, 2 worse)
+ QG - Qwen run B, original set
+  accuracy: +0.049 [-0.033, +0.147] on 143 questions (11 better, 4 worse)
+  declarative share: -0.007 [-0.030, +0.014] on 143 questions (2 better, 3 worse)
+ model calls per question, QG - Q0
+  fresh: +0.125 [-1.014, +2.051] on 136 questions (25 better, 62 worse)
+  original: -0.755 [-1.842, +0.529] on 143 questions (33 better, 55 worse)
+ per level, QG - Q0 accuracy, fresh set
+  P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  P4: +0.000 [+0.000, +0.000] on 22 questions (0 better, 0 worse)
+  P5: -0.083 [-0.250, +0.000] on 24 questions (0 better, 2 worse)
+  P6: +0.111 [-0.667, +1.000] on 18 questions (6 better, 4 worse)
+  P7: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+
+WITHOUT the restored templates (P4d, P4e, P5d, P6d)
+  fresh, QG - Q0, correct: +0.016 [-0.095, +0.145] on 124 questions (6 better, 4 worse)
+  fresh, QG - Q0, declarative: +0.040 [+0.008, +0.081] on 124 questions (6 better, 1 worse)
+  original, QG - Q0, correct: +0.032 [+0.000, +0.095] on 126 questions (4 better, 0 worse)
+  original, QG - Q0, declarative: +0.032 [-0.008, +0.071] on 126 questions (5 better, 1 worse)
+  original, Q0 - Qwen original S2, correct: +0.048 [+0.008, +0.087] on 126 questions (7 better, 1 worse)
+  original, Q0 - Qwen original S2, declarative: +0.278 [+0.151, +0.413] on 126 questions (37 better, 2 worse)
+  original, QG - Qwen run B, correct: +0.063 [-0.024, +0.175] on 126 questions (10 better, 2 worse)
+  original, QG - Qwen run B, declarative: +0.000 [-0.024, +0.024] on 126 questions (1 better, 1 worse)
+
+The wrong answers (cell, id, answer, gold, form, model calls)
+  Q0 fresh     P6a-0   0.988462921192141 gold 0.9974 declarative 4
+  Q0 fresh     P6a-1   0.9444301575400315 gold 0.9872 declarative 5
+  Q0 fresh     P6a-2   0.9444301575400315 gold 0.9756 declarative 3
+  Q0 fresh     P6a-3   0.759717766799795 gold 0.8559 declarative 4
+  Q0 fresh     P6a-4   0.06992000000000001 gold 0.8000 declarative 3
+  Q0 fresh     P6a-5   0.06991999999999998 gold 0.8000 declarative 6
+  QG fresh     P5d-1   None gold 0.9973 none 35
+  QG fresh     P5d-3   None gold 0.0076 none 29
+  QG fresh     P6c-0   0.9000000000000004 gold 0.9070 declarative 2
+  QG fresh     P6c-1   0.9000000000000004 gold 0.9070 declarative 3
+  QG fresh     P6c-2   0.9000000000000004 gold 0.9070 declarative 2
+  QG fresh     P6c-3   0.9 gold 0.9800 declarative 1
+  Q0 original  P5d-1   0.09038190678587514 gold 0.1457 declarative 5
+  Q0 original  P6a-0   0.9444301575400315 gold 0.9872 declarative 5
+  Q0 original  P6a-1   0.9444301575400315 gold 0.9756 declarative 4
+  Q0 original  P6a-2   0.06992000000000001 gold 0.8000 declarative 3
+  Q0 original  P6a-3   0.9444301575400315 gold 0.9756 declarative 3
+  Q0 original  P6a-4   0.06992000000000001 gold 0.8000 declarative 4
+  Q0 original  P6a-5   0.06992000000000001 gold 0.8000 declarative 3
+  QG original  P5d-2   None gold 0.5302 none 33
+  QG original  P5d-3   None gold 0.2400 none 37
+  QG original  P6a-0   0.9444301575400315 gold 0.9872 declarative 3
+  QG original  P6a-1   0.9444301575400315 gold 0.9756 declarative 4
+
+Prediction 4: P7 of QG on the original set against run B (9/18 for run B; run C 12/18)
+  QG original P7: 18/18
+  wrong P7 answers of QG original: 

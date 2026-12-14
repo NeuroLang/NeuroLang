@@ -1,0 +1,21 @@
+# Amendment 19 realized grid (draw_sweep.py; no model call)
+seed 19; admissible: BDD gold, answer in [0.02, 0.98], lineage <= 600, MC within 3 se
+cell     tried admiss  kept  lineage (min/med/max)   datasets (min/med/max)   rejected
+F1-2       11      8     yes  9/32/46   4/13/21   answer out of range x3
+F1-4       10      6     yes  47/97/111   14/25/27   answer out of range x4
+F1-8       19      6     yes  128/171/183   26/27/27   answer out of range x13
+F1-12      17      6     yes  162/200/269   24/26/27   answer out of range x11
+F1-16      23      6     yes  294/321/335   26/27/27   answer out of range x17
+F1-24      62      8     yes  294/468/503   27/27/27   answer out of range x54
+F2-3       14      8     yes  8/19/41   3/8/15   answer out of range x6
+F2-4       10      6     yes  8/39/46   2/14/18   answer out of range x4
+F2-6       12      6     yes  19/54/80   6/18/21   answer out of range x6
+F2-8       13      6     yes  46/77/126   15/22/27   answer out of range x7
+F2-12      11      6     yes  72/83/101   14/22/23   answer out of range x5
+F2-16      26      8     yes  58/114/169   15/21/27   answer out of range x17, monte carlo disagrees x1
+F3-2       12      8     yes  2/2/2   0/0/0   answer out of range x4
+F3-4        7      6     yes  4/4/4   0/0/0   answer out of range x1
+F3-8       15      6     yes  8/8/8   0/0/0   answer out of range x9
+F3-16      46      1 DROPPED  16/16/16   0/0/0   answer out of range x45
+F3-32       8      0 DROPPED  0/0/0   0/0/0   answer out of range x8
+90 scored and 10 dev questions in 15 cells

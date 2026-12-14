@@ -1,0 +1,352 @@
+
+Per cell (mean [95% CI over templates]); verifiable = self-contained (SQL) or declarative (Datalog)
+cell                 n           correct        verifiable  calls  lines  none
+S1 fresh           136 0.875 [0.80,0.94] 0.169 [0.07,0.29]    3.6    2.4     0
+S1E fresh          136 0.890 [0.83,0.94] 0.721 [0.62,0.81]    5.2   10.1     2
+Q0 fresh           136 0.941 [0.85,1.00] 0.963 [0.93,0.99]    4.7    1.7     1
+QG fresh           136 0.971 [0.93,1.00] 0.993 [0.98,1.00]    4.2    1.6     0
+S1 original        143 0.881 [0.78,0.96] 0.140 [0.04,0.27]    3.2    2.1     0
+S1E original       143 0.902 [0.83,0.96] 0.790 [0.71,0.87]    4.9   10.2     0
+Q0 original        143 0.951 [0.86,1.00] 0.972 [0.94,1.00]    4.8    1.6     0
+QG original        143 0.986 [0.96,1.00] 0.986 [0.97,1.00]    4.5    1.5     0
+
+Per level: correct / n
+cell                     P1       P2       P3       P4       P5       P6       P7
+S1 fresh             18/18    16/18    18/18    19/22    20/24    12/18    16/18 
+S1E fresh            17/18    17/18    17/18    20/22    19/24    14/18    17/18 
+Q0 fresh             18/18    18/18    18/18    22/22    23/24    12/18    17/18 
+QG fresh             18/18    17/18    18/18    22/22    24/24    15/18    18/18 
+S1 original          18/18    18/18    16/18    24/26    23/24    13/21    14/18 
+S1E original         18/18    18/18    18/18    25/26    20/24    13/21    17/18 
+Q0 original          18/18    18/18    18/18    26/26    23/24    15/21    18/18 
+QG original          18/18    18/18    18/18    26/26    24/24    19/21    18/18 
+
+Per level: verifiable
+cell                     P1       P2       P3       P4       P5       P6       P7
+S1 fresh             14/18     1/18     1/18     1/22     2/24     1/18     3/18 
+S1E fresh            17/18     7/18    11/18    15/22    19/24    15/18    14/18 
+Q0 fresh             18/18    18/18    18/18    22/22    23/24    16/18    16/18 
+QG fresh             18/18    18/18    18/18    22/22    24/24    17/18    18/18 
+S1 original          13/18     0/18     1/18     0/26     2/24     2/21     2/18 
+S1E original         15/18    10/18    15/18    21/26    19/24    17/21    16/18 
+Q0 original          18/18    18/18    18/18    26/26    23/24    19/21    17/18 
+QG original          18/18    18/18    18/18    26/26    24/24    21/21    16/18 
+
+Per level: mean final-query lines
+cell                     P1       P2       P3       P4       P5       P6       P7
+S1 fresh                1.0      1.3      1.4      2.5      4.0      2.4      3.7
+S1E fresh               1.0      1.8      6.2     13.2     14.6     19.9     12.1
+Q0 fresh                1.0      1.1      1.3      1.6      2.8      1.8      1.9
+QG fresh                1.0      1.2      1.3      1.1      2.3      2.5      2.1
+S1 original             1.0      1.0      1.6      1.7      1.8      3.1      4.8
+S1E original            1.1      2.3      6.3     13.4     15.9     14.0     14.6
+Q0 original             1.0      1.1      1.4      1.6      2.1      2.3      1.7
+QG original             1.0      1.1      1.1      1.2      2.4      1.8      1.9
+
+Per level: mean model calls
+cell                     P1       P2       P3       P4       P5       P6       P7
+S1 fresh                2.0      2.4      3.3      3.8      3.5      5.2      4.9
+S1E fresh               2.9      3.6      4.4      6.2      5.3      7.1      6.7
+Q0 fresh                3.1      3.7      4.3      4.4      5.6      5.2      6.7
+QG fresh                3.3      3.6      4.1      4.0      4.9      4.2      5.1
+S1 original             2.0      2.1      2.9      3.8      2.8      4.0      4.3
+S1E original            2.7      3.3      4.2      5.2      5.2      6.3      7.2
+Q0 original             2.8      3.4      4.2      4.1      6.9      5.6      5.8
+QG original             3.1      4.4      4.3      4.4      5.1      4.2      5.7
+S1 fresh          {'not self-contained': 84, 'self-contained': 23, 'typed constants': 29}
+S1E fresh         {'self-contained': 98, 'not self-contained': 14, 'typed constants': 22, 'none': 2}
+Q0 fresh          {'declarative': 131, 'hand-grounded': 3, 'none': 1, 'hybrid': 1}
+QG fresh          {'declarative': 135, 'hand-grounded': 1}
+S1 original       {'self-contained': 20, 'not self-contained': 101, 'typed constants': 22}
+S1E original      {'self-contained': 113, 'not self-contained': 14, 'typed constants': 16}
+Q0 original       {'declarative': 139, 'hybrid': 2, 'hand-grounded': 2}
+QG original       {'declarative': 141, 'hand-grounded': 2}
+
+============================================================
+PRIMARY readings, fresh set
+
+Amendment 9's readings, S1E - S1, fresh (primary)
+
+fresh: S1E - S1, paired by question
+  self-contained share: +0.551 [+0.435, +0.659] on 136 questions (78 better, 3 worse)
+  accuracy: +0.015 [-0.045, +0.076] on 136 questions (12 better, 10 worse)
+ restricted to P4-P7
+  self-contained share P4-P7: +0.683 [+0.595, +0.780] on 82 questions (58 better, 2 worse)
+  accuracy P4-P7: +0.037 [-0.054, +0.128] on 82 questions (10 better, 7 worse)
+ per level
+  accuracy P1: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  self-contained P1: +0.167 [-0.167, +0.500] on 18 questions (4 better, 1 worse)
+  accuracy P2: +0.056 [+0.000, +0.167] on 18 questions (2 better, 1 worse)
+  self-contained P2: +0.333 [+0.167, +0.500] on 18 questions (6 better, 0 worse)
+  accuracy P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  self-contained P3: +0.556 [+0.333, +0.667] on 18 questions (10 better, 0 worse)
+  accuracy P4: +0.045 [+0.000, +0.125] on 22 questions (3 better, 2 worse)
+  self-contained P4: +0.636 [+0.500, +0.800] on 22 questions (14 better, 0 worse)
+  accuracy P5: -0.042 [-0.250, +0.125] on 24 questions (2 better, 3 worse)
+  self-contained P5: +0.708 [+0.542, +0.917] on 24 questions (17 better, 0 worse)
+  accuracy P6: +0.111 [+0.000, +0.333] on 18 questions (3 better, 1 worse)
+  self-contained P6: +0.778 [+0.667, +1.000] on 18 questions (15 better, 1 worse)
+  accuracy P7: +0.056 [-0.167, +0.333] on 18 questions (2 better, 1 worse)
+  self-contained P7: +0.611 [+0.500, +0.833] on 18 questions (12 better, 1 worse)
+ effort
+  model calls: +1.618 [+1.254, +2.060] on 136 questions (100 better, 14 worse)
+  final query lines: +7.728 [+5.119, +10.568] on 136 questions (91 better, 6 worse)
+  final query characters: +225.412 [+143.117, +316.754] on 136 questions (111 better, 22 worse)
+1. self-contained share S1E - S1 = +0.551 [+0.435, +0.659]: CONFIRMED
+2. P4-P7: accuracy diff +0.037 [-0.054, +0.128], self-contained diff +0.683: CONFIRMED (accuracy does not fall)
+   S1E mean lines by level: P1 1.0  P2 1.8  P3 6.2  P4 13.2  P5 14.6  P6 19.9  P7 12.1
+3. S1E lines (fresh) P4-P7 / P1-P2 = 10.48, Spearman with level 0.79: CONFIRMED
+4. S1E below Q0 / QG on P5-P7 (fresh, point estimates): [True, True]: CONFIRMED
+
+Amendment 8's primary readings, QG - Q0, fresh
+  accuracy: +0.029 [-0.022, +0.101] on 136 questions (6 better, 2 worse)
+  declarative share: +0.029 [+0.000, +0.066] on 136 questions (5 better, 1 worse)
+
+Cross-arm readings, fresh
+
+ fresh: S1E - S1
+  accuracy, all levels: +0.015 [-0.044, +0.074] on 136 questions (12 better, 10 worse)
+  accuracy P4-P7: +0.037 [-0.050, +0.122] on 82 questions (10 better, 7 worse)
+  accuracy P5-P7: +0.033 [-0.083, +0.150] on 60 questions (7 better, 5 worse)
+  accuracy P1: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P2: +0.056 [+0.000, +0.167] on 18 questions (2 better, 1 worse)
+  accuracy P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P4: +0.045 [+0.000, +0.125] on 22 questions (3 better, 2 worse)
+  accuracy P5: -0.042 [-0.250, +0.125] on 24 questions (2 better, 3 worse)
+  accuracy P6: +0.111 [+0.000, +0.333] on 18 questions (3 better, 1 worse)
+  accuracy P7: +0.056 [-0.167, +0.333] on 18 questions (2 better, 1 worse)
+  verifiable share, all levels: +0.551 [+0.442, +0.659] on 136 questions (78 better, 3 worse)
+  verifiable share P4-P7: +0.683 [+0.595, +0.780] on 82 questions (58 better, 2 worse)
+
+ fresh: QG - Q0
+  accuracy, all levels: +0.029 [-0.022, +0.103] on 136 questions (6 better, 2 worse)
+  accuracy P4-P7: +0.061 [-0.013, +0.171] on 82 questions (6 better, 1 worse)
+  accuracy P5-P7: +0.083 [-0.017, +0.233] on 60 questions (6 better, 1 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: +0.000 [+0.000, +0.000] on 22 questions (0 better, 0 worse)
+  accuracy P5: +0.042 [+0.000, +0.125] on 24 questions (1 better, 0 worse)
+  accuracy P6: +0.167 [-0.167, +0.667] on 18 questions (4 better, 1 worse)
+  accuracy P7: +0.056 [+0.000, +0.167] on 18 questions (1 better, 0 worse)
+  verifiable share, all levels: +0.029 [+0.000, +0.066] on 136 questions (5 better, 1 worse)
+  verifiable share P4-P7: +0.049 [+0.000, +0.107] on 82 questions (5 better, 1 worse)
+
+ fresh: S1E - QG
+  accuracy, all levels: -0.081 [-0.130, -0.031] on 136 questions (3 better, 14 worse)
+  accuracy P4-P7: -0.110 [-0.179, -0.049] on 82 questions (2 better, 11 worse)
+  accuracy P5-P7: -0.117 [-0.200, -0.033] on 60 questions (2 better, 9 worse)
+  accuracy P1: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P2: +0.000 [-0.167, +0.167] on 18 questions (1 better, 1 worse)
+  accuracy P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P4: -0.091 [-0.167, +0.000] on 22 questions (0 better, 2 worse)
+  accuracy P5: -0.208 [-0.333, -0.083] on 24 questions (0 better, 5 worse)
+  accuracy P6: -0.056 [-0.167, +0.000] on 18 questions (2 better, 3 worse)
+  accuracy P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  verifiable share, all levels: -0.272 [-0.371, -0.176] on 136 questions (1 better, 38 worse)
+  verifiable share P4-P7: -0.220 [-0.305, -0.122] on 82 questions (1 better, 19 worse)
+
+ fresh: S1E - Q0
+  accuracy, all levels: -0.051 [-0.116, +0.022] on 136 questions (4 better, 11 worse)
+  accuracy P4-P7: -0.049 [-0.143, +0.061] on 82 questions (4 better, 8 worse)
+  accuracy P5-P7: -0.033 [-0.167, +0.117] on 60 questions (4 better, 6 worse)
+  accuracy P1: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P2: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P3: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  accuracy P4: -0.091 [-0.167, +0.000] on 22 questions (0 better, 2 worse)
+  accuracy P5: -0.167 [-0.333, +0.000] on 24 questions (1 better, 5 worse)
+  accuracy P6: +0.111 [-0.167, +0.500] on 18 questions (3 better, 1 worse)
+  accuracy P7: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  verifiable share, all levels: -0.243 [-0.353, -0.138] on 136 questions (5 better, 38 worse)
+  verifiable share P4-P7: -0.171 [-0.274, -0.061] on 82 questions (5 better, 19 worse)
+
+ fresh: S1 - QG
+  accuracy, all levels: -0.096 [-0.152, -0.037] on 136 questions (3 better, 16 worse)
+  accuracy P4-P7: -0.146 [-0.214, -0.085] on 82 questions (2 better, 14 worse)
+  accuracy P5-P7: -0.150 [-0.233, -0.067] on 60 questions (2 better, 11 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: -0.056 [-0.333, +0.167] on 18 questions (1 better, 2 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: -0.136 [-0.167, -0.056] on 22 questions (0 better, 3 worse)
+  accuracy P5: -0.167 [-0.292, -0.042] on 24 questions (0 better, 4 worse)
+  accuracy P6: -0.167 [-0.333, +0.000] on 18 questions (2 better, 5 worse)
+  accuracy P7: -0.111 [-0.333, +0.000] on 18 questions (0 better, 2 worse)
+  verifiable share, all levels: -0.824 [-0.918, -0.706] on 136 questions (0 better, 112 worse)
+  verifiable share P4-P7: -0.902 [-0.949, -0.863] on 82 questions (0 better, 74 worse)
+
+ fresh: S1 - Q0
+  accuracy, all levels: -0.066 [-0.147, +0.015] on 136 questions (5 better, 14 worse)
+  accuracy P4-P7: -0.085 [-0.207, +0.048] on 82 questions (5 better, 12 worse)
+  accuracy P5-P7: -0.067 [-0.233, +0.100] on 60 questions (5 better, 9 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: -0.111 [-0.333, +0.000] on 18 questions (0 better, 2 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: -0.136 [-0.167, -0.056] on 22 questions (0 better, 3 worse)
+  accuracy P5: -0.125 [-0.250, +0.000] on 24 questions (1 better, 4 worse)
+  accuracy P6: +0.000 [-0.500, +0.500] on 18 questions (3 better, 3 worse)
+  accuracy P7: -0.056 [-0.333, +0.167] on 18 questions (1 better, 2 worse)
+  verifiable share, all levels: -0.794 [-0.891, -0.676] on 136 questions (1 better, 109 worse)
+  verifiable share P4-P7: -0.854 [-0.925, -0.780] on 82 questions (1 better, 71 worse)
+
+============================================================
+SECONDARY readings, original set (Q0, QG: amendment 11's runs, not same-run controls)
+
+original: S1E - S1, paired by question
+  self-contained share: +0.650 [+0.514, +0.773] on 143 questions (98 better, 5 worse)
+  accuracy: +0.021 [-0.038, +0.080] on 143 questions (12 better, 9 worse)
+ restricted to P4-P7
+  self-contained share P4-P7: +0.753 [+0.663, +0.841] on 89 questions (70 better, 3 worse)
+  accuracy P4-P7: +0.011 [-0.081, +0.101] on 89 questions (10 better, 9 worse)
+ per level
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P1: +0.111 [-0.333, +0.667] on 18 questions (4 better, 2 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  self-contained P2: +0.556 [+0.333, +1.000] on 18 questions (10 better, 0 worse)
+  accuracy P3: +0.111 [+0.000, +0.167] on 18 questions (2 better, 0 worse)
+  self-contained P3: +0.778 [+0.500, +1.000] on 18 questions (14 better, 0 worse)
+  accuracy P4: +0.038 [+0.000, +0.115] on 26 questions (2 better, 1 worse)
+  self-contained P4: +0.808 [+0.731, +0.889] on 26 questions (21 better, 0 worse)
+  accuracy P5: -0.125 [-0.250, +0.000] on 24 questions (1 better, 4 worse)
+  self-contained P5: +0.708 [+0.583, +0.833] on 24 questions (17 better, 0 worse)
+  accuracy P6: +0.000 [-0.222, +0.238] on 21 questions (4 better, 4 worse)
+  self-contained P6: +0.714 [+0.429, +1.000] on 21 questions (16 better, 1 worse)
+  accuracy P7: +0.167 [+0.000, +0.333] on 18 questions (3 better, 0 worse)
+  self-contained P7: +0.778 [+0.667, +1.000] on 18 questions (16 better, 2 worse)
+ effort
+  model calls: +1.776 [+1.388, +2.212] on 143 questions (115 better, 7 worse)
+  final query lines: +8.084 [+5.843, +10.219] on 143 questions (107 better, 4 worse)
+  final query characters: +249.853 [+178.843, +324.375] on 143 questions (121 better, 21 worse)
+
+Amendment 8's readings, QG - Q0, original
+  accuracy: +0.035 [+0.000, +0.098] on 143 questions (5 better, 0 worse)
+  declarative share: +0.014 [-0.014, +0.050] on 143 questions (3 better, 1 worse)
+
+Cross-arm readings, original
+
+ original: S1E - S1
+  accuracy, all levels: +0.021 [-0.038, +0.077] on 143 questions (12 better, 9 worse)
+  accuracy P4-P7: +0.011 [-0.080, +0.100] on 89 questions (10 better, 9 worse)
+  accuracy P5-P7: +0.000 [-0.127, +0.121] on 63 questions (8 better, 8 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: +0.111 [+0.000, +0.167] on 18 questions (2 better, 0 worse)
+  accuracy P4: +0.038 [+0.000, +0.115] on 26 questions (2 better, 1 worse)
+  accuracy P5: -0.125 [-0.250, +0.000] on 24 questions (1 better, 4 worse)
+  accuracy P6: +0.000 [-0.222, +0.238] on 21 questions (4 better, 4 worse)
+  accuracy P7: +0.167 [+0.000, +0.333] on 18 questions (3 better, 0 worse)
+  verifiable share, all levels: +0.650 [+0.514, +0.771] on 143 questions (98 better, 5 worse)
+  verifiable share P4-P7: +0.753 [+0.663, +0.839] on 89 questions (70 better, 3 worse)
+
+ original: QG - Q0
+  accuracy, all levels: +0.035 [+0.000, +0.097] on 143 questions (5 better, 0 worse)
+  accuracy P4-P7: +0.056 [+0.000, +0.156] on 89 questions (5 better, 0 worse)
+  accuracy P5-P7: +0.079 [+0.000, +0.212] on 63 questions (5 better, 0 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: +0.000 [+0.000, +0.000] on 26 questions (0 better, 0 worse)
+  accuracy P5: +0.042 [+0.000, +0.125] on 24 questions (1 better, 0 worse)
+  accuracy P6: +0.190 [+0.000, +0.500] on 21 questions (4 better, 0 worse)
+  accuracy P7: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  verifiable share, all levels: +0.014 [-0.014, +0.051] on 143 questions (3 better, 1 worse)
+  verifiable share P4-P7: +0.022 [-0.023, +0.079] on 89 questions (3 better, 1 worse)
+
+ original: S1E - QG
+  accuracy, all levels: -0.084 [-0.136, -0.040] on 143 questions (1 better, 13 worse)
+  accuracy P4-P7: -0.135 [-0.202, -0.071] on 89 questions (1 better, 13 worse)
+  accuracy P5-P7: -0.175 [-0.254, -0.095] on 63 questions (1 better, 12 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  accuracy P5: -0.167 [-0.292, -0.042] on 24 questions (0 better, 4 worse)
+  accuracy P6: -0.286 [-0.333, -0.208] on 21 questions (1 better, 7 worse)
+  accuracy P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  verifiable share, all levels: -0.196 [-0.279, -0.119] on 143 questions (2 better, 30 worse)
+  verifiable share P4-P7: -0.157 [-0.236, -0.083] on 89 questions (2 better, 16 worse)
+
+ original: S1E - Q0
+  accuracy, all levels: -0.049 [-0.104, +0.007] on 143 questions (3 better, 10 worse)
+  accuracy P4-P7: -0.079 [-0.163, +0.012] on 89 questions (3 better, 10 worse)
+  accuracy P5-P7: -0.095 [-0.206, +0.030] on 63 questions (3 better, 9 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P4: -0.038 [-0.115, +0.000] on 26 questions (0 better, 1 worse)
+  accuracy P5: -0.125 [-0.292, +0.083] on 24 questions (1 better, 4 worse)
+  accuracy P6: -0.095 [-0.333, +0.208] on 21 questions (2 better, 4 worse)
+  accuracy P7: -0.056 [-0.167, +0.000] on 18 questions (0 better, 1 worse)
+  verifiable share, all levels: -0.182 [-0.262, -0.109] on 143 questions (3 better, 29 worse)
+  verifiable share P4-P7: -0.135 [-0.198, -0.075] on 89 questions (3 better, 15 worse)
+
+ original: S1 - QG
+  accuracy, all levels: -0.105 [-0.180, -0.043] on 143 questions (0 better, 15 worse)
+  accuracy P4-P7: -0.146 [-0.250, -0.054] on 89 questions (0 better, 13 worse)
+  accuracy P5-P7: -0.175 [-0.318, -0.048] on 63 questions (0 better, 11 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: -0.111 [-0.167, +0.000] on 18 questions (0 better, 2 worse)
+  accuracy P4: -0.077 [-0.154, +0.000] on 26 questions (0 better, 2 worse)
+  accuracy P5: -0.042 [-0.125, +0.000] on 24 questions (0 better, 1 worse)
+  accuracy P6: -0.286 [-0.571, +0.000] on 21 questions (0 better, 6 worse)
+  accuracy P7: -0.222 [-0.500, +0.000] on 18 questions (0 better, 4 worse)
+  verifiable share, all levels: -0.846 [-0.946, -0.727] on 143 questions (0 better, 121 worse)
+  verifiable share P4-P7: -0.910 [-0.976, -0.839] on 89 questions (0 better, 81 worse)
+
+ original: S1 - Q0
+  accuracy, all levels: -0.070 [-0.129, -0.020] on 143 questions (1 better, 11 worse)
+  accuracy P4-P7: -0.090 [-0.174, -0.011] on 89 questions (1 better, 9 worse)
+  accuracy P5-P7: -0.095 [-0.212, +0.000] on 63 questions (1 better, 7 worse)
+  accuracy P1: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P2: +0.000 [+0.000, +0.000] on 18 questions (0 better, 0 worse)
+  accuracy P3: -0.111 [-0.167, +0.000] on 18 questions (0 better, 2 worse)
+  accuracy P4: -0.077 [-0.154, +0.000] on 26 questions (0 better, 2 worse)
+  accuracy P5: +0.000 [-0.125, +0.125] on 24 questions (1 better, 1 worse)
+  accuracy P6: -0.095 [-0.250, +0.000] on 21 questions (0 better, 2 worse)
+  accuracy P7: -0.222 [-0.500, +0.000] on 18 questions (0 better, 4 worse)
+  verifiable share, all levels: -0.832 [-0.930, -0.713] on 143 questions (0 better, 119 worse)
+  verifiable share P4-P7: -0.888 [-0.952, -0.820] on 89 questions (0 better, 79 worse)
+
+============================================================
+EXPLORATORY: qwen-3.8-27b minus Qwen3.6-27B (no prediction; Q0, QG: amendment 8's cells; S1: the old run)
+
+ Q0 fresh: 3.8 - 3.6
+  accuracy: -0.015 [-0.037, +0.000] on 136 questions (0 better, 2 worse)
+  declarative share: +0.029 [-0.029, +0.087] on 136 questions (8 better, 4 worse)
+  model calls: +0.294 [-0.343, +1.109] on 136 questions (58 better, 41 worse)
+
+ QG fresh: 3.8 - 3.6
+  accuracy: +0.015 [-0.043, +0.080] on 136 questions (5 better, 3 worse)
+  declarative share: +0.022 [-0.015, +0.066] on 136 questions (4 better, 1 worse)
+  model calls: -0.390 [-2.514, +0.891] on 136 questions (65 better, 34 worse)
+
+ Q0 original: 3.8 - 3.6
+  accuracy: +0.000 [+0.000, +0.000] on 143 questions (0 better, 0 worse)
+  declarative share: +0.028 [-0.007, +0.068] on 143 questions (6 better, 2 worse)
+  model calls: -0.245 [-0.959, +0.445] on 143 questions (58 better, 47 worse)
+
+ QG original: 3.8 - 3.6
+  accuracy: +0.014 [+0.000, +0.043] on 143 questions (3 better, 1 worse)
+  declarative share: +0.007 [-0.027, +0.047] on 143 questions (3 better, 2 worse)
+  model calls: +0.203 [-1.201, +1.179] on 143 questions (74 better, 31 worse)
+
+ S1 original: 3.8 (a12) - 3.6 (the old run)
+  accuracy: +0.014 [-0.098, +0.137] on 143 questions (16 better, 14 worse)
+  self-contained share: -0.224 [-0.322, -0.126] on 143 questions (4 better, 36 worse)
+
+ (S1E and the fresh S1 have no Qwen3.6 run: amendment 9 never ran.)
+
+============================================================
+REPLICATES: amendment 11's runs of the same configuration (S1 both sets, QG fresh), against this amendment's
+
+ S1 fresh: a12 - a11
+  accuracy: +0.007 [-0.052, +0.072] on 136 questions (9 better, 8 worse)
+  self-contained share: +0.015 [-0.029, +0.058] on 136 questions (6 better, 4 worse)
+
+ S1 original: a12 - a11
+  accuracy: -0.014 [-0.048, +0.020] on 143 questions (6 better, 8 worse)
+  self-contained share: -0.014 [-0.062, +0.034] on 143 questions (6 better, 8 worse)
+
+ QG fresh: a12 - a11
+  accuracy: -0.007 [-0.022, +0.000] on 136 questions (1 better, 2 worse)
+  declarative share: +0.000 [-0.022, +0.022] on 136 questions (1 better, 1 worse)

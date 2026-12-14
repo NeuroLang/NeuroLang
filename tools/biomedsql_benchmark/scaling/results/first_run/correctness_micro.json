@@ -1,0 +1,4494 @@
+[
+ {
+  "data": "micro1",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.3063795998416621
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 1.0871053671970217e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 1.0871053671970217e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.7755575615628914e-16,
+   "rel": 9.059211393308514e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.06642825221766208,
+   "rel": 0.21681682544135578,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.3063795998416621
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 1.4494738229293616e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 1.0871053671970217e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.7755575615628914e-16,
+   "rel": 9.059211393308514e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.06642825221766208,
+   "rel": 0.21681682544135578,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.13605305979636279
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 3.2640883675438907e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 3.2640883675438907e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.718447854656915e-16,
+   "rel": 3.4680938905153833e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0053120486348635365,
+   "rel": 0.03904394831556407,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.27278376240845115
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 8.139949495694473e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.7755575615628914e-16,
+   "rel": 1.0174936869618091e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 8.139949495694473e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.10562252240845116,
+   "rel": 0.38720238138770846,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9162733702076699
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.552713678800501e-15,
+   "rel": 3.8773512297921284e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-15,
+   "rel": 2.423344518620084e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.3314683517128287e-15,
+   "rel": 2.5445117445510877e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.012160644075702942,
+   "rel": 0.0132718514704261,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.25878791515134464
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.6653345369377348e-16,
+   "rel": 6.435132552321123e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 8.580176736428165e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.6653345369377348e-16,
+   "rel": 6.435132552321123e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.04830250245099263,
+   "rel": 0.18664898792798848,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.341796875
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.052734375,
+   "rel": 0.15428571428571428,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro1",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.24261367045439658
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1157741397482823e-14,
+   "rel": 4.598974730725288e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1185496973098452e-14,
+   "rel": 4.6104149663738583e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.124100812432971e-14,
+   "rel": 4.6332954376709994e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.17378617045439657,
+   "rel": 0.7163082365841485,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.8732061908510554
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.2399513476240001
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 6.357164185603723e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.783584024525141e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.085731348482979e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.02544911617905543,
+   "rel": 0.029144452301983665,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.8610631063456667
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 6.446815665677039e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.157452532541633e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.157452532541633e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.01330603167366673,
+   "rel": 0.015453027281748537,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [],
+  "nondegenerate": false,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.6632285311063474
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.885780586188048e-15,
+   "rel": 5.8588863475249796e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.9968028886505635e-15,
+   "rel": 6.026283100311407e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.9968028886505635e-15,
+   "rel": 6.026283100311407e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.03395787169002751,
+   "rel": 0.05120086078531871,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    NaN
+   ]
+  ],
+  "nondegenerate": false,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "error": "InconsistentEvidenceError: Inconsistent evidence detected: 'evidence(b,true)'."
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8387022943999992
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.26617373562308e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.26617373562308e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.26617373562308e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.26617373562308e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "U1",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.16156250000000127
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.304512053934559e-15,
+   "rel": 8.074349270001075e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.2490009027033011e-15,
+   "rel": 7.73075993936273e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.2490009027033011e-15,
+   "rel": 7.73075993936273e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.2490009027033011e-15,
+   "rel": 7.73075993936273e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro2",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.041602399999998936
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.0685896612017132e-15,
+   "rel": 2.5685769599871955e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.0685896612017132e-15,
+   "rel": 2.5685769599871955e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.0685896612017132e-15,
+   "rel": 2.5685769599871955e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.0685896612017132e-15,
+   "rel": 2.5685769599871955e-14,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.9999999999999999
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.30637959984166246
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.8118422786617025e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.8118422786617025e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 3.623684557323405e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.06642825221766246,
+   "rel": 0.21681682544135675,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.9999999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1102230246251565e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1102230246251565e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1102230246251565e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1102230246251565e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.06991999999999987
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.3877787807814457e-16,
+   "rel": 1.9848094690810146e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.249000902703301e-16,
+   "rel": 1.7863285221729137e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3877787807814457e-16,
+   "rel": 1.9848094690810146e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3877787807814457e-16,
+   "rel": 1.9848094690810146e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9656767408000005
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 5.748419619723929e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 4.598735695779143e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 5.748419619723929e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0022367408000004696,
+   "rel": 0.0023162417665226927,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9812236000000001
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1314679188567788e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1314679188567788e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.1314679188567788e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0012235999999999914,
+   "rel": 0.0012470144419681622,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    2.2504199999999996
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 1.9733614607498272e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 1.9733614607498272e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 1.9733614607498272e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 1.9733614607498272e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "U1",
+  "lineage": 9,
+  "truth": [
+   [
+    [],
+    0.16156250000000003
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-17,
+   "rel": 3.4358933063834624e-16,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.7755575615628914e-17,
+   "rel": 1.7179466531917312e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro3",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [
+   [
+    [],
+    0.036402100000000354
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.5388358909926865e-16,
+   "rel": 9.721515766927325e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.5388358909926865e-16,
+   "rel": 9.721515766927325e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.5388358909926865e-16,
+   "rel": 9.721515766927325e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 3.5388358909926865e-16,
+   "rel": 9.721515766927325e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.9695047044160002
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2902890920862953e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.435433638129443e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2902890920862953e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2902890920862953e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000002
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.6733320681882449
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.648849174245432e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0022613506612048084,
+   "rel": 0.003358447886329688,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.0000000000000013
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.332267629550186e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.332267629550186e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.332267629550186e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.332267629550186e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9827005516239996
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 5.648836885205845e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.389302131123508e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.389302131123508e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0027005516239996252,
+   "rel": 0.002748092101440998,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.7700511949714688
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0019516711314686574,
+   "rel": 0.001102607165834046,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "U1",
+  "lineage": 13,
+  "truth": [
+   [
+    [],
+    0.2646093749999978
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.1649348980190553e-15,
+   "rel": 8.181625832490082e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.1649348980190553e-15,
+   "rel": 8.181625832490082e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-15,
+   "rel": 8.391411110246236e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.013828124999997804,
+   "rel": 0.05225863596101959,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro4",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.7353545876217082
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 9.658940314238862e-15,
+   "rel": 1.3135078609460928e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 9.658940314238862e-15,
+   "rel": 1.3135078609460928e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 9.658940314238862e-15,
+   "rel": 1.3135078609460928e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.04901058762170818,
+   "rel": 0.06664891801412262,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    0.9746023358399895
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8477570746720016
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.5543122344752192e-15,
+   "rel": 1.833440593906674e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.5543122344752192e-15,
+   "rel": 1.833440593906674e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.5543122344752192e-15,
+   "rel": 1.833440593906674e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.005097631423989446,
+   "rel": 0.005230473226391258,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.16716123999999943
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 3.984977706405465e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 3.32081475533789e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 3.32081475533789e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 3.32081475533789e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.097492397558033
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.3877787807814457e-17,
+   "rel": 1.4234738456969027e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.163336342344337e-17,
+   "rel": 4.2704215370907083e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.163336342344337e-17,
+   "rel": 4.2704215370907083e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0008920260988330014,
+   "rel": 0.009149699065529872,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.6942745354163196
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 7.995562043474732e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 7.995562043474732e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 6.396449634779786e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 7.995562043474732e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    NaN
+   ]
+  ],
+  "nondegenerate": false,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "error": "InconsistentEvidenceError: Inconsistent evidence detected: 'evidence(b,true)'."
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.7761199999999993
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 1.144382852780659e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 1.144382852780659e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 1.144382852780659e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 1.144382852780659e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "U1",
+  "lineage": 10,
+  "truth": [
+   [
+    [],
+    0.17848437500000072
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 7.494005416219807e-16,
+   "rel": 4.198689894406598e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.938893903907228e-16,
+   "rel": 3.887675828154257e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 7.494005416219807e-16,
+   "rel": 4.198689894406598e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.016921875000000697,
+   "rel": 0.0948087192506382,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro5",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.038879889999998106
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.887379141862766e-15,
+   "rel": 4.8543839549514326e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.880440247958859e-15,
+   "rel": 4.8365369551170527e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.9012569296705806e-15,
+   "rel": 4.890077954620191e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0024777899999981062,
+   "rel": 0.06372934697084345,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.8477570746720003
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.928801272657164e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.928801272657164e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.928801272657164e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.928801272657164e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000002
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.1297064278361597
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.7755575615628914e-16,
+   "rel": 2.139876649034592e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.0531133177191805e-16,
+   "rel": 2.3538643139380504e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.0531133177191805e-16,
+   "rel": 2.3538643139380504e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 3.0531133177191805e-16,
+   "rel": 2.3538643139380504e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8174799999999988
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.2212453270876722e-15,
+   "rel": 1.4939146243182368e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.6297250447108037e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-15,
+   "rel": 1.35810420392567e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.6297250447108037e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9799999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 7.930164461608256e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.265761274745217e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    1.088419999999998
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-15,
+   "rel": 2.040063623647409e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.9984014443252818e-15,
+   "rel": 1.8360572612826683e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-15,
+   "rel": 2.040063623647409e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-15,
+   "rel": 2.040063623647409e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "U1",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.23281249999999992
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 4.768743193020806e-16,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 4.768743193020806e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.326672684688674e-17,
+   "rel": 3.5765573947656047e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.326672684688674e-17,
+   "rel": 3.5765573947656047e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro6",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [
+   [
+    [],
+    0.05418799999999832
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.6861512186494565e-15,
+   "rel": 3.111669038623784e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.6792123247455493e-15,
+   "rel": 3.098863816242617e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.6861512186494565e-15,
+   "rel": 3.111669038623784e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.6861512186494565e-15,
+   "rel": 3.111669038623784e-14,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8610631063456674
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.2204460492503126e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.5787262662708154e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.8680893994062235e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.013306031673667396,
+   "rel": 0.015453027281749299,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.08739999999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.163336342344337e-17,
+   "rel": 4.763542725794434e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3877787807814457e-17,
+   "rel": 1.587847575264812e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3877787807814457e-17,
+   "rel": 1.587847575264812e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.024683133791428474
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.5102810375396984e-17,
+   "rel": 1.827272450755807e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.5102810375396984e-17,
+   "rel": 1.827272450755807e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-17,
+   "rel": 2.248950708622532e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.005503575705298462,
+   "rel": 0.22296908292939882,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8554858290765335
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.893307125228254e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.893307125228254e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.893307125228254e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.022309109076533495,
+   "rel": 0.026077707331067523,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.920056322265906
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.2066902837979633e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.413380567595926e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.012341158068807201,
+   "rel": 0.013413481077346998,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8432475461474557
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.949811759420224e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.949811759420224e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.949811759420224e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.949811759420224e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.1784843750000007
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 6.938893903907228e-16,
+   "rel": 3.887675828154258e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.38378239159465e-16,
+   "rel": 3.576661761901917e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 3.732168795028088e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.016921875000000697,
+   "rel": 0.09480871925063822,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro7",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.044434159999995344
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.669875597329565e-15,
+   "rel": 1.0509652027470673e-13,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.649058915617843e-15,
+   "rel": 1.046280365290543e-13,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.669875597329565e-15,
+   "rel": 1.0509652027470673e-13,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0028317599999953327,
+   "rel": 0.0637293469707907,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    1.0000000000000002
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.8477570746720002
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.8477570746720002
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.6192008484381097e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.07497197595416322
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.163336342344337e-16,
+   "rel": 5.55319009450907e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.163336342344337e-16,
+   "rel": 5.55319009450907e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.163336342344337e-16,
+   "rel": 5.55319009450907e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 4.163336342344337e-16,
+   "rel": 5.55319009450907e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.8403831154163193
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.24764078407991e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 7.771561172376096e-16,
+   "rel": 9.24764078407991e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 7.926549243497067e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.010401739416319278,
+   "rel": 0.012377377919077226,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9126822294400001
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.432879678848054e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.216439839424027e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.216439839424027e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 1.216439839424027e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.7690270333146875
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 7.218361491401891e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 7.218361491401891e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.774689193121513e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 5.774689193121513e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "U1",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.1437499999999999
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 8.326672684688674e-17,
+   "rel": 5.792467954566034e-16,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 7.723290606088044e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 7.723290606088044e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 7.723290606088044e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro8",
+  "query": "U2",
+  "lineage": 16,
+  "truth": [],
+  "nondegenerate": false,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "PD"
+    ],
+    0.8610631063456666
+   ],
+   [
+    [
+     "AD"
+    ],
+    0.3063795998416618
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 1.993026506527873e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.106226635438361e-16,
+   "rel": 1.993026506527873e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 1.811842278661703e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0664282522176618,
+   "rel": 0.21681682544135505,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.23995134762400008
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.7755575615628914e-17,
+   "rel": 1.1567168049050282e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1102230246251565e-16,
+   "rel": 4.626867219620113e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.326672684688674e-17,
+   "rel": 3.470150414715085e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.326672684688674e-17,
+   "rel": 3.470150414715085e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.09430672761388022
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.996003610813204e-16,
+   "rel": 5.2976110371131765e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.996003610813204e-16,
+   "rel": 5.2976110371131765e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.996003610813204e-16,
+   "rel": 5.2976110371131765e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.019089171945517666,
+   "rel": 0.20241580244067434,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.26258367987333187
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.887379141862766e-15,
+   "rel": 7.187724472340481e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.942890293094024e-15,
+   "rel": 7.399128133291672e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.887379141862766e-15,
+   "rel": 7.187724472340481e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.11137468787333188,
+   "rel": 0.4241493147139155,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9191961078099203
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.623458634753286e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 3.3306690738754696e-16,
+   "rel": 3.6234586347532876e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.440892098500626e-16,
+   "rel": 4.83127817967105e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.005823208609920361,
+   "rel": 0.006335110169031021,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2829200928000021
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.0539125955565396e-15,
+   "rel": 7.259691509462578e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.1094237467877974e-15,
+   "rel": 7.455899388096702e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.0539125955565396e-15,
+   "rel": 7.259691509462578e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 2.0539125955565396e-15,
+   "rel": 7.259691509462578e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "U1",
+  "lineage": 14,
+  "truth": [
+   [
+    [],
+    0.3567612304687684
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.84297022087776e-14,
+   "rel": 5.1658365973684384e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.8318679906315083e-14,
+   "rel": 5.13471709979393e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.8263168755083825e-14,
+   "rel": 5.1191573510066753e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0403549804687684,
+   "rel": 0.11311481467799556,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro9",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.1473570476958009
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.335420911161236e-14,
+   "rel": 2.942119823213249e-13,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.3326453535996734e-14,
+   "rel": 2.940236263787377e-13,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.338196468722799e-14,
+   "rel": 2.9440033826391213e-13,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.05615200129580089,
+   "rel": 0.3810608462495751,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.36700202281550004
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.23995134762399928
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.0547118733938987e-15,
+   "rel": 3.0074636927530748e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.1657341758564144e-15,
+   "rel": 3.176369892768822e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.0547118733938987e-15,
+   "rel": 3.0074636927530748e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.12705067519150004,
+   "rel": 0.34618521777295813,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.36700202281550004
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1657341758564144e-15,
+   "rel": 3.176369892768822e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 9.992007221626409e-16,
+   "rel": 2.7226027652304204e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.0547118733938987e-15,
+   "rel": 2.8738584744098875e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.12705067519150004,
+   "rel": 0.34618521777295813,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.0285203509406724
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.85722573273506e-17,
+   "rel": 1.7030736202506718e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 5.898059818321144e-17,
+   "rel": 2.068017967447244e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-17,
+   "rel": 1.9463698517150536e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.010037906092142383,
+   "rel": 0.35195591081691396,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.30194664487379824
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.609024107869118e-15,
+   "rel": 8.640679246360111e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.3869795029440866e-15,
+   "rel": 7.905302289223087e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.3869795029440866e-15,
+   "rel": 7.905302289223087e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.15073765287379826,
+   "rel": 0.4992194993151874,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9235093847111336
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 6.010891946552473e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 6.010891946552473e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.220446049250313e-16,
+   "rel": 2.404356778620989e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.010136485511133775,
+   "rel": 0.010976050356331124,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.326606452722496
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 0.0,
+   "rel": 0.0,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "U1",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2034742187500044
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 4.385380947269368e-15,
+   "rel": 2.1552513995187774e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.385380947269368e-15,
+   "rel": 2.1552513995187774e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 4.246603069191224e-15,
+   "rel": 2.0870472413061578e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.03878671875000436,
+   "rel": 0.19062227631727188,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro10",
+  "query": "U2",
+  "lineage": 18,
+  "truth": [
+   [
+    [],
+    0.05389993652205651
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.3488155864725968e-14,
+   "rel": 4.357733492896433e-13,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.348121697082206e-14,
+   "rel": 4.3564461270196544e-13,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.3488155864725968e-14,
+   "rel": 4.357733492896433e-13,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.01043151855405651,
+   "rel": 0.19353489497687637,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    0.30637959984166097
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.8610631063456666
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.4432899320127035e-15,
+   "rel": 4.710789924520427e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.4432899320127035e-15,
+   "rel": 4.710789924520427e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3877787807814457e-15,
+   "rel": 4.529605696654258e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.06642825221766097,
+   "rel": 0.21681682544135292,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    0.30637959984166097
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.5543122344752192e-15,
+   "rel": 5.073158380252766e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.4432899320127035e-15,
+   "rel": 4.710789924520427e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3877787807814457e-15,
+   "rel": 4.529605696654258e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.06642825221766097,
+   "rel": 0.21681682544135292,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.07451152957538547
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.7755575615628914e-16,
+   "rel": 3.7250041401374926e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.498001805406602e-16,
+   "rel": 3.3525037261237447e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.636779683484747e-16,
+   "rel": 3.538753933130619e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.0049753126694229155,
+   "rel": 0.06677238674035335,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.27278376240845265
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.609823385706477e-15,
+   "rel": 5.901463384378461e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.7763568394002505e-15,
+   "rel": 6.511959596555543e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.7208456881689926e-15,
+   "rel": 6.3084608591631825e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.10562252240845266,
+   "rel": 0.38720238138771185,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9126822294399994
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.1102230246251565e-15,
+   "rel": 1.2164398394240262e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 7.298639036544161e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 6.082199197120135e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.012682229439999304,
+   "rel": 0.013895558641237952,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.2741664527224969
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 8.326672684688674e-16,
+   "rel": 3.037086631863266e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 3.2395590739874835e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 3.2395590739874835e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 3.2395590739874835e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "U1",
+  "lineage": 10,
+  "truth": [
+   [
+    [],
+    0.17848437500000056
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 5.551115123125783e-16,
+   "rel": 3.1101406625234086e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 4.996003610813204e-16,
+   "rel": 2.799126596271068e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 5.273559366969494e-16,
+   "rel": 2.9546336293972383e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.01692187500000053,
+   "rel": 0.09480871925063736,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro11",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.12424435070513938
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 6.827871601444713e-15,
+   "rel": 5.495518760163557e-14,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.813993813636898e-15,
+   "rel": 5.4843490065859895e-14,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 6.841749389252527e-15,
+   "rel": 5.506688513741125e-14,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.02649112434389138,
+   "rel": 0.21321793863095595,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S1",
+  "lineage": 8,
+  "truth": [
+   [
+    [
+     "AD"
+    ],
+    1.0000000000000007
+   ],
+   [
+    [
+     "PD"
+    ],
+    0.9695047044160009
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 9.161156368345175e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 9.161156368345175e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 9.161156368345175e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 9.161156368345175e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S2",
+  "lineage": 8,
+  "truth": [
+   [
+    [],
+    1.0000000000000007
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 6.661338147750935e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 6.661338147750935e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 6.661338147750935e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 6.661338147750939e-16,
+   "rel": 6.661338147750935e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S3",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9119880953412819
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 2.9976021664879227e-15,
+   "rel": 3.2868873857022855e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 2.886579864025407e-15,
+   "rel": 3.1651508158614606e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 2.7755575615628914e-15,
+   "rel": 3.0434142460206356e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.00935418807326982,
+   "rel": 0.01025691905525293,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S4",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9999999999999987
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.3322676295501878e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.3322676295501878e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.5543122344752192e-15,
+   "rel": 1.5543122344752188e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 1.3322676295501878e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S5",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    0.9912316673984284
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 9.992007221626409e-16,
+   "rel": 1.0080395481967671e-15,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 8.96035153952682e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 9.992007221626409e-16,
+   "rel": 1.0080395481967671e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": false,
+   "abs": 0.013904934598428342,
+   "rel": 0.014027936208820913,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "S6",
+  "lineage": 12,
+  "truth": [
+   [
+    [],
+    2.2927023129600017
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 5.810905419422546e-16,
+   "info": {
+    "solver": [
+     "dalvi_suciu_lift"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 5.810905419422546e-16,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 5.810905419422546e-16,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 1.3322676295501878e-15,
+   "rel": 5.810905419422546e-16,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "U1",
+  "lineage": 11,
+  "truth": [
+   [
+    [],
+    0.23828124999999917
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 8.049116928532385e-16,
+   "rel": 3.3779900552529355e-15,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 8.881784197001252e-16,
+   "rel": 3.727437302348066e-15,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 8.604228440844963e-16,
+   "rel": 3.610954886649689e-15,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 8.049116928532385e-16,
+   "rel": 3.3779900552529355e-15,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ },
+ {
+  "data": "micro12",
+  "query": "U2",
+  "lineage": 17,
+  "truth": [
+   [
+    [],
+    0.5156270496000706
+   ]
+  ],
+  "nondegenerate": true,
+  "neurolang": {
+   "ok": true,
+   "abs": 7.038813976123492e-14,
+   "rel": 1.3650978903420448e-13,
+   "info": {
+    "solver": [
+     "weighted_model_counting"
+    ]
+   }
+  },
+  "problog": {
+   "ok": true,
+   "abs": 7.049916206369744e-14,
+   "rel": 1.3672510415886413e-13,
+   "info": {
+    "knowledge_compilation": "SDD"
+   }
+  },
+  "scallop-exact": {
+   "ok": true,
+   "abs": 7.038813976123492e-14,
+   "rel": 1.3650978903420448e-13,
+   "info": {
+    "provenance": "topkproofs(k=1000000000)"
+   }
+  },
+  "scallop-topk": {
+   "ok": true,
+   "abs": 7.038813976123492e-14,
+   "rel": 1.3650978903420448e-13,
+   "info": {
+    "provenance": "topkproofs(k=3)"
+   }
+  }
+ }
+]

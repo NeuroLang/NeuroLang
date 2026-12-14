@@ -1,0 +1,2 @@
+# Final query
+The final SQL query must compute the answer from the tables by itself, so that it can be checked against the question. Every probability combination (products, complements, inclusion-exclusion, sums of expectations, conditioning ratios) must be written in that query. The answer must not be computed outside SQL or in earlier steps, and no probability or intermediate result may be typed in as a number. Earlier queries are only for exploring the data.

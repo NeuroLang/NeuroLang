@@ -1,0 +1,1 @@
+{"system": "problog", "query": "U2", "wall": 693.0384752242826, "max_rss_mb": 32560.265625, "status": "error", "stderr_tail": "\nmalloc failed in new_sdd_node\n", "size": 1000, "repeat": 1}

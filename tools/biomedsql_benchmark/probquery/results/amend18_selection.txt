@@ -1,0 +1,22 @@
+template stratum | right of 6 per arm: S1 S1E S3 Q0 QG | wrong of 18 on S1E+S3+QG | decision
+H1   A | 2 1 5 4 5 | 7 | KEPT
+H2   B | 2 2 5 2 2 | 9 | KEPT
+H3   A | 3 6 5 6 6 | 1 | DROPPED (ceiling)
+H4   A | 1 2 1 4 5 | 10 | KEPT
+H5   B | 1 2 6 0 0 | 10 | KEPT
+H6   A | 6 6 6 6 6 | 0 | DROPPED (ceiling)
+H7   A | 6 3 5 6 6 | 4 | KEPT
+H8   A | 6 4 5 4 3 | 6 | KEPT
+H9   B | 3 5 4 4 0 | 9 | KEPT
+H10  B | 5 6 3 2 0 | 9 | KEPT
+H11  B | 5 4 3 3 0 | 11 | KEPT
+H12  A | 5 2 6 5 6 | 4 | KEPT
+H13  B | 5 5 6 2 0 | 7 | KEPT
+H14  B | 5 6 5 3 1 | 6 | KEPT
+H15  A | 5 5 5 6 6 | 2 | DROPPED (ceiling)
+H16  C | 6 6 4 6 2 | 6 | KEPT
+H17  C | 3 3 3 3 2 | 10 | KEPT
+H18  C | 3 2 0 2 1 | 15 | KEPT
+H19  B | 4 4 2 2 0 | 12 | KEPT
+H20  A | 5 5 6 6 6 | 1 | DROPPED (ceiling)
+kept 16: H1, H2, H4, H5, H7, H8, H9, H10, H11, H12, H13, H14, H16, H17, H18, H19; in stratum A: 5

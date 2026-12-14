@@ -1,0 +1,20 @@
+q0 fresh scored shard 1 job 1012212
+q0 fresh scored shard 2 job 1012213
+q0 fresh scored shard 3 job 1012214
+q0 fresh scored shard 4 job 1012215
+q0 original scored shard 1 job 1012216
+q0 original scored shard 2 job 1012217
+q0 original scored shard 3 job 1012218
+q0 original scored shard 4 job 1012219
+qg fresh scored shard 1 job 1012220
+qg fresh scored shard 2 job 1012221
+qg fresh scored shard 3 job 1012222
+qg fresh scored shard 4 job 1012223
+qg original scored shard 1 job 1012224
+qg original scored shard 2 job 1012225
+qg original scored shard 3 job 1012226
+qg original scored shard 4 job 1012227
+qg original scored shard 3 resubmit (killed, 32G) job 1012286
+rerun q0 original job 1012796
+rerun qg fresh job 1012797
+rerun qg original job 1012798

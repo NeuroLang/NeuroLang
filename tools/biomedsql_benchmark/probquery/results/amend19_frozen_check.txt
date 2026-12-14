@@ -1,0 +1,18 @@
+# Frozen-harness check, Amendment 19 (before any model call)
+# git diff HEAD -- the frozen files; arms.py is the one change (MAX_STEPS from PQ_MAX_STEPS, default 25):
+diff --git a/tools/biomedsql_benchmark/probquery/arms.py b/tools/biomedsql_benchmark/probquery/arms.py
+index cf955a918..a55a806f1 100644
+--- a/tools/biomedsql_benchmark/probquery/arms.py
++++ b/tools/biomedsql_benchmark/probquery/arms.py
+@@ -52,7 +52,7 @@ def qfile(stem):
+ OPENROUTER = "openrouter.ai" in BASE_URL
+ ANTHROPIC = os.environ.get("PQ_PROVIDER") == "anthropic"
+ MAX_TOKENS = 8000
+-MAX_STEPS = 25
++MAX_STEPS = int(os.environ.get("PQ_MAX_STEPS", "25"))   # amendment 19: 50 only in the sensitivity cells
+ TEMPERATURE = 0.0
+ # The list price of PROTOCOL.md's amendment, USD per million tokens.
+ PRICE = {"input": 2.0, "output": 10.0}
+# git diff --stat c8631dd66 HEAD (A18 frozen set; empty = none changed by Amendment 18):
+# PQ_MAX_STEPS unset gives:
+25

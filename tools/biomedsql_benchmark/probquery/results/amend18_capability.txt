@@ -1,0 +1,24 @@
+T   levers  str lifted-NeuroLang ref  ok     ProvSQL ref (300 s)       ok     vs gold
+H1  1,2     A   answered              12/12  answered                  12/12  yes (all returned)
+H2  1,2     B   refused NonLiftable   0/12   answered                  12/12  yes (all returned)
+H3  1       A   answered              12/12  answered                  12/12  yes (all returned)
+H4  2       A   answered              12/12  answered, 3 timeout       9/12   yes (all returned)
+H5  1,2     B   refused NonLiftable   0/12   answered                  12/12  yes (all returned)
+H6  3       A   answered              12/12  answered                  12/12  yes (all returned)
+H7  3       A   answered              12/12  answered                  12/12  yes (all returned)
+H8  3,4     A   answered              12/12  answered                  12/12  yes (all returned)
+H9  4       B   refused NotUnate      0/12   answered                  12/12  yes (all returned)
+H10 1,4,7   B   refused NotUnate      0/12   answered                  12/12  yes (all returned)
+H11 1,4     B   refused NotUnate      0/12   answered                  12/12  yes (all returned)
+H12 1,2,5   A   answered              12/12  answered, 2 timeout       10/12  yes (all returned)
+H13 1,5     B   refused NonLiftable   0/12   answered                  12/12  yes (all returned)
+H14 3,5     B   refused NonLiftable   0/12   answered                  12/12  yes (all returned)
+H15 1,5,7   A   answered              12/12  answered                  12/12  yes (all returned)
+H16 3,6     C   none                  --     none                      --     n/a
+H17 1,6     C   none                  --     none                      --     n/a
+H18 1,6,7   C   none                  --     none                      --     n/a
+H19 1,7     B   refused NonLiftable   0/12   answered                  12/12  yes (all returned)
+H20 1,7     A   answered              12/12  answered                  12/12  yes (all returned)
+
+ok = questions answered and equal to gold (|diff| <= 1e-3) / questions (12 per template); -- = no reference program.
+lifted solvers: answered 9, refused 8, no program 3, mixed 0 (of 20); strata A=9 B=8 C=3; wrong answers: lifted 0, ProvSQL 0; ProvSQL timeouts 5, other errors 0, answered 199 of 204; lifted answered 108 refused 96 of 204
