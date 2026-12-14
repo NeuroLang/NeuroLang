@@ -21,8 +21,9 @@ from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, LiveRelation, LiveSet, live_relations,
-    live_endpoint_of, of_other_endpoint, prefixed, unite, union_members,
+    DEFAULTS, EndpointError, EndpointFailure, LiveRelation, LiveSet,
+    live_relations, live_endpoint_of, of_other_endpoint, prefixed, unite,
+    union_members,
 )
 from neurolang_apps.utils.tui.session import open_session_scope
 
@@ -103,6 +104,12 @@ class Endpoint(BaseHTTPRequestHandler):
             return
         elif "DISTINCT" in query and getattr(self.server, "slow", False):
             time.sleep(self.server.slow)
+            return
+        elif getattr(self.server, "broken", False):
+            self.send_error(500)  # every SELECT
+            return
+        elif getattr(self.server, "stalls", False):
+            time.sleep(self.server.stalls)  # every SELECT, no answer
             return
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
@@ -2007,6 +2014,166 @@ def test_a_comment_in_a_string_does_not_say_the_note(endpoint, tmp_path):
     nl = _labelled(endpoint, tmp_path)
     program = f"ans(x) :- worksFor(x, y), (x == 'a%works for ({EX}worksFor)')"
     assert identifier_notes(nl, program, [])
+
+
+def _failing(endpoint, tmp_path, **entry):
+    """A session of live relations of *endpoint* (a manager working for
+    acme), asked on a query only after it is set to fail."""
+    return _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "worksFor", rdflib.URIRef(EX + "acme")),
+    ], **entry)
+
+
+def test_a_refused_request_is_told_to_the_agent_in_words(endpoint, tmp_path):
+    from urllib.error import HTTPError
+
+    from neurolang_apps.utils.llm.validation import error_message
+
+    nl = _failing(endpoint, tmp_path)
+    endpoint.broken = True
+    query = f'ans(x) :- worksFor(x, "{EX}acme")'
+    with pytest.raises(EndpointFailure) as raised:
+        nl.execute_datalog_program(query)
+    assert isinstance(raised.value.__cause__, HTTPError)
+    message = error_message(nl, raised.value, query, "datalog")
+    assert "the live relation worksFor from 127.0.0.1" in message
+    assert "HTTP 500" in message and "after " in message
+    assert message.endswith(DEFAULTS["agent_advice"]["refused"])
+    assert "SELECT" not in message and "VALUES" not in message
+
+
+def test_an_endpoint_that_does_not_answer_is_told_as_a_timeout(
+    endpoint, tmp_path
+):
+    from neurolang_apps.utils.llm.validation import error_message
+
+    nl = _failing(endpoint, tmp_path, timeout=0.2)
+    endpoint.stalls = 0.6
+    with pytest.raises(EndpointFailure) as raised:
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+    message = error_message(nl, raised.value, "", "datalog")
+    assert "the live relation Manager from 127.0.0.1" in message
+    assert "no answer within 0.2 s (timeout)" in message
+    assert message.endswith(DEFAULTS["agent_advice"]["timeout"])
+
+
+def test_a_too_big_relation_keeps_its_own_advice(endpoint, tmp_path):
+    from neurolang_apps.utils.llm.validation import error_message
+
+    nl = _failing(endpoint, tmp_path, max_rows=0)
+    with pytest.raises(EndpointError) as raised:
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+    assert error_message(nl, raised.value, "", "datalog") == str(raised.value)
+
+
+def test_a_query_stopped_for_its_time_names_the_live_relations_it_reads(
+    endpoint, tmp_path, monkeypatch
+):
+    from neurolang_apps.utils.llm import validation
+    from neurolang_apps.utils.llm.validation import run_preview
+
+    nl = _failing(endpoint, tmp_path)
+    endpoint.stalls = 4
+    host = endpoint.url.split("/")[2]
+    preview = run_preview(
+        nl, f'ans(x) :- worksFor(x, "{EX}acme"), Manager(x)', "datalog",
+        timeout=1,
+    )
+    assert not preview.ok
+    assert preview.text.startswith("The query ran for more than 1 s")
+    assert (
+        f"It reads the live relations worksFor ({host}, with a constant) and "
+        f"Manager ({host}, no constant: fetched whole). "
+        + DEFAULTS["agent_advice"]["timeout"]
+    ) in preview.text
+    assert "SELECT" not in preview.text
+
+    def stop(function, timeout, memory_mb):
+        raise validation.QueryTimeout()
+
+    monkeypatch.setattr(validation, "in_child", stop)
+    nl.add_tuple_set([(1,)], name="r")
+    assert run_preview(nl, "ans(x) :- r(x)", "datalog", timeout=1).text == (
+        "The query ran for more than 1 s and was stopped: restrict it with "
+        "constants or joins before running it again."
+    )
+
+
+def test_a_batch_or_labels_the_endpoint_refuses_are_left_out(
+    endpoint, tmp_path, caplog
+):
+    from neurolang_apps.utils.sparql_endpoint import fetch_batch, fetch_labels
+
+    nl = _failing(endpoint, tmp_path)
+    table = nl.program_ir.symbol_table
+    relations = {
+        Symbol(name): table[Symbol(name)].value.relation
+        for name in ("Manager", "Employee")
+    }
+    endpoint.broken = True
+    assert fetch_batch(relations) == {}
+    assert fetch_labels(relations[Symbol("Manager")], [EX + "m1"]) == {}
+    assert "were not fetched" in caplog.text
+
+
+def test_a_relation_united_names_its_prefixed_predicate_in_a_failure(
+    nl, endpoint, other_endpoint, tmp_path
+):
+    """The first endpoint's relation moved to its prefixed name is read as
+    that name: a failure and the relations a query reads name it so."""
+    from neurolang_apps.utils.llm.validation import error_message, live_reads
+
+    load_other(nl, other_endpoint, tmp_path)
+    table = nl.program_ir.symbol_table
+    moved = table[Symbol("endpoint_worksFor")]
+    assert moved.value.relation.name == "endpoint_worksFor"
+    assert isinstance(moved.value, LiveSet)
+    assert table[Symbol("localhost_worksFor")].value.relation.name == (
+        "localhost_worksFor"
+    )
+    endpoint.broken = True
+    query = f'ans(x) :- endpoint_worksFor(x, "{EX}acme")'
+    with pytest.raises(EndpointFailure) as raised:
+        nl.execute_datalog_program(query)
+    message = error_message(nl, raised.value, query, "datalog")
+    assert "the live relation endpoint_worksFor from 127.0.0.1" in message
+    # the name the endpoints share is read as each of its members
+    assert live_reads(nl, f'ans(x) :- worksFor(x, "{EX}acme")').startswith(
+        "It reads the live relations endpoint_worksFor (127.0.0.1:"
+    )
+    reads = live_reads(nl, "ans(x) :- worksFor(x, c)")
+    assert "endpoint_worksFor (127.0.0.1:" in reads
+    assert "localhost_worksFor (localhost:" in reads
+    assert reads.count("no constant: fetched whole") == 2
+    assert live_reads(nl, f'ans(x) :- worksFor(x, "{EX}acme")').count(
+        "with a constant"
+    ) == 2
+    assert live_reads(nl, "ans(x) :- worksFor(x, 3)").count(
+        "no constant"
+    ) == 2  # a number is not asked in VALUES
+    assert live_reads(nl, "ans(x :-") == ""
+
+
+def test_a_reply_that_is_not_results_fails_but_a_bad_limit_does_not(
+    endpoint, tmp_path, monkeypatch
+):
+    from neurolang_apps.utils import sparql_endpoint
+
+    relation = LiveRelation(endpoint.url, EX + "worksFor", 2)
+    monkeypatch.setattr(
+        sparql_endpoint, "reply",
+        lambda *args: ("application/sparql-results+json", b"[]", {}),
+    )
+    with pytest.raises(EndpointFailure, match="not SPARQL results"):
+        sparql_endpoint.run_select(relation, lambda limit: "")
+
+    def misconfigured(*args):
+        raise KeyError("timeout")
+
+    monkeypatch.setattr(sparql_endpoint, "reply", misconfigured)
+    with pytest.raises(KeyError):
+        sparql_endpoint.run_select(relation, lambda limit: "")
 
 
 # The transitive closure of a live property, asked as a property path.

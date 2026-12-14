@@ -715,6 +715,12 @@ Unreleased
   (they raised ``TypeError`` on a column).
 - Declaring a resampling again, with another seed or scheme, outside
   ``nl.scope`` draws its replicates again (the query reused the old ones).
+- Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
+  is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
+  host and the seconds, and the query assistant is advised not to repeat the
+  query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
+  was stopped for its time names the live relations it reads and whether
+  each has a constant.
 - Ontologies: a ``unionOf`` in the filler of a restriction was read as an
   intersection, it is now dropped with a warning; an ``owl:cardinality``
   restriction is dropped with a warning too, it raised; and a class's triple
