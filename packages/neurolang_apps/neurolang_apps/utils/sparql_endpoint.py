@@ -541,7 +541,7 @@ class LiveSet(OnDemandRelationalAlgebraSet):
             ):  # an atom alone is asked with its constants, not as a plan
                 raise NotPushed("an atom with no condition on its text")
             rows = fetch_pattern(  # of several relations: it names none
-                self.relation._replace(name="", iri=""), pattern
+                self.relation._replace(name=""), pattern
             )
         except NotPushed as error:
             _log(self.relation, "SPARQL %s: not asked in one query (%s)",
@@ -788,12 +788,12 @@ def run_select(relation: LiveRelation, query):
     try:
         try:
             kind, data, headers = reply(entry, text, ACCEPT_JSON)
-        except QueryRefused as error:
-            if isinstance(error.__cause__, HTTPError):  # a refused status
-                raise failure_of(
+        except EndpointError as error:
+            if isinstance(error.__cause__, HTTPError):  # a refused status,
+                raise failure_of(  # or retries used up after a Retry-After
                     relation, error.__cause__, time.perf_counter() - start
                 ) from error.__cause__
-            raise
+            raise  # the row cap, a redirection: not a request that failed
         except (OSError, HTTPException) as error:
             raise failure_of(
                 relation, error, time.perf_counter() - start
@@ -848,11 +848,13 @@ def failure_of(relation: LiveRelation, error, seconds: float):
         kind, why = "failed", str(reason or error) or type(error).__name__
     else:
         kind, why = "failed", "its reply was not SPARQL results"
-    named = relation.name if relation.name and not relation.path else (
-        relation.shown if relation.iri else ""
-    )  # a path or a template is named as it is asked
+    named = relation.name or (relation.shown if relation.iri else "")
+    if relation.path:  # asked as its closure, named without the notation
+        named = f"the transitive closure of {relation.name or relation.iri}"
+    elif named:
+        named = f"the live relation {named}"
     return failure(
-        f"Reading {f'the live relation {named} from ' if named else ''}"
+        f"Reading {f'{named} from ' if named else ''}"
         f"{host_of(relation.endpoint)} failed after {seconds:.1f} s: {why}.",
         kind,
     )
@@ -1206,10 +1208,9 @@ def unite(nl, name, member, arity):
             ))
     if moved is not None:
         documented = nl.predicate_documentation().get(name)
-        symbol_table[moved.cast(bound.type)] = Constant[bound.type](
-            LiveSet(relation=relation._replace(name=moved.name)),
-            auto_infer_type=False, verify_type=False,
-        )  # which it is read as, in what a failure says
+        bind_live(  # the name it is read as, in what a failure says
+            nl, moved, relation._replace(name=moved.name)
+        )
         if documented is not None:
             nl.document_predicate(
                 moved.name, documented.description, documented.arguments
@@ -1273,7 +1274,7 @@ def register_live_relations(
         check_free(symbol, symbol_table, bound_before, "a template")
         bind_live(nl, symbol, endpoint._replace(
             iri=name, arity=arity, template=triples, required=required,
-            iris=iris,
+            iris=iris, name=name,
         ))
         if doc:
             nl.document_predicate(name, doc)

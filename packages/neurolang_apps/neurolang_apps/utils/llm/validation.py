@@ -63,10 +63,6 @@ from neurolang_apps.utils.cli import (
 )
 from .config import AssistantConfig
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
-from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, EndpointError, EndpointFailure, host_of, live_endpoint_of,
-    union_members,
-)
 
 LANGUAGE_NAMES = {"datalog": "Datalog"}
 CHILD_POLL_SECONDS = 0.25
@@ -296,6 +292,10 @@ def aggregation_errors(text: str) -> list:
 
 def error_message(nl, exc: BaseException, text: str, language: str) -> str:
     """Return the error *exc* of the query *text* formatted as for users."""
+    from neurolang_apps.utils.sparql_endpoint import (
+        DEFAULTS, EndpointError, EndpointFailure,
+    )
+
     if isinstance(exc, QueryCheckError):
         return str(exc)
     if isinstance(exc, EndpointFailure):  # in words: it says what to do
@@ -315,8 +315,14 @@ def live_reads(nl, text: str) -> str:
     """
     Tell which live relations the query *text* reads, from which host, and
     whether each is asked with a constant (else fetched whole); "" if it
-    reads none or does not parse.
+    reads none or does not parse. A relation that a recursive rule reads
+    as its transitive closure (asked as a property path, which may be bound
+    at one end) is told as the relation, as the symbol table has it.
     """
+    from neurolang_apps.utils.sparql_endpoint import (
+        DEFAULTS, host_of, live_endpoint_of, union_members,
+    )
+
     try:
         parsed = nl.datalog_parser(text)
     except NeuroLangException:
