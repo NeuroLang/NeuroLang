@@ -763,6 +763,11 @@ Unreleased
 
 **Performance:**
 
+- XRewrite tests a new rewriting for containment (#1642) only against the
+  queries found whose predicates all occur in it, looked up by predicate:
+  the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
+  200 s since #1642, 4 s before, and takes 5 s, with the same rewritings.
+
 - The lifted solvers decline a query whose conversion to a normal form, or
   whose inclusion–exclusion, would make more than ``max_expansion_terms``
   formulas (64, ``[PROBABILISTIC_SOLVER]`` of the configuration), before
