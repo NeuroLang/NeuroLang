@@ -748,6 +748,12 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    max_triples: 500000     # the most triples of a reply, else it is refused
    max_megabytes: 200      # the most megabytes of a reply, else it is refused
    timeout: 120            # seconds to wait for the endpoint
+   user_agent: "NeuroLang (+https://github.com/NeuroLang/NeuroLang)"  # sent to the endpoint, which public endpoints (Wikidata, DBpedia) ask to identify the client
+   retries: 2              # the times a request is asked again after a status of retry_statuses that gives a Retry-After
+   retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request waits for the Retry-After and is asked again
+   retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
+   refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
+   row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
    max_rows: 100000        # the most rows a live relation asks of the endpoint
    batch_iris: 1000        # classes or properties asked together in one query
    text_languages: [en]    # a text of a live query matches these language tags too
@@ -759,6 +765,19 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    names: label            # how a live ontology's predicates are named, unless the entry sets names
    live_builtins: [lcase, ucase, str_contains, strstarts, strends, strlen, regex]  # functions a live load adds to the engine, the text functions a query asks of the endpoint (see loose_text_functions)
    loose_text_functions: [lcase, ucase]  # case functions pushed as a pre-filter though an endpoint may map some letters differently from Python (the rows are checked here too); [] pushes none
+
+A public endpoint ends a query on its own time limit and asks its clients
+for a name and some patience: Wikidata's query service stops a query at
+60 s, so an entry for it should set ``timeout: 55`` (the default is
+longer), and ``user_agent`` names the client (change it to give a contact).
+A reply of status ``retry_statuses`` (429, 503) that gives a ``Retry-After``
+in seconds is waited for, at most ``retry_after_max`` s, and asked again,
+``retries`` times at most, else it is an error; one without a
+``Retry-After`` (or with one that is not a number of seconds, as a date, or
+is negative) is an error at once.  A request thus waits (``retries`` + 1) *
+``timeout`` + ``retries`` * ``retry_after_max`` seconds at most.  An endpoint that caps its answers
+tells its cap in the header ``row_cap_header`` (DBpedia: ``X-SPARQL-MaxRows:
+10000``): a reply of that many rows or more may be cut, and is an error.
 
 In the REPL, ``.ontology ENDPOINT --query CONSTRUCT``, ``--graph IRI`` or
 ``--classes-under IRI`` loads the same into a session (see :doc:`repl`).
@@ -782,7 +801,12 @@ language, matching it; a join asked at once (below) binds the constant of
 each atom, so that ``label(t, 'temporal lobe'), part_of(c, t)`` is found
 by index, except in a negation (a text there is compared by value, so
 the join is not asked at once); when a join falls back to its atoms
-(an endpoint error or timeout), a text constant of an atom whose
+(the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
+414, 422, 500), or answers
+more than ``max_rows`` or its ``row_cap_header``; a client ``timeout``, a
+dropped connection or a failure of the endpoint is an error, not asked again
+by atoms, but on Blazegraph and Virtuoso a server-side timeout is an HTTP 500,
+a refused status, so it is asked again atom by atom), a text constant of an atom whose
 relation another atom reads without a constant is compared by value, so
 that a literal in another language may then match; the other
 conditions (a number) filter the rows afterwards, as literals of any

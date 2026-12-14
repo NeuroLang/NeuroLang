@@ -29,8 +29,8 @@ from nl_expr.expressions import (
 )
 from .engine_registry import BUILTIN_SYMBOLS
 from .sparql_endpoint import (
-    EndpointError, LiveRelation, dataset_clause, iri_n3, literal_n3,
-    literals_n3, run_select, term_of, terms_n3,
+    EndpointError, LiveRelation, QueryRefused, dataset_clause, iri_n3,
+    literal_n3, literals_n3, run_select, term_of, terms_n3,
 )
 
 #: What a join of live relations asks (:func:`fetch_pattern`).
@@ -550,7 +550,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
         ),
     )
     if len(bindings) > most:  # each atom may still be within the cap
-        raise EndpointError(f"more than {most} rows (max_rows)")
+        raise QueryRefused(f"more than {most} rows (max_rows)")
     rows = {
         tuple(term_value(term_of(row[v[1:]])) for v in variables)
         for row in bindings
@@ -558,7 +558,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if any(len({type(row[i]) for row in rows}) > 1
            for i in range(len(variables))):
         # atom by atom, the column is typed from the rows of each atom
-        raise EndpointError("a column of values of different types")
+        raise QueryRefused("a column of values of different types")
     position = {v: i for i, v in enumerate(variables)}
     rows = {
         row for row in rows
@@ -597,13 +597,13 @@ def _fetch_aggregation(relation, pattern):
         ),
     )
     if len(bindings) > most:
-        raise EndpointError(f"more than {most} groups (max_rows)")
+        raise QueryRefused(f"more than {most} groups (max_rows)")
     if any(
         "odd" not in row or term_value(term_of(row["odd"]))
         for row in bindings
         if all(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
     ):  # a row of no count is no group, whatever its ?odd
-        raise EndpointError("a term that is neither an IRI nor a text")
+        raise QueryRefused("a term that is neither an IRI nor a text")
     rows = {
         tuple(term_value(term_of(row[k[1:]])) for k in keys)
         + tuple(term_value(term_of(row[f"c{i}"])) for i in range(len(counts)))
