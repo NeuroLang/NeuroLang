@@ -49,8 +49,8 @@ Get started
 
 Internals
    The exact probabilistic solvers (:doc:`probabilistic_lifting`,
-   :doc:`inclusion_exclusion`), how a rule body becomes a SPARQL query
-   (:doc:`sparql_pushdown`) and how the similarity gate is calibrated
+   :doc:`inclusion_exclusion`), how a rule body, its templates and a
+   transitive closure become a SPARQL query (:doc:`sparql_pushdown`) and how the similarity gate is calibrated
    (:doc:`similarity_calibration`).
 
 Operating

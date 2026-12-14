@@ -51,13 +51,15 @@ Start
 Learn
    The language, from rules to probabilities (:doc:`tutorial_datalog`); the
    same engine in a script or a notebook (:doc:`tutorial_python`); Neurosynth's
-   tests as queries (:doc:`tutorial_neurosynth_tests`); decoding an image
+   tests as queries, with exact p-values corrected over the whole brain
+   (:doc:`tutorial_neurosynth_tests`); decoding an image
    (:doc:`tutorial_decoding`); the Cognitive Atlas (:doc:`tutorial_cognitive_atlas`);
    semantic search over abstracts (:doc:`tutorial_text_embeddings`); and the
    :doc:`gallery of examples <auto_examples/index>`.
 
 Reference
    The ideas behind the language (:doc:`concepts`); open-world queries over
-   :doc:`ontologies`; the data of each engine (:doc:`engine_configuration`);
+   :doc:`ontologies`; the data of each engine, including live SPARQL
+   endpoints such as Wikidata (:doc:`engine_configuration`);
    :doc:`the AI query assistant <query_assistant>`; :doc:`performance`; and
    the :doc:`API <api>`.

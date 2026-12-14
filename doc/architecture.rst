@@ -68,6 +68,8 @@ A query, for ``NeurolangPDL``, goes through these steps:
 #. **Rewrite.** Walkers check and transform the program. They are the logic
    transformations of ``nl_expr/logic/transformations.py``, the processing of
    Datalog programs of ``nl_core/datalog/expression_processing.py``, the
+   rewriting of the rules by the ontology, which comes before the
+   stratification so that a probabilistic rule is rewritten as well, the
    restriction of the query to the rules it needs by magic sets, which is
    ``magic_rewrite`` in ``nl_core/datalog/magic_sets.py`` adapted to
    probabilistic programs by ``nl_core/probabilistic/magic_sets_processing.py``,
