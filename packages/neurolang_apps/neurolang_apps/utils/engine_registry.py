@@ -312,6 +312,20 @@ def _builtin_hypergeometric_pvalue(x, total, successes, draws):
 _builtin_hypergeometric_pvalue.columnwise = True
 
 
+def _builtin_pvalue_zscore(p):
+    """Return the z-score of the one-sided p-value *p*, a number or a
+    column (``columnwise``): the normal quantile of 1 - p, exact in the
+    far tail (infinite for a p-value that underflowed to 0, -inf for
+    p = 1, NaN for a value outside [0, 1])."""
+    from scipy.special import ndtri
+
+    z = -ndtri(np.asarray(p, dtype=float))
+    return z if z.shape else float(z)
+
+
+_builtin_pvalue_zscore.columnwise = True
+
+
 def _columnwise_ufunc(ufunc):
     """Return *ufunc* as a plain function that takes a number or a column
     (NeuroLang does not call a ufunc such as ``np.log`` in a rule)."""
@@ -405,6 +419,7 @@ BUILTIN_SYMBOLS: Dict[str, object] = {
     "fdr_adjust": _builtin_fdr_adjust,
     "fdr_adjusted": _builtin_fdr_adjusted,
     "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
+    "pvalue_zscore": _builtin_pvalue_zscore,
     "gpd_fit": _builtin_gpd_fit,
     "gpd_pvalue": _builtin_gpd_pvalue,
     "log": _columnwise_ufunc(np.log),

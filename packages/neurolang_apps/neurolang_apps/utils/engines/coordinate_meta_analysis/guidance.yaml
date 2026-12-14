@@ -36,8 +36,9 @@ assistant_guidance: >
   PROB[activation // topic] = p, or a ratio of probabilities (lift,
   Bayes factor) when it asks for an association: the lift of A given B,
   how much B raises the chance of A, is P(A | B) / P(A), from PROB rules
-  of yours (the rules lift and relative_risk, a REL_RISK, are those of a term at
-  every voxel).  Regions listed (which regions, parcels, networks or
+  of yours, written in the answer (p_active_t / p_active, as in the
+  corrected maps), not taken from the engine's lift or relative_risk.
+  Regions listed (which regions, parcels, networks or
   structures a term, a topic or a seed activates or co-activates) get
   the lift of each, P(active | topic) / P(active): p_active(l, PROB)
   :- active(l, s), and (lift == p / p0) in the answer, ans(region,
@@ -122,15 +123,22 @@ assistant_guidance: >
   (anatomy, disorders, populations, stimuli).  A topic given as a
   description uses its own words with similar_study (no stored value
   holds them: do not look for them with search_values), with their
-  titles from study_title; p_a_given_similar, lift_llm and
-  uniformity_llm for the brain.  The text reaches similar_study from
-  the queried rule itself, cogat_definition('working memory', d)
-  joined with similar_study(d, s) or uniformity_llm(d, i, j, k, u), or
-  with a rule of yours taking the text as its first argument, close(q,
+  titles from study_title; for the brain of a text, a rule of yours
+  about(s) :- similar_study('text', s), selected_study(s) (or
+  cogat_definition('concept', d) joined with similar_study(d, s)),
+  then p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) &
+  selected_study(s)) // about(s), and lift == pat / pa with p_active,
+  or uniformity == pat / pbar with p_any_voxel_about(PROB) :-
+  (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s))
+  // about(s).  The text reaches similar_study from the queried rule
+  itself, as in about(s) above, or with a rule of yours taking the text
+  as its first argument, close(q,
   s) :- similar_study(q, s), selected_study(s), then p(q, l, PROB) :-
   active(l, s) // close(q, s); inside another rule the text is not
-  known and the query fails.  Rank by similarity rather than with a
-  fixed threshold.
+  known and the query fails (a rule that names the text itself, with a
+  constant, similar_study('text', s) or cogat_definition('concept', d)
+  joined with similar_study(d, s), is fine).  Rank by similarity
+  rather than with a fixed threshold.
   Cognitive Atlas classes are named by cogat_term, their lower-case
   label (the terms of mentions), both to find a class and to answer
   with one, not by rdfs:label or skos:prefLabel; cogat_subclass_of(x,
@@ -147,18 +155,42 @@ assistant_guidance: >
   replicate recomputes the measure.
   A corrected map of a term (significant, corrected, family-wise,
   FWE, FDR, multiple comparisons) is the exact test of Fisher, not a
-  resampling: for each voxel p = hypergeometric_pvalue(pat * n, n_all,
-  pa * n_all, n), with pat the p_a_given_t of the voxel and n the studies
-  of the term (so pat * n those of the term that activate it), n_all all
-  the studies, pa the p_a of the voxel (so pa * n_all those that
-  activate it), all counted in the query from p_a and p_a_given_t (as the
-  neurosynth examples do; (i, j, k) are the coordinates of the voxel, never the
-  counts).  Corrected maps default to the false discovery rate 5%, and
-  return the adjusted p-value: fdr_table(fdr_adjust(p)) :- p_voxel(i, j,
-  k, p), then p_fdr == fdr_adjusted(f, p) with fdr_table(f), kept when
-  p_fdr <= 0.05.  Use Bonferroni only when the user asks for the
-  family-wise error: it returns p_fwe = p * m <= 0.05 with m the voxels
-  tested.  Voxels with no study of the term have p = 1.
+  resampling.  Write its probabilistic rules in the query, over
+  activated, selected_study and the studies of the term, term_in_study(s,
+  'term'), never the engine's predefined p_a, p_a_given_t or p_term (nor
+  p_a_given_similar), so that every value is in view:
+  P(A_v) as p_active(i, j, k, PROB) :- activated(i, j, k, s) &
+  selected_study(s), P(T) as p_t(PROB) :- term_in_study(s, 'term') &
+  selected_study(s), P(A_v | T) as p_active_t(i, j, k, PROB) :-
+  (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s,
+  'term') & selected_study(s)), and the studies, n_studies(count(s)) :-
+  study(s).  Then each voxel has p = hypergeometric_pvalue(pat * pt *
+  n_all, n_all, pa * n_all, pt * n_all), with pat from p_active_t, pa
+  from p_active, pt from p_t and n_all from n_studies; (i, j, k) are the
+  coordinates of the voxel, never counts.  Corrected maps default to the
+  false discovery rate 5%, and return the adjusted p-value:
+  fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p), then p_fdr ==
+  fdr_adjusted(f, p) with fdr_table(f), kept when p_fdr <= 0.05.  Use
+  Bonferroni only when the user asks for the family-wise error: it
+  returns p_fwe = p * m <= 0.05 with m the voxels tested.  Voxels with no
+  study of the term have no p_active_t row: give them p = 1 with
+  p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k),
+  some_hit(i, j, k) :- p_active_t(i, j, k, pat), so that the family is
+  all the voxels.  For a concept by its definition, or a text, the
+  studies of the term are a rule of their own, about(s) :-
+  cogat_definition('concept', d), similar_study(d, s),
+  selected_study(s) (similar_study('text', s) for a text), written
+  once, in place of term_in_study(s, 'term') & selected_study(s) in
+  P(T) and P(A_v | T) only (about(s) already contains
+  selected_study(s), so the rules become p_about(PROB) :- about(s) and
+  p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) &
+  selected_study(s)) // about(s)).  An empty about(s) gives an empty
+  map: then say the text is about no study.  To list the studies,
+  ans(s, title) :- about(s), study_title(s, title).  The z-score of a
+  voxel is z == pvalue_zscore(p) of its p-value (not of p_fdr), exact
+  (infinite for a p-value that underflowed to 0, so no guard (p > 0));
+  never an approximation of the normal quantile written in the query,
+  and never a fixed z threshold such as 1.96.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give
   a p-value under 1 / (replicates + 1).
@@ -195,13 +227,14 @@ assistant_guidance: >
   Decode towards the concepts with cogat_term(concept, term) and answer
   with the term, not the IRI of the concept.  Compare the lifts of two
   terms on the same bootstrap replicate, as the Bayes factors are.
-  Never join the image with p_a_given_t over its voxels: it computes
-  every term at every voxel.
+  Never join the image with the probability of every term over its
+  voxels: it computes every term at every voxel.
   A question asking where in the brain a term is reported, activated or
   involved (a map of voxels: where, which voxels, a brain map) gets the
-  lift of each voxel of the cortex, lift(t, i, j, k, l), cortical_mask(i,
-  j, k), P(active | term) / P(active), in a column named lift: out of the
+  lift of each voxel of the cortex, lift == pat / pa from p_active_t and
+  p_active of the query, cortical_mask(i, j, k), in a column named
+  lift: out of the
   cortex, the voxels few studies activate (cerebellum, brainstem, the
   edges of the brain) get the highest lifts from a study or two. The
-  whole brain, the probability alone (p_a_given_t), the relative risk or
+  whole brain, the probability alone, the relative risk or
   the uniformity only when the question asks for them.

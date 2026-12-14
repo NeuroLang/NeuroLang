@@ -6,33 +6,54 @@
 # is checked against the engine by the tests (NEUROLANG_TEST_DATA_DIR).
 #
 # A map of a term corrected for multiple comparisons is the exact test of
-# Fisher (doc/tutorial_neurosynth_tests.rst), with no RESAMPLE: from the
-# counts of studies of p_a and p_a_given_t, the p-value of a voxel is
-# hypergeometric_pvalue (it rounds its counts, so p_a_given_t * n and p_a *
-# n_all are passed as they are), controlling the false discovery rate with
-# the adjusted p-values fdr_adjust and fdr_adjusted (the default, first
-# below, as Neurosynth does) or, the
-# stricter option, corrected by Bonferroni (p_fwe = p * m, m the voxels of
-# p_a) for the family-wise error.
-# The number of studies of the term, n_T, is counted inside the query
-# (n_term), so no number is written in it.
+# Fisher (doc/tutorial_neurosynth_tests.rst), with no RESAMPLE.  The query
+# writes its probabilistic rules itself, over activated, term_in_study and
+# selected_study, so that every value it uses is in view: P(A_v), P(T) and
+# P(A_v | T), and the number of studies n_all.  The p-value of a voxel is
+# hypergeometric_pvalue of the counts they give, p_active_pain * p_pain *
+# n_all, the studies of the term that activate it, and the others (it rounds
+# its counts, so they are passed as they are).  The false discovery rate is
+# controlled with the adjusted p-values fdr_adjust and fdr_adjusted (the
+# default, first below, as Neurosynth does) or, the stricter option,
+# Bonferroni (p_fwe = p * m, m the voxels of p_active) for the family-wise
+# error.  No number is written in the query: the studies are counted in it.
+# A concept by its definition (the last example) restricts the studies by a
+# rule of its own, about(s), written once, and the z-score of a p-value is
+# the builtin pvalue_zscore.
 assistant_examples:
   - question: Where in the brain is pain significant, controlling the false discovery rate at 5%?
     datalog: |-
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_pain(PROB) :- term_in_study(s, 'pain') & selected_study(s)
+      p_active_pain(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, 'pain') & selected_study(s))
       n_studies(count(s)) :- study(s)
-      n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
-      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
-      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))
-      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+      some_hit(i, j, k) :- p_active_pain(i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_active_pain(i, j, k, pat), p_active(i, j, k, pa), p_pain(pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
       fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
       ans(i, j, k, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05)
 
   - question: Where in the brain is pain significant, corrected for multiple comparisons (family-wise error)?
     datalog: |-
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_pain(PROB) :- term_in_study(s, 'pain') & selected_study(s)
+      p_active_pain(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // (term_in_study(s, 'pain') & selected_study(s))
       n_studies(count(s)) :- study(s)
-      n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
-      some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
-      p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))
-      p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+      some_hit(i, j, k) :- p_active_pain(i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_active_pain(i, j, k, pat), p_active(i, j, k, pa), p_pain(pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
       n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
       ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
+
+  - question: Which voxels are significantly associated with theory of mind, by its definition in the Cognitive Atlas, at a false discovery rate of 5%? Give their z-score.
+    datalog: |-
+      about(s) :- cogat_definition('theory of mind', d), similar_study(d, s), selected_study(s)
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_about(PROB) :- about(s)
+      p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // about(s)
+      n_studies(count(s)) :- study(s)
+      some_hit(i, j, k) :- p_active_about(i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_active_about(i, j, k, pat), p_active(i, j, k, pa), p_about(pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
+      fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
+      ans(i, j, k, zscore, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05), (zscore == pvalue_zscore(p))

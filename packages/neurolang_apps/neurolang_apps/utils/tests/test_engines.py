@@ -557,6 +557,33 @@ def test_hypergeometric_pvalue_builtin(tmp_path):
     assert np.allclose(column, [fisher(x, 50, 10, 8) for x in (0, 3, 3, 7)])
 
 
+def test_pvalue_zscore_builtin(tmp_path):
+    """pvalue_zscore(p) is the normal quantile of 1 - p, as scipy's, in a
+    rule, exact in the far tail, infinite at 0, and takes columns."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text("engines:\n  stats:\n    builtins: [pvalue_zscore]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    ps = [0.5, 0.05, 1e-3, 1e-300]
+    nl.add_tuple_set([(p,) for p in ps], name="pvalue")
+    got = dict(nl.execute_datalog_program(
+        "ans(p, z) :- pvalue(p), (z == pvalue_zscore(p))"))
+    for p in ps:
+        assert np.isclose(got[p], stats.norm.isf(p), rtol=1e-12)
+    function = engine_registry.BUILTIN_SYMBOLS["pvalue_zscore"]
+    assert function.columnwise
+    assert function(0.0) == np.inf
+    assert function(1.0) == -np.inf
+    assert np.isclose(function(0.025), 1.959963984540054)
+    assert np.allclose(function(np.array(ps)), stats.norm.isf(ps))
+
+
 def neurosynth_toy_engine(term):
     """Return an engine that has exactly the builtins of neurosynth and
     the facts of a small meta-analysis (60 studies, 12 voxels, the first 9

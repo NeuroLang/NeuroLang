@@ -83,6 +83,13 @@ Unreleased
   test ``hypergeometric_pvalue``, and the guidance asks for these rather than
   a permutation test.
 
+- ``pvalue_zscore(p)``, the z-score of a one-sided p-value (the normal quantile
+  of ``1 - p``, exact in the far tail), in the ``coordinate_meta_analysis``
+  engines, so that a query does not write an approximation of it; the
+  ``neurosynth`` bank has a corrected map of a concept by its definition
+  that returns it, and the guidance asks for the studies of a concept as a
+  rule of their own, written once.
+
 - Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
   engines: the aggregation ``fdr_adjust(p)`` and the columnwise
   ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
