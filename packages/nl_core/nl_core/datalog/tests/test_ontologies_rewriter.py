@@ -586,7 +586,8 @@ def test_rewritings_with_a_blocked_atom_without_values_are_left_out():
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
 
@@ -626,7 +627,8 @@ def test_a_dead_rewriting_is_not_built(monkeypatch):
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
     built = []
@@ -679,7 +681,8 @@ def test_a_step_surely_dead_is_not_tested_for_applicability(monkeypatch):
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
     holds = frozenset(Symbol(f"K{i}") for i in range(4))
     constraints = constraints_that_can_hold(constraints, holds)
     tested = []
@@ -882,7 +885,6 @@ def test_a_rewriting_that_does_not_end_is_cut():
     )
 
 
-
 def test_containment_is_tested_only_between_queries_of_the_same_predicates(
     monkeypatch
 ):
@@ -890,8 +892,7 @@ def test_containment_is_tested_only_between_queries_of_the_same_predicates(
     to one of its atoms, so the test of containment is run only on a pair
     where the new rewriting has every predicate of ``q``: with ``K_i ⊑
     ∃m.W_i`` and ``W_i ⊑ CC``, ``m(s, c) ∧ W_i(c)`` is never tested against
-    ``m(s, c) ∧ W_j(c)``.  The rewritings are those the test of every pair
-    gives."""
+    ``m(s, c) ∧ W_j(c)``."""
     ttl = """
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -908,10 +909,12 @@ def test_containment_is_tested_only_between_queries_of_the_same_predicates(
     onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
     constraints, _, _ = onto.parse_ontology()
     s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
-    query = Union((I_(q(s), Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))),))
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
 
     def functors(rule):
-        return {atom.functor for atom in extract_logic_atoms(rule.antecedent)}
+        atoms = extract_logic_atoms(rule.antecedent)
+        return {atom.functor for atom in atoms}
 
     tested = []
     contained = ontologies_rewriter.is_contained_rule

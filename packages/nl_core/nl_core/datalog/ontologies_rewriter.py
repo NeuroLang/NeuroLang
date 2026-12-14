@@ -420,10 +420,10 @@ class OntologyRewriter:
         limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
-        self._found = []
+        found = []
         for t in self.query.formulas:
             Q_rew.add((t, "r", "u"))
-            self._found.append(self._signature(t))
+            found.append(self._signature(t))
 
         Q_temp = set({})
         Q_explored = set({})
@@ -442,11 +442,13 @@ class OntologyRewriter:
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
                         if (
-                            self._is_new_rewriting(new_q0, Q_rew, Q_explored)
+                            self._is_new_rewriting(
+                                new_q0, Q_rew, Q_explored, found
+                            )
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "r", "u"))
-                            self._found.append(self._signature(new_q0))
+                            found.append(self._signature(new_q0))
                     if sigma.consequent.functor not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
@@ -459,7 +461,7 @@ class OntologyRewriter:
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "f", "u"))
-                            self._found.append(self._signature(new_q0))
+                            found.append(self._signature(new_q0))
 
                 Q_rew.remove(q)
                 Q_explored.add(q[0])
@@ -702,11 +704,11 @@ class OntologyRewriter:
 
         return list_q0
 
-    def _is_new_rewriting(self, new_q0, Q_rew, Q_explored):
+    def _is_new_rewriting(self, new_q0, Q_rew, Q_explored, found):
         return (
             (new_q0, "r", "u") not in Q_rew
             and (new_q0, "r", "e",) not in Q_explored
-            and not self._subsumed(new_q0)
+            and not self._subsumed(new_q0, found)
         )
 
     @staticmethod
@@ -714,21 +716,24 @@ class OntologyRewriter:
         """``q`` with the predicate of its head and those of its body."""
         return (
             q.consequent.functor,
-            frozenset(atom.functor for atom in extract_logic_atoms(q.antecedent)),
+            frozenset(
+                atom.functor for atom in extract_logic_atoms(q.antecedent)
+            ),
             q,
         )
 
-    def _subsumed(self, new_q0):
+    @staticmethod
+    def _subsumed(new_q0, found):
         """Whether a query found maps homomorphically into ``new_q0``:
         ``new_q0`` is contained in it and adds no answer to the union of
         the rewritings.  A homomorphism maps each atom to one of the same
         predicate, so it is searched only in a ``new_q0`` that has them
         all."""
-        head, functors, _ = self._signature(new_q0)
+        head, functors, _ = OntologyRewriter._signature(new_q0)
         return any(
             q_head == head and q_functors <= functors
             and is_contained_rule(q, new_q0)
-            for q_head, q_functors, q in self._found
+            for q_head, q_functors, q in found
         )
 
     def factorization_step(self, q0, sigma):
