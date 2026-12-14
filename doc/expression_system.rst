@@ -20,10 +20,10 @@ Expressions
 -----------
 
 An expression is a tree that is never changed once built, and a rewrite builds
-a new one. Its classes are :class:`~nl_expr.expressions.Symbol` for a name,
-:class:`~nl_expr.expressions.Constant` for a Python value,
-:class:`~nl_expr.expressions.FunctionApplication` for a call such as ``f(a)``,
-:class:`~nl_expr.expressions.Lambda`, :class:`~nl_expr.expressions.Statement`
+a new one. Its classes are ``Symbol`` for a name,
+``Constant`` for a Python value,
+``FunctionApplication`` for a call such as ``f(a)``,
+``Lambda``, ``Statement``
 and the others of :file:`nl_expr/expressions.py`. Each layer adds its own
 subclasses: the connectives and quantifiers of first-order logic in
 :file:`nl_expr/logic`, rules and facts in :file:`nl_core/datalog`, the
@@ -48,7 +48,7 @@ expression with holes. A class matches its instances, an instance such as
 anything, so that ``Negation(Negation(...))`` matches a double negation. The
 pattern ``Constant[bool]`` matches the constants whose type is ``bool`` or
 below, and a tuple of patterns matches a tuple of expressions, as
-:meth:`~nl_expr.expression_pattern_matching.PatternMatcher.pattern_match`
+``pattern_match``
 details. A guard, a function of the expression that returns a boolean,
 refines a pattern. Hence the shape of an expression is stated in the rule, and
 a guard is for what a shape cannot say.
@@ -65,19 +65,19 @@ they are written, those of the class before those of its base classes, and
 returns the result, and walks with ``self.walk`` what it wants rewritten
 further.
 
-:class:`~nl_expr.expression_walker.PatternWalker`
+``PatternWalker``
    visits only what its patterns say, so that nothing is visited unless a rule
    walks it;
-:class:`~nl_expr.expression_walker.ExpressionWalker`
+``ExpressionWalker``
    is a ``PatternWalker`` with a last rule that walks the arguments of every
    expression no other rule matched, tuple arguments too, rebuilds it with
    ``apply`` if one changed, and walks the rebuilt expression again until no
    rule changes it, so that a rule that never converges loops forever;
-:class:`~nl_expr.expression_walker.IdentityWalker`
+``IdentityWalker``
    is a catch-all that returns what it is given, to end a stack of mixins.
 
 To keep a rewrite small, a rule states only what changes and the walker does
-the rest. :class:`~nl_expr.expression_walker.ReplaceSymbolWalker` is the
+the rest. ``ReplaceSymbolWalker`` is the
 example, whose one rule changes a symbol wherever it is in an expression:
 
 .. code-block:: python
@@ -123,11 +123,16 @@ which the rule returns:
    :class: only-dark
    :alt: The pattern Negation(Negation(...)) matches a doubly negated expression, binds the hole to the subexpression f(a), and the rule returns that subexpression.
 
-and the composition is a class of the same file:
+and the composition is a class of the same file, which puts the mixin in
+front of the walker that visits the nodes:
 
 .. code-block:: python
 
-   class CollapseConjunctions(CollapseConjunctionsMixin, ExpressionWalker):
+   class RemoveTrivialOperations(
+       RemoveTrivialOperationsMixin,
+       RemoveDuplicatedConjunctsDisjunctsMixin,
+       LogicExpressionWalker,
+   ):
        pass
 
 Hence a new rewrite begins as a search among the existing mixins, those of the

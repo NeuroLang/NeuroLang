@@ -816,6 +816,8 @@ the server refuses a users file where it names a user and is another's
 ``orcid``.
 
 
+.. _repl-server-guests:
+
 Guests
 ------
 
@@ -865,6 +867,8 @@ answer from then on, a link to sign in with ORCID.  The questions are
 counted for each login of a guest (and a guest who signs in again counts
 from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
 what the guests ran (with ``--activity-db``).
+
+.. _repl-server-mcp-clients:
 
 MCP clients
 -----------

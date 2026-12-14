@@ -46,8 +46,8 @@ The Packages
 ------------
 
 The repository is a uv workspace of four packages, each importing only the ones
-before it. :doc:`architecture` describes them, and the checks that CI runs on
-the layers (``uv run lint-imports``).
+before it. :doc:`architecture` describes them and the layers,
+which CI checks with ``uv run lint-imports``.
 
 
 Running the Tests

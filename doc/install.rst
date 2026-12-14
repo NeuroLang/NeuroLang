@@ -179,10 +179,10 @@ Optional extras
      - use the ``neurolang-query`` command line, its interactive mode and
        the engines
    * - ``tui``
-     - ``prompt-toolkit``, ``rich``
+     - ``prompt-toolkit``, ``rich``, ``httpx``
      - use the interactive mode of ``neurolang-query``
    * - ``llm``
-     - ``httpx``
+     - ``httpx``, already in ``tui``
      - use the query assistant, ``neurolang-query --ask`` and ``.ask``
        (see :ref:`install-llm`)
    * - ``mcp``
@@ -209,35 +209,23 @@ The query assistant
 -------------------
 
 To ask a question in English from your own machine, the assistant needs a
-model to talk to, and a model is a service with a key. The ``llm`` extra
-installs the client, and a YAML file says which provider to use and which
-environment variable holds its key. Without the file, the example shipped
+model to talk to, and a model is a service with a key. The client is
+``httpx``, which the ``apps`` extra already installs, and a YAML file says
+which provider to use and which environment variable holds its key. Without the file, the example shipped
 with NeuroLang is read, which names Albert, the French State's LLM service, and
-the variable ``ALBERT_API_KEY``. Hence a first question needs the extra and
-one exported key.
+the variable ``ALBERT_API_KEY``. Hence a first question needs one exported key.
 
 .. code-block:: bash
 
-   pip install "neurolang[apps,llm]"
+   pip install "neurolang[apps]"
    export ALBERT_API_KEY=...        # the key of the provider you chose
    neurolang-query -i --engine neurosynth
    # then, at the prompt:  .ask Which studies mention pain?
 
 To use another provider, copy the example to ``~/.config/neurolang/llm.yaml``
-and edit the provider that is the ``default_provider``. Any service that
+and set ``default_provider`` to the provider you add or edit. Any service that
 speaks the OpenAI API, such as OpenRouter, vLLM or Ollama, needs only a
 ``base_url``, a ``model`` and the name of its key variable.
-
-.. code-block:: yaml
-
-   default_provider: openrouter
-   providers:
-     openrouter:
-       api: openai
-       base_url: https://openrouter.ai/api/v1
-       api_key_env: OPENROUTER_API_KEY
-       model: anthropic/claude-sonnet-5.5
-       tool_calling: native
 
 The key is never written in the file, which refuses an inline key. To check
 what was read, type ``.llm`` at the prompt. The question, the descriptions of
