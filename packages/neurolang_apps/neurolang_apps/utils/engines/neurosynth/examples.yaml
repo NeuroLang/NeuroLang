@@ -56,4 +56,4 @@ assistant_examples:
       p_voxel(i, j, k, p) :- p_active_about(i, j, k, pat), p_active(i, j, k, pa), p_about(pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
       p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
       fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
-      ans(i, j, k, z, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05), (z == pvalue_zscore(p))
+      ans(i, j, k, zscore, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05), (zscore == pvalue_zscore(p))
