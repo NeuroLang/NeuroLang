@@ -420,10 +420,10 @@ class OntologyRewriter:
         limit = config.getint("ONTOLOGIES", "max_rewritings")
         rename_count = 0
         Q_rew = set({})
-        found = []
+        found = {}
         for t in self.query.formulas:
             Q_rew.add((t, "r", "u"))
-            found.append(self._signature(t))
+            self._register(found, t)
 
         Q_temp = set({})
         Q_explored = set({})
@@ -448,7 +448,7 @@ class OntologyRewriter:
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "r", "u"))
-                            found.append(self._signature(new_q0))
+                            self._register(found, new_q0)
                     if sigma.consequent.functor not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
@@ -461,7 +461,7 @@ class OntologyRewriter:
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "f", "u"))
-                            found.append(self._signature(new_q0))
+                            self._register(found, new_q0)
 
                 Q_rew.remove(q)
                 Q_explored.add(q[0])
@@ -713,27 +713,35 @@ class OntologyRewriter:
 
     @staticmethod
     def _signature(q):
-        """``q`` with the predicate of its head and those of its body."""
+        """The predicate of the head of ``q`` and those of its body."""
         return (
             q.consequent.functor,
             frozenset(
                 atom.functor for atom in extract_logic_atoms(q.antecedent)
             ),
-            q,
         )
+
+    @staticmethod
+    def _register(found, q):
+        """Add ``q`` to the queries ``found``, under the least used of the
+        predicates of its body."""
+        head, functors = OntologyRewriter._signature(q)
+        key = min(functors, key=lambda f: len(found.get(f, ())), default=None)
+        found.setdefault(key, []).append((head, functors, q))
 
     @staticmethod
     def _subsumed(new_q0, found):
         """Whether a query found maps homomorphically into ``new_q0``:
         ``new_q0`` is contained in it and adds no answer to the union of
         the rewritings.  A homomorphism maps each atom to one of the same
-        predicate, so it is searched only in a ``new_q0`` that has them
-        all."""
-        head, functors, _ = OntologyRewriter._signature(new_q0)
+        predicate, so it is searched only among the queries found under a
+        predicate of ``new_q0``, and with all of theirs in it."""
+        head, functors = OntologyRewriter._signature(new_q0)
         return any(
             q_head == head and q_functors <= functors
             and is_contained_rule(q, new_q0)
-            for q_head, q_functors, q in found
+            for key in (None, *functors)
+            for q_head, q_functors, q in found.get(key, ())
         )
 
     def factorization_step(self, q0, sigma):
