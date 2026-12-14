@@ -100,8 +100,8 @@ NOT_IMPLEMENTED_LEFT_EXPRESSION = (
     "Not implemented yet: subClassOf with a class expression on the left "
     "that is not an ELI expression, or owl:Thing"
 )
-NOT_IMPLEMENTED_RIGHT_EXPRESSION = (
-    "Not implemented yet: subClassOf with a class expression on the right"
+NOT_IMPLEMENTED_BOTH_EXPRESSIONS = (
+    "Not implemented yet: subClassOf whose two sides are class expressions"
 )
 
 _PREFIXED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*:[A-Za-z_][A-Za-z0-9_-]*\Z")
@@ -1008,7 +1008,7 @@ class OntologyParser:
             if not isinstance(expression, BNode):
                 continue
             if isinstance(entity, BNode):
-                warnings.warn(NOT_IMPLEMENTED_RIGHT_EXPRESSION)
+                warnings.warn(NOT_IMPLEMENTED_BOTH_EXPRESSIONS)
             elif not self._parse_eli_subclass(expression, entity):
                 warnings.warn(NOT_IMPLEMENTED_LEFT_EXPRESSION)
 

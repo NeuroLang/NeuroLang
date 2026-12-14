@@ -877,6 +877,30 @@ def test_a_class_expression_rule_on_the_value_an_existential_introduces():
     assert _answers(nl, "ans(x) :- U(x)") == {('a',)}
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="a constraint that is only chased, as C ⊑ ∀p.C, is not applied "
+    "to unnamed values: outside the completeness fragment of "
+    "doc/ontologies.rst",
+)
+def test_an_only_chased_rule_is_not_applied_to_unnamed_values():
+    """``C ⊑ ∀p.C`` and ``A ⊑ ∃p.B``: an A with a C is a p-successor in
+    B and C, through an unnamed value the chase does not see."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO("""
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :C rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ;
+        owl:allValuesFrom :C ] .
+    :A rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ;
+        owl:someValuesFrom :B ] .
+    """), format="turtle")
+    nl.add_tuple_set([('a',)], name='A')
+    nl.add_tuple_set([('a',)], name='C')
+    assert _answers(nl, "ans(x) :- p(x, y), B(y), C(y)") == {('a',)}
+
+
 def test_a_recursive_class_expression_rule_is_only_chased():
     """``∃S.U ⊑ U`` has a rewriting that never ends: it is applied on the
     named values only."""

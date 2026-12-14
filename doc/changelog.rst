@@ -1,8 +1,7 @@
 .. _changelog:
 
 Changelog
-=========
-
+==
 All notable changes to NeuroLang are documented here.
 
 NeuroLang is in alpha.  Pre-release versions (``0.1aN``) are published on
@@ -708,6 +707,13 @@ Unreleased
 
 **Bug fixes:**
 
+- The ontology rewriter only chases, on named values, a full constraint
+  whose body has an atom of its head's predicate with a variable out of
+  the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
+  hasAncestor``.  The queries over them that ran until ``max_rewritings``
+  now end in well under a second, but answers through unnamed values are
+  not found.
+=======
 - Probabilistic queries: the weighted model counting solver projects the
   unions nested in a query, under conjunctions, negations and
   existentials, and for the negation of a predicate defined by several
