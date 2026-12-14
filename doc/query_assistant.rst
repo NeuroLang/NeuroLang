@@ -6,8 +6,7 @@ LLM Query Assistant
 The query assistant writes a NeuroLang Datalog query
 that answers a question asked in natural language. It uses a large
 language model (LLM), which you configure first: :ref:`install-llm` gives the
-two steps, the ``llm`` extra and a key, and `Configuration`_ below the whole
-file. On https://neurolang.inria.fr nothing needs setting up: see
+steps, a provider and a key, and `Configuration`_ below the whole file. On https://neurolang.inria.fr nothing needs setting up: see
 :doc:`online`. In the interactive mode, ``.ask`` puts the query
 in the prompt, where it can be read, edited and run:
 
