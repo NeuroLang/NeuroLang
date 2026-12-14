@@ -195,12 +195,17 @@ def _repeated_functors(q):
 
 
 def _chased_only(sigma):
-    """Whether the body of ``sigma`` has two atoms of its head's predicate,
-    as ``p(x, y) ∧ p(y, z) → p(x, z)``: a rewriting with it never ends."""
-    return sum(
-        atom.functor == sigma.consequent.functor
-        for atom in extract_logic_atoms(sigma.antecedent)
-    ) > 1
+    """Whether a rewriting with ``sigma`` never ends: its body has two
+    atoms of its head's predicate, as ``p(x, y) ∧ p(y, z) → p(x, z)``, or
+    one with a variable out of the head, as ``S(x, y) ∧ U(y) → U(x)``,
+    which each rewriting step renews."""
+    same = [
+        atom for atom in extract_logic_atoms(sigma.antecedent)
+        if atom.functor == sigma.consequent.functor
+    ]
+    return len(same) > 1 or any(
+        set(atom.args) - set(sigma.consequent.args) for atom in same
+    )
 
 
 def _instance(general, atom):

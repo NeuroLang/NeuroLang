@@ -128,6 +128,8 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
    * - ``C ≡ E``, E an ELI expression (below)
      - the constraints of ``C ⊑ E``, and ``body(E)(x) → C(x)``, as
        ``B(x) ∧ p(x, y) ∧ D(y) → C(x)`` for ``E = B ⊓ ∃p.D``
+   * - ``E rdfs:subClassOf C``, E an ELI expression (a blank node)
+     - ``body(E)(x) → C(x)``
    * - annotation ``C p v``, an annotation property of OWL 2 (as
        ``rdfs:label``) or a property outside rdf, rdfs and owl
      - ``C(x) → p(x, v)``
@@ -168,7 +170,9 @@ whose property is of rdf, rdfs or owl (``neurolang:disjointWith('C', 'D')``),
 which gives no constraint on the instances of ``C``.  ``unionOf``,
 ``complementOf`` of a class expression, disjointness of a class expression,
 enumerated classes and cardinality restrictions are read with a warning and
-dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not ELI, as is a property
+dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not ELI, as is a subclass
+axiom whose left side is not ELI or whose right side is a class expression,
+as is a property
 axiom on a class expression, such as the range ``A ⊔ B`` or the anonymous inverse
 ``[ owl:inverseOf p ]``.  The filler of a restriction is a named class or an
 ``intersectionOf`` (one constraint per named member); a ``unionOf`` filler is
@@ -437,9 +441,11 @@ transitivity, which the rewriting never applies.  With a symmetric and
 transitive ``headOf``, ``headOf('Juan', n1)`` and ``headOf(n1, 'Juan')``
 give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  The third
 is the rule of an ELI expression, as ``Adult(x) ∧ hasChild(x, y) ∧ Child(y)
-→ Parent(x)``, or of a property chain: with ``Dean ≡ Adult ⊓
+→ Parent(x)``, a subclass axiom as ``∃S.T ⊑ U``, or of a property chain: with ``Dean ≡ Adult ⊓
 ∃hasChild.Child``, a Dean is a Parent through the unnamed child it has, and
-is not returned.  Moreover,
+is not returned.  A rule of this kind whose head predicate is also in its
+body on a variable out of the head, as ``∃S.U ⊑ U``, has a rewriting that
+never ends: it is only chased, on named values.  Moreover,
 a chain through unnamed values is lost too: with ``A ⊑ ∃p.B``, ``B ⊑
 ∃p.C`` and a transitive ``p``, ``ans(x) :- p(x, y), C(y)`` misses the
 instances of ``A``.  In general, a transitive property makes a certain
