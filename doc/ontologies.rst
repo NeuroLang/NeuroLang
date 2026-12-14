@@ -493,8 +493,13 @@ alternatives multiply.  The rewriting need not end at all when recursive
 ``allValuesFrom`` constraints apply to a variable out of the head, as
 ``C1 ⊑ ∀p.C2``, ``C2 ⊑ C1`` and ``C1 ⊑ ∃p.C3`` with the query
 ``ans(y) :- C3(z), p(z, y)``.  A rewriting is cut after ``[ONTOLOGIES]
-max_rewritings`` queries (5000, 0 for no limit), with a warning that the
-answers are sound for positive queries but may be incomplete.
+max_rewritings`` queries (5000, 0 for no limit), with a warning, at every
+query that reads a predicate the constraints derive, that the answers are
+sound for queries without negation, aggregation or probabilities, but may be
+incomplete: a count or a probability over a cut rewriting is not exact.  A
+query that negates, under the closed world, a predicate that depends on a
+cut rewriting raises an ``UnsupportedQueryError``.  With ``negation="open"`` the negations
+are rewritten beforehand and stay sound.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working

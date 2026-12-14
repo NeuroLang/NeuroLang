@@ -10,6 +10,7 @@ import contextlib
 import functools
 import random
 import typing
+import warnings
 from typing import (
     AbstractSet,
     Any,
@@ -63,12 +64,15 @@ from nl_core.datalog.expression_processing import (
     is_symb_to_const_equality,
     reachable_code,
 )
-from nl_core.datalog.magic_sets import edb_with_prob_symbols, magic_rewrite
+from nl_core.datalog.magic_sets import (
+    edb_with_prob_symbols, magic_rewrite, symbols_depending_on,
+)
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_core.datalog.ontologies_parser import OntologyParser
 from nl_core.datalog.ontologies_rewriter import (
+    CutRewritingWarning,
     OntologyRewriter,
     chase_rules,
     constraints_that_can_hold,
@@ -78,6 +82,7 @@ from nl_core.datalog.ontologies_rewriter import (
     valued_rules,
 )
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     NeuroLangException,
     UnsupportedQueryError,
@@ -215,6 +220,13 @@ LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
 # NeurolangPDL.load_ontology), the first the default.
 ONTOLOGY_NEGATIONS = ("closed", "open")
 CLOSED_NEGATION, OPEN_NEGATION = ONTOLOGY_NEGATIONS
+CUT_REWRITING_NEGATION_ERROR = (
+    "The rewriting with the ontologies was cut ([ONTOLOGIES] "
+    "max_rewritings), so the closed-world negation of a predicate that "
+    "depends on {names} would be unsound: raise max_rewritings, do not "
+    'negate these predicates, or, for an ontology predicate, load the '
+    'ontology with negation="open".'
+)
 
 
 def instance_lru_cache(key_fn, maxsize=128, valid_while=None):
@@ -1770,13 +1782,45 @@ class NeurolangPDL(QueryBuilderDatalog):
             yield frozenset(), {}
             return
         rules = reachable_code_from_query(query, self.program_ir)
-        rewriting, copies = self._rewrite_det_idb(
-            rules, self._constraints_hold(),
-            frozenset(edb_with_prob_symbols(self.program_ir)),
+        holds = self._constraints_hold()
+        rewriting, copies, cut_warning, cut_heads = self._rewrite_det_idb(
+            rules, holds, frozenset(edb_with_prob_symbols(self.program_ir)),
         )
         by_head = collections.defaultdict(list)
         for rule in rewriting.formulas:
             by_head[rule.consequent.functor].append(rule)
+        if cut_warning is not None:
+            constrained = set(
+                map(Symbol, self._constraints_that_can_hold(holds))
+            )
+            sigmas = tuple(
+                sigma for sigmas in self._constraints_that_can_hold(holds)
+                .values() for sigma in sigmas
+            )
+            affected = symbols_depending_on(rules.formulas + sigmas, cut_heads)
+            if any(
+                atom.functor in affected
+                for rule in rules.formulas
+                for atom in extract_logic_atoms(rule.antecedent)
+            ):
+                warnings.warn(cut_warning, CutRewritingWarning)
+            negated = affected & {
+                atom.functor
+                for rule in rules.formulas
+                for negation in open_world_negations(
+                    rule.antecedent, affected
+                )
+                for atom in extract_logic_atoms(negation.formula)
+            }
+            if negated:
+                raise UnsupportedQueryError(
+                    CUT_REWRITING_NEGATION_ERROR.format(names=", ".join(sorted(
+                        symbol.name for symbol in constrained
+                        if negated & symbols_depending_on(
+                            rules.formulas, {symbol}
+                        )
+                    )))
+                )
         with self.scope:
             for head, head_rules in by_head.items():
                 self.program_ir.symbol_table[
@@ -1964,18 +2008,21 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     @instance_lru_cache(
         key_fn=lambda det_idb, holds, stored: (
-            frozenset(det_idb.formulas), holds, stored
+            frozenset(det_idb.formulas), holds, stored,
+            config.getint("ONTOLOGIES", "max_rewritings"),
         ),
         maxsize=32, valid_while=_constraints_of,
     )
     def _rewrite_det_idb(self, det_idb, holds, stored):
         """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
-        Returns the rewriting and the copies of ``chase_rules``.
-
         Only the constraints whose antecedent can hold, from their
         predicates ``holds`` with facts or rules, are used. ``stored`` are
         the predicates with facts, which the chased constraints cannot
         derive into (see ``chase_rules``).
+
+        Returns the rewriting, the copies of ``chase_rules``, and the
+        warning of its cut, if any, and the heads of the cut rewriting,
+        cached with it so that every query using it warns.
 
         Only the Xrewrite step is cached. The connector_rules scan that follows
         in _solve_deterministic_stratum accesses live program_ir and is NOT
@@ -1994,17 +2041,23 @@ class NeurolangPDL(QueryBuilderDatalog):
         )
 
     @instance_lru_cache(
-        key_fn=lambda holds: holds, maxsize=4, valid_while=_constraints_of
+        key_fn=lambda holds: (holds, config.getint(
+            "ONTOLOGIES", "max_rewritings"
+        )),
+        maxsize=4, valid_while=_constraints_of
     )
     def _projecting_rewritings(self, holds):
         """The rewritings of the projecting constraints that can hold, the
-        same for every query, which can have values, and the predicates
-        with values with them."""
+        same for every query, which can have values, the predicates
+        with values with them, and the warning if they were cut."""
         constraints = self._constraints_that_can_hold(holds)
-        rules, valued, _ = valued_rules(constraints, holds, OntologyRewriter(
+        rewriter = OntologyRewriter(
             Union(projecting_rules(constraints)), constraints, chased=True
-        ).Xrewrite())
-        return tuple(rules), frozenset(valued)
+        )
+        rules, valued, _ = valued_rules(
+            constraints, holds, rewriter.Xrewrite()
+        )
+        return tuple(rules), frozenset(valued), rewriter.cut_warning
 
     @staticmethod
     def _unify_variable_equalities(rule):
@@ -2026,10 +2079,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         existential variables only on values they introduce, after unifying
         the variables that the rules equate; the chase applies the latter,
         as rules, to the named values, with the rewritings of those that
-        project a variable out. Returns the rewriting and the copies of
-        ``chase_rules``."""
+        project a variable out. Returns the rewriting, the copies of
+        ``chase_rules``, the warning of the cut, if any, and the heads of the
+        cut rewriting."""
         constraints = self._constraints_that_can_hold(holds)
-        rewrite = OntologyRewriter(
+        rewriter = OntologyRewriter(
             Union(sum((
                 _split_aggregation(
                     self._unify_variable_equalities(rule), constraints
@@ -2037,12 +2091,23 @@ class NeurolangPDL(QueryBuilderDatalog):
                 for rule in deterministic_program.formulas
             ), ())),
             constraints, chased=True, holds=holds,
-        ).Xrewrite()
-        projecting, valued = self._projecting_rewritings(holds)
+        )
+        rewrite = rewriter.Xrewrite()
+        projecting, valued, projecting_cut = self._projecting_rewritings(holds)
+        cut_heads = set()
+        if rewriter.cut_warning:
+            cut_heads |= {r.consequent.functor for r in rewriter.query.formulas}
+        if projecting_cut:
+            cut_heads |= {
+                r.consequent.functor for r in projecting_rules(constraints)
+            }
         rules, copies = chase_rules(
             constraints, valued, tuple(rewrite) + projecting, stored
         )
-        return Union(rules), copies
+        return (
+            Union(rules), copies, rewriter.cut_warning or projecting_cut,
+            frozenset(cut_heads),
+        )
 
     def add_probabilistic_facts_from_tuples(
         self,
