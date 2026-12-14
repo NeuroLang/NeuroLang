@@ -3,13 +3,15 @@ import io
 import re
 import warnings
 from typing import Callable
-from nl_expr.logic import Implication
+from nl_expr.logic import Conjunction, Implication, Negation
 
 import pytest
 
 from nl_expr.expressions import Constant, Symbol
+from nl_expr.config import config
 from ..constraints_representation import RightImplication
 from ..ontologies_parser import (
+    CLASS_LABEL,
     NOT_IMPLEMENTED_BOTH_EXPRESSIONS,
     NOT_IMPLEMENTED_LEFT_EXPRESSION,
     OntologyParser,
@@ -433,7 +435,14 @@ def test_entity_rules():
     assert len(rule.consequent.args) == 1 and rule.consequent.args[0].is_fresh
 
     fresh_var = rule.consequent.args[0]
-    assert rule == Implication(chair(fresh_var), entity(fresh_var, Constant('chair')))
+    # the name of the class is no instance of it
+    class_label = Symbol(
+        config.get_structural_knowledge_namespace() + CLASS_LABEL
+    )
+    assert rule == Implication(chair(fresh_var), Conjunction((
+        entity(fresh_var, Constant('chair')),
+        Negation(class_label(fresh_var, Constant('chair'))),
+    )))
 
 
 KNOWLEDGE_GRAPH = """
@@ -984,3 +993,13 @@ def test_an_unknown_restriction_is_dropped_with_a_warning():
         warning="Not implemented yet",
     )
     assert not _shapes(constraints)
+
+
+def test_properties_with_a_declared_type_are_not_annotations():
+    constraints = _parse_turtle(
+        ":r a owl:ObjectProperty . :d a owl:DatatypeProperty . "
+        ":i a owl:InverseFunctionalProperty . :f a owl:FunctionalProperty . "
+        ":a a owl:AnnotationProperty . "
+        ":A a owl:Class ; :r :B ; :d 3 ; :i :B ; :f 1 ; :a 4 ; :u 5 ."
+    )
+    assert set(constraints) == {"a", "u"}
