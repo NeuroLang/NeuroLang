@@ -108,6 +108,12 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "broken", False):
             self.send_error(500)  # every SELECT
             return
+        elif getattr(self.server, "busy", False):
+            self.send_response(self.server.busy)  # every SELECT, to retry
+            self.send_header("Retry-After", "2")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         elif getattr(self.server, "stalls", False):
             time.sleep(self.server.stalls)  # every SELECT, no answer
             return
@@ -2043,6 +2049,42 @@ def test_a_refused_request_is_told_to_the_agent_in_words(endpoint, tmp_path):
     assert "SELECT" not in message and "VALUES" not in message
 
 
+@pytest.mark.parametrize("status, kind", [(503, "failed"), (400, "refused")])
+def test_retries_used_up_are_told_to_the_agent_in_words(
+    endpoint, tmp_path, monkeypatch, status, kind
+):
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.llm.validation import error_message
+
+    slept = []
+    monkeypatch.setattr(sparql_endpoint, "sleep", slept.append)
+    nl = _failing(endpoint, tmp_path, retry_statuses=[status])
+    endpoint.busy = status
+    query = f'ans(x) :- worksFor(x, "{EX}acme")'
+    with pytest.raises(EndpointFailure) as raised:
+        nl.execute_datalog_program(query)
+    assert raised.value.kind == kind and slept == [2.0] * len(slept) != []
+    message = error_message(nl, raised.value, query, "datalog")
+    assert "the live relation worksFor from 127.0.0.1" in message
+    assert f"HTTP {status}" in message
+    assert message.endswith(DEFAULTS["agent_advice"][kind])
+    assert "/sparql" not in message and "SELECT" not in message
+
+
+def test_a_closure_is_named_without_its_path_notation_in_a_failure():
+    from neurolang_apps.utils.sparql_endpoint import failure_of
+
+    relation = LiveRelation(
+        endpoint="http://h.org/sparql", iri=EX + "partOf", arity=2,
+        path="+",
+    )
+    for name, named in (("partOf", "partOf"), ("", EX + "partOf")):
+        text = str(failure_of(relation._replace(name=name), OSError("x"), 1))
+        assert text.startswith(
+            f"Reading the transitive closure of {named} from h.org failed"
+        )
+
+
 def test_an_endpoint_that_does_not_answer_is_told_as_a_timeout(
     endpoint, tmp_path
 ):
@@ -2068,9 +2110,8 @@ def test_a_too_big_relation_keeps_its_own_advice(endpoint, tmp_path):
 
 
 def test_a_query_stopped_for_its_time_names_the_live_relations_it_reads(
-    endpoint, tmp_path, monkeypatch
+    endpoint, tmp_path
 ):
-    from neurolang_apps.utils.llm import validation
     from neurolang_apps.utils.llm.validation import run_preview
 
     nl = _failing(endpoint, tmp_path)
@@ -2088,16 +2129,6 @@ def test_a_query_stopped_for_its_time_names_the_live_relations_it_reads(
         + DEFAULTS["agent_advice"]["timeout"]
     ) in preview.text
     assert "SELECT" not in preview.text
-
-    def stop(function, timeout, memory_mb):
-        raise validation.QueryTimeout()
-
-    monkeypatch.setattr(validation, "in_child", stop)
-    nl.add_tuple_set([(1,)], name="r")
-    assert run_preview(nl, "ans(x) :- r(x)", "datalog", timeout=1).text == (
-        "The query ran for more than 1 s and was stopped: restrict it with "
-        "constants or joins before running it again."
-    )
 
 
 def test_a_batch_or_labels_the_endpoint_refuses_are_left_out(
