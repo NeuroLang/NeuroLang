@@ -187,7 +187,7 @@ def interpreter() -> str:
 
 def service_command(args) -> list:
     """Return the command the service runs: this one serving as *args*
-    say, with no browser, nothing to build again and absolute paths."""
+    say, with no browser and absolute paths."""
     python = args.python or interpreter()
     if os.sep not in python:  # a name, in the PATH
         python = shutil.which(python) or sys.exit(
@@ -200,24 +200,20 @@ def service_command(args) -> list:
         python, "-m", "serve_repl", "--no-browser",
         "--host", args.host, "--port", str(args.port),
         "--site", str(args.site.resolve()),
-        "--embeddings", str(args.embeddings.resolve()),
-        "--downloads", str(args.downloads.resolve()),
+        "--data-dir", str(args.data_dir.resolve()),
+        "--resolution", str(args.resolution),
     ]
     for engine in args.engines or ():
         command += ["--engine", engine]
     for name in args.server_names or ():
         command += ["--server-name", name]
-    if args.local:
-        command += ["--local", "--data-dir", str(args.data_dir.resolve()),
-                    "--resolution", str(args.resolution)]
-        if args.default_engine:
-            command += ["--default-engine", args.default_engine]
-        command += ["--light"] if args.light else []
-        command += [] if args.prepare else ["--no-prepare"]
-        command += [] if args.preload_embeddings else [
-            "--no-preload-embeddings"]
-        command += [] if args.prebuild else ["--no-prebuild"]
-        command += ["--prebuild-reserve", str(args.prebuild_reserve)]
+    if args.default_engine:
+        command += ["--default-engine", args.default_engine]
+    command += ["--light"] if args.light else []
+    command += [] if args.prepare else ["--no-prepare"]
+    command += [] if args.preload_embeddings else ["--no-preload-embeddings"]
+    command += [] if args.prebuild else ["--no-prebuild"]
+    command += ["--prebuild-reserve", str(args.prebuild_reserve)]
     command += ["--max-upload-mb", str(args.max_upload_mb),
                 "--max-uploads-mb", str(args.max_uploads_mb)]
     if args.users:
@@ -245,9 +241,6 @@ def service_command(args) -> list:
     if args.notify_email:
         command += ["--notify-email", args.notify_email, "--smtp-host",
                     args.smtp_host, "--smtp-port", str(args.smtp_port)]
-    for option, value in (("--pr", args.pr), ("--run-id", args.run_id)):
-        if value is not None:
-            command += [option, str(value), "--repo", args.repo]
     for option, path in (
         ("--cert", args.cert), ("--key", args.key),
         ("--key-password-file", args.key_password_file),
@@ -263,7 +256,7 @@ def service_command(args) -> list:
 
 def service_environment(python: str) -> dict:
     """Return the variables of the service's environment: the PATH of the
-    one installing it, so that it finds the same programs (gh...), and the
+    one installing it, so that it finds the same programs, and the
     virtual environment of *python*, if it is one's."""
     environment = {"PATH": os.environ.get("PATH", os.defpath)}
     venv = Path(python).parent.parent
@@ -336,8 +329,7 @@ def service_manager(*args, check=True):
     subprocess.run([*manager(), *args], check=check)
 
 
-# What the service imports, by mode, and the extras of the workspace that
-# have it.
+# What the service imports, and the extras of the workspace that have it.
 SERVICE_IMPORTS = "serve_repl"
 
 
@@ -350,15 +342,13 @@ LOCAL_EXTRAS = "--extra apps --extra tui --extra llm"
 DASHBOARD_IMPORTS = "datasette, datasette_vega"
 
 
-def check_service_python(command: list, local: bool,
-                         dashboard: bool = False) -> None:
+def check_service_python(command: list, dashboard: bool = False) -> None:
     """Stop, telling which extras to install with, if the Python of the
     service *command* cannot import what it serves with (its *dashboard*'s
     too)."""
-    modules = SERVICE_IMPORTS + (f", {LOCAL_IMPORTS}" if local else "") + \
+    modules = f"{SERVICE_IMPORTS}, {LOCAL_IMPORTS}" + \
         (f", {DASHBOARD_IMPORTS}" if dashboard else "")
-    extras = (LOCAL_EXTRAS if local else "--extra apps") + \
-        (" --extra dashboard" if dashboard else "")
+    extras = LOCAL_EXTRAS + (" --extra dashboard" if dashboard else "")
     result = subprocess.run(
         [command[0], "-c", f"import {modules}"], capture_output=True,
         text=True, env=service_environment(command[0]), cwd="/",

@@ -763,6 +763,11 @@ Unreleased
 
 **Performance:**
 
+- XRewrite tests a new rewriting for containment (#1642) only against the
+  queries found whose predicates all occur in it, looked up by predicate:
+  the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
+  200 s since #1642, 4 s before, and takes 5 s, with the same rewritings.
+
 - The lifted solvers decline a query whose conversion to a normal form, or
   whose inclusion–exclusion, would make more than ``max_expansion_terms``
   formulas (64, ``[PROBABILISTIC_SOLVER]`` of the configuration), before
@@ -983,8 +988,32 @@ Unreleased
 - The contributing guide has a *Code Rules* section (smallest change, reuse,
   walkers, minimal patterns, no private imports, bugs fixed with brute-force
   tests, lifting documented, defaults in configuration).
+- The documentation has two tracks, *Using NeuroLang* and *Developing
+  NeuroLang*, each with its own page and menu entry. New pages: *Architecture*
+  (the packages and the path of a query) and *The Expression System and its
+  Walkers*. The REPL server's checkout section moved from the contributing
+  guide to *Serving the REPL*. A page for guests of the online server
+  (*Using NeuroLang online*) is new, and the install page now sets up the
+  query assistant.
   
 **Changes:**
+
+- The REPL no longer runs in the browser, on Pyodide: the Python of a server
+  answers the page, as ``neurolang-repl-serve --local`` did, and the public
+  server, https://neurolang.inria.fr, is where the README and the
+  documentation (the buttons *Run in the browser REPL* too) send.  CI no
+  longer builds the page's bundle (the check *REPL bundle* is gone), and
+  ``neurolang-repl-serve`` has no ``--rebuild``, ``--clear``, ``--pr``,
+  ``--run-id`` nor ``--repo`` (a configuration file naming them is
+  refused); ``--local``, ``--embeddings`` and ``--downloads`` are accepted
+  and do nothing.  The ``tractogram`` key of the engines' configuration, read
+  by the bundle only, is removed.  The login page keeps the ``#`` part of
+  the address it was opened at, so that a button's query reaches the page.
+  The page's *Engine and version* form, with ``?ref=`` and ``?repo=``, is
+  gone, and ``?engine=full`` falls back to the default engine.  A bare
+  ``neurolang-repl-serve`` needs ``--extra tui --extra llm`` (without them it
+  exits with a message naming them, and a service started before this change
+  needs its environment synced with them to restart).
 
 - **Breaking:** the SQUALL controlled English is deprecated and removed, with
   its grammar and parser (``neurolang.frontend.datalog.squall``,

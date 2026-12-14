@@ -107,6 +107,10 @@ test("the fields of the login page draw their border with --control", () => {
   assert.match(login, /input, textarea \{[^}]*border: 1px solid var\(--control\)/);
 });
 
+test("the login page's next() keeps the # part of the address it was opened at", () => {
+  assert.match(login, /function next\(\) \{[^}]*target\.hash \|\| location\.hash/);
+});
+
 // The behaviour of the page's script, read as text (its modules need a browser).
 const script = readFileSync(new URL("repl.js", dir), "utf8");
 const tableView = readFileSync(new URL("table_view.js", dir), "utf8");

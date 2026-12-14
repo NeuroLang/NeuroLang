@@ -1,5 +1,5 @@
 """
-What the users of ``neurolang-repl-serve --local --users FILE
+What the users of ``neurolang-repl-serve --users FILE
 --activity-db DB`` do: the starts and ends of their sessions, and each
 input they run, with its result as text, how long it took, the CPU time
 and the memory of its session's process, in the SQLite database *DB*.

@@ -562,7 +562,7 @@ def test_disconnectome7t_engines_load_the_files_they_download():
 
     ns = get_engine_config("neurosynth_disconnectome7t")
     store = get_engine_config("neurostore_disconnectome7t")
-    for key in ("downloads", "tractogram", "questions"):
+    for key in ("downloads", "questions"):
         assert ns[key] == store[key]
     files = {f"{d['dest']}/{d.get('name', d['url'].rsplit('/', 1)[-1])}"
              for d in ns["downloads"]}
@@ -572,7 +572,6 @@ def test_disconnectome7t_engines_load_the_files_they_download():
                  "tracts/disconnectome7t/disconnectome7t_wmparc.nii.gz",
                  "tracts/fs/FreeSurferColorLUT.txt"):
         assert path in files and f'"{path}"' in "\n".join(tail)
-    assert ns["tractogram"]["path"] in files
     texts = " ".join(get_acknowledgements("neurosynth_disconnectome7t"))
     assert "Disconnectome7T" in texts and "Human Connectome" in texts
 

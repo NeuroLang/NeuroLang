@@ -1,58 +1,37 @@
 """
-Serve the REPL in the browser on this machine.
+Serve the REPL in the browser on this machine, with NeuroLang in its Python.
 
-The page (``doc/_static/repl``) is static: Python runs in the browser, on
-Pyodide. This script puts it, with the logo, in SITE, builds its bundle
-there with ``make_repl_bundle.py`` (NeuroLang's wheels and the engine's
-data; once, or again with ``--rebuild``, or from nothing with ``--clear``,
-which first removes the bundle built before), and serves SITE on this
-machine, telling the browser not to cache, so that a rebuild is seen on
-reload.
-The browser still loads Pyodide from its CDN.
+The page (``doc/_static/repl``) is static: this script puts it, with the
+logo, in SITE/local, with a ``bundle.json`` telling it to have this server
+answer, and serves SITE on this machine, telling the browser not to cache.
+The page's worker (``local_worker.js``) sends what it is asked to this
+server, which builds the engine from DIR (``neurolang_data`` by default, as
+``neurolang-query``), with all of its analyses unless ``--light``, and runs
+the REPL (``neurolang_apps.utils.tui.local_backend``).
 
 Usage, from a checkout::
 
-    uv run --extra apps neurolang-repl-serve [--port 8766] [--rebuild]
-        [--engine NAME ...] [--clear]
-        [--embeddings DIR] [--site SITE] [--no-browser]
-        [--host 0.0.0.0 --server-name NAME ...]
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
+        [--port 8766] [--data-dir DIR] [--resolution MM] [--light]
+        [--engine NAME ...] [--no-prepare] [--default-engine NAME]
+        [--site SITE] [--no-browser] [--host 0.0.0.0 --server-name NAME ...]
 
-the command of the workspace's root project, or ``python -m serve_repl``.
+the command of the workspace's root project, or ``python -m serve_repl``
+(``--local``, which older configurations and services give, does nothing).
 The page offers the engines ``neurosynth_iit`` (Neurosynth with the tracts
 of the IIT atlas, which it starts with), ``neurosynth``, ``neurostore`` and
 ``neurostore_iit`` (NeuroStore with the same tracts; a select at its top, or
-``?engine=neurostore``): the bundle has the data of
-all, unless
-``--engine`` names the ones to build, and is built again when it lacks one that
-is asked for. What the engines download (atlases, templates, studies) is
-kept in ``--downloads`` (by default ``~/.cache/neurolang/repl-downloads``),
-for the next build. It opens the page in the browser. The text embeddings of
-``query_similarity`` are kept in ``--embeddings`` (by default
-``~/.cache/neurolang/repl-embeddings``): the bundle has them if they are
-there, or if torch is installed to make them (``--extra embeddings``),
-which takes a while the first time; otherwise the page goes without.
-
-The REPL with NeuroLang in the Python of this machine::
-
-    uv run --extra apps --extra tui --extra llm neurolang-repl-serve --local
-        [--data-dir DIR]
-        [--resolution MM] [--light] [--engine NAME ...] [--no-prepare]
-        [--default-engine NAME]
-
-builds no bundle: the page's worker sends what it is asked to this server,
-which builds the engine from DIR (``neurolang_data`` by default, as
-``neurolang-query``), with all of its analyses unless ``--light``, and runs
-the REPL (``neurolang_apps.utils.tui.local_backend``). It builds each
-engine once, in a process of its own, unless ``--no-prepare``: what it
-downloads and the tables it finds are kept in DIR, so that a session
-starts from them, without the network. Without ``--users`` it does so
-before serving; with it, it serves at once and prepares the engines
-meanwhile, a session of one not yet prepared waiting for it. The page starts with
-``--default-engine``; the admin console turns engines off and chooses
-another (:class:`EngineChoice`). The page is the same,
-in SITE/local, and it is as fast, and has as much memory, as this machine.
-It serves this machine only, unless ``--host``: anyone it serves can run
-queries, and save files, in its Python.
+``?engine=neurostore``), unless ``--engine`` names the ones to offer. It
+opens the page in the browser. The server builds each engine once, in a
+process of its own, unless ``--no-prepare``: what it downloads and the
+tables it finds are kept in DIR, so that a session starts from them, without
+the network. Without ``--users`` it does so before serving; with it, it
+serves at once and prepares the engines meanwhile, a session of one not yet
+prepared waiting for it. The page starts with ``--default-engine``; the
+admin console turns engines off and chooses another
+(:class:`EngineChoice`). The page is as fast, and has as much memory, as
+this machine. It serves this machine only, unless ``--host``: anyone it
+serves can run queries, and save files, in its Python.
 
 Without a password, the server answers only the requests sent to
 ``localhost``, ``127.0.0.1``, ``::1``, ``--host`` (unless ``0.0.0.0`` or
@@ -62,34 +41,24 @@ rebinding), is refused. Those of the network need ``--server-name`` with the
 name or the address they use (``--host 0.0.0.0 --server-name
 repl.lab.org``).
 
-The REPL of a pull request, built by its CI::
-
-    uv run --extra apps neurolang-repl-serve --pr N
-    uv run --extra apps neurolang-repl-serve --run-id ID
-
-builds nothing: it downloads the site (the documentation and the REPL) that
-the documentation's workflow uploaded for the latest run of pull request N
-(the artifact ``repl-pr-N``), or for the run ID, into SITE/pr-N (or
-SITE/run-ID), unless it is there already, and serves it. It needs the
-GitHub CLI, ``gh``, logged in (``gh auth login``).
-
 HTTPS, with a certificate and its private key in PEM files (the key may be
 in the certificate's file; its passphrase, if any, on the first line of
 ``--key-password-file``, else asked in a terminal)::
 
-    uv run --extra apps neurolang-repl-serve --cert CERT.pem [--key KEY.pem]
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
+        --cert CERT.pem [--key KEY.pem]
         [--key-password-file FILE]
 
 A password, on the first line of FILE (not on the command line; as it is,
 but for its line ending, as the passphrase of ``--key-password-file``), that
 the browser asks every visitor for (HTTP Basic, any user name; with ``--cert``
-unless on this machine only); with ``--local``, the key of the AI assistant
-that those with the password use, unless their page gives one: the
+unless on this machine only); the key of the AI assistant that those with
+the password use, unless their page gives one: the
 NAME=VALUE lines of ENV (the variable that the provider's ``api_key_env``
 names, in ``~/.config/neurolang/llm.yaml``, e.g. ``ALBERT_API_KEY=...``),
 put in the server's environment, so that the key never reaches a browser::
 
-    uv run --extra apps --extra tui --extra llm neurolang-repl-serve --local
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
         --cert CERT.pem --key KEY.pem --password-file FILE [--env-file ENV]
 
 The site's main page, ``/``, leads to the REPL (unless the site has its own,
@@ -101,9 +70,9 @@ YAML file of their password hashes (``--hash-password`` prints one;
 ``--set-key NAME VARIABLE``, ``--set-group-key GROUP VARIABLE``,
 ``--remove-user`` and ``--list-users`` change it from the command line)
 and, for each user or group, the variables of their sessions (``env``: the
-key of their assistant; a user's own over their group's). With
-``--local``, each tab of a user has a session of its own, in a process
-forked from that of the builder of its engine, which builds it once
+key of their assistant; a user's own over their group's). Each tab of a
+user has a session of its own, in a process forked from that of the builder
+of its engine, which builds it once
 (``neurolang_apps.utils.tui.sessions``), at most ``--max-sessions`` at once,
 ended after ``--idle-minutes`` unused. Each user changes their password at
 ``/account``. The users of the group ``admin``
@@ -119,19 +88,23 @@ server, which ends the sessions.
 As a service of this user, started now and at each login, serving as the
 other options say::
 
-    uv run --extra apps neurolang-repl-serve --daemon install [OPTIONS]
-    uv run --extra apps neurolang-repl-serve --daemon reinstall [OPTIONS]
-    uv run --extra apps neurolang-repl-serve --daemon remove
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
+        --daemon install [OPTIONS]
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
+        --daemon reinstall [OPTIONS]
+    uv run --extra apps --extra tui --extra llm neurolang-repl-serve
+        --daemon remove
 
 a unit of systemd's user manager (``~/.config/systemd/user/``; ``loginctl
 enable-linger`` keeps it running after logout), or a launchd agent on macOS
-(``~/Library/LaunchAgents/``). ``install`` builds the bundle first, here;
-the service runs ``python -m serve_repl`` with the Python of the environment
-installing it (``uv run``'s ``.venv/bin/python``), or ``--python PATH``
-(a name is looked for in the PATH), and its PATH, with no browser and the
+(``~/Library/LaunchAgents/``). ``install`` checks first that the Python can
+serve; the service runs ``python -m serve_repl`` with the Python of the
+environment installing it (``uv run``'s ``.venv/bin/python``), or
+``--python PATH`` (a name is looked for in the PATH), and its PATH, with no
+browser and the
 paths made absolute; the other variables of this shell (API keys...) it
 does not get. The service installed before is removed by ``reinstall``
-only once the new one's bundle is built and its Python can serve; if the
+only once the new one's Python is checked to serve; if the
 service manager fails, the service is removed and the error told.
 ``remove`` needs no other option. A port below 1024 needs a service of the
 system, which this does not install.
@@ -160,17 +133,14 @@ from .config import (  # noqa: F401
     MCP_FILE_TYPES, DASHBOARD_PREFIX, LOGIN_COOKIE, LOGIN_DAYS, GUEST_PREFIX,
     GUEST_GROUP, WELCOME_MAX, BRING_KEY_ENV, ASSISTANT_ENV, OWN_KEY_ENV, PRICES_ENV,
     ASSISTANTS_ENV, CLAUDE_CODE, MULTI_USER_ENV, SHORTEST_PASSWORD,
-    DEFAULT_EMBEDDINGS, DEFAULT_DOWNLOADS, DEFAULT_UPLOADS,
-    DEFAULT_MCP_RESULTS, REPOSITORY, ARTIFACTS, RUN_FILE, write_json,
+    DEFAULT_UPLOADS, DEFAULT_MCP_RESULTS, write_json,
     read_file, read_password, NOT_CONFIGURED, read_config, SECRETS,
     read_secrets, read_env_file, endpoints_path, SPARQL_RECORDS, PRESET_FIELDS, SIGN_UP_NOTE,
     CALL_LIMITS)
 from .preparation import (  # noqa: F401
-    bundle_script, bundle_engines, built_engines, build_bundle, prepare_site,
-    copy_page, _prepare_engine, _prepare_in_child, prepare_engines,
-    Preparation, prepare_local_site, engines_path, EngineChoice,
-    feedback_target, gh, latest_run, run_artifact, download_site, fetch_site,
-    AllowedEndpoints)
+    bundle_script, bundle_engines, copy_page, _prepare_engine,
+    _prepare_in_child, prepare_engines, Preparation, prepare_local_site,
+    engines_path, EngineChoice, feedback_target, AllowedEndpoints)
 from .accounts import (  # noqa: F401
     SCRYPT, hash_password, _verify, _checked, _unknown, check_password, _env,
     read_users_file, read_users, Users, _mcp_digest)
