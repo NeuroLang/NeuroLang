@@ -2498,6 +2498,7 @@ def test_solve_all_has_what_the_rewriting_gives_a_predicate_with_facts():
     answer = nl.execute_datalog_program("ans(x) :- Unit(x)")
     assert set(nl.solve_all()["Unit"]) == set(answer) == {
         ("Bio",), ("Physics",)
+    }
 
 
 def test_a_variable_equal_to_two_constants_holds_of_no_value():
