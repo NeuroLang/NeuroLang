@@ -123,16 +123,19 @@ assistant_guidance: >
   (anatomy, disorders, populations, stimuli).  A topic given as a
   description uses its own words with similar_study (no stored value
   holds them: do not look for them with search_values), with their
-  titles from study_title; for the brain of a text, a rule of yours
-  about(s) :- similar_study('text', s), selected_study(s) (or
-  cogat_definition('concept', d) joined with similar_study(d, s)),
-  then p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) &
-  selected_study(s)) // about(s), and lift == pat / pa with p_active,
-  or uniformity == pat / pbar with p_any_voxel_about(PROB) :-
-  (activated(i, j, k, s) & selected_voxel(i, j, k) & selected_study(s))
-  // about(s).  The text reaches similar_study from the queried rule
-  itself, as in about(s) above, or with a rule of yours taking the text
-  as its first argument, close(q,
+  titles from study_title; for the brain of a text, the text is carried
+  as the first argument q of the probabilistic rules, p_active_about(q, i, j, k, PROB) :-
+  (activated(i, j, k, s) & selected_study(s)) // (similar_study(q, s) &
+  selected_study(s)), with q coming from the consuming rule, as
+  cogat_definition('concept', q) or a text constant, written once; the
+  condition stays inline: never condition a PROB rule on a rule of
+  yours such as about(s), which is several times slower.  Then lift ==
+  pat / pa with p_active, or uniformity == pat / pbar with
+  p_any_voxel_about(q, PROB) :- (activated(i, j, k, s) &
+  selected_voxel(i, j, k) & selected_study(s)) // (similar_study(q, s) &
+  selected_study(s)).  The text reaches similar_study from the queried
+  rule itself or with a rule of yours taking the text as its first
+  argument, close(q,
   s) :- similar_study(q, s), selected_study(s), then p(q, l, PROB) :-
   active(l, s) // close(q, s); inside another rule the text is not
   known and the query fails (a rule that names the text itself, with a
@@ -177,16 +180,21 @@ assistant_guidance: >
   p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k),
   some_hit(i, j, k) :- p_active_t(i, j, k, pat), so that the family is
   all the voxels.  For a concept by its definition, or a text, the
-  studies of the term are a rule of their own, about(s) :-
-  cogat_definition('concept', d), similar_study(d, s),
-  selected_study(s) (similar_study('text', s) for a text), written
-  once, in place of term_in_study(s, 'term') & selected_study(s) in
-  P(T) and P(A_v | T) only (about(s) already contains
-  selected_study(s), so the rules become p_about(PROB) :- about(s) and
-  p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) &
-  selected_study(s)) // about(s)).  An empty about(s) gives an empty
-  map: then say the text is about no study.  To list the studies,
-  ans(s, title) :- about(s), study_title(s, title).  The z-score of a
+  text is carried as the first argument q of the probabilistic rules,
+  in place of term_in_study(s, 'term') & selected_study(s):
+  p_about(q, PROB) :- similar_study(q, s) & selected_study(s),
+  p_active_about(q, i, j, k, PROB) :- (activated(i, j, k, s) &
+  selected_study(s)) // (similar_study(q, s) & selected_study(s)) and
+  some_hit(q, i, j, k) :- p_active_about(q, i, j, k, pat).  q comes
+  from the consuming rule, as cogat_definition('concept', q) or a text
+  constant, written once; the condition stays inline: never condition
+  a PROB rule on a rule of yours such as about(s), which is several
+  times slower.  The p = 1 rule is p_voxel(i, j, k, 1.0) :-
+  cogat_definition('concept', q), p_active(i, j, k, pa), ~some_hit(q,
+  i, j, k) (or with the text constant).  An empty similar_study gives
+  an empty map: then say the text is about no study.  To list the
+  studies, ans(s, title) :- similar_study('text', s), study_title(s, title).
+  The z-score of a
   voxel is z == pvalue_zscore(p) of its p-value (not of p_fdr), exact
   (infinite for a p-value that underflowed to 0, so no guard (p > 0));
   never an approximation of the normal quantile written in the query,
