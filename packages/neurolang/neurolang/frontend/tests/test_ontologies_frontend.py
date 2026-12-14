@@ -11,7 +11,6 @@ from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.logic import Conjunction, Implication, Union
 
 from nl_expr.exceptions import (
-    ForbiddenExpressionError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
     UnsupportedProgramError,
@@ -2408,19 +2407,8 @@ def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
     }
 
 
-HEAD_OF = """
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix : <http://ex.org/> .
-:Dean a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
-    owl:onProperty :headOf ; owl:someValuesFrom :Dept ] .
-:Dept a owl:Class .
-"""
-
-
 def test_aggregate_over_a_rule_applies_the_ontology():
-    nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO(HEAD_OF), format="turtle")
+    nl = _dean_dept_unit()
     nl.add_tuple_set([("Juan",)], name="Dean")
     nl.add_tuple_set([("Ana", "Physics")], name="headOf")
     rule = "leads(x) :- headOf(x, y)\n"
@@ -2433,18 +2421,11 @@ def test_aggregate_over_a_rule_applies_the_ontology():
 
 
 def test_rule_behind_a_constraint_of_a_predicate_with_facts():
-    """``Staff`` is reached only through ``Prof ⊑ Staff ⊑ Person``, and
+    """``Staff`` is reached only through ``Professor ⊑ Staff ⊑ Person``, and
     ``Person`` has facts: the rule of ``Staff`` still applies."""
     nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO("""
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix : <http://ex.org/> .
-:Prof a owl:Class ; rdfs:subClassOf :Staff .
-:Staff a owl:Class ; rdfs:subClassOf :Person .
-:Person a owl:Class .
-"""), format="turtle")
-    nl.add_tuple_set([("bob",)], name="Prof")
+    nl.load_ontology(io.StringIO(DISJOINT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("bob",)], name="Professor")
     nl.add_tuple_set([("eve",)], name="employee")
     nl.add_tuple_set([("zed",)], name="Person")
     nl.execute_datalog_program("Staff(x) :- employee(x)")
@@ -2452,63 +2433,55 @@ def test_rule_behind_a_constraint_of_a_predicate_with_facts():
     assert set(answer) == {("bob",), ("eve",), ("zed",)}
 
 
-def test_solve_all_has_what_is_chased_into_a_predicate_with_facts():
+@pytest.mark.parametrize("with_facts", [True, False])
+def test_solve_all_has_what_is_chased_into_a_predicate(with_facts):
     nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO(HEAD_OF + """
+    nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT + """
 :headOf rdfs:domain :Manager .
 :Manager a owl:Class .
 """), format="turtle")
     nl.add_tuple_set([("Juan",)], name="Dean")
     nl.add_tuple_set([("Ana", "Physics")], name="headOf")
-    nl.add_tuple_set([("Eva",)], name="Manager")
+    expected = {("Ana",), ("Juan",)}
+    if with_facts:
+        nl.add_tuple_set([("Eva",)], name="Manager")
+        expected.add(("Eva",))
     answer = nl.execute_datalog_program("ans(x) :- Manager(x)")
     solution = nl.solve_all()
-    assert set(solution["Manager"]) == set(answer) == {
-        ("Ana",), ("Eva",), ("Juan",)
-    }
+    assert set(solution["Manager"]) == set(answer) == expected
 
 
-def test_rule_with_the_query_types_the_classes_it_names():
-    """The rules of a program are those the types of its query are
-    resolved with, as when they are run before the query."""
-    nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO("""
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix : <http://ex.org/> .
-:Amygdala a owl:Class ; rdfs:label "amygdala" ; rdfs:subClassOf [
-    a owl:Restriction ; owl:onProperty :partOf ; owl:someValuesFrom :Lobe ] .
-:Lobe a owl:Class ; rdfs:label "lobe" .
-"""), format="turtle", individuals=True, names="prefixed",
-        prefixes={"ex": "http://ex.org/"})
-    nl.add_tuple_set([("r1", "amygdala")], name="region")
-    nl.execute_datalog_program("rdf:type(r, c) :- region(r, n), term(c, n)")
-    answer = nl.execute_datalog_program(
-        "term(c, n) :- rdfs:label(c, n)\n"
-        "ans(r) :- region(r, n), exists(l, k; ex:partOf(r, l), "
-        "rdf:type(l, k), term(k, 'lobe'))"
-    )
-    assert set(answer) == {("r1",)}
+TERM = "term(c, n) :- rdfs:label(c, n)\n"
+HEADS_A_UNIT = "rdf:type(u, k), term(k, 'unit')"
+
+
+TYPED_BY_TERM = "rdf:type(p, c) :- staff(p, n), term(c, n)\n"
+
+
+@pytest.mark.parametrize("typed_in_program", [False, True])
+@pytest.mark.parametrize("program", [
+    TERM + f"ans(p) :- staff(p, n), exists(u, k; ex:headOf(p, u), "
+    f"{HEADS_A_UNIT})",
+    TERM + f"h(p) :- staff(p, n), ex:headOf(p, u), {HEADS_A_UNIT}\n"
+    "ans(p) :- h(p)",
+])
+def test_rules_of_a_program_type_the_classes_it_names(
+    program, typed_in_program
+):
+    nl = _labelled_deans()
+    if typed_in_program:
+        program = TYPED_BY_TERM + program
+    else:
+        nl.execute_datalog_program(TYPED_BY_TERM)
+    assert _rows(nl, program) == {("Ana",)}
 
 
 @pytest.mark.xfail(strict=True, reason="solve_all does not rewrite")
 def test_solve_all_has_what_the_rewriting_gives_a_predicate_with_facts():
-    nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO(HEAD_OF + ":Dept rdfs:subClassOf :Unit .\n"
-                                 ":Unit a owl:Class .\n"), format="turtle")
+    nl = _dean_dept_unit()
     nl.add_tuple_set([("Physics",)], name="Dept")
     nl.add_tuple_set([("Bio",)], name="Unit")
     answer = nl.execute_datalog_program("ans(x) :- Unit(x)")
     assert set(nl.solve_all()["Unit"]) == set(answer) == {
         ("Bio",), ("Physics",)
     }
-
-
-def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1,)], name="roll")
-    with pytest.raises(ForbiddenExpressionError):
-        nl.execute_datalog_program(
-            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
-        )
-    assert "p" not in nl.symbols

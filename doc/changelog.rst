@@ -713,15 +713,14 @@ Unreleased
 - The rule of a class, or the constraints of a predicate, that a query
   reaches only through the constraints of a predicate with facts are no
   longer left out of the rewriting.
-- ``solve_all()`` has, for a predicate with facts, what the constraints
-  chased on its facts derive into it (``headOf rdfs:domain Manager``).
-  What a subclass gives it through the rewriting (``Dept ⊑ Unit``) is
-  still only in a query on it.
-- A rule in the program of a query that names classes with ``rdf:type``
-  (``term(c, n) :- rdfs:label(c, n)``, then ``rdf:type(l, k), term(k,
-  'lobe')``) is run before the query's types are resolved, as when written
-  in an earlier call (part of #1668: a *rule* of the program that names
-  classes with ``rdf:type`` is still resolved before the others).
+- ``solve_all()`` has what the constraints chased on the facts of a
+  predicate derive into it (``headOf rdfs:domain Manager``), with or without
+  facts of its own.  What a subclass gives it through the rewriting
+  (``Dept ⊑ Unit``) is still only in a query on it.
+- A rule of the program of a query, or of a rule, that names classes with
+  ``rdf:type`` (``term(c, n) :- rdfs:label(c, n)`` for ``rdf:type(l, k),
+  term(k, 'lobe')``) is run before their types are resolved, as when
+  written in an earlier call (#1668).
 - The ontology rewriter only chases, on named values, a full constraint
   whose body has an atom of its head's predicate with a variable out of
   the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑

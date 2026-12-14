@@ -720,22 +720,34 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _typed_rules(self, rules):
         """The ``rules`` of a program, those with an ``rdf:type`` atom in
         their body translated to Datalog and with the classes they name
-        (:meth:`_resolve_types`), with the rules they need."""
+        (:meth:`_resolve_types`), resolved with the program's other rules,
+        with the rules they need."""
+        rules = list(rules)
         if self._type_predicate is None:
-            return list(rules)
-        typed = []
-        for rule in rules:
-            if not isinstance(rule, Implication) or self._type_predicate not in {
+            return rules
+        typed = [
+            isinstance(rule, Implication) and self._type_predicate in {
                 getattr(atom.functor, "name", None)
                 for atom in extract_logic_atoms(rule.antecedent)
                 if hasattr(atom, "functor")
-            }:
-                typed.append(rule)
-                continue
-            translated, needed = rule_to_datalog(rule, self.symbol_table)
-            resolved, more = self._resolve_types(translated)
-            typed += [resolved] + needed + more
-        return typed
+            }
+            for rule in rules
+        ]
+        if not any(typed):
+            return rules
+        resolved_rules = []
+        with self.scope:
+            self._walk_program(
+                [rule for rule, t in zip(rules, typed) if not t]
+            )
+            for rule, t in zip(rules, typed):
+                if not t:
+                    resolved_rules.append(rule)
+                    continue
+                translated, needed = rule_to_datalog(rule, self.symbol_table)
+                resolved, more = self._resolve_types(translated)
+                resolved_rules += [resolved] + needed + more
+        return resolved_rules
 
     def _resolve_types(self, rule):
         """
@@ -1775,9 +1787,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                 self.program_ir.add_extensional_predicate_from_tuples(
                     functor, empty_relation(arity).value
                 )
-            yield (by_head.keys() | dead.keys()) - {
-                rule.consequent.functor for rule in rules.formulas
-            }, copies
+            yield frozenset(
+                symbol for symbol in (by_head.keys() | dead.keys()) - {
+                    rule.consequent.functor for rule in rules.formulas
+                }
+                if symbol.is_fresh
+            ), copies
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
@@ -1946,6 +1961,7 @@ class NeurolangPDL(QueryBuilderDatalog):
     )
     def _rewrite_det_idb(self, det_idb, holds, stored):
         """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
+        Returns the rewriting and the copies of ``chase_rules``.
 
         Only the constraints whose antecedent can hold, from their
         predicates ``holds`` with facts or rules, are used. ``stored`` are
@@ -1987,7 +2003,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """Xrewrite with the constraints that can hold, those without
         existential variables only on values they introduce; the chase
         applies the latter, as rules, to the named values, with the
-        rewritings of those that project a variable out."""
+        rewritings of those that project a variable out. Returns the
+        rewriting and the copies of ``chase_rules``."""
         constraints = self._constraints_that_can_hold(holds)
         rewrite = OntologyRewriter(
             Union(sum((
