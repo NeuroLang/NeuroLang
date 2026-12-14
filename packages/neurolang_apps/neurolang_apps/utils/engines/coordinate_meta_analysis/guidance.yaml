@@ -149,8 +149,8 @@ assistant_guidance: >
   FWE, FDR, multiple comparisons) is the exact test of Fisher, not a
   resampling.  Write its probabilistic rules in the query, over
   activated, selected_study and the studies of the term, term_in_study(s,
-  'term') (or similar_study(q, s) for a text), never the engine's
-  predefined p_a, p_a_given_t or p_term, so that every value is in view:
+  'term'), never the engine's predefined p_a, p_a_given_t or p_term (nor
+  p_a_given_similar), so that every value is in view:
   P(A_v) as p_active(i, j, k, PROB) :- activated(i, j, k, s) &
   selected_study(s), P(T) as p_t(PROB) :- term_in_study(s, 'term') &
   selected_study(s), P(A_v | T) as p_active_t(i, j, k, PROB) :-
@@ -168,7 +168,16 @@ assistant_guidance: >
   study of the term have no p_active_t row: give them p = 1 with
   p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k),
   some_hit(i, j, k) :- p_active_t(i, j, k, pat), so that the family is
-  all the voxels.
+  all the voxels.  For a concept by its definition, or a text, the
+  studies of the term are a rule of their own, about(s) :-
+  cogat_definition('concept', d), similar_study(d, s),
+  selected_study(s) (similar_study('text', s) for a text), written
+  once, in place of term_in_study(s, 'term') in the three rules, and
+  say in the answer that similar_study keeps the closest 5% of the
+  studies.  The z-score of a p-value is z == pvalue_zscore(p), exact
+  (infinite for a p-value that underflowed to 0, so no guard (p > 0)):
+  never an approximation of the normal quantile written in the query,
+  and never a number.
   Do not use a permutation test (RESAMPLE[perm_studies, ...]), which
   is only an option of the tutorial: it takes minutes and cannot give
   a p-value under 1 / (replicates + 1).

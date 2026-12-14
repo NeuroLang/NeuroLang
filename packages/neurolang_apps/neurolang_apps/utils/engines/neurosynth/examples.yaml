@@ -17,6 +17,9 @@
 # default, first below, as Neurosynth does) or, the stricter option,
 # Bonferroni (p_fwe = p * m, m the voxels of p_active) for the family-wise
 # error.  No number is written in the query: the studies are counted in it.
+# A concept by its definition (the last example) restricts the studies by a
+# rule of its own, about(s), written once, and the z-score of a p-value is
+# the builtin pvalue_zscore.
 assistant_examples:
   - question: Where in the brain is pain significant, controlling the false discovery rate at 5%?
     datalog: |-
@@ -41,3 +44,16 @@ assistant_examples:
       p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
       n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
       ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
+
+  - question: Which voxels are significantly associated with theory of mind, by its definition in the Cognitive Atlas, at a false discovery rate of 5%? Give their z-score.
+    datalog: |-
+      about(s) :- cogat_definition('theory of mind', d), similar_study(d, s), selected_study(s)
+      p_active(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)
+      p_about(PROB) :- about(s)
+      p_active_about(i, j, k, PROB) :- (activated(i, j, k, s) & selected_study(s)) // about(s)
+      n_studies(count(s)) :- study(s)
+      some_hit(i, j, k) :- p_active_about(i, j, k, pat)
+      p_voxel(i, j, k, p) :- p_active_about(i, j, k, pat), p_active(i, j, k, pa), p_about(pt), n_studies(n_all), (p == hypergeometric_pvalue(pat * pt * n_all, n_all, pa * n_all, pt * n_all))
+      p_voxel(i, j, k, 1.0) :- p_active(i, j, k, pa), ~some_hit(i, j, k)
+      fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
+      ans(i, j, k, z, p_fdr) :- p_voxel(i, j, k, p), fdr_table(f), (p_fdr == fdr_adjusted(f, p)), (p_fdr <= 0.05), (z == pvalue_zscore(p))
