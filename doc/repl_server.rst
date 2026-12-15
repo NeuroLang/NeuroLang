@@ -880,6 +880,14 @@ Claude Code::
   users file (``mcp_token``), so it outlives the server's restarts. A new
   one replaces it, and *Revoke it* removes it. ``/mcp`` takes no cookie,
   only the token; neither goes to the session.
+- **Signing in** is also done by clients that ask for it, such as the
+  connectors of Claude (*Settings*, *Connectors*, *Add custom connector*,
+  with the address ``https://HOST/mcp``): the server answers the OAuth 2.1
+  sign-in of the MCP specification (with PKCE, no client secret), the user
+  logs in as to the REPL and lets the client in on a page, and the client
+  gets a token of its own. A user may have several of them (the oldest goes
+  after the eighth); *Revoke it* takes them all back, and the account page's
+  token stays. A guest has no account, so no token.
 - **The session** is a session of the user's like a tab's (it counts in
   ``--max-sessions`` and ends unused after ``--idle-minutes``), on the
   default engine, or another of the page's with ``/mcp?engine=NAME``; its

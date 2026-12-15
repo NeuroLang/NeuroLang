@@ -19,6 +19,11 @@ Unreleased
 
 **New features:**
 
+- REPL server: with ``--mcp``, MCP clients that sign in with OAuth, such as
+  the custom connectors of claude.ai, can add the server (OAuth 2.1 with
+  PKCE, the user's REPL login, a token of the client's own); the token of
+  the account page still serves Claude Code's ``--header``.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity

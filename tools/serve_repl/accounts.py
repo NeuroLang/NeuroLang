@@ -14,7 +14,8 @@ from pathlib import Path
 from . import orcid
 from .config import (
     ASSISTANT_ENV, OWN_KEY_ENV, PRICES_ENV, ASSISTANTS_ENV, CLAUDE_CODE,
-    SHORTEST_PASSWORD, GUEST_PREFIX, GUEST_GROUP, WELCOME_MAX, write_json)
+    SHORTEST_PASSWORD, GUEST_PREFIX, GUEST_GROUP, WELCOME_MAX, OAUTH_TOKENS,
+    write_json)
 from .assistant import (
     _read_assistant, _assistants, _store_assistants, _label, _change_assistant,
     _change_budget, _change_env, key_status)
@@ -591,37 +592,46 @@ class Users:
 
     def mcp_user(self, token: str):
         """Return the user whose MCP token is *token*, or None: its hash is
-        kept (mcp_token), compared in constant time."""
+        kept (mcp_token, or mcp_oauth for those of their clients that signed
+        in), compared in constant time."""
         digest = _mcp_digest(token)
         found = None
         for name, entry in self.current().items():
-            if hmac.compare_digest(str(entry.get("mcp_token", "")), digest):
-                found = name
+            for kept in (entry.get("mcp_token", ""),
+                         *entry.get("mcp_oauth", ())):
+                if hmac.compare_digest(str(kept), digest):
+                    found = name
         return found
 
     def has_mcp_token(self, name: str) -> bool:
         return bool(self.current().get(name, {}).get("mcp_token"))
 
-    def new_mcp_token(self, name: str) -> str:
-        """Give *name* a new MCP token, in place of theirs if any, and
-        return it: only its hash is kept."""
+    def new_mcp_token(self, name: str, oauth: bool = False) -> str:
+        """Give *name* a new MCP token, and return it: only its hash is
+        kept. It takes the place of theirs if any, unless it is for a client
+        that signed in (*oauth*): they may have several."""
         token = "nlmcp_" + secrets.token_urlsafe(32)
-        self._set_mcp_token(name, _mcp_digest(token))
+        self._set_mcp_token(name, _mcp_digest(token), oauth)
         return token
 
     def revoke_mcp_token(self, name: str) -> None:
         self._set_mcp_token(name, None)
 
-    def _set_mcp_token(self, name: str, digest) -> None:
+    def _set_mcp_token(self, name: str, digest, oauth: bool = False) -> None:
         with self._changing():
             users = {n: dict(e, env=dict(e["env"]))
                      for n, e in self._users.items()}
             if name not in users:
                 raise ValueError(f"The user {name} does not exist")
-            if digest:
+            if oauth:
+                kept = users[name].get("mcp_oauth", [])
+                users[name]["mcp_oauth"] = [
+                    *kept[max(0, len(kept) + 1 - OAUTH_TOKENS):], digest]
+            elif digest:
                 users[name]["mcp_token"] = digest
-            else:
+            else:  # revoked: those of the clients that signed in too
                 users[name].pop("mcp_token", None)
+                users[name].pop("mcp_oauth", None)
             self._write(users)
 
     def by_orcid(self, orcid_id: str):

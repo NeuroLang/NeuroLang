@@ -3744,6 +3744,115 @@ def test_the_account_page_gives_and_revokes_the_token(mcp_server):
     assert not users.has_mcp_token("ann")
 
 
+def _oauth_request(port, method, path, headers=None, body=None):
+    """The status and the JSON of a request whose body is a form (a client
+    asking for its token) or JSON."""
+    import http.client
+
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    headers = dict(headers or {})
+    if isinstance(body, dict):
+        body, headers["Content-Type"] = json.dumps(body), "application/json"
+    elif body is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    connection.request(method, path, body=body, headers=headers)
+    response = connection.getresponse()
+    data = response.read()
+    connection.close()
+    return response.status, (json.loads(data) if data.startswith(b"{")
+                             else data)
+
+
+def _oauth_code(port, query, who="ann", allow=True):
+    """The address an MCP client is sent back to after the user, logged in
+    as *who*, answers its request for a code."""
+    import urllib.parse
+
+    login = _basic(who * 3, who)
+    asked = dict(urllib.parse.parse_qsl(query))
+    status, _ = _oauth_request(port, "GET", f"/oauth/authorize?{query}", login)
+    assert status == 200
+    status, answer = _oauth_request(
+        port, "POST", "/oauth/authorize", login, {**asked, "allow": allow})
+    return status, answer
+
+
+def test_an_mcp_client_signs_in_with_oauth(mcp_server, serve):
+    import urllib.parse
+
+    port, users, sessions, _ = mcp_server
+    origin = f"http://127.0.0.1:{port}"
+    # where it finds how to sign in, from the 401 of /mcp
+    status, headers = _mcp_post(port, {})
+    assert status == 401 and f'resource_metadata="{origin}/.well-known/' \
+        'oauth-protected-resource"' in headers["WWW-Authenticate"]
+    for path in ("/.well-known/oauth-protected-resource",
+                 "/.well-known/oauth-protected-resource/mcp"):
+        status, resource = _oauth_request(port, "GET", path)
+        assert status == 200 and resource["authorization_servers"] == [origin]
+    status, server = _oauth_request(
+        port, "GET", "/.well-known/oauth-authorization-server")
+    assert status == 200 and server["code_challenge_methods_supported"] \
+        == ["S256"]
+    redirect = "https://claude.ai/api/mcp/auth_callback"
+    status, client = _oauth_request(
+        port, "POST", server["registration_endpoint"][len(origin):], {},
+        {"redirect_uris": [redirect]})
+    assert status == 201 and client["token_endpoint_auth_method"] == "none"
+    # the user lets it in, as a user logged in
+    verifier = "v" * 50
+    query = urllib.parse.urlencode({
+        "response_type": "code", "client_id": client["client_id"],
+        "redirect_uri": redirect, "state": "s1",
+        "code_challenge": serve.oauth.challenge(verifier),
+        "code_challenge_method": "S256"})
+    assert _oauth_request(port, "GET", f"/oauth/authorize?{query}")[0] == 401
+    status, answer = _oauth_code(port, query)
+    assert status == 200 and answer["redirect"].startswith(redirect + "?")
+    given = dict(urllib.parse.parse_qsl(
+        urllib.parse.urlsplit(answer["redirect"]).query))
+    assert given["state"] == "s1"
+    form = urllib.parse.urlencode({
+        "grant_type": "authorization_code", "code": given["code"],
+        "redirect_uri": redirect, "code_verifier": verifier})
+    # not with another verifier, or for another address
+    for wrong in ({"code_verifier": "w" * 50},
+                  {"redirect_uri": "https://evil.example/cb"}):
+        status, body = _oauth_request(port, "POST", "/oauth/token", {}, "&".join(
+            [form, urllib.parse.urlencode(wrong)]))
+        assert status == 400 and body["error"] == "invalid_grant"
+    manual = users.new_mcp_token("ann")
+    status, token = _oauth_request(port, "POST", "/oauth/token", {}, form)
+    assert status == 200 and token["token_type"] == "Bearer"
+    mine = {"Authorization": f"Bearer {token['access_token']}"}
+    assert _mcp_post(port, mine)[0] == 200
+    assert sessions.asked[-1] == ("ann", serve.MCP_TAB)
+    # the token of the account page stays; revoking it takes both
+    assert _mcp_post(port, {"Authorization": f"Bearer {manual}"})[0] == 200
+    users.revoke_mcp_token("ann")
+    assert _mcp_post(port, mine)[0] == 401
+
+
+def test_a_user_may_say_no_to_an_mcp_client_and_its_address_is_checked(
+        mcp_server):
+    port = mcp_server[0]
+    base = "response_type=code&code_challenge=c&code_challenge_method=S256"
+    status, answer = _oauth_code(
+        port, f"{base}&redirect_uri=http://localhost:3000/cb&state=x",
+        allow=False)
+    assert status == 200 and answer["redirect"] == \
+        "http://localhost:3000/cb?state=x&error=access_denied"
+    login = _basic("annannann", "ann")
+    for redirect in ("http://evil.example/cb", "javascript:alert(1)", ""):
+        status, body = _oauth_request(
+            port, "GET", f"/oauth/authorize?{base}&redirect_uri={redirect}",
+            login)
+        assert status == 400 and body["error"] == "invalid_redirect_uri"
+    status, body = _oauth_request(port, "POST", "/oauth/register", {},
+                                  {"redirect_uris": ["http://evil.example"]})
+    assert status == 400
+
+
 def test_the_files_of_mcp_answers_are_for_the_users_logged_in(mcp_server):
     port, _, _, results = mcp_server
     folder = results / ("20261117-120000-" + "ab" * 16) / "a1"

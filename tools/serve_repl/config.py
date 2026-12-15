@@ -102,6 +102,35 @@ MCP_PATH = "/mcp"
 MCP_FILES = "/mcp/files/"
 
 
+# The sign-in of an MCP client that asks for one (OAuth 2.1, as the MCP
+# specification has it, which claude.ai's connectors need): where it finds
+# how, what it asks of the server, the page where the user lets it in, and
+# its page.
+OAUTH_RESOURCE = "/.well-known/oauth-protected-resource"
+
+
+OAUTH_SERVER = "/.well-known/oauth-authorization-server"
+
+
+OAUTH_PATHS = {"register": "/oauth/register", "authorize": "/oauth/authorize",
+               "token": "/oauth/token"}
+
+
+OAUTH_PAGE = Path(__file__).with_name("authorize.html")
+
+
+# What the client asks without a login: the user's is in the code it gives.
+OAUTH_OPEN = (OAUTH_SERVER, OAUTH_PATHS["register"], OAUTH_PATHS["token"])
+
+
+# How many seconds the code of an authorisation is good for, and how many
+# tokens a user may have from their clients at once (the oldest goes).
+OAUTH_CODE_SECONDS = 60
+
+
+OAUTH_TOKENS = 8
+
+
 MCP_TAB = "mcp"
 
 

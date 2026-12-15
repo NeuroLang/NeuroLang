@@ -19,8 +19,9 @@ import traceback
 import urllib.parse
 from pathlib import Path
 
-from . import orcid
+from . import orcid, oauth
 from .config import (
+    OAUTH_RESOURCE, OAUTH_SERVER, OAUTH_PATHS, OAUTH_OPEN, OAUTH_PAGE,
     SIGN_UP_NOTE,
     ADMIN_PAGE, ACTIVITY_PAGE, CHART_JS, ACTIVITY_PATHS,
     ACCOUNT_PAGE, LOGIN_PAGE, MOST_UPLOAD_BYTES, UPLOAD_TYPE, LOGIN_PATHS,
@@ -85,6 +86,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # An MCP client: the user's token, no cookie (so no request of
             # another site's page), whatever the method.
             return self._mcp_authorised()
+        if self.mcp and (path in OAUTH_OPEN or
+                         path.startswith(OAUTH_RESOURCE)):
+            return True  # an MCP client signing in; the user's is a code
         if self.password is None and self.users is None:
             try:
                 host = urllib.parse.urlsplit(
@@ -135,7 +139,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._reply_json(
                 {"error": "an MCP token is needed: create yours on your "
                  "account page (/account)"}, 401,
-                [("WWW-Authenticate", 'Bearer realm="NeuroLang MCP"')])
+                [("WWW-Authenticate",
+                  'Bearer realm="NeuroLang MCP", resource_metadata='
+                  f'"{self._origin()}{OAUTH_RESOURCE}"')])
             return False
         self.user = user
         return True
@@ -172,6 +178,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._health()
         if self.users is not None and path in LOGIN_PATHS:
             return self._guarded(self._login, path)
+        if self._is_oauth(path):
+            return self._guarded(self._oauth, path)
         if path == "/admin" or path.startswith("/admin/"):
             return self._admin(path)
         if path == "/account" or path.startswith("/account/"):
@@ -182,6 +190,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if self.users is not None and path in LOGIN_PATHS:
             return self._guarded(self._login, path)
+        if self._is_oauth(path):
+            return self._guarded(self._oauth, path)
         if path.startswith("/admin/"):
             return self._admin(path)
         if path.startswith("/account/"):
@@ -192,6 +202,80 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """The page of the user's account, ``/account``: who they are, and
         a new password they give themselves (the current one first)."""
         self._guarded(self._account_answer, path)
+
+    def _origin(self) -> str:
+        """The address of this server, as the request has it."""
+        return f"{self._scheme()}://{self.headers.get('Host')}"
+
+    def _is_oauth(self, path: str) -> bool:
+        return self.mcp and (path in (*OAUTH_OPEN, OAUTH_PATHS["authorize"])
+                             or path.startswith(OAUTH_RESOURCE))
+
+    def _oauth(self, path: str):
+        """The sign-in of an MCP client that asks for one (see
+        :mod:`oauth`): what the server tells of itself, a client's
+        registration (told nothing: its redirect addresses are checked each
+        time), the page where the user lets it in, the code that gives, and
+        the token that code is given back for. An error is told by its OAuth
+        code."""
+        origin = self._origin()
+        if path.startswith(OAUTH_RESOURCE):
+            return self._reply_json(oauth.resource_metadata(origin))
+        if path == OAUTH_SERVER:
+            return self._reply_json(oauth.server_metadata(origin))
+        if path == OAUTH_PATHS["register"]:
+            uris = self._body().get("redirect_uris")
+            if not isinstance(uris, list) or not uris:
+                raise ValueError("invalid_redirect_uri")
+            return self._reply_json({
+                "client_id": secrets.token_urlsafe(16),
+                "redirect_uris": [oauth.check_redirect(str(u)) for u in uris],
+                "grant_types": ["authorization_code"],
+                "response_types": ["code"],
+                "token_endpoint_auth_method": "none"}, 201)
+        if path == OAUTH_PATHS["token"]:
+            form = urllib.parse.parse_qs(self._bytes(self.MAX_BODY).decode())
+            given = {key: values[0] for key, values in form.items()}
+            if given.get("grant_type") != "authorization_code":
+                raise ValueError("unsupported_grant_type")
+            user = oauth.code_user(
+                self.login_secret, given.get("code", ""),
+                given.get("redirect_uri", ""),
+                given.get("code_verifier", ""))
+            return self._reply_json({
+                "access_token": self.users.new_mcp_token(user, oauth=True),
+                "token_type": "Bearer"})
+        # the page where the user lets the client in, then their answer
+        if self.user.startswith(GUEST_PREFIX):
+            raise ValueError("a guest has no account to sign in with")
+        if self.command == "GET":
+            query = urllib.parse.parse_qs(
+                urllib.parse.urlsplit(self.path).query)
+            self._authorization({k: v[0] for k, v in query.items()})
+            return self._reply(200, OAUTH_PAGE.read_bytes(),
+                               "text/html; charset=utf-8")
+        asked = self._body()
+        redirect, challenge, state = self._authorization(asked)
+        answer = {"state": state} if state else {}
+        if asked.get("allow"):
+            answer["code"] = oauth.new_code(
+                self.login_secret, self.user, challenge, redirect)
+        else:
+            answer["error"] = "access_denied"
+        return self._reply_json({"redirect": redirect + (
+            "&" if urllib.parse.urlsplit(redirect).query else "?"
+        ) + urllib.parse.urlencode(answer)})
+
+    def _authorization(self, asked: dict) -> tuple:
+        """The redirect address, the PKCE challenge and the state of what a
+        client asks for (a code, S256), or a ValueError telling what is
+        wrong."""
+        if asked.get("response_type", "code") != "code" or \
+                asked.get("code_challenge_method", "S256") != "S256" \
+                or not asked.get("code_challenge"):
+            raise ValueError("invalid_request")
+        return (oauth.check_redirect(str(asked.get("redirect_uri", ""))),
+                str(asked["code_challenge"]), str(asked.get("state", "")))
 
     def _guarded(self, answer, path: str):
         """Answer the request to *path* with *answer*; a ValueError is told
@@ -245,8 +329,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._reply_json({"ok": True})
             return self._reply_json({
                 "token": self.users.new_mcp_token(self.user),
-                "url": f"{self._scheme()}://{self.headers.get('Host')}"
-                       f"{MCP_PATH}",
+                "url": f"{self._origin()}{MCP_PATH}",
             })
         if path == "/account/api/llm" and self.command == "POST":
             if not self.users.own_key(self.user):
