@@ -34,8 +34,12 @@ engines:
         resolution_mm: 2
         yeo_networks: 17
         points: {predicate_name: schaefer_points}
+      # nilearn downloads destrieux2009.tgz from NITRC, which now answers
+      # with a page for humans; the same archive is in
+      # neurolang-hcp-connectivity, tag v2.6 (its atlases/README.md).
       destrieux:
         predicate_name: destrieux
+        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
         points: {predicate_name: destrieux_points}
       tian:
         predicate_name: tian
@@ -599,6 +603,13 @@ engines:
       # and NiMARE do; ``tal`` converts them as Talairach; ``drop`` leaves
       # them out. An engine extending this one can set its own value.
       unknown_space: mni
+      # The Harvard-Oxford cortical atlas (maximum probability, 25%
+      # threshold, 2 mm) of FSL, from NeuroVault's collection 262 (the
+      # file of FSL's data, byte for byte): nilearn's fetcher reads it from
+      # NITRC, which now answers with a page for humans.
+      cortical_atlas:
+        url: https://neurovault.org/media/images/262/HarvardOxford-cort-maxprob-thr25-2mm.nii.gz
+        md5: ef7f44cf12f62dc424b3126fd21074d5
     # The radius of the sphere a peak activates, in millimetres, at every
     # resolution: that of ``activated`` (``{kernel_radius_voxels}``, in
     # voxels of the grid), of the activations of the atlases and of the
@@ -1314,6 +1325,8 @@ engines:
     atlases:
       destrieux:
         predicate_name: destrieux
+        # The archive of nilearn's files, see mni_atlases.
+        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
         description: "Cortical region name and ExplicitVBR geometry"
     datalog_init: |
       left_region(N, R) :- destrieux(N, R), startswith('L ', N)
