@@ -1213,7 +1213,8 @@ class LocalHandler(Handler):
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
-        if path.startswith(("/admin/", "/account/")) or path in LOGIN_PATHS:
+        if path.startswith(("/admin/", "/account/")) or \
+                path in LOGIN_PATHS or self._is_oauth(path):
             return super().do_POST()
         if self.mcp and path == MCP_PATH:
             return self._mcp_request()
