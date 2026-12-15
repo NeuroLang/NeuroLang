@@ -3812,17 +3812,19 @@ def test_an_mcp_client_signs_in_with_oauth(mcp_server, serve):
     given = dict(urllib.parse.parse_qsl(
         urllib.parse.urlsplit(answer["redirect"]).query))
     assert given["state"] == "s1"
-    form = urllib.parse.urlencode({
+    exchange = {
         "grant_type": "authorization_code", "code": given["code"],
-        "redirect_uri": redirect, "code_verifier": verifier})
+        "redirect_uri": redirect, "code_verifier": verifier}
     # not with another verifier, or for another address
     for wrong in ({"code_verifier": "w" * 50},
                   {"redirect_uri": "https://evil.example/cb"}):
-        status, body = _oauth_request(port, "POST", "/oauth/token", {}, "&".join(
-            [form, urllib.parse.urlencode(wrong)]))
+        status, body = _oauth_request(
+            port, "POST", "/oauth/token", {},
+            urllib.parse.urlencode({**exchange, **wrong}))
         assert status == 400 and body["error"] == "invalid_grant"
     manual = users.new_mcp_token("ann")
-    status, token = _oauth_request(port, "POST", "/oauth/token", {}, form)
+    status, token = _oauth_request(
+        port, "POST", "/oauth/token", {}, urllib.parse.urlencode(exchange))
     assert status == 200 and token["token_type"] == "Bearer"
     mine = {"Authorization": f"Bearer {token['access_token']}"}
     assert _mcp_post(port, mine)[0] == 200
