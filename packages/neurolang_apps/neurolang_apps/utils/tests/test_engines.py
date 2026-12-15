@@ -235,6 +235,33 @@ def test_fetch_cognitive_atlas_tasks(tmp_path):
     pd.testing.assert_frame_equal(result, _COGNITIVE_ATLAS_TASKS)
 
 
+@pytest.mark.parametrize("engine", ["neurosynth", "neurostore"])
+def test_fetch_cortical_atlas_downloads_the_configured_file(
+    tmp_path, engine
+):
+    """The cortical atlas is downloaded from the url of the engine's
+    configuration, checked against its md5, and read as an image."""
+    import nibabel as nib
+
+    from neurolang_apps.utils import engine_registry
+    from neurolang_apps.utils.engines.neurosynth import init
+
+    atlas = tmp_path / "atlas.nii.gz"
+    nib.save(nib.Nifti1Image(np.ones((2, 2, 2), dtype=np.int16), np.eye(4)),
+             atlas)
+    source = engine_registry.get_engine_config(
+        engine
+    )["python_init_options"]["cortical_atlas"]
+    with patch.object(init, "fetch_files", return_value=[str(atlas)]) as fetch:
+        image = init.fetch_cortical_atlas(tmp_path, source)
+
+    (directory, files), _ = fetch.call_args
+    assert directory == str(tmp_path / "cortical_atlas")
+    assert files[0][1] == source["url"]
+    assert files[0][2] == {"md5sum": source["md5"]}
+    assert image.shape == (2, 2, 2)
+
+
 GRAPH = """
 @prefix ex: <http://example.org/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
