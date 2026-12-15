@@ -888,6 +888,10 @@ Claude Code::
   gets a token of its own. A user may have several of them (the oldest goes
   after the eighth); *Revoke it* takes them all back, and the account page's
   token stays. A guest has no account, so no token.
+  A connector reaches the server over HTTPS only, and the server tells
+  its addresses as the scheme it serves (``https`` with ``--cert``): behind
+  a reverse proxy of HTTPS, run it with ``--secure-cookie``, so that they are
+  ``https`` too.
 - **The session** is a session of the user's like a tab's (it counts in
   ``--max-sessions`` and ends unused after ``--idle-minutes``), on the
   default engine, or another of the page's with ``/mcp?engine=NAME``; its

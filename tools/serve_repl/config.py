@@ -119,13 +119,26 @@ OAUTH_PATHS = {"register": "/oauth/register", "authorize": "/oauth/authorize",
 OAUTH_PAGE = Path(__file__).with_name("authorize.html")
 
 
+# The headers of that page: no other site frames it (the user's click is
+# theirs).
+OAUTH_PAGE_HEADERS = (("Content-Security-Policy", "frame-ancestors 'none'"),)
+
+
 # What the client asks without a login: the user's is in the code it gives.
 OAUTH_OPEN = (OAUTH_SERVER, OAUTH_PATHS["register"], OAUTH_PATHS["token"])
 
 
-# How many seconds the code of an authorisation is good for, and how many
-# tokens a user may have from their clients at once (the oldest goes).
+# How many seconds the code of an authorisation is good for, what it is
+# signed for (a login cookie is not one), how many days a client's
+# registration is good for, and how many tokens a user may have from their
+# clients at once (the oldest goes).
 OAUTH_CODE_SECONDS = 60
+
+
+OAUTH_CODE_KIND = "code"
+
+
+OAUTH_CLIENT_DAYS = 365
 
 
 OAUTH_TOKENS = 8

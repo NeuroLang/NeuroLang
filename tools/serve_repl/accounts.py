@@ -604,7 +604,9 @@ class Users:
         return found
 
     def has_mcp_token(self, name: str) -> bool:
-        return bool(self.current().get(name, {}).get("mcp_token"))
+        """Whether *name* has a token, their own or a client's."""
+        entry = self.current().get(name, {})
+        return bool(entry.get("mcp_token") or entry.get("mcp_oauth"))
 
     def new_mcp_token(self, name: str, oauth: bool = False) -> str:
         """Give *name* a new MCP token, and return it: only its hash is

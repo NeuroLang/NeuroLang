@@ -9,7 +9,8 @@ import ipaddress
 import time
 import urllib.parse
 
-from .config import OAUTH_PATHS, OAUTH_CODE_SECONDS, MCP_PATH
+from .config import (OAUTH_PATHS, OAUTH_CODE_SECONDS, OAUTH_CODE_KIND,
+                     OAUTH_CLIENT_DAYS, MCP_PATH)
 from .sessions import sign, unsign
 
 
@@ -56,18 +57,40 @@ def check_redirect(uri: str) -> str:
     return uri
 
 
-def new_code(secret: bytes, user: str, challenge_: str, redirect: str) -> str:
-    """The code that lets *redirect*'s client ask for a token of *user*,
-    with the verifier of *challenge_*, for a few seconds."""
-    return sign(secret, {"u": user, "c": challenge_, "r": redirect,
+def new_client(secret: bytes, redirects: list) -> str:
+    """The client_id of a client that registered the addresses *redirects*:
+    they are in it, signed, so the server keeps nothing."""
+    return sign(secret, {"r": redirects, "e": int(
+        time.time()) + OAUTH_CLIENT_DAYS * 86400})
+
+
+def check_client(secret: bytes, client_id: str, redirect: str) -> str:
+    """Return *client_id* if it is one :func:`new_client` made, of a client
+    that registered *redirect*; else raise ValueError, telling why."""
+    registered = unsign(secret, client_id)
+    if registered is None or redirect not in registered.get("r", ()):
+        raise ValueError("invalid_client")
+    return client_id
+
+
+def new_code(secret: bytes, user: str, challenge_: str, redirect: str,
+             client_id: str) -> str:
+    """The code that lets the client *client_id*, at *redirect*, ask for a
+    token of *user*, with the verifier of *challenge_*, for a few seconds."""
+    return sign(secret, {"k": OAUTH_CODE_KIND, "u": user, "c": challenge_,
+                         "r": redirect, "a": client_id,
                          "e": int(time.time()) + OAUTH_CODE_SECONDS})
 
 
-def code_user(secret: bytes, code: str, redirect: str, verifier: str) -> str:
-    """Return the user a good *code* was given to, for the client of
-    *redirect* that has *verifier*; else raise ValueError."""
+def code_user(secret: bytes, code: str, redirect: str, verifier: str,
+              client_id: str) -> str:
+    """Return the user a good *code* was given to, for the client
+    *client_id* at *redirect* that has *verifier*; else raise ValueError."""
     given = unsign(secret, code)
-    if given is None or given.get("r") != redirect or not hmac.compare_digest(
-            str(given.get("c", "")).encode(), challenge(verifier).encode()):
+    if given is None or given.get("k") != OAUTH_CODE_KIND \
+            or given.get("r") != redirect or given.get("a") != client_id \
+            or not hmac.compare_digest(
+                str(given.get("c", "")).encode(),
+                challenge(verifier).encode()):
         raise ValueError("invalid_grant")
     return str(given["u"])

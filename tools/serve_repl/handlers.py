@@ -22,6 +22,7 @@ from pathlib import Path
 from . import orcid, oauth
 from .config import (
     OAUTH_RESOURCE, OAUTH_SERVER, OAUTH_PATHS, OAUTH_OPEN, OAUTH_PAGE,
+    OAUTH_PAGE_HEADERS, OAUTH_CODE_SECONDS,
     SIGN_UP_NOTE,
     ADMIN_PAGE, ACTIVITY_PAGE, CHART_JS, ACTIVITY_PATHS,
     ACCOUNT_PAGE, LOGIN_PAGE, MOST_UPLOAD_BYTES, UPLOAD_TYPE, LOGIN_PATHS,
@@ -109,7 +110,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 # ask.
                 if self.command == "GET" and \
                         "text/html" in self.headers.get("Accept", ""):
-                    target = urllib.parse.quote(self.path, safe="/?=&")
+                    target = urllib.parse.quote(self.path, safe="/")
                     self._reply(303, b"", "text/plain", [
                         ("Location", f"/login?next={target}")])
                 else:
@@ -214,10 +215,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _oauth(self, path: str):
         """The sign-in of an MCP client that asks for one (see
         :mod:`oauth`): what the server tells of itself, a client's
-        registration (told nothing: its redirect addresses are checked each
-        time), the page where the user lets it in, the code that gives, and
-        the token that code is given back for. An error is told by its OAuth
-        code."""
+        registration (its client_id holds its redirect addresses, which are
+        checked each time), the page where the user lets it in, the code
+        that gives, and the token that code is given back for. An error is
+        told by its OAuth code."""
         origin = self._origin()
         if path.startswith(OAUTH_RESOURCE):
             return self._reply_json(oauth.resource_metadata(origin))
@@ -227,9 +228,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             uris = self._body().get("redirect_uris")
             if not isinstance(uris, list) or not uris:
                 raise ValueError("invalid_redirect_uri")
+            uris = [oauth.check_redirect(str(u)) for u in uris]
             return self._reply_json({
-                "client_id": secrets.token_urlsafe(16),
-                "redirect_uris": [oauth.check_redirect(str(u)) for u in uris],
+                "client_id": oauth.new_client(self.login_secret, uris),
+                "redirect_uris": uris,
                 "grant_types": ["authorization_code"],
                 "response_types": ["code"],
                 "token_endpoint_auth_method": "none"}, 201)
@@ -241,7 +243,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             user = oauth.code_user(
                 self.login_secret, given.get("code", ""),
                 given.get("redirect_uri", ""),
-                given.get("code_verifier", ""))
+                given.get("code_verifier", ""), given.get("client_id", ""))
+            # a code is good once
+            now = time.time()
+            for spent, when in list(self.spent_codes.items()):
+                if when < now - OAUTH_CODE_SECONDS:  # expired anyway
+                    self.spent_codes.pop(spent, None)
+            if self.spent_codes.setdefault(given["code"], now) is not now:
+                raise ValueError("invalid_grant")
             return self._reply_json({
                 "access_token": self.users.new_mcp_token(user, oauth=True),
                 "token_type": "Bearer"})
@@ -253,13 +262,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 urllib.parse.urlsplit(self.path).query)
             self._authorization({k: v[0] for k, v in query.items()})
             return self._reply(200, OAUTH_PAGE.read_bytes(),
-                               "text/html; charset=utf-8")
+                               "text/html; charset=utf-8", OAUTH_PAGE_HEADERS)
         asked = self._body()
-        redirect, challenge, state = self._authorization(asked)
+        redirect, challenge, state, client_id = self._authorization(asked)
         answer = {"state": state} if state else {}
         if asked.get("allow"):
             answer["code"] = oauth.new_code(
-                self.login_secret, self.user, challenge, redirect)
+                self.login_secret, self.user, challenge, redirect, client_id)
         else:
             answer["error"] = "access_denied"
         return self._reply_json({"redirect": redirect + (
@@ -267,15 +276,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ) + urllib.parse.urlencode(answer)})
 
     def _authorization(self, asked: dict) -> tuple:
-        """The redirect address, the PKCE challenge and the state of what a
-        client asks for (a code, S256), or a ValueError telling what is
+        """The redirect address, the PKCE challenge, the state and the
+        client_id of what a client asks for (a code, S256; the address is
+        one the client registered), or a ValueError telling what is
         wrong."""
         if asked.get("response_type", "code") != "code" or \
                 asked.get("code_challenge_method", "S256") != "S256" \
                 or not asked.get("code_challenge"):
             raise ValueError("invalid_request")
-        return (oauth.check_redirect(str(asked.get("redirect_uri", ""))),
-                str(asked["code_challenge"]), str(asked.get("state", "")))
+        redirect = oauth.check_redirect(str(asked.get("redirect_uri", "")))
+        return (redirect, str(asked["code_challenge"]),
+                str(asked.get("state", "")),
+                oauth.check_client(self.login_secret,
+                                   str(asked.get("client_id", "")), redirect))
 
     def _guarded(self, answer, path: str):
         """Answer the request to *path* with *answer*; a ValueError is told
@@ -800,6 +813,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     #: When each user (or guest) logged out last, by name: a login cookie
     #: made before is out (make_server gives each server its own).
     logged_out = {}
+    #: The codes of the MCP clients' sign-in that were given back for a
+    #: token, when (a code is good once; make_server gives each server its
+    #: own).
+    spent_codes = {}
     #: Whether a visitor may come in as a guest (--guests).
     guests = False
     #: The engines the page may start, an EngineChoice.
@@ -1482,6 +1499,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "users": users,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
+        "spent_codes": {},
         "guests": guests, "max_guest_sessions": max_guest_sessions,
         "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None
