@@ -3929,6 +3929,7 @@ def test_the_login_page_tells_of_mcp(mcp_server):
 
 
 def test_mcp_needs_users_and_local(serve, tmp_path, monkeypatch):
+    pytest.importorskip("mcp")
     with pytest.raises(SystemExit):
         serve.parse_args(["--mcp"])
     monkeypatch.chdir(tmp_path)
@@ -3938,6 +3939,16 @@ def test_mcp_needs_users_and_local(serve, tmp_path, monkeypatch):
     assert "--mcp" in command
     assert dict(zip(command, command[1:]))["--mcp-results-dir"].endswith(
         "repl-mcp")
+
+
+def test_mcp_needs_the_mcp_extra(serve, monkeypatch, capsys):
+    find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util, "find_spec",
+        lambda name, *a: None if name == "mcp" else find_spec(name, *a))
+    with pytest.raises(SystemExit):
+        serve.parse_args(["--local", "--users", "users.yaml", "--mcp"])
+    assert "extra mcp" in capsys.readouterr().err
 
 
 def test_claude_code_is_off_unless_an_admin_allows_it(

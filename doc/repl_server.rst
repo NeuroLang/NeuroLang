@@ -76,7 +76,8 @@ Requirements
   checkout: one without them removes their packages from its environment,
   which the service runs, and the service then fails to start (``uv run``
   without them leaves the packages there: it installs what it lacks, and
-  removes nothing).
+  removes nothing).  ``--mcp`` also needs the ``mcp`` extra
+  (``neurolang-apps[mcp]``).
 - Memory for the engines: several GB for Neurosynth with all its analyses
   (``lift``, ``relative_risk``...; ``--light`` leaves out the analyses that
   need the most memory).  The sessions of the users share the memory of the
@@ -218,7 +219,9 @@ Who may use it
 ``--mcp``, ``--mcp-results-dir DIR``
    With ``--users``: answer MCP clients at ``/mcp``, each
    user with the token of their account page, the files of the answers in
-   DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.
+   DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.  It needs the
+   ``mcp`` extra (``neurolang-apps[mcp]``, ``--extra mcp``): the server
+   refuses to start without it.
 ``--guests``, ``--max-guest-sessions N``, ``--max-all-guest-sessions N``
    With ``--users``: let visitors in as guests, without an
    account, each with at most N sessions at once, one for each tab (2), and
@@ -865,10 +868,11 @@ what the guests ran (with ``--activity-db``).
 MCP clients
 -----------
 
-With ``--mcp``, the server answers MCP clients, LLM agents such as Claude
-Code, at ``/mcp``: the client's model answers questions on the engines as
-the query assistant does, with its tools, in a session of the user's own
-(see *From an MCP client* in :doc:`query_assistant`, the same server over
+With ``--mcp`` (it needs the ``mcp`` extra: ``neurolang-apps[mcp]``, or
+``--extra mcp`` with ``uv``), the server answers MCP clients, LLM agents such
+as Claude Code, at ``/mcp``: the client's model answers questions on the
+engines as the query assistant does, with its tools, in a session of the
+user's own (see *From an MCP client* in :doc:`query_assistant`, the same server over
 the network). The login page says so, and each user creates their token on
 their account page, which also gives the command that adds the server to
 Claude Code::
