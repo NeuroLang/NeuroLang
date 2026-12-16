@@ -86,6 +86,12 @@ sparql:                 # the triples of a SPARQL endpoint, loaded as an ontolog
           required: [0]
           iris: [1]
           sparql: 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ; wikibase:api "EntitySearch" ; mwapi:search ?v0 ; mwapi:language "en" . ?v1 wikibase:apiOutputItem mwapi:item . }'
+    openalex:
+      label: "OpenAlex (SemOpenAlex), live"
+      url: "https://semopenalex.org/sparql"
+      live: true
+      query: 'PREFIX soa: <https://semopenalex.org/ontology/> PREFIX dct: <http://purl.org/dc/terms/> PREFIX foaf: <http://xmlns.com/foaf/0.1/> PREFIX skos: <http://www.w3.org/2004/02/skos/core#> PREFIX fabio: <http://purl.org/spar/fabio/> PREFIX owl: <http://www.w3.org/2002/07/owl#> CONSTRUCT { dct:creator a owl:ObjectProperty . soa:hasConcept a owl:ObjectProperty . soa:hasTopic a owl:ObjectProperty . soa:hasRelatedWork a owl:ObjectProperty . soa:hasAuthorship a owl:ObjectProperty . soa:hasAuthor a owl:ObjectProperty . soa:hasOrganization a owl:ObjectProperty . skos:broader a owl:ObjectProperty . dct:title a owl:DatatypeProperty . foaf:name a owl:DatatypeProperty . skos:prefLabel a owl:DatatypeProperty . fabio:hasPublicationYear a owl:DatatypeProperty . soa:citedByCount a owl:DatatypeProperty } WHERE {}'
+      description: "OpenAlex, the catalogue of scholarly works, as RDF (SemOpenAlex). Work: dcterms_title(w, text), hasPublicationYear(w, year), citedByCount(w, n), dcterms_creator(w, author), hasConcept(w, c), hasTopic(w, t). foaf_name(x, text): author or institution; institutions by hasAuthorship(w, a), hasAuthor(a, author), hasOrganization(a, inst). skos_preflabel(c, text): concept or topic; skos_broader(topic, parent). Name by text, e.g. foaf_name(a, 'Karl Friston'); select texts, not IRIs."
   formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
     application/n-triples: .nt
     text/turtle: .ttl
