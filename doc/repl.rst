@@ -457,9 +457,10 @@ Every command
    * - ``.engine [NAME]``
      - lists the engines, marking the current one, or, with ``NAME``,
        restarts the session on that engine (its rules are lost), one of
-       those ``neurolang-repl-serve`` offers; an MCP client's session and the
-       page of a server without ``--users`` switch, a terminal does not (start
-       again with ``--engine NAME``)
+       those ``neurolang-repl-serve`` offers, after the answer to the command
+       is sent; only an MCP client's session (``--users``) switches this way:
+       the page has its engine selector, a terminal starts again with
+       ``--engine NAME``
      - both
    * - ``.credits``
      - the sources of the engine's data, and how to acknowledge them; on

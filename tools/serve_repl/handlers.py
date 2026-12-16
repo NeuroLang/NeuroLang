@@ -1193,16 +1193,15 @@ class LocalHandler(Handler):
         try:
             for attempt in (1, 2):  # once more if it ended meanwhile
                 try:
+                    # the engine of the address, unless the client switched
+                    # it (.engine NAME) and the server still offers that
+                    wanted = session.engine if session.asked == engine \
+                        and session.engine in offered else engine
                     if attempt == 2 or session.pid is None or \
-                            session.asked != engine:
-                        session.start(engine, text=True,
-                                      offered=offered or None)
-                        session.asked = engine
+                            session.engine != wanted:
+                        session.start(wanted, text=True,
+                                      offered=offered or None, asked=engine)
                     status, answer_headers, answer = session.mcp(**request)
-                    switch = session.take_engine()  # of .engine NAME
-                    if switch and (not offered or switch in offered):
-                        session.start(switch, text=True,
-                                      offered=offered or None)
                     break
                 except Exception as error:
                     if type(error).__name__ != "SessionEnded" or attempt == 2:
@@ -1211,11 +1210,22 @@ class LocalHandler(Handler):
             traceback.print_exc()
             return self._json({"error": f"{type(error).__name__}: {error}"},
                               500)
+        try:
+            switch = session.take_engine()  # of .engine NAME
+        except Exception:  # the answer is sent anyway
+            traceback.print_exc()
+            switch = ""
         kept = [(name, value) for name, value in answer_headers
                 if name.lower() not in ("content-length", "content-type")]
         mime = dict((n.lower(), v) for n, v in answer_headers).get(
             "content-type", "application/json")
         self._send(status, answer, mime, kept)
+        if switch:  # once the command is answered
+            try:
+                session.start(switch, text=True, offered=offered or None,
+                              asked=engine)
+            except Exception:  # the next request starts it again
+                traceback.print_exc()
 
     def _mcp_file(self, relative: str):
         """Serve a file of an MCP answer, to the users logged in: a page (the

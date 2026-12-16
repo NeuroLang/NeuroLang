@@ -99,6 +99,11 @@ def _warn(app, message: str) -> None:
     app.console.print(message, style="yellow", markup=False)
 
 
+def _printer(app) -> Callable[[str], None]:
+    """Return what prints a line on the console of *app*."""
+    return lambda text: app.console.print(text, markup=False)
+
+
 def _plural(count: int, noun: str) -> str:
     """Return *count* and *noun*, e.g. ``1 rule`` or ``2 rules``."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
@@ -1070,7 +1075,7 @@ def cmd_predicates(app, arg: str) -> None:
 @command(".engines", "List the available engines")
 def cmd_engines(app, arg: str) -> None:
     """Print the engines of the registry."""
-    engine_registry.show_engines()
+    engine_registry.show_engines(echo=_printer(app))
 
 
 class EngineSwitch(NamedTuple):
@@ -1097,24 +1102,23 @@ def cmd_engine(app, arg: str) -> None:
     current = app.settings.engine_name
     if not name:
         engine_registry.show_engines(
-            names=switch.offered() if switch else None, current=current
+            names=switch.offered() if switch else None, current=current,
+            echo=_printer(app),
         )
         return
     if switch is None:
         app.failed = True
-        app.console.print(
-            "This session cannot switch engines: start it again with "
-            f"--engine {name}.", markup=False,
-        )
+        _warn(app, "This session cannot switch engines: use the engine "
+              f"selector of the page, or start again with --engine {name}.")
         return
     if name == current:
-        app.console.print(f"The session is on {name} already.", markup=False)
+        _warn(app, f"The session is on {name} already.")
         return
     try:
         switch.request(name)
     except ValueError as error:
         app.failed = True
-        app.console.print(str(error), style="yellow", markup=False)
+        _warn(app, str(error))
         return
     app.console.print(
         f"Switching to {name}: the session restarts on it; the rules of "

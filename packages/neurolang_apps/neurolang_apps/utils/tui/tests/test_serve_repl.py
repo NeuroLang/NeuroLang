@@ -3672,12 +3672,20 @@ class _FakeMcpSession:
     def __init__(self):
         self.pid = self.engine = None
         self.asked = ""
+        self.offered = None  # the engines it may switch to
         self.switch = ""  # the engine a command asks for
         self.starts, self.requests = [], []
 
-    def start(self, engine, text=False, offered=None):
-        self.pid, self.engine = 1, engine
+    def start(self, engine, text=False, offered=None, asked=""):
+        self.pid, self.engine, self.asked = 1, engine, asked or engine
+        self.offered = offered
         self.starts.append((engine, text))
+
+    def ask(self, name):
+        """As the command ``.engine NAME`` of the session does."""
+        if self.offered is not None and name not in self.offered:
+            raise ValueError(f"The engine {name} is not offered")
+        self.switch = name
 
     def take_engine(self):
         switch, self.switch = self.switch, ""
@@ -3699,17 +3707,34 @@ class _McpSessions(_FakeSessions):
         return self.mcp_session if tab == "mcp" else _FakeBackend()
 
 
-@pytest.fixture
-def mcp_server(serve, tmp_path):
-    (tmp_path / "bundle.json").write_text("{}")
+def _mcp_serving(serve, tmp_path, engines=None):
     sessions = _McpSessions()
     users = _users(serve, tmp_path, ann=("annannann", []),
                    bob=("bobbobbob", []))
     results = tmp_path / "results"
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
-                               users=users, mcp_results=results)
+                               users=users, mcp_results=results,
+                               engines=engines)
     with _serving(server) as port:
         yield port, users, sessions, results
+
+
+@pytest.fixture
+def mcp_server(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    yield from _mcp_serving(serve, tmp_path)
+
+
+@pytest.fixture
+def mcp_engines(serve, tmp_path):
+    """An MCP server offering the engines destrieux and neurosynth, and the
+    token of ann."""
+    engines = serve.prepare_local_site(
+        tmp_path, ["destrieux", "neurosynth"], True, "neurosynth")
+    for port, users, sessions, _ in _mcp_serving(serve, tmp_path, engines):
+        yield (port, {"Authorization":
+                      f"Bearer {users.new_mcp_token('ann')}"},
+               sessions.mcp_session, engines)
 
 
 def _mcp_post(port, headers):
@@ -3740,15 +3765,43 @@ def test_an_mcp_client_needs_its_users_token(mcp_server, serve, tmp_path):
     assert _mcp_post(port, {"Authorization": f"Bearer {token}"})[0] == 401
 
 
-def test_a_command_of_an_mcp_client_switches_its_engine(mcp_server):
-    port, users, sessions, _ = mcp_server
-    token = users.new_mcp_token("ann")
-    headers = {"Authorization": f"Bearer {token}"}
-    sessions.mcp_session.switch = "destrieux"
+def test_a_command_of_an_mcp_client_switches_its_engine(mcp_engines):
+    port, headers, session, _ = mcp_engines
     assert _mcp_post(port, headers)[0] == 200
-    assert sessions.mcp_session.starts == [("", True), ("destrieux", True)]
+    assert session.starts == [("neurosynth", True)]
+    assert session.offered == ["destrieux", "neurosynth"]
+    session.ask("destrieux")
+    assert _mcp_post(port, headers)[0] == 200  # answered, then restarted
+    assert session.starts[1:] == [("destrieux", True)]
     assert _mcp_post(port, headers)[0] == 200  # the address's engine stays
-    assert len(sessions.mcp_session.starts) == 2
+    assert len(session.starts) == 2
+
+
+def test_a_switch_of_an_mcp_client_survives_an_idle_end(mcp_engines):
+    port, headers, session, _ = mcp_engines
+    _mcp_post(port, headers)
+    session.ask("destrieux")
+    _mcp_post(port, headers)
+    session.pid = None  # ended idle
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux", "destrieux"]
+
+
+def test_an_mcp_client_cannot_switch_to_an_engine_not_offered(mcp_engines):
+    port, headers, session, engines = mcp_engines
+    _mcp_post(port, headers)
+    with pytest.raises(ValueError, match="not offered"):
+        session.ask("neurostore")
+    assert _mcp_post(port, headers)[0] == 200
+    assert len(session.starts) == 1
+    # one the server turns off meanwhile is no longer served
+    session.ask("destrieux")
+    _mcp_post(port, headers)
+    engines.change(["neurosynth"], "neurosynth")
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux", "neurosynth"]
 
 
 def test_the_account_page_gives_and_revokes_the_token(mcp_server):

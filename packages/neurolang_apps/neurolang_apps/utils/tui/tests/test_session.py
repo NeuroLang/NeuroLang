@@ -94,26 +94,23 @@ def test_predicates_lists_the_session_and_loaded_ones(app, tmp_path):
     assert "person stored person/1" in lines
 
 
-def test_engines(app, capsys):
-    app._handle_dot_command(".engines")
-    out = capsys.readouterr().out
+def test_engines(app):
+    out = _command(app, ".engines")
     assert "Available engines:" in out
     for name in ("destrieux", "neurosynth"):
         assert f"  {name}\n" in out
-    assert "Destrieux 2009 cortical atlas" in out
+    assert "Destrieux 2009 cortical atlas" in " ".join(out.split())
 
 
-def test_engine_lists_the_engines_and_marks_the_current_one(app, capsys):
-    app._handle_dot_command(".engine")
-    out = capsys.readouterr().out
+def test_engine_lists_the_engines_and_marks_the_current_one(app):
+    out = _command(app, ".engine")
     assert "  neurosynth (current)\n" in out
     assert "  destrieux\n" in out
 
 
-def test_engine_lists_the_engines_the_host_offers_only(app, capsys):
+def test_engine_lists_the_engines_the_host_offers_only(app):
     app.engine_switch = EngineSwitch(lambda: ["neurosynth"], print)
-    app._handle_dot_command(".engine")
-    out = capsys.readouterr().out
+    out = _command(app, ".engine")
     assert "  neurosynth (current)\n" in out
     assert "destrieux" not in out
 
@@ -137,7 +134,8 @@ def test_engine_tells_why_the_host_refuses(app):
 
 def test_engine_cannot_switch_without_a_host(app):
     out = " ".join(_command(app, ".engine destrieux").split())
-    assert "cannot switch engines" in out and "--engine destrieux" in out
+    assert "cannot switch engines" in out
+    assert "engine selector" in out and "--engine destrieux" in out
     assert app.failed
 
 

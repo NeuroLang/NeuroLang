@@ -393,8 +393,6 @@ def _engine_builder(conn, engine: str, address, authkey, options: dict,
                 _session(address, authkey, key, start, env,
                          {**options, "feedback": feedback or
                           options["feedback"],
-                          # its process holds this engine only
-                          "offered": lambda: [engine],
                           "uploads": _session_uploads(options, start)},
                          nl)
                 code = 0
@@ -452,8 +450,7 @@ def _session(address, authkey, key, start: int, env: dict, options: dict,
     """Serve the session *key* on the engine *nl*, with the variables
     *env* (the key of its user's assistant), until the server ends it."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
-    backend = LocalBackend(build=lambda name, say: nl, switches=False,
-                           **options)
+    backend = LocalBackend(build=lambda name, say: nl, **options)
     backend.use_identity(env)
     conn = Client(address, authkey=authkey)
     sending = threading.Lock()
@@ -509,8 +506,8 @@ class Session:
         self.starts = 0
         self.pid: Optional[int] = None
         self.engine = ""
-        # The engine the address of the MCP client names, which the server
-        # (not the client) may have switched from (.engine).
+        # The engine the address of the MCP client names, which the session
+        # may have switched from (.engine NAME).
         self.asked = ""
         # The latest usage of its process (process_usage), and the most
         # private memory of its processes, in MB.
@@ -569,13 +566,15 @@ class Session:
     # The requests of the page.
 
     def start(self, engine: str, text: bool = False,
-              offered: Optional[list] = None) -> dict:
+              offered: Optional[list] = None, asked: str = "") -> dict:
         """Start the session anew, in a new process, on *engine*; with
         *text*, its REPL answers in plain text (an MCP client's); with
-        *offered*, the engines it may switch to (.engine) are those."""
+        *offered*, the engines it may switch to (.engine) are those; *asked*
+        is the engine the address of the client names, if *engine* is not."""
         with self._starting:
             self.end("restarted")
             self.engine = engine
+            self.asked = asked or engine
             self._forked.clear()
             self._failure = None
             self.busy += 1

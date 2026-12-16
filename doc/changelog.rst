@@ -20,10 +20,10 @@ Unreleased
 **New features:**
 
 - ``.engine [NAME]`` lists the engines, marking the current one and leaving
-  out those the server does not offer, or switches the session to one of
-  them, so that an MCP client can change the engine from its ``repl`` tool;
-  the session restarts on it once the command is answered, and its rules are
-  lost.
+  out those the server does not offer, or switches the session of an MCP
+  client to one of them from its ``repl`` tool; the session restarts on it
+  after the command's answer is sent, and its rules are lost. The page keeps
+  its engine selector.
 
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...

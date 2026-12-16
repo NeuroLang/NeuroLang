@@ -103,9 +103,9 @@ class LocalBackend:
     :func:`~.sessions.process_usage`) is interrupted as a stop does, and
     its reply says so. *offered*, a function giving the engines a session
     may switch to with ``.engine NAME`` (see :meth:`_request_engine`), is
-    by default that of the registry. With *switches* false, the backend does
-    not start the engine a command asked for: its host does, with
-    :meth:`take_engine` (a session's process, which has its engine only).
+    what lets the session do it (or the *offered* of :meth:`start`): the
+    backend does not start the engine a command asked for, its host does,
+    with :meth:`take_engine`.
     """
 
     def __init__(
@@ -113,7 +113,7 @@ class LocalBackend:
         feedback: Optional[tuple] = None, build: Optional[Callable] = None,
         preload_embeddings: bool = False, uploads: Optional[dict] = None,
         memory_mb: float = 0, memory_seconds: float = 0.5,
-        offered: Optional[Callable[[], list]] = None, switches: bool = True,
+        offered: Optional[Callable[[], list]] = None,
     ):
         self.data_dir = Path(data_dir).resolve()
         # Where the page's uploads go and how large they may be
@@ -126,10 +126,9 @@ class LocalBackend:
         self.preload_embeddings = preload_embeddings
         self.repl: Optional[web.WebRepl] = None
         self._engine = ""
-        self._offered = offered or engine_registry.list_engine_names
-        self._switches = switches
-        # The engine a command asked for (.engine), which is started once
-        # the request that ran it is answered.
+        self._offered = offered
+        # The engine a command asked for (.engine), which the host starts
+        # once the request that ran it is answered.
         self._pending = ""
         # The MCP server on the REPL, once a client asked (see mcp).
         self._mcp = None
@@ -215,6 +214,7 @@ class LocalBackend:
         with self._lock:
             self._worker = threading.current_thread()
             self._over = None
+            self._pending = ""
             done = threading.Event()
             if watched and self.memory_mb:
                 threading.Thread(target=self._watch, args=(done,),
@@ -256,7 +256,7 @@ class LocalBackend:
         does when it restarts: the rules of a session are not kept. With
         *text*, the REPL answers in plain text, not in HTML (that of an MCP
         client, see :meth:`mcp`). With *offered*, the engines the session
-        may switch to are those.
+        may switch to (``.engine NAME``) are those.
         """
         if offered is not None:
             self._offered = lambda: offered
@@ -285,9 +285,10 @@ class LocalBackend:
         )
         repl.app.uploads = session.Uploads(**self.uploads)
         repl.set_event_sink(lambda text: self.emit(json.loads(text)))
-        repl.app.engine_switch = session.EngineSwitch(
-            self._offered, self._request_engine
-        )
+        if self._offered is not None:
+            repl.app.engine_switch = session.EngineSwitch(
+                self._offered, self._request_engine
+            )
         self._use_machine_llm(repl)
         can_rate = False
         if isinstance(self.feedback, dict):  # this machine's database
@@ -327,7 +328,7 @@ class LocalBackend:
 
     def _request_engine(self, name: str) -> None:
         """Have the session restart on the engine *name* once the request
-        at work is answered (:meth:`_switch`); a ValueError if it is not
+        at work is answered (:meth:`take_engine`); a ValueError if it is not
         one of those offered."""
         offered = list(self._offered())
         if name not in offered:
@@ -341,12 +342,6 @@ class LocalBackend:
         """Return the engine a command asked for, if any, and forget it."""
         engine, self._pending = self._pending, ""
         return engine
-
-    def _switch(self) -> None:
-        """Start the engine a command asked for, if any, as the REPL now
-        is (in text, or in HTML)."""
-        if self._switches and self._pending:
-            self._start(self.take_engine(), text=not self._repl().html)
 
     def mcp(self, verb: str, path: str, headers: dict, body: bytes,
             base_url: str, results_dir: str) -> tuple:
@@ -370,10 +365,7 @@ class LocalBackend:
             self._mcp = (repl, session, bridge)
         _, session, bridge = self._mcp
         session.store.base_url = base_url
-        answer = bridge.call(verb, path, headers, body)
-        if self._switches and self._pending:
-            self._working(self._switch)
-        return answer
+        return bridge.call(verb, path, headers, body)
 
     def _repl(self) -> web.WebRepl:
         if self.repl is None:
@@ -387,7 +379,6 @@ class LocalBackend:
                 payload = reply_payload(self._repl().submit(text))
                 if payload["tokens"]:
                     self._whose(payload["tokens"])
-                self._switch()
                 if not (self._over and payload["failed"]):
                     return payload
             except KeyboardInterrupt:

@@ -57,45 +57,39 @@ def test_a_query_comes_back_as_the_page_takes_it(backend):
     assert backend.submit("ans(x) :- person(x, n")["failed"]
 
 
-def _built(tmp_path, **options):
-    """Return a backend offering two engines, and the names it built."""
-    built = []
-
-    def build(name, say):
-        built.append(name)
-        return _engine(name, say)
-
-    return LocalBackend(tmp_path, build=build,
-                        offered=lambda: ["neurostore", "destrieux"],
-                        **options), built
-
-
-def test_a_command_switches_the_engine_after_its_request(tmp_path):
-    backend, built = _built(tmp_path)
+def test_a_command_lists_the_engines_in_the_reply(backend):
     backend.start("neurostore")
-    backend.submit("old(n) :- person(n, a)")
+    html = backend.submit(".engine")["html"]
+    assert "Available engines" in html and "destrieux" in html
+
+
+def test_a_command_hands_the_engine_over_to_the_host(backend):
+    backend.start("neurostore", offered=["neurostore", "destrieux"])
     reply = backend.submit(".engine destrieux")
     assert "Switching to destrieux" in reply["html"]
-    assert built == ["neurostore", "destrieux"]
-    assert backend.repl.app.settings.engine_name == "destrieux"
-    assert "old has no facts or rules" in backend.submit(
-        "ans(n) :- old(n)")["html"]
+    assert backend.repl.app.settings.engine_name == "neurostore"  # not yet
+    assert backend.take_engine() == "destrieux"
+    assert backend.take_engine() == ""
 
 
-def test_a_command_refuses_an_engine_not_offered(tmp_path):
-    backend, built = _built(tmp_path)
-    backend.start("neurostore")
+def test_a_command_refuses_an_engine_not_offered(backend):
+    backend.start("neurostore", offered=["neurostore", "destrieux"])
     reply = backend.submit(".engine neurosynth")
     assert reply["failed"] and "not offered" in reply["html"]
-    assert built == ["neurostore"]
+    assert backend.take_engine() == ""
 
 
-def test_a_backend_that_does_not_switch_hands_the_engine_over(tmp_path):
-    backend, built = _built(tmp_path, switches=False)
+def test_a_session_without_a_host_to_switch_says_so(backend):
     backend.start("neurostore")
+    reply = backend.submit(".engine destrieux")
+    assert reply["failed"] and "cannot switch" in reply["html"]
+    assert backend.take_engine() == ""
+
+
+def test_a_request_forgets_the_engine_an_earlier_one_asked(backend):
+    backend.start("neurostore", offered=["neurostore", "destrieux"])
     backend.submit(".engine destrieux")
-    assert built == ["neurostore"]
-    assert backend.take_engine() == "destrieux"
+    backend.submit("ans(n) :- person(n, a)")
     assert backend.take_engine() == ""
 
 
