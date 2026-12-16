@@ -902,3 +902,20 @@ def test_llm_refines_too_and_the_next_question_starts_afresh(app):
 def test_refine_needs_a_question(app):
     app._run_line(".ask --refine")
     assert app.failed and "Usage: .ask" in output(app)
+
+
+def test_describe_that_fails_keeps_the_usage_of_its_requests(app):
+    from neurolang_apps.utils.llm import LLMError
+
+    class Failing(ScriptedClient):
+        def complete(self, messages, tools=None, temperature=0.0):
+            if not self.replies:
+                raise LLMError("second: HTTP 500")
+            return super().complete(messages, tools, temperature)
+
+    app._run_line("ans(s) :- mentions(s, 'pain')")
+    app.assistant.client = Failing(["not sentences"])
+    app._run_line(".describe")
+    assert app.failed and "HTTP 500" in output(app)
+    result, _ = app.assistant.last_usage
+    assert result.calls == 1 and result.usage["input"] == 10

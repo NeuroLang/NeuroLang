@@ -1,6 +1,9 @@
+import io
 import warnings
 
 import pytest
+from neurolang.frontend import NeurolangPDL
+from nl_expr.config import config
 
 from ..context import EngineContext
 from ..examples import Example
@@ -10,6 +13,19 @@ from ..validation import (
     check_query,
     run_preview,
 )
+
+
+CUT_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:C0 a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+    owl:onProperty :s ; owl:someValuesFrom :C1 ] .
+:C1 a owl:Class . :C2 a owl:Class .
+:r owl:equivalentProperty :s .
+:r owl:propertyChainAxiom ( :p :s ) .
+:s rdfs:domain :C2 .
+"""
 
 
 def symbols(nl):
@@ -491,6 +507,25 @@ def test_previews_without_fork_run_in_a_thread(nl, monkeypatch):
     assert preview.ok and preview.rows == 4
 
 
+def test_a_child_without_fork_is_not_run_in_a_thread_if_not_wanted(
+    monkeypatch
+):
+    from .. import validation
+
+    import errno
+    import os
+
+    def no_memory():
+        raise OSError(errno.ENOMEM, "Cannot allocate memory")
+
+    monkeypatch.setattr(os, "fork", no_memory)
+    ran = []
+    with pytest.raises(OSError):
+        validation.in_child(lambda: ran.append(1), 20, 4096, thread=False)
+    assert not ran
+    assert validation.in_child(lambda: 5, 20, 4096) == 5
+
+
 def test_a_predicate_the_engine_leaves_out_is_not_available(nl):
     """The assistant is told that a predicate the engine leaves out (the
     browser's, see ``WebRepl``) is not available, not that it is
@@ -555,3 +590,15 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
     assert not validation.can_fork()
     monkeypatch.setattr(validation, "_accelerate", lambda: False)
     assert validation.can_fork() == hasattr(os, "fork")
+
+
+def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
+    """A rewriting cut at ``max_rewritings`` is told in the preview, not
+    only to the REPL's console."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("a",)], name="C0")
+    nl.add_tuple_set([("n1", "a")], name="p")
+    preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
+    assert preview.ok and "cut" in preview.text

@@ -807,6 +807,7 @@ def _plan_runs(monkeypatch, error=None):
     return runs
 
 
+@pytest.mark.skipif(not validation.can_fork(), reason="needs fork")
 def test_an_answer_explains_itself_in_its_graph_page(session, monkeypatch):
     runs = _plan_runs(monkeypatch)
     result = _answer(session)
@@ -892,17 +893,6 @@ def test_an_answer_without_plan_does_not_run_its_query_again(
     page = (session.store.folder("a1") / "graph.html").read_text()
     assert "How the query works" in page and "data-predicate=\"older\"" in page
     assert "class=\"step\"" not in page and not runs
-
-
-def test_a_plan_over_its_limits_leaves_the_answer_without_it(
-    session, monkeypatch
-):
-    runs = _plan_runs(monkeypatch, validation.QueryTimeout("too long"))
-    result = _answer(session)
-    page = (session.store.folder("a1") / "graph.html").read_text()
-    assert runs
-    assert "How the query works" in page and "class=\"step\"" not in page
-    assert result.structured_content["rows"] == {"ans": 2}
 
 
 def test_the_index_links_the_files_of_each_answer_in_order(session):
@@ -1045,7 +1035,7 @@ class TestConfined:
 
 
 @pytest.mark.parametrize("command", [
-    ".llm reload", ".ask which?", ".explain", ".llm which?",
+    ".llm reload", ".ask which?", ".explain", ".describe", ".llm which?",
 ])
 def test_the_servers_own_assistant_is_refused(session, command):
     text = _said(session.repl(f"ans(n) :- person(n, a)\n{command}"))

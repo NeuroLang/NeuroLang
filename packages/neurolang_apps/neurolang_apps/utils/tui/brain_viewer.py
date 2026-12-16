@@ -601,7 +601,7 @@ def viewer_html(
         ),
         "SCRIPT": (_STATIC / "brain_viewer.js").read_text(encoding="utf-8"),
         "FRAME_HOOKS": frame_hooks(),
-        "TOKENS": (_STATIC.parents[1] / "tokens.css").read_text(
+        "TOKENS": (Path(__file__).parents[1] / "tokens.css").read_text(
             encoding="utf-8"
         ),
         "EXPLANATION": explanation_frame(explanation),

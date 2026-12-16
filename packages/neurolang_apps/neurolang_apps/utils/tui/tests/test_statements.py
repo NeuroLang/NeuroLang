@@ -84,17 +84,18 @@ def test_split_at_commands_drops_comment_only_programs():
     ]
 
 
-def test_describe_keeps_the_lines_under_it_as_its_argument():
+def test_describe_keeps_the_lines_under_it_up_to_the_next_command():
     from neurolang_apps.utils.tui.statements import split_at_commands
 
-    text = ".describe\n% note\nans(x) :- p(x)\n\n.mode x\nq(x) :- p(x)"
-    # the argument is everything to the end: dot-commands in it too
+    text = ".describe\n% note\nans(x) :- p(x)\n\n.quit\nq(x) :- p(x)"
+    # the argument stops at the next dot-command, which runs as ever
     assert split_at_commands(text) == [
-        ".describe \n% note\nans(x) :- p(x)\n\n.mode x\nq(x) :- p(x)",
+        ".describe \n% note\nans(x) :- p(x)", ".quit", "q(x) :- p(x)",
     ]
-    assert split_at_commands(".head 5\n" + text) == [
-        ".head 5", text.replace(".describe", ".describe ", 1),
+    assert split_at_commands(".head 5\n" + text)[:2] == [
+        ".head 5", ".describe \n% note\nans(x) :- p(x)",
     ]
+    assert split_at_commands(".describe\n.quit") == [".describe", ".quit"]
     assert split_at_commands(".describe") == [".describe"]
     again = split_at_commands(".describe \n% note\nans(x) :- p(x)")
     assert again == [".describe \n% note\nans(x) :- p(x)"]

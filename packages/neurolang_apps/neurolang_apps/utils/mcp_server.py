@@ -92,8 +92,9 @@ log = logging.getLogger("neurolang_apps.mcp")
 # The dot-commands ``repl`` refuses: those of the server's own assistant,
 # which would run a model of the machine's configuration, the client's
 # model being the assistant.
-REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine",
-                              ".describe"})
+REFUSED_COMMANDS = frozenset(
+    {".ask", ".llm", ".explain", ".describe", ".rate", ".refine"}
+)
 
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")
@@ -133,7 +134,10 @@ NARROW = (
 SCHEMA_POINTER = """\
 (Call list_predicates for them: their columns, descriptions and sizes.)"""
 
-MCP_NOTE = """\
+# Words of the comment on a rule, at most, as the client is told.
+COMMENT_WORDS = 40
+
+MCP_NOTE = f"""\
 Call the tools of this server, and those that do not depend on each other
 (several search_values) in the same turn. final_answer runs the query and
 checks it as run_query does, sending back one that fails or gives no rows:
@@ -141,7 +145,7 @@ give a query you are confident of to final_answer directly, run_query only
 one you are unsure of. In final_answer give, besides the query, its
 explanation, the general idea of the query, in two or three sentences,
 `question`, the question it answers, and `comments`: for each rule of the
-query, in order, one or two sentences (at most 40 words) that read in order
+query, in order, one or two sentences (at most {COMMENT_WORDS} words) that read in order
 tell the query as a story, in terms of the question, for a reader who does
 not program: "First ..." what the rule starts from and keeps, "Then ..." what
 it takes from the rule before, "Finally ..." what the answer holds; name the
@@ -775,13 +779,14 @@ class McpSession:
                 app, answer.explanation, answer.commented,
                 self.limits["explain_plan"] and validation.can_fork(), title,
                 lambda function: validation.in_child(
-                    function, config.query_timeout, config.query_memory_mb
+                    function, config.query_timeout, config.query_memory_mb,
+                    thread=False,
                 ),
             )
         except Exception:
             pass
         try:
-            return last_query_page(app, title)
+            return last_query_page(app, title, extra="")
         except Exception:  # a query without a graph
             return ""
 
@@ -1482,7 +1487,7 @@ def server(session: McpSession):
         query: str, explanation: str,
         comments: Annotated[list[str], Field(
             description="For each rule of the query, in order, one or two "
-            "sentences (at most 40 words) that read in order tell the query "
+            f"sentences (at most {COMMENT_WORDS} words) that read in order tell the query "
             "as a story: First ..., Then ..., Finally what the answer holds; "
             "name the thresholds, terms and relations the rule uses."
         )],

@@ -17,11 +17,10 @@ import io
 import logging
 import re
 from typing import Optional
+from unittest import mock
 
+from neurolang.frontend.show_ra import PlanDisplay, unadorned_name
 from neurolang_apps.utils import sparql_endpoint
-from neurolang_apps.utils.llm.comments import (
-    description, rule_name, split_rules,
-)
 from neurolang_apps.utils.tui.app import log_written
 from neurolang_apps.utils.tui.commands import command
 from neurolang_apps.utils.tui.query_graph import last_query_page
@@ -30,9 +29,6 @@ from neurolang_apps.utils.tui.session import no_last_query, rerun_last_query
 # What the plans printed by ``.ra`` are made of: the title of a block of
 # them, between rules.
 TITLE = ("── ", " ──")
-# The predicate a rule of a plan defines, as the graph names it: without the
-# adornment of the magic sets, nor the ``magic_`` of the filter of its rows.
-RULE = re.compile(r"^rule (?:magic_)?([^\s(^]+)")
 QUERY = re.compile(r"^(.*?): ((?:PREFIX|SELECT) .*)$")
 # What the page tells of the plans, before them.
 PLANS_INTRO = (
@@ -45,6 +41,58 @@ WORDS_INTRO = (
     "Step by step, each rule with how it contributes; click one to find it "
     "in the graph."
 )
+
+
+class PlanChunks:
+    """
+    The output of ``.ra``, in chunks: one for each rule printed, with the
+    predicate its head defines, taken from the rule; the first one has no
+    predicate and holds what is printed before any rule.
+    """
+
+    def __init__(self):
+        self.chunks = [(None, [])]
+
+    def write(self, text):
+        """Add *text* to the chunk of the last rule printed."""
+        self.chunks[-1][1].append(text)
+        return len(text)
+
+    def flush(self):
+        """Nothing is buffered."""
+
+    def recording(self, print_rule):
+        """Return *print_rule* of :class:`PlanDisplay` that starts a chunk
+        for each rule it prints, named for the predicate it defines, as the
+        graph names it (a rule of the magic sets filters the rows of one:
+        no node has its name)."""
+
+        def record(display, rule, *args, **kwargs):
+            if rule is not None:
+                functor = getattr(
+                    getattr(display.display_expression(rule), "consequent",
+                            None), "functor", None,
+                )
+                self.chunks.append((
+                    None if functor is None else unadorned_name(functor.name),
+                    [],
+                ))
+            return print_rule(display, rule, *args, **kwargs)
+
+        return record
+
+    def blocks(self):
+        """Return ``(predicate, title, lines)`` of each block printed: the
+        predicate is that of the rule a block starts a chunk for, else
+        None."""
+        blocks = []
+        for predicate, parts in self.chunks:
+            for position, (title, lines) in enumerate(
+                plan_blocks("".join(parts))
+            ):
+                blocks.append((predicate if position == 0 else None,
+                               title, lines))
+        return blocks
 
 
 def plan_blocks(text: str) -> list:
@@ -68,21 +116,20 @@ def plan_blocks(text: str) -> list:
     return blocks
 
 
-def plans_html(text: str) -> str:
-    """Return the HTML of the plans ``.ra`` printed as *text*: each block
-    folds on its title."""
+def plans_html(blocks: list) -> str:
+    """Return the HTML of the plans printed, as the *blocks* of
+    :meth:`PlanChunks.blocks`: each folds on its title."""
     parts = []
-    for title, lines in plan_blocks(text):
+    for predicate, title, lines in blocks:
         body = "\n".join(lines).strip()
         if not body:
             parts.append(f"<h3>{html.escape(title)}</h3>")
             continue
-        rule = RULE.match(title)
-        predicate = (
-            f' data-predicate="{html.escape(rule[1])}"' if rule else ""
+        named = (
+            f' data-predicate="{html.escape(predicate)}"' if predicate else ""
         )
         parts.append(
-            f'<details class="step" open{predicate}><summary><pre>'
+            f'<details class="step" open{named}><summary><pre>'
             f"{html.escape(title)}</pre></summary>"
             f"<pre>{html.escape(body)}</pre></details>"
         )
@@ -93,12 +140,10 @@ def sparql_html(records: list) -> str:
     """Return the HTML of the SPARQL queries sent, as logged in *records*."""
     items = []
     for record in records:
-        sent = QUERY.match(record)
-        summary, query = sent.groups() if sent else (record, "")
-        body = f"<pre>{html.escape(query)}</pre>" if query else ""
+        summary, query = QUERY.match(record).groups()
         items.append(
-            f"<details><summary>{html.escape(summary)}</summary>{body}"
-            "</details>"
+            f"<details><summary>{html.escape(summary)}</summary>"
+            f"<pre>{html.escape(query)}</pre></details>"
         )
     return "".join(items)
 
@@ -182,6 +227,8 @@ for (const button of document.querySelectorAll(".words [data-predicate]")) {
 
 def _predicate(rule: str) -> str:
     """Return the attribute naming the predicate of *rule*, if any."""
+    from neurolang_apps.utils.llm.comments import rule_name
+
     name = rule_name(rule)
     return f' data-predicate="{html.escape(name)}"' if name else ""
 
@@ -190,6 +237,9 @@ def words_html(explanation: str, commented: str) -> str:
     """Return the HTML of the *explanation* and, a step for each rule of the
     *commented* query, its comment in words over the rule as text: a button
     that selects the rule in the graph."""
+    # Not at the top: the module of the comments imports this package.
+    from neurolang_apps.utils.llm.comments import description, split_rules
+
     steps = []
     for above, rule in split_rules(commented, comments=True):
         text = " ".join(
@@ -219,15 +269,15 @@ def scripted(body: str) -> str:
     return f"<style>{_STYLE}</style>{body}<script>{_SCRIPT}</script>"
 
 
-def evaluation_blocks(plans: str, records: list) -> str:
+def evaluation_blocks(plans: PlanChunks, records: list) -> str:
     """Return the HTML of the *plans* printed and the SPARQL queries
     logged in *records*."""
-    sections = ['<div class="evaluation">']
-    sections.append(
-        "<h2>How it was evaluated</h2>"
-        + (f"<p>{PLANS_INTRO}</p>{plans_html(plans)}" if plans_html(plans)
+    shown = plans_html(plans.blocks())
+    sections = [
+        '<div class="evaluation"><h2>How it was evaluated</h2>'
+        + (f"<p>{PLANS_INTRO}</p>{shown}" if shown
            else "<p>No plan was printed.</p>")
-    )
+    ]
     records = sparql_queries(records)
     if records:
         sections.append(
@@ -242,17 +292,19 @@ def plan_output(app) -> Optional[str]:
     """Return the HTML of the plan of the last query of *app*: it runs it
     again, as ``.ra`` does with the rows of each step counted; None if that
     failed, the error is reported."""
-    plans, log = io.StringIO(), io.StringIO()
+    plans, log = PlanChunks(), io.StringIO()
     options = dataclasses.replace(app.settings.ra_options, analyze=True)
     with contextlib.redirect_stdout(plans), log_written(
         sparql_endpoint.LOG,
         logging.DEBUG,
         log,
+    ), mock.patch.object(
+        PlanDisplay, "print_rule", plans.recording(PlanDisplay.print_rule),
     ):
         rerun_last_query(app, show_ra=options)
     if app.failed:
         return None
-    return evaluation_blocks(plans.getvalue(), log.getvalue().splitlines())
+    return evaluation_blocks(plans, log.getvalue().splitlines())
 
 
 def plan_page(app) -> Optional[str]:

@@ -44,7 +44,16 @@ test("brackets in strings and comment lines, and the line endings of the grammar
   assert.deepEqual(names('ans(s) :- mentions(s, "pain (acute")\nq(x) :- p(x)'), ["ans", "q"]);
   assert.deepEqual(names("ans(x) :- p(x)\n% note (\nq(x) :- p(x)"), ["ans", "q"]);
   assert.deepEqual(names("ans(x) \u2190\np(x)"), ["ans"]);
-  assert.deepEqual(names("p(x) :- a(x) &\nb(x)"), ["p"]);
+  for (const ending of [",", ":-", "\u2190", "&", "|", "\u2227", "\u2228"]) {
+    assert.deepEqual(names(`p(x) ${ending}\nb(x)`), ["p"], ending);
+  }
+  assert.deepEqual(names("p(x) :- a(x) //\nb(x)"), ["p", "b"]);
+});
+
+test("the nth rule of a predicate with several rules is found", () => {
+  const text = "p(x) :- a(x)\np(x) :- b(x)";
+  assert.equal(text.slice(ruleOf(text, "p", 1).start), "p(x) :- b(x)");
+  assert.equal(ruleOf(text, "p", 2), null);
 });
 
 test("the code of a text leaves out its comment lines and its spaces", () => {

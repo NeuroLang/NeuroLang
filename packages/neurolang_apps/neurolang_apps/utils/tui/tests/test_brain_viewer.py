@@ -169,7 +169,8 @@ class TestPage:
         is fixed to dark."""
         style = html.split("<style>")[1].split("</style>")[0]
         assert ":root[data-theme=light]" in style
-        assert "prefers-color-scheme" in html  # its head script
+        head = html.split("<script>")[1].split("</script>")[0]
+        assert "prefers-color-scheme" in head
         for rule in (
             "\n  body {", "input, select, button {", "#readout b {"
         ):
@@ -187,6 +188,15 @@ class TestPage:
         assert "@media (pointer: coarse)" in style and "44px" in style
         assert "accent-color: var(--accent)" in style
         assert "border: 1px solid var(--control)" in style
+
+    def test_one_button_switches_between_the_3d_render_and_the_slices(
+        self, html
+    ):
+        assert html.count('id="view-3d"') == 1
+        assert html.index('id="view-3d"') < html.index('id="views"')
+        script = html.split("<script>")[-1]
+        assert "'Show in 3D'" in script and "'Show slices'" in script
+        assert "$('view-3d').addEventListener('click'" in script
 
     def test_the_canvas_and_the_colour_bar_follow_the_theme(self, html):
         script = html.split("<script>")[-1]

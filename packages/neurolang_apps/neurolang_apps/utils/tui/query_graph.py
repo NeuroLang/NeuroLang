@@ -1413,8 +1413,8 @@ function select(id, fromFrame = false, ids = [id]) {
   document.dispatchEvent(new CustomEvent("graph-select", { detail: id }));
   // Framed by the REPL, the node is shown in its code box, whose caret in a
   // rule selects the node of its head in turn.
-  if (id !== null && !fromFrame && window.parent !== window)
-    parent.postMessage({ type: "neurolang-locate", predicate: id }, "*");
+  if (!fromFrame && window.parent !== window)
+    parent.postMessage({ type: "neurolang-locate", predicate: id ?? "" }, "*");
 }
 window.addEventListener("message", (event) => {
   const data = event.data;
