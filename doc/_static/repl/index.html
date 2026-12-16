@@ -344,6 +344,7 @@
   #fatal button { justify-self: start; }
   #out { overflow-x: auto; background: var(--term); border-radius: var(--radius); color: #e8eef9; }
   #out:empty { display: none; }
+  #out > div:has(> .repl-output:only-child code:empty) { display: none; } /* the empty output of a statement that shows a page */
   #out > div { padding: .6rem .8rem; }
   #out pre { margin: 0; font-size: 12.5px; }
   #out.failed pre { white-space: pre-wrap; overflow-wrap: anywhere; }
