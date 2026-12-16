@@ -32,14 +32,14 @@ export function frameHeight(event, frames) {
   return { frame, height: Math.ceil(height) };
 }
 
-// Whether a message *event* is the button of the graph of a query, in one of the *frames*, asking
+// Whether a message *event* is the button of the graph of a query, in one of the graph's *frames*, asking
 // the page for the plan of the query, how it was evaluated.
 export function asksPlan(event, frames) {
   return event.data?.type === "neurolang-plan" && frames.some((frame) => frame.contentWindow === event.source);
 }
 
 // The predicate a message *event* of one of the *frames* (the graph of a query) asks to find in the code
-// box, one the page selected; null for any other message.
+// box, one the page selected, or "" when it selected none; null for any other message.
 export function locateRequest(event, frames) {
   const data = event.data;
   const asked = data?.type === "neurolang-locate" && typeof data.predicate === "string";
@@ -54,6 +54,5 @@ export function rulesNoted(event, frames) {
   return fromFrame && notes && typeof notes === "object" ? notes : null;
 }
 
-// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in,
-// or, given a list of names, all their nodes.
-export const selectMessage = (name) => (Array.isArray(name) ? { type: "neurolang-select", ids: name } : { type: "neurolang-select", id: name });
+// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in.
+export const selectMessage = (name) => ({ type: "neurolang-select", id: name });

@@ -765,3 +765,33 @@ def test_a_plan_pushed_to_a_source_reads_from_it(capsys):
         capsys, "ans(x, z) :- a(x, y), b(y, z).", engine=nl
     )
     assert "from the source (a, b)" in out
+
+
+def test_a_plan_a_source_refused_has_no_from(capsys):
+    """A part the source refused (returned as is) is not named after it."""
+    from nl_core.datalog.wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "the source"
+
+        def rows(self, atoms):
+            return Constant[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 2)]), verify_type=False
+            )
+
+        def rows_of_plan(self, plan, relations, atoms):
+            return plan
+
+    nl = NeurolangDL()
+    table = nl.program_ir.symbol_table
+    for name in ("a", "b"):
+        marker = Constant[AbstractSet[Tuple[Unknown, Unknown]]](
+            Source(), auto_infer_type=False, verify_type=False
+        )
+        table[Symbol[marker.type](name)] = marker
+    out = show_ra_output(
+        capsys, "ans(x, z) :- a(x, y), b(y, z).", engine=nl
+    )
+    assert "from the source" not in out

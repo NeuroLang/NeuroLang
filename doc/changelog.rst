@@ -1,7 +1,7 @@
 .. _changelog:
 
 Changelog
-=========
+==
 
 All notable changes to NeuroLang are documented here.
 
@@ -38,6 +38,8 @@ Unreleased
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
   the SPARQL queries its live relations sent to endpoints.
+  The empty output of a statement that shows a page is hidden, and a reply
+  with no graph clears the Graph tab.
   In the REPL the graph, the plans and the code are linked: clicking a node of
   the graph marks the plans of its rule and selects the rule in the code box,
   clicking a plan selects its node and rule, and the caret in a rule of the box
@@ -45,9 +47,13 @@ Unreleased
   The *Summary* of an answer of the assistant, now *In plain words*, lists the
   rules in words (the comment line above each rule, else how the graph says the
   rule combines its atoms), linked to the rule in the box and the node of the
-  graph the same way.
+  graph the same way.  The faded nodes of the graph are less faded (opacity .35).
   *In plain words* says it is written by the assistant and can be wrong, and a
   failed *Describe* keeps the previous result in the page.
+
+- Live SPARQL endpoints: a request is asked again as a GET after a status of
+  ``get_statuses`` (405, 415), for an endpoint that does not read the form
+  POST.
 
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
@@ -510,6 +516,10 @@ Unreleased
   folded under *Display*, the image close to the threshold; the colour
   and the width of the crosshair are named for screen readers.
 
+- Brain viewer: a button above the image, *Show in 3D*, shows the result
+  in the 3D render and, as *Show slices*, brings back the view it left;
+  the view was only a list in the folded *Display* section.
+
 - ``neurolang-query --mcp`` and the REPL server's ``/mcp``: an answer's
   rows are shown by their value, highest first; its glass brain is a file
   too, linked; a page lists the answers of the session with their glass
@@ -746,6 +756,22 @@ Unreleased
   parentheses.
 
 **Bug fixes:**
+
+- Live SPARQL endpoints fail loudly instead of silently: the query assistant's
+  preview tells the warnings of the run (a rewriting cut at
+  ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
+  ``row_cap_header`` is an error, an empty reply warns and is not cached,
+  and a reply that rdflib does not parse (RDF 1.2 syntax) is an
+  ``EndpointError``; a 200 reply with ``partial_header`` equal to
+  ``partial_value`` (Virtuoso's ``X-SQL-State: S1TAT``, an "anytime" partial
+  result) is refused; a column converted to text, a text constant of no row
+  (the ``text_languages`` searched are named), a literal where an IRI was
+  declared (the join is then evaluated here), a ``FROM`` found by text
+  (possibly incomplete) in a query rdflib does not parse and malformed
+  ``NEUROLANG_SPARQL_TEMPLATES`` warn; a triple term of a results JSON is
+  written ``<<( s p o )>>``, not as a dict; the test of an aggregation for
+  terms that are not their text is true of a triple term, which was counted
+  wrongly, and ``rdf:dirLangString`` is a text.
 
 - A head that computes a term over a rule's predicate
   (``ans(count(x)) :- leads(x)``) applies the ontology's constraints as
