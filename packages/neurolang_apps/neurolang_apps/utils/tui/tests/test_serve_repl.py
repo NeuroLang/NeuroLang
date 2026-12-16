@@ -3702,17 +3702,14 @@ class _FakeMcpSession:
         """As the command ``.engine NAME`` of the session does."""
         self.switch = name
 
-    def take_engine(self):
-        switch, self.switch = self.switch, ""
-        return switch
-
     def mcp(self, **request):
         self.requests.append(request)
         if self.pid is None:
             return 500, [("content-type", "application/json")], \
-                b'{"error": "The engine is not started"}'
+                b'{"error": "The engine is not started"}', ""
+        switch, self.switch = self.switch, ""
         return 200, [("content-type", "application/json"),
-                     ("mcp-session-id", "x")], b'{"jsonrpc": "2.0"}'
+                     ("mcp-session-id", "x")], b'{"jsonrpc": "2.0"}', switch
 
 
 class _McpSessions(_FakeSessions):
@@ -3804,13 +3801,14 @@ def test_a_command_of_an_mcp_client_switches_its_engine(mcp_engines):
     assert len(session.starts) == 2
 
 
-def test_a_switch_of_an_mcp_client_survives_an_idle_end(mcp_engines):
+def test_a_switch_of_an_mcp_client_survives_a_stop_of_its_process(
+        mcp_engines):
     port, headers, session, _ = mcp_engines
     _mcp_post(port, headers)
     session.ask("destrieux")
     _mcp_post(port, headers)
     _restarted(session, 2)
-    session.pid = None  # ended idle
+    session.pid = None  # the session's process ended, the Session stays
     assert _mcp_post(port, headers)[0] == 200
     assert [engine for engine, _ in session.starts] == [
         "neurosynth", "destrieux", "destrieux"]

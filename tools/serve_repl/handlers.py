@@ -1203,7 +1203,8 @@ class LocalHandler(Handler):
                             session.engine != wanted:
                         session.start(wanted, text=True,
                                       offered=offered or None, asked=engine)
-                    status, answer_headers, answer = session.mcp(**request)
+                    status, answer_headers, answer, switch = \
+                        session.mcp(**request)  # switch: of .engine NAME
                     break
                 except Exception as error:
                     if type(error).__name__ != "SessionEnded" or attempt == 2:
@@ -1212,11 +1213,6 @@ class LocalHandler(Handler):
             traceback.print_exc()
             return self._json({"error": f"{type(error).__name__}: {error}"},
                               500)
-        try:
-            switch = session.take_engine()  # of .engine NAME
-        except Exception:  # the answer is sent anyway
-            traceback.print_exc()
-            switch = ""
         kept = [(name, value) for name, value in answer_headers
                 if name.lower() not in ("content-length", "content-type")]
         mime = dict((n.lower(), v) for n, v in answer_headers).get(

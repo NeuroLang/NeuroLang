@@ -24,8 +24,10 @@ Unreleased
   the current one, or switches the session of an MCP client to one of them
   from its ``repl`` tool; the session restarts on it after the command's
   answer is sent, and its rules are lost. The switch lasts until the client
-  changes the engine of its address, the session ends idle (it stays) or the
-  engine is turned off. The page keeps its engine selector.
+  changes the engine of its address, the session ends (idle, or ended by an
+  administrator) or the engine is turned off; it survives a stop of the
+  session's process, or its being ended to make room. The page keeps its
+  engine selector.
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form

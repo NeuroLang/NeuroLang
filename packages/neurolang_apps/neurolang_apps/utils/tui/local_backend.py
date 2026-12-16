@@ -104,7 +104,7 @@ class LocalBackend:
     its reply says so. With the *offered* of :meth:`start`, the engines a
     session may switch to with ``.engine NAME`` (see :meth:`_request_engine`),
     it can do so: the backend does not start the engine a command asked for,
-    its host does, with :meth:`take_engine`.
+    its host does, with the answer of :meth:`mcp`.
     """
 
     def __init__(
@@ -324,7 +324,7 @@ class LocalBackend:
 
     def _request_engine(self, name: str) -> None:
         """Have the session restart on the engine *name* once the request
-        at work is answered (:meth:`take_engine`); a ValueError if it is not
+        at work is answered (:meth:`mcp` gives it); a ValueError if it is not
         one of those offered."""
         if name not in self._offered:
             raise ValueError(
@@ -333,19 +333,16 @@ class LocalBackend:
             )
         self._pending = name
 
-    def take_engine(self) -> str:
-        """Return the engine a command asked for, if any, and forget it."""
-        engine, self._pending = self._pending, ""
-        return engine
-
     def mcp(self, verb: str, path: str, headers: dict, body: bytes,
             base_url: str, results_dir: str) -> tuple:
         """
-        Answer the HTTP request of an MCP client, (status, headers, body),
-        with the MCP server on the REPL (see
+        Answer the HTTP request of an MCP client, (status, headers, body,
+        engine), with the MCP server on the REPL (see
         :mod:`~neurolang_apps.utils.mcp_server`), made at the first: the
         files of its answers in a folder of *results_dir*, linked under
-        *base_url*.
+        *base_url*. The *engine* is the one a command of the request asked
+        to switch to (``.engine NAME``), if any: the host starts it once the
+        request is answered.
         """
         from neurolang_apps.utils import mcp_server
 
@@ -360,7 +357,9 @@ class LocalBackend:
             self._mcp = (repl, session, bridge)
         _, session, bridge = self._mcp
         session.store.base_url = base_url
-        return bridge.call(verb, path, headers, body)
+        answer = bridge.call(verb, path, headers, body)
+        engine, self._pending = self._pending, ""
+        return (*answer, engine)
 
     def _repl(self) -> web.WebRepl:
         if self.repl is None:

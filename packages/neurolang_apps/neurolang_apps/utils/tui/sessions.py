@@ -682,13 +682,9 @@ class Session:
 
     def mcp(self, **request) -> tuple:
         """Answer the HTTP request of an MCP client (LocalBackend.mcp),
-        as a query: once a slot is free, within the server's time."""
+        with the engine a command asked to switch to, as a query: once a
+        slot is free, within the server's time."""
         return self._run("mcp", **request)
-
-    def take_engine(self) -> str:
-        """The engine a command asked the session's process for (.engine),
-        if any: it does not start it, the server does (:meth:`start`)."""
-        return self._call("take_engine")
 
     def _run(self, method: str, **arguments):
         """Return what the session's process answers to *method*, a query,
