@@ -7,12 +7,14 @@ import operator
 import os
 import threading
 import time
+from pathlib import Path
 from typing import AbstractSet, Tuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import pytest
 import rdflib
+import yaml
 
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.type_system import Unknown
@@ -2840,3 +2842,29 @@ def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
     queries = [r.getMessage() for r in caplog.records if "rows in" in
                r.getMessage()]
     assert len(queries) == 1 and "mwapi" in queries[0]
+
+
+LIVE_OPENALEX = "NEUROLANG_LIVE_OPENALEX"
+SETTINGS = Path(__file__).parents[5] / "doc/_static/repl/settings.yaml"
+
+
+@pytest.mark.skipif(not os.environ.get(LIVE_OPENALEX), reason=f"set "
+                    f"{LIVE_OPENALEX} to ask semopenalex.org")
+def test_openalex_preset_papers_of_an_author_are_one_request(tmp_path, caplog):
+    caplog.set_level("INFO", logger="neurolang_apps.utils.sparql_endpoint")
+    preset = yaml.safe_load(SETTINGS.read_text())["sparql"]["presets"][
+        "openalex"]
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": preset["url"], "live": preset["live"],
+        "query": preset["query"],
+    }, tmp_path, "engine")
+    caplog.clear()
+    answer = nl.execute_datalog_program(
+        'ans(t) :- foaf_name(a, "Karl Friston"), dcterms_creator(w, a), '
+        "dcterms_title(w, t)"
+    )
+    assert len(answer) > 10
+    queries = [r.getMessage() for r in caplog.records if "rows in" in
+               r.getMessage()]
+    assert len(queries) == 1

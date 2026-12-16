@@ -665,7 +665,7 @@ refusal (403).  It shows:
 - **SPARQL endpoints**: with ``--users``, the list of the
   *presets* of the page's *SPARQL endpoint* form, which it offers in its
   *Preset* menu in the pages opened from now on (Bgee, Uberon through
-  Ubergraph, MeSH and Wikidata at first, those of ``sparql.presets`` of the page's
+  Ubergraph, MeSH, Wikidata and OpenAlex at first, those of ``sparql.presets`` of the page's
   ``settings.yaml``, which the page keeps if the server gives no list).  A
   preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
   that loads its ontology, optionally the ``templates`` it is trusted to

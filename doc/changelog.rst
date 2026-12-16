@@ -19,6 +19,14 @@ Unreleased
 
 **New features:**
 
+- An *OpenAlex* preset joins the Bgee, Uberon, MeSH and Wikidata ones:
+  `SemOpenAlex <https://arxiv.org/abs/2308.03671>`_, the RDF form of
+  `OpenAlex <https://arxiv.org/abs/2205.01833>`_ (works, authors,
+  institutions, concepts and topics) at ``https://semopenalex.org/sparql``,
+  loaded live with the existing live SPARQL machinery, so that
+  ``foaf_name(a, "Karl Friston"), dcterms_creator(w, a), dcterms_title(w, t)``
+  is one request.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity
