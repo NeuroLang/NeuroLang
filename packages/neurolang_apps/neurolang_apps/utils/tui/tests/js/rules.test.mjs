@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ruleAt, ruleOf, rules } from "../../../../../../../doc/_static/repl/rules.js";
+import { codeOf, ruleAt, ruleOf, rules } from "../../../../../../../doc/_static/repl/rules.js";
 
 const code = [
   "mentions(s, t) :- tfidf(s, t, v), v > 0.05",
@@ -45,4 +45,10 @@ test("brackets in strings and comment lines, and the line endings of the grammar
   assert.deepEqual(names("ans(x) :- p(x)\n% note (\nq(x) :- p(x)"), ["ans", "q"]);
   assert.deepEqual(names("ans(x) \u2190\np(x)"), ["ans"]);
   assert.deepEqual(names("p(x) :- a(x) &\nb(x)"), ["p"]);
+});
+
+test("the code of a text leaves out its comment lines and its spaces", () => {
+  const described = codeOf("ans(x) :-\n    p(x)");
+  assert.equal(codeOf("% what it does\nans(x) :- p(x)\n"), described);
+  assert.notEqual(codeOf("ans(x) :- q(x)"), described);
 });

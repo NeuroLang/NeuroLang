@@ -29,6 +29,11 @@ Unreleased
   the system's theme, or the REPL's when it is shown in the Brain tab, where
   it has no card of its own and tells its height as the theme is sent.
 
+- ``.describe [QUERY]`` and the *Describe* button describe what is in the query
+  box, keeping its own ``%`` comment lines, and each sentence of the summary
+  links to the rules it talks about, in the box, the rule list and the graph.
+  ``.explain`` refuses a last query that failed.
+
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
@@ -37,10 +42,12 @@ Unreleased
   the graph marks the plans of its rule and selects the rule in the code box,
   clicking a plan selects its node and rule, and the caret in a rule of the box
   selects its node.
-  Under the *Summary* of an answer of the assistant, the rules are listed in
-  words (the comment line above each rule, else how the graph says the rule
-  combines its atoms), linked to the rule in the box and the node of the graph
-  the same way.
+  The *Summary* of an answer of the assistant, now *In plain words*, lists the
+  rules in words (the comment line above each rule, else how the graph says the
+  rule combines its atoms), linked to the rule in the box and the node of the
+  graph the same way.
+  *In plain words* says it is written by the assistant and can be wrong, and a
+  failed *Describe* keeps the previous result in the page.
 
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
