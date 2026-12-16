@@ -1,6 +1,7 @@
 """Tests of the MCP server of the REPL (``neurolang-query --mcp``)."""
 
 import asyncio
+import io
 import json
 import os
 import re
@@ -973,6 +974,27 @@ class TestLimits:
     def test_a_repl_query_is_shown_not_run_again(self, session):
         text = _said(session.repl("ans(n) :- person(n, a), (a > 4)"))
         assert "not run again" in text and "bob\ncarol" in text
+
+    def test_the_warnings_of_a_repl_query_reach_the_client(
+        self, tmp_path, monkeypatch
+    ):
+        from neurolang.config import config
+        from neurolang_apps.utils.llm.tests.test_validation import (
+            CUT_ONTOLOGY,
+        )
+
+        monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+
+        def build():
+            nl = NeurolangPDL()
+            nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+            nl.add_tuple_set([("a",)], name="C0")
+            nl.add_tuple_set([("n1", "a")], name="p")
+            return nl
+
+        session = McpSession("", build, results_dir=tmp_path)
+        text = _said(session.repl("ans(x) :- C2(x)"))
+        assert "not run again" in text and "cut" in text
 
     def test_the_rows_of_repl_are_capped(self, tmp_path):
         def build():

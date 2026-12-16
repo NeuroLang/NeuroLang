@@ -606,7 +606,9 @@ class McpSession:
                 f"{self.limits['max_cells']:,} cells: restrict it."
             )
         if preview.frames is not None and app.settings.scope_queries:
-            app.agent_run = AgentRun(part, preview.frames)
+            app.agent_run = AgentRun(
+                part, preview.frames, preview.warnings
+            )
         return repl.submit(part)
 
     def final_answer(

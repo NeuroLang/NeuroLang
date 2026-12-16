@@ -148,11 +148,13 @@ class AgentRun(NamedTuple):
     """
     A query the assistant ran and its *frames*, ``(title, frame)`` for each
     relation of its result: what Enter on the query of the prompt shows, if
-    it is not edited, without running it again.
+    it is not edited, without running it again, with the *warnings* of its
+    run.
     """
 
     program: str
     frames: list
+    warnings: tuple = ()
 
 
 class InteractiveTuiApp:
@@ -580,6 +582,8 @@ class InteractiveTuiApp:
             self.last_added_rules = {}
             self.show_frames(run.frames, program)
             self.results_query = self.last_query
+            for warning in run.warnings:
+                self.err_console.print(f"[yellow]Warning: {warning}[/yellow]")
             self.err_console.print(
                 "[dim]The assistant ran this query: its result, not run "
                 "again.[/dim]"

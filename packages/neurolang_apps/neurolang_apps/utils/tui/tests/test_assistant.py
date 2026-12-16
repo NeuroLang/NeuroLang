@@ -3,6 +3,7 @@
 import io
 import json
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("prompt_toolkit")
@@ -555,6 +556,17 @@ def test_react_shows_the_result_it_got_without_running_the_query_again(
     assert real_runs == []
     assert "not run again" in output(app)
     assert app.results[0].frame.values.tolist() == [[1]]
+
+
+def test_the_warnings_of_the_assistants_run_are_shown_with_its_result(app):
+    from neurolang_apps.utils.tui.app import AgentRun
+
+    program = "ans(x) :- study(x)"
+    frames = [("", pd.DataFrame({"x": [1, 2]}))]
+    app.agent_run = AgentRun(program, frames, ("note: a rewriting was cut",))
+    app.run_batch([program])
+    assert "not run again" in output(app)
+    assert "Warning: note: a rewriting was cut" in output(app)
 
 
 def test_an_edited_query_is_run(app, real_runs):
