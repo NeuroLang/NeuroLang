@@ -44,7 +44,7 @@ __TOKENS__
   }
   #controls { display: grid; gap: 14px; margin-bottom: 12px; }
   #controls label { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 6px; align-items: center; }
-  #threshold, #threshold-high { width: 4em; }
+  #threshold, #threshold-high { width: 6em; }
   #threshold-control { display: grid; gap: 4px; }
   /* The two sliders over the histogram of the values, a thumb each. The
      centre of a 14px thumb runs from 7px to 7px short of the end, so the
@@ -90,6 +90,7 @@ __TOKENS__
   #views { width: 100%; aspect-ratio: 2.6; min-height: 340px; max-height: 640px; }
   #views.tall { aspect-ratio: auto; height: 640px; }
   #gl { width: 100%; height: 100%; display: block; outline: none; }
+  #view-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
   #readout { margin: 8px 0; font-variant-numeric: tabular-nums; }
   #readout b { color: var(--strong); font-weight: 600; }
   #message { color: var(--error); margin: 0; }
@@ -113,14 +114,15 @@ __TOKENS__
 </style>
 <script>
 /* Dark first, as tokens.css; the system's theme unless the page showing this
-   one sends its own, and a mark when framed. */
+   one sends its own (when framed, after the system's), and a mark when framed. */
 (function () {
   var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
-  if (parent !== window) root.classList.add('framed');
-  else {
-    var follow = function () { root.dataset.theme = dark.matches ? 'dark' : 'light'; };
-    follow(); dark.addEventListener('change', follow);
-  }
+  var framed = parent !== window;
+  if (framed) root.classList.add('framed');
+  var follow = function () { root.dataset.theme = dark.matches ? 'dark' : 'light'; };
+  /* Framed, the theme the page sends later replaces this one. */
+  follow();
+  if (!framed) dark.addEventListener('change', follow);
 })();
 </script>
 </head>
@@ -129,7 +131,7 @@ __TOKENS__
 <h1>__TITLE__</h1>
 <div id="layout">
 <section id="panel" class="card">
-<h2>Overlay</h2>
+<h2>Layers</h2>
 <div id="controls">
   <label id="layer-control">Overlay <select id="layer"></select>
     <button id="layer-up" type="button" title="Draw it over the next one">▲</button>
@@ -214,6 +216,7 @@ __TOKENS__
 </details>
 </section>
 <section id="stage" class="card">
+<div id="view-bar"><button id="view-3d" type="button" title="The result in 3D, and back to the slices (V cycles all the views)">Show in 3D</button></div>
 <div id="views"><canvas id="gl" tabindex="0"></canvas></div>
 <div id="region-tip" role="tooltip" hidden></div>
 <div id="readout">
