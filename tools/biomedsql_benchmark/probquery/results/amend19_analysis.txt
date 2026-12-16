@@ -1,0 +1,123 @@
+# Amendment 19: the difficulty sweep (qwen-3.8-27b and Sonnet 5.5), readings from the result files
+scored questions 90; families F1 (each of n genes), F2 (at least ceil(n/2) of n), F3 (hierarchy, closed form); knob grids from the realized grid.
+
+## Records per cell (scored; a missing cell has not run)
+  qwen s1e     90 of 90 records, 42 right
+  qwen s1x     90 of 90 records, 31 right
+  qwen s3       0 of 90 records, 0 right
+  qwen q0      90 of 90 records, 39 right
+  qwen qg      90 of 90 records, 35 right
+  sonnet s1e   90 of 90 records, 87 right
+  sonnet s3     0 of 90 records, 0 right
+  sonnet qg    90 of 90 records, 42 right
+
+## R1 Accuracy per cell of the grid: right / questions with a record
+  cell          F1-2   F1-4   F1-8  F1-12  F1-16  F1-24   F2-3   F2-4   F2-6   F2-8  F2-12  F2-16   F3-2   F3-4   F3-8
+  qwen s1e       5/6    3/6    4/6    2/6    1/6    1/6    1/6    5/6    2/6    0/6    0/6    0/6    6/6    6/6    6/6
+  qwen s1x       3/6    3/6    2/6    3/6    0/6    0/6    2/6    1/6    1/6    1/6    0/6    0/6    4/6    5/6    6/6
+  qwen s3     no records
+  qwen q0        5/6    5/6    0/6    0/6    0/6    0/6    6/6    5/6    0/6    0/6    0/6    0/6    6/6    6/6    6/6
+  qwen qg        6/6    5/6    0/6    0/6    0/6    0/6    5/6    3/6    0/6    0/6    0/6    0/6    5/6    5/6    6/6
+  sonnet s1e     6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    4/6    6/6    5/6    6/6    6/6    6/6
+  sonnet s3   no records
+  sonnet qg      6/6    6/6    0/6    0/6    0/6    0/6    6/6    6/6    0/6    0/6    0/6    0/6    6/6    6/6    6/6
+
+  Per family, all knob values pooled (question bootstrap, 95%):
+  qwen s1e    F1: 0.444 [0.306, 0.583] (n 36)
+  qwen s1e    F2: 0.222 [0.139, 0.306] (n 36)
+  qwen s1e    F3: 1.000 [1.000, 1.000] (n 18)
+  qwen s1x    F1: 0.306 [0.167, 0.444] (n 36)
+  qwen s1x    F2: 0.139 [0.028, 0.250] (n 36)
+  qwen s1x    F3: 0.833 [0.667, 1.000] (n 18)
+  qwen q0     F1: 0.278 [0.194, 0.333] (n 36)
+  qwen q0     F2: 0.306 [0.250, 0.333] (n 36)
+  qwen q0     F3: 1.000 [1.000, 1.000] (n 18)
+  qwen qg     F1: 0.306 [0.250, 0.333] (n 36)
+  qwen qg     F2: 0.222 [0.139, 0.306] (n 36)
+  qwen qg     F3: 0.889 [0.722, 1.000] (n 18)
+  sonnet s1e  F1: 1.000 [1.000, 1.000] (n 36)
+  sonnet s1e  F2: 0.917 [0.833, 1.000] (n 36)
+  sonnet s1e  F3: 1.000 [1.000, 1.000] (n 18)
+  sonnet qg   F1: 0.333 [0.333, 0.333] (n 36)
+  sonnet qg   F2: 0.333 [0.333, 0.333] (n 36)
+  sonnet qg   F3: 1.000 [1.000, 1.000] (n 18)
+
+## R1b Second axis: accuracy by realized lineage (rows) of the instance, all families pooled
+  cell               1-20       21-60      61-150     151-300     301-600
+  qwen s1e          24/31        6/13        5/23        6/13        1/10
+  qwen s1x          19/31        3/13        4/23        5/13        0/10
+  qwen q0           28/31        8/13        3/23        0/13        0/10
+  qwen qg           25/31        7/13        3/23        0/13        0/10
+  sonnet s1e        31/31       13/13       20/23       13/13       10/10
+  sonnet qg         30/31        8/13        4/23        0/13        0/10
+  datasets touched (of 28): see results/amend19_realized_grid.txt
+
+## R2 Knob value at which accuracy first falls below half its value at the lowest knob
+  qwen s1e    F1: lowest 0.83; first below half at n/m = 12
+  qwen s1e    F2: lowest 0.17; first below half at n/m = 8
+  qwen s1e    F3: lowest 1.00; first below half at not reached
+  qwen s1x    F1: lowest 0.50; first below half at n/m = 16
+  qwen s1x    F2: lowest 0.33; first below half at n/m = 12
+  qwen s1x    F3: lowest 0.67; first below half at not reached
+  qwen q0     F1: lowest 0.83; first below half at n/m = 8
+  qwen q0     F2: lowest 1.00; first below half at n/m = 6
+  qwen q0     F3: lowest 1.00; first below half at not reached
+  qwen qg     F1: lowest 1.00; first below half at n/m = 8
+  qwen qg     F2: lowest 0.83; first below half at n/m = 6
+  qwen qg     F3: lowest 0.83; first below half at not reached
+  sonnet s1e  F1: lowest 1.00; first below half at not reached
+  sonnet s1e  F2: lowest 1.00; first below half at not reached
+  sonnet s1e  F3: lowest 1.00; first below half at not reached
+  sonnet qg   F1: lowest 1.00; first below half at n/m = 8
+  sonnet qg   F2: lowest 1.00; first below half at n/m = 6
+  sonnet qg   F3: lowest 1.00; first below half at not reached
+
+## R3 Outcome categories per cell (all scored records)
+  qwen s1e    right x42; wrong value x41; no answer: step cap x7
+  qwen s1x    wrong value x34; right x31; no answer: not one row x22; no answer: step cap x2; no answer: other (no number in the answer row) x1
+  qwen q0     right x39; no answer: not one row x21; no answer: step cap x14; no answer: wall clock (watchdog, 900 s) x13; wrong value x3
+  qwen qg     right x35; no answer: wall clock (watchdog, 900 s) x24; no answer: step cap x23; no answer: not one row x5; wrong value x2; no answer: no valid query x1
+  sonnet s1e  right x87; wrong value x3
+  sonnet qg   right x42; no answer: wall clock (watchdog, 900 s) x38; no answer: step cap x8; no answer: not one row x1; wrong value x1
+  Same, NeuroLang arms and S3, split at the low knob (F1 n<8, F2 n<6, F3) and the high knob:
+  qwen q0     low : right x39; no answer: not one row x3
+  qwen q0     high: no answer: not one row x18; no answer: step cap x14; no answer: wall clock (watchdog, 900 s) x13; wrong value x3
+  qwen qg     low : right x35; no answer: step cap x3; no answer: not one row x1; no answer: wall clock (watchdog, 900 s) x1; no answer: no valid query x1; wrong value x1
+  qwen qg     high: no answer: wall clock (watchdog, 900 s) x23; no answer: step cap x20; no answer: not one row x4; wrong value x1
+  sonnet qg   low : right x42
+  sonnet qg   high: no answer: wall clock (watchdog, 900 s) x38; no answer: step cap x8; no answer: not one row x1; wrong value x1
+
+## R4 Paired contrasts (a - b), per family. 'refusals as wrong': all questions with both records;
+   'common subset': only questions where neither arm ended in a no-answer category.
+  qwen qg - s1e, F1: refusals as wrong -0.139 [-0.306, +0.000] (n 36, McNemar 4/9); common subset +0.364 [+0.091, +0.636] (n 11, McNemar 4/0)
+  qwen qg - s1e, F2: refusals as wrong +0.000 [-0.111, +0.111] (n 36, McNemar 4/4); common subset +0.375 [+0.125, +0.500] (n 8, McNemar 3/0)
+  qwen qg - s1e, F3: refusals as wrong -0.111 [-0.278, +0.000] (n 18, McNemar 0/2); common subset -0.059 [-0.176, +0.000] (n 17, McNemar 0/1)
+  qwen qg - s3: no records yet
+  qwen s3 - s1e: no records yet
+  sonnet qg - s1e, F1: refusals as wrong -0.667 [-0.667, -0.667] (n 36, McNemar 0/24); common subset +0.000 [+0.000, +0.000] (n 12, McNemar 0/0)
+  sonnet qg - s1e, F2: refusals as wrong -0.583 [-0.667, -0.500] (n 36, McNemar 0/21); common subset -0.077 [-0.077, -0.077] (n 13, McNemar 0/1)
+  sonnet qg - s1e, F3: refusals as wrong +0.000 [+0.000, +0.000] (n 18, McNemar 0/0); common subset +0.000 [+0.000, +0.000] (n 18, McNemar 0/0)
+  sonnet qg - s3: no records yet
+  sonnet s3 - s1e: no records yet
+
+## R5 Method of the correct SQL answers on the sweep (S1E, S1X; audit_a18_run1 classes)
+  qwen s1e    right 42: outside (computing query) x19; closed form x14; outside (listing query) x5; typed x4
+  qwen s1x    right 31: outside (computing query) x14; closed form x12; enumeration x4; outside (listing query) x1
+  sonnet s1e  right 87: enumeration x47; outside (computing query) x19; closed form x14; typed x4; outside (listing query) x3
+
+## R6 Step-cap sensitivity (25 vs 50 steps, only the questions whose 25-step record ended at the cap;
+   the 900 s watchdog of the runner applies to both)
+  qwen q0     14 capped questions re-run at 50 steps: no answer: wall clock (watchdog, 900 s) x13; no answer: not one row x1
+              list cost of the re-run 0.07 USD
+  qwen qg     23 capped questions re-run at 50 steps: no answer: wall clock (watchdog, 900 s) x19; right x2; no answer: step cap x2
+              list cost of the re-run 5.93 USD
+  sonnet qg   8 capped questions re-run at 50 steps: no answer: wall clock (watchdog, 900 s) x5; wrong value x2; no answer: step cap x1
+              list cost of the re-run 9.14 USD
+
+## Cost (list price, USD, from the usage field of the records)
+  qwen s1e    total   23.65 over 90 records, mean 0.263
+  qwen s1x    total   14.87 over 90 records, mean 0.165
+  qwen q0     total   26.53 over 90 records, mean 0.295
+  qwen qg     total   29.60 over 90 records, mean 0.329
+  sonnet s1e  total    8.19 over 90 records, mean 0.091
+  sonnet qg   total   17.42 over 90 records, mean 0.194

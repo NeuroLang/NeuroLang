@@ -1,0 +1,18 @@
+# Amendment 19 partial readout: right / records per cell (scored questions; no answer = wrong)
+cell         F1-2   F1-4   F1-8  F1-12  F1-16  F1-24   F2-3   F2-4   F2-6   F2-8  F2-12  F2-16   F3-2   F3-4   F3-8
+qwen s1e      5/6    3/6    4/6    2/6    1/6    1/6    1/6    5/6    2/6    0/6    0/6    0/6    6/6    6/6    6/6
+qwen s1x      3/6    3/6    2/6    3/6    0/6    0/6    2/6    1/6    1/6    1/6    0/6    0/6    4/6    5/6    6/6
+qwen q0       5/6    5/6    0/6    0/6    0/6    0/6    6/6    5/6    0/6    0/6    0/6    0/6    6/6    6/6    6/6
+qwen qg       6/6    5/6    0/6    0/6    0/6    0/6    5/6    3/6    0/6    0/6    0/6    0/6    5/6    5/6    6/6
+qwen s3    no records yet
+sonnet s1e    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    4/6    6/6    5/6    6/6    6/6    6/6
+sonnet qg     6/6    6/6    0/6    0/6    0/6    0/6    6/6    6/6    0/6    0/6    0/6    0/6    6/6    6/6    6/6
+sonnet s3  no records yet
+
+# Outcomes of the no-answer and wrong records, NeuroLang arms (scored; counts by error class, grid cells F1-8 and above vs below)
+qwen q0    low : right x39; N rows, not one x3
+qwen q0    high: N rows, not one x17; no final answer after N steps x14; wall-clock stub x13; wrong value x3; several named answers x1
+qwen qg    low : right x35; no final answer after N steps x3; N rows, not one x1; wall-clock stub x1; No valid query after N steps. x1; wrong value x1
+qwen qg    high: wall-clock stub x23; no final answer after N steps x20; N rows, not one x4; wrong value x1
+sonnet qg  low : right x42
+sonnet qg  high: wall-clock stub x38; no final answer after N steps x8; N rows, not one x1; wrong value x1

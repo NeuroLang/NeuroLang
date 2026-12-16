@@ -87,16 +87,16 @@ def cells(engine, model):
 CAP = {"S2": 60, "S1": 15}   # USD at list price, Sonnet cells only (plan: QG about 47, S1E about 6)
 
 
-def command(folder, arm, tag, env, dev):
+def command(folder, arm, tag, env, dev, only=None):
     prog = "sql_strict_agent.py" if arm == "S1X" else f"run.py {arm}"
     exports = " ".join(f"{k}={v}" for k, v in (env | {"PQ_RESULTS_TAG": tag}).items())
     return (f"cd {folder} && ( {UNSET}; export {exports}; {UV} run --no-sync --with duckdb "
-            f"python {prog} --no-lock{' --dev' if dev else ''}"
+            f"python {prog} --no-lock{' --dev' if dev else ''}{f' --ids {chr(44).join(only)}' if only else ''}"
             f"{f' --max-usd {CAP[arm]}' if env.get('PQ_PROVIDER') == 'anthropic' and arm in CAP else ''}"
             f" >> {LOGS}/{tag}.log 2>&1 )")
 
 
-def run_cell(folder, arm, tag, env, dev, split):
+def run_cell(folder, arm, tag, env, dev, split, only=None):
     """Run one cell to its end. Runner-level watchdog (no arm is changed): the engine
     can hang inside native code where its SIGALRM timeout is not delivered (seen on a
     dev question of F1-24). If no new record appears for WALL seconds, the process
@@ -104,13 +104,14 @@ def run_cell(folder, arm, tag, env, dev, split):
     for the first question without a record; the cell then resumes. A stub is its own
     outcome category in the analysis."""
     ids = [q["id"] for q in json.load(open(HERE / "questions_sweep.json")) if q["split"] == split]
+    ids = [i for i in ids if only is None or i in only]
     path = RES / tag / ("dev" if dev else "") / f"{FILE[arm]}.jsonl"
 
     def done():
         return {json.loads(l)["id"] for l in open(path)} if path.exists() else set()
 
     while True:
-        proc = subprocess.Popen(["/bin/bash", "-c", command(folder, arm, tag, env, dev)],
+        proc = subprocess.Popen(["/bin/bash", "-c", command(folder, arm, tag, env, dev, only)],
                                 env=os.environ.copy(), start_new_session=True)
         last, t, killed = len(done()), time.time(), False
         while proc.poll() is None:
@@ -142,10 +143,26 @@ def main():
         return plan()
     phase, engine = sys.argv[1], Path(sys.argv[2]).resolve()
     model = "sonnet" if "sonnet" in sys.argv[3:] else "qwen"
-    assert phase in ("dev", "scored")
+    assert phase in ("dev", "scored", "steps50")
     LOGS.mkdir(exist_ok=True)
     assert (HERE / "PROTOCOL19.at").exists(), "no scored or dev call before PROTOCOL19.at"
     dev = phase == "dev"
+    if phase == "steps50":
+        # 50-step sensitivity: only the questions whose 25-step QG/Q0 record ended at the cap
+        jobs = []
+        for folder, cs in cells(engine, model):
+            for arm, tag, env in cs:
+                if arm != "S2":
+                    continue
+                recs = [json.loads(l) for l in open(RES / tag / "S2.jsonl")]
+                only = [r["id"] for r in recs if r["split"] == "scored" and r.get("answer") is None
+                        and "no final answer after" in (r.get("error") or "")]
+                jobs.append((folder, arm, tag + "-steps50", env | {"PQ_MAX_STEPS": "50"}, only))
+        with heavy_turn(f"amendment 19 steps50 runs ({model})"):
+            ts = [threading.Thread(target=run_cell, args=(f, a, t, e, False, "scored", o)) for f, a, t, e, o in jobs]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+        return
     with heavy_turn(f"amendment 19 {phase} runs ({model})"):
         def lane(folder, cs):
             for arm, tag, env in cs:
