@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- In ``.ra`` (``--show-ra``), a step whose rows an endpoint gave for a part of
+  the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
+  instead of ``Table(columns=[...])``.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity
