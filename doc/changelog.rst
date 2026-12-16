@@ -29,6 +29,12 @@ Unreleased
   the system's theme, or the REPL's when it is shown in the Brain tab, where
   it has no card of its own and tells its height as the theme is sent.
 
+- ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
+  tab) shows how the last query was evaluated, under its graph: the relational
+  algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
+  the SPARQL queries its live relations sent to endpoints.  Clicking a node of
+  the graph marks the plans of its rule, and clicking a plan selects its node.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity

@@ -20,7 +20,7 @@ from neurolang_apps.utils.tui.app import (  # noqa: E402
 )
 from neurolang_apps.utils.tui.query_graph import (  # noqa: E402
     _BAND, _height, _relation_svg, _subtitle, _width,
-    graph_page, query_graph
+    PLAN_MESSAGE, PLAN_OFFER, graph_page, last_query_page, query_graph
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -525,3 +525,21 @@ def test_the_page_draws_ontologies_apart_and_explains_them():
     # With no ontology in the query, its kind is not in the legend.
     plain = graph_page(query_graph(_engine(), "ans(s) :- tfidf(s, t, v)"), "q")
     assert "swatch ontology" not in plain
+
+
+def test_the_page_follows_the_graph_with_its_extra_html():
+    """The page of the graph of a query ends with the HTML given, and the
+    selection of a node is told to the page, for the plans."""
+    graph = query_graph(_engine(), "ans(s) :- tfidf(s, t, v)")
+    page = graph_page(graph, "q", extra="<p id=\"more\">more</p>")
+    assert page.index("id=\"detail\"") < page.index("id=\"more\"")
+    assert page.index("id=\"more\"") < page.index("id=\"nodes\"")
+    assert "graph-select" in page and "id=\"more\"" not in graph_page(graph, "q")
+
+
+def test_the_graph_of_the_last_query_offers_the_plan_to_the_repl():
+    repl = WebRepl(_engine(), html=True)
+    assert not repl.submit("ans(s) :- tfidf(s, t, v)").failed
+    assert PLAN_OFFER in last_query_page(repl.app)
+    assert PLAN_MESSAGE in PLAN_OFFER
+    assert PLAN_OFFER not in last_query_page(repl.app, extra="")
