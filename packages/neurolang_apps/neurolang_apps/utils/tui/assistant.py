@@ -368,7 +368,9 @@ def _show_result(app, result) -> None:
         shown = False
         if result.valid and result.frames is not None:
             # The agent ran the query to accept it: its result, not a new run.
-            app.show_agent_run(app.pending_input, result.frames)
+            app.show_agent_run(
+                app.pending_input, result.frames, result.warnings
+            )
             shown = app.agent_run is not None
         app.console.print(
             "[dim]The query is in the prompt: edit it to run it again, "

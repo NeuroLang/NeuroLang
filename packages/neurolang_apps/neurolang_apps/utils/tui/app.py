@@ -148,11 +148,13 @@ class AgentRun(NamedTuple):
     """
     A query the assistant ran and its *frames*, ``(title, frame)`` for each
     relation of its result: what Enter on the query of the prompt shows, if
-    it is not edited, without running it again.
+    it is not edited, without running it again, with the *warnings* of its
+    run.
     """
 
     program: str
     frames: list
+    warnings: tuple = ()
 
 
 class InteractiveTuiApp:
@@ -397,7 +399,9 @@ class InteractiveTuiApp:
         for block in blocks:
             self.print_block(block)
 
-    def show_agent_run(self, program: str, frames: list) -> None:
+    def show_agent_run(
+        self, program: str, frames: list, warnings: tuple = ()
+    ) -> None:
         """
         Show the result of the query *program* that the assistant ran, as
         if the REPL had, and keep it for Enter on the same query.
@@ -413,7 +417,7 @@ class InteractiveTuiApp:
         except Exception:  # the query is run again, as without this
             self.agent_run = None
             return
-        self.agent_run = AgentRun(program, frames)
+        self.agent_run = AgentRun(program, frames, warnings)
         self.last_query = (program,)
         self.last_error = None
         self.last_added_rules = {}
@@ -578,6 +582,9 @@ class InteractiveTuiApp:
         if query and run and program.strip() == run.program.strip():
             self.last_query = (program,)
             self.last_added_rules = {}
+            self.last_notes = list(run.warnings)
+            for warning in run.warnings:
+                self.err_console.print(warning, style="yellow", markup=False)
             self.show_frames(run.frames, program)
             self.results_query = self.last_query
             self.err_console.print(
