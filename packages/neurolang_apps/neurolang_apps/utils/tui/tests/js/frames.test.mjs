@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asksPlan, frameHeight, themeMessage, themed } from "../../../../../../../doc/_static/repl/frames.js";
+import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "../../../../../../../doc/_static/repl/frames.js";
 
 test("a page takes the theme of the REPL on its html tag", () => {
   const page = '<!DOCTYPE html>\n<html lang="en"><head><title>x</title></head><body><html>kept</body></html>';
@@ -50,4 +50,28 @@ test("the button of the graph asks for the plan of the query, from a frame of th
   assert.equal(asks({ id: 9 }), false);
   assert.equal(asks(frame.contentWindow, "neurolang-height"), false);
   assert.equal(asksPlan({ source: frame.contentWindow }, [frame]), false);
+});
+
+test("the node the graph selects is looked for in the box, from a frame of the page only", () => {
+  const frame = { contentWindow: { id: 1 } };
+  const asks = (source, data) => locateRequest({ source, data }, [frame]);
+  assert.equal(asks(frame.contentWindow, { type: "neurolang-locate", predicate: "ans" }), "ans");
+  assert.equal(asks({ id: 9 }, { type: "neurolang-locate", predicate: "ans" }), null);
+  assert.equal(asks(frame.contentWindow, { type: "neurolang-locate", predicate: 3 }), null);
+  assert.equal(asks(frame.contentWindow, { type: "neurolang-height", predicate: "ans" }), null);
+  assert.deepEqual(selectMessage("ans"), { type: "neurolang-select", id: "ans" });
+});
+
+test("the notes of the rules the graph sends are taken from a frame of the page only", () => {
+  const frame = { contentWindow: { id: 1 } };
+  const sent = (source, data) => rulesNoted({ source, data }, [frame]);
+  const notes = { ans: "joined on x" };
+  assert.deepEqual(sent(frame.contentWindow, { type: "neurolang-notes", notes }), notes);
+  assert.equal(sent({ id: 9 }, { type: "neurolang-notes", notes }), null);
+  assert.equal(sent(frame.contentWindow, { type: "neurolang-notes", notes: "x" }), null);
+  assert.equal(sent(frame.contentWindow, { type: "other", notes }), null);
+});
+
+test("a message selects the node of one predicate, or those of several", () => {
+  assert.deepEqual(selectMessage(["a", "b"]), { type: "neurolang-select", ids: ["a", "b"] });
 });

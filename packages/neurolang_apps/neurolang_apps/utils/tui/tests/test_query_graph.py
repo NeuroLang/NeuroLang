@@ -543,3 +543,17 @@ def test_the_graph_of_the_last_query_offers_the_plan_to_the_repl():
     assert PLAN_OFFER in last_query_page(repl.app)
     assert PLAN_MESSAGE in PLAN_OFFER
     assert PLAN_OFFER not in last_query_page(repl.app, extra="")
+
+
+def test_the_graph_page_tells_the_notes_of_its_rules(nl):
+    """Framed by the REPL, it sends how each rule combines its atoms, which
+    the REPL words where a rule has no description of its own."""
+    graph = query_graph(nl, "ans(s) :- mentions(s, t), selected_study(s)")
+    page = graph_page(graph, "query")
+    assert '"neurolang-notes"' in page
+    nodes = json.loads(
+        re.search(r'id="nodes">(.*?)</script>', page, re.S).group(1)
+    )
+    noted = {node.id: "; ".join(node.notes) for node in graph.nodes}
+    assert any(noted.values())
+    assert {id: node["notes"] for id, node in nodes.items()} == noted

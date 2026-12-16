@@ -1251,7 +1251,7 @@ svg { display: block; }
 .edge.probabilities path { stroke: var(--prob-b); stroke-width: 2.2; }
 .edge.given path { stroke-dasharray: 6 4; }
 .edge-label { font-size: 11px; fill: var(--neg); text-anchor: middle; }
-.faded { opacity: .15; }
+.faded { opacity: .35; }
 .selected .shape { stroke-width: 3; }
 ul { list-style: none; padding: 0; margin: .5rem 0; display: grid;
   gap: .2rem; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); }
@@ -1379,6 +1379,12 @@ zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
 const nodes = JSON.parse(document.getElementById("nodes").textContent);
 const svg = document.querySelector("svg");
 const detail = document.getElementById("detail");
+// Framed by the REPL, it is told how each rule combines its atoms, to put it
+// in words where the rule has no description of its own.
+if (window.parent !== window) parent.postMessage({
+  type: "neurolang-notes", notes: Object.fromEntries(Object.entries(nodes)
+    .filter(([, node]) => node.notes).map(([id, node]) => [id, node.notes])),
+}, "*");
 function upstream(id) {
   const seen = new Set([id]);
   for (let grew = true; grew;) {
@@ -1391,11 +1397,12 @@ function upstream(id) {
   }
   return seen;
 }
-function select(id) {
-  const kept = id === null ? null : upstream(id);
+function select(id, fromFrame = false, ids = [id]) {
+  const kept = id === null ? null
+    : new Set(ids.flatMap((one) => [...upstream(one)]));
   for (const n of svg.querySelectorAll(".node")) {
     n.classList.toggle("faded", kept !== null && !kept.has(n.dataset.id));
-    n.classList.toggle("selected", n.dataset.id === id);
+    n.classList.toggle("selected", ids.includes(n.dataset.id));
   }
   for (const e of svg.querySelectorAll(".edge"))
     e.classList.toggle("faded", kept !== null
@@ -1404,7 +1411,19 @@ function select(id) {
   detail.textContent = node
     ? `${node.label} (${node.kind})\\n\\n${node.detail}` : "";
   document.dispatchEvent(new CustomEvent("graph-select", { detail: id }));
+  // Framed by the REPL, the node is shown in its code box, whose caret in a
+  // rule selects the node of its head in turn.
+  if (id !== null && !fromFrame && window.parent !== window)
+    parent.postMessage({ type: "neurolang-locate", predicate: id }, "*");
 }
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (event.source !== window.parent || !data
+      || data.type !== "neurolang-select") return;
+  const ids = (Array.isArray(data.ids) ? data.ids : [data.id])
+    .filter((id) => Object.hasOwn(nodes, id));
+  if (ids.length) select(ids[0], true, ids);
+});
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");
   select(node ? node.dataset.id : null);
@@ -1460,7 +1479,7 @@ def graph_page(
     details = {
         node.id: {
             "label": node.label, "kind": KINDS[node.kind][0].lower(),
-            "detail": node.detail,
+            "detail": node.detail, "notes": "; ".join(node.notes),
         } for node in graph.nodes
     }
     data = json.dumps(details).replace("<", "\\u003c")
