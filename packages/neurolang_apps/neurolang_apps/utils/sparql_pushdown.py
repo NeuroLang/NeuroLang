@@ -650,7 +650,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     )
     if len(bindings) > most:  # each atom may still be within the cap
         raise QueryRefused(f"more than {most} rows (max_rows)")
-    if not bindings:
+    if not (bindings or pattern.blocks):
         warn_no_text(
             relation, " ".join(t for _, t in pattern.values),
             relation.endpoint,

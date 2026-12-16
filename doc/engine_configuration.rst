@@ -734,7 +734,10 @@ of ``neurolang_apps/utils/sparql_endpoint.yaml``:
    retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
    refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
    row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
-   partial_header: X-SQL-State  # the header with which Virtuoso tells an "anytime" answer, cut at its time limit though it is a 200: a reply whose partial_header is partial_value is refused
+   # partial_header: the header with which Virtuoso tells an "anytime" answer,
+   # cut at its time limit though it is a 200; a reply whose partial_header
+   # is partial_value is refused
+   partial_header: X-SQL-State
    partial_value: S1TAT    # the value of partial_header of such a reply
    get_statuses: [405, 415]  # the HTTP statuses of an endpoint that does not read the form POST: the request is asked once again as a GET (SPARQL Protocol 2.2); [] never
    max_rows: 100000        # the most rows a live relation asks of the endpoint
@@ -795,8 +798,8 @@ the join is not asked at once); when a join falls back to its atoms
 (the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
 414, 422, 500), or answers
 more than ``max_rows`` or its ``row_cap_header``, gives a partial result
-(``partial_header``), or a literal where an IRI was declared; a client ``timeout``, a
-dropped connection or a failure of the endpoint is an error, not asked again
+(``partial_header``), or a literal where an IRI was declared; a client
+``timeout``, a dropped connection or a failure of the endpoint is an error, not asked again
 by atoms, but on Blazegraph and Virtuoso a server-side timeout is an HTTP 500,
 a refused status, so it is asked again atom by atom), a text constant of an atom whose
 relation another atom reads without a constant is compared by value, so

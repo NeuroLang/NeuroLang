@@ -287,7 +287,8 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
                        f"{error.reason}")
             if wait is not None:
                 raise EndpointError(
-                    f"{message} after {attempt + switched + 1} requests (retries)"
+                    f"{message} after {attempt + switched + 1} requests "
+                    "(retries)"
                 ) from error
             if error.code in limits["refused_statuses"]:
                 raise QueryRefused(message) from error
@@ -346,7 +347,7 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         path = cache_dir / f"{key}{EMPTY_SUFFIX}{extension}"
     else:
         for stale in cache_dir.glob(f"{key}{EMPTY_SUFFIX}.*"):
-            stale.unlink()  # an earlier empty reply
+            stale.unlink(missing_ok=True)  # an earlier empty reply
         path = cache_dir / f"{key}{extension}"
     path.write_bytes(data)
     return path
@@ -713,7 +714,9 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
             "in the query, or raise max_rows"
         )
     if not bindings:
-        warn_no_text(relation, values)
+        warn_no_text(relation, live_values(
+            [None, *bound[1:]], _limits(relation)["text_languages"]
+        ))  # a subject is an IRI: a text there is no cause
     return uniform_columns({
         tuple(
             term_value(term_of(row[f"v{i}"])) for i in range(relation.arity)
@@ -1172,7 +1175,9 @@ def trusted_templates(address) -> dict:
 def endpoint_relation(entry):
     """The live relation of the endpoint of the entry *entry*, with its
     limits, from which the other relations of the endpoint are made."""
-    given = {"graphs": query_graphs(entry), **entry}  # entry's graphs first
+    given = dict(entry)
+    if "graphs" not in entry:
+        given["graphs"] = query_graphs(entry)
     limits = tuple(sorted(
         (name, tuple(given[name]) if isinstance(given[name], list)
          else given[name]) for name in DEFAULTS

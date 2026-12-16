@@ -133,11 +133,10 @@ another literal, by value; so a join is pushed only on subjects and on the
 values of properties declared ``owl:ObjectProperty``, which are IRIs by
 the ontology.  An aggregation counts by the text of terms
 (``COUNT(DISTINCT STR(?v))``), which equals counting the values for IRIs and
-texts; a flag ``?odd``, the negation of a positive test (the term is an IRI,
-or a literal of datatype ``xsd:string``, ``rdf:langString`` or
-``rdf:dirLangString``: ``MAX(IF(!(isIRI(..) || isLiteral(..) && datatype(..)
-IN (..)), 1, 0))``, true of a blank node or of a triple term, which was
-counted wrongly, ``STR`` of it being an error) says that some term is neither, and then
+texts; a flag ``?odd`` (``MAX(IF(!(isIRI(..) || isLiteral(..) &&
+datatype(..) IN (..)), 1, 0))``) is true of a term that is neither an IRI nor
+a literal of datatype ``xsd:string``, ``rdf:langString`` or
+``rdf:dirLangString`` (a blank node, a triple term), and then
 the rows are asked and counted here.
 
 The declaration is checked against the answer: a variable declared an IRI

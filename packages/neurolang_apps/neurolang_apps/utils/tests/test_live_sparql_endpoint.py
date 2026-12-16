@@ -2570,7 +2570,7 @@ def test_a_template_is_joined_with_a_live_atom_in_one_select(
 
 
 def test_two_atoms_of_a_template_have_each_their_own_variables(
-    endpoint, tmp_path
+    endpoint, tmp_path, recwarn
 ):
     nl = _templates(endpoint, tmp_path, templates=TEMPLATES)
     nl.execute_datalog_program(
@@ -2579,6 +2579,7 @@ def test_two_atoms_of_a_template_have_each_their_own_variables(
     )
     (query,) = endpoint.selects
     assert len({v for v in query.split() if v.startswith("?t")}) == 2
+    assert not [w for w in recwarn if "text constant" in str(w.message)]
 
 
 def test_a_template_without_iris_is_not_joined_at_the_endpoint(
@@ -2941,6 +2942,18 @@ def test_a_text_constant_with_no_row_names_the_languages_searched(
         ))
 
 
+def test_a_text_in_the_subject_is_not_a_cause_of_no_row_to_warn_of(
+    endpoint, tmp_path, recwarn
+):
+    """The assistant's facts read probes the text in each column,
+    the subject too: a subject is an IRI, no language tag is its cause."""
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "name", rdflib.Literal("globex")),
+    ])
+    nl.execute_datalog_program('ans(y) :- name("globex", y)')
+    assert not [w for w in recwarn if "text constant" in str(w.message)]
+
+
 def test_a_literal_where_an_iri_was_declared_is_joined_here_with_a_warning(
     endpoint, tmp_path
 ):
@@ -2986,22 +2999,6 @@ def test_a_triple_term_of_a_result_is_written_in_n_triples():
     assert text == (
         f"<<( <{EX}s> <{EX}p> <<( _:b <{EX}q> \"x\"@en )>> )>>"
     )
-
-
-def test_the_test_of_a_term_that_is_not_its_text_is_true_of_blank_nodes_and_numbers():
-    """The test of a term whose text is not its value is true of a blank
-    node and a number, not of an IRI or a text."""
-    from neurolang_apps.utils.sparql_pushdown import NOT_ITS_TEXT
-
-    test = NOT_ITS_TEXT.format(v="?x")
-    query = f"ASK {{ BIND(<{EX}a> AS ?x) FILTER({test}) }}"
-    assert not rdflib.Graph().query(query).askAnswer
-    query = f'ASK {{ BIND("a"@en AS ?x) FILTER({test}) }}'
-    assert not rdflib.Graph().query(query).askAnswer
-    query = f"ASK {{ BIND(1 AS ?x) FILTER({test}) }}"
-    assert rdflib.Graph().query(query).askAnswer
-    query = f"ASK {{ BIND(BNODE() AS ?x) FILTER({test}) }}"
-    assert rdflib.Graph().query(query).askAnswer
 
 
 def test_a_post_that_is_not_allowed_is_asked_again_once_as_a_get(

@@ -1234,7 +1234,7 @@ def _column_type(values):
     return str
 
 
-def uniform_columns(rows, relation="") -> set:
+def uniform_columns(rows, relation) -> set:
     """Return *rows*, those of the relation named *relation*, with the
     values of each column of a single type; warn, naming the relation and
     the column, for each column converted to text (numbers of two types
@@ -1250,7 +1250,7 @@ def uniform_columns(rows, relation="") -> set:
     for column, convert in enumerate(converters):
         if convert is str:
             warnings.warn(
-                f"column {column} of {relation or 'a relation'} has values "
+                f"column {column} of {relation} has values "
                 "of different types: they are read as text"
             )
     return {
