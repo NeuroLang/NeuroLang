@@ -583,19 +583,3 @@ def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
     preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
     assert preview.ok and "cut" in preview.text
 
-
-def test_a_preview_tells_the_live_queries_it_asked(caplog):
-    import logging
-
-    from .. import validation
-    from neurolang_apps.utils import sparql_endpoint
-
-    def run(nl, text, language, dry_run):
-        sparql_endpoint.LOG.info("SPARQL asked")
-        return True
-
-    caplog.set_level(logging.INFO)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(validation, "_execute", run)
-        preview = run_preview(None, "ans() :- p()", "datalog")
-    assert "SPARQL: SPARQL asked" in preview.text

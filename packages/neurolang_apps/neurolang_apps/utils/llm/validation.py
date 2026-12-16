@@ -683,23 +683,13 @@ def _preview(
     Run the query *text* and return its preview (see run_preview), after
     the notes on its constants.
     """
-    from neurolang_apps.utils import sparql_endpoint
-
-    log = io.StringIO()
     try:
-        with warnings.catch_warnings(record=True) as caught, \
-                sparql_endpoint.log_written(
-                    sparql_endpoint.LOG,
-                    sparql_endpoint.log_level_of(
-                        sparql_endpoint.DEFAULTS["log_level"]
-                    ), log):
+        with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             result = _execute(nl, text.strip(), language, dry_run=False)
     except Exception as exc:
         return Preview(False, error_message(nl, exc, text, language))
-    ran = [f"Warning: {warning.message}" for warning in caught] + [
-        f"SPARQL: {line}" for line in log.getvalue().splitlines()
-    ]
+    ran = list(dict.fromkeys(f"Warning: {w.message}" for w in caught))
     if result is None:
         return Preview(True, "\n".join(["(no result)", *ran]))
     if isinstance(result, bool):

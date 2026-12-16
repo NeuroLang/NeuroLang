@@ -2894,6 +2894,7 @@ def test_a_construct_reply_of_no_triple_warns_and_is_not_cached(
     endpoint.tbox = TBOX
     path = sparql_endpoint.fetch_triples(entry, tmp_path)  # asked again
     assert path.read_bytes() == TBOX
+    assert list(tmp_path.glob("*")) == [path]  # the empty one is gone
 
 
 @pytest.mark.parametrize("line", [
@@ -2927,12 +2928,7 @@ def test_a_column_of_mixed_types_warns_naming_relation_and_column(
         ("m1", "age", rdflib.Literal(3)),
         ("m2", "age", rdflib.Literal("old")),
     ])
-    with pytest.warns(UserWarning, match=r"column 1 of age.*as str"):
-        nl.execute_datalog_program("ans(x, a) :- age(x, a)")
-    nl = _live(endpoint, tmp_path / "d", [
-        ("m3", "age", rdflib.Literal("2.5", datatype=rdflib.XSD.decimal)),
-    ])
-    with pytest.warns(UserWarning, match=r"columns \[1\] of age.*floats"):
+    with pytest.warns(UserWarning, match=r"column 1 of age.*as text"):
         nl.execute_datalog_program("ans(x, a) :- age(x, a)")
 
 
@@ -2956,7 +2952,7 @@ def test_a_literal_where_an_iri_was_declared_is_joined_here_with_a_warning(
         ("m1", "worksFor", rdflib.Literal("acme")),
     ])
     endpoint.selects.clear()
-    with pytest.warns(UserWarning, match="declared to be an IRI"):
+    with pytest.warns(UserWarning, match="declared to be IRIs"):
         answer = set(nl.execute_datalog_program(
             "ans(x, c) :- Manager(x), worksFor(x, c)"
         ))
@@ -3015,19 +3011,10 @@ def test_the_test_of_a_term_that_is_not_its_text_is_sparql_1_1():
     assert rdflib.Graph().query(query).askAnswer
 
 
-def test_a_request_sends_its_graphs_as_default_graph_uri(endpoint, tmp_path):
-    nl = _live(endpoint, tmp_path, MANAGER, graphs=[EX + "g"])
-    endpoint.posts.clear()
-    nl.execute_datalog_program("ans(x) :- Manager(x)")
-    (posted,) = endpoint.posts
-    assert posted["default-graph-uri"] == [EX + "g"]
-    assert f"FROM <{EX}g>" in posted["query"][0]
-
-
 def test_a_post_that_is_not_allowed_is_asked_again_once_as_a_get(
     endpoint, tmp_path
 ):
-    nl = _live(endpoint, tmp_path, MANAGER, graphs=[EX + "g"])
+    nl = _live(endpoint, tmp_path, MANAGER)
     for status in DEFAULTS["get_statuses"]:
         endpoint.post_status = status
         endpoint.posts.clear()
@@ -3035,7 +3022,6 @@ def test_a_post_that_is_not_allowed_is_asked_again_once_as_a_get(
         nl.execute_datalog_program("ans(x) :- Manager(x)")
         assert len(endpoint.posts) == 1
         (got,) = endpoint.gets
-        assert got["default-graph-uri"] == [EX + "g"]
         assert got["query"][0].startswith("SELECT")
     endpoint.post_status = 404  # another status is not asked again
     endpoint.gets.clear()

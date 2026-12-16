@@ -19,23 +19,22 @@ Unreleased
 
 **New features:**
 
-- Live SPARQL endpoints fail loudly instead of silently: the query
-  assistant's preview tells the warnings and the live queries of the run (a
-  rewriting cut at ``max_rewritings``); a ``CONSTRUCT`` reply with as many
-  triples as ``row_cap_header`` is an error, one of no triple warns and is
-  not cached, and a reply that rdflib does not parse (RDF 1.2 syntax) is an
+- Live SPARQL endpoints fail loudly instead of silently: the query assistant's
+  preview tells the warnings of the run (a rewriting cut at
+  ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
+  ``row_cap_header`` is an error, one of no triple warns and is not cached,
+  and a reply that rdflib does not parse (RDF 1.2 syntax) is an
   ``EndpointError``; a 200 reply with ``partial_header`` equal to
-  ``partial_value`` (Virtuoso's ``X-SQL-State: S1TAT``, an "anytime"
-  partial result) is refused; a column coerced to one type, a decimal read as
-  a float, a text constant of no row (the ``text_languages`` searched are
-  named), a literal where an IRI was declared (the join is then evaluated
-  here), a ``FROM`` found by text in a query rdflib does not parse and
-  malformed ``NEUROLANG_SPARQL_TEMPLATES`` warn; a triple term of a results
-  JSON is written ``<<( s p o )>>``, not as a dict; the test of an aggregation
-  for terms that are not their text is SPARQL 1.1 (triple terms are counted
-  here) and ``rdf:dirLangString`` is a text; a request sends the ``graphs``
-  as ``default-graph-uri`` and is asked again as a GET after a status of
-  ``get_statuses`` (405, 415).
+  ``partial_value`` (Virtuoso's ``X-SQL-State: S1TAT``, an "anytime" partial
+  result) is refused; a column converted to text, a text constant of no row
+  (the ``text_languages`` searched are named), a literal where an IRI was
+  declared (the join is then evaluated here), a ``FROM`` found by text
+  (possibly incomplete) in a query rdflib does not parse and malformed
+  ``NEUROLANG_SPARQL_TEMPLATES`` warn; a triple term of a results JSON is
+  written ``<<( s p o )>>``, not as a dict; the test of an aggregation for
+  terms that are not their text is SPARQL 1.1 (triple terms are counted here)
+  and ``rdf:dirLangString`` is a text; a request is asked again as a GET after
+  a status of ``get_statuses`` (405, 415).
 
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...

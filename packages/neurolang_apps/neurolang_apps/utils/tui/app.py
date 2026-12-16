@@ -256,13 +256,9 @@ class InteractiveTuiApp:
         with those on its constants (see
         :func:`~neurolang_apps.utils.tui.constant_notes.constant_notes`).
         """
-        with warnings.catch_warnings(record=True) as caught, sparql_endpoint.log_written(
-            sparql_endpoint.LOG,
-            sparql_endpoint.log_level_of(
-                sparql_endpoint.DEFAULTS["log_level"]
-            ),
-            self.err_console.file,
-        ):
+        with warnings.catch_warnings(
+            record=True
+        ) as caught, sparql_endpoint.log_written(self.err_console.file):
             warnings.simplefilter("always")
             for note in constant_notes(
                 self._nl, self.settings.engine_name, program

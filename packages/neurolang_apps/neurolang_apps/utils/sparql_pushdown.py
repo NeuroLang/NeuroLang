@@ -651,16 +651,21 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     if len(bindings) > most:  # each atom may still be within the cap
         raise QueryRefused(f"more than {most} rows (max_rows)")
     if not bindings:
-        warn_no_text(relation, [term for _, term in pattern.values])
+        warn_no_text(
+            relation, [term for _, term in pattern.values],
+            relation.endpoint,
+        )
     literal = [
         v for v in variables if v in pattern.iris
         and any(row[v[1:]]["type"] not in IRI_TYPES for row in bindings)
     ]
     if literal:  # the declaration is not true of this endpoint's data
+        named = {v: str(name) for name, v in pattern.columns}
         warnings.warn(
-            f"{', '.join(literal)} is declared to be an IRI (owl:ObjectProperty"
-            " or iris) but the endpoint gave a literal: the join is "
-            "evaluated here"
+            f"the columns {', '.join(named.get(v, v) for v in literal)} of "
+            f"{relation.name or relation.endpoint} are declared to be IRIs "
+            "(owl:ObjectProperty or iris) but the endpoint gave a literal: "
+            "the join is evaluated here"
         )
         raise QueryRefused("a literal where an IRI was declared")
     rows = {

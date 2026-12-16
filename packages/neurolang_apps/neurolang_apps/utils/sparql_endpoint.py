@@ -74,16 +74,19 @@ DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
 #: The log of the queries live relations ask (:func:`run_select`).
 LOG = logging.getLogger(__name__)
 
+
 @contextmanager
-def log_written(logger: logging.Logger, level: int, file):
+def log_written(file, logger: logging.Logger = LOG, level: int = None):
     """
     Write to *file* the records of *logger* of *level* and above logged in
-    the ``with`` block: the SPARQL queries of live relations a query asks
-    (:mod:`~neurolang_apps.utils.sparql_endpoint`), in its log.
+    the ``with`` block: by default the SPARQL queries of live relations a
+    query asks, at the ``log_level`` of the defaults.
 
     The logger is process-global, like ``warnings.catch_warnings``: each
     ``serve_repl`` session runs in its own process.
     """
+    if level is None:
+        level = log_level_of(DEFAULTS["log_level"])
     handler = logging.StreamHandler(file)
     handler.setLevel(level)
     before = logger.level
@@ -115,8 +118,6 @@ EXTENSIONS = {
     "application/x-turtle": ".ttl",
     "application/rdf+xml": ".rdf",
 }
-#: The rdflib format of the file of each extension of :data:`EXTENSIONS`.
-FORMATS = {".nt": "nt", ".ttl": "turtle", ".rdf": "xml"}
 #: What a reply of no triples is kept as, which the cache does not find.
 EMPTY_SUFFIX = "-empty"
 
@@ -264,18 +265,16 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
     """
     Return the content type, the bytes and the headers of the reply of the
     endpoint of the entry *entry* to *query*, accepting the formats
-    *accept*, within its limits, with the ``graphs`` of the entry as
-    ``default-graph-uri``. A 429 or 503 that gives a ``Retry-After``
+    *accept*, within its limits. A 429 or 503 that gives a ``Retry-After``
     is asked again after it, ``retries`` times at most; a status of
-    ``get_statuses`` (405, 415) is asked again once as a GET.
+    ``get_statuses`` (405, 415) is asked again once as a GET. A reply
+    whose ``partial_header`` is ``partial_value`` is refused.
     """
     limits = limits_of(entry)
-    fields = [("query", query)] + [
-        ("default-graph-uri", graph) for graph in limits["graphs"]
-    ]
+    fields = urlencode({"query": query})
     sent = {"Accept": accept, "User-Agent": limits["user_agent"]}
     request = Request(
-        entry["endpoint"], data=urlencode(fields).encode("utf-8"),
+        entry["endpoint"], data=fields.encode("utf-8"),
         headers={
             **sent, "Content-Type": "application/x-www-form-urlencoded",
         },
@@ -288,12 +287,22 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
                 kind = answer.headers.get_content_type()
                 data = answer.read(most_bytes + 1)
                 headers = answer.headers
+            if headers.get(limits["partial_header"]) == limits[
+                "partial_value"
+            ]:
+                raise QueryRefused(
+                    f"{entry['endpoint']} answered a partial result "
+                    f"({limits['partial_header']}: {limits['partial_value']}"
+                    ", its time limit): ask for fewer rows; bind a column "
+                    "to a constant in the query"
+                )
             break
         except HTTPError as error:
             if error.code in limits["get_statuses"] and request.data:
+                error.close()
+                separator = "&" if "?" in entry["endpoint"] else "?"
                 request = Request(  # the protocol's other way to ask
-                    f"{entry['endpoint']}?{urlencode(fields)}",
-                    headers=sent,
+                    f"{entry['endpoint']}{separator}{fields}", headers=sent,
                 )
                 continue
             wait = retry_wait(error, limits)
@@ -316,15 +325,6 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
             f"{limits['max_megabytes']} MB (max_megabytes)"
         )
     return kind, data, headers
-
-
-def ask(entry: Dict[str, Any], query: str, accept: str):
-    """
-    Return the content type and the bytes of the reply of the endpoint of
-    the entry *entry* to *query*, accepting the formats *accept*, within
-    its limits (:func:`reply`).
-    """
-    return reply(entry, query, accept)[:2]
 
 
 def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
@@ -352,7 +352,8 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
     triples = _count_triples(data, extension, describe(entry))
     limits = limits_of(entry)
     most = limits["max_triples"]
-    if triples and triples == row_cap(headers, limits):
+    capped = row_cap(headers, limits)
+    if capped is not None and triples >= capped:
         raise EndpointError(
             f"{describe(entry)} gives {triples} triples, which is the row "
             f"cap of the endpoint ({limits['row_cap_header']}): the reply "
@@ -371,6 +372,8 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         )
         path = cache_dir / f"{key}{EMPTY_SUFFIX}{extension}"
     else:
+        for stale in cache_dir.glob(f"{key}{EMPTY_SUFFIX}.*"):
+            stale.unlink()  # an earlier empty reply
         path = cache_dir / f"{key}{extension}"
     path.write_bytes(data)
     return path
@@ -396,7 +399,7 @@ def _count_triples(data: bytes, extension: str, shown: str = "") -> int:
     ``<<( )>>`` or ``@en--ltr``, which rdflib does not read)."""
     graph = rdflib.Graph()
     try:
-        graph.parse(data=data, format=FORMATS[extension])
+        graph.parse(data=data, format=guess_format(extension))
     except Exception as error:  # rdflib's parsers raise many kinds
         raise EndpointError(
             f"the triples of {shown} cannot be read ({error}): the reply "
@@ -703,10 +706,12 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     values = live_values(bound, _limits(relation)["text_languages"])
     if relation.path and not values:
         refuse_unbound_path(relation)
+    terms = [
+        column_terms(constants, _limits(relation)["text_languages"])
+        for constants in bound
+    ]
     unbound = [
-        column for column in relation.required
-        if column_terms(bound[column], _limits(relation)["text_languages"])
-        is None
+        column for column in relation.required if terms[column] is None
     ]
     crowded = [
         column for column in relation.required
@@ -736,23 +741,9 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
             f"{relation.endpoint} (max_rows): bind a column to a constant "
             "in the query, or raise max_rows"
         )
-    decimals = [
-        i for i in range(relation.arity) if any(
-            row[f"v{i}"].get("datatype") == str(rdflib.XSD.decimal)
-            for row in bindings
-        )
-    ]
-    if decimals:  # term_value reads them as floats, which may round them
-        warnings.warn(
-            f"the columns {decimals} of {relation.name or relation.shown} "
-            "have xsd:decimal values: they are read as floats"
-        )
     if not bindings:
         warn_no_text(relation, [
-            term for terms in (
-                column_terms(constants, _limits(relation)["text_languages"])
-                for constants in bound
-            ) for term in terms or ()
+            term for column in terms for term in column or ()
         ])
     return uniform_columns({
         tuple(
@@ -814,7 +805,7 @@ def fetch_batch(relations) -> Dict[Symbol, set]:
             ))
         for iri, values in found.items():
             for symbol in by_iri[iri]:
-                rows[symbol] = uniform_columns(values)
+                rows[symbol] = uniform_columns(values, symbol.name)
     return rows
 
 
@@ -844,7 +835,8 @@ def query_graphs(entry: Dict[str, Any]) -> Tuple[str, ...]:
     except Exception as error:  # a parse error, rdflib's bare Exception
         warnings.warn(  # SPARQL 1.2 syntax, which rdflib does not parse
             f"the query of {entry.get('endpoint')} is not parsed here "
-            f"({error}): its FROM graphs are found by their text"
+            f"({error}): its FROM graphs are found by their text, and may "
+            "be incomplete"
         )
         return tuple(FROM_GRAPH.findall(entry["query"]))
     return tuple(
@@ -886,13 +878,6 @@ def run_select(relation: LiveRelation, query):
             raise failure_of(
                 relation, error, time.perf_counter() - start
             ) from error
-        if headers.get(limits["partial_header"]) == limits["partial_value"]:
-            raise QueryRefused(
-                f"{entry['endpoint']} answered a partial result "
-                f"({limits['partial_header']}: {limits['partial_value']}, "
-                "its time limit): ask for fewer rows; bind a column to a "
-                "constant in the query"
-            )
         capped = row_cap(headers, limits)
         if capped is not None and len(bindings) >= capped:
             raise QueryRefused(
@@ -920,14 +905,15 @@ def row_cap(headers, limits):
     return capped if capped > 0 else None
 
 
-def warn_no_text(relation: LiveRelation, terms) -> None:
+def warn_no_text(relation: LiveRelation, terms, shown: str = "") -> None:
     """Warn, for a read of *relation* with no rows, that the *terms* asked
     in ``VALUES`` that are texts match only the ``text_languages`` of the
-    endpoint's limits (and plain texts)."""
+    endpoint's limits (and plain texts); *shown* names what was read, by
+    default the relation."""
     if any(term.startswith('"') for term in terms):
         warnings.warn(
-            f"{relation.name or relation.shown} gave no row for a text "
-            f"constant, asked as a plain text and in the languages "
+            f"{shown or relation.name or relation.shown} gave no row for a "
+            f"text constant, asked as a plain text and in the languages "
             f"{_limits(relation)['text_languages']} (text_languages): a "
             "text in another language tag is not found, add it to "
             "text_languages"
@@ -1026,9 +1012,10 @@ def live_relations(nl) -> set:
 
 def check_etiquette(limits):
     """Raise EndpointError if the ``retries``, ``retry_after_max``,
-    ``max_template_inputs``,
-    ``retry_statuses``, ``refused_statuses``, ``row_cap_header`` or
-    ``user_agent`` among the *limits* are not of their kind."""
+    ``max_template_inputs``, ``retry_statuses``, ``refused_statuses``,
+    ``get_statuses``, ``row_cap_header``, ``user_agent``,
+    ``partial_header`` or ``partial_value`` among the *limits* are not of
+    their kind."""
     def number(name, whole):
         value = limits[name]
         if isinstance(value, bool) or not isinstance(
@@ -1040,7 +1027,7 @@ def check_etiquette(limits):
     number("retries", True)
     number("retry_after_max", False)
     number("max_template_inputs", True)
-    for name in ("retry_statuses", "refused_statuses"):
+    for name in ("retry_statuses", "refused_statuses", "get_statuses"):
         value = limits[name]
         if not isinstance(value, list) or not all(
             isinstance(status, int) and not isinstance(status, bool)
@@ -1048,13 +1035,6 @@ def check_etiquette(limits):
         ):
             raise EndpointError(f"{name} is a list of HTTP statuses: "
                                 f"{value!r}")
-    value = limits["get_statuses"]
-    if not isinstance(value, list) or not all(
-        isinstance(status, int) and not isinstance(status, bool)
-        for status in value
-    ):
-        raise EndpointError(f"get_statuses is a list of HTTP statuses: "
-                            f"{value!r}")
     for name in ("row_cap_header", "user_agent", "partial_header",
                  "partial_value"):
         if not isinstance(limits[name], str):
