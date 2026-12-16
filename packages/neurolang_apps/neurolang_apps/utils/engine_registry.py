@@ -768,26 +768,39 @@ def embeddings_owner(
     )
 
 
-def show_engines(yaml_path: Optional[Path] = None) -> None:
+def show_engines(
+    yaml_path: Optional[Path] = None,
+    names: Optional[List[str]] = None,
+    current: str = "",
+    echo: Callable[[str], Any] = print,
+) -> None:
     """
-    Print a formatted description of all available engines.
+    Print a formatted description of the available engines.
 
     Parameters
     ----------
     yaml_path :
         Path to an engine YAML file.  Defaults to the built-in
         ``engines/engines.yaml``.
+    names :
+        Show only these engines (default: all of them).
+    current :
+        The engine in use, which is marked.
+    echo :
+        What prints a line (default: ``print``).
 
     """
     engines = _load_yaml_config(yaml_path).get("engines", {})
-    print("Available engines:\n")
+    echo("Available engines:\n")
     for name in list_engine_names(yaml_path):
+        if names is not None and name not in names:
+            continue
         cfg = resolve_engine_config(engines, name)
         desc = cfg.get("description", "").replace("\n", " ").strip()
-        print(f"  {name}")
+        echo(f"  {name}" + (" (current)" if name == current else ""))
         if desc:
-            print(f"      {desc}")
-        print()
+            echo(f"      {desc}")
+        echo("")
 
 
 def get_predicates(

@@ -3667,20 +3667,49 @@ def test_without_an_activity_log_the_page_says_how(serve, tmp_path):
 
 class _FakeMcpSession:
     """The session of an MCP client: it records how it starts and what it
-    is asked."""
+    is asked. As a session does, it has no process while it starts (its
+    *gate*, an event, holds the start of the engine it is set for, and
+    *entered* tells it waits), and a request meanwhile fails; the engines
+    of *failing* fail their next start."""
 
     def __init__(self):
         self.pid = self.engine = None
+        self.asked = ""
+        self.offered = None  # the engines it may switch to
+        self.switch = ""  # the engine a command asks for
         self.starts, self.requests = [], []
+        self.gate = self.entered = None
+        self.failing = set()
+        self._starting = threading.Lock()
 
-    def start(self, engine, text=False):
-        self.pid, self.engine = 1, engine
-        self.starts.append((engine, text))
+    def start(self, engine, text=False, offered=None, asked=""):
+        with self._starting:
+            self.pid, self.engine, self.asked = None, engine, asked or engine
+            if self.gate is not None:
+                self.entered.set()
+                assert self.gate.wait(10)
+            if engine in self.failing:
+                self.failing.discard(engine)
+                raise RuntimeError(f"The engine {engine} did not build")
+            self.pid, self.offered = 1, offered
+            self.starts.append((engine, text))
+
+    def wait_started(self):
+        with self._starting:
+            pass
+
+    def ask(self, name):
+        """As the command ``.engine NAME`` of the session does."""
+        self.switch = name
 
     def mcp(self, **request):
         self.requests.append(request)
+        if self.pid is None:
+            return 500, [("content-type", "application/json")], \
+                b'{"error": "The engine is not started"}', ""
+        switch, self.switch = self.switch, ""
         return 200, [("content-type", "application/json"),
-                     ("mcp-session-id", "x")], b'{"jsonrpc": "2.0"}'
+                     ("mcp-session-id", "x")], b'{"jsonrpc": "2.0"}', switch
 
 
 class _McpSessions(_FakeSessions):
@@ -3693,17 +3722,34 @@ class _McpSessions(_FakeSessions):
         return self.mcp_session if tab == "mcp" else _FakeBackend()
 
 
-@pytest.fixture
-def mcp_server(serve, tmp_path):
-    (tmp_path / "bundle.json").write_text("{}")
+def _mcp_serving(serve, tmp_path, engines=None):
     sessions = _McpSessions()
     users = _users(serve, tmp_path, ann=("annannann", []),
                    bob=("bobbobbob", []))
     results = tmp_path / "results"
     server = serve.make_server(tmp_path, "127.0.0.1", 0, sessions,
-                               users=users, mcp_results=results)
+                               users=users, mcp_results=results,
+                               engines=engines)
     with _serving(server) as port:
         yield port, users, sessions, results
+
+
+@pytest.fixture
+def mcp_server(serve, tmp_path):
+    (tmp_path / "bundle.json").write_text("{}")
+    yield from _mcp_serving(serve, tmp_path)
+
+
+@pytest.fixture
+def mcp_engines(serve, tmp_path):
+    """An MCP server offering the engines destrieux and neurosynth, and the
+    token of ann."""
+    engines = serve.prepare_local_site(
+        tmp_path, ["destrieux", "neurosynth"], True, "neurosynth")
+    for port, users, sessions, _ in _mcp_serving(serve, tmp_path, engines):
+        yield (port, {"Authorization":
+                      f"Bearer {users.new_mcp_token('ann')}"},
+               sessions.mcp_session, engines)
 
 
 def _mcp_post(port, headers):
@@ -3732,6 +3778,99 @@ def test_an_mcp_client_needs_its_users_token(mcp_server, serve, tmp_path):
     assert serve.Users(tmp_path / "users.yaml").mcp_user(token) == "ann"
     users.new_mcp_token("ann")
     assert _mcp_post(port, {"Authorization": f"Bearer {token}"})[0] == 401
+
+
+def _restarted(session, starts, seconds=10):
+    """Wait for the server to have started the session *starts* times: it
+    restarts it after it has sent the answer of a command."""
+    deadline = time.monotonic() + seconds
+    while len(session.starts) < starts and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
+def test_a_command_of_an_mcp_client_switches_its_engine(mcp_engines):
+    port, headers, session, _ = mcp_engines
+    assert _mcp_post(port, headers)[0] == 200
+    assert session.starts == [("neurosynth", True)]
+    assert session.offered == ["destrieux", "neurosynth"]
+    session.ask("destrieux")
+    assert _mcp_post(port, headers)[0] == 200  # answered, then restarted
+    _restarted(session, 2)
+    assert session.starts[1:] == [("destrieux", True)]
+    assert _mcp_post(port, headers)[0] == 200  # the address's engine stays
+    assert len(session.starts) == 2
+
+
+def test_a_switch_of_an_mcp_client_survives_a_stop_of_its_process(
+        mcp_engines):
+    port, headers, session, _ = mcp_engines
+    _mcp_post(port, headers)
+    session.ask("destrieux")
+    _mcp_post(port, headers)
+    _restarted(session, 2)
+    session.pid = None  # the session's process ended, the Session stays
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux", "destrieux"]
+
+
+def test_an_mcp_client_cannot_switch_to_an_engine_not_offered(mcp_engines):
+    port, headers, session, engines = mcp_engines
+    _mcp_post(port, headers)
+    status, _ = _http(port, "POST", "/mcp?engine=neurostore", headers,
+                      {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert status == 404
+    assert len(session.starts) == 1
+    # one the server turns off meanwhile is no longer served
+    session.ask("destrieux")
+    _mcp_post(port, headers)
+    _restarted(session, 2)
+    engines.change(["neurosynth"], "neurosynth")
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux", "neurosynth"]
+    # nor a switch asked after it was turned off
+    session.ask("destrieux")
+    assert _mcp_post(port, headers)[0] == 200
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux", "neurosynth"]
+
+
+def test_a_request_during_a_switch_waits_for_its_start(mcp_engines):
+    port, headers, session, _ = mcp_engines
+    _mcp_post(port, headers)
+    session.ask("destrieux")
+    session.gate, session.entered = threading.Event(), threading.Event()
+    try:
+        assert _mcp_post(port, headers)[0] == 200  # answered, then restarts
+        assert session.entered.wait(10)
+        statuses = []
+        client = threading.Thread(
+            target=lambda: statuses.append(_mcp_post(port, headers)[0]))
+        client.start()
+        client.join(0.5)
+        assert client.is_alive()  # it waits for the start
+    finally:
+        session.gate.set()
+    client.join(10)
+    assert statuses == [200]
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "destrieux"]
+
+
+def test_a_failing_switch_leaves_the_client_on_its_address_engine(
+        mcp_engines):
+    port, headers, session, _ = mcp_engines
+    _mcp_post(port, headers)
+    session.ask("destrieux")
+    session.failing.add("destrieux")
+    assert _mcp_post(port, headers)[0] == 200
+    _restarted(session, 2)  # the address's engine, as the switch failed
+    assert _mcp_post(port, headers)[0] == 200
+    assert [engine for engine, _ in session.starts] == [
+        "neurosynth", "neurosynth"]
+    assert session.engine == "neurosynth"
 
 
 def test_the_account_page_gives_and_revokes_the_token(mcp_server):

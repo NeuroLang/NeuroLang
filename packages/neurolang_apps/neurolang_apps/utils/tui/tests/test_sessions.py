@@ -1082,7 +1082,7 @@ def test_the_text_embeddings_may_be_left_to_the_sessions(tmp_path):
 
 def _mcp(session, tmp_path, method, params=None):
     """The answer of the MCP server of *session* to a JSON-RPC request."""
-    status, headers, body = session.mcp(
+    status, headers, body, switch = session.mcp(
         verb="POST", path="/mcp", headers={
             "content-type": "application/json",
             "accept": "application/json, text/event-stream",
@@ -1095,6 +1095,7 @@ def _mcp(session, tmp_path, method, params=None):
         results_dir=str(tmp_path / "mcp"),
     )
     assert status == 200, body
+    assert not switch
     return json.loads(body)["result"]
 
 

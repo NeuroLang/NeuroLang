@@ -1193,10 +1193,18 @@ class LocalHandler(Handler):
         try:
             for attempt in (1, 2):  # once more if it ended meanwhile
                 try:
+                    # not while a start (of a switch, after its answer) runs
+                    session.wait_started()
+                    # the engine of the address, unless the client switched
+                    # it (.engine NAME) and the server still offers that
+                    wanted = session.engine if session.asked == engine \
+                        and session.engine in offered else engine
                     if attempt == 2 or session.pid is None or \
-                            session.engine != engine:
-                        session.start(engine, text=True)
-                    status, answer_headers, answer = session.mcp(**request)
+                            session.engine != wanted:
+                        session.start(wanted, text=True,
+                                      offered=offered or None, asked=engine)
+                    status, answer_headers, answer, switch = \
+                        session.mcp(**request)  # switch: of .engine NAME
                     break
                 except Exception as error:
                     if type(error).__name__ != "SessionEnded" or attempt == 2:
@@ -1210,6 +1218,22 @@ class LocalHandler(Handler):
         mime = dict((n.lower(), v) for n, v in answer_headers).get(
             "content-type", "application/json")
         self._send(status, answer, mime, kept)
+        if not switch:
+            return
+        if offered and switch not in offered:  # turned off meanwhile
+            print(f"{self.user}: the engine {switch} of .engine is no "
+                  "longer offered", file=sys.stderr, flush=True)
+            return
+        try:  # once the command is answered
+            session.start(switch, text=True, offered=offered or None,
+                          asked=engine)
+        except Exception:  # the client is not left on a session without REPL
+            traceback.print_exc()
+            try:
+                session.start(engine, text=True, offered=offered or None,
+                              asked=engine)
+            except Exception:  # the next request starts it again
+                traceback.print_exc()
 
     def _mcp_file(self, relative: str):
         """Serve a file of an MCP answer, to the users logged in: a page (the

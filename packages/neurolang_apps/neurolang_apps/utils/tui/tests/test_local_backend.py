@@ -57,6 +57,57 @@ def test_a_query_comes_back_as_the_page_takes_it(backend):
     assert backend.submit("ans(x) :- person(x, n")["failed"]
 
 
+def test_a_command_lists_the_engines_in_the_reply(backend):
+    backend.start("neurostore")
+    html = backend.submit(".engine")["html"]
+    assert "Available engines" in html and "destrieux" in html
+
+
+def _mcp_repl(backend, tmp_path, text):
+    """The text of the answer of the MCP server to *text* run with its
+    ``repl`` tool, and the engine its answer asks the host to switch to."""
+    status, _, body, engine = backend.mcp(
+        verb="POST", path="/mcp", headers={
+            "content-type": "application/json",
+            "accept": "application/json, text/event-stream",
+            "host": "repl.example.org",
+            "mcp-protocol-version": "2025-06-18",
+        },
+        body=json.dumps({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "repl", "arguments": {"text": text}},
+        }).encode(),
+        base_url="https://repl.example.org/mcp/files/",
+        results_dir=str(tmp_path / "mcp"),
+    )
+    assert status == 200, body
+    return json.loads(body)["result"]["content"][0]["text"], engine
+
+
+def test_a_command_hands_the_engine_over_to_the_host(backend, tmp_path):
+    pytest.importorskip("mcp")
+    backend.start("neurostore", text=True, offered=["neurostore", "destrieux"])
+    text, engine = _mcp_repl(backend, tmp_path, ".engine destrieux")
+    assert "Switching to destrieux" in text
+    assert backend.repl.app.settings.engine_name == "neurostore"  # not yet
+    assert engine == "destrieux"
+    assert _mcp_repl(backend, tmp_path, ".engine")[1] == ""  # taken once
+
+
+def test_a_command_refuses_an_engine_not_offered(backend, tmp_path):
+    pytest.importorskip("mcp")
+    backend.start("neurostore", text=True, offered=["neurostore", "destrieux"])
+    text, engine = _mcp_repl(backend, tmp_path, ".engine neurosynth")
+    assert "not offered" in text and engine == ""
+
+
+def test_a_session_without_a_host_to_switch_says_so(backend, tmp_path):
+    pytest.importorskip("mcp")
+    backend.start("neurostore", text=True)
+    text, engine = _mcp_repl(backend, tmp_path, ".engine destrieux")
+    assert "cannot switch" in text and engine == ""
+
+
 def test_each_start_has_a_new_session(backend):
     backend.start("neurostore")
     backend.submit("old(n) :- person(n, a)")

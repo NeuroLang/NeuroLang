@@ -56,7 +56,7 @@ class TestNeuroLangReplCompleter:
         assert ".help" in _texts(completer, ".h")
 
     def test_dot_command_partial_engines(self, completer):
-        assert _texts(completer, ".eng") == [".engines"]
+        assert _texts(completer, ".eng") == [".engines", ".engine"]
 
     def test_dot_command_empty_dot(self, completer):
         assert set(_texts(completer, ".")) == set(COMMANDS)
