@@ -726,8 +726,9 @@ Unreleased
 **Bug fixes:**
 
 - The assistant's preview warnings (a rewriting cut at ``max_rewritings``, no
-  row for a text constant) reach the client: ``repl.submit`` of the MCP server
-  and the REPL print them with the result shown "not run again".
+  row for a text constant) reach the client with a result shown "not run
+  again": ``repl.submit`` and ``final_answer`` of the MCP server, and the
+  REPL on ``.ask`` and Enter.
 
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at

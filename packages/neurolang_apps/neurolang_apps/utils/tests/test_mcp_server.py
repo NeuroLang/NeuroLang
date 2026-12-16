@@ -549,6 +549,23 @@ def _answer(
     )
 
 
+def _cut_session(tmp_path, monkeypatch):
+    """A session whose engine cuts the rewriting of ``ans(x) :- C0(x)``."""
+    from neurolang.config import config
+    from neurolang_apps.utils.llm.tests.test_validation import CUT_ONTOLOGY
+
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+
+    def build():
+        nl = NeurolangPDL()
+        nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+        nl.add_tuple_set([("a",)], name="C0")
+        nl.add_tuple_set([("n1", "a")], name="p")
+        return nl
+
+    return McpSession("", build, results_dir=tmp_path)
+
+
 class TestFinalAnswer:
     def test_a_comment_per_rule_or_rejected_before_running(self, session):
         result = _answer(session, comments=["one"])
@@ -631,6 +648,22 @@ class TestFinalAnswer:
         repl.submit = recorded
         _answer(session)
         assert "not run again" in said[-1]
+
+    def test_the_warnings_of_an_answer_reach_the_client(
+        self, tmp_path, monkeypatch
+    ):
+        session = _cut_session(tmp_path, monkeypatch)
+        repl = session.session()
+        submit, said = repl.submit, []
+
+        def recorded(text):
+            reply = submit(text)
+            said.append(reply.html)
+            return reply
+
+        repl.submit = recorded
+        _answer(session, "ans(x) :- C0(x)", ["c0"], "which are C0?")
+        assert "not run again" in said[-1] and "cut" in said[-1]
 
     def test_the_question_is_required(self, session):
         tools, _ = _client(session)
@@ -978,21 +1011,7 @@ class TestLimits:
     def test_the_warnings_of_a_repl_query_reach_the_client(
         self, tmp_path, monkeypatch
     ):
-        from neurolang.config import config
-        from neurolang_apps.utils.llm.tests.test_validation import (
-            CUT_ONTOLOGY,
-        )
-
-        monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
-
-        def build():
-            nl = NeurolangPDL()
-            nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
-            nl.add_tuple_set([("a",)], name="C0")
-            nl.add_tuple_set([("n1", "a")], name="p")
-            return nl
-
-        session = McpSession("", build, results_dir=tmp_path)
+        session = _cut_session(tmp_path, monkeypatch)
         text = _said(session.repl("ans(x) :- C2(x)"))
         assert "not run again" in text and "cut" in text
 

@@ -566,7 +566,30 @@ def test_the_warnings_of_the_assistants_run_are_shown_with_its_result(app):
     app.agent_run = AgentRun(program, frames, ("note: a rewriting was cut",))
     app.run_batch([program])
     assert "not run again" in output(app)
-    assert "Warning: note: a rewriting was cut" in output(app)
+    assert "note: a rewriting was cut" in output(app)
+    assert "Warning: note" not in output(app)
+    assert app.last_notes == ["note: a rewriting was cut"]
+
+
+def test_the_warnings_of_an_ask_are_shown_when_its_result_is_shown_again(
+    app, monkeypatch
+):
+    from neurolang.config import config
+    from neurolang_apps.utils.llm.tests.test_validation import CUT_ONTOLOGY
+
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+    app._nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    app._nl.add_tuple_set([("a",)], name="C0")
+    app._nl.add_tuple_set([("n1", "a")], name="p")
+    script(app, (
+        'Action: final_answer\nAction Input: {"query": '
+        '"ans(x) :- C0(x)", "explanation": "c0"}'
+    ))
+    app._run_line(".ask --react Which are C0?")
+    before = len(output(app))
+    app._run_line(app.pending_input)
+    assert "not run again" in output(app)[before:]
+    assert "cut" in output(app)[before:]
 
 
 def test_an_edited_query_is_run(app, real_runs):

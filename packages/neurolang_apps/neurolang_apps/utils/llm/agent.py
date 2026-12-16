@@ -121,7 +121,8 @@ class AgentResult:
     to keep, see :data:`~.validation.MAX_KEPT_CELLS`), so that it need not
     be run again to be shown. *out_of_steps* is set when the ReAct agent
     ran out of steps before a final answer, and its query is only the
-    last that gave rows.
+    last that gave rows. *warnings* are those of the run of the final
+    query, as told by its preview.
     """
 
     query: str = ""
@@ -139,6 +140,7 @@ class AgentResult:
     verification: str = ""
     frames: Optional[list] = field(default=None, repr=False)
     out_of_steps: bool = False
+    warnings: tuple = ()
 
 
 @dataclass
@@ -909,6 +911,7 @@ class ReactAgent(Agent):
         if rejection is None or rejections >= self.config.verify_rounds:
             result.query, result.explanation = final
             result.frames = toolbox.answer_frames
+            result.warnings = toolbox.answer_preview.warnings
             result.valid = True
             return None
         return rejection
