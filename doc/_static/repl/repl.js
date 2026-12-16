@@ -1050,7 +1050,7 @@ let graphUrl = null; // the address of the page of the graph shown
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
 window.addEventListener("message", (event) => {
-  if (asksPlan(event, resultFrames())) {
+  if (asksPlan(event, [...document.querySelectorAll("#graph iframe")])) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;
   }
@@ -1061,11 +1061,14 @@ window.addEventListener("message", (event) => {
 });
 
 // The graph of the query a reply ran, in the graph tab, shown when the reply
-// has no table (.graph); a query that has no graph hides that of the last one.
+// has no table (.graph); a reply that has no graph clears that of the last query, whose plan its
+// button would not be asking for.
 function showGraph({ graph, tables }) {
   const shown = tables?.length > 0;
   if (!graph) {
-    if (shown) $("tab-graph").hidden = true;
+    $("graph").replaceChildren();
+    $("tab-graph").hidden = true;
+    if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
     return;
   }
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });

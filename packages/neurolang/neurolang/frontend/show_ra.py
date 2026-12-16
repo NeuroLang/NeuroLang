@@ -77,6 +77,7 @@ __all__ = [
     "generated_query_symbol",
     "show_ra_chase_class",
     "show_ra_options",
+    "unadorned_name",
 ]
 
 
@@ -252,9 +253,14 @@ def conditional_parts(rule, queries):
 _MAGIC_ADORNMENT = re.compile(r"(\^[bf]+)?_\d+$")
 
 
+def unadorned_name(name):
+    """Return the ``name`` of a predicate without its magic adornment."""
+    return _MAGIC_ADORNMENT.sub("", name)
+
+
 def _unadorned_name(functor):
     """Name the predicate of ``functor``'s part without magic adornment."""
-    return _MAGIC_ADORNMENT.sub("", functor.expression.name)
+    return unadorned_name(functor.expression.name)
 
 
 def _conditional_parts_by(functor, queries, key):

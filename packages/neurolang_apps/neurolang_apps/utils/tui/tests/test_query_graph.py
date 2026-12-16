@@ -3,6 +3,7 @@
 import io
 import json
 import re
+from pathlib import Path
 from html.parser import HTMLParser
 
 import pandas as pd
@@ -541,5 +542,11 @@ def test_the_graph_of_the_last_query_offers_the_plan_to_the_repl():
     repl = WebRepl(_engine(), html=True)
     assert not repl.submit("ans(s) :- tfidf(s, t, v)").failed
     assert PLAN_OFFER in last_query_page(repl.app)
-    assert PLAN_MESSAGE in PLAN_OFFER
     assert PLAN_OFFER not in last_query_page(repl.app, extra="")
+
+
+def test_the_message_of_the_plan_button_is_the_one_the_repl_listens_for():
+    frames = (
+        Path(__file__).parents[6] / "doc" / "_static" / "repl" / "frames.js"
+    ).read_text()
+    assert f'type === "{PLAN_MESSAGE}"' in frames

@@ -32,7 +32,7 @@ export function frameHeight(event, frames) {
   return { frame, height: Math.ceil(height) };
 }
 
-// Whether a message *event* is the button of the graph of a query, in one of the *frames*, asking
+// Whether a message *event* is the button of the graph of a query, in one of the graph's *frames*, asking
 // the page for the plan of the query, how it was evaluated.
 export function asksPlan(event, frames) {
   return event.data?.type === "neurolang-plan" && frames.some((frame) => frame.contentWindow === event.source);
