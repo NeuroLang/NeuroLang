@@ -50,6 +50,8 @@ Unreleased
   graph the same way.  The faded nodes of the graph are less faded (opacity .35).
   *In plain words* says it is written by the assistant and can be wrong, and a
   failed *Describe* keeps the previous result in the page.
+  The comment prompts (the First, Then, Finally story) also apply to the
+  comments of ``.ask``.
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form

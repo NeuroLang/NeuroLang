@@ -71,3 +71,7 @@ test("the notes of the rules the graph sends are taken from a frame of the page 
   assert.equal(sent(frame.contentWindow, { type: "neurolang-notes", notes: "x" }), null);
   assert.equal(sent(frame.contentWindow, { type: "other", notes }), null);
 });
+
+test("a message selects the node of one predicate, or those of several", () => {
+  assert.deepEqual(selectMessage(["a", "b"]), { type: "neurolang-select", ids: ["a", "b"] });
+});

@@ -645,6 +645,9 @@ def _with_agent(app, use):
     except (LLMConfigError, LLMError) as exc:
         app.failed = True
         app.console.print(f"[red]{escape(str(exc))}[/red]")
+        partial = getattr(exc, "result", None)  # the requests made count
+        if partial is not None:
+            state.last_usage = (partial, provider)
     return None
 
 

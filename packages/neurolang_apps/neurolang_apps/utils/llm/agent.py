@@ -646,19 +646,25 @@ class Agent:
         English, :meth:`explain`, if the reply is not such sentences),
         and whose ``commented`` is the query with a comment line on each
         rule (:meth:`_comment`, for the *question* it answers, if known;
-        empty if that failed, or if the model explained nothing).
+        empty if that failed, or if the model explained nothing). A
+        :class:`LLMError` it raises keeps the result, with the usage of
+        the requests made, in its ``result``.
         """
         start = time.perf_counter()
         self.asked = 0
         result = AgentResult(language=self.language, query=query, valid=True)
         try:
-            self._sentences(result)
-        except ValueError:  # not the sentences asked: a paragraph
-            result.explanation = self.explain(
-                query, result=result, instruction=prompts.DESCRIPTION
-            )
-        if result.explanation:
-            self._comment(result, question)
+            try:
+                self._sentences(result)
+            except ValueError:  # not the sentences asked: a paragraph
+                result.explanation = self.explain(
+                    query, result=result, instruction=prompts.DESCRIPTION
+                )
+            if result.explanation:
+                self._comment(result, question)
+        except LLMError as exc:  # the requests made so far are still used
+            exc.result = result
+            raise
         result.seconds = time.perf_counter() - start
         return result
 

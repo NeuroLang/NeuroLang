@@ -418,7 +418,7 @@ if the reply is not such sentences, with the English of ``.explain``), then
 with a comment line on each rule that has none, the general idea first, so
 that the comments read in order as a story: the commented query is put in the
 prompt, and the comment lines already in it are kept. In a script, ``.describe``
-takes all the lines under it, dot-commands included, as its argument. In the
+takes the lines under it, up to the next dot-command, as its argument. In the
 browser, the *Describe* button describes what is in the query box, and each
 sentence of the summary, *In plain words*, selects the rules it talks about in
 the box, the list of rules and the graph.

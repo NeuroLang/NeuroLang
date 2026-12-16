@@ -1397,11 +1397,12 @@ function upstream(id) {
   }
   return seen;
 }
-function select(id, fromFrame = false) {
-  const kept = id === null ? null : upstream(id);
+function select(id, fromFrame = false, ids = [id]) {
+  const kept = id === null ? null
+    : new Set(ids.flatMap((one) => [...upstream(one)]));
   for (const n of svg.querySelectorAll(".node")) {
     n.classList.toggle("faded", kept !== null && !kept.has(n.dataset.id));
-    n.classList.toggle("selected", n.dataset.id === id);
+    n.classList.toggle("selected", ids.includes(n.dataset.id));
   }
   for (const e of svg.querySelectorAll(".edge"))
     e.classList.toggle("faded", kept !== null
@@ -1419,7 +1420,9 @@ window.addEventListener("message", (event) => {
   const data = event.data;
   if (event.source !== window.parent || !data
       || data.type !== "neurolang-select") return;
-  if (Object.hasOwn(nodes, data.id)) select(data.id, true);
+  const ids = (Array.isArray(data.ids) ? data.ids : [data.id])
+    .filter((id) => Object.hasOwn(nodes, id));
+  if (ids.length) select(ids[0], true, ids);
 });
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");

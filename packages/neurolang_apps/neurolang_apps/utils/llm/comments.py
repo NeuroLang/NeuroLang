@@ -3,24 +3,26 @@ A comment line explaining each rule of the assistant's query.
 
 Once the agent has an accepted query, :func:`comment_rules` asks the
 model, in one more request, for a line explaining each of its rules
-(:func:`split_rules`), and :func:`commented_query` writes the query with
-each line as a comment above its rule: ``% ...`` in Datalog, whose
-parser ignores them, so that the commented query runs as it is. The
-model only writes the comments; the query is the one that was checked.
+(:func:`split_rules`), and :func:`comment_text` writes the query with
+each line as a comment above its rule, unchanged otherwise: ``% ...`` in
+Datalog, whose parser ignores them, so that the commented query runs as
+it is. The model only writes the comments; the query is the one that was
+checked.
 """
 
 import json
 import re
 
+from ..tui.statements import DATALOG_CONTINUATIONS
+from .config import DEFAULTS
+
 # The characters closing each bracket, to tell where a rule ends.
 _CLOSING = {"(": ")", "[": "]", "{": "}"}
-# A Datalog line ending so continues the rule on the next line.
-_CONTINUED = re.compile(r"(:-|,|&|\||//|\N{LOGICAL AND})\s*$")
 _HEAD = re.compile(r"`?([^`(\s:]+)`?\s*\(")
 _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 
-# The longest comment kept, in characters.
-MAX_COMMENT = 400
+# The longest comment kept, in characters (defaults.yaml's ``comments``).
+MAX_COMMENT = DEFAULTS["comments"]["max_chars"]
 
 COMMENT_INSTRUCTIONS = """\
 You explain NeuroLang queries to neuroscientists. You are given the \
@@ -61,6 +63,13 @@ def _scan(query: str) -> list:
     for index, line in enumerate(query.splitlines()):
         if not line.strip():
             continue
+        text = "\n".join(current)
+        if current and _depth(text) <= 0 and not text.endswith(
+            DATALOG_CONTINUATIONS
+        ) and not line[0].isspace():
+            # the rule is complete, and no indented line continues it
+            rules.append((above, text, start))
+            current, above = [], []
         if line.strip().startswith("%"):
             if not current:
                 above.append(line.strip())
@@ -68,10 +77,6 @@ def _scan(query: str) -> list:
         if not current:
             start = index
         current.append(line.rstrip())
-        text = "\n".join(current)
-        if _depth(text) <= 0 and not _CONTINUED.search(text):
-            rules.append((above, text, start))
-            current, above = [], []
     if current:
         rules.append((above, "\n".join(current), start))
     return rules
@@ -81,8 +86,9 @@ def split_rules(query: str, comments: bool = False) -> list:
     """
     Return the rules of the Datalog *query*, as they are written.
 
-    A rule ends at the end of a line whose brackets are closed and which
-    does not end with ``:-``, ``,``, ``&``, ``|`` or ``//``; its comment
+    A rule ends at the end of a line whose brackets are closed, which does
+    not end with one of ``DATALOG_CONTINUATIONS`` of ``tui/statements.py``
+    (``,``, ``:-``, ``←``...) and which no indented line follows; its comment
     lines are left out, or, with *comments*, each rule is
     ``(lines, rule)``, the ``%`` lines just above it, as written.
     """
@@ -130,6 +136,20 @@ def numbered_rules(blocks: list) -> str:
     return "\n".join(f"{n}. {block}" for n, block in enumerate(blocks, 1))
 
 
+def _json_list(text: str):
+    """Return the JSON value of the model's reply *text*: all of it, its
+    code fence left out, else the first JSON list in it, whatever
+    follows. A :class:`ValueError` tells there is none."""
+    unfenced = re.sub(r"^```\w*\s*|\s*```$", "", text.strip())
+    try:
+        return json.loads(unfenced)
+    except ValueError:
+        start = unfenced.find("[")
+        if start < 0:
+            raise ValueError("The reply holds no JSON list.") from None
+        return json.JSONDecoder().raw_decode(unfenced, start)[0]
+
+
 def parse_sentences(text: str, count: int) -> list:
     """
     Return the sentences of the model's reply *text*, as
@@ -139,10 +159,7 @@ def parse_sentences(text: str, count: int) -> list:
     non-empty ``sentence`` and the ``rules`` it talks about, each in
     ``1..count``. A :class:`ValueError` tells the reply is not such.
     """
-    found = re.search(r"\[.*\]", text, re.S)
-    if found is None:
-        raise ValueError("The reply holds no JSON list.")
-    items = json.loads(found.group(0))
+    items = _json_list(text)
     if not isinstance(items, list) or not items:
         raise ValueError("The reply holds no sentence.")
     sentences = []
@@ -166,10 +183,7 @@ def parse_comments(text: str, count: int) -> list:
     characters. A :class:`ValueError` tells the reply is not such a
     list.
     """
-    found = re.search(r"\[.*\]", text, re.S)
-    if found is None:
-        raise ValueError("The reply holds no JSON list.")
-    comments = json.loads(found.group(0))
+    comments = _json_list(text)
     if not (
         isinstance(comments, list) and len(comments) == count
         and all(isinstance(c, str) for c in comments)

@@ -105,7 +105,7 @@ function hideSummary() {
 }
 // The commands that keep the summary above the box: the assistant's, and the plan (the describe command puts a new one).
 // Describe sends the text of the box under its command, to describe it.
-const isDescribe = (text) => text === SETTINGS.summary.describe_command || text.startsWith(`${SETTINGS.summary.describe_command}\n`);
+const isDescribe = (text) => [SETTINGS.summary.describe_command].some((cmd) => text === cmd || text.startsWith(`${cmd}\n`) || text.startsWith(`${cmd} `));
 const keepsSummary = (text) => /^\.(ask|llm)/.test(text) || text === SETTINGS.graph.plan_command || isDescribe(text);
 // The commands of the assistant: a failure of one leaves the last result as it was.
 const ofAssistant = (text) => /^\.(ask|llm|explain|refine)\b/.test(text) || isDescribe(text);

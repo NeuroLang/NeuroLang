@@ -12,6 +12,7 @@ from ..comments import (
     parse_comments,
     parse_sentences,
     rule_name,
+    rule_starts,
     split_rules,
 )
 from ..validation import check_query
@@ -219,3 +220,26 @@ def test_a_long_comment_is_cut_at_a_word_with_an_ellipsis():
     assert cut.endswith("\N{HORIZONTAL ELLIPSIS}") and len(cut) <= 401
     assert cut[:-1].split() == ["word"] * len(cut[:-1].split())
     assert parse_comments('["short"]', 1) == ["short"]
+
+
+@pytest.mark.parametrize("ending", [
+    ",", ":-", "\N{LEFTWARDS ARROW}", "&", "|", "\N{LOGICAL AND}",
+    "\N{LOGICAL OR}",
+])
+def test_a_line_ending_with_a_connective_continues_the_rule(ending):
+    assert split_rules(f"p(x) {ending}\nb(x)\nq(x) :- b(x)") == [
+        f"p(x) {ending}\nb(x)", "q(x) :- b(x)",
+    ]
+
+
+def test_an_indented_line_continues_the_rule_above_it():
+    assert split_rules("p(x) :- b(x)\n  & c(x)\nq(x) :- b(x)") == [
+        "p(x) :- b(x)\n  & c(x)", "q(x) :- b(x)",
+    ]
+    assert rule_starts("p(x) :- b(x)\n  c(x)\nq(x) :- b(x)") == [0, 2]
+
+
+def test_a_reply_followed_by_text_with_brackets_is_parsed():
+    reply = '[{"sentence": "x", "rules": [1]}]\nSee [1] and [2].'
+    assert parse_sentences(reply, 1) == [("x", [1])]
+    assert parse_comments('Here: ["a"] [done]', 1) == ["a"]

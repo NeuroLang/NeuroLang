@@ -918,7 +918,7 @@ class TestConfined:
 
 
 @pytest.mark.parametrize("command", [
-    ".llm reload", ".ask which?", ".explain", ".llm which?",
+    ".llm reload", ".ask which?", ".explain", ".describe", ".llm which?",
 ])
 def test_the_servers_own_assistant_is_refused(session, command):
     text = _said(session.repl(f"ans(n) :- person(n, a)\n{command}"))
