@@ -934,8 +934,8 @@ described in :doc:`sparql_pushdown`.
 
 A server that confines its sessions (``neurolang.confine``) lets them ask
 the endpoints of the list of the admin console only (*SPARQL endpoints*):
-the addresses of its presets (Bgee, Uberon, MeSH, Wikidata and OpenAlex at first, see the
-REPL page's *Preset* menu) and the other whole addresses added, kept next to
+the addresses of its presets (Bgee, Uberon, MeSH, Wikidata and OpenAlex at
+first, see the REPL page's *Preset* menu) and the other whole addresses added, kept next to
 the users file and given to the sessions, the running ones too, in
 ``NEUROLANG_CONFINE_ENDPOINTS``.  A redirection to another address is followed only if the
 session may ask that one.  The live relations of an engine's own

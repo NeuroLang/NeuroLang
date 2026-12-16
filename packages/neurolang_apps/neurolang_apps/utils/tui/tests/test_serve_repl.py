@@ -1633,7 +1633,8 @@ def test_the_admin_console_chooses_the_endpoints_sessions_may_ask(
                    bob=("bob-pw", ["lab"]))
     saved = serve.endpoints_path(users.path)
     endpoints = serve.AllowedEndpoints(saved)
-    # the presets the server ships (Bgee, Uberon, MeSH, Wikidata, OpenAlex) are allowed
+    # the presets the server ships (Bgee, Uberon, MeSH, Wikidata, OpenAlex)
+    # are allowed
     shipped = [preset["url"] for preset in endpoints.default_presets()]
     assert len(shipped) == 5 and endpoints.allowed == shipped
     assert endpoints.addresses == []

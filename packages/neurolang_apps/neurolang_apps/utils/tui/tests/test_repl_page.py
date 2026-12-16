@@ -179,7 +179,7 @@ def test_the_presets_of_the_endpoint_form_have_what_it_fills_in():
         )  # the templates a preset trusts are valid
 
 
-def test_the_presets_are_bgee_uberon_mesh_wikidata_openalex_and_the_page_reads_the_servers():
+def test_the_presets_are_the_shipped_ones_and_the_page_reads_the_servers():
     """The page offers the presets of settings.yaml, unless the server's
     ``bundle.json`` (the admin console's list) gives its own."""
     page = ROOT / "doc" / "_static" / "repl"

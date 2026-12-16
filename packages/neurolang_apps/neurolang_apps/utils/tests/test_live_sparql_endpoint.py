@@ -2845,7 +2845,7 @@ def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
 
 
 LIVE_OPENALEX = "NEUROLANG_LIVE_OPENALEX"
-SETTINGS = Path(__file__).parents[5] / "doc/_static/repl/settings.yaml"
+SETTINGS = Path(__file__).resolve().parents[5] / "doc/_static/repl/settings.yaml"
 
 
 @pytest.mark.skipif(not os.environ.get(LIVE_OPENALEX), reason=f"set "

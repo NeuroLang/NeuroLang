@@ -302,10 +302,10 @@ The *Preset* menu fills the form the same way from the ``sparql.presets`` of
 ``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
 ``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
 expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
-relations), *MeSH* (the NLM's medical subject headings), *Wikidata* and
-*OpenAlex* (the catalogue of scholarly works, through its RDF form
-`SemOpenAlex <https://arxiv.org/abs/2308.03671>`_: works, authors,
-institutions, concepts and topics, as in `OpenAlex
+relations), *MeSH* (the NLM's medical subject headings), *Wikidata*
+(entities and statements) and *OpenAlex* (works, authors, institutions,
+concepts and topics, through `SemOpenAlex
+<https://arxiv.org/abs/2308.03671>`_, the RDF form of `OpenAlex
 <https://arxiv.org/abs/2205.01833>`_), all live: choose one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
 console instead, which its admins edit.
 
