@@ -7,8 +7,9 @@
 import { tokens } from "./highlight.js";
 
 const HEAD = /^`?([^`(\s:]+)`?\s*\(/;
-// The line endings continuing a rule: those of _CONTINUED in llm/comments.py, and "←".
-const CONTINUES = /(:-|←|,|&|\||\/\/|∧)\s*$/;
+// The line endings continuing a rule: DATALOG_CONTINUATIONS of tui/statements.py, the source of truth.
+const CONTINUATIONS = [",", ":-", "←", "&", "|", "∧", "∨"];
+const continues = (line) => CONTINUATIONS.some((ending) => line.trimEnd().endsWith(ending));
 
 // The [{ name, comment, start, end }] of the rules of *text*, *end* being that of its last line and
 // *comment* the comment lines (% ...) just above it, as one text.
@@ -34,7 +35,7 @@ export function rules(text) {
       if (kind === "string" || kind === "comment") continue;
       for (const char of fragment) depth += "([{".includes(char) ? 1 : ")]}".includes(char) ? -1 : 0;
     }
-    if (line.trim()) continued = CONTINUES.test(line);
+    if (line.trim()) continued = continues(line);
   }
   return found;
 }
@@ -44,7 +45,7 @@ export function ruleAt(text, caret) {
   return rules(text).find((rule) => caret >= rule.start && caret <= rule.end)?.name ?? null;
 }
 
-// The first rule of *text* defining the predicate *name*, as { start, end }, or null.
-export function ruleOf(text, name) {
-  return rules(text).find((rule) => rule.name === name) ?? null;
+// The rule of *text* defining the predicate *name* (the *nth* of them, the first by default), or null.
+export function ruleOf(text, name, nth = 0) {
+  return rules(text).filter((rule) => rule.name === name)[nth] ?? null;
 }

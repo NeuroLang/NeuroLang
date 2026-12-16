@@ -748,7 +748,7 @@ class OntologyParser:
                 facts[self._parse_name(value)].add((term_value(subject),))
         self._warn_collisions()
         return {
-            name: uniform_columns(rows) for name, rows in facts.items()
+            name: uniform_columns(rows, name) for name, rows in facts.items()
         }
 
     def _parse_restriction(self, entity, restriction_dic):
@@ -1234,8 +1234,11 @@ def _column_type(values):
     return str
 
 
-def uniform_columns(rows) -> set:
-    """Return *rows* with the values of each column of a single type."""
+def uniform_columns(rows, relation) -> set:
+    """Return *rows*, those of the relation named *relation*, with the
+    values of each column of a single type; warn, naming the relation and
+    the column, for each column converted to text (numbers of two types
+    are converted to floats without a warning)."""
     rows = list(rows)
     if not rows:
         return set()
@@ -1244,6 +1247,12 @@ def uniform_columns(rows) -> set:
     ]
     if not any(converters):
         return set(rows)
+    for column, convert in enumerate(converters):
+        if convert is str:
+            warnings.warn(
+                f"column {column} of {relation} has values "
+                "of different types: they are read as text"
+            )
     return {
         tuple(
             convert(value) if convert else value

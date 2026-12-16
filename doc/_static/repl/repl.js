@@ -1062,7 +1062,8 @@ let marked = null; // the rule marked in the list under the summary
 // notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
 function showRules() {
   if (summary.hidden) return;
-  $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }) => {
+  $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }, index, all) => {
+    const nth = all.slice(0, index).filter((other) => other.name === name).length; // of the rules of that name
     const said = comment || (Object.hasOwn(rulesNote, name) ? rulesNote[name] : "");
     const text = said ? Object.assign(document.createElement("span"), { textContent: said, className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" }) : "";
     const button = Object.assign(document.createElement("button"), { type: "button" });
@@ -1070,7 +1071,7 @@ function showRules() {
     markCurrent(button, name === marked);
     button.append(text, Object.assign(document.createElement("code"), { textContent: name }));
     button.addEventListener("click", () => {
-      locate(name);
+      locate(name, nth);
       document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
     });
     const item = document.createElement("li");
@@ -1078,7 +1079,10 @@ function showRules() {
     return item;
   }));
 }
-editor.changed = showRules;
+editor.changed = () => {
+  located = null; // the rules moved: the caret selects its node again
+  showRules();
+};
 function markCurrent(button, on) {
   if (on) button.setAttribute("aria-current", "true");
   else button.removeAttribute("aria-current");
@@ -1087,10 +1091,10 @@ function markRule(name) {
   marked = name;
   for (const button of $("summary-rules").querySelectorAll("button")) markCurrent(button, button.dataset.name === name);
 }
-function locate(name) {
-  located = name;
-  markRule(name);
-  const rule = ruleOf(editor.value, name);
+function locate(name, nth = 0) {
+  located = name || null; // "" : the graph has no node selected
+  markRule(located);
+  const rule = name && ruleOf(editor.value, name, nth);
   if (!rule) return;
   input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
 }
@@ -1102,14 +1106,15 @@ function locate(name) {
   document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
 }));
 window.addEventListener("message", (event) => {
-  const name = locateRequest(event, resultFrames());
-  if (name) return locate(name);
-  const noted = rulesNoted(event, resultFrames());
+  const graphFrames = [...document.querySelectorAll("#graph iframe")];
+  const name = locateRequest(event, graphFrames);
+  if (name !== null) return locate(name);
+  const noted = rulesNoted(event, graphFrames);
   if (noted) {
     rulesNote = noted;
     return showRules();
   }
-  if (asksPlan(event, resultFrames())) {
+  if (asksPlan(event, graphFrames)) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;
   }
@@ -1120,15 +1125,17 @@ window.addEventListener("message", (event) => {
 });
 
 // The graph of the query a reply ran, in the graph tab, shown when the reply
-// has no table (.graph); a query that has no graph hides that of the last one.
+// has no table (.graph); a reply that has no graph clears that of the last query, whose plan its
+// button would not be asking for.
 function showGraph({ graph, tables }) {
   const shown = tables?.length > 0;
   if (!graph) {
-    if (shown) {
-      $("tab-graph").hidden = true;
-      rulesNote = {};
-      showRules();
-    }
+    $("graph").replaceChildren();
+    $("tab-graph").hidden = true;
+    if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
+    rulesNote = {};
+    located = null;
+    showRules();
     return;
   }
   rulesNote = {}; // the notes of the graph of the last query are not those of this one
