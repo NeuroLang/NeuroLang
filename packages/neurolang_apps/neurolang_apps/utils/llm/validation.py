@@ -689,7 +689,15 @@ def _preview(
             result = _execute(nl, text.strip(), language, dry_run=False)
     except Exception as exc:
         return Preview(False, error_message(nl, exc, text, language))
-    ran = list(dict.fromkeys(f"Warning: {w.message}" for w in caught))
+    known = _known_symbol_names(nl)
+    messages = [
+        str(w.message) for w in caught if issubclass(w.category, UserWarning)
+    ]
+    ran = list(dict.fromkeys(
+        not_available(left_out)
+        if (left_out := left_out_symbol(nl, m)) else warning_note(m, known)
+        for m in messages
+    ))
     if result is None:
         return Preview(True, "\n".join(["(no result)", *ran]))
     if isinstance(result, bool):

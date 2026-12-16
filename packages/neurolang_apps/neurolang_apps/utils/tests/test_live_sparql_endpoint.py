@@ -127,10 +127,6 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
             return
-        elif getattr(self.server, "reply_json", None):
-            self.server.selects.append(query)
-            kind = "application/sparql-results+json"
-            body = self.server.reply_json
         elif getattr(self.server, "canned", None) and "SERVICE" in query:
             self.server.selects.append(query)  # rdflib has no such service
             kind = "application/sparql-results+json"
@@ -2860,9 +2856,6 @@ def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
 # Live SPARQL fails loudly: what an endpoint says in its headers, its
 # replies' syntax, and what the data is against its declarations.
 
-ONE_ROW = json.dumps({"results": {"bindings": [
-    {"v0": {"type": "uri", "value": EX + "m1"}}
-]}}).encode()
 MANAGER = [("m1", "a", rdflib.URIRef(EX + "Manager"))]
 
 
@@ -2938,7 +2931,11 @@ def test_a_text_constant_with_no_row_names_the_languages_searched(
     nl = _live(endpoint, tmp_path, [
         ("m1", "name", rdflib.Literal("globex", lang="en-GB")),
     ])
-    with pytest.warns(UserWarning, match=r"\['en'\] \(text_languages\)"):
+    with pytest.warns(
+        UserWarning,
+        match=r"another language tag \(searched: plain and \['en'\], "
+              r"text_languages\)",
+    ):
         assert not set(nl.execute_datalog_program(
             'ans(x) :- name(x, "globex")'
         ))
@@ -2991,16 +2988,12 @@ def test_a_triple_term_of_a_result_is_written_in_n_triples():
     )
 
 
-def test_the_test_of_a_term_that_is_not_its_text_is_sparql_1_1():
-    """The test of a term whose text is not its value is SPARQL 1.1, and
-    true of a triple term (STR of which is an error)."""
-    from neurolang_apps.utils.sparql_pushdown import (
-        NOT_ITS_TEXT, TEXT_DATATYPES,
-    )
+def test_the_test_of_a_term_that_is_not_its_text_is_true_of_blank_nodes_and_numbers():
+    """The test of a term whose text is not its value is true of a blank
+    node and a number, not of an IRI or a text."""
+    from neurolang_apps.utils.sparql_pushdown import NOT_ITS_TEXT
 
     test = NOT_ITS_TEXT.format(v="?x")
-    assert test.startswith("!(isIRI(?x) || isLiteral(?x) && datatype(?x) IN")
-    assert "dirLangString" in TEXT_DATATYPES
     query = f"ASK {{ BIND(<{EX}a> AS ?x) FILTER({test}) }}"
     assert not rdflib.Graph().query(query).askAnswer
     query = f'ASK {{ BIND("a"@en AS ?x) FILTER({test}) }}'
@@ -3022,7 +3015,7 @@ def test_a_post_that_is_not_allowed_is_asked_again_once_as_a_get(
         nl.execute_datalog_program("ans(x) :- Manager(x)")
         assert len(endpoint.posts) == 1
         (got,) = endpoint.gets
-        assert got["query"][0].startswith("SELECT")
+        assert got["query"] == endpoint.posts[0]["query"]
     endpoint.post_status = 404  # another status is not asked again
     endpoint.gets.clear()
     with pytest.raises(EndpointError):

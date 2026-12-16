@@ -38,7 +38,6 @@ import re
 import textwrap
 import time
 import warnings
-from contextlib import contextmanager
 from http.client import HTTPException
 from pathlib import Path
 from typing import AbstractSet, Any, Dict, NamedTuple, Tuple
@@ -73,32 +72,6 @@ DEFAULTS = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
 
 #: The log of the queries live relations ask (:func:`run_select`).
 LOG = logging.getLogger(__name__)
-
-
-@contextmanager
-def log_written(file, logger: logging.Logger = LOG, level: int = None):
-    """
-    Write to *file* the records of *logger* of *level* and above logged in
-    the ``with`` block: by default the SPARQL queries of live relations a
-    query asks, at the ``log_level`` of the defaults.
-
-    The logger is process-global, like ``warnings.catch_warnings``: each
-    ``serve_repl`` session runs in its own process.
-    """
-    if level is None:
-        level = log_level_of(DEFAULTS["log_level"])
-    handler = logging.StreamHandler(file)
-    handler.setLevel(level)
-    before = logger.level
-    logger.addHandler(handler)
-    if not before or before > level:
-        logger.setLevel(level)
-    try:
-        yield
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(before)
-
 
 #: The variable giving the rows a live relation asks at most, over the
 #: defaults: set in its sessions by the admin console of a REPL server.
@@ -280,7 +253,7 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
         },
     )
     most_bytes = int(float(limits["max_megabytes"]) * (1 << 20))
-    attempt = 0
+    attempt = switched = 0  # the retries, and the switch to a GET
     while True:
         try:
             with urlopen(request, timeout=float(limits["timeout"])) as answer:
@@ -293,13 +266,13 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
                 raise QueryRefused(
                     f"{entry['endpoint']} answered a partial result "
                     f"({limits['partial_header']}: {limits['partial_value']}"
-                    ", its time limit): ask for fewer rows; bind a column "
-                    "to a constant in the query"
+                    ", its time limit): the answer is cut"
                 )
             break
         except HTTPError as error:
             if error.code in limits["get_statuses"] and request.data:
                 error.close()
+                switched = 1
                 separator = "&" if "?" in entry["endpoint"] else "?"
                 request = Request(  # the protocol's other way to ask
                     f"{entry['endpoint']}{separator}{fields}", headers=sent,
@@ -314,7 +287,7 @@ def reply(entry: Dict[str, Any], query: str, accept: str):
                        f"{error.reason}")
             if wait is not None:
                 raise EndpointError(
-                    f"{message} after {attempt + 1} requests (retries)"
+                    f"{message} after {attempt + switched + 1} requests (retries)"
                 ) from error
             if error.code in limits["refused_statuses"]:
                 raise QueryRefused(message) from error
@@ -333,6 +306,7 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
     which of its triples, fetched into *cache_dir* unless it holds them.
     """
     query = construct_query(entry)
+    limits = limits_of(entry)
     key = hashlib.sha256(
         f"{entry['endpoint']}\n{query}".encode("utf-8")
     ).hexdigest()[:20]
@@ -347,10 +321,9 @@ def fetch_triples(entry: Dict[str, Any], cache_dir: Path) -> Path:
         )
     # "text/plain" is the type of N-Triples (EXTENSIONS) and of the MeSH
     # endpoint's RDF/XML, told apart by what the reply starts with
-    if kind == "text/plain" and _is_xml(data, limits_of(entry)):
+    if kind == "text/plain" and _is_xml(data, limits):
         extension = EXTENSIONS["application/rdf+xml"]  # as MeSH's does
     triples = _count_triples(data, extension, describe(entry))
-    limits = limits_of(entry)
     most = limits["max_triples"]
     capped = row_cap(headers, limits)
     if capped is not None and triples >= capped:
@@ -392,7 +365,7 @@ def _is_xml(data: bytes, limits: Dict[str, Any]) -> bool:
     return head.startswith(tuple(start.encode() for start in starts))
 
 
-def _count_triples(data: bytes, extension: str, shown: str = "") -> int:
+def _count_triples(data: bytes, extension: str, shown: str) -> int:
     """The number of triples of the reply *data* of the format of the
     files of *extension*, as rdflib reads them; EndpointError, naming
     *shown*, if it cannot (RDF 1.2 syntax, such as a triple term
@@ -405,7 +378,7 @@ def _count_triples(data: bytes, extension: str, shown: str = "") -> int:
             f"the triples of {shown} cannot be read ({error}): the reply "
             "may use RDF 1.2 syntax, which is not read"
         ) from error
-    return len(graph)
+    return len(graph)  # a set: it deduplicates the triples
 
 
 # Live relations: the classes and properties of an endpoint, asked for at
@@ -706,12 +679,10 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
     values = live_values(bound, _limits(relation)["text_languages"])
     if relation.path and not values:
         refuse_unbound_path(relation)
-    terms = [
-        column_terms(constants, _limits(relation)["text_languages"])
-        for constants in bound
-    ]
     unbound = [
-        column for column in relation.required if terms[column] is None
+        column for column in relation.required
+        if column_terms(bound[column], _limits(relation)["text_languages"])
+        is None
     ]
     crowded = [
         column for column in relation.required
@@ -742,9 +713,7 @@ def fetch_rows(relation: LiveRelation, bound) -> set:
             "in the query, or raise max_rows"
         )
     if not bindings:
-        warn_no_text(relation, [
-            term for column in terms for term in column or ()
-        ])
+        warn_no_text(relation, values)
     return uniform_columns({
         tuple(
             term_value(term_of(row[f"v{i}"])) for i in range(relation.arity)
@@ -905,19 +874,22 @@ def row_cap(headers, limits):
     return capped if capped > 0 else None
 
 
-def warn_no_text(relation: LiveRelation, terms, shown: str = "") -> None:
-    """Warn, for a read of *relation* with no rows, that the *terms* asked
-    in ``VALUES`` that are texts match only the ``text_languages`` of the
-    endpoint's limits (and plain texts); *shown* names what was read, by
-    default the relation."""
-    if any(term.startswith('"') for term in terms):
-        warnings.warn(
-            f"{shown or relation.name or relation.shown} gave no row for a "
-            f"text constant, asked as a plain text and in the languages "
-            f"{_limits(relation)['text_languages']} (text_languages): a "
-            "text in another language tag is not found, add it to "
-            "text_languages"
-        )
+def warn_no_text(
+    relation: LiveRelation, values_text: str, shown: str = ""
+) -> None:
+    """Warn, for a read of *relation* with no rows, that a text asked in
+    the ``VALUES`` text *values_text* matches only the ``text_languages``
+    of the endpoint's limits (and plain texts); *shown* names what was
+    read, by default the relation. Not for a template, whose triples may
+    match a text in other ways."""
+    if relation.template or '"' not in values_text:
+        return
+    warnings.warn(
+        f"{shown or relation.name or relation.shown} gave no row for a "
+        "text constant: the cause may be: a text in another language tag "
+        f"(searched: plain and {_limits(relation)['text_languages']}, "
+        "text_languages)"
+    )
 
 
 def host_of(endpoint: str) -> str:
@@ -967,8 +939,8 @@ def _limits(relation: LiveRelation) -> Dict[str, Any]:
 
 
 def triple_n3(binding) -> str:
-    """The N-Triples text ``<<( s p o )>>`` of the triple term *binding*
-    of a SPARQL JSON result, its terms written as N-Triples are."""
+    """The text ``<<( s p o )>>`` of the triple term *binding* of a
+    SPARQL JSON result, its terms written as N3."""
     terms = [
         triple_n3(part) if part["type"] == "triple"
         else term_of(part).n3()

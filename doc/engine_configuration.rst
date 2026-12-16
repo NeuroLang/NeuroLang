@@ -794,7 +794,8 @@ by index, except in a negation (a text there is compared by value, so
 the join is not asked at once); when a join falls back to its atoms
 (the endpoint refuses it, with a status of ``refused_statuses`` (400, 413,
 414, 422, 500), or answers
-more than ``max_rows`` or its ``row_cap_header``; a client ``timeout``, a
+more than ``max_rows`` or its ``row_cap_header``, gives a partial result
+(``partial_header``), or a literal where an IRI was declared; a client ``timeout``, a
 dropped connection or a failure of the endpoint is an error, not asked again
 by atoms, but on Blazegraph and Virtuoso a server-side timeout is an HTTP 500,
 a refused status, so it is asked again atom by atom), a text constant of an atom whose

@@ -136,8 +136,8 @@ the ontology.  An aggregation counts by the text of terms
 texts; a flag ``?odd``, the negation of a positive test (the term is an IRI,
 or a literal of datatype ``xsd:string``, ``rdf:langString`` or
 ``rdf:dirLangString``: ``MAX(IF(!(isIRI(..) || isLiteral(..) && datatype(..)
-IN (..)), 1, 0))``, valid in SPARQL 1.1, and true of a blank node or a triple
-term, of which ``STR`` is an error) says that some term is neither, and then
+IN (..)), 1, 0))``, true of a blank node or of a triple term, which was
+counted wrongly, ``STR`` of it being an error) says that some term is neither, and then
 the rows are asked and counted here.
 
 The declaration is checked against the answer: a variable declared an IRI

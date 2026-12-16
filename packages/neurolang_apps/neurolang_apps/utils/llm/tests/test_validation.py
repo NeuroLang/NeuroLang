@@ -1,6 +1,9 @@
+import io
 import warnings
 
 import pytest
+from neurolang.frontend import NeurolangPDL
+from nl_expr.config import config
 
 from ..context import EngineContext
 from ..examples import Example
@@ -570,11 +573,6 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
 def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
     """A rewriting cut at ``max_rewritings`` is told in the preview, not
     only to the REPL's console."""
-    import io
-
-    from neurolang.frontend import NeurolangPDL
-    from nl_expr.config import config
-
     monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
     nl = NeurolangPDL()
     nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
@@ -582,4 +580,3 @@ def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
     nl.add_tuple_set([("n1", "a")], name="p")
     preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
     assert preview.ok and "cut" in preview.text
-

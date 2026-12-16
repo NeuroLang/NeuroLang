@@ -652,7 +652,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
         raise QueryRefused(f"more than {most} rows (max_rows)")
     if not bindings:
         warn_no_text(
-            relation, [term for _, term in pattern.values],
+            relation, " ".join(t for _, t in pattern.values),
             relation.endpoint,
         )
     literal = [
@@ -663,7 +663,7 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
         named = {v: str(name) for name, v in pattern.columns}
         warnings.warn(
             f"the columns {', '.join(named.get(v, v) for v in literal)} of "
-            f"{relation.name or relation.endpoint} are declared to be IRIs "
+            f"{relation.endpoint} are declared to be IRIs "
             "(owl:ObjectProperty or iris) but the endpoint gave a literal: "
             "the join is evaluated here"
         )

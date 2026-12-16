@@ -1,5 +1,6 @@
 """The interactive REPL loop and the execution of the queries it reads."""
 
+import logging
 import sys
 import time
 import warnings
@@ -80,6 +81,29 @@ def _input_bindings() -> KeyBindings:
         event.current_buffer.insert_text("\n")
 
     return bindings
+
+
+@contextmanager
+def log_written(logger: logging.Logger, level: int, file):
+    """
+    Write to *file* the records of *logger* of *level* and above logged in
+    the ``with`` block: the SPARQL queries of live relations a query asks
+    (:mod:`~neurolang_apps.utils.sparql_endpoint`), in its log.
+
+    The logger is process-global, like ``warnings.catch_warnings``: each
+    ``serve_repl`` session runs in its own process.
+    """
+    handler = logging.StreamHandler(file)
+    handler.setLevel(level)
+    before = logger.level
+    logger.addHandler(handler)
+    if not before or before > level:
+        logger.setLevel(level)
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(before)
 
 
 @dataclass
@@ -256,9 +280,13 @@ class InteractiveTuiApp:
         with those on its constants (see
         :func:`~neurolang_apps.utils.tui.constant_notes.constant_notes`).
         """
-        with warnings.catch_warnings(
-            record=True
-        ) as caught, sparql_endpoint.log_written(self.err_console.file):
+        with warnings.catch_warnings(record=True) as caught, log_written(
+            sparql_endpoint.LOG,
+            sparql_endpoint.log_level_of(
+                sparql_endpoint.DEFAULTS["log_level"]
+            ),
+            self.err_console.file,
+        ):
             warnings.simplefilter("always")
             for note in constant_notes(
                 self._nl, self.settings.engine_name, program
