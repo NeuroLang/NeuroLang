@@ -587,7 +587,6 @@
       var el = $(id), value = d[DISPLAY_CONTROLS[id]];
       if (el.type === 'checkbox') el.checked = value; else el.value = value;
     });
-    $('view-3d').textContent = d.sliceType === 'render' ? 'Show slices' : 'Show in 3D';
   }
 
   // Keep the state in step with what NiiVue's hot keys changed.
@@ -612,15 +611,6 @@
       });
     });
     $('gl').addEventListener('keyup', followHotKeys);
-    // One button between the 3D render and the slices it left.
-    var slices = 'multiplanar';
-    $('view-3d').addEventListener('click', function () {
-      var d = viewer.state.display;
-      if (d.sliceType !== 'render') slices = d.sliceType;
-      d.sliceType = d.sliceType === 'render' ? slices : 'render';
-      syncDisplayControls();
-      applyDisplay();
-    });
   }
 
   // The settings of the layer l, of the active one by default.
