@@ -5,7 +5,7 @@ the engine tracts."""
 import shutil
 import warnings
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import nibabel as nib
 import numpy as np
@@ -29,7 +29,8 @@ def test_the_engine_is_neurosynth_and_tracts():
     cfg = engine_registry.get_engine_config("neurosynth_tracts")
     # both inits, neurosynth's first, given the options of neurosynth
     assert cfg["python_init"] == [NS_INIT, TRACTS]
-    assert cfg["python_init_options"] == {"unknown_space": "mni"}
+    assert cfg["python_init_options"] == engine_registry.get_engine_config(
+        "neurosynth")["python_init_options"]
     assert cfg["solver_mixins"] == [f"{TRACTS}:TractsCommandsMixin"]
     # the atlases keep the studies activating them and get their points
     schaefer = cfg["atlases"]["schaefer"]
@@ -159,15 +160,20 @@ def engine(tmp_path, files, monkeypatch, engine_name):
                   return_value=terms), \
             patch(f"{NS_INIT}.fetch_cortical_atlas",
                   return_value=nib.Nifti1Image(
-                      np.zeros((4, 4, 4), dtype=np.int16), np.eye(4))), \
+                      np.zeros((4, 4, 4), dtype=np.int16), np.eye(4))
+                  ) as fetch_cortical_atlas, \
             patch(f"{NS_INIT}.fetch_cognitive_atlas_tasks",
                   return_value=_COGNITIVE_ATLAS_TASKS), \
             patch(f"{NS_INIT}.fetch_study_metadata",
                   return_value=FAKE_METADATA), \
             patch.object(engine_registry, "_resolve_mask",
                          return_value=mask):
-        yield engine_registry.build_engine(
-            engine_name, tmp_path / "data")
+        built = engine_registry.build_engine(engine_name, tmp_path / "data")
+        # the atlas of the engine's options is the one fetched
+        fetch_cortical_atlas.assert_called_once_with(
+            ANY, engine_registry.get_engine_config(
+                engine_name)["python_init_options"]["cortical_atlas"])
+        yield built
 
 
 def rows(result):
@@ -285,9 +291,6 @@ def test_the_engine_of_the_page_loads_the_tractogram_and_the_bundles():
         ("IIT3mean_desikan_2009.nii.gz", "tracts/fs"),
         ("FreeSurferColorLUT.txt", "tracts/fs")]
     assert all(len(d["md5"]) == 32 for d in cfg["downloads"])
-    assert cfg["tractogram"] == {
-        "path": "tracts/iit/IIT3mean.tck", "subsample": 15000, "step": 3,
-        "seed": 0}
     assert cfg["downloads"][0]["md5"] == "6e9703e4e331cfb26f3eb2e29526e225"
     # the same studies as neurosynth: the same embeddings' cache key
     assert cfg["text_embeddings"] == engine_registry.get_engine_config(

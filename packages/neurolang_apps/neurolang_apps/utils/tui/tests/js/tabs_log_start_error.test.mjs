@@ -55,7 +55,7 @@ test("a start failure is told in plain words, with the message kept", () => {
   const missing = explainStartError("Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON");
   assert.match(missing.summary, /not found on the server/);
   assert.match(missing.detail, /DOCTYPE/);
-  assert.match(explainStartError("Failed to fetch").summary, /connection/);
+  assert.match(explainStartError("Failed to fetch").summary, /could not download/);
   assert.match(explainStartError("out of memory").summary, /memory/);
   const taken = explainStartError("RuntimeError: All 2 places for guests are taken. Come back later.");
   assert.equal(taken.summary, "All 2 places for guests are taken. Come back later.");

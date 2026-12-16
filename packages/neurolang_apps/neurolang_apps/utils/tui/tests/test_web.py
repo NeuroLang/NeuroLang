@@ -596,7 +596,7 @@ def test_the_predicates_the_engine_leaves_out_are_named(repl):
 
 def test_the_full_engine_leaves_out_nothing():
     """The rules of the analyses define them in the engine of the
-    terminal, or of ``?engine=full``."""
+    terminal."""
     from unittest.mock import patch
 
     from neurolang_apps.utils.tests import test_engines
@@ -623,7 +623,7 @@ def test_the_examples_leave_out_the_missing_predicates(repl):
 def test_the_banner_says_what_the_engine_leaves_out(repl):
     banner = _text(repl.banner())
     missing = next(
-        line for line in banner.splitlines() if "not in the browser" in line
+        line for line in banner.splitlines() if "left out (--light)" in line
     )
     assert "activated" in missing and "uniformity_llm" in missing
     assert "  uniformity(" not in banner and "  activated(" not in banner
@@ -634,7 +634,7 @@ def test_a_missing_predicate_is_not_available_rather_than_unknown(repl):
     reply = repl.submit("ans(i, j, k, u) :- uniformity('pain', i, j, k, u)")
     text = _text(reply.html)
     assert reply.failed
-    assert "uniformity is not available in the browser" in text
+    assert "uniformity is not available" in text
     assert "Undefined symbol" not in text
     reply = repl.submit("ans(x) :- nobody(x)")
     assert "predicate nobody has no facts or rules" in _text(reply.html)

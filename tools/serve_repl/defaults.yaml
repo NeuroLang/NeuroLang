@@ -1,30 +1,28 @@
 # The defaults of the options of neurolang-repl-serve, named as in a
 # configuration file (--config server.yaml): read by serve_repl, the one place
-# they are written; doc/repl_server.rst and doc/contributing.rst quote them,
+# they are written; doc/repl_server.rst quotes them,
 # which the tests check. A path starting with ~ is in the home directory; a
 # relative one is relative to where the command runs.
 port: 8766
 host: 127.0.0.1
-site: ~/.cache/neurolang/repl-site              # the page and its bundle
-embeddings: ~/.cache/neurolang/repl-embeddings  # the text embeddings kept
-downloads: ~/.cache/neurolang/repl-downloads    # what the bundle's engines download
-data_dir: neurolang_data      # --local: the engines' data
-resolution: 2.0               # --local: mm, the engines' MNI grid
-prepare: true                 # --local: build each engine before serving
-preload_embeddings: true      # --local: load the engines' text embeddings when built
-prebuild: true                # --users --local: build the offered engines when the server starts
-prebuild_reserve: 0.35        # --users --local: the share of the memory building ahead leaves to the queries
-max_sessions: 8               # --users --local: sessions at once
-idle_minutes: 120             # --users --local: an unused session ends
-query_minutes: 60             # --users --local: a query is stopped (0: never)
-session_memory_mb: 0          # --users --local: a query taking a session more memory of its own is stopped (0: never)
+site: ~/.cache/neurolang/repl-site              # the page and its bundle.json
+data_dir: neurolang_data      # the engines' data
+resolution: 2.0               # mm, the engines' MNI grid
+prepare: true                 # build each engine before serving
+preload_embeddings: true      # load the engines' text embeddings when built
+prebuild: true                # --users: build the offered engines when the server starts
+prebuild_reserve: 0.35        # --users: the share of the memory building ahead leaves to the queries
+max_sessions: 8               # --users: sessions at once
+idle_minutes: 120             # --users: an unused session ends
+query_minutes: 60             # --users: a query is stopped (0: never)
+session_memory_mb: 0          # --users: a query taking a session more memory of its own is stopped (0: never)
 max_guest_sessions: 2         # --guests: sessions each guest has at once (a tab each)
 max_all_guest_sessions: 100   # --guests: sessions all the guests have at once
 guest_questions: 3            # --guests --orcid: questions to the assistant after which a guest is asked to sign in (0: never)
 smtp_host: localhost          # --notify-email: the mail server
 smtp_port: 25                 # --notify-email: its port
-uploads_dir: ~/.cache/neurolang/repl-uploads  # --users --local: a folder per session, removed when it ends
-mcp: false                    # --users --local: answer MCP clients at /mcp, with the users' tokens
+uploads_dir: ~/.cache/neurolang/repl-uploads  # --users: a folder per session, removed when it ends
+mcp: false                    # --users: answer MCP clients at /mcp, with the users' tokens
 mcp_results_dir: ~/.cache/neurolang/repl-mcp  # --mcp: the files of the MCP answers, a folder per session
-max_upload_mb: 50             # --local: a file a page uploads, at most
-max_uploads_mb: 200           # --local: all those of a session, at most
+max_upload_mb: 50             # a file a page uploads, at most
+max_uploads_mb: 200           # all those of a session, at most

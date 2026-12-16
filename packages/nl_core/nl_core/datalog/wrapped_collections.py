@@ -362,6 +362,12 @@ class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
         column is one of *values* (a bind join of the chase)."""
         return True
 
+    def closure(self):
+        """The on-demand relation of the transitive closure of this binary
+        one, as the source asks it (:mod:`~nl_core.datalog.
+        transitive_closure`), or None if it cannot."""
+        return None
+
     def rows_of_plan(self, plan, relations, atoms):
         """The rows of the relational algebra *plan*, reading the on-demand
         *relations* of this source only (by symbol), for the *atoms* of the

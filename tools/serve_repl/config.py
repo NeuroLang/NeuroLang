@@ -21,7 +21,8 @@ PAGE = DOC / "_static" / "repl"
 #: The page's settings (settings.yaml, sparql) the admin console may change.
 SPARQL_RECORDS = ("records", "max_records")
 #: The fields of a preset of the endpoint form (settings.yaml, sparql.presets).
-PRESET_FIELDS = ("label", "url", "query", "description", "live")
+PRESET_FIELDS = ("label", "url", "query", "description", "live",
+                 "templates")
 
 
 LOGO = DOC / "_static" / "logo"
@@ -173,33 +174,10 @@ MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
 SHORTEST_PASSWORD = 8
 
 
-# Where the text embeddings are kept between builds: making them takes
-# torch, the abstracts of the studies from PubMed and a while.
-DEFAULT_EMBEDDINGS = Path(DEFAULTS["embeddings"]).expanduser()
-
-
-# What the engines of the bundle download (atlases, templates, studies), a
-# directory each, kept for the next build: a source down (OSF, GitHub) then
-# stops no rebuild.
-DEFAULT_DOWNLOADS = Path(DEFAULTS["downloads"]).expanduser()
-
-
 DEFAULT_UPLOADS = Path(DEFAULTS["uploads_dir"]).expanduser()
 
 
 DEFAULT_MCP_RESULTS = Path(DEFAULTS["mcp_results_dir"]).expanduser()
-
-
-# The repository whose CI uploads the site of each pull request, and the
-# artifacts holding it (.github/workflows/docs.yml).
-REPOSITORY = "NeuroLang/NeuroLang"
-
-
-ARTIFACTS = ("repl-pr-", "documentation-html")
-
-
-# The run whose site a downloaded site is, in that site.
-RUN_FILE = ".neurolang-run"
 
 
 def endpoints_path(users_path: Path) -> Path:

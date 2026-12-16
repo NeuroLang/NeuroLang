@@ -340,6 +340,281 @@ for a prior of 0.5,
 
 which ranks the voxels as :math:`I_v` does.
 
+.. _neurosynth-exact-fwe:
+
+An exact test corrected over the whole brain
+--------------------------------------------
+
+The :math:`z`-score of the association test of a term is one test per
+voxel, and its false discovery rate (0.01 in Neurosynth) controls the
+proportion of false positives among the voxels it keeps, not the chance
+of one at all.  To correct the tests over the whole brain, the default
+here is the false discovery rate, as in Neurosynth, with Bonferroni's
+family-wise error rate as the stricter option; neither needs a
+permutation: the null that the term is unrelated to the
+activations has a closed form.
+
+Let :math:`N` be the number of studies, :math:`n_T` those of the term
+:math:`T`, :math:`K_v = N\, P(A_v)` those that activate the voxel
+:math:`v`, and :math:`x_v = n_T\, P(A_v \mid T)` those of the term that
+do.  A permutation of the labels picks :math:`n_T` studies at random,
+without replacement, so under the null the number :math:`X` of them
+that activate :math:`v` is hypergeometric,
+:math:`X \sim \mathrm{Hypergeom}(N, K_v, n_T)`, exactly the distribution
+that the random permutations sample.  The one-sided test, for an
+activation above the base rate as in Neurosynth's positive map, is
+Fisher's exact test:
+
+.. math::
+
+   p_v = P(X \ge x_v) = \sum_{x \ge x_v}
+       \frac{\binom{K_v}{x} \binom{N - K_v}{n_T - x}}{\binom{N}{n_T}}.
+
+There is no floor: the :math:`p`-value is computed, not counted, and can
+be as small as :math:`10^{-300}`.  The family is the :math:`m` voxels
+that some study activates (those of ``p_a``), among which the voxels of
+no study of the term have :math:`p_v = 1`.  The family-wise error rate
+is controlled by Bonferroni's rule, :math:`m\, p_v \le \alpha`, which
+holds whatever the dependence between the voxels, and the false
+discovery rate, the default, by the procedure of Benjamini and Hochberg
+(``fdr_adjust``), as Neurosynth does [yarkoni2011]_.
+
+The builtin ``hypergeometric_pvalue(x, total, successes, draws)`` is
+:math:`P(X \ge x)`; it rounds its counts to the nearest integer, so that
+the products of a proportion and a number of studies are passed as they
+are, and it takes the columns of a relation at once.  Count the studies
+of the term in the query, so that no number is written in it, for the term
+*pain*::
+
+    n_studies(count(s)) :- study(s)
+    n_term(count(s)) :- term_in_study(s, 'pain'), study(s)
+    some_hit(i, j, k) :- p_a_given_t('pain', i, j, k, pat)
+    p_voxel(i, j, k, p) :- p_a_given_t('pain', i, j, k, pat), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))
+    p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)
+    n_tested(count(i, j, k)) :- p_voxel(i, j, k, p)
+
+The rules, in order: :math:`N`, :math:`n_T`, the voxels that the studies
+of the term activate (``p_a_given_t`` has a row only for these),
+:math:`p_v` from :math:`x_v` (``pat * n``), :math:`K_v` (``pa * n_all``),
+:math:`N` and :math:`n_T`, the :math:`p_v = 1` of the other voxels of
+``p_a``, which the negation selects, and :math:`m`.  The
+studies of the term can also be read from the probabilities, as
+:math:`n_T = N\, P(T)`: ``pt * n_all`` in place of ``n``, with ``pt`` the
+probability of the term, a rule over ``activated``, ``term_in_study`` and
+``selected_study`` written in the query, as the assistant's queries do.
+
+The voxels with a false discovery rate of 0.05, the default, are found
+in two rules.  ``fdr_adjust(p)`` is an aggregation in a rule head: it
+returns a table of the Benjamini-Hochberg adjusted :math:`p`-values
+[benjamini1995]_, :math:`\tilde p_{(i)} = \min_{j \ge i} \min(1, m\,
+p_{(j)} / j)`, which ``fdr_adjusted(table, p)`` looks up for each voxel; a
+voxel has a false discovery rate of 0.05 when its adjusted :math:`p`-value
+is at most 0.05, and that is what the rule returns::
+
+    fdr_table(fdr_adjust(p)) :- p_voxel(i, j, k, p)
+    ans(i, j, k, q) :- p_voxel(i, j, k, p), fdr_table(f), (q == fdr_adjusted(f, p)), (q <= 0.05)
+
+``fdr_threshold(p, alpha)`` is the alternative that returns only the
+cutoff, the largest :math:`p_v` that the procedure keeps, for a rule
+``ans(i, j, k, p) :- p_voxel(i, j, k, p), cutoff(c), (p <= c)`` with
+``cutoff(fdr_threshold(p, 0.05)) :- p_voxel(i, j, k, p)``; it keeps the
+same voxels.
+
+The stricter alternative controls the family-wise error rate at 0.05 with
+Bonferroni's rule, in place of the last two rules, with the corrected
+:math:`p`-value :math:`m\, p_v` (not capped at 1, which the condition makes
+moot)::
+
+    ans(i, j, k, p_fwe) :- p_voxel(i, j, k, p), n_tested(m), (p_fwe == p * m), (p_fwe <= 0.05)
+
+This FDR rule is the default test of the engines' assistant.  These rules were
+checked against scipy's Fisher exact test
+(``scipy.stats.fisher_exact``) and the corrections computed with numpy on
+a small example, with the same :math:`p`-values and the same voxels.
+
+.. _neurosynth-permutation-fwe:
+
+A permutation test corrected over the whole brain
+-------------------------------------------------
+
+The Bonferroni rule of the exact test above, the stricter option next to
+its default false discovery rate, is valid whatever the dependence
+between the voxels, and conservative for the neighbouring voxels that the
+kernel of ``activated`` makes strongly dependent.  The
+minimum :math:`p`-value of a permutation test, the minP of Westfall and
+Young [westfall1993]_ (see also [nichols2002]_), controls the
+family-wise error rate, the probability of at least one false positive
+voxel over the whole brain, by comparing the :math:`p`-value of each voxel
+with the smallest one of the brain under the null, which accounts for the
+dependence.
+
+The null is that the term is unrelated to the activations: the studies
+that have it are no different from any set of the same size.  Let
+:math:`n_T` be the number of studies of the term :math:`T`.  A
+permutation of the labels picks :math:`n_T` studies at random, without
+replacement, and :math:`x_v^{(b)} = n_T\, P^{(b)}(A_v)` of them activate
+the voxel :math:`v`, on the replicate :math:`b` of :math:`B`.  The exact
+:math:`p`-value of the voxel on the replicate, :math:`p_v^{(b)} =
+P(X \ge x_v^{(b)})`, is that of the section above, computed by the same
+``hypergeometric_pvalue``, and the statistic is :math:`s_v = -\log p_v`,
+for the term and for the replicates alike.  A voxel with many studies
+and one with few are thus on the same scale, which the standardised count
+does not give.  The maximum statistic of a replicate is
+:math:`M^{(b)} = \max_u s_u^{(b)}` (the smallest :math:`p`-value), and the
+corrected :math:`p`-value of the voxel is
+
+.. math::
+
+   p^{\mathrm{FWE}}_v = \frac{1 + \#\{b : M^{(b)} \ge s_v\}}{B + 1}.
+
+The 1 added to the count and to :math:`B` keeps the :math:`p`-value valid
+when the permutations are drawn at random rather than enumerated
+[phipson2010]_: it is never 0, the smallest being :math:`1 / (B + 1)`.
+Since :math:`P(\min_u p_u \le p) \le m\, p`, this :math:`p`-value is never
+above Bonferroni's :math:`m\, p_v` of the exact test, in expectation
+(up to the Monte Carlo error, and the floor :math:`1 / (B + 1)`), and
+below it when the voxels are dependent: that is the gain, which can be
+nothing for independent voxels.
+
+The replicates are those of ``perm_studies``, a resampling of the engine
+with the ``subsample`` scheme.  ``RESAMPLE[perm_studies, n_T](p_a(i, j,
+k, x)) = b`` is ``p_a(i, j, k, x)`` computed on the replicate ``b`` of a
+random subset of :math:`n_T` studies: the proportion of them that
+activate the voxel.  It resamples ``p_a``, the probability over all the
+studies, never ``p_a_given_t``: the latter would condition on the term
+inside each subsample, which is not the null.  The size is a number
+written in the query, so count the studies of the term first::
+
+    ans(count(s)) :- term_in_study(s, 'pain'), study(s)
+
+which gives 516 studies, of the 14,371 of the ``neurosynth`` engine; the
+``study(s)`` keeps the studies with peaks, which are those the replicates
+draw from.  The
+query for the term *pain* follows the rules of the exact test above, up
+to ``n_tested``, which it uses, the term and the size being the two numbers
+to change::
+
+    null(b, i, j, k, x) :- RESAMPLE[perm_studies, 516](p_a(i, j, k, x)) = b
+    s_null(b, i, j, k, s) :- null(b, i, j, k, x), p_a(i, j, k, pa), n_studies(n_all), n_term(n), (s == 0 - log(hypergeometric_pvalue(x * n, n_all, pa * n_all, n)))
+    max_null(b, max(s)) :- s_null(b, i, j, k, s)
+    n_replicates(count(b)) :- max_null(b, y)
+    s_obs(i, j, k, s) :- p_voxel(i, j, k, p), (s == 0 - log(p))
+    exceeding(i, j, k, b) :- s_obs(i, j, k, s), max_null(b, y), fwe_tie_tolerance(tol), (y >= s - tol)
+    some_exceeding(i, j, k) :- exceeding(i, j, k, b)
+    n_exceeding(i, j, k, count(b)) :- exceeding(i, j, k, b)
+    p_fwe(i, j, k, p) :- n_exceeding(i, j, k, e), n_replicates(n), (p == (e + 1.0) / (n + 1.0))
+    p_fwe(i, j, k, p) :- s_obs(i, j, k, s), ~some_exceeding(i, j, k), n_replicates(n), (p == 1.0 / (n + 1.0))
+    ans(i, j, k, s, p) :- s_obs(i, j, k, s), p_fwe(i, j, k, p)
+
+The rules, in order: the null on each replicate, :math:`-\log p_v^{(b)}`,
+:math:`M^{(b)}` and :math:`B`, then :math:`s_v`, the replicates whose
+maximum reaches the :math:`s_v` of a voxel, and the two cases of
+:math:`p^{\mathrm{FWE}}_v`: a voxel that some replicates reach, and one that
+none does, for which the count is 0 (a rule over ``exceeding`` has no row
+for it, hence the negation).  The voxels to keep at a family-wise error
+rate of 0.05 are those with ``p <= 0.05``.
+
+The tie tolerance ``fwe_tie_tolerance`` is a fact of the engine.  A
+study activates a voxel or not, so the statistics are functions of counts
+and tie up to the float precision, and a tie counts as exceeding: a
+replicate whose maximum is within the tolerance below :math:`s_v` reaches
+it.  Without the tolerance, a tie lost to rounding would make :math:`p`
+too small.
+
+With :math:`B` replicates the smallest :math:`p^{\mathrm{FWE}}_v` is
+:math:`1 / (B + 1)`.  To go below it, fit a generalized Pareto
+distribution to the tail of the :math:`B` maxima of :math:`-\log p`
+[knijnenburg2009]_, as recommended for brain imaging by [winkler2016]_.
+Let :math:`u` be the :math:`1 - q` quantile of the maxima
+(``gpd_tail_fraction``, a fact of the engine, is :math:`q`),
+:math:`k = \#\{b : M^{(b)} > u\}`, and :math:`\sigma` and :math:`\xi` the
+scale and shape fitted by maximum likelihood to the excesses
+:math:`M^{(b)} - u` of these maxima.  Then, for :math:`s_v > u`, that is,
+for an empirical :math:`p`-value of about :math:`q` or less,
+
+.. math::
+
+   p^{\mathrm{FWE}}_v \approx \frac{k}{B}
+       \left(1 + \xi \frac{s_v - u}{\sigma}\right)^{-1/\xi},
+
+and the empirical :math:`p`-value elsewhere (the rate :math:`k / B`
+against the :math:`(1 + \#) / (B + 1)` of the empirical :math:`p`-value
+leaves a small jump at :math:`u`, as in [knijnenburg2009]_ and
+[peschel2026]_).  The fit needs enough excesses: permApprox's default is
+at least 250 [peschel2026]_, the fact ``gpd_min_exceedances`` of the
+engine, below which the empirical :math:`p`-value is kept, for any
+number of excesses, even none.  At :math:`q = 0.1` that is somewhat
+more than :math:`B = 2500` replicates.  The ``perm_studies`` of the engine
+has :math:`B = 100` (``n`` in ``engines.yaml``), too few: the rules below then return the
+empirical :math:`p`-value, and :math:`B` must be raised for the tail to
+act.  On the ``neurosynth`` engine on the 2 mm grid, over the whole
+brain, the replicates alone (``RESAMPLE``) already take about 3 minutes
+and 17 GB of memory at :math:`B = 100`, so a larger :math:`B` is for
+smaller regions or coarser grids.
+
+When :math:`\xi < 0` the fitted distribution has an upper end,
+:math:`u - \sigma / \xi`, and a statistic beyond it would get :math:`p = 0`;
+the builtin ``gpd_fit`` refits with the end constrained to lie beyond the
+largest statistic [peschel2026]_, the largest observed :math:`s_v` being
+its third argument.  ``gpd_fit(y, q, top, e)`` is an aggregation, as
+``fdr_threshold``, that gives the tuple :math:`(u, \sigma, \xi, k / B)`,
+which a rule binds and ``gpd_pvalue(fit, s, p_emp)`` takes, with the
+empirical :math:`p`-value, to give the :math:`p`-value of the hybrid.  In
+place of the last rule, ``ans``, of the block above::
+
+    s_top(max(s)) :- s_obs(i, j, k, s)
+    tail(gpd_fit(y, q, top, e)) :- max_null(b, y), gpd_tail_fraction(q), gpd_min_exceedances(e), s_top(top)
+    ans(i, j, k, s, p) :- s_obs(i, j, k, s), p_fwe(i, j, k, pe), tail(f), (p == gpd_pvalue(f, s, pe))
+
+The tail is fitted to :math:`k` maxima only, so the extrapolation below
+:math:`1 / (B + 1)` is an estimate; the exact test has no such
+approximation.  ``gpd_pvalue`` does not return less than
+:math:`e^{-s_v} = p_v`, the exact :math:`p`-value of the voxel alone, which
+the maximum over the voxels cannot be less likely to reach.
+
+For the false discovery rate use the exact test's ``fdr_adjust``, as the
+permutation :math:`p`-value has a floor of :math:`1 / (B + 1)`.
+
+The replicates of a size are drawn once and kept for the REPL session,
+so the next query of the same size does not draw them again.  The
+engine's ``perm_studies`` in ``engines.yaml`` sets their number.  These
+rules were checked against the same test computed with numpy on a small
+example, with the same :math:`p`-values.
+
+.. [benjamini1995] Y. Benjamini and Y. Hochberg. Controlling the false
+   discovery rate: a practical and powerful approach to multiple testing.
+   *Journal of the Royal Statistical Society B* 57(1):289-300, 1995.
+   https://doi.org/10.1111/j.2517-6161.1995.tb02031.x
+
+.. [westfall1993] P. H. Westfall and S. S. Young. *Resampling-Based
+   Multiple Testing: Examples and Methods for p-Value Adjustment*. Wiley,
+   1993. ISBN 978-0-471-55761-6.
+
 .. [yarkoni2011] T. Yarkoni, R. A. Poldrack, T. E. Nichols, D. C. Van
    Essen and T. D. Wager. Large-scale automated synthesis of human
    functional neuroimaging data. *Nature Methods* 8(8):665–670, 2011.
+   https://doi.org/10.1038/nmeth.1635
+
+.. [nichols2002] T. E. Nichols and A. P. Holmes. Nonparametric permutation
+   tests for functional neuroimaging: a primer with examples. *Human Brain
+   Mapping* 15(1):1–25, 2002. https://doi.org/10.1002/hbm.1058
+
+.. [phipson2010] B. Phipson and G. K. Smyth. Permutation p-values should
+   never be zero: calculating exact p-values when permutations are
+   randomly drawn. *Statistical Applications in Genetics and Molecular
+   Biology* 9(1), Article 39, 2010. https://doi.org/10.2202/1544-6115.1585
+
+.. [knijnenburg2009] T. A. Knijnenburg, L. F. A. Wessels, M. J. T.
+   Reinders and I. Shmulevich. Fewer permutations, more accurate
+   P-values. *Bioinformatics* 25(12):i161–i168, 2009.
+   https://doi.org/10.1093/bioinformatics/btp211
+
+.. [winkler2016] A. M. Winkler, G. R. Ridgway, G. Douaud, T. E. Nichols
+   and S. M. Smith. Faster permutation inference in brain imaging.
+   *NeuroImage* 141:502–516, 2016.
+   https://doi.org/10.1016/j.neuroimage.2016.05.068
+
+.. [peschel2026] S. Peschel, A.-L. Boulesteix, E. von Mutius and C. L.
+   Müller. permApprox: a general framework for accurate permutation
+   p-value approximation. arXiv:2602.22975, 2026.
+   https://arxiv.org/abs/2602.22975

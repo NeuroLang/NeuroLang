@@ -8,14 +8,16 @@ https://www.w3.org/2002/03owlt/proposed.zip (``proposed/``), downloaded on
 2026-11-14 and copied without modification.  They are distributed under the
 W3C Software Notice and License, reproduced in ``NOTICE``; each file keeps its
 copyright notice.  The OWL 2 test repository that the OWL 2 conformance
-document points to (owl.semanticweb.org) no longer resolves.
+document points to (owl.semanticweb.org) no longer resolves; W3C keeps an
+archive of it, read as described under "OWL 2 test cases" below.
 
 ``test_w3c_owl_tests.py`` runs them.  Of the 84 tests of the two archives
 (entailment, non-entailment, consistency, inconsistency, imports and
 not-OWL-feature tests), the ones kept here are the entailment and
 non-entailment tests whose premises use only what NeuroLang reads
-(``rdfs:subClassOf``; ``owl:someValuesFrom``, ``owl:allValuesFrom`` and
-``owl:hasValue`` restrictions; ``owl:intersectionOf`` as a superclass;
+(``rdfs:subClassOf`` with a named class as subclass;
+``owl:someValuesFrom``, ``owl:allValuesFrom`` and ``owl:hasValue``
+restrictions; ``owl:intersectionOf`` as a superclass;
 ``rdfs:subPropertyOf``, ``rdfs:domain``, ``rdfs:range``, ``owl:inverseOf``,
 ``owl:equivalentProperty``, ``owl:SymmetricProperty`` and
 ``owl:TransitiveProperty``, ``owl:disjointWith``, on named classes and
@@ -29,9 +31,10 @@ if it is false.
 The other disjointness axioms NeuroLang reads, ``owl:AllDisjointClasses``,
 ``owl:propertyDisjointWith`` and ``owl:AllDisjointProperties`` (OWL 2) and
 ``owl:complementOf`` of a named class, are not verified against W3C test
-cases: the two archives have no entailment test on them with a conclusion
-on individuals, and the OWL 2 test cases are not available.  The unit tests
-of the parser and of the open-world negation cover them.
+cases in the two OWL 1 archives, which have no entailment test on them
+with a conclusion on individuals; among the OWL 2 test cases below,
+``owl:propertyDisjointWith`` has one.  The unit tests of the parser and of
+the open-world negation cover them.
 
 ``skipped.tsv`` lists every other test of the two archives with the reason it
 is left out: its type, or the first construct that the test module's
@@ -42,3 +45,23 @@ functional and inverse functional properties, ``owl:samePropertyAs``,
 equality of individuals or classes, ``unionOf``, ``complementOf`` of a
 class expression or ``oneOf``; and a conclusion that is an axiom on classes
 or properties is not a query on individuals.
+
+OWL 2 test cases
+----------------
+
+The OWL 2 test cases (https://www.w3.org/2009/11/owl-test/all.rdf) are
+online at that URL but carry no license, so they are not copied here and
+not redistributed: ``test_w3c_owl_tests.py`` reads them at test time, from
+the file whose path is in the environment variable ``NEUROLANG_OWL2_TESTS``
+or, failing that, downloaded from that URL into pytest's cache; with
+neither, these tests are skipped.  Of the 229 entailment tests (206 positive,
+23 negative), those kept are the ones whose premises
+``classify`` accepts (it also reads ``owl:AllDisjointClasses``,
+``owl:AllDisjointProperties``, ``owl:propertyDisjointWith``,
+``owl:NamedIndividual`` and ``owl:complementOf`` of a named class) and whose
+conclusion is a set of facts: 20.  The others are left out, most for a
+conclusion that is an axiom (64) or for a construct NeuroLang does not read
+(``owl:equivalentClass``, ``owl:oneOf``, cardinalities, functional
+properties, ``owl:sameAs``, ``owl:unionOf``, property chains).  A kept test
+that fails is marked ``xfail(strict=True)`` with its reason in
+``OWL2_XFAIL``.

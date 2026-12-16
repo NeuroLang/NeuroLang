@@ -235,6 +235,33 @@ def test_fetch_cognitive_atlas_tasks(tmp_path):
     pd.testing.assert_frame_equal(result, _COGNITIVE_ATLAS_TASKS)
 
 
+@pytest.mark.parametrize("engine", ["neurosynth", "neurostore"])
+def test_fetch_cortical_atlas_downloads_the_configured_file(
+    tmp_path, engine
+):
+    """The cortical atlas is downloaded from the url of the engine's
+    configuration, checked against its md5, and read as an image."""
+    import nibabel as nib
+
+    from neurolang_apps.utils import engine_registry
+    from neurolang_apps.utils.engines.neurosynth import init
+
+    atlas = tmp_path / "atlas.nii.gz"
+    nib.save(nib.Nifti1Image(np.ones((2, 2, 2), dtype=np.int16), np.eye(4)),
+             atlas)
+    source = engine_registry.get_engine_config(
+        engine
+    )["python_init_options"]["cortical_atlas"]
+    with patch.object(init, "fetch_files", return_value=[str(atlas)]) as fetch:
+        image = init.fetch_cortical_atlas(tmp_path, source)
+
+    (directory, files), _ = fetch.call_args
+    assert directory == str(tmp_path / "cortical_atlas")
+    assert files[0][1] == source["url"]
+    assert files[0][2] == {"md5sum": source["md5"]}
+    assert image.shape == (2, 2, 2)
+
+
 GRAPH = """
 @prefix ex: <http://example.org/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -443,6 +470,379 @@ def test_fdr_threshold_aggregation(tmp_path):
     assert {x for x, in significant} == {
         f"test{i}" for i in range(m) if q[i] <= 0.05}
     assert engine_registry._builtin_fdr_threshold([0.5, 0.9], 0.05) == 0.0
+
+
+def _bh_reference(p):
+    """Benjamini-Hochberg adjusted p-values with numpy, as statsmodels'
+    ``multipletests(p, method="fdr_bh")`` (not installed here)."""
+    import numpy as np
+
+    p = np.asarray(p, dtype=float)
+    order = np.argsort(p)
+    q = np.minimum.accumulate(
+        (p[order] * len(p) / np.arange(1, len(p) + 1))[::-1])[::-1]
+    out = np.empty(len(p))
+    out[order] = np.minimum(q, 1.0)
+    return out
+
+
+def test_fdr_adjust_and_adjusted(tmp_path):
+    """fdr_adjust(p) aggregates a group's p-values into a table that
+    fdr_adjusted(table, p) looks up: the Benjamini-Hochberg adjusted
+    p-values, whose test at alpha keeps what fdr_threshold keeps; tied
+    p-values share one, and a single p-value is its own."""
+    import numpy as np
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n"
+        "    builtins: [fdr_threshold, fdr_adjust, fdr_adjusted]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    p = [0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212,
+         0.216, 0.041, 0.9]
+    nl.add_tuple_set([(f"test{i}", v) for i, v in enumerate(p)],
+                     name="p_value")
+    adjusted = nl.execute_datalog_program(
+        "table(fdr_adjust(p)) :- p_value(x, p)\n"
+        "ans(x, q) :- p_value(x, p), table(f), (q == fdr_adjusted(f, p))")
+    q = dict(adjusted.as_pandas_dataframe().itertuples(index=False))
+    expected = _bh_reference(p)
+    assert np.allclose([q[f"test{i}"] for i in range(len(p))], expected)
+    assert q["test3"] == q["test10"]
+
+    alpha = 0.05
+    cutoff = nl.execute_datalog_program(
+        "cutoff(fdr_threshold(p, 0.05)) :- p_value(x, p)\n"
+        "ans(x) :- p_value(x, p), cutoff(c), (p <= c)")
+    assert {x for x, in cutoff} == {
+        x for x, v in q.items() if v <= alpha}
+
+    adjust = engine_registry.BUILTIN_SYMBOLS["fdr_adjust"]
+    adjusted_in = engine_registry.BUILTIN_SYMBOLS["fdr_adjusted"]
+    table = adjust([0.3])
+    assert adjusted_in(table, 0.3) == 0.3
+    table = adjust([0.01, 0.01, 0.5])
+    assert table.p_values.tolist() == [0.01, 0.5]
+    assert table.adjusted.tolist() == [0.015, 0.5]
+
+    # Each group is adjusted within its own table.
+    groups = {"a": [0.001, 0.02, 0.03, 0.8], "b": [0.015, 0.2, 0.5, 0.9]}
+    nl.add_tuple_set(
+        [(g, f"{g}{i}", v) for g, ps in groups.items()
+         for i, v in enumerate(ps)], name="grouped")
+    adjusted = nl.execute_datalog_program(
+        "tab(g, fdr_adjust(p)) :- grouped(g, x, p)\n"
+        "ans(x, q) :- grouped(g, x, p), tab(g, f), "
+        "(q == fdr_adjusted(f, p))")
+    q = dict(adjusted.as_pandas_dataframe().itertuples(index=False))
+    for g, ps in groups.items():
+        assert np.allclose(
+            [q[f"{g}{i}"] for i in range(len(ps))], _bh_reference(ps))
+    with pytest.raises(ValueError, match="not one of"):
+        adjusted_in(pd.Series([adjust([0.1, 0.2])] * 2), np.array([0.1, 0.3]))
+
+
+def test_hypergeometric_pvalue_builtin(tmp_path):
+    """hypergeometric_pvalue(x, total, successes, draws) is P(X >= x), as
+    the one-sided Fisher exact test, rounds its counts, and takes columns."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    def fisher(x, total, k, n):
+        return stats.fisher_exact(
+            [[x, n - x], [k - x, total - k - n + x]],
+            alternative="greater")[1]
+
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n    builtins: [hypergeometric_pvalue]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    cases = [(0, 50, 10, 8), (3, 50, 10, 8), (7, 50, 10, 8),
+             (30, 1000, 600, 40)]
+    nl.add_tuple_set(cases, name="case")
+    got = dict(nl.execute_datalog_program(
+        "ans(x, p) :- case(x, t, k, n), "
+        "(p == hypergeometric_pvalue(x, t, k, n))"))
+    for x, t, k, n in cases:
+        assert np.isclose(got[x], fisher(x, t, k, n), rtol=1e-9)
+    assert got[0] == 1.0
+    # Counts that are products of floats are rounded, not truncated, and
+    # a column is computed as the scalars are.
+    function = engine_registry.BUILTIN_SYMBOLS["hypergeometric_pvalue"]
+    assert function.columnwise
+    assert function(2.9999999999, 50, 10.0000001, 8) == function(3, 50, 10, 8)
+    column = function(
+        np.array([0, 3, 3, 7]), 50, np.array([10, 10, 10, 10]), 8)
+    assert np.allclose(column, [fisher(x, 50, 10, 8) for x in (0, 3, 3, 7)])
+
+
+def test_pvalue_zscore_builtin(tmp_path):
+    """pvalue_zscore(p) is the normal quantile of 1 - p, as scipy's, in a
+    rule, exact in the far tail, infinite at 0, and takes columns."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text("engines:\n  stats:\n    builtins: [pvalue_zscore]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    ps = [0.5, 0.05, 1e-3, 1e-300]
+    nl.add_tuple_set([(p,) for p in ps], name="pvalue")
+    got = dict(nl.execute_datalog_program(
+        "ans(p, z) :- pvalue(p), (z == pvalue_zscore(p))"))
+    for p in ps:
+        assert np.isclose(got[p], stats.norm.isf(p), rtol=1e-12)
+    function = engine_registry.BUILTIN_SYMBOLS["pvalue_zscore"]
+    assert function.columnwise
+    assert function(0.0) == np.inf
+    assert function(1.0) == -np.inf
+    assert np.isclose(function(0.025), 1.959963984540054)
+    assert np.allclose(function(np.array(ps)), stats.norm.isf(ps))
+
+
+def neurosynth_toy_engine(term):
+    """Return an engine that has exactly the builtins of neurosynth and
+    the facts of a small meta-analysis (60 studies, 12 voxels, the first 9
+    studies of *term*), with the number of studies of *term* and the
+    boolean array of the studies that activate each voxel."""
+    import numpy as np
+
+    from neurolang.frontend import NeurolangPDL
+    from neurolang_apps.utils import engine_registry
+
+    rng = np.random.default_rng(0)
+    n_studies, n_voxels, n_term = 60, 12, 9
+    hit = rng.random((n_studies, n_voxels)) < 0.3
+    hit[:n_term, :3] |= True
+    nl = NeurolangPDL()
+    for name in engine_registry.get_engine_config(
+            "neurosynth")["builtins"]:
+        nl.add_symbol(engine_registry.BUILTIN_SYMBOLS[name], name=name)
+    nl.add_tuple_set(
+        [(v, 0, 0, s) for s, v in zip(*np.nonzero(hit))], name="activated")
+    nl.add_tuple_set([(s, term) for s in range(n_term)],
+                     name="term_in_study")
+    nl.add_tuple_set([(s,) for s in range(n_studies)], name="study")
+    nl.add_uniform_probabilistic_choice_over_set(
+        [(s,) for s in range(n_studies)], name="selected_study")
+    nl.execute_datalog_program(
+        "p_a(i, j, k, PROB) :- activated(i, j, k, s) & selected_study(s)\n"
+        "p_a_given_t(t, i, j, k, PROB) :- (activated(i, j, k, s) & "
+        "selected_study(s)) // (term_in_study(s, t) & selected_study(s))")
+    return nl, hit, n_term
+
+
+def test_coordinate_meta_analysis_builtins_run_the_exact_test():
+    """The rules of the exact test run on an engine that has exactly the
+    builtins of neurosynth (no ``round``), and give Fisher's
+    p-values."""
+    import numpy as np
+    from scipy import stats
+
+    nl, hit, n_term = neurosynth_toy_engine("t")
+    n_studies = len(hit)
+    got = dict(
+        (i, p) for i, _, _, p in nl.execute_datalog_program(
+            "n_studies(count(s)) :- study(s)\n"
+            "n_term(count(s)) :- term_in_study(s, 't'), study(s)\n"
+            "some_hit(i, j, k) :- p_a_given_t('t', i, j, k, pat)\n"
+            "p_voxel(i, j, k, p) :- p_a_given_t('t', i, j, k, pat), "
+            "p_a(i, j, k, pa), n_studies(n_all), n_term(n), "
+            "(p == hypergeometric_pvalue(pat * n, n_all, pa * n_all, n))\n"
+            "p_voxel(i, j, k, 1.0) :- p_a(i, j, k, pa), ~some_hit(i, j, k)\n"
+            "ans(i, j, k, p) :- p_voxel(i, j, k, p)"))
+    for v in np.nonzero(hit.any(0))[0]:
+        x, k = hit[:n_term, v].sum(), hit[:, v].sum()
+        expected = stats.fisher_exact(
+            [[x, n_term - x], [k - x, n_studies - k - n_term + x]],
+            alternative="greater")[1]
+        assert np.isclose(got[v], expected, rtol=1e-9)
+
+
+def test_neurosynth_bank_queries_run_on_the_toy_engine():
+    """The two corrected-map queries of the neurosynth bank, the false
+    discovery rate and Bonferroni, pass the arity check and give the
+    voxels and values of Fisher's test with the Benjamini-Hochberg and
+    Bonferroni corrections."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils.llm.examples import load_examples
+    from neurolang_apps.utils.llm.validation import arity_errors
+
+    nl, hit, n_term = neurosynth_toy_engine("pain")
+    n_studies = len(hit)
+    voxels = np.nonzero(hit.any(0))[0]
+    p = np.array([
+        stats.hypergeom.sf(
+            hit[:n_term, v].sum() - 1, n_studies, hit[:, v].sum(), n_term)
+        for v in voxels])
+    # The family is the voxels of p_a; those that no study of the term
+    # activates have p = 1.
+    bh = _bh_reference(p)
+    expected = [
+        {v: b for v, b in zip(voxels, bh) if b <= 0.05},
+        {v: q * len(p) for v, q in zip(voxels, p) if q * len(p) <= 0.05},
+    ]
+    fdr, fwe = (
+        next(e for e in load_examples("neurosynth") if text in e.question)
+        for text in (
+            "pain significant, controlling", "pain significant, corrected"))
+    for example, wanted in zip((fdr, fwe), expected):
+        query = example.queries["datalog"]
+        assert arity_errors(nl, query) == []
+        with nl.scope:
+            got = {
+                i: value for i, _, _, value in nl.execute_datalog_program(
+                    query).as_pandas_dataframe().itertuples(index=False)}
+        assert got.keys() == wanted.keys() and wanted
+        assert np.allclose([got[v] for v in wanted], list(wanted.values()))
+
+
+def test_log_and_exp_builtins_work_in_a_rule(tmp_path):
+    """``log`` and ``exp`` take a column in a rule (they failed with
+    ``TypeError`` as bare ufuncs)."""
+    import numpy as np
+
+    from neurolang_apps.utils import engine_registry
+
+    config = tmp_path / "engines.yaml"
+    config.write_text("engines:\n  maths:\n    builtins: [log, exp]\n")
+    nl = engine_registry.build_engine(
+        "maths", tmp_path / "cache", yaml_path=config
+    )
+    xs = [1.0, 2.0, 4.0]
+    nl.add_tuple_set([(x,) for x in xs], name="num")
+    got = nl.execute_datalog_program(
+        "ans(x, l, e) :- num(x), (l == log(x)), (e == exp(x))")
+    assert sorted(got.as_pandas_dataframe().itertuples(index=False)) == [
+        (x, np.log(x), np.exp(x)) for x in xs
+    ]
+
+
+def tutorial_block(after):
+    """Return the lines of the literal block that follows the first
+    occurrence of *after* in the neurosynth tutorial."""
+    import pathlib
+
+    path = pathlib.Path(__file__).parents[5] / "doc" / (
+        "tutorial_neurosynth_tests.rst")
+    if not path.exists():
+        pytest.skip("the documentation is not in this checkout")
+    text = path.read_text()
+    block = text[text.index("::\n\n", text.index(after)) + 4:]
+    lines = []
+    for line in block.splitlines():
+        if not line.startswith("    ") and (line.strip() or lines):
+            break
+        if line.strip():
+            lines.append(line[4:])
+    return lines
+
+
+def test_tutorial_minp_and_gpd_blocks_run_on_the_toy_engine():
+    """The minP and GPD rules of the tutorial run, and the generalized
+    Pareto tail is off at the 100 replicates of the engine: the GPD block
+    returns the empirical p-values of the minP block."""
+    from neurolang_apps.utils import engine_registry
+
+    config = engine_registry.get_engine_config("neurosynth")
+    nl, hit, n_term = neurosynth_toy_engine("pain")
+    nl.add_resampling("perm_studies", **config["resamplings"]["perm_studies"])
+    facts = [
+        line.strip() for line in config["datalog_init"].splitlines()
+        if line.strip().startswith(("fwe_tie_tolerance", "gpd_"))
+    ]
+    exact = tutorial_block("Count the studies\nof the term in the query")
+    minp = [
+        line.replace("516", str(n_term)) for line in tutorial_block(
+            "The\nquery for the term *pain* follows")
+    ]
+    gpd = tutorial_block("In\nplace of the last rule, ``ans``, of the block")
+
+    def run(rules, facts):
+        with nl.scope:
+            rows = nl.execute_datalog_program(
+                "\n".join(facts + exact + rules)
+            ).as_pandas_dataframe()
+        # the p-values, in the order of the voxels
+        return rows.sort_values(rows.columns[0]).iloc[:, -1].to_numpy()
+
+    empirical = run(minp, facts)
+    assert len(empirical) == hit.any(0).sum()
+    assert ((empirical > 0) & (empirical <= 1)).all()
+    with_gpd = run(minp[:-1] + gpd, facts)
+    assert np.allclose(with_gpd, empirical)
+
+
+def test_gpd_fit_and_pvalue_builtins(tmp_path):
+    """gpd_fit(y, q, largest, e), an aggregation, fits the generalized
+    Pareto tail of the top q of y, and gpd_pvalue(fit, z, p_emp) is
+    positive beyond the end of the sample, even when the fitted support
+    ends before it, and the empirical p-value below u or without a fit."""
+    import numpy as np
+    from scipy import stats
+
+    from neurolang_apps.utils import engine_registry
+
+    fit_tail = engine_registry.BUILTIN_SYMBOLS["gpd_fit"]
+    config = tmp_path / "engines.yaml"
+    config.write_text(
+        "engines:\n  stats:\n    builtins: [gpd_fit, gpd_pvalue]\n")
+    nl = engine_registry.build_engine(
+        "stats", tmp_path / "cache", yaml_path=config
+    )
+    maxima = stats.genpareto.rvs(0.2, scale=2.0, size=2000, random_state=0)
+    nl.add_tuple_set(list(enumerate(maxima)), name="max_null")
+    nl.add_tuple_set([(0.5,)], name="tail_fraction")
+    nl.add_tuple_set([(250,)], name="min_exceedances")
+    nl.add_tuple_set([(maxima.max() + 1.0,)], name="top")
+    nl.add_tuple_set([(maxima.max() + 1.0,), (maxima.max(),)], name="z_obs")
+    (fit,), = nl.execute_datalog_program(
+        "tail(gpd_fit(y, q, zm, e)) :- max_null(b, y), tail_fraction(q), "
+        "min_exceedances(e), top(zm)\n"
+        "ans(f) :- tail(f)")
+    u, sigma, xi, rate = fit
+    assert np.isclose(u, np.median(maxima), rtol=0.1)
+    assert np.isclose(rate, 0.5, atol=0.01)
+    assert np.isclose(xi, 0.2, atol=0.1)
+    assert np.isclose(sigma, 2.0 + 0.2 * u, rtol=0.3)
+    p = dict(nl.execute_datalog_program(
+        "ans(z, p) :- z_obs(z), tail(f), (p == gpd_pvalue(f, z, 0.5))"))
+    assert 0 < p[maxima.max() + 1.0] < p[maxima.max()] < 1 / len(maxima)
+    assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](fit, u, 0.5) == 0.5
+    # A bounded tail whose fitted support ends before the largest statistic.
+    bounded = stats.genpareto.rvs(-0.5, scale=1.0, size=500, random_state=1)
+    _, sigma, xi, _ = fit_tail(bounded, 0.2, bounded.max() + 0.5, 20)
+    assert xi < 0
+    assert -sigma / xi > bounded.max() + 0.5 - np.quantile(bounded, 0.8)
+    # A p-value that underflowed (an infinite statistic) leaves the fit
+    # alone, and has a p-value that is positive.
+    finite = fit_tail(maxima, 0.5, np.inf, 250)
+    assert np.isfinite(finite[:3]).all()
+    assert 0 < engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](
+        finite, np.inf, 0.5) <= np.finfo(float).tiny * 2
+    # An infinite null maximum would lower the rate of the tail: no fit.
+    assert fit_tail(list(maxima) + [np.inf], 0.5, 1.0, 250)[0] == np.inf
+    # Too few excesses, none, one or two, or ties on the top: no fit, and
+    # the empirical p-value.
+    for few in ([1.0] * 10, [1.0] * 9 + [2.0], [1.0] * 8 + [2.0, 3.0],
+                list(maxima[:100]), [0.25 * i for i in range(100)]):
+        fit = fit_tail(few, 0.1, max(few), 250)
+        assert fit[0] == np.inf
+        assert engine_registry.BUILTIN_SYMBOLS["gpd_pvalue"](
+            fit, max(few) + 1, 0.37) == 0.37
 
 
 class TestNeurosynthEngineVocabulary:
@@ -766,9 +1166,12 @@ class TestNeurosynthDeclarations:
         signatures = engine_registry.get_signatures("neurosynth")
         with small_neurosynth.scope:
             solution = small_neurosynth.solve_all()
-        assert set(signatures) == set(predicates)
+        templates = set(small_neurosynth.resampling_options) - set(
+            small_neurosynth.resamplings
+        )
+        assert set(signatures) == set(predicates) - templates
         for name, arguments in signatures.items():
-            if name in FREE_TEXT_PREDICATES:
+            if name in FREE_TEXT_PREDICATES or name in templates:
                 continue
             frame = _relation(small_neurosynth, solution, name)
             probability = int(bool(predicates[name].get("probability")))
@@ -936,7 +1339,7 @@ class TestDeclaredSorts:
         config = engine_registry.get_engine_config(engine)
         sorts = engine_registry.get_sorts(engine)
         for name, info in config["predicates"].items():
-            for argument in info["arguments"]:
+            for argument in info.get("arguments", []):
                 assert isinstance(argument, str), (name, argument)
                 assert argument in sorts, (name, argument)
 

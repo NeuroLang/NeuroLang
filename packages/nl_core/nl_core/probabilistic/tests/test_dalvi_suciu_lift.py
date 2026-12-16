@@ -1558,3 +1558,58 @@ def test_independent_components_apart_when_one_is_not_liftable(
     _declined_in_at_most(
         monkeypatch, 4 * (cores + atoms) + 4, query, cpl_program
     )
+
+
+def test_deterministic_union_with_an_existential_in_one_disjunct():
+    """(∃y B(x, y) ∨ A(x)) ∧ S(x), with A and B deterministic: the union
+    is of the disjuncts projected on x, not of relations of different
+    columns."""
+    A, B, S, Z, ans = (Symbol(n) for n in ("A", "B", "S", "Z", "ans"))
+    x, y = Symbol("x"), Symbol("y")
+    cpl_program = CPLogicProgram()
+    cpl_program.add_extensional_predicate_from_tuples(A, [("a",)])
+    cpl_program.add_extensional_predicate_from_tuples(
+        B, [("a", "c"), ("b", "c"), ("b", "d")]
+    )
+    cpl_program.add_probabilistic_facts_from_tuples(
+        S, [(0.5, "a"), (0.3, "b")]
+    )
+    cpl_program.walk(Union((
+        Implication(Z(x), Conjunction((A(x), S(x)))),
+        Implication(Z(x), Conjunction((B(x, y), S(x)))),
+    )))
+    query = Implication(ans(x), Z(x))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
+    assert testing.eq_prov_relations(result, testing.make_prov_set(
+        [(0.5, "a"), (0.3, "b")], ("_p_", "x")
+    ))
+
+
+def test_deterministic_nested_union_under_an_existential():
+    """∃y (B(x, y) ∧ (C(y, y) ∨ D(x))) ∧ S(x), with B, C and D
+    deterministic: x is in Z when it has a B-successor y with C(y, y), or
+    when D(x) holds and it has any B-successor. Here a (y=c) and b (y=d)
+    hold through C, and c through D, so P(a) = 0.5, P(b) = 0.3 and
+    P(c) = 0.2."""
+    B, C, D, S, Z, ans = (Symbol(n) for n in ("B", "C", "D", "S", "Z", "ans"))
+    x, y = Symbol("x"), Symbol("y")
+    cpl_program = CPLogicProgram()
+    cpl_program.add_extensional_predicate_from_tuples(
+        B, [("a", "c"), ("b", "d"), ("c", "e"), ("e", "f")]
+    )
+    cpl_program.add_extensional_predicate_from_tuples(
+        C, [("c", "c"), ("d", "d")]
+    )
+    cpl_program.add_extensional_predicate_from_tuples(D, [("c",)])
+    cpl_program.add_probabilistic_facts_from_tuples(
+        S, [(0.5, "a"), (0.3, "b"), (0.2, "c"), (0.1, "e")]
+    )
+    cpl_program.walk(Union((
+        Implication(Z(x), Conjunction((B(x, y), C(y, y), S(x)))),
+        Implication(Z(x), Conjunction((B(x, y), D(x), S(x)))),
+    )))
+    query = Implication(ans(x), Z(x))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
+    assert testing.eq_prov_relations(result, testing.make_prov_set(
+        [(0.5, "a"), (0.3, "b"), (0.2, "c")], ("_p_", "x")
+    ))

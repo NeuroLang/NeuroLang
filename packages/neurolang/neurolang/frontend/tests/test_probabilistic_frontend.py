@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
@@ -3526,3 +3527,13 @@ def test_chain_given_its_root_by_conditioning():
             _chain_program(8, cpts) + "\nans(p) :- PROB[x7('T') // x0('T')] = p"
         )
     assert [tuple(r) for r in result] == [pytest.approx((x,))]
+
+
+def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="roll")
+    with pytest.raises(ForbiddenExpressionError):
+        nl.execute_datalog_program(
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
+        )
+    assert "p" not in nl.symbols

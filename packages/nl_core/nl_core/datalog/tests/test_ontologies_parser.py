@@ -1,11 +1,21 @@
 
 import io
+import re
+import warnings
 from typing import Callable
-from nl_expr.logic import Implication
+from nl_expr.logic import Conjunction, Implication, Negation
+
+import pytest
 
 from nl_expr.expressions import Constant, Symbol
+from nl_expr.config import config
 from ..constraints_representation import RightImplication
-from ..ontologies_parser import OntologyParser
+from ..ontologies_parser import (
+    CLASS_LABEL,
+    NOT_IMPLEMENTED_BOTH_EXPRESSIONS,
+    NOT_IMPLEMENTED_LEFT_EXPRESSION,
+    OntologyParser,
+)
 
 
 def test_1():
@@ -425,7 +435,14 @@ def test_entity_rules():
     assert len(rule.consequent.args) == 1 and rule.consequent.args[0].is_fresh
 
     fresh_var = rule.consequent.args[0]
-    assert rule == Implication(chair(fresh_var), entity(fresh_var, Constant('chair')))
+    # the name of the class is no instance of it
+    class_label = Symbol(
+        config.get_structural_knowledge_namespace() + CLASS_LABEL
+    )
+    assert rule == Implication(chair(fresh_var), Conjunction((
+        entity(fresh_var, Constant('chair')),
+        Negation(class_label(fresh_var, Constant('chair'))),
+    )))
 
 
 KNOWLEDGE_GRAPH = """
@@ -510,8 +527,8 @@ PROPERTY_AXIOMS = """
 
 
 def _shapes(constraints):
-    """The constraints as strings over the variables x, y, z, named in
-    the order of their first occurrence."""
+    """The constraints as strings over the variables x, y, z, u, v, w,
+    named in the order of their first occurrence."""
     shapes = set()
     for sigmas in constraints.values():
         for sigma in sigmas:
@@ -523,7 +540,7 @@ def _shapes(constraints):
             ) + (sigma.consequent,):
                 for a in atom.args:
                     if a not in names:
-                        names[a] = "xyz"[len(names)]
+                        names[a] = "xyzuvw"[len(names)]
                 args = ", ".join(names[a] for a in atom.args)
                 text.append(f"{atom.functor.name}({args})")
             shapes.add(" & ".join(text[:-1]) + " -> " + text[-1])
@@ -755,3 +772,234 @@ obo:UBERON_2 a owl:Class ; rdfs:label "temporal lobe" ;
         "uberon_temporal_lobe(x) -> uberon_lobe(x)" in shape
         for shape in _shapes(constraints)
     )
+
+
+TURTLE_PREFIXES = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+"""
+
+
+def _parse_turtle(text, warning=None):
+    """The constraints of the ontology ``text``, which must warn
+    with a message matching ``warning`` if given."""
+    parser = OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + text), load_format="turtle"
+    )
+    if warning is None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            return parser.parse_ontology()[0]
+    with pytest.warns(UserWarning, match=warning):
+        return parser.parse_ontology()[0]
+
+
+def _shapes_without_support(constraints):
+    """The ``_shapes`` of ``constraints`` with the names of the fresh
+    predicates of an existential restriction replaced by ``aux``."""
+    return {
+        re.sub(r"fresh_\w+?\(", "aux(", shape)
+        for shape in _shapes(constraints)
+    }
+
+
+@pytest.mark.parametrize("cardinality", [
+    "cardinality", "minCardinality", "maxCardinality",
+    "qualifiedCardinality", "minQualifiedCardinality",
+    "maxQualifiedCardinality",
+])
+def test_a_cardinality_restriction_is_dropped_with_a_warning(cardinality):
+    """Every cardinality restriction, qualified or not, is dropped with a
+    warning, not an error."""
+    on_class = " owl:onClass :B ;" if "ualified" in cardinality else ""
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        f" owl:onProperty :p ;{on_class} owl:{cardinality} 1 ] .",
+        warning="cardinality",
+    )
+    assert _shapes(constraints) == set()
+
+
+def test_an_intersection_in_the_filler_gives_a_constraint_per_member():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+        ":D a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;"
+        " owl:onProperty :q ; owl:allValuesFrom [ a owl:Class ;"
+        " owl:intersectionOf ( :B :C ) ] ] ."
+    )
+    assert _shapes_without_support(constraints) == {
+        "A(x) -> aux(x, y)", "aux(x, y) -> p(x, y)",
+        "aux(x, y) -> B(y)", "aux(x, y) -> C(y)",
+        "D(x) & q(x, y) -> B(y)", "D(x) & q(x, y) -> C(y)",
+    }
+
+
+ELI_PARENT = (
+    ":Parent a owl:Class ; owl:equivalentClass [ a owl:Class ;"
+    " owl:intersectionOf ( :Person [ a owl:Restriction ;"
+    " owl:onProperty :hasChild ; owl:someValuesFrom :Person ] ) ] ."
+)
+
+
+def test_equivalent_class_of_a_named_class_is_two_subclass_axioms():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass :B . :B a owl:Class ."
+    )
+    assert _shapes(constraints) == {"A(x) -> B(x)", "B(x) -> A(x)"}
+
+
+def test_equivalent_class_of_an_eli_expression():
+    """``Parent ≡ Person ⊓ ∃hasChild.Person`` is ``Parent ⊑ Person``,
+    ``Parent ⊑ ∃hasChild.Person`` and the rule
+    ``Person(x) ∧ hasChild(x, y) ∧ Person(y) → Parent(x)``."""
+    constraints = _parse_turtle(ELI_PARENT)
+    assert _shapes_without_support(constraints) == {
+        "Parent(x) -> Person(x)",
+        "Parent(x) -> aux(x, y)", "aux(x, y) -> hasChild(x, y)",
+        "aux(x, y) -> Person(y)",
+        "Person(x) & hasChild(x, y) & Person(y) -> Parent(x)",
+    }
+
+
+def test_equivalent_class_with_a_class_expression_that_is_not_eli_is_half_read():
+    """``A ≡ B ⊔ C`` is dropped, and ``A ≡ B ⊓ ∀p.C`` is read as
+    ``A ⊑ B ⊓ ∀p.C`` only, with one warning."""
+    assert not _shapes(_parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ owl:unionOf ( :B :C ) ] .",
+        warning="equivalentClass|unionOf",
+    ))
+    constraints = _parse_turtle(
+        ":D a owl:Class ; owl:equivalentClass [ owl:intersectionOf"
+        " ( :B [ a owl:Restriction ; owl:onProperty :p ;"
+        " owl:allValuesFrom :C ] ) ] .",
+        warning="Not implemented",
+    )
+    assert _shapes(constraints) == {
+        "D(x) -> B(x)", "D(x) & p(x, y) -> C(y)",
+    }
+
+
+def test_a_class_expression_on_the_left_of_a_subclass_axiom():
+    """``∃S.T ⊑ U`` and ``∃S.(T ⊓ ∃R.V) ⊑ W`` are rules."""
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :S ;"
+        " owl:someValuesFrom :T ] rdfs:subClassOf :U ."
+        "[ a owl:Restriction ; owl:onProperty :S ;"
+        " owl:someValuesFrom [ owl:intersectionOf ( :T"
+        " [ a owl:Restriction ; owl:onProperty :R ;"
+        " owl:someValuesFrom :V ] ) ] ] rdfs:subClassOf :W ."
+    )
+    assert _shapes(constraints) == {
+        "S(x, y) & T(y) -> U(x)",
+        "S(x, y) & T(y) & R(y, z) & V(z) -> W(x)",
+    }
+
+
+def test_a_non_eli_class_expression_on_the_left_of_a_subclass_axiom_warns():
+    constraints = _parse_turtle(
+        "[ owl:unionOf ( :B :C ) ] rdfs:subClassOf :U .",
+        warning=re.escape(NOT_IMPLEMENTED_LEFT_EXPRESSION),
+    )
+    assert not _shapes(constraints)
+
+
+def test_a_class_expression_on_both_sides_of_a_subclass_axiom_warns():
+    constraints = _parse_turtle(
+        "[ a owl:Restriction ; owl:onProperty :S ; owl:someValuesFrom :T ]"
+        " rdfs:subClassOf [ owl:intersectionOf ( :U [ a owl:Restriction ;"
+        " owl:onProperty :R ; owl:someValuesFrom :V ] ) ] .",
+        warning=re.escape(NOT_IMPLEMENTED_BOTH_EXPRESSIONS),
+    )
+    assert not _shapes(constraints)
+
+
+def test_owl_thing_in_an_eli_expression_is_no_atom():
+    constraints = _parse_turtle(
+        ":B a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:someValuesFrom owl:Thing ] ."
+    )
+    assert "p(x, y) -> B(x)" in _shapes_without_support(constraints)
+
+
+def test_property_chain_axioms_are_rules():
+    """``q owl:propertyChainAxiom (p1 ... pn)`` is
+    ``p1(x, y1) ∧ ... ∧ pn(y(n-1), z) → q(x, z)``; a chain of one property
+    is a sub-property axiom; an anonymous property or an empty chain
+    gives none."""
+    constraints = _parse_turtle(
+        ":hasUncle owl:propertyChainAxiom ( :hasParent :hasBrother ) ."
+        ":r owl:propertyChainAxiom ( :a :b :c ) ."
+        ":s owl:propertyChainAxiom ( :a ) .",
+    )
+    assert _shapes(constraints) == {
+        "hasParent(x, y) & hasBrother(y, z) -> hasUncle(x, z)",
+        "a(x, y) & b(y, z) & c(z, u) -> r(x, u)",
+        "a(x, y) -> s(x, y)",
+    }
+    constraints = _parse_turtle(
+        ":q owl:propertyChainAxiom ( :a [ owl:inverseOf :b ] ) ."
+        ":t owl:propertyChainAxiom () .",
+        warning="BNode",
+    )
+    assert constraints == {}
+
+
+CLASS_TRIPLES = """
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ex: <http://ex.org/> .
+ex:B a owl:Class .
+ex:A a owl:Class , rdfs:Class ; owl:disjointWith ex:B ; rdfs:label "a" ;
+    rdfs:comment "an A" ; owl:deprecated true ; skos:definition "def" ;
+    ex:custom "c" .
+"""
+
+
+def test_class_triples_are_constraints_only_if_not_vocabulary():
+    """The annotation properties of OWL 2 and those outside rdf, rdfs and
+    owl give ``A(x) → p(x, v)``, while ``A owl:disjointWith B`` and
+    ``A a rdfs:Class`` stay facts about the class; the facts are all there."""
+    parser = OntologyParser(
+        io.StringIO(TURTLE_PREFIXES + CLASS_TRIPLES),
+        load_format="turtle", names="prefixed",
+        prefixes={"skos": "http://www.w3.org/2004/02/skos/core#"},
+    )
+    constraints, structural, _ = parser.parse_ontology()
+    assert set(constraints) == {
+        "rdfs:label", "rdfs:comment", "owl:deprecated", "skos:definition",
+        "ex:custom",
+    }
+    assert _shapes(constraints) >= {"ex:A(x) -> rdfs:label(x, y)"}
+    assert "owl:disjointWith" not in constraints
+    assert parser.type_name() not in constraints
+    facts = {
+        (f.functor.name, *(a.value for a in f.args))
+        for facts in structural.values() for f in facts
+    }
+    assert {s.name for s in structural} >= {
+        "neurolang:label", "neurolang:comment", "neurolang:deprecated",
+        "neurolang:definition", "neurolang:custom",
+    }
+    assert ("neurolang:disjointWith", "ex:A", "ex:B") in facts
+    assert ("neurolang:type", "ex:A", "rdfs:Class") in facts
+
+
+def test_an_unknown_restriction_is_dropped_with_a_warning():
+    constraints = _parse_turtle(
+        ":A a owl:Class ; owl:equivalentClass [ a owl:Restriction ;"
+        " owl:onProperty :p ; owl:hasSelf true ] .",
+        warning="Not implemented yet",
+    )
+    assert not _shapes(constraints)
+
+
+def test_properties_with_a_declared_type_are_not_annotations():
+    constraints = _parse_turtle(
+        ":r a owl:ObjectProperty . :d a owl:DatatypeProperty . "
+        ":i a owl:InverseFunctionalProperty . :f a owl:FunctionalProperty . "
+        ":a a owl:AnnotationProperty . "
+        ":A a owl:Class ; :r :B ; :d 3 ; :i :B ; :f 1 ; :a 4 ; :u 5 ."
+    )
+    assert set(constraints) == {"a", "u"}

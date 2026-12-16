@@ -4,8 +4,8 @@ The interactive REPL driven from a web page.
 :class:`WebRepl` runs what a page sends as the REPL runs what is typed
 at its prompt, with the same commands and the same output: each
 submission's output is rendered as it is on a terminal, by ``rich``, and
-returned as HTML for the page to show. It is what the in-browser REPL
-(``doc/_static/repl``) runs, on Pyodide, but works anywhere.
+returned as HTML for the page to show. It is what the REPL of the page
+(``doc/_static/repl``) runs, but works anywhere.
 
 A submission's ``.view`` pages are returned, to be shown by the page,
 rather than saved in a file and opened in a browser. So are its results,
@@ -14,7 +14,7 @@ filter and page through, in place of the text table of the terminal.
 
 The LLM assistant (``.ask``, ``.llm``) works with the visitor's own API
 key: the page gives it to :meth:`WebRepl.set_llm`, which keeps it in the
-memory of the session, and the worker sends it to the provider and to
+memory of the session, and the server sends it to the provider and to
 no one else.
 """
 
@@ -74,7 +74,7 @@ LOG_THEME = TerminalTheme(
 
 # The precomputed analyses of the meta-analysis engines: ``activated``
 # materialises every voxel within kernel_radius_mm of a reported peak, which
-# takes gigabytes, more than a browser tab is given, and what is defined
+# takes gigabytes, more than ``--light`` gives, and what is defined
 # from it.
 HEAVY_PREDICATES = frozenset({
     "activated", "p_a", "p_a_given_t", "p_any_voxel_given_t", "lift",
@@ -91,7 +91,7 @@ def lightweight_engines_yaml(directory) -> Path:
     The rules defining :data:`HEAVY_PREDICATES` and their declarations
     are left out of the shared configuration of the meta-analysis
     engines; the file is the one to give ``build_engine`` as
-    ``yaml_path`` to fit a browser tab. Return its path.
+    ``yaml_path`` for ``--light``. Return its path.
     """
     import yaml
 
@@ -600,7 +600,7 @@ class WebRepl:
         left_out = sorted(self.app.left_out_predicates)
         if left_out:
             self.console.print(
-                "The analyses that need gigabytes are not in the browser: "
+                "The analyses that need the most memory are left out (--light): "
                 + ", ".join(left_out), style="dim", markup=False,
                 highlight=False, soft_wrap=True,
             )

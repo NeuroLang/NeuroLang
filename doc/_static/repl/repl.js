@@ -1,6 +1,6 @@
 // The page of the in-browser REPL: a box for the AI assistant, a box for
 // the code, and the result as a table or in the brain viewer. It shows what
-// worker.js answers.
+// local_worker.js answers.
 import { SETTINGS } from "./settings.js";
 import { History } from "./history.js";
 import { AskedHistory } from "./asked.js";
@@ -35,7 +35,6 @@ const [statusBox, out, input, question, history_] = ["status", "out", "input", "
 const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
-const DEFAULT_REPO = "NeuroLang/NeuroLang";
 const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
 // The viewer shown is of an earlier result once a query gives a new one, or
 // there is none yet: selecting its tab then views the last result (.view).
@@ -647,12 +646,11 @@ async function loadEngines() {
   try {
     bundle = await (await fetch("bundle.json", { cache: "no-store" })).json();
   } catch {
-    bundle = {}; // the worker tells that the bundle is missing
+    bundle = {}; // the start of the engine, answered by the server, tells what is wrong
   }
   // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
   Object.assign(SETTINGS.sparql, bundle.sparql);
   offerPresets();
-  $("endpoint-live").parentElement.hidden = bundle.backend !== "local"; // only a server asks live
   Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
   const engines = Object.entries(bundleEngines(bundle));
@@ -665,22 +663,16 @@ async function loadEngines() {
 // The id of this tab's session, on a server that keeps one per tab, once found.
 let tabId = null;
 
-// The version to run, from the page's address: ?repo=OWNER/NAME&ref=BRANCH,
-// and the engine: ?engine=NAME.
+// The engine to run, from the page's address: ?engine=NAME.
 function start({ restore = null } = {}) {
   lastTables = [];
   if (!restore) session.replace([]); // a new engine has none of the rules
   rerun = null; // a stop, a restart, end what ran again
   worker?.terminate();
   const params = new URLSearchParams(location.search);
-  const [repo, ref] = [params.get("repo") || DEFAULT_REPO, params.get("ref") || ""];
-  const { name: engine, full } = engineChoice(params, bundle);
+  const { name: engine } = engineChoice(params, bundle);
   engineSelect.value = engine;
   $("credits").href = `credits.html#${engine}`;
-  Object.assign(version.elements.repo, { value: repo });
-  Object.assign(version.elements.ref, { value: ref });
-  $("version-summary").textContent =
-    bundle.backend === "local" ? "the Python of this machine" : ref ? `${repo} at ${ref}` : "the build of this page";
   out.replaceChildren();
   out.classList.remove("quiet");
   results.classList.remove("has");
@@ -699,10 +691,6 @@ function start({ restore = null } = {}) {
   setStatus("Startingâ€¦", "busy");
   setBusy(true);
   input.disabled = false; // the query can be written while the engine loads
-  // A page served with NeuroLang in the Python of this machine
-  // (neurolang-repl-serve --local) has it answer, not Pyodide: its
-  // assistant is that of the machine's configuration, unless a key is given.
-  const local = bundle.backend === "local";
   // A server of users (--users): who is logged in, their account, logging out.
   $("account").hidden = $("logout").hidden = !bundle.users;
   if (bundle.users) {
@@ -711,18 +699,17 @@ function start({ restore = null } = {}) {
       if (me?.guest) $("account").removeAttribute("href"); // a guest has no account
     }).catch(() => {});
   }
-  worker = new Worker(local ? "local_worker.js" : "worker.js", { type: "module" });
-  if (local) {
-    $("ask-note").textContent =
-      "Asking uses the AI assistant configured on this machine, as neurolang-query does, or the API key you give.";
-  }
-  worker.onerror = (event) => fail(event.message || "the browser ended its worker, perhaps out of memory");
+  worker = new Worker("local_worker.js", { type: "module" });
+  // NeuroLang runs in the Python of this machine (neurolang-repl-serve): the assistant is that of the
+  // machine's configuration, unless a key is given.
+  $("ask-note").textContent =
+    "Asking uses the AI assistant configured on this machine, as neurolang-query does, or the API key you give.";
+  worker.onerror = (event) => fail(event.message || "the page's worker failed");
   worker.onmessage = ({ data }) => {
     if (data.type === "reply" && replaying) replayStep(data);
     else workerMessages[data.type]?.(data, restore);
   };
-  const message = { type: "start", repo, ref, full, engine };
-  if (!local) return worker.postMessage(message);
+  const message = { type: "start", engine };
   // The server keeps a session per tab: this tab's, unless restarted since.
   const current = worker;
   tabId ??= tabSession(store("sessionStorage"));
@@ -1380,7 +1367,6 @@ const placeAsk = () => (question.placeholder = narrow.matches ? "Ask in Englishâ
 narrow.addEventListener("change", placeAsk);
 placeAsk();
 
-const version = $("version");
 $("code").addEventListener("submit", (event) => {
   event.preventDefault();
   run(input.value, { remember: true });
@@ -1607,7 +1593,7 @@ function fillEndpointForm(entry) {
   for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
   $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
   $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
-  $("endpoint-live").checked = entry.live && !$("endpoint-live").parentElement.hidden; // a page that asks no live has the box hidden
+  $("endpoint-live").checked = entry.live;
   $("endpoint-live").dispatchEvent(new Event("change"));
 }
 recentEndpoints.addEventListener("change", () => {
@@ -1759,19 +1745,6 @@ $("session-file").addEventListener("change", async (event) => {
     out.classList.remove("quiet");
     out.replaceChildren(Object.assign(document.createElement("pre"), { textContent: error.message }));
   }
-});
-version.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const params = new URLSearchParams();
-  const { repo, ref } = Object.fromEntries(new FormData(version));
-  const engine = new URLSearchParams(location.search).get("engine");
-  if (engine) params.set("engine", engine);
-  if (ref.trim()) {
-    params.set("ref", ref.trim());
-    if (repo.trim() !== DEFAULT_REPO) params.set("repo", repo.trim());
-  }
-  window.history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
-  start();
 });
 engineSelect.addEventListener("change", () => {
   const params = withEngine(new URLSearchParams(location.search), engineSelect.value, bundle);

@@ -1,7 +1,10 @@
 import io
 from typing import AbstractSet, Tuple
 
+import pytest
+
 from nl_expr import expression_walker as ew
+from nl_expr.config import config
 from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, ExpressionBlock, Symbol
 from nl_expr.logic import (
@@ -18,6 +21,7 @@ from ..expressions import TranslateToLogic
 from ..ontologies_parser import OntologyParser, RightImplication
 from ..expression_processing import extract_logic_atoms
 from ..wrapped_collections import WrappedRelationalAlgebraSet
+from .. import ontologies_rewriter
 from ..ontologies_rewriter import (
     OntologyRewriter,
     RewriteOpenWorldNegation,
@@ -537,7 +541,7 @@ def test_chase_rules():
         RI_(Dean(x), aux(x, y)), RI_(aux(x, y), Dept(y)),
         RI_(Dept(x), Unit(x)),
     ])
-    rules = chase_rules(
+    rules, copies = chase_rules(
         constraints, {Dept, Unit}, [I_(q(x), Unit(x)), I_(q(x), aux(x, y))],
         {Unit, Dept},
     )
@@ -548,6 +552,7 @@ def test_chase_rules():
     assert chased.antecedent.functor == Dept
     assert copy.consequent.functor == unit
     assert copy.antecedent.functor == Unit
+    assert copies["Unit"] == unit
 
 
 def valued(rewritings):
@@ -855,3 +860,102 @@ def test_rewrite_open_world_negations_in_rules():
     arity = I_(Q(x), Conjunction((P(x), Negation(A(x, x)))))
     with pytest.raises(NeuroLangException, match="has 1 arguments"):
         rewrite_open_world_negations(arity, open_world, partners)
+
+
+def test_a_rewriting_that_does_not_end_is_cut():
+    """``A(x) ← p(x, y) ∧ A(y)`` rewrites ``A(w)`` into ever longer chains
+    of ``p``: past ``max_rewritings`` the rewriting stops with a warning,
+    and the queries found are returned, all sound."""
+    A, p, r, ans = S_("A"), S_("p"), S_("r"), S_("ans")
+    x, y, z, w = S_("x"), S_("y"), S_("z"), S_("w")
+    sigma = RI_(Conjunction((p(x, y), A(y))), A(x))
+    query = I_(ans(z), Conjunction((r(z, w), A(w))))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        with pytest.warns(UserWarning, match="incomplete"):
+            rewritings = OntologyRewriter(
+                Union((query,)), _categorize_constraints([sigma])
+            ).Xrewrite()
+    assert query in rewritings
+    assert 20 <= len(rewritings) < 100
+    assert any(
+        len(getattr(q.antecedent, "formulas", ())) > 4 for q in rewritings
+    )
+
+
+def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
+    """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
+    ``r(x, y)``: a repeated atom does not make ``y`` shared."""
+    C1, r, ans = S_("C1"), S_("r"), S_("ans")
+    x, y, z = S_("x"), S_("y"), S_("z")
+    sigma = RI_(C1(z), r(z, y))
+    query = I_(ans(x), Conjunction((r(x, y), r(x, y))))
+    rewritings = OntologyRewriter(
+        Union((query,)), _categorize_constraints([sigma])
+    ).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
+def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
+    """``s ⊑ r`` rewrites ``r(x, y) ∧ s(x, y)`` into ``s(x, y) ∧ s(x, y)``,
+    which ``C1 ⊑ ∃s.C2`` rewrites: the repeated atom does not make ``y``
+    shared."""
+    C1, r, s, ans = S_("C1"), S_("r"), S_("s"), S_("ans")
+    a, b, x, y, z = S_("a"), S_("b"), S_("x"), S_("y"), S_("z")
+    constraints = _categorize_constraints([
+        RI_(s(a, b), r(a, b)), RI_(C1(z), s(z, y))
+    ])
+    query = I_(ans(x), Conjunction((r(x, y), s(x, y))))
+    rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
+def test_containment_is_tested_only_between_queries_of_the_same_predicates(
+    monkeypatch
+):
+    """A homomorphism from ``q`` into a new rewriting maps each atom of ``q``
+    to one of its atoms, so the test of containment is run only on a pair
+    where the new rewriting has every predicate of ``q``: with ``K_i ⊑
+    ∃m.W_i`` and ``W_i ⊑ CC``, ``m(s, c) ∧ W_i(c)`` is never tested against
+    ``m(s, c) ∧ W_j(c)``."""
+    ttl = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :CC a owl:Class .
+    """ + "".join(
+        f"""
+    :K{i} a owl:Class ; rdfs:subClassOf [
+        a owl:Restriction ; owl:onProperty :m ; owl:someValuesFrom :W{i}
+    ] .
+    :W{i} a owl:Class ; rdfs:subClassOf :CC .
+    """ for i in range(4)
+    )
+    onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
+    constraints, _, _ = onto.parse_ontology()
+    s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
+
+    def functors(rule):
+        atoms = extract_logic_atoms(rule.antecedent)
+        return {atom.functor for atom in atoms}
+
+    tested = []
+    contained = ontologies_rewriter.is_contained_rule
+
+    def spy(q1, q2):
+        tested.append((functors(q1), functors(q2)))
+        return contained(q1, q2)
+
+    rewritings = OntologyRewriter(query, constraints).Xrewrite()
+    monkeypatch.setattr(ontologies_rewriter, "is_contained_rule", spy)
+    assert OntologyRewriter(query, constraints).Xrewrite() == rewritings
+    assert tested
+    assert all(found <= new for found, new in tested)

@@ -14,7 +14,7 @@
      </p>
      <div class="nl-cta-group">
        <a class="sd-sphinx-override sd-btn sd-btn-primary"
-          href="_static/repl/index.html">
+          href="https://neurolang.inria.fr">
          Try it in the browser →
        </a>
        <a class="sd-sphinx-override sd-btn sd-btn-outline-secondary"
@@ -36,19 +36,19 @@ them probabilistically.
    :gutter: 3
    :class-container: nl-feature-grid
 
-   .. grid-item-card:: 🧠  Language
+   .. grid-item-card:: Language
       :text-align: center
 
       A declarative language built on **Datalog** — a logic rule-based query
       language for relational data. Write what you want, not how to compute it.
 
-   .. grid-item-card:: 🎲  Probabilistic Solver
+   .. grid-item-card:: Probabilistic Solver
       :text-align: center
 
       Supports **discrete, probabilistic, and open-world** reasoning. Query
       over uncertain data with sound probabilistic semantics.
 
-   .. grid-item-card:: ⌨️  Interactive
+   .. grid-item-card:: Interactive
       :text-align: center
 
       Type queries in a REPL, in the browser or in a terminal, on engines of
@@ -60,15 +60,22 @@ them probabilistically.
 Quick Start
 -----------
 
-Open `the REPL in the browser <_static/repl/index.html>`_, or install
-NeuroLang and start it in a terminal:
+To get an answer, ask in English. The ReAct agent of NeuroLang looks up how
+the data are stored, writes a query, checks it and runs it, and the page shows
+the query next to its result. On the public server, https://neurolang.inria.fr,
+a visitor presses *Continue as a guest* and types a question such as *Which
+studies mention pain?* in the box *Ask in English*, with nothing to install.
+:doc:`online` follows a guest from the login page to an answer.
+
+To write the query yourself, open `the REPL in the browser
+<https://neurolang.inria.fr>`_, or install NeuroLang and start it in a terminal:
 
 .. code-block:: bash
 
    pip install "neurolang[apps]"
    neurolang-query -i --engine neurosynth
 
-Then ask which studies of Neurosynth mention pain:
+The same question, written as a query, asks which studies of Neurosynth mention pain:
 
 .. nl-repl::
 
@@ -83,33 +90,14 @@ atlas:
    ans(l, n) :- pain_region(l, n)
 
 See :doc:`repl` for the REPL, :doc:`tutorial` for a first walkthrough, and
-:doc:`tutorial_datalog` for the language.
+:doc:`tutorial_datalog` for the language. :doc:`users` lists the pages for using
+NeuroLang, and :doc:`developers` those for changing it.
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   install
-   repl
-   tutorial
-   tutorial_datalog
-   tutorial_text_embeddings
-   similarity_calibration
-   tutorial_neurosynth_tests
-   tutorial_cognitive_atlas
-   tutorial_decoding
-   concepts
-   ontologies
-   probabilistic_lifting
-   inclusion_exclusion
-   engine_configuration
-   sparql_pushdown
-   query_assistant
-   repl_server
-   tutorial_python
-   performance
-   auto_examples/index
+   users
+   developers
    api
    changelog
-   contributing
-   authors
