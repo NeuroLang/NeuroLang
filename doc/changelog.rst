@@ -1,7 +1,7 @@
 .. _changelog:
 
 Changelog
-=========
+==
 
 All notable changes to NeuroLang are documented here.
 
@@ -26,6 +26,10 @@ Unreleased
   answer is sent, and its rules are lost. The switch lasts until the client
   changes the engine of its address, the session ends idle (it stays) or the
   engine is turned off. The page keeps its engine selector.
+=======
+- Live SPARQL endpoints: a request is asked again as a GET after a status of
+  ``get_statuses`` (405, 415), for an endpoint that does not read the form
+  POST.
 
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
@@ -728,6 +732,22 @@ Unreleased
   parentheses.
 
 **Bug fixes:**
+
+- Live SPARQL endpoints fail loudly instead of silently: the query assistant's
+  preview tells the warnings of the run (a rewriting cut at
+  ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
+  ``row_cap_header`` is an error, an empty reply warns and is not cached,
+  and a reply that rdflib does not parse (RDF 1.2 syntax) is an
+  ``EndpointError``; a 200 reply with ``partial_header`` equal to
+  ``partial_value`` (Virtuoso's ``X-SQL-State: S1TAT``, an "anytime" partial
+  result) is refused; a column converted to text, a text constant of no row
+  (the ``text_languages`` searched are named), a literal where an IRI was
+  declared (the join is then evaluated here), a ``FROM`` found by text
+  (possibly incomplete) in a query rdflib does not parse and malformed
+  ``NEUROLANG_SPARQL_TEMPLATES`` warn; a triple term of a results JSON is
+  written ``<<( s p o )>>``, not as a dict; the test of an aggregation for
+  terms that are not their text is true of a triple term, which was counted
+  wrongly, and ``rdf:dirLangString`` is a text.
 
 - A head that computes a term over a rule's predicate
   (``ans(count(x)) :- leads(x)``) applies the ontology's constraints as

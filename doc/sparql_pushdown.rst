@@ -121,11 +121,11 @@ Exactness
 A pre-filter never removes a row that Python keeps.  ``FILTER`` is wrapped in
 ``COALESCE(..., true)``: a row SPARQL cannot judge (an error, as an ill-typed
 ``"abc"^^xsd:integer`` compared as an integer) is kept.  The text of a
-literal is its value only for ``xsd:string`` and ``rdf:langString``; others
-pass.  Then ``fetch_pattern`` applies every filter again to the rows, as
-Python does, and compares typed values.  ``VALUES`` gives only a superset
-of the matching terms (the literals of the text); the rows are the same
-after the local check.
+literal is its value only for ``xsd:string``, ``rdf:langString`` and
+``rdf:dirLangString``; others pass.  Then ``fetch_pattern`` applies every
+filter again to the rows, as Python does, and compares typed values.
+``VALUES`` gives only a superset of the matching terms (the literals of the
+text); the rows are the same after the local check.
 
 ``SELECT DISTINCT`` and the join on terms are exact only where terms are
 the values, i.e. for IRIs.  A literal could equal an IRI of its text, or
@@ -133,9 +133,15 @@ another literal, by value; so a join is pushed only on subjects and on the
 values of properties declared ``owl:ObjectProperty``, which are IRIs by
 the ontology.  An aggregation counts by the text of terms
 (``COUNT(DISTINCT STR(?v))``), which equals counting the values for IRIs and
-texts; a flag ``?odd`` (``MAX(IF(isBlank(..) || isLiteral(..) && datatype
-not in (xsd:string, rdf:langString), 1, 0))``) says that some term is
-neither, and then the rows are asked and counted here.
+texts; a flag ``?odd`` (``MAX(IF(!(isIRI(..) || isLiteral(..) &&
+datatype(..) IN (..)), 1, 0))``) is true of a term that is neither an IRI nor
+a literal of datatype ``xsd:string``, ``rdf:langString`` or
+``rdf:dirLangString`` (a blank node, a triple term), and then
+the rows are asked and counted here.
+
+The declaration is checked against the answer: a variable declared an IRI
+(``owl:ObjectProperty``, a template's ``iris``) that the endpoint answers
+with a literal gives a warning, and the join is evaluated here, atom by atom.
 
 .. _pushdown-closure:
 
