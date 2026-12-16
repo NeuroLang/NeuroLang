@@ -983,3 +983,18 @@ S3 E, no recursion: 15 answers, 5 correct
 (both are printed; the verdicts use the question bootstrap, as registered). In E the Datalog arms carry the `rdfs:label` join and the SQL arms do not
 (registered asymmetry). The Datalog arms are slow (minutes per question) against SQL (tens of seconds). This is not a NeuroLang-over-ProvSQL result: the
 questions are within ProvSQL's reach (the check queries exist and equal gold). The final-query time of S1E is not recorded in its records (the `nan` above).
+
+## Correction: the "rule by hand" classifier read MeSH IRIs as arithmetic (measures_fix.py, no model call)
+
+The M5 measure (probability rules applied by hand, `measures_code.py`) read the `/` of an IRI such as `<http://probquery.example/mesh/Pathologic%20Processes>`
+as a division and the `20` of `%20` as a number. A declarative Datalog program naming a MeSH class by IRI therefore counted as "by hand". The fix masks every
+`<scheme:...>` before the Datalog measures. Reading: `results/measures_fix_analysis.txt` and `results/measures_fix_macros.tex`, written by `measures_fix.py`
+from the result files; the earlier files are not rewritten.
+
+* Hand check, 60 programs drawn with seed 2026121611 (20 Datalog with an IRI, 10 Datalog of the MeSH control, 15 S1E, 15 S3), labelled by reading each against the M5
+  definition before any count of the sample was looked at: the old classifier is wrong on 19 of 60 (all 19 Datalog programs with an IRI that are declarative), the fixed one on 0 of 60 (one-sided 95% upper bound 5%).
+* Amendment 16, M5 > 0: Q0 in E 70% to 0%, QG in E 52% to 0%; every other cell, SQL cells included, is unchanged.
+* The same fault inflated the by-hand share in the harder sets of Amendments 18 and 19 (folder by folder in the analysis file); what remains there are real products of probabilities written outside the engine.
+* Datalog answers without an IRI (3,261): measures identical before and after, so the original-question rows of the paper's Table 2 do not move.
+
+Caveat: the labels are one reader's (an LLM's) and the sample is small; the 0 of 60 is a bound, not a proof.

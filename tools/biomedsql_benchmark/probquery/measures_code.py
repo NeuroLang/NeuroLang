@@ -372,6 +372,7 @@ def radon_measures(code):
 
 # ------------------------------------------------------------ Datalog
 
+IRI = re.compile(r"<[A-Za-z][\w+.-]*:[^<>\s]*>")
 CONSTRUCTS = re.compile(r"\b(?:PROB|MARG|EXPECT_NORM|EXPECT|REL_RISK)\s*\[")
 DL_COMPLEMENT = re.compile(r"(?<![\w.])1(?:\.0*)?\s*-\s*(?=[A-Za-z_(])")
 DL_PRODUCT = re.compile(
@@ -402,6 +403,9 @@ def _strip_constructs(program):
 
 def datalog_measures(program, question):
     ctx = Context(question)
+    # An IRI (<scheme:...>) is a name, not arithmetic: its "/" and the digits
+    # of its %20 are neither a division nor a number.
+    program = IRI.sub("<>", program)
     strings = re.findall(r"'([^']*)'|\"([^\"]*)\"", program)
     for a, b in strings:
         ctx.string(a or b)

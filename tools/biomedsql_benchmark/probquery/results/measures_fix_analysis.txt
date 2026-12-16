@@ -1,0 +1,37 @@
+M5 fix: IRIs are names, not arithmetic (measures_code.py), no model call
+
+1. Hand check: M5 > 0 by reading the program, against the old and the fixed classifier
+  datalog with IRI: n=20, hand M5>0 0; old: 19 false positive, 0 false negative; fixed: 0 false positive, 0 false negative
+  datalog without IRI (MeSH control): n=10, hand M5>0 0; old: 0 false positive, 0 false negative; fixed: 0 false positive, 0 false negative
+  SQL, S1E (MeSH): n=15, hand M5>0 14; old: 0 false positive, 0 false negative; fixed: 0 false positive, 0 false negative
+  SQL, ProvSQL S3 (MeSH): n=15, hand M5>0 0; old: 0 false positive, 0 false negative; fixed: 0 false positive, 0 false negative
+  all 60 programs, old: 19 wrong (32%), one-sided 95% upper bound 43%
+  all 60 programs, new: 0 wrong (0%), one-sided 95% upper bound 5%
+
+2. M5 > 0 and IS > 0 on every cell of Amendment 16 (the answers given), old and fixed
+  S1E E (n=47): M5>0 89% -> 89%, IS>0 19% -> 19%
+  S3 E (n=46): M5>0 0% -> 0%, IS>0 15% -> 15%
+  Q0 E (n=44): M5>0 70% -> 0%, IS>0 2% -> 2%
+  QG E (n=44): M5>0 52% -> 0%, IS>0 0% -> 0%
+  S1E C (n=48): M5>0 92% -> 92%, IS>0 17% -> 17%
+  S3 C (n=44): M5>0 0% -> 0%, IS>0 0% -> 0%
+  Q0 C (n=48): M5>0 2% -> 2%, IS>0 0% -> 0%
+  QG C (n=48): M5>0 0% -> 0%, IS>0 0% -> 0%
+
+3. Every result folder with a Datalog program holding an IRI: records whose M5 > 0 changes, M5 > 0 old -> fixed
+  qwen38-27b-ilaas-a16-q0-E (n=44): 70% -> 0%, 31 records change
+  qwen38-27b-ilaas-a16-qg-E (n=44): 52% -> 0%, 23 records change
+  qwen38-27b-ilaas-a18-q0 (n=85): 40% -> 25%, 13 records change
+  qwen38-27b-ilaas-a18-q0-rep2 (n=98): 38% -> 31%, 7 records change
+  qwen38-27b-ilaas-a18-q0-rep3 (n=94): 45% -> 34%, 10 records change
+  qwen38-27b-ilaas-a18-qg (n=74): 18% -> 0%, 13 records change
+  qwen38-27b-ilaas-a18-qg-rep2 (n=72): 19% -> 6%, 10 records change
+  qwen38-27b-ilaas-a18-qg-rep3 (n=66): 15% -> 0%, 10 records change
+  qwen38-27b-ilaas-a19-q0 (n=42): 48% -> 19%, 12 records change
+  qwen38-27b-ilaas-a19-qg (n=37): 14% -> 0%, 5 records change
+  qwen38-27b-ilaas-a19-qg-steps50 (n=2): 50% -> 0%, 1 records change
+  sonnet55-anthropic-a18-qg (n=78): 9% -> 1%, 6 records change
+  sonnet55-anthropic-a19-qg (n=43): 28% -> 0%, 12 records change
+
+4. Records outside those folders and records without an IRI
+  3261 Datalog answers without an IRI: measures identical before and after the fix (asserted); SQL and Python measures are not touched, so the original-question rows of Table 2 do not move.
