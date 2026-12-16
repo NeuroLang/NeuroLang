@@ -23,6 +23,12 @@ Unreleased
   the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
   instead of ``Table(columns=[...])``.
 
+- Brain viewer: the page is laid out as the REPL, in its colours
+  (``tokens.css``): a card of controls beside a card of views when the page
+  is wide, the image first and fields of a touch size on a phone.  It takes
+  the system's theme, or the REPL's when it is shown in the Brain tab, where
+  it has no card of its own and tells its height as the theme is sent.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity

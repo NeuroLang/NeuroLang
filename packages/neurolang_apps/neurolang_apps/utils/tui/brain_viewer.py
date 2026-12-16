@@ -581,12 +581,15 @@ def viewer_html(
         ),
         "SCRIPT": (_STATIC / "brain_viewer.js").read_text(encoding="utf-8"),
         "FRAME_HOOKS": frame_hooks(),
+        "TOKENS": (_STATIC.parents[1] / "tokens.css").read_text(
+            encoding="utf-8"
+        ),
         "FAVICON": base64.b64encode(
             (_STATIC / "favicon.svg").read_bytes()
         ).decode("ascii"),
     }
     page = (_STATIC / "brain_viewer.html").read_text(encoding="utf-8")
     return re.sub(
-        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|FAVICON)__",
+        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|TOKENS|FAVICON)__",
         lambda m: parts[m.group(1)], page,
     )
