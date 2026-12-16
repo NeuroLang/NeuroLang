@@ -15,7 +15,7 @@ import yaml
 from neurolang.frontend import NeurolangPDL
 from neurolang_apps.utils import engine_registry, sparql_endpoint
 from neurolang_apps.utils.sparql_endpoint import (
-    DEFAULTS, DEFAULTS_FILE, EndpointError, QueryRefused, ask, construct_query,
+    DEFAULTS, DEFAULTS_FILE, EndpointError, QueryRefused, construct_query,
     fetch_triples, reply,
 )
 
@@ -218,8 +218,8 @@ ASKED = {"endpoint": ENDPOINT, "graph": f"{EX}g"}
 
 
 def test_the_user_agent_is_sent_and_an_entry_changes_it(endpoint):
-    ask(ASKED, "q", "text/plain")
-    ask({**ASKED, "user_agent": "lab-bot/1"}, "q", "text/plain")
+    reply(ASKED, "q", "text/plain")
+    reply({**ASKED, "user_agent": "lab-bot/1"}, "q", "text/plain")
     first, second = (r for r, _ in endpoint["requests"])
     assert first.get_header("User-agent") == DEFAULTS["user_agent"]
     assert second.get_header("User-agent") == "lab-bot/1"
@@ -250,7 +250,7 @@ def test_a_busy_endpoint_is_asked_again_after_its_retry_after(
     endpoint, monkeypatch, status
 ):
     slept = busy(monkeypatch, endpoint, [status, status])
-    kind, data = ask(ASKED, "q", "application/n-triples")
+    kind, data, headers = reply(ASKED, "q", "application/n-triples")
     assert data == TRIPLES and slept == [7.0, 7.0]
 
 
@@ -259,7 +259,7 @@ def test_the_retry_after_is_capped_and_the_retries_are_limited(
 ):
     slept = busy(monkeypatch, endpoint, [429] * 3, retry_after="3600")
     with pytest.raises(EndpointError, match="HTTP 429.*after 3 requests"):
-        ask(ASKED, "q", "application/n-triples")
+        reply(ASKED, "q", "application/n-triples")
     assert slept == [DEFAULTS["retry_after_max"]] * DEFAULTS["retries"]
 
 
@@ -268,7 +268,7 @@ def test_a_busy_endpoint_that_gives_no_retry_after_is_not_asked_again(
 ):
     slept = busy(monkeypatch, endpoint, [503], retry_after=None)
     with pytest.raises(HTTPError):
-        ask(ASKED, "q", "application/n-triples")
+        reply(ASKED, "q", "application/n-triples")
     assert slept == []
 
 
@@ -282,7 +282,7 @@ def test_only_a_refused_query_is_a_query_refused(
 ):
     busy(monkeypatch, endpoint, [status])
     with pytest.raises(error) as raised:
-        ask(ASKED, "q", "application/n-triples")
+        reply(ASKED, "q", "application/n-triples")
     assert isinstance(raised.value, QueryRefused) == (error is QueryRefused)
 
 
@@ -292,7 +292,7 @@ def test_a_retry_after_that_is_no_wait_is_not_asked_again(
 ):
     slept = busy(monkeypatch, endpoint, [429], retry_after=retry_after)
     with pytest.raises(HTTPError):
-        ask(ASKED, "q", "application/n-triples")
+        reply(ASKED, "q", "application/n-triples")
     assert slept == []
 
 
