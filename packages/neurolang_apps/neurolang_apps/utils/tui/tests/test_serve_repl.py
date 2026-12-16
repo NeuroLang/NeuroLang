@@ -3765,6 +3765,14 @@ def test_an_mcp_client_needs_its_users_token(mcp_server, serve, tmp_path):
     assert _mcp_post(port, {"Authorization": f"Bearer {token}"})[0] == 401
 
 
+def _restarted(session, starts, seconds=10):
+    """Wait for the server to have started the session *starts* times: it
+    restarts it after it has sent the answer of a command."""
+    deadline = time.monotonic() + seconds
+    while len(session.starts) < starts and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
 def test_a_command_of_an_mcp_client_switches_its_engine(mcp_engines):
     port, headers, session, _ = mcp_engines
     assert _mcp_post(port, headers)[0] == 200
@@ -3772,6 +3780,7 @@ def test_a_command_of_an_mcp_client_switches_its_engine(mcp_engines):
     assert session.offered == ["destrieux", "neurosynth"]
     session.ask("destrieux")
     assert _mcp_post(port, headers)[0] == 200  # answered, then restarted
+    _restarted(session, 2)
     assert session.starts[1:] == [("destrieux", True)]
     assert _mcp_post(port, headers)[0] == 200  # the address's engine stays
     assert len(session.starts) == 2
@@ -3782,6 +3791,7 @@ def test_a_switch_of_an_mcp_client_survives_an_idle_end(mcp_engines):
     _mcp_post(port, headers)
     session.ask("destrieux")
     _mcp_post(port, headers)
+    _restarted(session, 2)
     session.pid = None  # ended idle
     assert _mcp_post(port, headers)[0] == 200
     assert [engine for engine, _ in session.starts] == [
@@ -3798,6 +3808,7 @@ def test_an_mcp_client_cannot_switch_to_an_engine_not_offered(mcp_engines):
     # one the server turns off meanwhile is no longer served
     session.ask("destrieux")
     _mcp_post(port, headers)
+    _restarted(session, 2)
     engines.change(["neurosynth"], "neurosynth")
     assert _mcp_post(port, headers)[0] == 200
     assert [engine for engine, _ in session.starts] == [

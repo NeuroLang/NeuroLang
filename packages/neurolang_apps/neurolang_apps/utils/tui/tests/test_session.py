@@ -94,12 +94,13 @@ def test_predicates_lists_the_session_and_loaded_ones(app, tmp_path):
     assert "person stored person/1" in lines
 
 
-def test_engines(app):
-    out = _command(app, ".engines")
+def test_engines(app, capsys):
+    app._handle_dot_command(".engines")
+    out = capsys.readouterr().out
     assert "Available engines:" in out
     for name in ("destrieux", "neurosynth"):
         assert f"  {name}\n" in out
-    assert "Destrieux 2009 cortical atlas" in " ".join(out.split())
+    assert "Destrieux 2009 cortical atlas" in out
 
 
 def test_engine_lists_the_engines_and_marks_the_current_one(app):

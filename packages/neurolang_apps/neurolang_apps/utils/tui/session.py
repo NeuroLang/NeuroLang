@@ -1075,7 +1075,7 @@ def cmd_predicates(app, arg: str) -> None:
 @command(".engines", "List the available engines")
 def cmd_engines(app, arg: str) -> None:
     """Print the engines of the registry."""
-    engine_registry.show_engines(echo=_printer(app))
+    engine_registry.show_engines()
 
 
 class EngineSwitch(NamedTuple):
