@@ -7,6 +7,7 @@ one ``SELECT DISTINCT`` (:class:`SparqlPattern`) and asked of it
 
 import operator
 import re
+import warnings
 from typing import NamedTuple
 
 import rdflib
@@ -32,7 +33,7 @@ from .sparql_endpoint import (
     COLUMN_VARIABLE, EndpointError, LiveRelation,
     QueryRefused, dataset_clause, iri_n3, literal_n3, literals_n3,
     map_variables, refuse_unbound_path, run_select, template_variables,
-    term_of, terms_n3,
+    term_of, terms_n3, warn_no_text,
 )
 
 #: What a join of live relations asks (:func:`fetch_pattern`).
@@ -91,11 +92,16 @@ SPARQL_TEXT_FUNCTIONS = {
         "lcase": "LCASE", "ucase": "UCASE", "strlen": "STRLEN",
     }.items()
 }
+#: The ``type`` of the bindings of a SPARQL JSON result that are not literals.
+IRI_TYPES = ("uri", "bnode")
 #: The datatype of the numbers two columns are compared as the rows are.
 INTEGER = rdflib.XSD.integer.n3()
 #: The datatypes of the literals whose value is their text.
 TEXT_DATATYPES = ", ".join(
-    datatype.n3() for datatype in (rdflib.XSD.string, rdflib.RDF.langString)
+    datatype.n3() for datatype in (
+        rdflib.XSD.string, rdflib.RDF.langString,
+        rdflib.URIRef(f"{rdflib.RDF}dirLangString"),
+    )
 )
 
 #: What an aggregation asks (:func:`fetch_pattern`): the groups by the text
@@ -108,7 +114,7 @@ PUSHED_AGGREGATION = (
 )
 #: A term whose value here is not its text (:func:`term_value`).
 NOT_ITS_TEXT = (
-    "isBlank({v}) || isLiteral({v}) && !(datatype({v}) IN "
+    "!(isIRI({v}) || isLiteral({v}) && datatype({v}) IN "
     f"({TEXT_DATATYPES}))"
 )
 
@@ -644,6 +650,24 @@ def fetch_pattern(relation: LiveRelation, pattern: Pattern):
     )
     if len(bindings) > most:  # each atom may still be within the cap
         raise QueryRefused(f"more than {most} rows (max_rows)")
+    if not (bindings or pattern.blocks):
+        warn_no_text(
+            relation, " ".join(t for _, t in pattern.values),
+            relation.endpoint,
+        )
+    literal = [
+        v for v in variables if v in pattern.iris
+        and any(row[v[1:]]["type"] not in IRI_TYPES for row in bindings)
+    ]
+    if literal:  # the declaration is not true of this endpoint's data
+        named = {v: str(name) for name, v in pattern.columns}
+        warnings.warn(
+            f"the columns {', '.join(named.get(v, v) for v in literal)} of "
+            f"{relation.endpoint} are declared to be IRIs "
+            "(owl:ObjectProperty or iris) but the endpoint gave a literal: "
+            "the join is evaluated here"
+        )
+        raise QueryRefused("a literal where an IRI was declared")
     rows = {
         tuple(term_value(term_of(row[v[1:]])) for v in variables)
         for row in bindings

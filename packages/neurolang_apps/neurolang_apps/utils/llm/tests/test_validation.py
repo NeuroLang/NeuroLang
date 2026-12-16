@@ -1,6 +1,9 @@
+import io
 import warnings
 
 import pytest
+from neurolang.frontend import NeurolangPDL
+from nl_expr.config import config
 
 from ..context import EngineContext
 from ..examples import Example
@@ -10,6 +13,19 @@ from ..validation import (
     check_query,
     run_preview,
 )
+
+
+CUT_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:C0 a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+    owl:onProperty :s ; owl:someValuesFrom :C1 ] .
+:C1 a owl:Class . :C2 a owl:Class .
+:r owl:equivalentProperty :s .
+:r owl:propertyChainAxiom ( :p :s ) .
+:s rdfs:domain :C2 .
+"""
 
 
 def symbols(nl):
@@ -552,3 +568,15 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
     monkeypatch.setattr(neurolang_apps, "BLAS_FORK_SAFE", False)
     monkeypatch.setattr(validation, "_accelerate", lambda: True)
     assert validation.in_child(os.getpid, 20, 4096) == os.getpid()
+
+
+def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
+    """A rewriting cut at ``max_rewritings`` is told in the preview, not
+    only to the REPL's console."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("a",)], name="C0")
+    nl.add_tuple_set([("n1", "a")], name="p")
+    preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
+    assert preview.ok and "cut" in preview.text
