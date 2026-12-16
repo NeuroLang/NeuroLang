@@ -467,7 +467,7 @@ class PlanDisplay:
         name_map = self.name_map(conjunction, symbol_table)
         for symbol in delta_symbols:
             name_map[symbol] = "Δ" + self.symbol_name(symbol)
-        name_map.update(sources or {})
+        name_map = {**(sources or {}), **name_map}
         print(pretty_repr(
             ra_code, name_map=name_map, leaf_sizes=leaf_sizes,
             fresh_map=fresh_map, column_roles=column_roles,
@@ -564,7 +564,7 @@ class RulePlan:
         node, summed over the iterations (``analyze`` mode only).
     sources : dict
         names of the leaves of the plan holding the rows a source gave for
-        part of it (``from http://… (worksFor, name)``), by ``id`` of
+        part of it (``from http://… (name, worksFor)``), by ``id`` of
         the leaf.
 
     """
@@ -793,6 +793,7 @@ class ShowRAChaseMixin:
         asked = {
             id(rows): key
             for key, rows in self._shared_cache("pushed_rows").items()
+            if rows is not key[1]  # a part the source refused is kept as is
         }
         names = {}
         for node in plan_nodes(pushed):
