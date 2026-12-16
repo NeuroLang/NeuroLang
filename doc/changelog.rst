@@ -480,6 +480,10 @@ Unreleased
   folded under *Display*, the image close to the threshold; the colour
   and the width of the crosshair are named for screen readers.
 
+- Brain viewer: a button above the image, *Show in 3D*, shows the result
+  in the 3D render and, as *Show slices*, brings back the view it left;
+  the view was only a list in the folded *Display* section.
+
 - ``neurolang-query --mcp`` and the REPL server's ``/mcp``: an answer's
   rows are shown by their value, highest first; its glass brain is a file
   too, linked; a page lists the answers of the session with their glass
