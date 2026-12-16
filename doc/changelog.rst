@@ -19,6 +19,11 @@ Unreleased
 
 **New features:**
 
+- REPL server: with ``--mcp``, MCP clients that sign in with OAuth, such as
+  the custom connectors of claude.ai, can add the server (OAuth 2.1 with
+  PKCE, the user's REPL login, a token of the client's own); the token of
+  the account page still serves Claude Code's ``--header``.
+
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
   POST.

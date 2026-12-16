@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroLang REPL: let an assistant in</title>
+<style>
+  /* The page where a user lets an MCP client sign in (neurolang-repl-serve
+     --mcp): the system's colours, no more. */
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; }
+  button { font: inherit; padding: .5rem 1rem; margin-right: .5rem; cursor: pointer; }
+  #error { color: #b42318; }
+</style>
+</head>
+<body>
+<h1>Let an assistant in?</h1>
+<p>An AI assistant at <strong id="client"></strong> asks to use NeuroLang as you: it asks questions of the engines, in a session of yours here, and sees their answers.</p>
+<p>Only let in the assistant you added to your client yourself. You can take them all back by revoking your token on <a href="/account">your account page</a>.</p>
+<p><button id="allow">Let it in</button><button id="deny">No</button></p>
+<p id="error" role="alert"></p>
+<script>
+const asked = Object.fromEntries(new URLSearchParams(location.search));
+document.getElementById("client").textContent = new URL(asked.redirect_uri).host;
+async function answer(allow) {
+  const response = await fetch(location.pathname, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({...asked, allow}),
+  });
+  const body = await response.json();
+  if (response.ok) return location.assign(body.redirect);
+  document.getElementById("error").textContent = body.error;
+}
+document.getElementById("allow").onclick = () => answer(true);
+document.getElementById("deny").onclick = () => answer(false);
+</script>
+</body>
+</html>

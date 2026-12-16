@@ -80,9 +80,30 @@ def sign_login(secret: bytes, name: str, users, seconds: int) -> str:
         login["g"] = 1
     else:
         login["p"] = _fingerprint(users.current()[name])
-    payload = base64.urlsafe_b64encode(json.dumps(login).encode()).decode()
+    return sign(secret, login)
+
+
+def sign(secret: bytes, value: dict) -> str:
+    """Return *value* as text signed with *secret*."""
+    payload = base64.urlsafe_b64encode(json.dumps(value).encode()).decode()
     signature = hmac.new(secret, payload.encode(), "sha256").hexdigest()
     return f"{payload}.{signature}"
+
+
+def unsign(secret: bytes, text: str):
+    """Return the value that :func:`sign` made *text* of, if it is signed
+    with *secret* and not expired (its ``e``, a time); else None."""
+    payload, _, signature = text.partition(".")
+    good = hmac.new(secret, payload.encode(), "sha256").hexdigest()
+    if not hmac.compare_digest(signature.encode(), good.encode()):
+        return None
+    try:
+        value = json.loads(base64.urlsafe_b64decode(payload.encode()))
+    except ValueError:
+        return None
+    if not isinstance(value, dict) or value.get("e", 0) < time.time():
+        return None
+    return value
 
 
 def check_login(secret: bytes, value: str, users, guests: bool = False,
@@ -91,15 +112,8 @@ def check_login(secret: bytes, value: str, users, guests: bool = False,
     with *secret*, not expired, made after its user last logged out (as
     *logged_out* says, by name), of a user who is still there with the same
     password, or of a guest if *guests* are let in; else None."""
-    payload, _, signature = value.partition(".")
-    good = hmac.new(secret, payload.encode(), "sha256").hexdigest()
-    if not hmac.compare_digest(signature.encode(), good.encode()):
-        return None
-    try:
-        login = json.loads(base64.urlsafe_b64decode(payload.encode()))
-    except ValueError:
-        return None
-    if not isinstance(login, dict) or login.get("e", 0) < time.time():
+    login = unsign(secret, value)
+    if login is None:
         return None
     name = str(login.get("u", ""))
     if login.get("i", 0) <= (logged_out or {}).get(name, -1):

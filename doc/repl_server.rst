@@ -76,7 +76,8 @@ Requirements
   checkout: one without them removes their packages from its environment,
   which the service runs, and the service then fails to start (``uv run``
   without them leaves the packages there: it installs what it lacks, and
-  removes nothing).
+  removes nothing).  ``--mcp`` also needs the ``mcp`` extra
+  (``neurolang-apps[mcp]``).
 - Memory for the engines: several GB for Neurosynth with all its analyses
   (``lift``, ``relative_risk``...; ``--light`` leaves out the analyses that
   need the most memory).  The sessions of the users share the memory of the
@@ -218,7 +219,9 @@ Who may use it
 ``--mcp``, ``--mcp-results-dir DIR``
    With ``--users``: answer MCP clients at ``/mcp``, each
    user with the token of their account page, the files of the answers in
-   DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.
+   DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.  It needs the
+   ``mcp`` extra (``neurolang-apps[mcp]``, ``--extra mcp``): the server
+   refuses to start without it.
 ``--guests``, ``--max-guest-sessions N``, ``--max-all-guest-sessions N``
    With ``--users``: let visitors in as guests, without an
    account, each with at most N sessions at once, one for each tab (2), and
@@ -865,10 +868,11 @@ what the guests ran (with ``--activity-db``).
 MCP clients
 -----------
 
-With ``--mcp``, the server answers MCP clients, LLM agents such as Claude
-Code, at ``/mcp``: the client's model answers questions on the engines as
-the query assistant does, with its tools, in a session of the user's own
-(see *From an MCP client* in :doc:`query_assistant`, the same server over
+With ``--mcp`` (it needs the ``mcp`` extra: ``neurolang-apps[mcp]``, or
+``--extra mcp`` with ``uv``), the server answers MCP clients, LLM agents such
+as Claude Code, at ``/mcp``: the client's model answers questions on the
+engines as the query assistant does, with its tools, in a session of the
+user's own (see *From an MCP client* in :doc:`query_assistant`, the same server over
 the network). The login page says so, and each user creates their token on
 their account page, which also gives the command that adds the server to
 Claude Code::
@@ -880,6 +884,18 @@ Claude Code::
   users file (``mcp_token``), so it outlives the server's restarts. A new
   one replaces it, and *Revoke it* removes it. ``/mcp`` takes no cookie,
   only the token; neither goes to the session.
+- **Signing in** is also done by clients that ask for it, such as the
+  connectors of Claude (*Settings*, *Connectors*, *Add custom connector*,
+  with the address ``https://HOST/mcp``): the server answers the OAuth 2.1
+  sign-in of the MCP specification (with PKCE, no client secret), the user
+  logs in as to the REPL and lets the client in on a page, and the client
+  gets a token of its own. A user may have several of them (the oldest goes
+  after the eighth); *Revoke it* takes them all back, and the account page's
+  token stays. A guest has no account, so no token.
+  A connector reaches the server over HTTPS only, and the server tells
+  its addresses as the scheme it serves (``https`` with ``--cert``): behind
+  a reverse proxy of HTTPS, run it with ``--secure-cookie``, so that they are
+  ``https`` too.
 - **The session** is a session of the user's like a tab's (it counts in
   ``--max-sessions`` and ends unused after ``--idle-minutes``), on the
   default engine, or another of the page's with ``/mcp?engine=NAME``; its
