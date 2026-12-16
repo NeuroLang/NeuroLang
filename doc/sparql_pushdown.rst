@@ -133,9 +133,15 @@ another literal, by value; so a join is pushed only on subjects and on the
 values of properties declared ``owl:ObjectProperty``, which are IRIs by
 the ontology.  An aggregation counts by the text of terms
 (``COUNT(DISTINCT STR(?v))``), which equals counting the values for IRIs and
-texts; a flag ``?odd`` (``MAX(IF(isBlank(..) || isLiteral(..) && datatype
-not in (xsd:string, rdf:langString), 1, 0))``) says that some term is
-neither, and then the rows are asked and counted here.
+texts; a flag ``?odd`` (``MAX(IF(!(isIRI(..) || isLiteral(..) && datatype(..)
+IN (xsd:string, rdf:langString, rdf:dirLangString)), 1, 0))``, valid in SPARQL
+1.1, and true of a blank node or a triple term, of which ``STR`` is an error)
+says that some term is neither, and then the rows are asked and counted
+here.
+
+The declaration is checked against the answer: a variable declared an IRI
+(``owl:ObjectProperty``, a template's ``iris``) that the endpoint answers
+with a literal gives a warning, and the join is evaluated here, atom by atom.
 
 .. _pushdown-closure:
 

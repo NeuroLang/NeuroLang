@@ -17,6 +17,9 @@ retry_statuses: [429, 503]  # the HTTP statuses of a busy endpoint: the request 
 retry_after_max: 30     # the most seconds of a Retry-After that is waited for (a longer one is waited for this long)
 refused_statuses: [400, 413, 414, 422, 500]  # the HTTP statuses of a refused query (500: an endpoint that rejects a heavy query so, Virtuoso, Blazegraph, where a server-side timeout is also a 500): a join asked at once then falls back to its atoms (a client timeout, a dropped connection, a 429 or 503 is the user's)
 row_cap_header: X-SPARQL-MaxRows  # the header with which an endpoint tells the most rows it answers (DBpedia: 10000); a reply with that many rows may be cut, and is an error
+partial_header: X-SQL-State  # the header with which Virtuoso tells an "anytime" answer, cut at its time limit though it is a 200: a reply whose partial_header is partial_value is refused
+partial_value: S1TAT    # the value of partial_header of such a reply
+get_statuses: [405, 415]  # the HTTP statuses of an endpoint that does not read the form POST: the request is asked once again as a GET (SPARQL Protocol 2.2); [] never
 max_rows: 100000        # the most rows a live relation asks of the endpoint
 max_template_inputs: 5  # the most constants a required column of a template (a search) is bound to, each a search of the endpoint's service; more is refused
 batch_iris: 1000        # classes or properties asked together in one query

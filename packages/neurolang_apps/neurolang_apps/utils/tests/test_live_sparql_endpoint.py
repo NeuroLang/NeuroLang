@@ -9,7 +9,7 @@ import threading
 import time
 from typing import AbstractSet, Tuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 import rdflib
@@ -19,7 +19,7 @@ from nl_expr.type_system import Unknown
 from neurolang.confine import CONFINE_ENV, ConfinedError
 from nl_expr.exceptions import NeuroLangException
 from neurolang.frontend import NeurolangPDL
-from neurolang_apps.utils import engine_registry
+from neurolang_apps.utils import engine_registry, sparql_endpoint
 from neurolang_apps.utils.sparql_endpoint import (
     DEFAULTS, EndpointError, EndpointFailure, LiveRelation, LiveSet,
     live_relations, live_endpoint_of, of_other_endpoint, prefixed, unite,
@@ -83,7 +83,14 @@ class Endpoint(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers["Content-Length"])
-        query = parse_qs(self.rfile.read(length).decode())["query"][0]
+        posted = parse_qs(self.rfile.read(length).decode())
+        query = posted["query"][0]
+        self.server.posts.append(posted)
+        if getattr(self.server, "post_status", None):
+            self.send_response(self.server.post_status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path == "/moved":
             self.send_response(302)
             self.send_header("Location", self.server.moved_to)
@@ -120,6 +127,10 @@ class Endpoint(BaseHTTPRequestHandler):
         elif getattr(self.server, "fail", False) and "label" in query:
             self.send_error(500)
             return
+        elif getattr(self.server, "reply_json", None):
+            self.server.selects.append(query)
+            kind = "application/sparql-results+json"
+            body = self.server.reply_json
         elif getattr(self.server, "canned", None) and "SERVICE" in query:
             self.server.selects.append(query)  # rdflib has no such service
             kind = "application/sparql-results+json"
@@ -137,10 +148,13 @@ class Endpoint(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if getattr(self.server, "row_cap", None):
             self.send_header("X-SPARQL-MaxRows", str(self.server.row_cap))
+        for name, value in getattr(self.server, "extra_headers", {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):  # where a redirection of the POST leads
+        self.server.gets.append(parse_qs(urlparse(self.path).query))
         body = b'{"results": {"bindings": []}}'
         self.send_response(200)
         self.send_header("Content-Type", "application/sparql-results+json")
@@ -157,6 +171,8 @@ def serve():
     server.selects = []
     server.labels = []
     server.rejected = []
+    server.posts = []
+    server.gets = []
     server.moved_to = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -1280,11 +1296,10 @@ BOUND = [
     # literal an IRI as the literals of its text too; the atoms asked one
     # by one, when another atom of the relation has no constant there, read
     # it whole and compare by value ("bob"@fr is 'bob', "…/acme" is
-    # <…/acme>, which worksFor, an owl:ObjectProperty, never has)
+    # <…/acme>); worksFor, an owl:ObjectProperty, has a literal for m1: the
+    # join is evaluated here, atom by atom, with a warning
     (f"ans(x, c) :- worksFor(x, c), Manager(x), ~worksFor(x, '{EX}acme')",
-     {(EX + "m1", EX + "acme"), (EX + "m2", EX + "globex"),
-      (EX + "m3", EX + "globex")},
-     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}, True),
+     {(EX + "m2", EX + "globex"), (EX + "m3", EX + "globex")}, None, True),
     (f"ans(x) :- Manager(x), ~worksFor(x, '{EX}globex')", {(EX + "m1",)},
      None, True),
     # a text in a negation is compared by value, not bound
@@ -2840,3 +2855,190 @@ def test_wikidata_entity_search_is_one_request(tmp_path, caplog):
     queries = [r.getMessage() for r in caplog.records if "rows in" in
                r.getMessage()]
     assert len(queries) == 1 and "mwapi" in queries[0]
+
+
+# Live SPARQL fails loudly: what an endpoint says in its headers, its
+# replies' syntax, and what the data is against its declarations.
+
+ONE_ROW = json.dumps({"results": {"bindings": [
+    {"v0": {"type": "uri", "value": EX + "m1"}}
+]}}).encode()
+MANAGER = [("m1", "a", rdflib.URIRef(EX + "Manager"))]
+
+
+def construct_entry(endpoint, **entry):
+    return {"endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+            **entry}
+
+
+def test_a_construct_reply_with_as_many_triples_as_the_row_cap_is_an_error(
+    endpoint, tmp_path
+):
+    triples = len(TBOX.splitlines())
+    endpoint.row_cap = triples
+    with pytest.raises(EndpointError, match="row cap"):
+        sparql_endpoint.fetch_triples(construct_entry(endpoint), tmp_path)
+    assert not list(tmp_path.glob("*"))
+    endpoint.row_cap = triples + 1
+    assert sparql_endpoint.fetch_triples(construct_entry(endpoint), tmp_path)
+
+
+def test_a_construct_reply_of_no_triple_warns_and_is_not_cached(
+    endpoint, tmp_path
+):
+    endpoint.tbox = b""
+    entry = construct_entry(endpoint)
+    with pytest.warns(UserWarning, match="gives no triples"):
+        path = sparql_endpoint.fetch_triples(entry, tmp_path)
+    assert path.read_bytes() == b""
+    endpoint.tbox = TBOX
+    path = sparql_endpoint.fetch_triples(entry, tmp_path)  # asked again
+    assert path.read_bytes() == TBOX
+
+
+@pytest.mark.parametrize("line", [
+    b'<http://e/s> <http://e/p> "a"@en--ltr .\n',
+    b"<http://e/s> <http://e/p> <<( <http://e/a> <http://e/b> "
+    b"<http://e/c> )>> .\n",
+])
+def test_rdf_12_syntax_in_a_construct_reply_is_an_error_in_words(
+    endpoint, tmp_path, line
+):
+    endpoint.tbox = line
+    with pytest.raises(EndpointError, match="RDF 1.2"):
+        sparql_endpoint.fetch_triples(construct_entry(endpoint), tmp_path)
+
+
+def test_a_partial_answer_of_virtuoso_is_refused(endpoint, tmp_path):
+    nl = _live(endpoint, tmp_path, MANAGER)
+    endpoint.extra_headers = {
+        DEFAULTS["partial_header"]: DEFAULTS["partial_value"]
+    }
+    with pytest.raises(EndpointError, match="partial result"):
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+    endpoint.extra_headers = {DEFAULTS["partial_header"]: "OK"}
+    assert len(set(nl.execute_datalog_program("ans(x) :- Manager(x)"))) == 1
+
+
+def test_a_column_of_mixed_types_warns_naming_relation_and_column(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "age", rdflib.Literal(3)),
+        ("m2", "age", rdflib.Literal("old")),
+    ])
+    with pytest.warns(UserWarning, match=r"column 1 of age.*as str"):
+        nl.execute_datalog_program("ans(x, a) :- age(x, a)")
+    nl = _live(endpoint, tmp_path / "d", [
+        ("m3", "age", rdflib.Literal("2.5", datatype=rdflib.XSD.decimal)),
+    ])
+    with pytest.warns(UserWarning, match=r"columns \[1\] of age.*floats"):
+        nl.execute_datalog_program("ans(x, a) :- age(x, a)")
+
+
+def test_a_text_constant_with_no_row_names_the_languages_searched(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "name", rdflib.Literal("globex", lang="en-GB")),
+    ])
+    with pytest.warns(UserWarning, match=r"\['en'\] \(text_languages\)"):
+        assert not set(nl.execute_datalog_program(
+            'ans(x) :- name(x, "globex")'
+        ))
+
+
+def test_a_literal_where_an_iri_was_declared_is_joined_here_with_a_warning(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, [
+        ("m1", "a", rdflib.URIRef(EX + "Manager")),
+        ("m1", "worksFor", rdflib.Literal("acme")),
+    ])
+    endpoint.selects.clear()
+    with pytest.warns(UserWarning, match="declared to be an IRI"):
+        answer = set(nl.execute_datalog_program(
+            "ans(x, c) :- Manager(x), worksFor(x, c)"
+        ))
+    assert answer == {(EX + "m1", "acme")}
+    assert any("DISTINCT" in select for select in endpoint.selects)
+
+
+def test_the_graphs_of_a_query_rdflib_does_not_parse_are_found_by_text():
+    entry = {"endpoint": "http://e/sparql", "query": (
+        "VERSION '1.2' CONSTRUCT { ?s ?p ?o } FROM <http://e/g1> "
+        "FROM NAMED <http://e/g2> WHERE { ?s ?p <<( ?s ?p ?o )>> }"
+    )}
+    with pytest.warns(UserWarning, match="not parsed here"):
+        assert sparql_endpoint.query_graphs(entry) == ("http://e/g1",)
+
+
+def test_malformed_templates_of_the_server_warn(monkeypatch):
+    monkeypatch.setenv(sparql_endpoint.TEMPLATES_ENV, "{not json")
+    with pytest.warns(UserWarning, match="no template is trusted"):
+        assert sparql_endpoint.trusted_templates("http://e/sparql") == {}
+
+
+def test_a_triple_term_of_a_result_is_written_in_n_triples():
+    triple = {"type": "triple", "value": {
+        "subject": {"type": "uri", "value": EX + "s"},
+        "predicate": {"type": "uri", "value": EX + "p"},
+        "object": {"type": "triple", "value": {
+            "subject": {"type": "bnode", "value": "b"},
+            "predicate": {"type": "uri", "value": EX + "q"},
+            "object": {"type": "literal", "value": "x", "xml:lang": "en"},
+        }},
+    }}
+    text = sparql_endpoint.term_value(sparql_endpoint.term_of(triple))
+    assert text == (
+        f"<<( <{EX}s> <{EX}p> <<( _:b <{EX}q> \"x\"@en )>> )>>"
+    )
+
+
+def test_the_test_of_a_term_that_is_not_its_text_is_sparql_1_1():
+    """The test of a term whose text is not its value is SPARQL 1.1, and
+    true of a triple term (STR of which is an error)."""
+    from neurolang_apps.utils.sparql_pushdown import (
+        NOT_ITS_TEXT, TEXT_DATATYPES,
+    )
+
+    test = NOT_ITS_TEXT.format(v="?x")
+    assert test.startswith("!(isIRI(?x) || isLiteral(?x) && datatype(?x) IN")
+    assert "dirLangString" in TEXT_DATATYPES
+    query = f"ASK {{ BIND(<{EX}a> AS ?x) FILTER({test}) }}"
+    assert not rdflib.Graph().query(query).askAnswer
+    query = f'ASK {{ BIND("a"@en AS ?x) FILTER({test}) }}'
+    assert not rdflib.Graph().query(query).askAnswer
+    query = f"ASK {{ BIND(1 AS ?x) FILTER({test}) }}"
+    assert rdflib.Graph().query(query).askAnswer
+    query = f"ASK {{ BIND(BNODE() AS ?x) FILTER({test}) }}"
+    assert rdflib.Graph().query(query).askAnswer
+
+
+def test_a_request_sends_its_graphs_as_default_graph_uri(endpoint, tmp_path):
+    nl = _live(endpoint, tmp_path, MANAGER, graphs=[EX + "g"])
+    endpoint.posts.clear()
+    nl.execute_datalog_program("ans(x) :- Manager(x)")
+    (posted,) = endpoint.posts
+    assert posted["default-graph-uri"] == [EX + "g"]
+    assert f"FROM <{EX}g>" in posted["query"][0]
+
+
+def test_a_post_that_is_not_allowed_is_asked_again_once_as_a_get(
+    endpoint, tmp_path
+):
+    nl = _live(endpoint, tmp_path, MANAGER, graphs=[EX + "g"])
+    for status in DEFAULTS["get_statuses"]:
+        endpoint.post_status = status
+        endpoint.posts.clear()
+        endpoint.gets.clear()
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+        assert len(endpoint.posts) == 1
+        (got,) = endpoint.gets
+        assert got["default-graph-uri"] == [EX + "g"]
+        assert got["query"][0].startswith("SELECT")
+    endpoint.post_status = 404  # another status is not asked again
+    endpoint.gets.clear()
+    with pytest.raises(EndpointError):
+        nl.execute_datalog_program("ans(x) :- Manager(x)")
+    assert not endpoint.gets

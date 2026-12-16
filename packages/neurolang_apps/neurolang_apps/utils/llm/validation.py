@@ -683,14 +683,30 @@ def _preview(
     Run the query *text* and return its preview (see run_preview), after
     the notes on its constants.
     """
+    from neurolang_apps.utils import sparql_endpoint
+
+    log = io.StringIO()
     try:
-        result = _execute(nl, text.strip(), language, dry_run=False)
+        with warnings.catch_warnings(record=True) as caught, \
+                sparql_endpoint.log_written(
+                    sparql_endpoint.LOG,
+                    sparql_endpoint.log_level_of(
+                        sparql_endpoint.DEFAULTS["log_level"]
+                    ), log):
+            warnings.simplefilter("always")
+            result = _execute(nl, text.strip(), language, dry_run=False)
     except Exception as exc:
         return Preview(False, error_message(nl, exc, text, language))
+    ran = [f"Warning: {warning.message}" for warning in caught] + [
+        f"SPARQL: {line}" for line in log.getvalue().splitlines()
+    ]
     if result is None:
-        return Preview(True, "(no result)")
+        return Preview(True, "\n".join(["(no result)", *ran]))
     if isinstance(result, bool):
-        return Preview(True, "true" if result else "false", int(result))
+        return Preview(
+            True, "\n".join(["true" if result else "false", *ran]),
+            int(result),
+        )
     parts, total, first = [], 0, None
     frames = _frames(result)
     for key, frame in frames:
@@ -709,7 +725,7 @@ def _preview(
         max_cells = MAX_KEPT_CELLS
     kept = frames if sum(f.size for _, f in frames) <= max_cells else None
     notes = _notes(nl, engine_name, text, label_predicates)
-    shown = "\n".join(filter(None, [notes, *parts]))
+    shown = "\n".join(filter(None, [notes, *ran, *parts]))
     return Preview(True, shown, total, first, kept)
 
 
