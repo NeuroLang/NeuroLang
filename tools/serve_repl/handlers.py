@@ -1193,6 +1193,8 @@ class LocalHandler(Handler):
         try:
             for attempt in (1, 2):  # once more if it ended meanwhile
                 try:
+                    # not while a start (of a switch, after its answer) runs
+                    session.wait_started()
                     # the engine of the address, unless the client switched
                     # it (.engine NAME) and the server still offers that
                     wanted = session.engine if session.asked == engine \
@@ -1220,9 +1222,19 @@ class LocalHandler(Handler):
         mime = dict((n.lower(), v) for n, v in answer_headers).get(
             "content-type", "application/json")
         self._send(status, answer, mime, kept)
-        if switch:  # once the command is answered
+        if not switch:
+            return
+        if offered and switch not in offered:  # turned off meanwhile
+            print(f"{self.user}: the engine {switch} of .engine is no "
+                  "longer offered", file=sys.stderr, flush=True)
+            return
+        try:  # once the command is answered
+            session.start(switch, text=True, offered=offered or None,
+                          asked=engine)
+        except Exception:  # the client is not left on a session without REPL
+            traceback.print_exc()
             try:
-                session.start(switch, text=True, offered=offered or None,
+                session.start(engine, text=True, offered=offered or None,
                               asked=engine)
             except Exception:  # the next request starts it again
                 traceback.print_exc()

@@ -86,13 +86,6 @@ def test_a_session_without_a_host_to_switch_says_so(backend):
     assert backend.take_engine() == ""
 
 
-def test_a_request_forgets_the_engine_an_earlier_one_asked(backend):
-    backend.start("neurostore", offered=["neurostore", "destrieux"])
-    backend.submit(".engine destrieux")
-    backend.submit("ans(n) :- person(n, a)")
-    assert backend.take_engine() == ""
-
-
 def test_each_start_has_a_new_session(backend):
     backend.start("neurostore")
     backend.submit("old(n) :- person(n, a)")

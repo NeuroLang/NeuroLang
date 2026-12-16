@@ -1084,7 +1084,7 @@ class EngineSwitch(NamedTuple):
     for the switch (a ValueError tells why not); the host makes it once the
     command is over."""
 
-    offered: Callable[[], list]
+    offered: list
     request: Callable[[str], None]
 
 
@@ -1102,17 +1102,18 @@ def cmd_engine(app, arg: str) -> None:
     current = app.settings.engine_name
     if not name:
         engine_registry.show_engines(
-            names=switch.offered() if switch else None, current=current,
+            names=switch.offered if switch else None, current=current,
             echo=_printer(app),
         )
         return
-    if switch is None:
-        app.failed = True
-        _warn(app, "This session cannot switch engines: use the engine "
-              f"selector of the page, or start again with --engine {name}.")
-        return
     if name == current:
         _warn(app, f"The session is on {name} already.")
+        return
+    if switch is None:
+        app.failed = True
+        _warn(app, "This session cannot switch engines: start it again with "
+              f"--engine {name}, or use the engine selector of the page if "
+              "there is one.")
         return
     try:
         switch.request(name)

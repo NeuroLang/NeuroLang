@@ -101,11 +101,10 @@ class LocalBackend:
     too (see :meth:`build`). With *memory_mb*, a request that takes this
     process more than that much memory of its own (on Linux; see
     :func:`~.sessions.process_usage`) is interrupted as a stop does, and
-    its reply says so. *offered*, a function giving the engines a session
-    may switch to with ``.engine NAME`` (see :meth:`_request_engine`), is
-    what lets the session do it (or the *offered* of :meth:`start`): the
-    backend does not start the engine a command asked for, its host does,
-    with :meth:`take_engine`.
+    its reply says so. With the *offered* of :meth:`start`, the engines a
+    session may switch to with ``.engine NAME`` (see :meth:`_request_engine`),
+    it can do so: the backend does not start the engine a command asked for,
+    its host does, with :meth:`take_engine`.
     """
 
     def __init__(
@@ -113,7 +112,6 @@ class LocalBackend:
         feedback: Optional[tuple] = None, build: Optional[Callable] = None,
         preload_embeddings: bool = False, uploads: Optional[dict] = None,
         memory_mb: float = 0, memory_seconds: float = 0.5,
-        offered: Optional[Callable[[], list]] = None,
     ):
         self.data_dir = Path(data_dir).resolve()
         # Where the page's uploads go and how large they may be
@@ -126,7 +124,7 @@ class LocalBackend:
         self.preload_embeddings = preload_embeddings
         self.repl: Optional[web.WebRepl] = None
         self._engine = ""
-        self._offered = offered
+        self._offered: Optional[list] = None
         # The engine a command asked for (.engine), which the host starts
         # once the request that ran it is answered.
         self._pending = ""
@@ -214,7 +212,6 @@ class LocalBackend:
         with self._lock:
             self._worker = threading.current_thread()
             self._over = None
-            self._pending = ""
             done = threading.Event()
             if watched and self.memory_mb:
                 threading.Thread(target=self._watch, args=(done,),
@@ -258,8 +255,7 @@ class LocalBackend:
         client, see :meth:`mcp`). With *offered*, the engines the session
         may switch to (``.engine NAME``) are those.
         """
-        if offered is not None:
-            self._offered = lambda: offered
+        self._offered = offered
         return self._working(lambda: self._start(engine, text))
 
     def _start(self, engine: str, text: bool = False) -> dict:
@@ -330,11 +326,10 @@ class LocalBackend:
         """Have the session restart on the engine *name* once the request
         at work is answered (:meth:`take_engine`); a ValueError if it is not
         one of those offered."""
-        offered = list(self._offered())
-        if name not in offered:
+        if name not in self._offered:
             raise ValueError(
                 f"The engine {name} is not offered: one of "
-                f"{', '.join(offered)}."
+                f"{', '.join(self._offered)}."
             )
         self._pending = name
 

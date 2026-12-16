@@ -592,11 +592,16 @@ class Session:
                     self._call("use_identity", env=identity[0],
                                groups=identity[1])
                     self.identity = identity
-                ready = self._call(
-                    "start", engine=engine,
-                    **({"text": True} if text else {}),
-                    **({"offered": offered} if offered is not None else {}),
-                )
+                try:
+                    ready = self._call(
+                        "start", engine=engine,
+                        **({"text": True} if text else {}),
+                        **({"offered": offered} if offered is not None
+                           else {}),
+                    )
+                except Exception:  # its process has no REPL: not kept
+                    self.end("failed to start")
+                    raise
                 self.sessions._log(self, "start", text=engine)
                 if self.sessions.activity is not None:
                     from neurolang_apps.utils.tui.activity import LOG_NOTE
@@ -606,6 +611,11 @@ class Session:
             finally:
                 self.busy -= 1
                 self.used = time.monotonic()
+
+    def wait_started(self) -> None:
+        """Wait for the start at work, if any, to be over."""
+        with self._starting:
+            pass
 
     def submit(self, text: str) -> dict:
         pid = self.pid
