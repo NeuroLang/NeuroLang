@@ -19,6 +19,12 @@ Unreleased
 
 **New features:**
 
+- ``.engine [NAME]`` lists the engines, marking the current one and leaving
+  out those the server does not offer, or switches the session to one of
+  them, so that an MCP client can change the engine from its ``repl`` tool;
+  the session restarts on it once the command is answered, and its rules are
+  lost.
+
 - Live SPARQL endpoints: an ``ontologies`` entry may define relations with
   ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
   (the columns), for what is no single class or property: Wikidata's entity

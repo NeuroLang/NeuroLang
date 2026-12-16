@@ -24,7 +24,7 @@ import traceback
 import warnings
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Callable, NamedTuple, Optional
 
 import pandas as pd
 from neurolang.confine import ConfinedError, check_read, confined_roots
@@ -1071,6 +1071,55 @@ def cmd_predicates(app, arg: str) -> None:
 def cmd_engines(app, arg: str) -> None:
     """Print the engines of the registry."""
     engine_registry.show_engines()
+
+
+class EngineSwitch(NamedTuple):
+    """What a host gives the session (``app.engine_switch``) to change its
+    engine: *offered*, the engines it may start, and *request*, which asks
+    for the switch (a ValueError tells why not); the host makes it once the
+    command is over."""
+
+    offered: Callable[[], list]
+    request: Callable[[str], None]
+
+
+@command(
+    ".engine", "List the engines, or switch the session to one of them",
+    usage=".engine [NAME]",
+)
+def cmd_engine(app, arg: str) -> None:
+    """
+    Print the engines the session may use, marking the current one, or,
+    with a NAME, ask the host to restart the session on that engine.
+    """
+    name = arg.strip()
+    switch = app.engine_switch
+    current = app.settings.engine_name
+    if not name:
+        engine_registry.show_engines(
+            names=switch.offered() if switch else None, current=current
+        )
+        return
+    if switch is None:
+        app.failed = True
+        app.console.print(
+            "This session cannot switch engines: start it again with "
+            f"--engine {name}.", markup=False,
+        )
+        return
+    if name == current:
+        app.console.print(f"The session is on {name} already.", markup=False)
+        return
+    try:
+        switch.request(name)
+    except ValueError as error:
+        app.failed = True
+        app.console.print(str(error), style="yellow", markup=False)
+        return
+    app.console.print(
+        f"Switching to {name}: the session restarts on it; the rules of "
+        "the session are lost.", markup=False,
+    )
 
 
 @command(".credits", "Show the sources of the engine's data, and how to "

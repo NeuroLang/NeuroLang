@@ -3671,11 +3671,17 @@ class _FakeMcpSession:
 
     def __init__(self):
         self.pid = self.engine = None
+        self.asked = ""
+        self.switch = ""  # the engine a command asks for
         self.starts, self.requests = [], []
 
-    def start(self, engine, text=False):
+    def start(self, engine, text=False, offered=None):
         self.pid, self.engine = 1, engine
         self.starts.append((engine, text))
+
+    def take_engine(self):
+        switch, self.switch = self.switch, ""
+        return switch
 
     def mcp(self, **request):
         self.requests.append(request)
@@ -3732,6 +3738,17 @@ def test_an_mcp_client_needs_its_users_token(mcp_server, serve, tmp_path):
     assert serve.Users(tmp_path / "users.yaml").mcp_user(token) == "ann"
     users.new_mcp_token("ann")
     assert _mcp_post(port, {"Authorization": f"Bearer {token}"})[0] == 401
+
+
+def test_a_command_of_an_mcp_client_switches_its_engine(mcp_server):
+    port, users, sessions, _ = mcp_server
+    token = users.new_mcp_token("ann")
+    headers = {"Authorization": f"Bearer {token}"}
+    sessions.mcp_session.switch = "destrieux"
+    assert _mcp_post(port, headers)[0] == 200
+    assert sessions.mcp_session.starts == [("", True), ("destrieux", True)]
+    assert _mcp_post(port, headers)[0] == 200  # the address's engine stays
+    assert len(sessions.mcp_session.starts) == 2
 
 
 def test_the_account_page_gives_and_revokes_the_token(mcp_server):

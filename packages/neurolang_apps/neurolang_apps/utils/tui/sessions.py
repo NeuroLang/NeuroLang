@@ -393,6 +393,8 @@ def _engine_builder(conn, engine: str, address, authkey, options: dict,
                 _session(address, authkey, key, start, env,
                          {**options, "feedback": feedback or
                           options["feedback"],
+                          # its process holds this engine only
+                          "offered": lambda: [engine],
                           "uploads": _session_uploads(options, start)},
                          nl)
                 code = 0
@@ -450,7 +452,8 @@ def _session(address, authkey, key, start: int, env: dict, options: dict,
     """Serve the session *key* on the engine *nl*, with the variables
     *env* (the key of its user's assistant), until the server ends it."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
-    backend = LocalBackend(build=lambda name, say: nl, **options)
+    backend = LocalBackend(build=lambda name, say: nl, switches=False,
+                           **options)
     backend.use_identity(env)
     conn = Client(address, authkey=authkey)
     sending = threading.Lock()
@@ -506,6 +509,9 @@ class Session:
         self.starts = 0
         self.pid: Optional[int] = None
         self.engine = ""
+        # The engine the address of the MCP client names, which the server
+        # (not the client) may have switched from (.engine).
+        self.asked = ""
         # The latest usage of its process (process_usage), and the most
         # private memory of its processes, in MB.
         self.usage: Optional[dict] = None
@@ -562,9 +568,11 @@ class Session:
 
     # The requests of the page.
 
-    def start(self, engine: str, text: bool = False) -> dict:
+    def start(self, engine: str, text: bool = False,
+              offered: Optional[list] = None) -> dict:
         """Start the session anew, in a new process, on *engine*; with
-        *text*, its REPL answers in plain text (an MCP client's)."""
+        *text*, its REPL answers in plain text (an MCP client's); with
+        *offered*, the engines it may switch to (.engine) are those."""
         with self._starting:
             self.end("restarted")
             self.engine = engine
@@ -586,7 +594,9 @@ class Session:
                                groups=identity[1])
                     self.identity = identity
                 ready = self._call(
-                    "start", engine=engine, **({"text": True} if text else {})
+                    "start", engine=engine,
+                    **({"text": True} if text else {}),
+                    **({"offered": offered} if offered is not None else {}),
                 )
                 self.sessions._log(self, "start", text=engine)
                 if self.sessions.activity is not None:
@@ -665,6 +675,11 @@ class Session:
         """Answer the HTTP request of an MCP client (LocalBackend.mcp),
         as a query: once a slot is free, within the server's time."""
         return self._run("mcp", **request)
+
+    def take_engine(self) -> str:
+        """The engine a command asked the session's process for (.engine),
+        if any: it does not start it, the server does (:meth:`start`)."""
+        return self._call("take_engine")
 
     def _run(self, method: str, **arguments):
         """Return what the session's process answers to *method*, a query,

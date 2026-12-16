@@ -1194,9 +1194,15 @@ class LocalHandler(Handler):
             for attempt in (1, 2):  # once more if it ended meanwhile
                 try:
                     if attempt == 2 or session.pid is None or \
-                            session.engine != engine:
-                        session.start(engine, text=True)
+                            session.asked != engine:
+                        session.start(engine, text=True,
+                                      offered=offered or None)
+                        session.asked = engine
                     status, answer_headers, answer = session.mcp(**request)
+                    switch = session.take_engine()  # of .engine NAME
+                    if switch and (not offered or switch in offered):
+                        session.start(switch, text=True,
+                                      offered=offered or None)
                     break
                 except Exception as error:
                     if type(error).__name__ != "SessionEnded" or attempt == 2:

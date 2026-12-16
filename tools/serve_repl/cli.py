@@ -800,7 +800,7 @@ def main(argv=None) -> None:
                 "groups": ""}
         backend = LocalBackend(
             args.data_dir, preload_embeddings=args.preload_embeddings,
-            uploads=uploads, **options)
+            uploads=uploads, offered=engines.on, **options)
     if args.feedback_db:
         from neurolang_apps.utils.llm.feedback_server import (
             FeedbackStore,
