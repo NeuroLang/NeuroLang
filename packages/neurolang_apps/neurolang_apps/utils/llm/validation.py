@@ -499,6 +499,18 @@ def _memory_mb(pid: int) -> float:
         return 0.0
 
 
+def can_fork() -> bool:
+    """Return whether :func:`in_child` runs a function in a forked child,
+    not in a thread, which cannot be bounded in memory nor killed."""
+    if sys.platform == "emscripten" or not hasattr(os, "fork"):
+        return False
+    import neurolang_apps
+
+    # numpy loaded before neurolang_apps could keep Accelerate to one
+    # thread: a matrix product would crash the child.
+    return neurolang_apps.BLAS_FORK_SAFE or not _accelerate()
+
+
 def in_child(function, timeout, memory_mb):
     """
     Return ``function()``, run in a forked child process.
@@ -511,13 +523,7 @@ def in_child(function, timeout, memory_mb):
     large to copy where the memory is not overcommitted), *function* runs
     in a thread with *timeout* only.
     """
-    if sys.platform == "emscripten" or not hasattr(os, "fork"):
-        return _with_timeout(function, timeout)
-    import neurolang_apps
-
-    if not neurolang_apps.BLAS_FORK_SAFE and _accelerate():
-        # numpy loaded before neurolang_apps could keep Accelerate to one
-        # thread: a matrix product would crash the child.
+    if not can_fork():
         return _with_timeout(function, timeout)
     embeddings = sys.modules.get("neurolang_apps.utils.text_embeddings")
     if embeddings is not None:

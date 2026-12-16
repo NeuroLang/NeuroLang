@@ -826,10 +826,59 @@ def test_an_answer_explains_itself_in_its_graph_page(session, monkeypatch):
     ]
 
 
-def test_the_plan_is_run_in_a_real_child_process(session):
+def _plan_pids(monkeypatch, tmp_path):
+    """Record the process in which each plan is run, in a file, as the plan
+    may run in a child process."""
+    from neurolang_apps.utils.tui import query_plan
+
+    plan = query_plan.plan_output
+    pids = tmp_path / "pids"
+
+    def plan_output(app):
+        with pids.open("a") as stream:
+            stream.write(f"{os.getpid()}\n")
+        return plan(app)
+
+    monkeypatch.setattr(query_plan, "plan_output", plan_output)
+    return pids
+
+
+@pytest.mark.skipif(not validation.can_fork(), reason="needs fork")
+def test_the_plan_is_run_in_a_real_child_process(
+    session, monkeypatch, tmp_path
+):
+    pids = _plan_pids(monkeypatch, tmp_path)
     _answer(session)
     page = (session.store.folder("a1") / "graph.html").read_text()
     assert 'class="step"' in page
+    (child,) = map(int, pids.read_text().split())
+    assert child != os.getpid()
+
+
+def test_the_plan_is_never_run_in_a_thread(session, monkeypatch, tmp_path):
+    """Where no child can be forked, the answer has no plan."""
+    monkeypatch.setattr(validation, "can_fork", lambda: False)
+    pids = _plan_pids(monkeypatch, tmp_path)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "How the query works" in page and 'class="step"' not in page
+    assert not pids.exists()
+
+
+def test_an_answer_whose_explanation_fails_has_its_graph(
+    session, monkeypatch
+):
+    from neurolang_apps.utils import mcp_server
+
+    def failing(*args):
+        raise ValueError("no explanation")
+
+    monkeypatch.setattr(mcp_server, "explanation_page", failing)
+    result = _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "<h1>a1: who is over 4?</h1>" in page
+    assert "How the query works" not in page
+    assert "viewer" in result.structured_content["links"]
 
 
 def test_an_answer_without_plan_does_not_run_its_query_again(

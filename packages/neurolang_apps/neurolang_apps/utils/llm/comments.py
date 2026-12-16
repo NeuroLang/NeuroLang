@@ -207,30 +207,28 @@ def comment_text(query: str, notes: list) -> str:
 
 def comment_rules(complete, question: str, query: str, idea: str = ""):
     """
-    Return the rules of *query* and a comment on each, from the model.
+    Return a comment on each rule of *query*, from the model, as a list
+    with one note per rule, in order.
 
-    The rules that have a comment line of their own keep it, and are
-    returned with it, with no comment to add: the model is asked for the
-    others only, and not at all if there are none. *complete* sends a
-    list of messages to the model and returns its reply; the comments tell
-    how each rule contributes to the general *idea* of the query, if
-    given. Return
-    ``(rules, comments)``; a :class:`ValueError` tells the reply holds no
-    comment per rule.
+    The rules that have a comment line of their own keep it, with no note
+    to add (``""``): the model is asked for the others only, and not at all
+    if there are none. *complete* sends a list of messages to the model and
+    returns its reply; the notes tell how each rule contributes to the
+    general *idea* of the query, if given. A :class:`ValueError` tells the
+    reply holds no comment per rule.
     """
     found = split_rules(query, comments=True)
     if not found:
         raise ValueError("The query has no rule.")
-    rules = ["\n".join([*above, rule]) for above, rule in found]
     missing = [
         n for n, (above, _) in enumerate(found) if not description(above)
     ]
+    notes = [""] * len(found)
     if not missing:
-        return rules, [""] * len(rules)
+        return notes
     reply = complete(comment_messages(
         question, [found[n][1] for n in missing], idea
     ))
-    notes = [""] * len(rules)
     for n, note in zip(missing, parse_comments(reply.text, len(missing))):
         notes[n] = note
-    return rules, notes
+    return notes

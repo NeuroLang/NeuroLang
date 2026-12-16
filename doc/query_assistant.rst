@@ -408,7 +408,20 @@ more reliable than a model re-reading its own answer without running it
 ``.explain`` reads the last query that ran, whoever wrote it, in English: the
 model is given the query, in its language, with the engine's predicates,
 and answers with a sentence or two, printed after ``Reads as:``. It takes
-no argument, and does not run the query again.
+no argument, and does not run the query again. It refuses a last query
+that failed.
+
+``.describe [QUERY]`` puts a query in words for someone who does not know
+Datalog: the query given (or else the last one that ran) is not run, and the
+model answers with a few sentences, each with the rules it talks about (else,
+if the reply is not such sentences, with the English of ``.explain``), then
+with a comment line on each rule that has none, the general idea first, so
+that the comments read in order as a story: the commented query is put in the
+prompt, and the comment lines already in it are kept. In a script, ``.describe``
+takes all the lines under it, dot-commands included, as its argument. In the
+browser, the *Describe* button describes what is in the query box, and each
+sentence of the summary, *In plain words*, selects the rules it talks about in
+the box, the list of rules and the graph.
 
 .. note::
 
@@ -531,11 +544,12 @@ given as argument or with ``--file`` runs first, in the session.
       ``.view`` (``view.html``), the images (``result.nii.gz``), all the
       rows (``rows.csv``), the query (``query.dl``), its explanation
       (``graph.html``: the graph of ``.graph``, the query *step by step*
-      (each rule with how it contributes), linked to its nodes, and the plan of each rule as ``.plan`` shows it,
-      which the viewer shows under the image too), and the page of all the
-      answers of the session, with their glass brains (``index.html``); each
-      answer is kept there too (``answer.json``), for a later session to
-      list and refine it. They are the user's only (as the
+      (each rule with how it contributes), linked to its nodes, and the plan
+      of each rule as ``.plan`` shows it, which the viewer shows under the
+      image too), and the page of all the answers of the session, with their
+      glass brains (``index.html``); each answer is kept there too
+      (``answer.json``), for a later session to list and refine it. They are
+      the user's only (as the
       ``--log`` file), and the folders of the sessions older than
       ``--keep-results`` days (7 by default; 0 keeps them) are removed when
       the server starts.
@@ -605,9 +619,9 @@ session keeps; ``list_answers``, the answers ``list_answers`` gives;
 ``answer_rows`` and ``answer_images``, the rows and glass brains of an
 answer; ``explain_plan``, whether its explanation has the plan of its query,
 which runs the query once more, in a child process with the time and
-memory limits of a query (no plan if it exceeds them);
-``inspect_probes`` and ``probe_budget``,
-those of ``inspect``;
+memory limits of a query (no plan if it exceeds them, nor where a child
+process cannot be forked); ``inspect_probes`` and ``probe_budget``, those of
+``inspect``;
 ``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and
 ``max_output_chars``, the characters of the text of a ``repl`` or
 tool result, a longer one being cut with a note on how to narrow it (fewer

@@ -822,7 +822,7 @@ class Agent:
         empty and is reported as a step.
         """
         try:
-            _, notes = comment_rules(
+            notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
                 question, result.query, result.explanation,
             )

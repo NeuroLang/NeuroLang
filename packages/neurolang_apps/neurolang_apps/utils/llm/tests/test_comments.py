@@ -8,7 +8,6 @@ from ..agent import ReactAgent
 from ..comments import (
     comment_rules,
     comment_text,
-    parse_comments,
     commented_query,
     parse_comments,
     parse_sentences,
@@ -150,15 +149,15 @@ def test_commented_rules_are_not_asked_again():
         return type("Reply", (), {"text": '["new"]'})
 
     query = "% mine\np(x) :- q(x)\nans(x) :- p(x)"
-    rules, notes = comment_rules(complete, "?", query)
-    assert commented_query(rules, notes) == (
+    notes = comment_rules(complete, "?", query)
+    assert comment_text(query, notes) == (
         "% mine\np(x) :- q(x)\n% new\nans(x) :- p(x)"
     )
     assert "1. ans(x)" in asked[0][-1]["content"]
     asked.clear()
-    commented = commented_query(rules, notes)
-    rules, notes = comment_rules(complete, "?", commented)
-    assert not asked and commented_query(rules, notes) == commented
+    commented = comment_text(query, notes)
+    notes = comment_rules(complete, "?", commented)
+    assert not asked and comment_text(commented, notes) == commented
 
 
 def test_the_comments_are_asked_for_the_general_idea_first():
@@ -188,7 +187,7 @@ def test_comment_text_adds_only_the_missing_notes_in_the_text():
     def complete(messages):
         return type("Reply", (), {"text": '["the answer"]'})
 
-    _, notes = comment_rules(complete, "?", TEXT)
+    notes = comment_rules(complete, "?", TEXT)
     commented = comment_text(TEXT, notes)
     lines = commented.splitlines()
     assert [n for n in lines if n not in TEXT.splitlines()] == [
@@ -196,7 +195,7 @@ def test_comment_text_adds_only_the_missing_notes_in_the_text():
     ]
     assert lines.index("% the answer") + 1 == lines.index("ans(x) :-")
     assert [n for n in lines if n != "% the answer"] == TEXT.splitlines()
-    _, notes = comment_rules(complete, "?", commented)
+    notes = comment_rules(complete, "?", commented)
     assert comment_text(commented, notes) == commented
 
 
@@ -208,7 +207,7 @@ def test_a_commented_out_rule_is_no_description_of_the_next_rule():
         return type("Reply", (), {"text": '["new"]'})
 
     query = "% old(x) :- foo(x)\nans(x) :- p(x)"
-    _, notes = comment_rules(complete, "?", query)
+    notes = comment_rules(complete, "?", query)
     assert asked and comment_text(query, notes) == (
         "% old(x) :- foo(x)\n% new\nans(x) :- p(x)"
     )

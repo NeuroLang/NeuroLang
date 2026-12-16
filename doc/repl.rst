@@ -354,7 +354,8 @@ is the query in English, which is why it has no *Reads back as* line.
 only for the other rules; each sentence of the summary is a button that
 selects the rules it talks about in the box, the list and the graph.
 *In plain words* says it is written by the assistant, and can be wrong; if
-``.describe`` fails, the previous result stays where it was.
+``.describe`` fails, the previous result stays where it was. In a script,
+``.describe`` takes everything under it, to the end of the text, as its query.
 
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.

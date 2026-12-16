@@ -552,3 +552,6 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
     monkeypatch.setattr(neurolang_apps, "BLAS_FORK_SAFE", False)
     monkeypatch.setattr(validation, "_accelerate", lambda: True)
     assert validation.in_child(os.getpid, 20, 4096) == os.getpid()
+    assert not validation.can_fork()
+    monkeypatch.setattr(validation, "_accelerate", lambda: False)
+    assert validation.can_fork() == hasattr(os, "fork")

@@ -66,6 +66,7 @@ from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
     previous_attempt, run_outcome, without_left_out,
 )
+from neurolang_apps.utils.tui.query_graph import last_query_page
 from neurolang_apps.utils.tui.query_plan import explanation_page
 from neurolang_apps.utils.tui.statements import split_at_commands
 from neurolang_apps.utils.tui.submission import submission_outline
@@ -706,20 +707,7 @@ class McpSession:
         ]
         self.answers[answer.id] = answer
         self._toolbox = None
-        # the plan runs the query again, confined as any query, in a child
-        # process bounded in time and memory like a query of the session
-        config = self.config
-        page = ""
-        try:  # the answer stands without its explanation
-            page = explanation_page(
-                app, answer.explanation, answer.commented,
-                self.limits["explain_plan"], _heading(answer) or "The query",
-                lambda function: validation.in_child(
-                    function, config.query_timeout, config.query_memory_mb
-                ),
-            )
-        except Exception:
-            pass
+        page = self._explanation(app, answer)
         with lifted():  # the server writes the answer's files
             images = self._files(repl, answer, page)
         answer.links = links = dict(sorted(
@@ -769,6 +757,33 @@ class McpSession:
                 },
             },
         )
+
+    def _explanation(self, app, answer: Answer) -> str:
+        """
+        Return the page that explains the last query of *app* for *answer*,
+        or "" if it has none.
+
+        The plan runs the query again, confined as any query: in a child
+        process bounded in time and memory like a query of the session, and
+        never in a thread, which cannot be bounded. If the page cannot be
+        made, the answer has the graph alone.
+        """
+        config = self.config
+        title = _heading(answer) or "The query"
+        try:
+            return explanation_page(
+                app, answer.explanation, answer.commented,
+                self.limits["explain_plan"] and validation.can_fork(), title,
+                lambda function: validation.in_child(
+                    function, config.query_timeout, config.query_memory_mb
+                ),
+            )
+        except Exception:
+            pass
+        try:
+            return last_query_page(app, title)
+        except Exception:  # a query without a graph
+            return ""
 
     def _files(self, repl, answer: Answer, explanation: str = ""):
         """

@@ -540,8 +540,9 @@ def explanation_frame(page: str) -> str:
     if not page:
         return ""
     return (
-        f'<details id="explanation" class="card" open><summary>{EXPLANATION_SUMMARY}'
-        '</summary><iframe id="explanation-frame" sandbox="allow-scripts" '
+        '<details id="explanation" class="card" open>'
+        f"<summary>{EXPLANATION_SUMMARY}</summary>"
+        '<iframe id="explanation-frame" sandbox="allow-scripts" '
         f'srcdoc="{html.escape(page, quote=True)}" '
         f'title="{EXPLANATION_SUMMARY}"></iframe></details>'
     )

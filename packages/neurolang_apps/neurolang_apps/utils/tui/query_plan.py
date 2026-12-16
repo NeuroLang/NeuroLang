@@ -238,12 +238,6 @@ def evaluation_blocks(plans: str, records: list) -> str:
     return "".join(sections) + "</div>"
 
 
-def evaluation(plans: str, records: list) -> str:
-    """Return the HTML of the *plans* printed and the SPARQL queries
-    logged in *records*, to follow the graph of the query."""
-    return scripted(evaluation_blocks(plans, records))
-
-
 def plan_output(app) -> Optional[str]:
     """Return the HTML of the plan of the last query of *app*: it runs it
     again, as ``.ra`` does with the rows of each step counted; None if that
@@ -288,6 +282,8 @@ def explanation_page(
                 lambda: plan_output(app)
             )
         except Exception:  # the page stands without its plan
+            pass
+        finally:  # a plan that failed is not a failure of the user's query
             app.failed = failed
     before = words_html(explanation, commented)
     try:

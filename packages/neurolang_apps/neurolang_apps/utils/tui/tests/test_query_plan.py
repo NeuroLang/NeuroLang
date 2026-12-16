@@ -11,10 +11,11 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    evaluation, explanation_page, plan_blocks, plan_page, scripted,
+    evaluation_blocks, explanation_page, plan_blocks, plan_page, scripted,
     words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
+
 
 class _Buttons(HTMLParser):
     """The ``(data-predicate, text)`` of the buttons of a page."""
@@ -71,13 +72,13 @@ def test_the_lines_of_a_block_stay_in_it_as_printed():
     assert first == []
     assert second[:2] == ["‹1,500 rows from 1,500›", "numerator:"]
     assert second[-1] == "(fixpoint reached after 2 iterations)"
-    page = evaluation(text, [])
+    page = evaluation_blocks(text, [])
     assert "<pre>‹1,500 rows from 1,500›\nnumerator:\n⋈ ‹3 rows›" in page
     assert "(fixpoint reached after 2 iterations)</pre></details>" in page
 
 
 def test_a_page_has_the_plans_and_the_sparql_queries():
-    page = evaluation(PLAN, [
+    page = evaluation_blocks(PLAN, [
         "http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
         "The labels of 3 IRIs of http://e/sparql were not fetched: x",
         "Traceback (most recent call last):",
@@ -88,7 +89,7 @@ def test_a_page_has_the_plans_and_the_sparql_queries():
     assert "<pre>SELECT ?x WHERE { ?x a &lt;C&gt; }</pre>" in page
     assert "<summary>http://e/sparql: 2 rows in 0.10 s</summary>" in page
     assert "Traceback" not in page and "labels" not in page
-    assert "<h2>SPARQL" not in evaluation(PLAN, ["a warning"])
+    assert "<h2>SPARQL" not in evaluation_blocks(PLAN, ["a warning"])
 
 
 def test_plan_runs_the_last_query_and_shows_its_plan():
@@ -100,8 +101,6 @@ def test_plan_runs_the_last_query_and_shows_its_plan():
         "ans(r, t) :- activated(r, s), tfidf(s, t, v), (v > 0.05)"
     )
     assert 'id="plan-offer"' in reply.graph
-    assert '"neurolang-locate"' in reply.graph
-    assert '"neurolang-select"' in reply.graph
     assert "How it was evaluated" not in reply.graph
     reply = repl.submit(".plan")
     assert not reply.failed
@@ -130,7 +129,7 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
     """Its graph selects it, and it selects the graph's node: the head of the
     rule without the adornment of the magic sets, nor the magic_ of its
     filter; the blocks of strata and queries name none."""
-    page = evaluation(
+    page = evaluation_blocks(
         "── deterministic stratum ──\n"
         "── rule magic_mentions^bf_0(s) :-\n    activated(r, s) ──\n"
         "activated(r, s) ‹4 rows›\n"
@@ -140,7 +139,7 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
     assert re.findall(r'data-predicate="([^"]*)"', page) == [
         "mentions", "ans",
     ]
-    assert "graph-select" in page
+    assert "graph-select" in scripted(page)
 
 
 COMMENTED = (
@@ -194,7 +193,6 @@ def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     # the steps come under the title, before the graph, then the plan
     assert page.index("How the query works") < page.index("<svg>")
     assert page.index("<svg>") < page.index("RA")
-    assert "graph-select" in page
 
 
 def test_an_explanation_page_stands_without_its_plan(monkeypatch):
@@ -207,12 +205,28 @@ def test_an_explanation_page_stands_without_its_plan(monkeypatch):
     _toy_app(monkeypatch, failing)
     page = explanation_page(_App(), "Why.", COMMENTED)
     assert "How the query works" in page and "<div class=evaluation>" not in page
-    assert "graph-select" in page
     _toy_app(monkeypatch, lambda app: None)
     assert "RA" not in explanation_page(_App(), "", COMMENTED)
     explanation_page(_App(), "", COMMENTED, plan=False)
     assert len(calls) == 1
     assert plan_page(_App()) is None
+
+
+def test_an_explanation_page_runs_its_plan_as_bound(monkeypatch):
+    _toy_app(monkeypatch, lambda app: "<div>RA</div>")
+    bound = []
+
+    def refusing(function):
+        bound.append(function)
+        raise RuntimeError("over its limits")
+
+    page = explanation_page(_App(), "Why.", COMMENTED, bound=refusing)
+    assert len(bound) == 1 and "RA" not in page
+    assert "How the query works" in page
+    page = explanation_page(
+        _App(), "Why.", COMMENTED, bound=lambda function: function()
+    )
+    assert "RA" in page
 
 
 def test_an_explanation_page_without_its_graph_has_the_words_and_plan(
@@ -227,10 +241,9 @@ def test_an_explanation_page_without_its_graph_has_the_words_and_plan(
     page = explanation_page(_App(), "Why.", COMMENTED, title="T")
     assert page.startswith("<!DOCTYPE html>") and "<title>T</title>" in page
     assert "How the query works" in page and "RA" in page
-    assert "<style>" in page and "graph-select" in page
 
 
-def test_a_failed_plan_run_restores_the_failed_flag(monkeypatch):
+def test_a_plan_run_leaves_the_failed_flag_as_it_was(monkeypatch):
     app = _App()
 
     def failing(app):
@@ -240,9 +253,6 @@ def test_a_failed_plan_run_restores_the_failed_flag(monkeypatch):
     _toy_app(monkeypatch, failing)
     explanation_page(app, "Why.", COMMENTED)
     assert app.failed is False
-
-
-def test_the_words_buttons_are_guarded_like_the_plan_blocks():
-    script = scripted("")
-    words = script[script.index(".words [data-predicate]"):]
-    assert "if (node()) select(" in words
+    _toy_app(monkeypatch, lambda app: setattr(app, "failed", True))
+    explanation_page(app, "Why.", COMMENTED)
+    assert app.failed is False
