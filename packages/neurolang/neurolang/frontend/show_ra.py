@@ -793,7 +793,6 @@ class ShowRAChaseMixin:
         asked = {
             id(rows): key
             for key, rows in self._shared_cache("pushed_rows").items()
-            if rows is not key[1]  # a part the source refused is kept as is
         }
         names = {}
         for node in plan_nodes(pushed):
