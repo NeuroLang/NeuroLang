@@ -14,10 +14,13 @@ from nl_expr.logic import Conjunction, Implication, Negation, Union
 pytest.importorskip("pysdd")
 
 from ...datalog.expression_processing import flatten_query  # noqa: E402
+from ...datalog.instance import MapInstance  # noqa: E402
 from .. import dalvi_suciu_lift  # noqa: E402
 from .. import small_dichotomy_theorem_based_solver  # noqa: E402
 from ..cplogic.program import CPLogicProgram  # noqa: E402
-from ..weighted_model_counting import solve_succ_query  # noqa: E402
+from ..weighted_model_counting import (  # noqa: E402
+    LineageInstance, solve_succ_query
+)
 
 edge, path, odd, even, ans = (
     Symbol(n) for n in ("edge", "path", "odd", "even", "ans")
@@ -159,6 +162,15 @@ def test_head_with_a_function_application_is_declined():
     )
     with pytest.raises(UnsupportedSolverError):
         solve(rules, ans(x, y), d(x, y), **FACTS)
+
+
+def test_union_of_lineage_instances_has_no_empty_relation():
+    """An empty relation has no arity: it is left to the symbol table."""
+    union = (
+        LineageInstance({odd: [("node", "a", "b")]})
+        | MapInstance({even: []})
+    )
+    assert set(union.elements) == {odd}
 
 
 def test_chase_that_does_not_converge_in_the_iterations_allowed(monkeypatch):

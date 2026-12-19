@@ -863,7 +863,7 @@ class LineageInstance(MapInstance):
                     )
         return type(self)({
             predicate: [(lineage, *terms) for terms, lineage in rows.items()]
-            for predicate, rows in lineages.items()
+            for predicate, rows in lineages.items() if rows
         })
 
 
