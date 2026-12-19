@@ -24,7 +24,8 @@ import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { asksPlan, frameHeight, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
+import { ruleAt, ruleOf, rules } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -100,6 +101,7 @@ const liveLog = $("live-log");
 const summary = $("summary");
 function hideSummary() {
   summary.hidden = true;
+  $("summary-rules").replaceChildren();
 }
 function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
@@ -108,6 +110,7 @@ function showSummary({ valid, explanation, back_translation: reads, verified, ve
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
   $("summary-warning").textContent = out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "";
   summary.hidden = false;
+  showRules();
 }
 
 // Rating the last query, or the assistant's answer: "Yes" sends it at once,
@@ -1049,8 +1052,69 @@ let graphUrl = null; // the address of the page of the graph shown
 // they say, so that they have no scrollbars within the page, and have its theme.
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
+// The graph, the plans and the code of a query are one thing seen three ways: a node of the graph (or the
+// plan of its rule) selects its rule in the box, and the caret in a rule selects its node.
+let located = null; // the predicate the graph and the box last agreed on
+let rulesNote = {}; // what the graph says of each rule, for those that have no comment of their own
+let marked = null; // the rule marked in the list under the summary
+
+// The rules of the box in words, under the summary: the comment lines above each, else what the graph
+// notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
+function showRules() {
+  if (summary.hidden) return;
+  $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }, index, all) => {
+    const nth = all.slice(0, index).filter((other) => other.name === name).length; // of the rules of that name
+    const said = comment || (Object.hasOwn(rulesNote, name) ? rulesNote[name] : "");
+    const text = said ? Object.assign(document.createElement("span"), { textContent: said, className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" }) : "";
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    button.dataset.name = name;
+    markCurrent(button, name === marked);
+    button.append(text, Object.assign(document.createElement("code"), { textContent: name }));
+    button.addEventListener("click", () => {
+      locate(name, nth);
+      document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
+    });
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  }));
+}
+editor.changed = () => {
+  located = null; // the rules moved: the caret selects its node again
+  showRules();
+};
+function markCurrent(button, on) {
+  if (on) button.setAttribute("aria-current", "true");
+  else button.removeAttribute("aria-current");
+}
+function markRule(name) {
+  marked = name;
+  for (const button of $("summary-rules").querySelectorAll("button")) markCurrent(button, button.dataset.name === name);
+}
+function locate(name, nth = 0) {
+  located = name || null; // "" : the graph has no node selected
+  markRule(located);
+  const rule = name && ruleOf(editor.value, name, nth);
+  if (!rule) return;
+  input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
+}
+["keyup", "click"].forEach((type) => input.addEventListener(type, () => {
+  const name = ruleAt(editor.value, input.selectionStart);
+  if (!name || name === located) return;
+  located = name;
+  markRule(name);
+  document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(name), "*");
+}));
 window.addEventListener("message", (event) => {
-  if (asksPlan(event, [...document.querySelectorAll("#graph iframe")])) {
+  const graphFrames = [...document.querySelectorAll("#graph iframe")];
+  const name = locateRequest(event, graphFrames);
+  if (name !== null) return locate(name);
+  const noted = rulesNoted(event, graphFrames);
+  if (noted) {
+    rulesNote = noted;
+    return showRules();
+  }
+  if (asksPlan(event, graphFrames)) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;
   }
@@ -1069,8 +1133,15 @@ function showGraph({ graph, tables }) {
     $("graph").replaceChildren();
     $("tab-graph").hidden = true;
     if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
+    rulesNote = {};
+    located = null;
+    marked = null;
+    showRules();
     return;
   }
+  rulesNote = {}; // the notes of the graph of the last query are not those of this one
+  located = null; // nothing is selected in a new graph
+  marked = null;
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });
   // The graph is often wider than the page: it can open in a tab of its own.
   if (graphUrl) URL.revokeObjectURL(graphUrl);
@@ -1082,6 +1153,7 @@ function showGraph({ graph, tables }) {
     $("graph").replaceChildren(...nodes);
     $("tab-graph").hidden = false;
   } else show("graph", ...nodes);
+  showRules();
 }
 
 // The caret goes where the log says that the query is wrong, if it is the query that ran.

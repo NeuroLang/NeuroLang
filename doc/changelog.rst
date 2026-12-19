@@ -32,10 +32,17 @@ Unreleased
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
-  the SPARQL queries its live relations sent to endpoints.  Clicking a node of
-  the graph marks the plans of its rule, and clicking a plan selects its node.
+  the SPARQL queries its live relations sent to endpoints.
   The empty output of a statement that shows a page is hidden, and a reply
   with no graph clears the Graph tab.
+  In the REPL the graph, the plans and the code are linked: clicking a node of
+  the graph marks the plans of its rule and selects the rule in the code box,
+  clicking a plan selects its node and rule, and the caret in a rule of the box
+  selects its node.
+  Under the *Summary* of an answer of the assistant, the rules are listed in
+  words (the comment line above each rule, else how the graph says the rule
+  combines its atoms), linked to the rule in the box and the node of the graph
+  the same way.  The faded nodes of the graph are less faded (opacity .35).
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
