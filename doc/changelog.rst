@@ -19,6 +19,14 @@ Unreleased
 
 **New features:**
 
+- Probabilistic queries on recursive predicates, such as the paths of a graph
+  of probabilistic edges, are solved by weighted model counting, as ProbLog
+  does: the SDD lineage of the recursive predicates is the least fixpoint of
+  their rules (see :ref:`probabilistic lifting <recursive-predicates>`).  The
+  lifted solvers decline them at once, ``flatten_query`` raising the new
+  ``RecursiveProgramError``, an ``UnsupportedSolverError``.  A rule that
+  negates a predicate of its own recursive component is still unsupported.
+
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
   POST.

@@ -263,6 +263,90 @@ the queries on the Bayesian networks of 2 to 10 binary variables of BLInD
 [Nafar2025]_ that the lifted solvers do not plan are declined in 0.3 to
 6 s.
 
+.. _recursive-predicates:
+
+Recursive predicates
+~~~~~~~~~~~~~~~~~~~~
+
+A query that depends on a recursive predicate, as ``path`` in
+
+.. code-block:: text
+
+   path(x, y) :- edge(x, y)
+   path(x, y) :- edge(x, z), path(z, y)
+   ans(x, y, PROB) :- path(x, y)
+
+with probabilistic ``edge`` facts, cannot be flattened into a union of
+conjunctive queries, which the lifted solvers need:
+:func:`~neurolang.datalog.expression_processing.flatten_query` raises
+``RecursiveProgramError``, an ``UnsupportedSolverError`` (and an
+``UnsupportedProgramError``), so that both lifted solvers decline it at once
+and weighted model counting solves it, as ProbLog does
+[DeRaedt2007]_ [Fierens2015]_.
+
+Let :math:`F` be the probabilistic facts of the program, taken as Boolean
+variables, :math:`\mathcal{B}` the Boolean functions of :math:`F`, and
+:math:`\varphi_P(t) \in \mathcal{B}` the lineage of the tuple :math:`t` of
+the recursive predicate :math:`P`: the worlds of the facts in which
+:math:`t \in P`. The solver
+
+1. gives each recursive predicate :math:`P` a step predicate :math:`P'`
+   with the rules of :math:`P`, whose bodies keep their atoms of
+   recursive predicates. Flattening :math:`P'(\bar x)` applies the rules of
+   :math:`P` once, to the atoms of the recursive predicates, which have no
+   rules in this view of the program and are left as atoms;
+2. builds one SDD manager and one solver of the provenance semiring of
+   lineages for the facts of all the steps and of the query;
+3. starts from :math:`\varphi^0_P(t) = \bot` for every :math:`P` and
+   every :math:`t`, and computes for all the recursive predicates at once
+   (a Jacobi iteration, so that mutually recursive predicates are solved)
+
+   .. math::
+
+      \varphi^{k+1} = T(\varphi^k), \qquad
+      T(\varphi)_P(t) = \bigvee_{\text{rules of } P}
+      \bigvee_{\text{groundings}} \bigwedge_{\text{atoms}} \ell,
+
+   where :math:`\ell` is the lineage of an atom of a fact, or
+   :math:`\varphi_Q(t')` for an atom of a recursive predicate :math:`Q`
+   (the join and the union of the semiring solver), until the SDD node of
+   every tuple is the same as in the previous round. The nodes of a
+   manager are canonical, so the node is the same exactly when the
+   function is. The manager is not minimised during the iteration;
+4. solves the query on the relations :math:`\varphi^\star` of the
+   fixpoint, and counts the weighted models of the lineage of each tuple
+   as for a query without recursion.
+
+*Convergence.* :math:`T` is monotone for the order
+:math:`\varphi \models \psi` of :math:`\mathcal{B}`, pointwise on the
+tuples, because it is built from conjunctions and disjunctions only, and
+:math:`\varphi^0 = \bot \models T(\varphi^0)`. The sequence
+:math:`\varphi^0 \models \varphi^1 \models \dots` is thus ascending, in a
+lattice that is finite: :math:`\mathcal{B}` has :math:`2^{2^{|F|}}`
+elements and the tuples are made of the constants of the program. It is
+constant from some round :math:`k`, and :math:`\varphi^k = T(\varphi^k)`
+is the least fixpoint of :math:`T` (Knaster–Tarski; Kleene's iteration).
+
+*Correctness.* In a world :math:`\omega` of the facts, the value of
+:math:`\varphi^k_P(t)` is the membership of :math:`t` in the :math:`k`-th
+application :math:`T_\omega^k(\emptyset)` of the immediate consequence
+operator of the deterministic program :math:`\omega`, by induction on
+:math:`k`: the operations of the semiring commute with the evaluation at
+:math:`\omega`. The least model of :math:`\omega` is the union of those
+sets, which is :math:`T_\omega^k(\emptyset)` for the same :math:`k` for
+all the worlds, the program being finite. So :math:`\varphi^\star_P(t)` is
+true exactly in the worlds whose least model contains :math:`t`, and the
+weighted model count of the lineage of a query on the relations
+:math:`\varphi^\star` is its probability under the semantics of
+probabilistic logic programs of [DeRaedt2007]_.
+
+A rule that negates a predicate of its own recursive component is not
+monotone, and the solver declines it with an ``UnsupportedSolverError``.
+A recursive predicate used by a non-recursive rule, or negated by the
+rule of another predicate, is solved as described: its fixpoint is
+computed before the query is solved. As in naive evaluation, the number of
+rounds is that of the longest derivation of a tuple.
+
 Operations of the lifted plans
 ------------------------------
 
@@ -3463,6 +3547,18 @@ References
 .. [Darwiche2011] A. Darwiche. *SDD: A new canonical representation of
    propositional knowledge bases*. In Proceedings of the 22nd International
    Joint Conference on Artificial Intelligence (IJCAI), 819–826, 2011.
+
+.. [DeRaedt2007] L. De Raedt, A. Kimmig and H. Toivonen. *ProbLog: A
+   probabilistic Prolog and its application in link discovery*. In
+   Proceedings of the 20th International Joint Conference on Artificial
+   Intelligence (IJCAI), 2462–2467, 2007.
+   https://www.ijcai.org/Proceedings/07/Papers/396.pdf
+
+.. [Fierens2015] D. Fierens, G. Van den Broeck, J. Renkens, D. Shterionov,
+   B. Gutmann, I. Thon, G. Janssens and L. De Raedt. *Inference and
+   learning in probabilistic logic programs using weighted Boolean
+   formulas*. Theory and Practice of Logic Programming, 15(3), 358–401,
+   2015. https://arxiv.org/abs/1304.6810
 
 .. [Fink2014] R. Fink and D. Olteanu. *A dichotomy for non-repeating
    queries with negation in probabilistic databases*. In Proceedings of
