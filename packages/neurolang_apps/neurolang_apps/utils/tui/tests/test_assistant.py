@@ -572,21 +572,29 @@ def test_the_warnings_of_the_assistants_run_are_shown_with_its_result(app):
 
 
 def test_the_warnings_of_an_ask_are_shown_when_its_result_is_shown_again(
-    app, monkeypatch
+    monkeypatch, tmp_path
 ):
     from neurolang.config import config
+    from neurolang.frontend import NeurolangPDL
     from neurolang_apps.utils.llm.tests.test_validation import cut_engine
 
+    monkeypatch.delenv("NEUROLANG_LLM_FEEDBACK_URL", raising=False)
     monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
-    cut_engine(app._nl)
+    console = Console(file=io.StringIO(), width=100)
+    app = InteractiveTuiApp(
+        cut_engine(NeurolangPDL()), TuiSettings(),
+        console=console, err_console=console,
+    )
+    (tmp_path / "llm.yaml").write_text(json.dumps(CONFIG))
+    app.assistant.config_path = str(tmp_path / "llm.yaml")
     script(app, (
         'Action: final_answer\nAction Input: {"query": '
         '"ans(x) :- C0(x)", "explanation": "c0"}'
     ))
-    app._run_line(".ask --react Which are C0?")
+    app.run_batch([".ask --react Which are C0?"])
     assert "cut" in output(app)
     before = len(output(app))
-    app._run_line(app.pending_input)
+    app.run_batch([app.pending_input])
     assert "not run again" in output(app)[before:]
     assert "cut" in output(app)[before:]
 
