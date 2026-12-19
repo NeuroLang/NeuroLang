@@ -1,7 +1,7 @@
 .. _changelog:
 
 Changelog
-==
+=========
 
 All notable changes to NeuroLang are documented here.
 

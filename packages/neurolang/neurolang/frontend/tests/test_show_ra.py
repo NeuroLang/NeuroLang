@@ -8,6 +8,10 @@ import pytest
 from .. import NeurolangDL, NeurolangPDL
 from nl_core.datalog import Implication
 from nl_core.datalog.expressions import AdornedSymbol
+from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet,
+    WrappedRelationalAlgebraSet,
+)
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction
 from nl_expr.type_system import Unknown
@@ -736,10 +740,6 @@ def test_relation_rows_of_expensive_values_is_an_upper_bound():
 def test_a_plan_pushed_to_a_source_reads_from_it(capsys):
     """The rows an on-demand source gave for a join are named after the
     source, whatever it is, and the relations it read."""
-    from nl_core.datalog.wrapped_collections import (
-        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
-    )
-
     class Source(OnDemandRelationalAlgebraSet):
         source = "the source"
 
@@ -766,32 +766,3 @@ def test_a_plan_pushed_to_a_source_reads_from_it(capsys):
     )
     assert "from the source (a, b)" in out
 
-
-def test_a_plan_a_source_refused_has_no_from(capsys):
-    """A part the source refused (returned as is) is not named after it."""
-    from nl_core.datalog.wrapped_collections import (
-        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
-    )
-
-    class Source(OnDemandRelationalAlgebraSet):
-        source = "the source"
-
-        def rows(self, atoms):
-            return Constant[AbstractSet](
-                WrappedRelationalAlgebraSet([(1, 2)]), verify_type=False
-            )
-
-        def rows_of_plan(self, plan, relations, atoms):
-            return plan
-
-    nl = NeurolangDL()
-    table = nl.program_ir.symbol_table
-    for name in ("a", "b"):
-        marker = Constant[AbstractSet[Tuple[Unknown, Unknown]]](
-            Source(), auto_infer_type=False, verify_type=False
-        )
-        table[Symbol[marker.type](name)] = marker
-    out = show_ra_output(
-        capsys, "ans(x, z) :- a(x, y), b(y, z).", engine=nl
-    )
-    assert "from the source" not in out

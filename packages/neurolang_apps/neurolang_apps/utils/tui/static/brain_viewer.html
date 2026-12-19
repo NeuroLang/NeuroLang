@@ -114,15 +114,19 @@ __TOKENS__
 </style>
 <script>
 /* Dark first, as tokens.css; the system's theme unless the page showing this
-   one sends its own (when framed, after the system's), and a mark when framed. */
+   one has its own (given on its html tag, or sent by the page showing it), and a
+   mark when framed. */
 (function () {
   var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
   var framed = parent !== window;
   if (framed) root.classList.add('framed');
   var follow = function () { root.dataset.theme = dark.matches ? 'dark' : 'light'; };
-  /* Framed, the theme the page sends later replaces this one. */
-  follow();
-  if (!framed) dark.addEventListener('change', follow);
+  /* The REPL sets the theme of the page when it builds its frame: only a page
+     with none follows the system's. */
+  if (!root.dataset.theme) {
+    follow();
+    dark.addEventListener('change', follow);
+  }
 })();
 </script>
 </head>
