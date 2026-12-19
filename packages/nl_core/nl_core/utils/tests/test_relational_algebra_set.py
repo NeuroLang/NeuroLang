@@ -166,12 +166,7 @@ def test_relational_algebra_ra_selection(ra_module):
 
 
 def test_selection_of_an_empty_set_keeps_its_arity(ra_module):
-    ras = ra_module.RelationalAlgebraSet(
-        ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection({0: 1})
-        .projection(0, 1, 2)
-    ) if False else ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection(
-        {0: 1}
-    )
+    ras = ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection({0: 1})
     assert ras.arity == 3
     assert ras.selection({0: 1}).arity == 3
     assert ras.selection_columns({0: 1}).arity == 3

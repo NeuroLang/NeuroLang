@@ -5,7 +5,6 @@
 import logging
 import operator as op
 from collections import Counter
-from types import MappingProxyType
 from typing import AbstractSet
 
 import numpy as np
@@ -748,8 +747,8 @@ def solve_succ_query_sdd_direct(
 
         SUCC[ P(x) ]
 
-    The recursive predicates the query depends on are solved by a least
-    fixpoint of their lineage, see :class:`RecursiveStepProgram`.
+    The recursive predicates the query depends on are solved by the least
+    fixpoint of their lineage.
     """
     program, steps, flat_steps = cpl_program, {}, []
     recursive = recursive_predicates(query_predicate, cpl_program)
@@ -759,6 +758,7 @@ def solve_succ_query_sdd_direct(
             flat_step, ra_step = _prepare_and_translate_query(
                 step_query, program
             )
+            check_monotone_step(flat_step, recursive)
             flat_steps.append(flat_step)
             steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
     flat_query, ra_query = _prepare_and_translate_query(
@@ -803,43 +803,41 @@ def solve_succ_query_sdd_direct(
 
 def recursive_predicates(query_predicate, program):
     """
-    The recursive predicates the query depends on.
-
-    Raises
-    ------
-    UnsupportedSolverError
-        When the head of a rule of a recursive predicate has a function
-        application or an aggregation, which generates new tuples for ever,
-        or when such a rule negates a recursive predicate, whose lineage
-        is then not monotone in the iteration of the recursive predicates
-        together.
+    The recursive predicates the query depends on. The head of their rules
+    must have no function application or aggregation, which would generate
+    new tuples for ever.
     """
-    conjunctive_query, _ = prepare_initial_query(query_predicate)
-    rules = reachable_code_from_query(
-        Implication(
-            FunctionApplication(Symbol.fresh(), ()), conjunctive_query
-        ),
-        program
-    ).formulas
+    rules = reachable_code_from_query(query_predicate, program).formulas
     recursive = set().union(*recursive_components(rules))
-    for rule in rules:
-        if rule.consequent.functor in recursive and (
-            any(
-                not isinstance(arg, (Symbol, Constant))
-                for arg in rule.consequent.args
-            ) or any(
-                isinstance(predicate, Negation) and recursive & {
-                    atom.functor for atom in extract_logic_atoms(predicate)
-                }
-                for predicate in extract_logic_predicates(rule.antecedent)
-            )
-        ):
-            raise UnsupportedSolverError(
-                "A function application or an aggregation in the head, or a "
-                "negation of a recursive predicate, in a recursive rule is "
-                "not supported."
-            )
+    if any(
+        not isinstance(arg, (Symbol, Constant))
+        for rule in rules if rule.consequent.functor in recursive
+        for arg in rule.consequent.args
+    ):
+        raise UnsupportedSolverError(
+            "A function application or an aggregation in the head of a "
+            "recursive rule is not supported."
+        )
     return recursive
+
+
+def check_monotone_step(flat_step, recursive):
+    """
+    The step of a recursive predicate, where the other predicates have
+    been flattened, must not negate a recursive predicate: iterating the
+    recursive predicates together would make true what a later round
+    makes false.
+    """
+    if any(
+        isinstance(predicate, Negation) and recursive & {
+            atom.functor for atom in extract_logic_atoms(predicate)
+        }
+        for predicate in extract_logic_predicates(flat_step)
+    ):
+        raise UnsupportedSolverError(
+            "A negation of a recursive predicate in the rules of a "
+            "recursive predicate is not supported."
+        )
 
 
 class RecursiveStepProgram:
@@ -854,7 +852,7 @@ class RecursiveStepProgram:
         self.program = program
         idb = program.intensional_database()
         self.steps = {predicate: Symbol.fresh() for predicate in recursive}
-        self._idb = MappingProxyType({
+        self._idb = {
             **{
                 predicate: predicate_rules
                 for predicate, predicate_rules in idb.items()
@@ -870,7 +868,7 @@ class RecursiveStepProgram:
                 ))
                 for predicate, step in self.steps.items()
             }
-        })
+        }
 
     def intensional_database(self):
         return self._idb
@@ -895,26 +893,12 @@ class RecursiveStepProgram:
 
 def solve_least_fixpoint(solver, step_queries):
     """
-    Least fixpoint of the lineage of the recursive predicates.
-
-    Starting from empty relations, the relational algebra queries of the
-    recursive predicates are solved by *solver* from the relations of the
-    previous round, until no tuple of any relation changes. The lineages
-    are SDD nodes, which are canonical in the manager of the solver: they
-    are equal when the nodes are. The nodes of a round are referenced
-    while they are the relations, and dereferenced when the next round
-    replaces them.
-
-    The relations of the fixpoint are left in the symbol table of the
-    solver, with numbered columns as those of the other relations.
-
-    Parameters
-    ----------
-    solver : SDDWMCSemiRingSolver
-        Solver whose symbol table the relations are set in.
-    step_queries : dict
-        For each recursive predicate, the relational algebra query of one
-        application of its rules and the columns of its result.
+    Least fixpoint of the lineage of the recursive predicates, by naive
+    evaluation: the relational algebra queries *step_queries* of the
+    predicates are solved by *solver* on the relations of the previous
+    round, from empty relations, until no lineage changes. SDD nodes are
+    canonical in the manager of the solver, so equal nodes are equal
+    lineages. The fixpoint is left in the symbol table of the solver.
     """
     def number_columns(provenance_set, columns):
         return solver.walk(NumberColumns(provenance_set, columns))
