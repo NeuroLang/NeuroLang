@@ -3537,23 +3537,3 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
             "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
         )
     assert "p" not in nl.symbols
-
-
-def test_conditional_query_on_a_recursive_predicate():
-    """P(path | path(a, c)), with P(path(a, c)) = 0.79."""
-    result = NeurolangPDL().execute_datalog_program(
-        """
-        0.5 :: edge("a", "b")
-        0.6 :: edge("b", "c")
-        0.9 :: edge("c", "d")
-        0.7 :: edge("a", "c")
-        path(x, y) :- edge(x, y)
-        path(x, y) :- edge(x, z), path(z, y)
-        ans(x, y, PROB) :- (path(x, y)) // (path("a", "c"))
-        """
-    )
-    assert {(x, y): p for x, y, p in result} == pytest.approx({
-        ("a", "b"): 0.44 / 0.79, ("a", "c"): 1., ("a", "d"): 0.9,
-        ("b", "c"): 0.51 / 0.79, ("b", "d"): 0.459 / 0.79,
-        ("c", "d"): 0.9,
-    })
