@@ -178,6 +178,29 @@ class TestPage:
             assert "var(--" in body and "#" not in body
         assert "'neurolang-theme'" in html
         assert "'neurolang-height'" in html
+
+    def test_a_theme_given_on_the_html_tag_is_kept(self, html):
+        """The REPL gives the theme of its page on the html tag of the frame:
+        the head script follows the system's only for a page with none."""
+        head = html.split("<script>")[1].split("</script>")[0]
+        node = shutil.which("node")
+        if node is None:
+            pytest.skip("no node")
+        script = (
+            "const mm = () => ({matches: true, addEventListener() {}});"
+            "const run = (theme) => {"
+            " global.matchMedia = mm; global.parent = global.window = {};"
+            " const root = {classList: {add() {}}, dataset: {}};"
+            " if (theme) root.dataset.theme = theme;"
+            " global.document = {documentElement: root};"
+            " new Function(process.argv[1])(); return root.dataset.theme; };"
+            "console.log(run('light'), run(''));"
+        )
+        out = subprocess.run(
+            [node, "-e", script, head], capture_output=True, text=True,
+            check=True,
+        ).stdout
+        assert out.split() == ["light", "dark"]
         assert "parent.postMessage" in html
 
     def test_the_page_is_laid_out_for_a_phone_as_for_the_repl(self, html):

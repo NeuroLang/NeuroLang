@@ -17,9 +17,9 @@ import io
 import logging
 import re
 from typing import Optional
-from unittest import mock
 
-from neurolang.frontend.show_ra import PlanDisplay, unadorned_name
+from neurolang.frontend.show_ra import unadorned_name
+from nl_core.datalog import Implication
 from neurolang_apps.utils import sparql_endpoint
 from neurolang_apps.utils.tui.app import log_written
 from neurolang_apps.utils.tui.commands import command
@@ -29,7 +29,11 @@ from neurolang_apps.utils.tui.session import no_last_query, rerun_last_query
 # What the plans printed by ``.ra`` are made of: the title of a block of
 # them, between rules.
 TITLE = ("── ", " ──")
-QUERY = re.compile(r"^(.*?): ((?:PREFIX|SELECT) .*)$")
+# A query sent, logged by sparql_endpoint: its endpoint, rows or refusal and
+# time, then its text.
+QUERY = re.compile(
+    r"^SPARQL (\S+: (?:\d+ rows|refused) in [\d.]+ s)(?: \(.*?\))?: (.*)$"
+)
 # What the page tells of the plans, before them.
 PLANS_INTRO = (
     "Each box shows how the engine computed one rule; the number is how "
@@ -55,25 +59,18 @@ class PlanChunks:
     def flush(self):
         """Nothing is buffered."""
 
-    def recording(self, print_rule):
-        """Return *print_rule* of :class:`PlanDisplay` that starts a chunk
-        for each rule it prints, named for the predicate it defines, as the
-        graph names it (a rule of the magic sets filters the rows of one:
-        no node has its name)."""
-
-        def record(display, rule, *args, **kwargs):
-            if rule is not None:
-                functor = getattr(
-                    getattr(display.display_expression(rule), "consequent",
-                            None), "functor", None,
-                )
-                self.chunks.append((
-                    None if functor is None else unadorned_name(functor.name),
-                    [],
-                ))
-            return print_rule(display, rule, *args, **kwargs)
-
-        return record
+    def recording(self, rule):
+        """Start a chunk for *rule*, as displayed, named for the predicate
+        its head defines, as the graph names it (a rule of the magic sets
+        filters the rows of one: no node has its name); none if the head
+        is not a name."""
+        name = None
+        if isinstance(rule, Implication):
+            try:
+                name = unadorned_name(rule.consequent.functor.name)
+            except NotImplementedError:  # an adorned constant
+                pass
+        self.chunks.append((name, []))
 
     def blocks(self):
         """Return ``(predicate, title, lines)`` of each block printed: the
@@ -157,6 +154,7 @@ _STYLE = """
 .evaluation pre { margin: 0; white-space: pre-wrap;
   font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .evaluation summary pre { display: inline; }
+.step[data-predicate] summary { cursor: pointer; }
 .step { border: 1px solid var(--edge); border-radius: 6px; margin: .4rem 0;
   padding: .3rem .6rem; }
 .step.selected { border: 2px solid var(--rule-b); padding: calc(.3rem - 1px)
@@ -207,7 +205,8 @@ def evaluation_blocks(plans: PlanChunks, records: list) -> str:
         sections.append(
             "<h2>SPARQL queries sent to endpoints</h2><p>The endpoint "
             "answered the steps of the plans that read <code>from "
-            f"ENDPOINT (…)</code>.</p>{sparql_html(records)}"
+            "ENDPOINT (…)</code>; each query is shortened to the "
+            f"<code>log_characters</code> of its endpoint.</p>{sparql_html(records)}"
         )
     return "".join(sections) + "</div>"
 
@@ -218,12 +217,11 @@ def plan_output(app) -> Optional[str]:
     failed, the error is reported."""
     plans, log = PlanChunks(), io.StringIO()
     options = dataclasses.replace(app.settings.ra_options, analyze=True)
+    options = dataclasses.replace(options, on_rule=plans.recording)
     with contextlib.redirect_stdout(plans), log_written(
         sparql_endpoint.LOG,
         logging.DEBUG,
         log,
-    ), mock.patch.object(
-        PlanDisplay, "print_rule", plans.recording(PlanDisplay.print_rule),
     ):
         rerun_last_query(app, show_ra=options)
     if app.failed:
@@ -233,7 +231,9 @@ def plan_output(app) -> Optional[str]:
 
 def plan_page(app) -> Optional[str]:
     """Return the page of the plan of the last query of *app*, None if it
-    could not be run."""
+    could not be run or there is none."""
+    if no_last_query(app):
+        return None
     blocks = plan_output(app)
     if blocks is None:
         return None
