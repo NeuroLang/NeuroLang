@@ -33,6 +33,7 @@ assistant:
 # The comment lines the assistant writes above the rules of its query.
 comments:
   max_chars: 400          # the longest comment kept
+  max_words: 40           # the most words the assistant is told to use
 
 # The ontologies loaded in a session (.ontology ... --description TEXT): the
 # description of one the assistant reads is cut at that many characters.
@@ -53,6 +54,7 @@ mcp:
   list_answers: 20        # answers list_answers gives, at most
   answer_rows: 20         # rows of each result a final answer returns
   answer_images: 2        # glass brains a final answer returns, at most
+  explain_plan: true      # the plan of the answer's query (it runs the query once more, bounded as a query)
   # Characters of the text of a repl or tool result: a longer one is cut,
   # saying how to narrow it. Claude Code's limit is 25,000 tokens (about
   # 100,000 characters): this leaves a full list_predicates whole.

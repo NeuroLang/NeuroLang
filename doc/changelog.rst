@@ -29,6 +29,16 @@ Unreleased
   the system's theme, or the REPL's when it is shown in the Brain tab, where
   it has no card of its own and tells its height as the theme is sent.
 
+- The MCP server's answers explain how the result was found: ``graph.html``
+  now has the query step by step, each rule with a sentence on how it
+  contributes over its text, linked to the graph, and the plan of each
+  rule as ``.plan`` shows it (each ``final_answer`` runs the query a second
+  time for it, in a child process bounded like a query;
+  ``mcp.explain_plan: false`` leaves it out), and the interactive viewer shows
+  that page under the image; an answer without a brain image has that page
+  for its viewer, and every answer asks the client to give the user the viewer,
+  the query and the citations.
+
 - ``.describe [QUERY]`` and the *Describe* button describe what is in the query
   box, keeping its own ``%`` comment lines, and each sentence of the summary
   links to the rules it talks about, in the box, the rule list and the graph.

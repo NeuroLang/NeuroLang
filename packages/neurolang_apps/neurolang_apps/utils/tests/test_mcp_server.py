@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import html
 import re
 
 import pytest
@@ -14,6 +15,7 @@ pytest.importorskip("mcp")
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.cli import main  # noqa: E402
 from neurolang_apps.utils.llm import AssistantConfig  # noqa: E402
+from neurolang_apps.utils.llm import validation  # noqa: E402
 from neurolang_apps.utils.mcp_server import McpSession, server  # noqa: E402
 from neurolang_apps.utils.tui import nifti  # noqa: E402
 
@@ -562,20 +564,24 @@ class TestFinalAnswer:
         result = _answer(session)
         assert not result.is_error
         text = _said(result)
-        assert text.startswith(
-            "## Answer a1: who is over 4?\n\nWho is over 4."
-        )
+        assert text.startswith("## Answer a1: who is over 4?\n\nWho is over 4.")
+        assert "\n\nWho is over 4.\n\n### Query" in text
+        assert "\n### How to cite NeuroLang\n" in text
+        assert text.index("### Files") < text.index("_In your reply")
         assert "### Query\n```datalog\n% over 4\nolder(n) :- person(n, a), " \
             "(a > 4)\n% the older\nans(n) :- older(n)\n```" in text
         assert "### Result (2 rows)\n| n |\n|---|\n| bob |\n| carol |" in text
         assert "### Files\n- [Rows (CSV)](file://" in text
+        assert "\n- [Rows (CSV)](file://" in text
         assert result.structured_content["markdown"] == text
         assert set(result.structured_content) == {
             "id", "markdown", "links", "rows",
         }
         assert result.structured_content["rows"] == {"ans": 2}
         links = result.structured_content["links"]
-        assert {"query", "rows", "graph"} <= set(links)
+        # a result with no brain has no viewer: its explanation is the graph
+        assert {"graph", "query", "rows"} <= set(links)
+        assert "viewer" not in links
         folder = next(tmp_path.glob("*/a1"))
         assert "% over 4" in (folder / "query.dl").read_text()
         assert "bob" in (folder / "rows.csv").read_text()
@@ -761,7 +767,9 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     assert "Interactive viewer" in index
     heading = "a1: Which voxels have a weight?"
     assert f"<h1>{heading}</h1>" in (folder / "graph.html").read_text()
-    assert heading in (folder / "view.html").read_text()
+    view = (folder / "view.html").read_text()
+    assert heading in view and 'id="explanation-frame"' in view
+    assert "How the query works" in html.unescape(view)
     assert (folder / "query.dl").read_text().startswith(
         f"% {heading}\n% The weights.\n% the weight of each voxel\n"
     )
@@ -776,6 +784,115 @@ def test_an_answer_of_voxels_has_its_glass_brain_and_viewer(
     )
     assert result.structured_content["id"] == "a2"
     assert not [c for c in result.content if c.type == "image"]
+
+
+def _plan_runs(monkeypatch, error=None):
+    """Count the plans run in a bounded child process, run here to be
+    counted (or failing with *error*, as a child over its limits does)."""
+    from neurolang_apps.utils import mcp_server
+
+    runs = []
+    explain = mcp_server.explanation_page
+
+    def explanation_page(*args, bound):
+        def run(function):
+            runs.append(1)
+            if error:
+                raise error
+            return function()
+
+        return explain(*args, bound=run)
+
+    monkeypatch.setattr(mcp_server, "explanation_page", explanation_page)
+    return runs
+
+
+@pytest.mark.skipif(not validation.can_fork(), reason="needs fork")
+def test_an_answer_explains_itself_in_its_graph_page(session, monkeypatch):
+    runs = _plan_runs(monkeypatch)
+    result = _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "How the query works" in page and "Who is over 4." in page
+    found = re.findall(
+        r'<button type="button" data-predicate="(\w+)">'
+        r'<span class="say">([^<]*)</span>', page,
+    )
+    assert found == [("older", "over 4"), ("ans", "the older")]
+    assert re.findall(r'class="step" open data-predicate="(\w+)"', page) \
+        == ["older"]
+    assert len(runs) == 1
+    assert result.structured_content["rows"] == {"ans": 2}
+    assert list(result.structured_content["links"]) == [
+        "rows", "graph", "query", "index",
+    ]
+
+
+def _plan_pids(monkeypatch, tmp_path):
+    """Record the process in which each plan is run, in a file, as the plan
+    may run in a child process."""
+    from neurolang_apps.utils.tui import query_plan
+
+    plan = query_plan.plan_output
+    pids = tmp_path / "pids"
+
+    def plan_output(app):
+        with pids.open("a") as stream:
+            stream.write(f"{os.getpid()}\n")
+        return plan(app)
+
+    monkeypatch.setattr(query_plan, "plan_output", plan_output)
+    return pids
+
+
+@pytest.mark.skipif(not validation.can_fork(), reason="needs fork")
+def test_the_plan_is_run_in_a_real_child_process(
+    session, monkeypatch, tmp_path
+):
+    pids = _plan_pids(monkeypatch, tmp_path)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert 'class="step"' in page
+    (child,) = map(int, pids.read_text().split())
+    assert child != os.getpid()
+
+
+def test_the_plan_is_never_run_in_a_thread(session, monkeypatch, tmp_path):
+    """Where no child can be forked, the answer has no plan."""
+    monkeypatch.setattr(validation, "can_fork", lambda: False)
+    pids = _plan_pids(monkeypatch, tmp_path)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "How the query works" in page and 'class="step"' not in page
+    assert not pids.exists()
+
+
+def test_an_answer_whose_explanation_fails_has_its_graph(
+    session, monkeypatch
+):
+    from neurolang_apps.utils import mcp_server
+
+    def failing(*args, **kwargs):
+        raise ValueError("no explanation")
+
+    monkeypatch.setattr(mcp_server, "explanation_page", failing)
+    result = _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "<h1>a1: who is over 4?</h1>" in page
+    assert "How the query works" not in page
+    assert "graph" in result.structured_content["links"]
+
+
+def test_an_answer_without_plan_does_not_run_its_query_again(
+    tmp_path, monkeypatch
+):
+    session = McpSession(
+        "", _engine, results_dir=tmp_path, limits={"explain_plan": False}
+    )
+    runs = _plan_runs(monkeypatch)
+    _answer(session)
+    page = (session.store.folder("a1") / "graph.html").read_text()
+    assert "How the query works" in page and "data-predicate=\"older\"" in page
+    assert "class=\"step\"" not in page and not runs
 
 
 def test_the_index_links_the_files_of_each_answer_in_order(session):

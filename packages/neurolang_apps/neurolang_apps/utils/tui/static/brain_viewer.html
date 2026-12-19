@@ -95,6 +95,9 @@ __TOKENS__
   #readout b { color: var(--strong); font-weight: 600; }
   #message { color: var(--error); margin: 0; }
   #message:empty { display: none; }
+  #explanation { padding-block: .75rem; }
+  #explanation > summary { font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+  #explanation-frame { display: block; width: 100%; border: 0; margin-top: .5rem; }
   #colorbars canvas { display: block; max-width: 100%; }
   .colorbar-name { display: block; color: var(--soft); margin-top: 4px; cursor: pointer; }
   #network { margin: 8px 0; color: var(--soft); }
@@ -257,6 +260,7 @@ __TOKENS__
 <p id="message"></p>
 </section>
 </div>
+__EXPLANATION__
 </main>
 <script id="viewer-data" type="application/json">__DATA__</script>
 <script>

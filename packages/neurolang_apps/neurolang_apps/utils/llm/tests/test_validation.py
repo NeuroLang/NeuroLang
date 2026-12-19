@@ -10,6 +10,7 @@ from ..examples import Example
 from ..validation import (
     _undefined_predicates,
     arity_errors,
+    can_fork,
     check_query,
     run_preview,
 )
@@ -507,6 +508,26 @@ def test_previews_without_fork_run_in_a_thread(nl, monkeypatch):
     assert preview.ok and preview.rows == 4
 
 
+@pytest.mark.skipif(not can_fork(), reason="needs fork")
+def test_a_child_without_fork_is_not_run_in_a_thread_if_not_wanted(
+    monkeypatch
+):
+    from .. import validation
+
+    import errno
+    import os
+
+    def no_memory():
+        raise OSError(errno.ENOMEM, "Cannot allocate memory")
+
+    monkeypatch.setattr(os, "fork", no_memory)
+    ran = []
+    with pytest.raises(OSError):
+        validation.in_child(lambda: ran.append(1), 20, 4096, thread=False)
+    assert not ran
+    assert validation.in_child(lambda: 5, 20, 4096) == 5
+
+
 def test_a_predicate_the_engine_leaves_out_is_not_available(nl):
     """The assistant is told that a predicate the engine leaves out (the
     browser's, see ``WebRepl``) is not available, not that it is
@@ -568,6 +589,9 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
     monkeypatch.setattr(neurolang_apps, "BLAS_FORK_SAFE", False)
     monkeypatch.setattr(validation, "_accelerate", lambda: True)
     assert validation.in_child(os.getpid, 20, 4096) == os.getpid()
+    assert not validation.can_fork()
+    monkeypatch.setattr(validation, "_accelerate", lambda: False)
+    assert validation.can_fork() == hasattr(os, "fork")
 
 
 def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):

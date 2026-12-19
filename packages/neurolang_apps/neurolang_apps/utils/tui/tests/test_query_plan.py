@@ -2,6 +2,7 @@
 
 
 import re
+from html.parser import HTMLParser
 
 import pytest
 
@@ -10,9 +11,36 @@ pytest.importorskip("rich")
 
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
-    PlanChunks, evaluation_blocks, plan_blocks, plan_page
+    PlanChunks, evaluation_blocks, explanation_page, plan_blocks, plan_page,
+    words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
+
+
+class _Buttons(HTMLParser):
+    """The ``(data-predicate, text)`` of the buttons of a page."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.found, self._open = [], None
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "button":
+            self._open = [dict(attrs).get("data-predicate"), ""]
+            self.found.append(self._open)
+
+    def handle_data(self, data):
+        if self._open:
+            self._open[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "button":
+            self._open = None
+
+
+def buttons(page):
+    return [tuple(found) for found in _Buttons(page).found]
 
 
 def printed(text, predicate=None):
@@ -116,6 +144,123 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
     names = re.findall(r'class="step" open data-predicate="([^"]*)"', page)
     assert "magic_mentions" in names and not any("^" in n for n in names)
     assert "graph-select" in page and "data-predicate" in page
+
+
+COMMENTED = (
+    "% the <b>older</b>\nolder(n) :- person(n, a), (a > 4)\n"
+    "ans(n) :- older(n)\n% the answer\nans2(n) :- older(n)"
+)
+
+
+def test_the_words_are_a_step_per_rule_with_its_comment_over_its_text():
+    page = words_html("Who & why.", COMMENTED)
+    assert '<p class="idea">Who &amp; why.</p>' in page
+    found = buttons(page)
+    assert [name for name, _ in found] == ["older", "ans", "ans2"]
+    assert found[0][1] == (
+        "the <b>older</b>older(n) :- person(n, a), (a > 4)"
+    )
+    # the rule without a comment has its text only
+    assert found[1][1] == "ans(n) :- older(n)"
+    assert "<b>" not in page and words_html("", "") == ""
+    assert [name for name, _ in buttons(words_html("Why.", "a(x)"))] == ["a"]
+
+
+def test_a_commented_out_rule_is_no_description_and_no_name_no_attribute():
+    page = words_html("", "% old(x) :- foo(x)\nans(x) :- p(x)")
+    assert buttons(page) == [("ans", "ans(x) :- p(x)")]
+    page = words_html("", "% about it\n(x) :- p(x)")
+    assert buttons(page) == [(None, "about it(x) :- p(x)")]
+
+
+class _App:
+    failed = False
+
+
+def _toy_app(monkeypatch, plan):
+    from neurolang_apps.utils.tui import query_plan
+
+    monkeypatch.setattr(
+        query_plan, "last_query_page",
+        lambda app, title="", extra="", before="": (
+            f"<h1>{title}</h1>{before}<svg></svg>{extra}"
+        ),
+    )
+    monkeypatch.setattr(query_plan, "plan_output", plan)
+    return query_plan
+
+
+def _run(function):
+    return function()
+
+
+def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
+    _toy_app(monkeypatch, lambda app: "<div class=evaluation>RA</div>")
+    page = explanation_page(
+        _App(), "Why.", COMMENTED, title="T", bound=_run
+    )
+    assert page.startswith("<h1>T</h1>")
+    # the steps come under the title, before the graph, then the plan
+    assert page.index("How the query works") < page.index("<svg>")
+    assert page.index("<svg>") < page.index("RA")
+
+
+def test_an_explanation_page_stands_without_its_plan(monkeypatch):
+    calls = []
+
+    def failing(app):
+        calls.append(app)
+        raise ValueError("no plan")
+
+    _toy_app(monkeypatch, failing)
+    page = explanation_page(_App(), "Why.", COMMENTED, bound=_run)
+    assert "How the query works" in page
+    assert "<div class=evaluation>" not in page
+    _toy_app(monkeypatch, lambda app: None)
+    assert "RA" not in explanation_page(_App(), "", COMMENTED, bound=_run)
+    _toy_app(monkeypatch, failing)
+    explanation_page(_App(), "", COMMENTED, plan=False, bound=_run)
+    assert len(calls) == 1
+
+
+def test_an_explanation_page_runs_its_plan_as_bound(monkeypatch):
+    _toy_app(monkeypatch, lambda app: "<div>RA</div>")
+    bound = []
+
+    def refusing(function):
+        bound.append(function)
+        raise RuntimeError("over its limits")
+
+    page = explanation_page(_App(), "Why.", COMMENTED, bound=refusing)
+    assert len(bound) == 1 and "RA" not in page
+    assert "How the query works" in page
+    assert "RA" in explanation_page(_App(), "Why.", COMMENTED, bound=_run)
+
+
+def test_an_explanation_page_without_its_graph_raises(monkeypatch):
+    query_plan = _toy_app(monkeypatch, lambda app: "<div>RA</div>")
+
+    def failing(app, *args, **kwargs):
+        raise ValueError("no graph")
+
+    monkeypatch.setattr(query_plan, "last_query_page", failing)
+    with pytest.raises(ValueError):
+        explanation_page(_App(), "Why.", COMMENTED, bound=_run)
+
+
+def test_a_plan_run_leaves_the_failed_flag_as_it_was(monkeypatch):
+    app = _App()
+
+    def failing(app):
+        app.failed = True
+        raise ValueError("no plan")
+
+    _toy_app(monkeypatch, failing)
+    explanation_page(app, "Why.", COMMENTED, bound=_run)
+    assert app.failed is False
+    _toy_app(monkeypatch, lambda app: setattr(app, "failed", True))
+    explanation_page(app, "Why.", COMMENTED, bound=_run)
+    assert app.failed is False
 
 
 def test_a_block_has_the_predicate_of_its_chunk_only_when_it_starts_it():
