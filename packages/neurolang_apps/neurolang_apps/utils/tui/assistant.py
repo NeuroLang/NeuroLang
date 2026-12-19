@@ -651,33 +651,21 @@ def _with_agent(app, use):
     return None
 
 
-def _last_query_or_usage(app, arg: str, usage: str):
-    """Return the last query, or None after telling why not: *arg* is not
-    empty, or no query has run."""
-    if arg.strip():
-        app.failed = True
-        app.console.print(f"[yellow]Usage: {usage}[/yellow]")
-    elif app.last_query is None or app.results_query is not app.last_query:
-        app.failed = True
-        app.console.print(
-            "[yellow]Run a query first"
-            + ("." if app.last_query is None else
-               " (the last one failed).") + "[/yellow]"
-        )
-    else:
-        return app.last_query[0]
-    return None
-
-
 @command(
     ".explain", "Read the last query in English with the assistant",
     ".explain",
 )
 def cmd_explain(app, arg: str) -> None:
     """Print the last query that ran, translated into English."""
-    program = _last_query_or_usage(app, arg, ".explain")
-    if program is None:
+    if arg.strip():
+        app.failed = True
+        app.console.print("[yellow]Usage: .explain[/yellow]")
         return
+    if app.last_query is None:
+        app.failed = True
+        app.console.print("[yellow]Run a query first.[/yellow]")
+        return
+    (program,) = app.last_query
     english = _with_agent(app, lambda agent: agent.explain(program))
     if english is not None:
         app.console.print(Text("Reads as: " + english, style="dim italic"))
@@ -691,7 +679,15 @@ def _described_text(app, arg: str):
 
     text = arg.strip()
     if not text:
-        return _last_query_or_usage(app, "", ".describe")
+        if app.last_query is None or app.results_query is not app.last_query:
+            app.failed = True
+            app.console.print(
+                "[yellow]Run a query first"
+                + ("." if app.last_query is None else
+                   " (the last one failed).") + "[/yellow]"
+            )
+            return None
+        return app.last_query[0]
     try:
         app._nl.datalog_parser(text)
     except Exception as exc:  # the text is not a query: no request
@@ -720,16 +716,17 @@ def cmd_describe(app, arg: str) -> None:
         program.split() == app.last_query[0].split()
     )
     question = state.last_run[0] if ran else ""
-    result = _with_agent(
-        app, lambda agent: agent.describe(program, question)
+    used = _with_agent(
+        app, lambda agent: (agent.describe(program, question), agent.provider)
     )
-    if result is None:
+    if used is None:
         return
+    result, provider = used
     if app.agent_events:
         app.agent_events(_done_event(result))
     _show_summary(app, result)
     _show_usage(app, result)
-    state.last_usage = (result, state.provider_config())
+    state.last_usage = (result, provider)
     if result.commented:
         app.pending_input = result.commented
         _show_prompt_hint(app, False)

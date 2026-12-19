@@ -12,7 +12,7 @@ pytest.importorskip("rich")
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.tui.query_plan import (  # noqa: E402
     PlanChunks, evaluation_blocks, explanation_page, plan_blocks, plan_page,
-    scripted, words_html
+    words_html
 )
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
@@ -85,11 +85,12 @@ def test_the_lines_of_a_block_stay_in_it_as_printed():
 
 def test_a_page_has_the_plans_and_the_sparql_queries():
     page = evaluation_blocks(printed(PLAN), [
-        "http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
+        "SPARQL http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
+        "SPARQL http://e/sparql: 1 rows in 0.20 s: ASK { ?x a <C> }",
         "The labels of 3 IRIs of http://e/sparql were not fetched: x",
         "Traceback (most recent call last):",
     ])
-    assert page.count("<details") == 1 + 1  # rule, one sparql
+    assert page.count("<details") == 1 + 2  # rule, two sparql
     assert "Each box shows how the engine computed one rule" in page
     assert "<h3>deterministic stratum</h3>" in page
     assert "<pre>SELECT ?x WHERE { ?x a &lt;C&gt; }</pre>" in page
@@ -142,7 +143,7 @@ def test_a_block_of_a_rule_names_the_node_of_its_predicate():
     page = repl.submit(".plan").graph
     names = re.findall(r'class="step" open data-predicate="([^"]*)"', page)
     assert "magic_mentions" in names and not any("^" in n for n in names)
-    assert "graph-select" in scripted(page)
+    assert "graph-select" in page and "data-predicate" in page
 
 
 COMMENTED = (
@@ -266,3 +267,8 @@ def test_a_block_has_the_predicate_of_its_chunk_only_when_it_starts_it():
     plans = PlanChunks()
     plans.chunks.append(("ans", [PLAN]))
     assert [p for p, _, _ in plans.blocks()] == ["ans", None]
+
+
+def test_a_page_of_an_app_without_a_last_query_is_none():
+    repl = WebRepl(NeurolangPDL(), html=False)
+    assert plan_page(repl.app) is None

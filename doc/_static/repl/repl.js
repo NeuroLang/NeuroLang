@@ -25,7 +25,7 @@ import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
 import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
-import { codeOf, ruleAt, ruleOf, rules } from "./rules.js";
+import { codeOf, ruleAt, ruleOf, rules, withoutCommands } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -105,7 +105,7 @@ function hideSummary() {
 }
 // The commands that keep the summary above the box: the assistant's, and the plan (the describe command puts a new one).
 // Describe sends the text of the box under its command, to describe it.
-const isDescribe = (text) => [SETTINGS.summary.describe_command].some((cmd) => text === cmd || text.startsWith(`${cmd}\n`) || text.startsWith(`${cmd} `));
+const isDescribe = (text) => /^\.describe\b/.test(text);
 const keepsSummary = (text) => /^\.(ask|llm)/.test(text) || text === SETTINGS.graph.plan_command || isDescribe(text);
 // The commands of the assistant: a failure of one leaves the last result as it was.
 const ofAssistant = (text) => /^\.(ask|llm|explain|refine)\b/.test(text) || isDescribe(text);
@@ -1176,6 +1176,7 @@ function showGraph({ graph, tables }) {
     if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
     rulesNote = {};
     located = null;
+    marked = null;
     showRules();
     return;
   }
@@ -1461,8 +1462,8 @@ $("format").addEventListener("click", () => {
   $("format").closest("details").open = false;
 });
 $("explain").addEventListener("click", () => {
-  const text = editor.value.trim();
-  run(text ? `${SETTINGS.summary.describe_command}\n${text}` : SETTINGS.summary.describe_command);
+  const text = withoutCommands(editor.value); // a dot-command under .describe would run, not be described
+  run(text ? `.describe\n${text}` : ".describe");
 });
 // A menu (Docs, More, the Download of a table) closes with Escape, which gives the focus back to its
 // button, and with a click anywhere else.

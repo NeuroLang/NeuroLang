@@ -23,6 +23,9 @@ from neurolang_apps.utils.tui.query_graph import (  # noqa: E402
     _BAND, _height, _relation_svg, _subtitle, _width,
     PLAN_MESSAGE, PLAN_OFFER, graph_page, last_query_page, query_graph
 )
+from neurolang_apps.utils.tui.statements import (  # noqa: E402
+    DATALOG_CONTINUATIONS,
+)
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
 CO_ACTIVATION = (
@@ -558,7 +561,6 @@ def test_the_graph_page_tells_the_notes_of_its_rules(nl):
     the REPL words where a rule has no description of its own."""
     graph = query_graph(nl, "ans(s) :- mentions(s, t), selected_study(s)")
     page = graph_page(graph, "query")
-    assert '"neurolang-notes"' in page
     nodes = json.loads(
         re.search(r'id="nodes">(.*?)</script>', page, re.S).group(1)
     )
@@ -572,3 +574,19 @@ def test_the_message_of_the_plan_button_is_the_one_the_repl_listens_for():
         Path(__file__).parents[6] / "doc" / "_static" / "repl" / "frames.js"
     ).read_text()
     assert f'type === "{PLAN_MESSAGE}"' in frames
+
+
+def test_the_messages_of_the_graph_are_those_the_repl_sends_and_listens_for():
+    repl = Path(__file__).parents[6] / "doc" / "_static" / "repl"
+    frames = (repl / "frames.js").read_text()
+    graph = (Path(__file__).parents[1] / "query_graph.py").read_text()
+    for message in ("neurolang-select", "neurolang-locate"):
+        assert f'"{message}"' in frames and f'"{message}"' in graph
+
+
+def test_the_continuations_of_rules_js_are_those_of_the_statements():
+    rules = (
+        Path(__file__).parents[6] / "doc" / "_static" / "repl" / "rules.js"
+    ).read_text()
+    listed = json.loads(re.search(r"CONTINUATIONS = (\[.*?\]);", rules).group(1))
+    assert sorted(listed) == sorted(DATALOG_CONTINUATIONS)

@@ -9,7 +9,7 @@ import operator
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import AbstractSet
+from typing import AbstractSet, Callable, Optional
 
 import numpy as np
 
@@ -96,11 +96,15 @@ class ShowRAOptions:
         If True, the query is run and every node of each plan is
         annotated with the number of rows it produced, as SQL's
         ``EXPLAIN ANALYZE`` does.
+    on_rule : callable, optional
+        Called with each rule, as displayed, just before its block is
+        printed.
 
     """
 
     collapse: bool = True
     analyze: bool = False
+    on_rule: Optional[Callable] = None
 
 
 def show_ra_options(show_ra):
@@ -403,6 +407,8 @@ class PlanDisplay:
         """
         fresh_map = dict(fresh_map or {})
         if rule is not None:
+            if self.options.on_rule:
+                self.options.on_rule(self.display_expression(rule))
             fresh_map.update(conditional_division_names(rule))
             print(f"── rule {self.rule_text(rule, fresh_map)} ──")
         for note in notes:
@@ -799,7 +805,6 @@ class ShowRAChaseMixin:
         asked = {
             id(rows): key
             for key, rows in self._shared_cache("pushed_rows").items()
-            if rows is not key[1]  # a part the source refused is kept as is
         }
         names = {}
         for node in plan_nodes(pushed):

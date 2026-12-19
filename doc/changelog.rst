@@ -1,7 +1,7 @@
 .. _changelog:
 
 Changelog
-==
+=========
 
 All notable changes to NeuroLang are documented here.
 
@@ -42,7 +42,13 @@ Unreleased
 - ``.describe [QUERY]`` and the *Describe* button describe what is in the query
   box, keeping its own ``%`` comment lines, and each sentence of the summary
   links to the rules it talks about, in the box, the rule list and the graph.
-  ``.explain`` refuses a last query that failed.
+  The *Summary* of an answer of the assistant, now *In plain words*, lists the
+  rules in words (the comment line above each rule, else how the graph says the
+  rule combines its atoms), linked to the rule in the box and the node of the
+  graph the same way.  *In plain words* says it is written by the assistant and
+  can be wrong, and a failed *Describe* keeps the previous result in the page.
+  The comment prompts (the First, Then, Finally story) also apply to the
+  comments of ``.ask``.
 
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
@@ -54,14 +60,7 @@ Unreleased
   the graph marks the plans of its rule and selects the rule in the code box,
   clicking a plan selects its node and rule, and the caret in a rule of the box
   selects its node.
-  The *Summary* of an answer of the assistant, now *In plain words*, lists the
-  rules in words (the comment line above each rule, else how the graph says the
-  rule combines its atoms), linked to the rule in the box and the node of the
-  graph the same way.  The faded nodes of the graph are less faded (opacity .35).
-  *In plain words* says it is written by the assistant and can be wrong, and a
-  failed *Describe* keeps the previous result in the page.
-  The comment prompts (the First, Then, Finally story) also apply to the
-  comments of ``.ask``.
+  The faded nodes of the graph are less faded (opacity .35).
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
