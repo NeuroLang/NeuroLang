@@ -54,13 +54,12 @@
   // the layers are drawn in and the settings of each layer.
   var viewer = {layers: [], luts: {}, state: null, nv: null};
 
-  /* The theme: that the page showing this one sends (see frame_hooks.js),
-   * else the system's. The image is drawn on white in the light theme and
+  /* The theme, the attribute data-theme of the html tag: that the page showing
+   * this one gives or sends (see frame_hooks.js), else the system's, which
+   * the head script of the page sets. The image is drawn on white in the light theme and
    * on black in the dark one; the other colours are those of the page. */
   function isLight() {
-    var chosen = document.documentElement.dataset.theme;
-    return chosen ? chosen === 'light' :
-      matchMedia('(prefers-color-scheme: light)').matches;
+    return document.documentElement.dataset.theme === 'light';
   }
 
   function backColor() {

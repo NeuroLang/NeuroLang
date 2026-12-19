@@ -23,6 +23,12 @@ Unreleased
   the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
   instead of ``Table(columns=[...])``.
 
+- Brain viewer: the page is laid out as the REPL, in its colours
+  (``tokens.css``): a card of controls beside a card of views when the page
+  is wide, the image first and fields of a touch size on a phone.  It takes
+  the system's theme, or the REPL's when it is shown in the Brain tab, where
+  it has no card of its own and tells its height as the theme is sent.
+
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
   POST.
