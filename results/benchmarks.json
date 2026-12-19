@@ -1,6 +1,6 @@
 {
     "chase.TimeChase.time_join": {
-        "code": "class TimeChase:\n    def time_join(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, x, y, z = ns.Q, ns.T, ns.x, ns.y, ns.z\n        self._solve(ns.Imp_(Q(x, y), T(x, z) & T(z, y)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(3, n)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
+        "code": "class TimeChase:\n    def time_join(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, v, w, x, y, z = ns.Q, ns.T, ns.v, ns.w, ns.x, ns.y, ns.z\n        self._solve(ns.Imp_(Q(x, y), T(x, w, z) & T(z, v, y)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(n, 3)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
         "min_run_count": 2,
         "name": "chase.TimeChase.time_join",
         "number": 0,
@@ -31,13 +31,14 @@
         "repeat": 0,
         "rounds": 2,
         "sample_time": 0.01,
+        "timeout": 120,
         "type": "time",
         "unit": "seconds",
-        "version": "5f3aba17831ab0cfd04e5689eb586f0f466aa6a5323a0b999c8c48310c927630",
+        "version": "f0d4e53b9de7061c062a36e7ad0ce4a1de06aa9fccc83638f5eb236c389161aa",
         "warmup_time": -1
     },
     "chase.TimeChase.time_project": {
-        "code": "class TimeChase:\n    def time_project(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, x, y, z = ns.Q, ns.T, ns.x, ns.y, ns.z\n        self._solve(ns.Imp_(Q(x), T(x, y, z)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(3, n)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
+        "code": "class TimeChase:\n    def time_project(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, x, y, z = ns.Q, ns.T, ns.x, ns.y, ns.z\n        self._solve(ns.Imp_(Q(x), T(x, y, z)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(n, 3)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
         "min_run_count": 2,
         "name": "chase.TimeChase.time_project",
         "number": 0,
@@ -68,13 +69,14 @@
         "repeat": 0,
         "rounds": 2,
         "sample_time": 0.01,
+        "timeout": 120,
         "type": "time",
         "unit": "seconds",
-        "version": "57e3d5a844c2f9f81be8d067e2d7f4bd124cf5c91ec379c392bac4e0ac5415d7",
+        "version": "52fbe6b99396bcc1ff726e0b641754ab9022f6b0a7ceff913ac40032705b8ece",
         "warmup_time": -1
     },
     "chase.TimeChase.time_recursion": {
-        "code": "class TimeChase:\n    def time_recursion(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, w, x, y, z = ns.Q, ns.T, ns.w, ns.x, ns.y, ns.z\n        self._solve(\n            ns.Imp_(Q(x, z), T(x, y, w) & Q(w, z)),\n            ns.Imp_(Q(x, z), T(x, y, z)),\n        )\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(3, n)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
+        "code": "class TimeChase:\n    def time_recursion(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, w, x, y, z = ns.Q, ns.T, ns.w, ns.x, ns.y, ns.z\n        self._solve(\n            ns.Imp_(Q(x, z), T(x, y, w) & Q(w, z)),\n            ns.Imp_(Q(x, z), T(x, y, z)),\n        )\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(n, 3)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
         "min_run_count": 2,
         "name": "chase.TimeChase.time_recursion",
         "number": 0,
@@ -105,13 +107,14 @@
         "repeat": 0,
         "rounds": 2,
         "sample_time": 0.01,
+        "timeout": 120,
         "type": "time",
         "unit": "seconds",
-        "version": "95de1ea2e73119aa3a91b38910f10c8ce96758f040fc806b3b56769fd73cee16",
+        "version": "c44aae5c67e50df21a5ca8cf32b9234a2bd9c419077d7fae3451ad2c9983b4e2",
         "warmup_time": -1
     },
     "chase.TimeChase.time_selection": {
-        "code": "class TimeChase:\n    def time_selection(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, x, y = ns.Q, ns.T, ns.x, ns.y\n        self._solve(ns.Imp_(Q(x, y), T(ns.C_(100), x, y)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(3, n)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
+        "code": "class TimeChase:\n    def time_selection(self, n, chase_strategy, cq_compilation, backend):\n        ns = self.ns\n        Q, T, x, y = ns.Q, ns.T, ns.x, ns.y\n        self._solve(ns.Imp_(Q(x, y), T(ns.C_(100), x, y)))\n\n    def setup(self, n, chase_strategy, cq_compilation, backend):\n        from numpy import random\n    \n        use_backend(backend)\n        self.ns = ns = _datalog_namespace()\n    \n        rstate = random.RandomState(0)\n        t = rstate.randint(\n            0, max(n // 100, 2), size=(n, 3)\n        )\n    \n        dl = ns.Datalog()\n        dl.add_extensional_predicate_from_tuples(\n            ns.T,\n            (tuple(row) for row in t)\n        )\n    \n        class Chase(\n            getattr(ns.chase, chase_strategy),\n            getattr(ns.chase, cq_compilation),\n            ns.chase.ChaseGeneral,\n        ):\n            pass\n    \n        self.dl = dl\n        self.chase = Chase",
         "min_run_count": 2,
         "name": "chase.TimeChase.time_selection",
         "number": 0,
@@ -142,9 +145,10 @@
         "repeat": 0,
         "rounds": 2,
         "sample_time": 0.01,
+        "timeout": 120,
         "type": "time",
         "unit": "seconds",
-        "version": "042f436e3200acd3e41b2093ebd8b106963af2aa2ca16d8b7d1b2c36a4f6963c",
+        "version": "580ca555e78f45577423663e6bcec02221eeadde77de6cb049f001241bcf1407",
         "warmup_time": -1
     },
     "datalog_frontend.TimeDatalogJoin.time_four_way_join": {
