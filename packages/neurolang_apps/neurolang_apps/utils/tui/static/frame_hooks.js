@@ -4,8 +4,8 @@
  * frames.js). The page takes the theme the REPL sends it, a message, as the
  * attribute data-theme of its html tag, which its styles follow, and tells a
  * 'neurolang-theme' event to its script; and when framed it says how tall it
- * is, so that its frame is as tall and has no scrollbars of its own. On its
- * own, with no theme sent, it follows the system's.
+ * is, so that its frame is as tall and has no scrollbars of its own. A page
+ * with no theme is left to follow the system's, by its own head script.
  */
 (function () {
   var root = document.documentElement, said = -1, tell = function () {};
