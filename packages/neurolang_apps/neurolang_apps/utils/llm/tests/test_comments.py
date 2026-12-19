@@ -9,6 +9,7 @@ from ..comments import (
     comment_rules,
     comment_text,
     commented_query,
+    description,
     parse_comments,
     parse_sentences,
     rule_name,
@@ -232,11 +233,19 @@ def test_a_line_ending_with_a_connective_continues_the_rule(ending):
     ]
 
 
-def test_an_indented_line_continues_the_rule_above_it():
-    assert split_rules("p(x) :- b(x)\n  & c(x)\nq(x) :- b(x)") == [
-        "p(x) :- b(x)\n  & c(x)", "q(x) :- b(x)",
+def test_an_indented_line_does_not_continue_the_rule_above_it():
+    # as tui/statements.py splits: a rule ends where its brackets and
+    # connectives do, whatever the next line's indentation
+    query = "  p(x) :- b(x)\n  q(x) :- b(x)\n  r(x) :- q(x),\n  b(x)"
+    assert split_rules(query) == [
+        "  p(x) :- b(x)", "  q(x) :- b(x)", "  r(x) :- q(x),\n  b(x)",
     ]
-    assert rule_starts("p(x) :- b(x)\n  c(x)\nq(x) :- b(x)") == [0, 2]
+    assert rule_starts(query) == [0, 1, 2]
+
+
+@pytest.mark.parametrize("neck", [":-", "\N{LEFTWARDS ARROW}"])
+def test_a_commented_out_rule_of_either_neck_is_no_description(neck):
+    assert description([f"% old(x) {neck} foo(x)", "% a note"]) == ["% a note"]
 
 
 def test_a_reply_followed_by_text_with_brackets_is_parsed():

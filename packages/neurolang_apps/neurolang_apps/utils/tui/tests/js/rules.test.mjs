@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { codeOf, ruleAt, ruleOf, rules } from "../../../../../../../doc/_static/repl/rules.js";
+import { codeOf, ruleAt, ruleOf, rules, withoutCommands } from "../../../../../../../doc/_static/repl/rules.js";
 
 const code = [
   "mentions(s, t) :- tfidf(s, t, v), v > 0.05",
@@ -60,4 +60,9 @@ test("the code of a text leaves out its comment lines and its spaces", () => {
   const described = codeOf("ans(x) :-\n    p(x)");
   assert.equal(codeOf("% what it does\nans(x) :- p(x)\n"), described);
   assert.notEqual(codeOf("ans(x) :- q(x)"), described);
+});
+
+test("Describe is given the code of the box, not its dot-commands", () => {
+  assert.equal(withoutCommands("ans(x) :- p(x)\n.plan\n .ontology a.ttl\nq(x) :- p(x)"), "ans(x) :- p(x)\nq(x) :- p(x)");
+  assert.equal(withoutCommands(".plan"), "");
 });

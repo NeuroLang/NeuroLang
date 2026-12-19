@@ -13,7 +13,6 @@ checked.
 import json
 import re
 
-from ..tui.statements import DATALOG_CONTINUATIONS
 from .config import DEFAULTS
 
 # The characters closing each bracket, to tell where a rule ends.
@@ -59,6 +58,8 @@ def _depth(text: str) -> int:
 def _scan(query: str) -> list:
     """Return ``(above, rule, start)`` for each rule of *query*: the ``%``
     lines just above it, the rule, and the index of its first line."""
+    from ..tui.statements import DATALOG_CONTINUATIONS
+
     rules, current, above, start = [], [], [], 0
     for index, line in enumerate(query.splitlines()):
         if not line.strip():
@@ -66,8 +67,7 @@ def _scan(query: str) -> list:
         text = "\n".join(current)
         if current and _depth(text) <= 0 and not text.endswith(
             DATALOG_CONTINUATIONS
-        ) and not line[0].isspace():
-            # the rule is complete, and no indented line continues it
+        ):
             rules.append((above, text, start))
             current, above = [], []
         if line.strip().startswith("%"):
@@ -88,7 +88,7 @@ def split_rules(query: str, comments: bool = False) -> list:
 
     A rule ends at the end of a line whose brackets are closed, which does
     not end with one of ``DATALOG_CONTINUATIONS`` of ``tui/statements.py``
-    (``,``, ``:-``, ``←``...) and which no indented line follows; its comment
+    (``,``, ``:-``, ``←``...), as the REPL's statements end; its comment
     lines are left out, or, with *comments*, each rule is
     ``(lines, rule)``, the ``%`` lines just above it, as written.
     """
@@ -104,8 +104,13 @@ def rule_starts(query: str) -> list:
 
 def description(above: list) -> list:
     """Return the comment lines *above* a rule that describe it: not a
-    commented-out rule (``% old(x) :- foo(x)``)."""
-    return [line for line in above if ":-" not in line]
+    commented-out rule (``% old(x) :- foo(x)``, or with ``←``)."""
+    from ..tui.statements import DATALOG_CONTINUATIONS
+
+    arrows = DATALOG_CONTINUATIONS[1:3]  # ":-" and "←", the neck of a rule
+    return [
+        line for line in above if not any(arrow in line for arrow in arrows)
+    ]
 
 
 def rule_name(rule: str) -> str:

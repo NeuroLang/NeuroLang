@@ -54,3 +54,8 @@ export function ruleOf(text, name, nth = 0) {
 export function codeOf(text) {
   return text.split("\n").filter((line) => !/^\s*%/.test(line)).join("").replace(/\s+/g, "");
 }
+
+// The lines of *text* that are not dot-commands (.plan, .ontology ...), which end what ``.describe`` is given.
+export function withoutCommands(text) {
+  return text.split("\n").filter((line) => !/^\s*\.[A-Za-z]/.test(line)).join("\n").trim();
+}
