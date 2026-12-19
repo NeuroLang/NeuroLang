@@ -183,6 +183,13 @@ class UnsupportedSolverError(NeuroLangException):
     pass
 
 
+class RecursiveProgramError(UnsupportedProgramError, UnsupportedSolverError):
+    """
+    A query depends on a recursive predicate: the solvers that need its
+    flattening into a union of conjunctive queries decline it.
+    """
+
+
 class ProtectedKeywordError(NeuroLangException):
     """
     One of the predicates in the program uses a reserved keyword.

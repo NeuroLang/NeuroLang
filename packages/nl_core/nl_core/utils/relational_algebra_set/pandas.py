@@ -375,7 +375,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return self  # a selection keeps the arity of an empty set
 
         if isinstance(select_criteria, abc.ColumnwiseFunction):
             ix = select_criteria.of_columns(self._container)
@@ -442,7 +442,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return self  # a selection keeps the arity of an empty set
         it = iter(select_criteria.items())
         col1, col2 = next(it)
         ix = self._container[col1] == self._container[col2]

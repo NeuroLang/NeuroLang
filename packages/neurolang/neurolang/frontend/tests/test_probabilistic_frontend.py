@@ -3537,3 +3537,84 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
             "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
         )
     assert "p" not in nl.symbols
+
+
+@pytest.mark.parametrize(
+    "edges, expected",
+    [
+        (
+            [("a", "b", 0.5), ("b", "c", 0.6), ("c", "a", 0.7),
+             ("c", "d", 0.9)],
+            {
+                ("a", "a"): 0.21, ("a", "b"): 0.5, ("a", "c"): 0.3,
+                ("a", "d"): 0.27, ("b", "a"): 0.42, ("b", "b"): 0.21,
+                ("b", "c"): 0.6, ("b", "d"): 0.54, ("c", "a"): 0.7,
+                ("c", "b"): 0.35, ("c", "c"): 0.21, ("c", "d"): 0.9,
+            },
+        ),
+        (
+            [("a", "b", 0.5), ("b", "c", 0.6), ("c", "d", 0.9),
+             ("a", "c", 0.7)],
+            {
+                ("a", "b"): 0.5, ("a", "c"): 0.79, ("a", "d"): 0.711,
+                ("b", "c"): 0.6, ("b", "d"): 0.54, ("c", "d"): 0.9,
+            },
+        ),
+    ],
+    ids=["cyclic", "acyclic"],
+)
+def test_recursive_probabilistic_query(edges, expected):
+    """The probabilities are those ProbLog gives to the same program."""
+    nl = NeurolangPDL()
+    result = nl.execute_datalog_program(
+        "\n".join(f'{p} :: edge("{a}", "{b}")' for a, b, p in edges)
+        + """
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- path(x, y)
+        """
+    )
+    assert {(x, y): p for x, y, p in result} == pytest.approx(expected)
+
+
+def test_conditional_query_on_a_recursive_predicate():
+    """``P(path(x, y) | path(a, c))`` is the ratio of the probabilities of
+    the possible worlds."""
+    edges = [("a", "b", 0.5), ("b", "c", 0.6), ("c", "d", 0.9),
+             ("a", "c", 0.7)]
+    result = NeurolangPDL().execute_datalog_program(
+        "\n".join(f'{p} :: edge("{a}", "{b}")' for a, b, p in edges)
+        + """
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- (path(x, y)) // (path("a", "c"))
+        """
+    )
+
+    def closure(pairs):
+        pairs = set(pairs)
+        while True:
+            new = {
+                (a, d) for a, b in pairs for c, d in pairs if b == c
+            } - pairs
+            if not new:
+                return pairs
+            pairs |= new
+
+    joint, evidence = {}, 0.
+    for present in itertools.product((False, True), repeat=len(edges)):
+        weight = np.prod([
+            p if included else 1 - p
+            for (_, _, p), included in zip(edges, present)
+        ])
+        paths = closure(
+            (a, b) for (a, b, _), included in zip(edges, present)
+            if included
+        )
+        if ("a", "c") in paths:
+            evidence += weight
+            for pair in paths:
+                joint[pair] = joint.get(pair, 0.) + weight
+    assert {(x, y): p for x, y, p in result} == pytest.approx(
+        {pair: p / evidence for pair, p in joint.items()}
+    )
