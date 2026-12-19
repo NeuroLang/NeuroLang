@@ -804,7 +804,7 @@ class HeadConstantToBodyEquality(PatternWalker):
     @add_match(
         Implication(FunctionApplication, ...),
         lambda implication: any(
-            not isinstance(term, Symbol) for term in implication.consequent.args
+            isinstance(term, Constant) for term in implication.consequent.args
         ),
     )
     def implication_with_constant_term_in_head(self, implication):
@@ -813,7 +813,7 @@ class HeadConstantToBodyEquality(PatternWalker):
         )
         new_consequent_vars = list()
         for term in implication.consequent.args:
-            if not isinstance(term, Symbol):
+            if isinstance(term, Constant):
                 var = Symbol.fresh()
                 body_formulas.append(EQ(var, term))
             else:

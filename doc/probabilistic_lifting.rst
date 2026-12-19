@@ -290,10 +290,11 @@ some round: the least fixpoint. In each world of the facts, :math:`\varphi^k`
 is the :math:`k`-th application of the consequence operator of the
 deterministic program, so the fixpoint is true in the worlds whose least
 model has :math:`t`, and the count of its models is the probability of
-[DeRaedt2007]_. The rounds are bounded by the chase's ``max_iterations``, so
-a head that builds new terms, ``d(x, n + 1)``, ends with an error. A recursive
-rule that negates a recursive predicate, directly or through other rules, is
-declined: :math:`T` is not monotone. A non-recursive rule may negate one.
+[DeRaedt2007]_. The rounds are bounded by the chase's ``max_iterations``. A
+recursive predicate with a function application or an aggregation in a head,
+``d(x, n + 1)``, which builds new terms, is declined, as is a recursive
+rule that negates a recursive predicate, directly or through other rules:
+:math:`T` is not monotone. A non-recursive rule may negate one.
 
 Operations of the lifted plans
 ------------------------------

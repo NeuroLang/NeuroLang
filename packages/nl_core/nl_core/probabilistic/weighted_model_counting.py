@@ -828,6 +828,11 @@ def recursive_step(predicate, rules):
     head = predicate(*(Symbol.fresh() for _ in rules[0].consequent.args))
     bodies = []
     for rule in map(HeadNormaliser().walk, rules):
+        if not all(isinstance(arg, Symbol) for arg in rule.consequent.args):
+            raise UnsupportedSolverError(
+                "A recursive predicate with a function application or an "
+                "aggregation in its head is not supported."
+            )
         variables = dict(zip(rule.consequent.args, head.args))
         bodies.append(ReplaceExpressionWalker(variables).walk(rule.antecedent))
     return Implication(head, maybe_disjunct(bodies))
