@@ -751,12 +751,16 @@ def solve_succ_query_sdd_direct(
     The recursive predicates the query depends on are solved by a least
     fixpoint of their lineage, see :class:`RecursiveStepProgram`.
     """
-    program = RecursiveStepProgram(cpl_program, query_predicate)
-    flat_steps, steps = [], {}
-    for predicate, step_query in program.step_queries().items():
-        flat_step, ra_step = _prepare_and_translate_query(step_query, program)
-        flat_steps.append(flat_step)
-        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+    program, steps, flat_steps = cpl_program, {}, []
+    recursive = recursive_predicates(query_predicate, cpl_program)
+    if recursive:
+        program = RecursiveStepProgram(cpl_program, recursive)
+        for predicate, step_query in program.step_queries().items():
+            flat_step, ra_step = _prepare_and_translate_query(
+                step_query, program
+            )
+            flat_steps.append(flat_step)
+            steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
     flat_query, ra_query = _prepare_and_translate_query(
         query_predicate, program
     )
@@ -766,10 +770,12 @@ def solve_succ_query_sdd_direct(
 
     with log_performance(LOG, "Run RAP query"):
         symbol_table = generate_probabilistic_symbol_table_for_query(
-            cpl_program, Conjunction((flat_query, *flat_steps))
+            cpl_program,
+            Conjunction((flat_query, *flat_steps)) if flat_steps
+            else flat_query
         )
         solver = SDDWMCSemiRingSolver(symbol_table)
-        symbol_table.update(solve_least_fixpoint(solver, steps))
+        solve_least_fixpoint(solver, steps)
         prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
@@ -795,34 +801,57 @@ def solve_succ_query_sdd_direct(
     )
 
 
-class RecursiveStepProgram:
+def recursive_predicates(query_predicate, program):
     """
-    View of a program in which the rules of the recursive predicates the
-    query depends on define fresh *step* predicates: flattening a step
-    atom applies the rules of its predicate once, and leaves in their
-    bodies the atoms of the recursive predicates, which have no rules in
-    the view.
+    The recursive predicates the query depends on.
 
     Raises
     ------
     UnsupportedSolverError
-        When a rule of a recursive predicate negates a predicate of its
-        own recursive component.
+        When the head of a rule of a recursive predicate has a function
+        application or an aggregation, which generates new tuples for ever,
+        or when such a rule negates a recursive predicate, whose lineage
+        is then not monotone in the iteration of the recursive predicates
+        together.
+    """
+    conjunctive_query, _ = prepare_initial_query(query_predicate)
+    rules = reachable_code_from_query(
+        Implication(
+            FunctionApplication(Symbol.fresh(), ()), conjunctive_query
+        ),
+        program
+    ).formulas
+    recursive = set().union(*recursive_components(rules))
+    for rule in rules:
+        if rule.consequent.functor in recursive and (
+            any(
+                not isinstance(arg, (Symbol, Constant))
+                for arg in rule.consequent.args
+            ) or any(
+                isinstance(predicate, Negation) and recursive & {
+                    atom.functor for atom in extract_logic_atoms(predicate)
+                }
+                for predicate in extract_logic_predicates(rule.antecedent)
+            )
+        ):
+            raise UnsupportedSolverError(
+                "A function application or an aggregation in the head, or a "
+                "negation of a recursive predicate, in a recursive rule is "
+                "not supported."
+            )
+    return recursive
+
+
+class RecursiveStepProgram:
+    """
+    View of a program in which the rules of the *recursive* predicates
+    define fresh *step* predicates: flattening a step atom applies the
+    rules of its predicate once, and leaves in their bodies the atoms of
+    the recursive predicates, which have no rules in the view.
     """
 
-    def __init__(self, program, query_predicate):
+    def __init__(self, program, recursive):
         self.program = program
-        conjunctive_query, _ = prepare_initial_query(query_predicate)
-        rules = reachable_code_from_query(
-            Implication(
-                FunctionApplication(Symbol.fresh(), ()), conjunctive_query
-            ),
-            program
-        ).formulas
-        recursive = set()
-        for component in recursive_components(rules):
-            self._check_no_negation_in_component(rules, component)
-            recursive |= component
         idb = program.intensional_database()
         self.steps = {predicate: Symbol.fresh() for predicate in recursive}
         self._idb = MappingProxyType({
@@ -842,20 +871,6 @@ class RecursiveStepProgram:
                 for predicate, step in self.steps.items()
             }
         })
-
-    @staticmethod
-    def _check_no_negation_in_component(rules, component):
-        for rule in rules:
-            if rule.consequent.functor in component and any(
-                isinstance(predicate, Negation) and component & {
-                    atom.functor for atom in extract_logic_atoms(predicate)
-                }
-                for predicate in extract_logic_predicates(rule.antecedent)
-            ):
-                raise UnsupportedSolverError(
-                    "Negation of a predicate of its own recursive "
-                    "component is not supported."
-                )
 
     def intensional_database(self):
         return self._idb
@@ -886,7 +901,12 @@ def solve_least_fixpoint(solver, step_queries):
     recursive predicates are solved by *solver* from the relations of the
     previous round, until no tuple of any relation changes. The lineages
     are SDD nodes, which are canonical in the manager of the solver: they
-    are equal when the nodes are.
+    are equal when the nodes are. The nodes of a round are referenced
+    while they are the relations, and dereferenced when the next round
+    replaces them.
+
+    The relations of the fixpoint are left in the symbol table of the
+    solver, with numbered columns as those of the other relations.
 
     Parameters
     ----------
@@ -895,15 +915,15 @@ def solve_least_fixpoint(solver, step_queries):
     step_queries : dict
         For each recursive predicate, the relational algebra query of one
         application of its rules and the columns of its result.
-
-    Returns
-    -------
-    dict
-        The fixpoint relation of each recursive predicate, with numbered
-        columns as the relations of the symbol table.
     """
     def number_columns(provenance_set, columns):
         return solver.walk(NumberColumns(provenance_set, columns))
+
+    def lineages(states):
+        return [
+            row[0] for state in states.values()
+            for row in state.relation.value.itervalues()
+        ]
 
     states = {
         predicate: number_columns(_build_empty_result_set(columns), columns)
@@ -920,7 +940,11 @@ def solve_least_fixpoint(solver, step_queries):
             set(states[predicate].relation.value.itervalues())
             for predicate in states
         ):
-            return new_states
+            return
+        for lineage in lineages(new_states):
+            lineage.ref()
+        for lineage in lineages(states):
+            lineage.deref()
         states = new_states
 
 

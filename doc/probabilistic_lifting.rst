@@ -280,9 +280,9 @@ with probabilistic ``edge`` facts, cannot be flattened into a union of
 conjunctive queries, which the lifted solvers need:
 :func:`~neurolang.datalog.expression_processing.flatten_query` raises
 ``RecursiveProgramError``, an ``UnsupportedSolverError`` (and an
-``UnsupportedProgramError``), so that both lifted solvers decline it at once
-and weighted model counting solves it, as ProbLog does
-[DeRaedt2007]_ [Fierens2015]_.
+``UnsupportedProgramError``): it detects the recursion by the depth of the
+flattening, and both lifted solvers decline the query. Weighted model
+counting then solves it, as ProbLog does [DeRaedt2007]_ [Fierens2015]_.
 
 Let :math:`F` be the probabilistic facts of the program, taken as Boolean
 variables, :math:`\mathcal{B}` the Boolean functions of :math:`F`, and
@@ -319,8 +319,11 @@ the recursive predicate :math:`P`: the worlds of the facts in which
 
 *Convergence.* :math:`T` is monotone for the order
 :math:`\varphi \models \psi` of :math:`\mathcal{B}`, pointwise on the
-tuples, because it is built from conjunctions and disjunctions only, and
-:math:`\varphi^0 = \bot \models T(\varphi^0)`. The sequence
+tuples, because it is built from conjunctions and disjunctions of the
+lineages of the recursive relations, and of the subtraction of the
+relations of non-recursive predicates, which do not change in the
+iteration (:math:`\varphi \wedge \neg \chi` is monotone in
+:math:`\varphi`), and :math:`\varphi^0 = \bot \models T(\varphi^0)`. The sequence
 :math:`\varphi^0 \models \varphi^1 \models \dots` is thus ascending, in a
 lattice that is finite: :math:`\mathcal{B}` has :math:`2^{2^{|F|}}`
 elements and the tuples are made of the constants of the program. It is
@@ -340,12 +343,24 @@ weighted model count of the lineage of a query on the relations
 :math:`\varphi^\star` is its probability under the semantics of
 probabilistic logic programs of [DeRaedt2007]_.
 
-A rule that negates a predicate of its own recursive component is not
-monotone, and the solver declines it with an ``UnsupportedSolverError``.
-A recursive predicate used by a non-recursive rule, or negated by the
-rule of another predicate, is solved as described: its fixpoint is
-computed before the query is solved. As in naive evaluation, the number of
-rounds is that of the longest derivation of a tuple.
+With a probabilistic choice, the lineages are functions of the Boolean
+variables that encode the outcome of the choice, which are mutually
+exclusive, instead of independent Boolean facts: the argument above holds
+for the worlds of those variables, whose weights give the probabilities of
+the outcomes.
+
+The solver declines, with an ``UnsupportedSolverError``, the rules it cannot
+solve by the iteration: a rule of a recursive predicate that negates a
+recursive predicate, of its own component or of another (:math:`T` is not
+monotone: iterating the components together makes true what a later round
+makes false, and ``p(x) :- h(x), ~q(x)`` with a recursive ``q`` and ``p``
+gives tuples that no world's least model has), and a rule whose head has a
+function application or an aggregation, which can generate new tuples at
+each round for ever. A recursive predicate used, or negated, by a
+non-recursive rule is solved as described: its fixpoint is computed before
+the query is solved. As in naive evaluation, the number of rounds is the
+length of the longest derivation of a tuple, plus a round that checks that
+nothing has changed.
 
 Operations of the lifted plans
 ------------------------------

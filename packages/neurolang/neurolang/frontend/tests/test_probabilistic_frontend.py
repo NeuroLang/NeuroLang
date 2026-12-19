@@ -3575,3 +3575,46 @@ def test_recursive_probabilistic_query(edges, expected):
         """
     )
     assert {(x, y): p for x, y, p in result} == pytest.approx(expected)
+
+
+def test_conditional_query_on_a_recursive_predicate():
+    """``P(path(x, y) | path(a, c))`` is the ratio of the probabilities of
+    the possible worlds."""
+    edges = [("a", "b", 0.5), ("b", "c", 0.6), ("c", "d", 0.9),
+             ("a", "c", 0.7)]
+    result = NeurolangPDL().execute_datalog_program(
+        "\n".join(f'{p} :: edge("{a}", "{b}")' for a, b, p in edges)
+        + """
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- (path(x, y)) // (path("a", "c"))
+        """
+    )
+
+    def closure(pairs):
+        pairs = set(pairs)
+        while True:
+            new = {
+                (a, d) for a, b in pairs for c, d in pairs if b == c
+            } - pairs
+            if not new:
+                return pairs
+            pairs |= new
+
+    joint, evidence = {}, 0.
+    for present in itertools.product((False, True), repeat=len(edges)):
+        weight = np.prod([
+            p if included else 1 - p
+            for (_, _, p), included in zip(edges, present)
+        ])
+        paths = closure(
+            (a, b) for (a, b, _), included in zip(edges, present)
+            if included
+        )
+        if ("a", "c") in paths:
+            evidence += weight
+            for pair in paths:
+                joint[pair] = joint.get(pair, 0.) + weight
+    assert {(x, y): p for x, y, p in result} == pytest.approx(
+        {pair: p / evidence for pair, p in joint.items()}
+    )
