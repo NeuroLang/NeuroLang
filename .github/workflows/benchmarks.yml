@@ -11,7 +11,7 @@ env:
 
 # Queue the runs: two pushes to master must not publish to gh-pages at once.
 concurrency:
-  group: benchmarks
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:

@@ -34,6 +34,9 @@ def _datalog_namespace():
 
 class TimeChase:
 
+    # asv's default timeout is 60 s; the MGU variant of time_join takes about 15 s per call
+    timeout = 120
+
     params = [
         [1000],
         [
