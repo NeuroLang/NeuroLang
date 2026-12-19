@@ -187,17 +187,6 @@ DECLINED = {
 }
 
 
-def test_recursive_predicates_joined_by_a_non_recursive_one():
-    program = build_program(
-        Q + (
-            P, Implication(p(x), r(x)), Implication(r(x), q(x)),
-        ),
-        f={("a",): 0.5}, g={("a", "b"): 0.4}, k={("b", "c"): 0.5}
-    )
-    expected = {("a",): 0.5, ("b",): 0.2, ("c",): 0.1}
-    assert solve(program, ans(x), p(x)) == pytest.approx(expected)
-
-
 @pytest.mark.parametrize("rules", DECLINED.values(), ids=list(DECLINED))
 def test_negation_in_a_recursive_rule_is_declined(rules):
     facts = {

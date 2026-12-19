@@ -2,7 +2,6 @@
     Implementation of the weighted model counting approach through knowledge
     compilation.
 """
-import functools
 import logging
 import operator as op
 from collections import Counter
@@ -57,7 +56,6 @@ from ..relational_algebra import (
     PushInSelections,
     RelationalAlgebraStringExpression,
     RenameOptimizations,
-    Union,
     int2columnint_constant,
     str2columnstr_constant
 )
@@ -675,20 +673,16 @@ class RAQueryOptimiser(
     pass
 
 
-def _build_result_set(variables_to_project, tuples=()):
+def _build_empty_result_set(variables_to_project):
     cols = tuple(v.value for v in variables_to_project)
     prov_col = ColumnStr(Symbol.fresh().name)
     cols += (prov_col,)
     return ProvenanceAlgebraSet(
         Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-            iterable=tuples, columns=cols)
+            iterable=[], columns=cols)
         ),
         str2columnstr_constant(prov_col),
     )
-
-
-def _build_empty_result_set(variables_to_project):
-    return _build_result_set(variables_to_project)
 
 
 def solve_succ_query_boolean_diagram(
@@ -762,7 +756,6 @@ def solve_succ_query_sdd_direct(
     rules = reachable_code_from_query(query_predicate, cpl_program).formulas
     recursive = set().union(*recursive_components(rules))
     steps, flat_steps = {}, []
-    deltas = {predicate: Symbol.fresh() for predicate in recursive}
     for predicate in recursive:
         step_query = recursive_step(
             predicate, cpl_program.intensional_database()[predicate].formulas
@@ -781,10 +774,7 @@ def solve_succ_query_sdd_direct(
                 "is not supported."
             )
         flat_steps.append(flat_step)
-        steps[predicate] = (
-            ra_step, delta_step(ra_step, deltas),
-            prepare_initial_query(step_query)[1]
-        )
+        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
     flat_query, ra_query = _prepare_and_translate_query(
         query_predicate, cpl_program, recursive
     )
@@ -799,7 +789,7 @@ def solve_succ_query_sdd_direct(
             else flat_query
         )
         solver = SDDWMCSemiRingSolver(symbol_table)
-        solve_least_fixpoint(solver, steps, deltas)
+        solve_least_fixpoint(solver, steps)
         prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
@@ -843,88 +833,33 @@ def recursive_step(predicate, rules):
     return Implication(head, maybe_disjunct(bodies))
 
 
-class ReplaceNthSymbol(ExpressionWalker):
-    """Replaces the *n*-th occurrence of a symbol in *replacements*."""
-
-    def __init__(self, replacements, n):
-        self.replacements, self.n, self.count = replacements, n, 0
-
-    @add_match(Symbol)
-    def symbol(self, symbol):
-        if symbol not in self.replacements:
-            return symbol
-        self.count += 1
-        if self.count == self.n + 1:
-            return self.replacements[symbol]
-        return symbol
-
-
-def delta_step(ra_step, deltas):
+def solve_least_fixpoint(solver, steps):
     """
-    Union of the *ra_step* with, in turn, one occurrence of a recursive
-    relation replaced by its delta: the derivations that use a changed tuple.
+    Least fixpoint of the lineage of the recursive predicates: the
+    relational algebra *steps* are solved from empty relations, on the
+    relations of the previous round, until no lineage changes (SDD nodes
+    are canonical in the manager). It is left in the symbol table.
     """
-    occurrences = ReplaceNthSymbol(deltas, -1)
-    occurrences.walk(ra_step)
-    return functools.reduce(
-        Union,
-        (
-            ReplaceNthSymbol(deltas, n).walk(ra_step)
-            for n in range(occurrences.count)
-        )
-    )
+    def numbered(provenance_set, columns):
+        return solver.walk(NumberColumns(provenance_set, columns))
 
+    def rows(state):
+        return set(state.relation.value.itervalues())
 
-def solve_least_fixpoint(solver, steps, deltas):
-    """
-    Least fixpoint of the lineage of the recursive predicates, by semi-naive
-    rounds: the lineage of each tuple accumulates the disjunction of the
-    derivations that use a tuple changed in the last round (*deltas* are the
-    symbols of the relations of the changed tuples), until nothing changes.
-    """
-    def relation(lineages, columns):
-        return solver.walk(NumberColumns(
-            _build_result_set(
-                columns, [key + (node,) for key, node in lineages.items()]
-            ),
-            columns
-        ))
-
-    def derivations(ra_query, columns):
-        result = solver.walk(ra_query)
-        df = result.relation.value.as_pandas_dataframe()
-        return zip(
-            df[[column.value for column in columns]].itertuples(
-                index=False, name=None
-            ),
-            df[result.provenance_column.value]
-        )
-
-    lineages = {predicate: {} for predicate in steps}
-    changed = {}
+    states = {
+        predicate: numbered(_build_empty_result_set(columns), columns)
+        for predicate, (_, columns) in steps.items()
+    }
     max_iterations = config.get_chase_max_iterations()
-    for round_ in range(max_iterations):
-        solver.symbol_table.update({
-            predicate: relation(lineages[predicate], columns)
-            for predicate, (_, _, columns) in steps.items()
-        })
-        if round_:
-            solver.symbol_table.update({
-                deltas[predicate]: relation(changed[predicate], columns)
-                for predicate, (_, _, columns) in steps.items()
-            })
-        changed = {predicate: {} for predicate in steps}
-        for predicate, (ra_step, ra_delta, columns) in steps.items():
-            for key, node in derivations(
-                ra_delta if round_ else ra_step, columns
-            ):
-                old = lineages[predicate].get(key)
-                lineage = node if old is None else old | node
-                if lineage != old:
-                    lineages[predicate][key] = lineage
-                    changed[predicate][key] = lineage
-        if not any(changed.values()):
+    for _ in range(max_iterations):
+        solver.symbol_table.update(states)
+        new_states = {
+            predicate: numbered(solver.walk(ra_step), columns)
+            for predicate, (ra_step, columns) in steps.items()
+        }
+        if all(rows(new_states[p]) == rows(states[p]) for p in states):
             return
+        states = new_states
     raise NeuroLangException(
         f"The recursive predicates did not converge in {max_iterations} "
         "iterations."
