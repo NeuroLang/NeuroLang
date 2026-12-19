@@ -269,80 +269,31 @@ Recursive predicates
 ~~~~~~~~~~~~~~~~~~~~
 
 A query that depends on a recursive predicate, as ``path`` in
+``path(x, y) :- edge(x, y)``, ``path(x, y) :- edge(x, z), path(z, y)`` with
+probabilistic ``edge`` facts, cannot be flattened into a union of conjunctive
+queries: ``flatten_query`` raises ``RecursiveProgramError`` (an
+``UnsupportedSolverError``) and the lifted solvers decline it. Weighted model
+counting solves it as ProbLog does [DeRaedt2007]_ [Fierens2015]_. The lineage
+:math:`\varphi_P(t)` of a tuple :math:`t` of a recursive predicate :math:`P`,
+a Boolean function of the probabilistic facts, is the least fixpoint of
+:math:`\varphi^{k+1} = T(\varphi^k)` from :math:`\varphi^0 = \bot`, where
+:math:`T` applies once the rules of the recursive predicates, whose atoms of
+recursive predicates are read in :math:`\varphi^k`. The SDD nodes of one
+manager are canonical, so the fixpoint is reached when the nodes of all the
+tuples are those of the previous round. The query is then solved on the
+fixpoint as on any relation.
 
-.. code-block:: text
-
-   path(x, y) :- edge(x, y)
-   path(x, y) :- edge(x, z), path(z, y)
-   ans(x, y, PROB) :- path(x, y)
-
-with probabilistic ``edge`` facts, cannot be flattened into a union of
-conjunctive queries, which the lifted solvers need:
-:func:`~neurolang.datalog.expression_processing.flatten_query` raises
-``RecursiveProgramError``, an ``UnsupportedSolverError``, and both lifted
-solvers decline the query. Weighted model counting then solves it, as ProbLog
-does [DeRaedt2007]_ [Fierens2015]_.
-
-Let :math:`F` be the probabilistic facts of the program, taken as Boolean
-variables, and :math:`\varphi_P(t)` the lineage of the tuple :math:`t` of
-the recursive predicate :math:`P`: a Boolean function of :math:`F`, true in
-the worlds in which :math:`t \in P`. The solver
-
-1. gives each recursive predicate :math:`P` a step predicate :math:`P'` with
-   the rules of :math:`P`, whose atoms of recursive predicates are left as
-   atoms: flattening :math:`P'(\bar x)` applies the rules of :math:`P` once;
-2. builds one SDD manager and one solver of the provenance semiring of
-   lineages for the facts of the steps and of the query;
-3. starts from :math:`\varphi^0 = \bot` for every tuple of every recursive
-   predicate and computes, for all of them at once so that mutually
-   recursive predicates are solved,
-
-   .. math::
-
-      \varphi^{k+1} = T(\varphi^k), \qquad
-      T(\varphi)_P(t) = \bigvee_{\text{rules of } P}
-      \bigvee_{\text{groundings}} \bigwedge_{\text{atoms}} \ell,
-
-   where :math:`\ell` is the lineage of an atom of a fact, or
-   :math:`\varphi_Q(t')` for an atom of a recursive predicate :math:`Q`,
-   until the SDD node of every tuple is that of the previous round (the
-   nodes of a manager are canonical, so the node is the same exactly when the
-   function is);
-4. solves the query on the relations of the fixpoint :math:`\varphi^\star`
-   and counts the weighted models of the lineage of each tuple, as for a
-   query without recursion.
-
-*Convergence.* :math:`T` is monotone for the order
-:math:`\varphi \models \psi`, pointwise on the tuples: it is built from
-conjunctions and disjunctions of lineages, and :math:`\varphi^0 = \bot
-\models T(\varphi^0)`. The sequence :math:`\varphi^0 \models \varphi^1
-\models \dots` is ascending in a finite lattice (the :math:`2^{2^{|F|}}`
-Boolean functions of :math:`F`, and a finite set of tuples made of the
-constants of the program), so it is constant from some round :math:`k`, and
-:math:`\varphi^k = T(\varphi^k)` is the least fixpoint of :math:`T`
-(Knaster–Tarski; Kleene's iteration).
-
-*Correctness.* In a world :math:`\omega` of the facts, the value of
-:math:`\varphi^k_P(t)` is the membership of :math:`t` in the :math:`k`-th
-application :math:`T_\omega^k(\emptyset)` of the immediate consequence
-operator of the deterministic program :math:`\omega`, by induction on
-:math:`k`, as the operations of the semiring commute with the evaluation at
-:math:`\omega`. The least model of :math:`\omega` is the union of those sets,
-reached after a finite number of rounds. So :math:`\varphi^\star_P(t)` is
-true exactly in the worlds whose least model contains :math:`t`, and the
-weighted model count of a query on :math:`\varphi^\star` is its probability
-under the semantics of [DeRaedt2007]_. With a probabilistic choice the
-lineages are functions of the mutually exclusive Boolean variables that
-encode its outcome, and the argument holds for their worlds.
-
-A recursive predicate used, or negated, by a non-recursive rule is solved
-as described, as its fixpoint is computed before the query is. The solver
-declines, with an ``UnsupportedSolverError``, a rule of a recursive predicate
-that negates a recursive predicate of its component or of another (:math:`T`
-is not monotone: iterating the components together makes true what a later
-round makes false), also through other predicates between them, and a rule
-whose head has a function application or an aggregation, which generates new
-tuples at each round for ever.
+:math:`T` is monotone, being built from conjunctions and disjunctions of
+lineages, so :math:`\varphi^0 \models \varphi^1 \models \dots` ascends in the
+finite lattice of the Boolean functions of the facts, and is constant from
+some round: the least fixpoint. In each world of the facts, :math:`\varphi^k`
+is the :math:`k`-th application of the consequence operator of the
+deterministic program, so the fixpoint is true in the worlds whose least
+model has :math:`t`, and the count of its models is the probability of
+[DeRaedt2007]_. The rounds are bounded by the chase's ``max_iterations``, so
+a head that builds new terms, ``d(x, n + 1)``, ends with an error. A recursive
+rule that negates a recursive predicate, directly or through other rules, is
+declined: :math:`T` is not monotone. A non-recursive rule may negate one.
 
 Operations of the lifted plans
 ------------------------------

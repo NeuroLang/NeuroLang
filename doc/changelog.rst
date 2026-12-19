@@ -19,11 +19,9 @@ Unreleased
 
 **New features:**
 
-- Probabilistic queries on recursive predicates, such as the paths of a graph
-  of probabilistic edges, are solved by weighted model counting, as ProbLog
-  does, with the lineage of the recursive predicates as the least fixpoint of
-  their rules (see :ref:`recursive-predicates`).  The lifted solvers decline
-  them.
+- Probabilistic queries on recursive predicates, as the paths of a graph of
+  probabilistic edges, are solved by weighted model counting, as ProbLog does
+  (see :ref:`recursive-predicates`); the lifted solvers decline them.
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form

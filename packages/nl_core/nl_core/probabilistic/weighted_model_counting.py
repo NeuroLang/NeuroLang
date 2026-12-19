@@ -12,10 +12,13 @@ import pandas as pd
 
 from nl_expr.config import config
 from ..datalog.expression_processing import (
+    HeadConstantToBodyEquality,
+    HeadRepeatedVariableToBodyEquality,
     UnifyExistentialVariableEqualities,
     extract_logic_atoms,
     extract_logic_predicates,
     flatten_query,
+    maybe_disjunct,
     recursive_components
 )
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
@@ -23,6 +26,7 @@ from nl_expr.exceptions import NeuroLangException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
@@ -39,7 +43,6 @@ from nl_expr.logic import (
     ExistentialPredicate,
     Implication,
     Negation,
-    Union,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
@@ -750,19 +753,30 @@ def solve_succ_query_sdd_direct(
     The recursive predicates the query depends on are solved by the least
     fixpoint of their lineage.
     """
-    program, steps, flat_steps = cpl_program, {}, []
-    recursive = recursive_predicates(query_predicate, cpl_program)
-    if recursive:
-        program = RecursiveStepProgram(cpl_program, recursive)
-        for predicate, step_query in program.step_queries().items():
-            flat_step, ra_step = _prepare_and_translate_query(
-                step_query, program
+    rules = reachable_code_from_query(query_predicate, cpl_program).formulas
+    recursive = set().union(*recursive_components(rules))
+    steps, flat_steps = {}, []
+    for predicate in recursive:
+        step_query = recursive_step(
+            predicate, cpl_program.intensional_database()[predicate].formulas
+        )
+        flat_step, ra_step = _prepare_and_translate_query(
+            step_query, cpl_program, recursive
+        )
+        if any(
+            isinstance(negated, Negation) and recursive & {
+                atom.functor for atom in extract_logic_atoms(negated)
+            }
+            for negated in extract_logic_predicates(flat_step)
+        ):
+            raise UnsupportedSolverError(
+                "A negation of a recursive predicate in a recursive rule "
+                "is not supported."
             )
-            check_monotone_step(flat_step, recursive)
-            flat_steps.append(flat_step)
-            steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+        flat_steps.append(flat_step)
+        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
     flat_query, ra_query = _prepare_and_translate_query(
-        query_predicate, program
+        query_predicate, cpl_program, recursive
     )
 
     if flat_query == FALSE:
@@ -801,144 +815,66 @@ def solve_succ_query_sdd_direct(
     )
 
 
-def recursive_predicates(query_predicate, program):
+class HeadNormaliser(
+    HeadConstantToBodyEquality,
+    HeadRepeatedVariableToBodyEquality,
+    ExpressionWalker
+):
+    pass
+
+
+def recursive_step(predicate, rules):
+    """One application of the *rules* of a recursive *predicate*."""
+    head = predicate(*(Symbol.fresh() for _ in rules[0].consequent.args))
+    bodies = []
+    for rule in map(HeadNormaliser().walk, rules):
+        variables = dict(zip(rule.consequent.args, head.args))
+        bodies.append(ReplaceExpressionWalker(variables).walk(rule.antecedent))
+    return Implication(head, maybe_disjunct(bodies))
+
+
+def solve_least_fixpoint(solver, steps):
     """
-    The recursive predicates the query depends on. The head of their rules
-    must have no function application or aggregation, which would generate
-    new tuples for ever.
+    Least fixpoint of the lineage of the recursive predicates: the
+    relational algebra *steps* are solved from empty relations, on the
+    relations of the previous round, until no lineage changes (SDD nodes
+    are canonical in the manager). It is left in the symbol table.
     """
-    rules = reachable_code_from_query(query_predicate, program).formulas
-    recursive = set().union(*recursive_components(rules))
-    if any(
-        not isinstance(arg, (Symbol, Constant))
-        for rule in rules if rule.consequent.functor in recursive
-        for arg in rule.consequent.args
-    ):
-        raise UnsupportedSolverError(
-            "A function application or an aggregation in the head of a "
-            "recursive rule is not supported."
-        )
-    return recursive
-
-
-def check_monotone_step(flat_step, recursive):
-    """
-    The step of a recursive predicate, where the other predicates have
-    been flattened, must not negate a recursive predicate: iterating the
-    recursive predicates together would make true what a later round
-    makes false.
-    """
-    if any(
-        isinstance(predicate, Negation) and recursive & {
-            atom.functor for atom in extract_logic_atoms(predicate)
-        }
-        for predicate in extract_logic_predicates(flat_step)
-    ):
-        raise UnsupportedSolverError(
-            "A negation of a recursive predicate in the rules of a "
-            "recursive predicate is not supported."
-        )
-
-
-class RecursiveStepProgram:
-    """
-    View of a program in which the rules of the *recursive* predicates
-    define fresh *step* predicates: flattening a step atom applies the
-    rules of its predicate once, and leaves in their bodies the atoms of
-    the recursive predicates, which have no rules in the view.
-    """
-
-    def __init__(self, program, recursive):
-        self.program = program
-        idb = program.intensional_database()
-        self.steps = {predicate: Symbol.fresh() for predicate in recursive}
-        self._idb = {
-            **{
-                predicate: predicate_rules
-                for predicate, predicate_rules in idb.items()
-                if predicate not in recursive
-            },
-            **{
-                step: Union(tuple(
-                    Implication(
-                        FunctionApplication(step, rule.consequent.args),
-                        rule.antecedent
-                    )
-                    for rule in idb[predicate].formulas
-                ))
-                for predicate, step in self.steps.items()
-            }
-        }
-
-    def intensional_database(self):
-        return self._idb
-
-    def __getattr__(self, name):
-        return getattr(self.program, name)
-
-    def step_queries(self):
-        """The query of each recursive predicate on its step predicate."""
-        queries = {}
-        for predicate, step in self.steps.items():
-            arguments = tuple(
-                Symbol.fresh()
-                for _ in self._idb[step].formulas[0].consequent.args
-            )
-            queries[predicate] = Implication(
-                FunctionApplication(predicate, arguments),
-                FunctionApplication(step, arguments)
-            )
-        return queries
-
-
-def solve_least_fixpoint(solver, step_queries):
-    """
-    Least fixpoint of the lineage of the recursive predicates, by naive
-    evaluation: the relational algebra queries *step_queries* of the
-    predicates are solved by *solver* on the relations of the previous
-    round, from empty relations, until no lineage changes. SDD nodes are
-    canonical in the manager of the solver, so equal nodes are equal
-    lineages. The fixpoint is left in the symbol table of the solver.
-    """
-    def number_columns(provenance_set, columns):
+    def numbered(provenance_set, columns):
         return solver.walk(NumberColumns(provenance_set, columns))
 
-    def lineages(states):
-        return [
-            row[0] for state in states.values()
-            for row in state.relation.value.itervalues()
-        ]
+    def rows(state):
+        return set(state.relation.value.itervalues())
 
     states = {
-        predicate: number_columns(_build_empty_result_set(columns), columns)
-        for predicate, (_, columns) in step_queries.items()
+        predicate: numbered(_build_empty_result_set(columns), columns)
+        for predicate, (_, columns) in steps.items()
     }
-    while True:
+    max_iterations = config.get_chase_max_iterations()
+    for _ in range(max_iterations):
         solver.symbol_table.update(states)
         new_states = {
-            predicate: number_columns(solver.walk(ra_query), columns)
-            for predicate, (ra_query, columns) in step_queries.items()
+            predicate: numbered(solver.walk(ra_step), columns)
+            for predicate, (ra_step, columns) in steps.items()
         }
-        if all(
-            set(new_states[predicate].relation.value.itervalues()) ==
-            set(states[predicate].relation.value.itervalues())
-            for predicate in states
-        ):
+        if all(rows(new_states[p]) == rows(states[p]) for p in states):
             return
-        for lineage in lineages(new_states):
-            lineage.ref()
-        for lineage in lineages(states):
-            lineage.deref()
         states = new_states
+    raise NeuroLangException(
+        f"The recursive predicates did not converge in {max_iterations} "
+        "iterations."
+    )
 
 
-def _prepare_and_translate_query(query_predicate, cpl_program):
+def _prepare_and_translate_query(
+    query_predicate, cpl_program, opaque=frozenset()
+):
     with log_performance(LOG, 'Preparing query'):
         conjunctive_query, variables_to_project = prepare_initial_query(
             query_predicate
         )
 
-        flat_query = flatten_query(conjunctive_query, cpl_program)
+        flat_query = flatten_query(conjunctive_query, cpl_program, opaque)
         if len(cpl_program.pchoice_pred_symbs) > 0:
             flat_query = lift_optimization_for_choice_predicates(
                 flat_query, cpl_program

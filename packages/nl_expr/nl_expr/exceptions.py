@@ -184,10 +184,7 @@ class UnsupportedSolverError(NeuroLangException):
 
 
 class RecursiveProgramError(UnsupportedProgramError, UnsupportedSolverError):
-    """
-    A query depends on a recursive predicate: the solvers that need its
-    flattening into a union of conjunctive queries decline it.
-    """
+    """A query depends on a recursive predicate, which cannot be flattened."""
 
 
 class ProtectedKeywordError(NeuroLangException):

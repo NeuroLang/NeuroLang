@@ -804,7 +804,7 @@ class HeadConstantToBodyEquality(PatternWalker):
     @add_match(
         Implication(FunctionApplication, ...),
         lambda implication: any(
-            isinstance(term, Constant) for term in implication.consequent.args
+            not isinstance(term, Symbol) for term in implication.consequent.args
         ),
     )
     def implication_with_constant_term_in_head(self, implication):
@@ -813,7 +813,7 @@ class HeadConstantToBodyEquality(PatternWalker):
         )
         new_consequent_vars = list()
         for term in implication.consequent.args:
-            if isinstance(term, Constant):
+            if not isinstance(term, Symbol):
                 var = Symbol.fresh()
                 body_formulas.append(EQ(var, term))
             else:
@@ -898,7 +898,7 @@ class FreshenFreeVariables(PatternWalker):
         return self.walk(implication)
 
 
-def flatten_query(query, program):
+def flatten_query(query, program, opaque=frozenset()):
     """
     Construct the conjunction corresponding to a query on a program.
 
@@ -911,6 +911,8 @@ def flatten_query(query, program):
     program : a program with an intentional database
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
+    opaque : set of Symbol
+        Predicates whose atoms are kept, as if they had no rules.
 
     Returns
     -------
@@ -922,7 +924,7 @@ def flatten_query(query, program):
             "Only program with an intentional database are supported"
         )
     try:
-        res = FlattenQueryInNonRecursiveUCQ(program).walk(query)
+        res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
         res = SimplifyFlatQuery().walk(res)
         if not isinstance(res, Constant):
             return GuaranteeConjunction().walk(res)
@@ -945,9 +947,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     union of conjunctive queries (UCQ)
     """
 
-    def __init__(self, program):
+    def __init__(self, program, opaque=frozenset()):
         self.program = program
-        self.idb = self.program.intensional_database()
+        self.idb = {
+            predicate: rules
+            for predicate, rules in program.intensional_database().items()
+            if predicate not in opaque
+        }
         self._rule_normaliser = FlattenQueryInNonRecursiveUCQ._RuleNormaliser()
 
     class _RuleNormaliser(
@@ -1065,6 +1071,12 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         else:
             res = new_formulas[0]
         return res
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return maybe_disjunct(
+            self.walk(formula) for formula in expression.formulas
+        )
 
     @add_match(Negation(FunctionApplication))
     def negation_function_application(self, expression):

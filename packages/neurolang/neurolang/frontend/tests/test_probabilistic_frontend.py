@@ -3540,8 +3540,7 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
 
 
 def test_conditional_query_on_a_recursive_predicate():
-    """The probabilities of the paths given that ``a`` reaches ``c``, the
-    ratios of those of the possible worlds to ``P(path(a, c)) = 0.79``."""
+    """P(path | path(a, c)), with P(path(a, c)) = 0.79."""
     result = NeurolangPDL().execute_datalog_program(
         """
         0.5 :: edge("a", "b")
