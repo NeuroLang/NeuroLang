@@ -29,6 +29,14 @@ Unreleased
   the system's theme, or the REPL's when it is shown in the Brain tab, where
   it has no card of its own and tells its height as the theme is sent.
 
+- ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
+  tab) shows how the last query was evaluated, under its graph: the relational
+  algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
+  the SPARQL queries its live relations sent to endpoints.  Clicking a node of
+  the graph marks the plans of its rule, and clicking a plan selects its node.
+  The empty output of a statement that shows a page is hidden, and a reply
+  with no graph clears the Graph tab.
+
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
   POST.

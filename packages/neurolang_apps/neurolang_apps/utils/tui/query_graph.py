@@ -1403,6 +1403,7 @@ function select(id) {
   const node = nodes[id];
   detail.textContent = node
     ? `${node.label} (${node.kind})\\n\\n${node.detail}` : "";
+  document.dispatchEvent(new CustomEvent("graph-select", { detail: id }));
 }
 svg.addEventListener("click", (event) => {
   const node = event.target.closest(".node");
@@ -1418,10 +1419,29 @@ svg.addEventListener("keydown", (event) => {
 """
 
 
-def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
+# What the browser REPL is asked, by the page of the graph, to run: ``.plan``.
+PLAN_MESSAGE = "neurolang-plan"
+
+# The button that asks it, shown when the page is framed by the REPL.
+PLAN_OFFER = (
+    '<p id="plan-offer" hidden><button type="button" class="zoom">'
+    "Explain how it was evaluated</button> <span class=\"hint\">Runs the "
+    "query again, counting the rows of each step.</span></p>"
+    "<script>if (window.parent !== window) {"
+    "const offer = document.getElementById('plan-offer'); "
+    "offer.hidden = false; offer.querySelector('button').addEventListener("
+    f"'click', () => parent.postMessage({{ type: '{PLAN_MESSAGE}' }}, "
+    "'*'));}</script>"
+)
+
+
+def graph_page(
+    graph: QueryGraph, title: str, frame=None, extra: str = ""
+) -> str:
     """
     Return the HTML page drawing *graph*, entitled *title*; with *frame*,
-    the rows of its answer, the distribution of its probabilities.
+    the rows of its answer, the distribution of its probabilities. The HTML
+    *extra* follows the graph.
     """
     histogram = _histogram(graph, frame)
     layout = _layout(graph)
@@ -1487,17 +1507,19 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         f'viewBox="0 0 {width:.0f} {height:.0f}" role="img" '
         f'aria-label="{html.escape(title)}"><defs>{markers}</defs>{body}'
         "</svg></div>"
-        f'<pre id="detail"></pre>{_chips(graph)}'
+        f'<pre id="detail"></pre>{_chips(graph)}{extra}'
         f'<script type="application/json" id="nodes">{data}</script>'
         f"</main><script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
         "</body></html>"
     )
 
 
-def last_query_page(app, title: str = "The last query") -> str:
+def last_query_page(
+    app, title: str = "The last query", extra: str = PLAN_OFFER
+) -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
-    has one."""
+    has one, then the HTML *extra*."""
     (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
@@ -1508,7 +1530,7 @@ def last_query_page(app, title: str = "The last query") -> str:
     frame = results[0].frame if len(results) == 1 and (
         app.results_query is app.last_query
     ) else None
-    return graph_page(graph, title, frame)
+    return graph_page(graph, title, frame, extra)
 
 
 @command(
@@ -1517,9 +1539,9 @@ def last_query_page(app, title: str = "The last query") -> str:
 )
 def cmd_graph(app, arg: str) -> None:
     """Show the graph of the last query."""
-    from neurolang_apps.utils.tui.session import _no_last_query
+    from neurolang_apps.utils.tui.session import no_last_query
 
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     try:
         page = last_query_page(app)

@@ -24,7 +24,7 @@ import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { frameHeight, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, themeMessage, themed } from "./frames.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -1050,6 +1050,10 @@ let graphUrl = null; // the address of the page of the graph shown
 const resultFrames = () => [...document.querySelectorAll("#brain iframe, #graph iframe")];
 const theme = () => document.documentElement.dataset.theme;
 window.addEventListener("message", (event) => {
+  if (asksPlan(event, [...document.querySelectorAll("#graph iframe")])) {
+    if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
+    return;
+  }
   const asked = frameHeight(event, resultFrames());
   if (!asked) return;
   const { frame, height } = asked;
@@ -1057,11 +1061,14 @@ window.addEventListener("message", (event) => {
 });
 
 // The graph of the query a reply ran, in the graph tab, shown when the reply
-// has no table (.graph); a query that has no graph hides that of the last one.
+// has no table (.graph); a reply that has no graph clears that of the last query, whose plan its
+// button would not be asking for.
 function showGraph({ graph, tables }) {
   const shown = tables?.length > 0;
   if (!graph) {
-    if (shown) $("tab-graph").hidden = true;
+    $("graph").replaceChildren();
+    $("tab-graph").hidden = true;
+    if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
     return;
   }
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });
@@ -1209,7 +1216,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
   if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
-  if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
+  if (!text.startsWith(".ask") && !text.startsWith(".llm") && text !== SETTINGS.graph.plan_command) { // the plan keeps the summary above the box
     hideSummary();
     showNoAnswer(null); // a query of one's own: the notice is of the past
   }
