@@ -1135,6 +1135,7 @@ function showGraph({ graph, tables }) {
     if (!shown && results.dataset.tab === "graph") results.classList.remove("has");
     rulesNote = {};
     located = null;
+    marked = null;
     showRules();
     return;
   }

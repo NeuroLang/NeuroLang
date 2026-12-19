@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { ruleAt, ruleOf, rules } from "../../../../../../../doc/_static/repl/rules.js";
+
+const source = readFileSync(new URL("../../../../../../../doc/_static/repl/rules.js", import.meta.url), "utf8");
+const CONTINUATIONS = JSON.parse(/const CONTINUATIONS = (\[.*?\]);/.exec(source)[1]);
 
 const code = [
   "mentions(s, t) :- tfidf(s, t, v), v > 0.05",
@@ -44,10 +48,17 @@ test("brackets in strings and comment lines, and the line endings of the grammar
   assert.deepEqual(names('ans(s) :- mentions(s, "pain (acute")\nq(x) :- p(x)'), ["ans", "q"]);
   assert.deepEqual(names("ans(x) :- p(x)\n% note (\nq(x) :- p(x)"), ["ans", "q"]);
   assert.deepEqual(names("ans(x) \u2190\np(x)"), ["ans"]);
-  for (const ending of [",", ":-", "\u2190", "&", "|", "\u2227", "\u2228"]) {
+  for (const ending of CONTINUATIONS) {
     assert.deepEqual(names(`p(x) ${ending}\nb(x)`), ["p"], ending);
   }
   assert.deepEqual(names("p(x) :- a(x) //\nb(x)"), ["p", "b"]);
+});
+
+test("a comment after a continuation, an indented new statement and a blank line in brackets follow statements.py", () => {
+  const names = (text) => rules(text).map(({ name }) => name);
+  assert.deepEqual(names("p(x) :- a(x), % why\nb(x)\nq(x) :- p(x)"), ["p", "q"]);
+  assert.deepEqual(names("p(x) :- a(x)\n  q(x) :- p(x)"), ["p", "q"]);
+  assert.deepEqual(names("p(x) :- a(x,\n\nq(x) :- p(x)"), ["p", "q"]);
 });
 
 test("the nth rule of a predicate with several rules is found", () => {
