@@ -19,6 +19,10 @@ Unreleased
 
 **New features:**
 
+- In ``.ra`` (``--show-ra``), a step whose rows an endpoint gave for a part of
+  the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
+  instead of ``Table(columns=[...])``.
+
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
   POST.
