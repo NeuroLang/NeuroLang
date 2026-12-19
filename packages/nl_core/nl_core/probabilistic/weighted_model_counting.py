@@ -5,6 +5,7 @@
 import logging
 import operator as op
 from collections import Counter
+from functools import reduce
 from typing import AbstractSet
 
 import numpy as np
@@ -21,6 +22,8 @@ from ..datalog.expression_processing import (
     maybe_disjunct,
     recursive_components
 )
+from ..datalog.chase.general import ChaseGeneral, ChaseNaive
+from ..datalog.instance import MapInstance
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.exceptions import NeuroLangException, UnsupportedSolverError
 from nl_expr.expression_walker import (
@@ -43,6 +46,7 @@ from nl_expr.logic import (
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
@@ -755,7 +759,7 @@ def solve_succ_query_sdd_direct(
     """
     rules = reachable_code_from_query(query_predicate, cpl_program).formulas
     recursive = set().union(*recursive_components(rules))
-    steps, flat_steps = {}, []
+    steps, flat_steps = [], []
     for predicate in recursive:
         step_query = recursive_step(
             predicate, cpl_program.intensional_database()[predicate].formulas
@@ -774,7 +778,9 @@ def solve_succ_query_sdd_direct(
                 "is not supported."
             )
         flat_steps.append(flat_step)
-        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+        steps.append(Implication(
+            predicate(*prepare_initial_query(step_query)[1]), ra_step
+        ))
     flat_query, ra_query = _prepare_and_translate_query(
         query_predicate, cpl_program, recursive
     )
@@ -789,7 +795,7 @@ def solve_succ_query_sdd_direct(
             else flat_query
         )
         solver = SDDWMCSemiRingSolver(symbol_table)
-        solve_least_fixpoint(solver, steps)
+        SDDLineageChase(solver, cpl_program, Union(steps)).solve()
         prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
@@ -838,37 +844,83 @@ def recursive_step(predicate, rules):
     return Implication(head, maybe_disjunct(bodies))
 
 
-def solve_least_fixpoint(solver, steps):
+class LineageInstance(MapInstance):
     """
-    Least fixpoint of the lineage of the recursive predicates: the
-    relational algebra *steps* are solved from empty relations, on the
-    relations of the previous round, until no lineage changes (SDD nodes
-    are canonical in the manager). It is left in the symbol table.
+    Instance whose relations are the rows ``(lineage, *terms)`` of the
+    recursive predicates. The union ORs the lineage of equal terms.
     """
-    def numbered(provenance_set, columns):
-        return solver.walk(NumberColumns(provenance_set, columns))
 
-    def rows(state):
-        return set(state.relation.value.itervalues())
+    def __or__(self, other):
+        lineages = {}
+        for instance in (self, other):
+            for predicate, rows in instance.elements.items():
+                by_terms = lineages.setdefault(predicate, {})
+                for lineage, *terms in rows.itervalues():
+                    terms = tuple(terms)
+                    by_terms[terms] = (
+                        by_terms[terms] | lineage if terms in by_terms
+                        else lineage
+                    )
+        return type(self)({
+            predicate: [(lineage, *terms) for terms, lineage in rows.items()]
+            for predicate, rows in lineages.items()
+        })
 
-    states = {
-        predicate: numbered(_build_empty_result_set(columns), columns)
-        for predicate, (_, columns) in steps.items()
-    }
-    max_iterations = config.get_chase_max_iterations()
-    for _ in range(max_iterations):
-        solver.symbol_table.update(states)
-        new_states = {
-            predicate: numbered(solver.walk(ra_step), columns)
-            for predicate, (ra_step, columns) in steps.items()
+
+class SDDLineageChase(ChaseNaive, ChaseGeneral):
+    """
+    Naive chase of the lineage of the recursive predicates. A rule is the
+    relational algebra step of a predicate, solved on the relations of the
+    previous round; the update is made of the rows new or with a lineage
+    that changed (SDD nodes are canonical in the manager), so that the
+    chase ends at the least fixpoint. It is left in the symbol table of the
+    solver.
+    """
+
+    def __init__(self, solver, datalog_program, rules):
+        super().__init__(datalog_program, rules)
+        self.solver = solver
+
+    def numbered(self, provenance_set, columns):
+        return self.solver.walk(NumberColumns(provenance_set, columns))
+
+    def symbol_table_of(self, instance):
+        return {
+            rule.consequent.functor: (
+                ProvenanceAlgebraSet(
+                    Constant[AbstractSet](
+                        instance.elements[rule.consequent.functor].unwrap()
+                    ),
+                    int2columnint_constant(0)
+                ) if rule.consequent.functor in instance.elements else
+                self.numbered(
+                    _build_empty_result_set(rule.consequent.args),
+                    rule.consequent.args
+                )
+            )
+            for rule in self.rules
         }
-        if all(rows(new_states[p]) == rows(states[p]) for p in states):
-            return
-        states = new_states
-    raise NeuroLangException(
-        f"The recursive predicates did not converge in {max_iterations} "
-        "iterations."
-    )
+
+    def chase_step(self, instance, rule, restriction_instance=None):
+        if restriction_instance is None:
+            restriction_instance = MapInstance()
+        self.solver.symbol_table.update(self.symbol_table_of(instance))
+        state = self.numbered(
+            self.solver.walk(rule.antecedent), rule.consequent.args
+        )
+        return self.compute_instance_update(
+            rule, state.relation.value, instance, restriction_instance
+        )
+
+    def solve(self):
+        instance = LineageInstance()
+        update = reduce(
+            op.or_,
+            (self.chase_step(instance, rule) for rule in self.rules),
+            instance
+        )
+        instance = self.execute_chase(self.rules, update, instance)
+        self.solver.symbol_table.update(self.symbol_table_of(instance))
 
 
 def _prepare_and_translate_query(

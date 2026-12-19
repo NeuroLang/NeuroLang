@@ -4,7 +4,10 @@ import operator
 
 import pytest
 
-from nl_expr.exceptions import RecursiveProgramError, UnsupportedSolverError
+from nl_expr.config import config
+from nl_expr.exceptions import (
+    NeuroLangException, RecursiveProgramError, UnsupportedSolverError
+)
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation, Union
 
@@ -156,6 +159,12 @@ def test_head_with_a_function_application_is_declined():
     )
     with pytest.raises(UnsupportedSolverError):
         solve(rules, ans(x, y), d(x, y), **FACTS)
+
+
+def test_chase_that_does_not_converge_in_the_iterations_allowed(monkeypatch):
+    monkeypatch.setattr(config, "get_chase_max_iterations", lambda: 1)
+    with pytest.raises(NeuroLangException, match="did not converge"):
+        solve(PATH_RULES, ans(x, y), path(x, y), edge=ACYCLIC)
 
 
 @pytest.mark.parametrize(

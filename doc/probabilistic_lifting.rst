@@ -279,9 +279,10 @@ a Boolean function of the probabilistic facts, is the least fixpoint of
 :math:`\varphi^{k+1} = T(\varphi^k)` from :math:`\varphi^0 = \bot`, where
 :math:`T` applies once the rules of the recursive predicates, whose atoms of
 recursive predicates are read in :math:`\varphi^k`. The SDD nodes of one
-manager are canonical, so the fixpoint is reached when the nodes of all the
-tuples are those of the previous round. The query is then solved on the
-fixpoint as on any relation.
+manager are canonical, so the naive chase, run on instances whose tuples carry
+their lineage, stops when no tuple is new or has a node different from that
+of the previous round. The query is then solved on the fixpoint as on any
+relation.
 
 :math:`T` is monotone, being built from conjunctions and disjunctions of
 lineages, so :math:`\varphi^0 \models \varphi^1 \models \dots` ascends in the
