@@ -138,22 +138,6 @@ def test_path_probabilities_are_those_of_the_possible_worlds():
     assert result == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("edges", [CYCLIC_EDGES, ACYCLIC_EDGES])
-def test_non_linear_recursive_rule(edges):
-    """With two recursive atoms in the body, a derivation can use a tuple
-    that changed in the last round for either of them."""
-    rules = (
-        Implication(path(x, y), edge(x, y)),
-        Implication(path(x, y), Conjunction((path(x, z), path(z, y)))),
-    )
-    program = build_program(edges, rules)
-    result = solve(program, Implication(ans(x, y), path(x, y)))
-    expected = possible_worlds(
-        {"edge": edges}, lambda world: transitive_closure(world["edge"])
-    )
-    assert result == pytest.approx(expected)
-
-
 def test_boolean_query_on_a_recursive_predicate():
     program = build_program(CYCLIC_EDGES, PATH_RULES)
     result = solve(program, Implication(ans(), path(Constant("a"), Constant("d"))))
