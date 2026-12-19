@@ -22,7 +22,7 @@ Unreleased
 - Probabilistic queries on recursive predicates, such as the paths of a graph
   of probabilistic edges, are solved by weighted model counting, as ProbLog
   does: the SDD lineage of the recursive predicates is the least fixpoint of
-  their rules (see :ref:`probabilistic lifting <recursive-predicates>`).  The
+  their rules, computed by semi-naive evaluation (see :ref:`probabilistic lifting <recursive-predicates>`).  The
   lifted solvers decline them, ``flatten_query`` raising the new
   ``RecursiveProgramError``, an ``UnsupportedSolverError``.  A recursive rule
   that negates a recursive predicate, or whose head has a function

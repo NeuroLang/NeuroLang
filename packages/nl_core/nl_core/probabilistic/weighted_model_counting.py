@@ -24,6 +24,7 @@ from nl_expr.exceptions import NeuroLangException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
@@ -671,16 +672,22 @@ class RAQueryOptimiser(
     pass
 
 
-def _build_empty_result_set(variables_to_project):
+def _build_result_set(variables_to_project, tuples):
+    """Provenance set of the *tuples*, whose last element is the
+    provenance, with the columns *variables_to_project*."""
     cols = tuple(v.value for v in variables_to_project)
     prov_col = ColumnStr(Symbol.fresh().name)
     cols += (prov_col,)
     return ProvenanceAlgebraSet(
         Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-            iterable=[], columns=cols)
+            iterable=tuples, columns=cols)
         ),
         str2columnstr_constant(prov_col),
     )
+
+
+def _build_empty_result_set(variables_to_project):
+    return _build_result_set(variables_to_project, [])
 
 
 def solve_succ_query_boolean_diagram(
@@ -751,16 +758,25 @@ def solve_succ_query_sdd_direct(
     The recursive predicates the query depends on are solved by a least
     fixpoint of their lineage, see :class:`RecursiveStepProgram`.
     """
-    program, steps, flat_steps = cpl_program, {}, []
+    program, steps, delta_steps, flat_steps = cpl_program, {}, {}, []
+    deltas = {}
     recursive = recursive_predicates(query_predicate, cpl_program)
     if recursive:
         program = RecursiveStepProgram(cpl_program, recursive)
-        for predicate, step_query in program.step_queries().items():
-            flat_step, ra_step = _prepare_and_translate_query(
-                step_query, program
-            )
-            flat_steps.append(flat_step)
-            steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+        deltas = program.deltas
+        for relations, step_symbols in (
+            (steps, program.steps), (delta_steps, program.delta_steps)
+        ):
+            for predicate, step_query in program.step_queries(
+                step_symbols
+            ).items():
+                flat_step, ra_step = _prepare_and_translate_query(
+                    step_query, program
+                )
+                flat_steps.append(flat_step)
+                relations[predicate] = (
+                    ra_step, prepare_initial_query(step_query)[1]
+                )
     flat_query, ra_query = _prepare_and_translate_query(
         query_predicate, program
     )
@@ -775,7 +791,7 @@ def solve_succ_query_sdd_direct(
             else flat_query
         )
         solver = SDDWMCSemiRingSolver(symbol_table)
-        solve_least_fixpoint(solver, steps)
+        solve_least_fixpoint(solver, steps, delta_steps, deltas)
         prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
@@ -848,12 +864,29 @@ class RecursiveStepProgram:
     define fresh *step* predicates: flattening a step atom applies the
     rules of its predicate once, and leaves in their bodies the atoms of
     the recursive predicates, which have no rules in the view.
+
+    The *delta* step of a predicate has the rules of its predicate with one
+    atom of a recursive predicate replaced by an atom of the *delta* symbol
+    of that predicate, standing for the tuples that changed in the last
+    round, one rule for each such atom.
     """
 
     def __init__(self, program, recursive):
         self.program = program
         idb = program.intensional_database()
         self.steps = {predicate: Symbol.fresh() for predicate in recursive}
+        self.deltas = {predicate: Symbol.fresh() for predicate in recursive}
+        delta_rules = {
+            predicate: tuple(
+                variant for rule in idb[predicate].formulas
+                for variant in self._delta_variants(rule)
+            )
+            for predicate in recursive
+        }
+        self.delta_steps = {
+            predicate: Symbol.fresh()
+            for predicate, rules in delta_rules.items() if rules
+        }
         self._idb = MappingProxyType({
             **{
                 predicate: predicate_rules
@@ -861,16 +894,36 @@ class RecursiveStepProgram:
                 if predicate not in recursive
             },
             **{
-                step: Union(tuple(
-                    Implication(
-                        FunctionApplication(step, rule.consequent.args),
-                        rule.antecedent
-                    )
-                    for rule in idb[predicate].formulas
-                ))
+                step: self._step_rules(step, idb[predicate].formulas)
                 for predicate, step in self.steps.items()
+            },
+            **{
+                step: self._step_rules(step, delta_rules[predicate])
+                for predicate, step in self.delta_steps.items()
             }
         })
+
+    def _delta_variants(self, rule):
+        for atom in extract_logic_atoms(rule.antecedent):
+            if atom.functor in self.deltas:
+                yield Implication(
+                    rule.consequent,
+                    ReplaceExpressionWalker({
+                        atom: FunctionApplication(
+                            self.deltas[atom.functor], atom.args
+                        )
+                    }).walk(rule.antecedent)
+                )
+
+    @staticmethod
+    def _step_rules(step, rules):
+        return Union(tuple(
+            Implication(
+                FunctionApplication(step, rule.consequent.args),
+                rule.antecedent
+            )
+            for rule in rules
+        ))
 
     def intensional_database(self):
         return self._idb
@@ -878,10 +931,10 @@ class RecursiveStepProgram:
     def __getattr__(self, name):
         return getattr(self.program, name)
 
-    def step_queries(self):
-        """The query of each recursive predicate on its step predicate."""
+    def step_queries(self, steps):
+        """The query of each predicate on its step predicate in *steps*."""
         queries = {}
-        for predicate, step in self.steps.items():
+        for predicate, step in steps.items():
             arguments = tuple(
                 Symbol.fresh()
                 for _ in self._idb[step].formulas[0].consequent.args
@@ -893,17 +946,21 @@ class RecursiveStepProgram:
         return queries
 
 
-def solve_least_fixpoint(solver, step_queries):
+def solve_least_fixpoint(solver, steps, delta_steps, deltas):
     """
-    Least fixpoint of the lineage of the recursive predicates.
+    Least fixpoint of the lineage of the recursive predicates, by
+    semi-naive evaluation.
 
-    Starting from empty relations, the relational algebra queries of the
-    recursive predicates are solved by *solver* from the relations of the
-    previous round, until no tuple of any relation changes. The lineages
-    are SDD nodes, which are canonical in the manager of the solver: they
-    are equal when the nodes are. The nodes of a round are referenced
-    while they are the relations, and dereferenced when the next round
-    replaces them.
+    The relational algebra queries *steps* of the recursive predicates are
+    solved by *solver* on empty relations. Then, until no lineage changes,
+    the *delta_steps* are solved on the relations of the last round, and
+    on the tuples whose lineage changed in the last round, in the symbols
+    *deltas*; the lineage of each tuple is the disjunction of its lineage
+    and those derived. A tuple derived without a changed tuple was
+    derived before. The lineages are SDD nodes, which are canonical in the
+    manager of the solver: they are equal when the nodes are. A node is
+    referenced while it is the lineage of a tuple, and dereferenced when it
+    is replaced.
 
     The relations of the fixpoint are left in the symbol table of the
     solver, with numbered columns as those of the other relations.
@@ -912,40 +969,71 @@ def solve_least_fixpoint(solver, step_queries):
     ----------
     solver : SDDWMCSemiRingSolver
         Solver whose symbol table the relations are set in.
-    step_queries : dict
+    steps : dict
         For each recursive predicate, the relational algebra query of one
         application of its rules and the columns of its result.
+    delta_steps : dict
+        The same, for the application of its rules to the changed tuples,
+        of the predicates whose rules have recursive atoms.
+    deltas : dict
+        For each recursive predicate, the symbol of its changed tuples.
     """
-    def number_columns(provenance_set, columns):
-        return solver.walk(NumberColumns(provenance_set, columns))
+    def solve_tuples(ra_query, columns):
+        result = solver.walk(ra_query)
+        df = result.relation.value.as_pandas_dataframe()
+        return zip(
+            df[[column.value for column in columns]].itertuples(
+                index=False, name=None
+            ),
+            df[result.provenance_column.value]
+        )
 
-    def lineages(states):
-        return [
-            row[0] for state in states.values()
-            for row in state.relation.value.itervalues()
-        ]
+    def relation(lineages, columns):
+        return solver.walk(NumberColumns(
+            _build_result_set(
+                columns, [key + (node,) for key, node in lineages.items()]
+            ),
+            columns
+        ))
 
-    states = {
-        predicate: number_columns(_build_empty_result_set(columns), columns)
-        for predicate, (_, columns) in step_queries.items()
+    lineages = {predicate: {} for predicate in steps}
+    solver.symbol_table.update({
+        predicate: relation({}, columns)
+        for predicate, (_, columns) in steps.items()
+    })
+    for predicate, (ra_query, columns) in steps.items():
+        for key, node in solve_tuples(ra_query, columns):
+            node.ref()
+            lineages[predicate][key] = node
+    changed = {
+        predicate: dict(tuples) for predicate, tuples in lineages.items()
     }
-    while True:
-        solver.symbol_table.update(states)
-        new_states = {
-            predicate: number_columns(solver.walk(ra_query), columns)
-            for predicate, (ra_query, columns) in step_queries.items()
-        }
-        if all(
-            set(new_states[predicate].relation.value.itervalues()) ==
-            set(states[predicate].relation.value.itervalues())
-            for predicate in states
-        ):
-            return
-        for lineage in lineages(new_states):
-            lineage.ref()
-        for lineage in lineages(states):
-            lineage.deref()
-        states = new_states
+    while any(changed.values()):
+        solver.symbol_table.update({
+            **{
+                predicate: relation(lineages[predicate], columns)
+                for predicate, (_, columns) in steps.items()
+            },
+            **{
+                deltas[predicate]: relation(changed[predicate], columns)
+                for predicate, (_, columns) in steps.items()
+            }
+        })
+        changed = {predicate: {} for predicate in steps}
+        for predicate, (ra_query, columns) in delta_steps.items():
+            for key, node in solve_tuples(ra_query, columns):
+                old = lineages[predicate].get(key)
+                lineage = node if old is None else old | node
+                if old is not None and lineage == old:
+                    continue
+                lineage.ref()
+                if old is not None:
+                    old.deref()
+                lineages[predicate][key] = changed[predicate][key] = lineage
+    solver.symbol_table.update({
+        predicate: relation(lineages[predicate], columns)
+        for predicate, (_, columns) in steps.items()
+    })
 
 
 def _prepare_and_translate_query(query_predicate, cpl_program):

@@ -294,7 +294,11 @@ the recursive predicate :math:`P`: the worlds of the facts in which
    with the rules of :math:`P`, whose bodies keep their atoms of
    recursive predicates. Flattening :math:`P'(\bar x)` applies the rules of
    :math:`P` once, to the atoms of the recursive predicates, which have no
-   rules in this view of the program and are left as atoms;
+   rules in this view of the program and are left as atoms. It gives
+   :math:`P` also a *delta* step predicate :math:`\Delta P'`, with one rule
+   for each atom of a recursive predicate :math:`Q` in a rule of :math:`P`:
+   the rule with that atom on :math:`\Delta Q`, a fresh relation, and the
+   other atoms unchanged;
 2. builds one SDD manager and one solver of the provenance semiring of
    lineages for the facts of all the steps and of the query;
 3. starts from :math:`\varphi^0_P(t) = \bot` for every :math:`P` and
@@ -312,7 +316,14 @@ the recursive predicate :math:`P`: the worlds of the facts in which
    (the join and the union of the semiring solver), until the SDD node of
    every tuple is the same as in the previous round. The nodes of a
    manager are canonical, so the node is the same exactly when the
-   function is. The manager is not minimised during the iteration;
+   function is. The manager is not minimised during the iteration. The
+   iteration is *semi-naive*: the first round solves the steps on empty
+   relations, which gives :math:`\varphi^1`. In the next ones the
+   solver keeps the set :math:`\Delta^k` of the tuples whose lineage
+   changed in round :math:`k`, with their new lineage, solves the delta
+   steps with :math:`\Delta Q = \Delta^k_Q` and the other atoms on
+   :math:`\varphi^k`, and sets the lineage of each tuple to its previous
+   one disjoined with those derived. It stops when no lineage changes;
 4. solves the query on the relations :math:`\varphi^\star` of the
    fixpoint, and counts the weighted models of the lineage of each tuple
    as for a query without recursion.
@@ -329,6 +340,24 @@ lattice that is finite: :math:`\mathcal{B}` has :math:`2^{2^{|F|}}`
 elements and the tuples are made of the constants of the program. It is
 constant from some round :math:`k`, and :math:`\varphi^k = T(\varphi^k)`
 is the least fixpoint of :math:`T` (Knaster–Tarski; Kleene's iteration).
+
+*The semi-naive iteration computes the same sequence* :math:`\varphi^k`.
+The first round computes :math:`\varphi^1 = T(\bot)`. If the rounds up to
+:math:`k` have computed :math:`\varphi^k = T(\varphi^{k-1})` and the
+tuples :math:`\Delta^k` whose lineage differs from :math:`\varphi^{k-1}`,
+consider a derivation :math:`d` of a tuple, a choice of tuples of the
+relations for the atoms of a rule, whose lineage is :math:`L_k(d)` on
+:math:`\varphi^k`. If :math:`d` uses no tuple of :math:`\Delta^k`,
+:math:`L_k(d) = L_{k-1}(d) \models \varphi^k`: it was included in
+:math:`\varphi^k = T(\varphi^{k-1})`. If it uses one, a delta rule of its
+rule gives it the lineage :math:`L_k(d)`, the changed tuple on :math:`\Delta`
+and the others on :math:`\varphi^k`. Since :math:`\varphi^k(t) = \bigvee_d
+L_{k-1}(d) \models \bigvee_d L_k(d)`, the disjunction of the lineage of
+:math:`t` in :math:`\varphi^k` with the derivations that use a changed tuple
+is :math:`T(\varphi^k)(t)`, and the tuples that change are those of
+:math:`\Delta^{k+1}`. When :math:`\Delta^{k+1}` is empty,
+:math:`\varphi^{k+1} = \varphi^k`. The work of a round is that of the
+derivations that use a changed tuple, not of all the tuples.
 
 *Correctness.* In a world :math:`\omega` of the facts, the value of
 :math:`\varphi^k_P(t)` is the membership of :math:`t` in the :math:`k`-th
@@ -358,7 +387,7 @@ gives tuples that no world's least model has), and a rule whose head has a
 function application or an aggregation, which can generate new tuples at
 each round for ever. A recursive predicate used, or negated, by a
 non-recursive rule is solved as described: its fixpoint is computed before
-the query is solved. As in naive evaluation, the number of rounds is the
+the query is solved. The number of rounds is the
 length of the longest derivation of a tuple, plus a round that checks that
 nothing has changed.
 
