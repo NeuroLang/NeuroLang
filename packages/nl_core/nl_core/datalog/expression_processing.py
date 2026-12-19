@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
     UnsupportedProgramError,
@@ -926,7 +927,7 @@ def flatten_query(query, program):
         if not isinstance(res, Constant):
             return GuaranteeConjunction().walk(res)
     except RecursionError:
-        raise UnsupportedProgramError(
+        raise RecursiveProgramError(
             "Flattening of recursive programs is not supported."
         )
     except NeuroLangPatternMatchingNoMatch:
