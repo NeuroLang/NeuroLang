@@ -90,7 +90,9 @@ log = logging.getLogger("neurolang_apps.mcp")
 # The dot-commands ``repl`` refuses: those of the server's own assistant,
 # which would run a model of the machine's configuration, the client's
 # model being the assistant.
-REFUSED_COMMANDS = frozenset({".ask", ".llm", ".explain", ".rate", ".refine"})
+REFUSED_COMMANDS = frozenset(
+    {".ask", ".llm", ".explain", ".describe", ".rate", ".refine"}
+)
 
 # Where the files of the answers are kept, by default, and for how many days.
 RESULTS_DIR = Path("~/.cache/neurolang/mcp")

@@ -335,6 +335,14 @@ of A given B: among the cases of B, the share that are cases of A (how
 likely a B is to be A), not the probability of both A and B, nor
 P(B | A) (how likely an A is to be B)."""
 
+# Added to BACK_TRANSLATION where the explanation is for the person who
+# wrote, or was given, the query (``.describe``), not for a check.
+DESCRIPTION = """\
+Write for a reader who does not know programming or databases: avoid words
+like row, tuple, pair or lexicographically. Say nothing that is not in the
+query: do not guess what a name, a value or a comparison stands for beyond
+what it says. Use 1 to 4 sentences."""
+
 VERIFICATION = """\
 You check whether a query answers a question. Given the engine and its
 predicates, the question, what the query returns (in English) and the
@@ -376,13 +384,15 @@ def engine_context(engine_description: str, schema: str) -> dict:
 
 def back_translation_request(
     query: str, language: str, schema: str, rows: str,
-    engine_description: str = "",
+    engine_description: str = "", instruction: str = "",
 ) -> list:
-    """Return the messages asking to translate *query* into English."""
+    """Return the messages asking to translate *query* into English, with
+    the *instruction* added to the system message, if given."""
     name = LANGUAGE_NAMES[language]
+    system = BACK_TRANSLATION.format(language=name)
     return [
         engine_context(engine_description, schema),
-        {"role": "system", "content": BACK_TRANSLATION.format(language=name)},
+        {"role": "system", "content": f"{system}\n{instruction}".rstrip()},
         {"role": "user", "content": (
             f"# {name} query\n{query}\n\n# First rows of its answer\n{rows}"
         )},

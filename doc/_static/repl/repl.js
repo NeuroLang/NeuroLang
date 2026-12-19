@@ -25,7 +25,7 @@ import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
 import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
-import { ruleAt, ruleOf, rules } from "./rules.js";
+import { codeOf, ruleAt, ruleOf, rules, withoutCommands } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -103,11 +103,24 @@ function hideSummary() {
   summary.hidden = true;
   $("summary-rules").replaceChildren();
 }
-function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
+// The commands that keep the summary above the box: the assistant's, and the plan (the describe command puts a new one).
+// Describe sends the text of the box under its command, to describe it.
+const isDescribe = (text) => /^\.describe\b/.test(text);
+const keepsSummary = (text) => /^\.(ask|llm)/.test(text) || text === SETTINGS.graph.plan_command || isDescribe(text);
+// The commands of the assistant: a failure of one leaves the last result as it was.
+const ofAssistant = (text) => /^\.(ask|llm|explain|refine)\b/.test(text) || isDescribe(text);
+const explainLabel = $("explain").textContent;
+let described = ""; // the code the summary was written for, its comment lines and spaces left out
+let sentences = []; // the sentences of the summary, { text, rules: [names] }, each a button
+function showSummary({ valid, explanation, sentences: said, back_translation: reads, verified, verification, out_of_steps: out, query }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
   $("summary-question").textContent = question ? `Asked: ${question}` : "";
-  $("summary-text").textContent = out ? "" : explanation ?? "";
+  sentences = out ? [] : said ?? [];
+  if (sentences.length) $("summary-text").replaceChildren(...sentences.flatMap(sentenceButton));
+  else $("summary-text").textContent = out ? "" : explanation ?? "";
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
+  $("summary-about").textContent = `${SETTINGS.summary.caveat} ${SETTINGS.summary.rules_hint}`;
+  described = codeOf(query ?? editor.value);
   $("summary-warning").textContent = out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "";
   summary.hidden = false;
   showRules();
@@ -176,6 +189,7 @@ const setBusy = (busy) => {
   busyControls.forEach((control) => (control.disabled = busy));
   showBrainControls();
   if (!busy) {
+    $("explain").textContent = explainLabel;
     $("stop").hidden = true;
     input.focus();
   }
@@ -757,7 +771,7 @@ const workerMessages = {
     if (data.event === "done") {
       showNoAnswer(noAnswer(data), asking?.question);
       showSummary(data, asking?.question);
-      showRating();
+      if (asking) showRating();
       if (asking) asked.add({ ...asking, query: data.query ?? "", valid: data.valid, explanation: data.explanation, out_of_steps: data.out_of_steps });
       asking = null;
       showAsked();
@@ -807,8 +821,8 @@ const workerMessages = {
     if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
-    // A failure without a table hides the last result, not to be taken for its own.
-    if (data.failed && !data.tables?.length) results.classList.remove("has");
+    // A failure without a table hides the last result, not to be taken for its own; one of the assistant's leaves it.
+    if (data.failed && !data.tables?.length && !ofAssistant(lastRun.trim())) results.classList.remove("has");
     if (data.tables?.length) showTables(data);
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
@@ -1056,19 +1070,35 @@ const theme = () => document.documentElement.dataset.theme;
 // plan of its rule) selects its rule in the box, and the caret in a rule selects its node.
 let located = null; // the predicate the graph and the box last agreed on
 let rulesNote = {}; // what the graph says of each rule, for those that have no comment of their own
-let marked = null; // the rule marked in the list under the summary
 
-// The rules of the box in words, under the summary: the comment lines above each, else what the graph
-// notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
+// A sentence of the summary as a button, followed by a space: it selects the rules it talks about in the box,
+// the list of rules and the graph.
+function sentenceButton({ text, rules: names }, index) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: text });
+  button.dataset.sentence = index;
+  button.addEventListener("click", () => {
+    if (names.length) locate(names[0], 0, names, index);
+    else markRule([], index);
+    if (names.length) document.querySelector("#graph iframe")?.contentWindow.postMessage(selectMessage(names), "*");
+  });
+  return [button, " "];
+}
+
+// The rules of the box in words, under the summary: the comment lines above each (the assistant writes them),
+// else what the graph notes of how the rule combines its atoms. Selecting one shows it in the box and the graph.
 function showRules() {
   if (summary.hidden) return;
+  const stale = codeOf(editor.value) !== described; // the query is no longer the one the words are of
+  $("summary-stale").textContent = stale ? SETTINGS.summary.stale : "";
+  $("summary-text").classList.toggle("stale", stale);
+  markSentences();
   $("summary-rules").replaceChildren(...rules(editor.value).map(({ name, comment }, index, all) => {
     const nth = all.slice(0, index).filter((other) => other.name === name).length; // of the rules of that name
     const said = comment || (Object.hasOwn(rulesNote, name) ? rulesNote[name] : "");
     const text = said ? Object.assign(document.createElement("span"), { textContent: said, className: comment ? "" : "automatic", title: comment ? "" : "Worded by NeuroLang from the rule: the assistant gave no description of it" }) : "";
     const button = Object.assign(document.createElement("button"), { type: "button" });
     button.dataset.name = name;
-    markCurrent(button, name === marked);
+    markCurrent(button, marked.includes(name));
     button.append(text, Object.assign(document.createElement("code"), { textContent: name }));
     button.addEventListener("click", () => {
       locate(name, nth);
@@ -1087,13 +1117,24 @@ function markCurrent(button, on) {
   if (on) button.setAttribute("aria-current", "true");
   else button.removeAttribute("aria-current");
 }
-function markRule(name) {
-  marked = name;
-  for (const button of $("summary-rules").querySelectorAll("button")) markCurrent(button, button.dataset.name === name);
+let marked = []; // the rules marked in the list, and the sentence marked: the one selected, else those that talk of them
+let markedSentence = null;
+function markSentences() {
+  for (const button of $("summary-text").querySelectorAll("button")) {
+    const index = Number(button.dataset.sentence);
+    markCurrent(button, markedSentence === null ? sentences[index].rules.some((name) => marked.includes(name)) : index === markedSentence);
+  }
 }
-function locate(name, nth = 0) {
+// Marks the rules *names* in the list, and the *sentence* selected, or else the sentences that talk of them.
+function markRule(names, sentence = null) {
+  marked = [].concat(names);
+  markedSentence = sentence;
+  for (const button of $("summary-rules").querySelectorAll("button")) markCurrent(button, marked.includes(button.dataset.name));
+  markSentences();
+}
+function locate(name, nth = 0, names = [name], sentence = null) {
   located = name || null; // "" : the graph has no node selected
-  markRule(located);
+  markRule(names, sentence);
   const rule = name && ruleOf(editor.value, name, nth);
   if (!rule) return;
   input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
@@ -1141,7 +1182,8 @@ function showGraph({ graph, tables }) {
   }
   rulesNote = {}; // the notes of the graph of the last query are not those of this one
   located = null; // nothing is selected in a new graph
-  marked = null;
+  marked = [];
+  markedSentence = null;
   const page = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(graph, theme()), title: "Graph of the query" });
   // The graph is often wider than the page: it can open in a tab of its own.
   if (graphUrl) URL.revokeObjectURL(graphUrl);
@@ -1288,7 +1330,8 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
   if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
-  if (!text.startsWith(".ask") && !text.startsWith(".llm") && text !== SETTINGS.graph.plan_command) { // the plan keeps the summary above the box
+  if (isDescribe(text)) $("explain").textContent = SETTINGS.summary.describing;
+  if (!keepsSummary(text)) {
     hideSummary();
     showNoAnswer(null); // a query of one's own: the notice is of the past
   }
@@ -1418,7 +1461,10 @@ $("format").addEventListener("click", () => {
   formatQuery();
   $("format").closest("details").open = false;
 });
-$("explain").addEventListener("click", () => run(".explain"));
+$("explain").addEventListener("click", () => {
+  const text = withoutCommands(editor.value); // a dot-command under .describe would run, not be described
+  run(text ? `.describe\n${text}` : ".describe");
+});
 // A menu (Docs, More, the Download of a table) closes with Escape, which gives the focus back to its
 // button, and with a click anywhere else.
 const openMenus = () => document.querySelectorAll("details.nav-menu[open], details.menu[open], details.rt-menu[open]");

@@ -408,7 +408,20 @@ more reliable than a model re-reading its own answer without running it
 ``.explain`` reads the last query that ran, whoever wrote it, in English: the
 model is given the query, in its language, with the engine's predicates,
 and answers with a sentence or two, printed after ``Reads as:``. It takes
-no argument, and does not run the query again.
+no argument, and does not run the query again. It refuses a last query
+that failed.
+
+``.describe [QUERY]`` puts a query in words for someone who does not know
+Datalog: the query given (or else the last one that ran) is not run, and the
+model answers with a few sentences, each with the rules it talks about (else,
+if the reply is not such sentences, with the English of ``.explain``), then
+with a comment line on each rule that has none, the general idea first, so
+that the comments read in order as a story: the commented query is put in the
+prompt, and the comment lines already in it are kept. In a script, ``.describe``
+takes the lines under it, up to the next dot-command, as its argument. In the
+browser, the *Describe* button describes what is in the query box, and each
+sentence of the summary, *In plain words*, selects the rules it talks about in
+the box, the list of rules and the graph.
 
 .. note::
 

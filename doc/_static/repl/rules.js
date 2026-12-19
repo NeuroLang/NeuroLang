@@ -57,3 +57,13 @@ export function ruleAt(text, caret) {
 export function ruleOf(text, name, nth = 0) {
   return rules(text).filter((rule) => rule.name === name)[nth] ?? null;
 }
+
+// The code of *text*: without its comment lines (% ...) and its spaces, what a summary is of.
+export function codeOf(text) {
+  return text.split("\n").filter((line) => !/^\s*%/.test(line)).join("").replace(/\s+/g, "");
+}
+
+// The lines of *text* that are not dot-commands (.plan, .ontology ...), which end what ``.describe`` is given.
+export function withoutCommands(text) {
+  return text.split("\n").filter((line) => !/^\s*\.[A-Za-z]/.test(line)).join("\n").trim();
+}

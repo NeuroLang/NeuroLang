@@ -9,6 +9,7 @@ The same rules decide whether Enter runs the input at the prompt and
 how a batch read from a pipe is split.
 """
 
+import re
 from typing import Iterable, Iterator
 
 from neurolang.frontend.datalog.standard_syntax import strip_comment
@@ -85,22 +86,42 @@ def _ended(buffer: list, command: str) -> Iterator[str]:
         yield command
 
 
+# The commands that take, as their argument, the lines under them too.
+MULTILINE_COMMANDS = (".describe",)
+# The start of a dot-command: no Datalog line starts so.
+DOT_COMMAND = re.compile(r"\.[A-Za-z]")
+
+
 def split_at_commands(text: str) -> list:
     """
     Return the dot-commands of *text*, a line each, and the programs
     between them, in order.
 
     A program keeps its lines, blank ones included: it is one submission.
-    One of ``%`` comment lines only is left out.
+    One of ``%`` comment lines only is left out. A command of
+    :data:`MULTILINE_COMMANDS` takes the lines under it as its argument,
+    up to the next line that starts with a dot-command (a ``.`` and a
+    letter; no Datalog line starts so).
     """
     parts, program = [], []
-    for line in text.splitlines():
-        if line.lstrip().startswith("."):
-            parts += _program_part(program)
-            program = []
-            parts.append(line.strip())
-        else:
+    lines = text.splitlines()
+    end = 0  # the lines before it are taken: an argument goes on to the next command
+    for number, line in enumerate(lines):
+        if number < end:
+            continue
+        if not line.lstrip().startswith("."):
             program.append(line)
+            continue
+        parts += _program_part(program)
+        program, command = [], line.strip()
+        if command.split()[0].lower() in MULTILINE_COMMANDS:
+            end = next((
+                n for n in range(number + 1, len(lines))
+                if DOT_COMMAND.match(lines[n].lstrip())
+            ), len(lines))
+            rest = "\n".join(lines[number + 1:end]).strip()
+            command = f"{command} \n{rest}" if rest else command
+        parts.append(command)
     return parts + _program_part(program)
 
 

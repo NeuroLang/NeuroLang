@@ -54,5 +54,6 @@ export function rulesNoted(event, frames) {
   return fromFrame && notes && typeof notes === "object" ? notes : null;
 }
 
-// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in.
-export const selectMessage = (name) => ({ type: "neurolang-select", id: name });
+// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in,
+// or, given a list of names, all their nodes.
+export const selectMessage = (name) => (Array.isArray(name) ? { type: "neurolang-select", ids: name } : { type: "neurolang-select", id: name });
