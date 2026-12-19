@@ -322,11 +322,16 @@ class InteractiveTuiApp:
             warning_note(message, known) for message in messages
             if not left_out_symbol(self._nl, message)
         )
+        self.show_notes(notes)
+        for name in sorted(self._left_out_used):
+            self._print_not_available(name)
+
+    def show_notes(self, notes) -> None:
+        """Print the *notes* of a run in yellow and keep them as the last
+        ones (``.explain``)."""
         self.last_notes = list(notes)
         for note in notes:
             self.err_console.print(note, style="yellow", markup=False)
-        for name in sorted(self._left_out_used):
-            self._print_not_available(name)
 
     @property
     def left_out_predicates(self) -> frozenset:
@@ -404,7 +409,8 @@ class InteractiveTuiApp:
     ) -> None:
         """
         Show the result of the query *program* that the assistant ran, as
-        if the REPL had, and keep it for Enter on the same query.
+        if the REPL had, with its *warnings*, and keep it for Enter on the
+        same query.
 
         Nothing is shown when the rules of a query are not local to it
         (``.scope off``) or ``.ra`` prints plans instead of results: the
@@ -413,6 +419,7 @@ class InteractiveTuiApp:
         if not self.settings.scope_queries or self.settings.show_ra:
             return
         try:
+            self.show_notes(warnings)
             self.show_frames(frames, program)
         except Exception:  # the query is run again, as without this
             self.agent_run = None
@@ -582,9 +589,7 @@ class InteractiveTuiApp:
         if query and run and program.strip() == run.program.strip():
             self.last_query = (program,)
             self.last_added_rules = {}
-            self.last_notes = list(run.warnings)
-            for warning in run.warnings:
-                self.err_console.print(warning, style="yellow", markup=False)
+            self.show_notes(run.warnings)
             self.show_frames(run.frames, program)
             self.results_query = self.last_query
             self.err_console.print(

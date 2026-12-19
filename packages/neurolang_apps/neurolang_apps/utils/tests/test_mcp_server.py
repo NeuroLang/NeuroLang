@@ -552,18 +552,11 @@ def _answer(
 def _cut_session(tmp_path, monkeypatch):
     """A session whose engine cuts the rewriting of ``ans(x) :- C0(x)``."""
     from neurolang.config import config
-    from neurolang_apps.utils.llm.tests.test_validation import CUT_ONTOLOGY
+    from neurolang_apps.utils.llm.tests.test_validation import cut_engine
 
     monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
 
-    def build():
-        nl = NeurolangPDL()
-        nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
-        nl.add_tuple_set([("a",)], name="C0")
-        nl.add_tuple_set([("n1", "a")], name="p")
-        return nl
-
-    return McpSession("", build, results_dir=tmp_path)
+    return McpSession("", lambda: cut_engine(NeurolangPDL()), results_dir=tmp_path)
 
 
 class TestFinalAnswer:

@@ -28,6 +28,15 @@ CUT_ONTOLOGY = """
 """
 
 
+def cut_engine(nl):
+    """Load CUT_ONTOLOGY and facts into *nl*, so that the rewriting of
+    ``ans(x) :- C0(x)`` is cut at ``max_rewritings`` of 1; return *nl*."""
+    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("a",)], name="C0")
+    nl.add_tuple_set([("n1", "a")], name="p")
+    return nl
+
+
 def symbols(nl):
     """Return the names of the symbols of the engine."""
     return {getattr(s, "name", s) for s in nl.symbol_table}
@@ -574,9 +583,6 @@ def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
     """A rewriting cut at ``max_rewritings`` is told in the preview, not
     only to the REPL's console."""
     monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
-    nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
-    nl.add_tuple_set([("a",)], name="C0")
-    nl.add_tuple_set([("n1", "a")], name="p")
+    nl = cut_engine(NeurolangPDL())
     preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
     assert preview.ok and "cut" in preview.text

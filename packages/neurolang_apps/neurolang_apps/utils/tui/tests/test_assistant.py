@@ -575,17 +575,16 @@ def test_the_warnings_of_an_ask_are_shown_when_its_result_is_shown_again(
     app, monkeypatch
 ):
     from neurolang.config import config
-    from neurolang_apps.utils.llm.tests.test_validation import CUT_ONTOLOGY
+    from neurolang_apps.utils.llm.tests.test_validation import cut_engine
 
     monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
-    app._nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
-    app._nl.add_tuple_set([("a",)], name="C0")
-    app._nl.add_tuple_set([("n1", "a")], name="p")
+    cut_engine(app._nl)
     script(app, (
         'Action: final_answer\nAction Input: {"query": '
         '"ans(x) :- C0(x)", "explanation": "c0"}'
     ))
     app._run_line(".ask --react Which are C0?")
+    assert "cut" in output(app)
     before = len(output(app))
     app._run_line(app.pending_input)
     assert "not run again" in output(app)[before:]
