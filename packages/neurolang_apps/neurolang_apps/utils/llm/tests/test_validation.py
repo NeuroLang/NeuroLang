@@ -10,6 +10,7 @@ from ..examples import Example
 from ..validation import (
     _undefined_predicates,
     arity_errors,
+    can_fork,
     check_query,
     run_preview,
 )
@@ -507,6 +508,7 @@ def test_previews_without_fork_run_in_a_thread(nl, monkeypatch):
     assert preview.ok and preview.rows == 4
 
 
+@pytest.mark.skipif(not can_fork(), reason="needs fork")
 def test_a_child_without_fork_is_not_run_in_a_thread_if_not_wanted(
     monkeypatch
 ):

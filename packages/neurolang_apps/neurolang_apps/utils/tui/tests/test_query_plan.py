@@ -189,9 +189,15 @@ def _toy_app(monkeypatch, plan):
     return query_plan
 
 
+def _run(function):
+    return function()
+
+
 def test_an_explanation_page_has_the_words_then_the_plan(monkeypatch):
     _toy_app(monkeypatch, lambda app: "<div class=evaluation>RA</div>")
-    page = explanation_page(_App(), "Why.", COMMENTED, title="T")
+    page = explanation_page(
+        _App(), "Why.", COMMENTED, title="T", bound=_run
+    )
     assert page.startswith("<h1>T</h1>")
     # the steps come under the title, before the graph, then the plan
     assert page.index("How the query works") < page.index("<svg>")
@@ -206,13 +212,13 @@ def test_an_explanation_page_stands_without_its_plan(monkeypatch):
         raise ValueError("no plan")
 
     _toy_app(monkeypatch, failing)
-    page = explanation_page(_App(), "Why.", COMMENTED)
-    assert "How the query works" in page and "<div class=evaluation>" not in page
+    page = explanation_page(_App(), "Why.", COMMENTED, bound=_run)
+    assert "How the query works" in page
+    assert "<div class=evaluation>" not in page
     _toy_app(monkeypatch, lambda app: None)
-    assert "RA" not in explanation_page(_App(), "", COMMENTED)
-    assert plan_page(_App()) is None
+    assert "RA" not in explanation_page(_App(), "", COMMENTED, bound=_run)
     _toy_app(monkeypatch, failing)
-    explanation_page(_App(), "", COMMENTED, plan=False)
+    explanation_page(_App(), "", COMMENTED, plan=False, bound=_run)
     assert len(calls) == 1
 
 
@@ -227,24 +233,18 @@ def test_an_explanation_page_runs_its_plan_as_bound(monkeypatch):
     page = explanation_page(_App(), "Why.", COMMENTED, bound=refusing)
     assert len(bound) == 1 and "RA" not in page
     assert "How the query works" in page
-    page = explanation_page(
-        _App(), "Why.", COMMENTED, bound=lambda function: function()
-    )
-    assert "RA" in page
+    assert "RA" in explanation_page(_App(), "Why.", COMMENTED, bound=_run)
 
 
-def test_an_explanation_page_without_its_graph_has_the_words_and_plan(
-    monkeypatch
-):
+def test_an_explanation_page_without_its_graph_raises(monkeypatch):
     query_plan = _toy_app(monkeypatch, lambda app: "<div>RA</div>")
 
     def failing(app, *args, **kwargs):
         raise ValueError("no graph")
 
     monkeypatch.setattr(query_plan, "last_query_page", failing)
-    page = explanation_page(_App(), "Why.", COMMENTED, title="T")
-    assert page.startswith("<!DOCTYPE html>") and "<title>T</title>" in page
-    assert "How the query works" in page and "RA" in page
+    with pytest.raises(ValueError):
+        explanation_page(_App(), "Why.", COMMENTED, bound=_run)
 
 
 def test_a_plan_run_leaves_the_failed_flag_as_it_was(monkeypatch):
@@ -255,11 +255,12 @@ def test_a_plan_run_leaves_the_failed_flag_as_it_was(monkeypatch):
         raise ValueError("no plan")
 
     _toy_app(monkeypatch, failing)
-    explanation_page(app, "Why.", COMMENTED)
+    explanation_page(app, "Why.", COMMENTED, bound=_run)
     assert app.failed is False
     _toy_app(monkeypatch, lambda app: setattr(app, "failed", True))
-    explanation_page(app, "Why.", COMMENTED)
+    explanation_page(app, "Why.", COMMENTED, bound=_run)
     assert app.failed is False
+
 
 def test_a_block_has_the_predicate_of_its_chunk_only_when_it_starts_it():
     plans = PlanChunks()

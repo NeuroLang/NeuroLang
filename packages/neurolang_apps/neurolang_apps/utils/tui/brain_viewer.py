@@ -611,6 +611,7 @@ def viewer_html(
     }
     page = (_STATIC / "brain_viewer.html").read_text(encoding="utf-8")
     return re.sub(
-        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|TOKENS|EXPLANATION|FAVICON)__",
+        r"__(TITLE|DATA|NIIVUE|SCRIPT|FRAME_HOOKS|TOKENS|EXPLANATION"
+        r"|FAVICON)__",
         lambda m: parts[m.group(1)], page,
     )

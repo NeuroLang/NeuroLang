@@ -23,12 +23,14 @@ _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 
 # The longest comment kept, in characters (defaults.yaml's ``comments``).
 MAX_COMMENT = DEFAULTS["comments"]["max_chars"]
+# and the most words of one, as the assistant is told.
+MAX_WORDS = DEFAULTS["comments"]["max_words"]
 
 COMMENT_INSTRUCTIONS = """\
 You explain NeuroLang queries to neuroscientists. You are given the \
 question, the general idea of the query when known, and its rules, \
 numbered. Write, for each rule, a short narrative of one or two \
-sentences (at most 40 words), in terms of the question and not of the \
+sentences (at most {words} words), in terms of the question and not of the \
 syntax, so that read in order the narratives tell the query as a story: \
 the first starts "First", each next one says what it takes from the \
 rule before it ("Then", "Next", "Finally"), and the last one says what \
@@ -123,7 +125,7 @@ def comment_messages(question: str, rules: list, idea: str = "") -> list:
     )
     return [
         {"role": "system", "content": COMMENT_INSTRUCTIONS.format(
-            count=len(rules)
+            count=len(rules), words=MAX_WORDS
         )},
         {"role": "user", "content": f"Question: {question}\n\n" + (
             f"General idea of the query: {idea}\n\n" if idea else ""

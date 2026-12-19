@@ -33,6 +33,7 @@ assistant:
 # The comment lines the assistant writes above the rules of its query.
 comments:
   max_chars: 400          # the longest comment kept
+  max_words: 40           # the most words the assistant is told to use
 
 # The ontologies loaded in a session (.ontology ... --description TEXT): the
 # description of one the assistant reads is cut at that many characters.

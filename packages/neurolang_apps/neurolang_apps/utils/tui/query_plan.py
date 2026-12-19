@@ -165,11 +165,11 @@ _STYLE = """
 .evaluation summary pre { display: inline; }
 .step { border: 1px solid var(--edge); border-radius: 6px; margin: .4rem 0;
   padding: .3rem .6rem; }
-.step[data-predicate] summary { cursor: pointer; }
 .words h2 { font-size: 1rem; margin: 1rem 0 .25rem; }
 .words .idea { font-size: 1.05rem; margin: .25rem 0 .5rem;
   color: var(--text); }
-.words ol { list-style: none; counter-reset: step; margin: .5rem 0; padding: 0; }
+.words ol { list-style: none; counter-reset: step; margin: .5rem 0;
+  padding: 0; }
 .words li { counter-increment: step; position: relative; margin: .5rem 0;
   padding-left: 2.2rem; }
 .words li::before { content: counter(step); position: absolute; left: 0;
@@ -318,37 +318,27 @@ def plan_page(app) -> Optional[str]:
 
 def explanation_page(
     app, explanation: str, commented: str, plan: bool = True,
-    title: str = "The query", bound=None,
+    title: str = "The query", *, bound,
 ) -> str:
     """Return the page that explains the last query of *app*, entitled
     *title*: the *explanation* and the comment of each rule of the
     *commented* query in words, the query as text, its graph, and with
-    *plan* the plan of each rule; without it if that failed. *bound*, if
-    given, runs the plan: ``bound(function)`` returns ``function()``
-    or raises, to limit it."""
+    *plan* the plan of each rule; without it if that failed. *bound* runs
+    the plan: ``bound(function)`` returns ``function()`` or raises, to
+    limit it. A query without a graph raises."""
     blocks = None
     if plan:
         failed = app.failed
         try:
-            blocks = (bound or (lambda function: function()))(
-                lambda: plan_output(app)
-            )
+            blocks = bound(lambda: plan_output(app))
         except Exception:  # the page stands without its plan
             pass
         finally:  # a plan that failed is not a failure of the user's query
             app.failed = failed
-    before = words_html(explanation, commented)
-    try:
-        return last_query_page(
-            app, title, scripted(blocks or ""), before=before
-        )
-    except Exception:  # without its graph: the words and the plan
-        return (
-            f"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-            f"<title>{html.escape(title)}</title></head><body>"
-            f"<h1>{html.escape(title)}</h1>"
-            f"{scripted(before + (blocks or ''))}</body></html>"
-        )
+    return last_query_page(
+        app, title, scripted(blocks or ""),
+        before=words_html(explanation, commented),
+    )
 
 
 @command(

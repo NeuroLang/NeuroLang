@@ -134,8 +134,8 @@ NARROW = (
 SCHEMA_POINTER = """\
 (Call list_predicates for them: their columns, descriptions and sizes.)"""
 
-# Words of the comment on a rule, at most, as the client is told.
-COMMENT_WORDS = 40
+# The words of a comment, at most (defaults.yaml's ``comments``).
+MAX_WORDS = DEFAULTS["comments"]["max_words"]
 
 MCP_NOTE = f"""\
 Call the tools of this server, and those that do not depend on each other
@@ -143,14 +143,14 @@ Call the tools of this server, and those that do not depend on each other
 checks it as run_query does, sending back one that fails or gives no rows:
 give a query you are confident of to final_answer directly, run_query only
 one you are unsure of. In final_answer give, besides the query, its
-explanation, the general idea of the query, in two or three sentences,
+explanation (the general idea of the query, in two or three sentences),
 `question`, the question it answers, and `comments`: for each rule of the
-query, in order, one or two sentences (at most {COMMENT_WORDS} words) that read in order
-tell the query as a story, in terms of the question, for a reader who does
-not program: "First ..." what the rule starts from and keeps, "Then ..." what
-it takes from the rule before, "Finally ..." what the answer holds; name the
-thresholds, terms and relations the rule uses. When a query gives no rows or
-unexpected ones, `inspect` shows the rows of each rule and the atom that
+query, in order, one or two sentences (at most {MAX_WORDS} words) that
+read in order tell the query as a story, in terms of the question, for a
+reader who does not program: "First ..." what the rule starts from and keeps,
+"Then ..." what it takes from the rule before, "Finally ..." what the answer
+holds; name the thresholds, terms and relations the rule uses. When a query
+gives no rows or unexpected ones, `inspect` shows the rows of each rule and the atom that
 empties a rule; `why` gives the derivation of a row. Only final_answer gives
 the user the interactive viewer, the query and the citations: always end with
 it, never answer from the rows of run_query or repl alone, and in your reply
@@ -778,7 +778,7 @@ class McpSession:
             return explanation_page(
                 app, answer.explanation, answer.commented,
                 self.limits["explain_plan"] and validation.can_fork(), title,
-                lambda function: validation.in_child(
+                bound=lambda function: validation.in_child(
                     function, config.query_timeout, config.query_memory_mb,
                     thread=False,
                 ),
@@ -859,10 +859,7 @@ class McpSession:
         if explanation:
             graph = folder / "graph.html"
             graph.write_text(explanation, encoding="utf-8")
-            # an answer without a brain has this page for its viewer
-            links["graph" if PRIMARY_LINK in links else PRIMARY_LINK] = (
-                self.store.link(graph)
-            )
+            links["graph"] = self.store.link(graph)
         repl.output()  # what making them said, of files moved since
         return images
 
@@ -891,7 +888,7 @@ LINKS = {
     "glass": ("glass brain (PNG)", "image/png"),
     "result": ("NIfTI image", "application/gzip"),
     "rows": ("rows (CSV)", "text/csv"),
-    "graph": ("explanation of the query (graph, plan)", "text/html"),
+    "graph": ("explanation of the query", "text/html"),
     "query": ("query (Datalog)", "text/plain"),
     "index": ("the answers of the session", "text/html"),
 }
@@ -1479,17 +1476,16 @@ def server(session: McpSession):
         "order, on how it contributes to the explanation, and the question "
         "it answers as question. Once accepted, "
         "returns the commented query, its rows, images and links to the "
-        "viewer and the files of the result: show them to the user, and "
-        "always end your reply with the links, the viewer's first, and the "
-        "references to cite NeuroLang."
+        "viewer and the files of the result: show them to the user."
     )
     async def final_answer(
         query: str, explanation: str,
         comments: Annotated[list[str], Field(
             description="For each rule of the query, in order, one or two "
-            f"sentences (at most {COMMENT_WORDS} words) that read in order tell the query "
-            "as a story: First ..., Then ..., Finally what the answer holds; "
-            "name the thresholds, terms and relations the rule uses."
+            f"sentences (at most {MAX_WORDS} words) that read in order "
+            "tell the query as a story: First ..., Then ..., Finally what the "
+            "answer holds; name the thresholds, terms and relations the rule "
+            "uses."
         )],
         question: Annotated[str, Field(
             description="The question the query answers."

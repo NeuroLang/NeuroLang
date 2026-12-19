@@ -920,8 +920,9 @@
   var nested = document.getElementById('explanation-frame');
   if (nested) {
     var sendTheme = function () {
-      var theme = document.documentElement.dataset.theme;
-      if (theme) nested.contentWindow.postMessage(
+      var theme = document.documentElement.dataset.theme ||
+        (isLight() ? 'light' : 'dark');
+      nested.contentWindow.postMessage(
         {type: 'neurolang-theme', theme: theme}, '*');
     };
     window.addEventListener('message', function (event) {
