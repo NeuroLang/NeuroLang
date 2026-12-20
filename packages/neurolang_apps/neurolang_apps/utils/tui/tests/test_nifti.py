@@ -1934,7 +1934,7 @@ class TestImage:
         none = {"index": "", "indexed": ""}
         assert nifti.tractogram_index(tiny, "t.tck") == none
         subject = SimpleNamespace(nl=SimpleNamespace(
-            program_ir=SimpleNamespace(_tracts=SimpleNamespace(
+            program_ir=SimpleNamespace(tracts_state=SimpleNamespace(
                 atlases={"fs": SimpleNamespace(space="subject")},
                 tractograms={}, in_store=set()))))
         assert nifti.tractogram_index(subject, "t.tck") == none

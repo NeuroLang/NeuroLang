@@ -387,7 +387,7 @@ class RelationStore:
 
     relations: Dict[str, pd.DataFrame] = field(default_factory=dict)
     tractograms: List[str] = field(default_factory=list)
-    _indexed: set = field(default_factory=set, repr=False)
+    indexed: set = field(default_factory=set, repr=False)
 
     def _append(self, name: str, frame: pd.DataFrame) -> None:
         if name in self.relations:
@@ -484,8 +484,8 @@ class RelationStore:
             else:
                 continue
             self.relations[name] = frame[keep].reset_index(drop=True)
-        self._indexed = {
-            pair for pair in self._indexed if pair[1] != ident
+        self.indexed = {
+            pair for pair in self.indexed if pair[1] != ident
         }
 
     @property
@@ -502,8 +502,8 @@ class RelationStore:
             if "a" in frame.columns:
                 keep = (frame["a"] != name).to_numpy()
                 self.relations[relation] = frame[keep].reset_index(drop=True)
-        self._indexed = {
-            pair for pair in self._indexed if pair[0] != name
+        self.indexed = {
+            pair for pair in self.indexed if pair[0] != name
         }
 
     def add_index(
@@ -530,7 +530,7 @@ class RelationStore:
         """
         atlas.check_same_space(tractogram, allow_space_mismatch)
         pair = (atlas.name, tractogram.id)
-        if pair in self._indexed:
+        if pair in self.indexed:
             raise ValueError(
                 f"tractogram {tractogram.id!r} was already indexed by atlas "
                 f"{atlas.name!r}"
@@ -563,7 +563,7 @@ class RelationStore:
                     )
         self._append("streamline_label", _by_streamline(frames[0], index))
         self._append("endpoint_label", _by_streamline(frames[1], index))
-        self._indexed.add(pair)
+        self.indexed.add(pair)
 
 
 def _by_streamline(frame: pd.DataFrame, index: int) -> pd.DataFrame:

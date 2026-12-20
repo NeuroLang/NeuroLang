@@ -150,12 +150,12 @@ class Bridge:
         *arguments*."""
         observation, final = self.toolbox.call(name, arguments)
         observation = truncate(observation)
-        self.agent._step(
+        self.agent.record_step(
             self.result, AgentStep("", name, arguments, observation)
         )
         if final is None or self.accepted:
             return observation
-        rejection = self.agent._accept(
+        rejection = self.agent.accept(
             self.result, self.question, final, self.toolbox, self.rejections
         )
         if rejection is not None:

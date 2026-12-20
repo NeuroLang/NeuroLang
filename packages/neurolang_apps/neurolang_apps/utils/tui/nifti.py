@@ -2443,7 +2443,7 @@ def tractogram_index(app, source: str, ident: str = "") -> dict:
     from .session import default_relation_name
 
     none = {"index": "", "indexed": ""}
-    tracts = getattr(app.nl.program_ir, "_tracts", None)
+    tracts = getattr(app.nl.program_ir, "tracts_state", None)
     if tracts is None or not tracts.atlases:
         return none
     atlas, indexed = next(iter(tracts.atlases.items()))

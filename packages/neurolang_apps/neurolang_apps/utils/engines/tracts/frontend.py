@@ -158,7 +158,7 @@ class TractsCommandsMixin(PatternWalker):
         }
 
     @property
-    def _tracts(self) -> _State:
+    def tracts_state(self) -> _State:
         return self.__dict__.setdefault("_tracts_state", _State())
 
     @add_match(Command(Symbol("load_tractogram"), ..., ...))
@@ -176,7 +176,7 @@ class TractsCommandsMixin(PatternWalker):
             names, options = _arguments(
                 command, ("id",),
                 {"kind": kind, "bundle": None, "space": "MNI152",
-                 "data_dir": self._tracts.data_dir, "url": None,
+                 "data_dir": self.tracts_state.data_dir, "url": None,
                  "md5": None, "drop_short": 1},
             )
         else:
@@ -185,15 +185,15 @@ class TractsCommandsMixin(PatternWalker):
                 f"or none for a file, not {kind!r}"
             )
         ident = names["id"]
-        if ident in self._tracts.tractograms:
+        if ident in self.tracts_state.tractograms:
             raise InvalidCommandExpression(
                 f"tractogram {ident!r} was already loaded")
         uploaded = None
-        if names.get("path") and self._tracts.read_upload is not None:
-            uploaded = self._tracts.read_upload(names["path"], ident)
+        if names.get("path") and self.tracts_state.read_upload is not None:
+            uploaded = self.tracts_state.read_upload(names["path"], ident)
         if uploaded is not None:  # a file the page uploaded, by its name
             try:
-                self._tracts.tractograms[ident] = Tractogram.from_bytes(
+                self.tracts_state.tractograms[ident] = Tractogram.from_bytes(
                     ident, uploaded, options["space"],
                     bool(options["drop_short"]))
             except (OSError, ValueError, NotImplementedError) as e:
@@ -204,7 +204,7 @@ class TractsCommandsMixin(PatternWalker):
         # neurolang.confine)
         for given in (names.get("path"), options.get("url"),
                       options.get("data_dir")
-                      if options.get("data_dir") != self._tracts.data_dir
+                      if options.get("data_dir") != self.tracts_state.data_dir
                       else None):
             if given:
                 try:
@@ -223,7 +223,7 @@ class TractsCommandsMixin(PatternWalker):
             raise InvalidCommandExpression(
                 f"cannot load the tractogram {ident!r}: {e}"
             ) from e
-        self._tracts.tractograms[ident] = tractogram
+        self.tracts_state.tractograms[ident] = tractogram
 
     @add_match(Command(Symbol("index_tracts"), ..., ...))
     def index_tracts(self, command):
@@ -242,7 +242,7 @@ class TractsCommandsMixin(PatternWalker):
                 check_read(options["term_mapping"], "term mapping")
         except ConfinedError as e:
             raise InvalidCommandExpression(str(e)) from e
-        state = self._tracts
+        state = self.tracts_state
         ident, atlas_name = names["tractogram"], names["atlas"]
         if ident not in state.tractograms:
             raise InvalidCommandExpression(
@@ -293,7 +293,7 @@ class TractsCommandsMixin(PatternWalker):
         allow = bool(options["allow_space_mismatch"])
         try:
             atlas.check_same_space(tractogram, allow)
-            if (atlas_name, ident) in state.store._indexed:
+            if (atlas_name, ident) in state.store.indexed:
                 raise ValueError(
                     f"tractogram {ident!r} was already indexed by atlas "
                     f"{atlas_name!r}"
@@ -339,13 +339,13 @@ class TractsCommandsMixin(PatternWalker):
         relations too, the boxes of a term (``term_box_*``) being over
         every atlas of the relations; they stay in the state, with their
         options, to be indexed by again."""
-        state = self._tracts
+        state = self.tracts_state
         removed = sorted(state.in_store - {ident})
         for other in removed:
             state.store.remove_tractogram(other)
             state.in_store.discard(other)
             state.length_threshold.pop(other, None)
-        indexing = {a for a, _ in state.store._indexed} | {atlas_name}
+        indexing = {a for a, _ in state.store.indexed} | {atlas_name}
         for atlas in state.store.atlases - indexing:
             state.store.remove_atlas(atlas)
         if removed:
@@ -359,7 +359,7 @@ class TractsCommandsMixin(PatternWalker):
     def _publish_tracts(self):
         """Give the program the relations built so far (what ``load_csv``
         does for a table), with positions as the names of the columns."""
-        for name, frame in _relation_frames(self._tracts.store).items():
+        for name, frame in _relation_frames(self.tracts_state.store).items():
             self.add_extensional_predicate_from_tuples(
                 Symbol(name),
                 frame.rename(
@@ -400,7 +400,7 @@ def init_engine(engine, mask=None, data_dir=None, **options) -> None:
     ``.load_tractogram(..., kind="hcp842")`` are downloaded into
     ``<data_dir>/tracts`` (an engine's directory of the apps), if given.
     """
-    state = engine.program_ir._tracts
+    state = engine.program_ir.tracts_state
     solver = engine.program_ir
     solver.module_directories = (
         tuple(solver.module_directories) + (str(Path(__file__).parent),)

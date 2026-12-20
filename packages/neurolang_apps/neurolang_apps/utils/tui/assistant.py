@@ -71,7 +71,7 @@ class AssistantState:
     steps: Optional[int] = None
     effort: Optional[str] = None
     client: object = None
-    _config: object = None
+    loaded_config: object = None
     _feedback: object = None
     # The last answer, for .rate and .refine: its id on the feedback
     # server, its query and the REPL's last query when it was asked.
@@ -85,10 +85,10 @@ class AssistantState:
 
     def config(self):
         """Return the configuration, reading it the first time."""
-        if self._config is None:
+        if self.loaded_config is None:
             from neurolang_apps.utils.llm import load_config
-            self._config = load_config(self.config_path)
-        return self._config
+            self.loaded_config = load_config(self.config_path)
+        return self.loaded_config
 
     def feedback(self, say):
         """
@@ -112,7 +112,7 @@ class AssistantState:
 
     def reload(self):
         """Read the configuration again and return it."""
-        self._config = self._feedback = None
+        self.loaded_config = self._feedback = None
         return self.config()
 
 

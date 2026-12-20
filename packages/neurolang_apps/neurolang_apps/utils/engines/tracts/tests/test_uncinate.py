@@ -66,7 +66,7 @@ def test_the_hooks_give_the_points_of_the_streamlines(files):
     nl = tracts_engine()
     assert nl.streamline_background() is None
     nl.execute_datalog_program(example(files))
-    for atlas in nl.program_ir._tracts.atlases.values():
+    for atlas in nl.program_ir.tracts_state.atlases.values():
         atlas.space = "subject:toy"
     lines = uncinate_files.streamlines()
     points = nl.streamline_points([3, 0, 9])
@@ -83,7 +83,7 @@ def test_streamlines_in_mni_space_have_no_background_of_their_own(files):
     labels of their atlas."""
     nl = tracts_engine()
     nl.execute_datalog_program(example(files))
-    for atlas in nl.program_ir._tracts.atlases.values():
+    for atlas in nl.program_ir.tracts_state.atlases.values():
         atlas.space = "MNI152"
     assert nl.streamline_background() is None
 

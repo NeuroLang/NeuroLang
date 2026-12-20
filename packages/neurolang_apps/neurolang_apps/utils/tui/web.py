@@ -503,7 +503,7 @@ class WebRepl:
         from neurolang_apps.utils.llm.browser import browser_config
 
         state = self.app.assistant
-        state._config = browser_config(
+        state.loaded_config = browser_config(
             provider, api_key, model, base_url, price, effort, timeout,
             max_calls)
         state.provider = provider
