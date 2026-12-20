@@ -221,7 +221,7 @@ class InteractiveTuiApp:
         self.uploads = Uploads()
         # On an engine of tractography (engines/tracts), .load_tractogram
         # reads an uploaded tractogram by its name.
-        tracts = getattr(nl.program_ir, "_tracts", None)
+        tracts = getattr(nl.program_ir, "tracts_state", None)
         if tracts is not None:
             tracts.read_upload = self._read_upload
         # Those of the engine, which the page lists with the uploads.
