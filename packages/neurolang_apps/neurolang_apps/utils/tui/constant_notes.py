@@ -23,7 +23,7 @@ from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
 from neurolang.frontend.query_resolution_expressions import Expression
 from neurolang_apps.utils import engine_registry
 from neurolang.frontend.datalog.standard_syntax import strip_comment
-from neurolang_apps.utils.cli import _body_atoms
+from neurolang_apps.utils.cli import body_atoms
 from neurolang_apps.utils.llm.context import datalog_name
 from neurolang_apps.utils.predicate_catalog import program_documentation
 from neurolang_apps.utils.sparql_endpoint import iri_n3, live_relations
@@ -259,7 +259,7 @@ def _constant_notes(nl, engine_name, program) -> list:
             e for _, e in expression_iterator((head, body))
             if isinstance(e, Symbol)
         )
-        for atom in _body_atoms(body):
+        for atom in body_atoms(body):
             sorts = known.get(atom.functor.name)
             if not sorts or len(sorts) != len(atom.args):
                 continue

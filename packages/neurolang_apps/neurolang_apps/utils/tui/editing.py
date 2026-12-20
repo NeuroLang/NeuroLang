@@ -17,7 +17,7 @@ from prompt_toolkit.styles import Style
 
 from neurolang.frontend.datalog.standard_syntax import COMPILED_GRAMMAR
 from neurolang_apps.utils import engine_registry, query_highlight
-from neurolang_apps.utils.cli import _declared_columns
+from neurolang_apps.utils.cli import declared_columns
 from neurolang.utils.interactive_parsing import LarkCompleter
 
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
@@ -78,7 +78,7 @@ def make_completer(app) -> NeuroLangReplCompleter:
         lark = LarkCompleter(COMPILED_GRAMMAR)
     except Exception:
         lark = None
-    declared = _declared_columns(app.settings.engine_name)
+    declared = declared_columns(app.settings.engine_name)
     signatures = _engine_signatures(app.settings.engine_name)
     return NeuroLangReplCompleter(
         lark_completer=lark,

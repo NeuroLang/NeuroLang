@@ -20,9 +20,9 @@ from neurolang.utils.euclidean_join_settings import (
 )
 from neurolang_apps.utils import engine_registry, sparql_endpoint
 from neurolang_apps.utils.cli import (
-    _emit,
-    _execute_program,
-    _known_symbol_names,
+    emit,
+    execute_program,
+    known_symbol_names,
     left_out_symbol,
     not_available,
     warning_note,
@@ -270,7 +270,7 @@ class InteractiveTuiApp:
 
     def _execute(self, program: str):
         """Run *program* and return its result."""
-        return _execute_program(
+        return execute_program(
             self._nl, program,
             show_rewritten=self.settings.show_rewritten,
             show_ra=self.settings.show_ra and self.settings.ra_options,
@@ -313,7 +313,7 @@ class InteractiveTuiApp:
         Print one note per distinct warning in *caught*, but for those on
         the predicates the engine leaves out, which are not available.
         """
-        known = _known_symbol_names(self._nl)
+        known = known_symbol_names(self._nl)
         messages = [str(w.message) for w in caught]
         self._left_out_used = {
             left_out_symbol(self._nl, message) for message in messages
@@ -461,7 +461,7 @@ class InteractiveTuiApp:
         elif block.frame.empty:
             self.console.print("[dim](empty)[/dim]")
         else:
-            self.console.out(_emit(block.frame, fmt), highlight=False)
+            self.console.out(emit(block.frame, fmt), highlight=False)
             block.shown = len(block.frame)
 
     def _show_result(self, result, sorts: Optional[dict] = None) -> None:

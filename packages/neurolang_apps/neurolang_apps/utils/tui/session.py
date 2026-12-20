@@ -44,9 +44,9 @@ from neurolang.frontend.datalog.standard_syntax import (
 )
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import (
-    _execute_program,
-    _declared_columns,
-    _list_sets,
+    execute_program,
+    declared_columns,
+    list_sets,
 )
 
 from .commands import _switch, command
@@ -999,7 +999,7 @@ def _ago(seconds: int) -> str:
 @command(".sets", "List the engine's sets (EDB relations) and the loaded ones")
 def cmd_sets(app, arg: str) -> None:
     """Print the relational algebra sets of the engine."""
-    _list_sets(app._nl, app.loaded_relations)
+    list_sets(app._nl, app.loaded_relations)
 
 
 def _print_predicates_table(app, infos) -> None:
@@ -1058,7 +1058,7 @@ def cmd_predicates(app, arg: str) -> None:
     engine = app.settings.engine_name
     signatures = engine_registry.get_signatures(engine) if engine else {}
     infos = listed(predicate_catalog(
-        app._nl, _declared_columns(engine), app.loaded_relations,
+        app._nl, declared_columns(engine), app.loaded_relations,
         signatures,
     ))
     if app.console.is_terminal:
@@ -1134,7 +1134,7 @@ def rerun_last_query(app, **flags) -> None:
     """
     Run the last query again, in a scope, with the execution *flags*.
 
-    The flags are those of :func:`~neurolang_apps.utils.cli._execute_program`,
+    The flags are those of :func:`~neurolang_apps.utils.cli.execute_program`,
     such as ``dry_run``; errors and warnings are reported as when it
     first ran.
     """
@@ -1146,7 +1146,7 @@ def rerun_last_query(app, **flags) -> None:
             warnings.simplefilter("always")
             try:
                 with last_query_scope(app):
-                    _execute_program(app._nl, program, **flags)
+                    execute_program(app._nl, program, **flags)
             finally:
                 app._print_notes(caught)
     except Exception as exc:

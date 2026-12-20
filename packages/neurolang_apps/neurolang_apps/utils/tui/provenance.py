@@ -23,7 +23,7 @@ from nl_expr.expressions import Constant, FunctionApplication, Query, Symbol
 from neurolang.frontend.datalog.standard_syntax import query_name
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.predicate_catalog import program_documentation
-from neurolang_apps.utils.cli import _body_atoms, _subformulas
+from neurolang_apps.utils.cli import body_atoms, subformulas
 
 # The comparisons of a query thresholding its result, ``(lift > 2)``.
 _COMPARISONS = (operator.gt, operator.ge, operator.lt, operator.le)
@@ -114,7 +114,7 @@ def _computed_terms(formula) -> set:
         and isinstance(formula.args[0], Symbol)
     ):
         defined.add(formula.args[0])
-    for sub in _subformulas(formula):
+    for sub in subformulas(formula):
         defined |= _computed_terms(sub)
     return defined
 
@@ -126,7 +126,7 @@ def head_sorts(terms, body, known: dict) -> tuple:
     *known* holds the column sorts of the predicates (see
     :func:`declared_column_sorts`); a term of unknown sort has None.
     """
-    atoms = list(_body_atoms(body))
+    atoms = list(body_atoms(body))
     computed = _computed_terms(body)
     return tuple(_term_sort(term, atoms, known, computed) for term in terms)
 
@@ -220,7 +220,7 @@ def _compared_terms(formula) -> set:
             compared.add(left)
         elif isinstance(right, Symbol) and isinstance(left, Constant):
             compared.add(right)
-    for sub in _subformulas(formula):
+    for sub in subformulas(formula):
         compared |= _compared_terms(sub)
     return compared
 

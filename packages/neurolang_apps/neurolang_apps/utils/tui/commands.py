@@ -15,7 +15,7 @@ from rich.markup import escape
 from rich.panel import Panel
 
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.cli import _parse_sort_spec, sort_dataframe
+from neurolang_apps.utils.cli import parse_sort_spec, sort_dataframe
 
 from .results import ResultBlock, print_all
 
@@ -267,7 +267,7 @@ def cmd_sort(app, arg: str) -> None:
         app.settings.sort_by = []
         app.console.print("Sort: none")
         return
-    app.settings.sort_by = _parse_sort_spec(specs)
+    app.settings.sort_by = parse_sort_spec(specs)
     app.results = [
         ResultBlock(sort_dataframe(block.frame, app.settings.sort_by),
                     block.title)

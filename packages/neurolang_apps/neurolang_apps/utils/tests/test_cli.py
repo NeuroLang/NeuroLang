@@ -12,7 +12,7 @@ from nl_expr.logic import Conjunction, ExistentialPredicate
 from neurolang.frontend.show_ra import ShowRAOptions
 from neurolang_apps.utils.cli import (
     _build_parser,
-    _execute_program,
+    execute_program,
     _format_result,
     main,
 )
@@ -322,7 +322,7 @@ engines:
         nl.add_tuple_set([(1, "a"), (2, "b"), (3, "c")], name="csv_rel")
         nl.add_tuple_set([(4, "d"), (5, "e")], name="tsv_rel")
 
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(x, y) :- csv_rel(x, y)"
         )
         assert result is not None
@@ -332,7 +332,7 @@ engines:
         assert "c" in output
 
         # Query TSV relation
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(x, y) :- tsv_rel(x, y)"
         )
         assert result is not None
@@ -435,29 +435,29 @@ class TestFormatResult:
     # -- Sort tests --------------------------------------------------------
 
     def test_parse_sort_spec_empty(self):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        assert _parse_sort_spec([]) == []
+        from neurolang_apps.utils.cli import parse_sort_spec
+        assert parse_sort_spec([]) == []
 
     def test_parse_sort_spec_asc_default(self):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        assert _parse_sort_spec(["x"]) == [("x", True)]
+        from neurolang_apps.utils.cli import parse_sort_spec
+        assert parse_sort_spec(["x"]) == [("x", True)]
 
     def test_parse_sort_spec_asc_explicit(self):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        assert _parse_sort_spec(["x:asc"]) == [("x", True)]
+        from neurolang_apps.utils.cli import parse_sort_spec
+        assert parse_sort_spec(["x:asc"]) == [("x", True)]
 
     def test_parse_sort_spec_desc(self):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        assert _parse_sort_spec(["x:desc"]) == [("x", False)]
+        from neurolang_apps.utils.cli import parse_sort_spec
+        assert parse_sort_spec(["x:desc"]) == [("x", False)]
 
     def test_parse_sort_spec_multiple(self):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        result = _parse_sort_spec(["a", "b:desc", "c:asc"])
+        from neurolang_apps.utils.cli import parse_sort_spec
+        result = parse_sort_spec(["a", "b:desc", "c:asc"])
         assert result == [("a", True), ("b", False), ("c", True)]
 
     def test_parse_sort_spec_invalid_direction(self, capsys):
-        from neurolang_apps.utils.cli import _parse_sort_spec
-        result = _parse_sort_spec(["x:sideways"])
+        from neurolang_apps.utils.cli import parse_sort_spec
+        result = parse_sort_spec(["x:sideways"])
         assert result == [("x", True)]
         captured = capsys.readouterr()
         assert "Warning" in captured.err
@@ -550,7 +550,7 @@ class TestFormatResult:
 
 
 # ---------------------------------------------------------------------------
-# _execute_program
+# execute_program
 # ---------------------------------------------------------------------------
 
 
@@ -570,23 +570,23 @@ class TestExecuteProgram:
 
     def test_no_query(self, nl):
         # A fact-only program has no Query expression → returns None
-        result = _execute_program(nl, "T(x) :- R(x, y)")
+        result = execute_program(nl, "T(x) :- R(x, y)")
         assert result is None
 
     def test_simple_edb_query(self, nl):
-        result = _execute_program(nl, "ans(x) :- R(x, y)")
+        result = execute_program(nl, "ans(x) :- R(x, y)")
         assert result is not None
         assert result.columns == ("x",)
 
     def test_query_with_conjunction(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(x, z) :- R(x, y) & S(x, z)"
         )
         assert result is not None
         assert result.columns == ("x", "z")
 
     def test_query_with_comparison(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(x) :- S(x, z) & (z > 15.0)"
         )
         assert result is not None
@@ -594,23 +594,23 @@ class TestExecuteProgram:
 
     def test_query_projection(self, nl):
         """Project only one of the variables."""
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(y) :- R(x, y) & S(x, z) & (z > 10.0)"
         )
         assert result is not None
         assert result.columns == ("y",)
 
     def test_query_no_matching_results(self, nl):
-        result = _execute_program(nl, "ans(x) :- R(x, y) & (x > 100)")
+        result = execute_program(nl, "ans(x) :- R(x, y) & (x > 100)")
         assert result is not None
         assert len(result) == 0
 
     def test_multiple_queries_raises(self, nl):
         with pytest.raises(NeuroLangException, match="more than one query"):
-            _execute_program(nl, "ans(x) :- R(x, y)\nans(z) :- S(z, w)")
+            execute_program(nl, "ans(x) :- R(x, y)\nans(z) :- S(z, w)")
 
     def test_named_queries_give_a_result_each(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl, "ans[x_of_r](x) :- R(x, y)\nans[z_of_s](z) :- S(z, w)"
         )
         assert list(result) == ["x_of_r", "z_of_s"]
@@ -619,14 +619,14 @@ class TestExecuteProgram:
 
     def test_result_column_names_preserved(self, nl):
         """column_names match the Datalog variable names in the query."""
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(the_x, the_y) :- R(the_x, the_y)"
         )
         assert result.columns == ("the_x", "the_y")
 
     def test_table_format_output_has_column_names(self, nl):
         """Full roundtrip: execute → format with column names."""
-        result = _execute_program(
+        result = execute_program(
             nl, "ans(val) :- R(x, y) & S(x, val)"
         )
         output = _format_result(result)
@@ -636,20 +636,20 @@ class TestExecuteProgram:
         assert "30.0" in output
 
     def test_csv_output_has_header(self, nl):
-        result = _execute_program(nl, "ans(v) :- R(x, y) & S(x, v)")
+        result = execute_program(nl, "ans(v) :- R(x, y) & S(x, v)")
         output = _format_result(result, fmt="csv")
         lines = output.strip().split("\n")
         assert lines[0] == "v"
 
 
 # ---------------------------------------------------------------------------
-# _execute_program — PROB queries
+# execute_program — PROB queries
 # ---------------------------------------------------------------------------
 
 
 class TestExecuteProgramProb:
 
-    """Tests for PROB queries through _execute_program."""
+    """Tests for PROB queries through execute_program."""
 
     @pytest.fixture
     def nl(self):
@@ -663,7 +663,7 @@ class TestExecuteProgramProb:
         return nl
 
     def test_prob_query_returns_named_set(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- PROB[ edb1(x, s) // pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -673,7 +673,7 @@ class TestExecuteProgramProb:
         assert result.columns == ("x", "p")
 
     def test_prob_query_values(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- PROB[ edb1(x, s) // pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -684,7 +684,7 @@ class TestExecuteProgramProb:
         assert rows[1] == (2, 0.5)
 
     def test_prob_query_format_table(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- PROB[ edb1(x, s) // pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -695,7 +695,7 @@ class TestExecuteProgramProb:
         assert "0.5" in output
 
     def test_prob_query_format_csv(self, nl):
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- PROB[ edb1(x, s) // pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -707,14 +707,14 @@ class TestExecuteProgramProb:
 
     def test_prob_rule_without_query_returns_none(self, nl):
         """PROB rule with no query returns None."""
-        result = _execute_program(
+        result = execute_program(
             nl, "derived(x, p) :- PROB[ edb1(x, s) // pc1(s) ] = p."
         )
         assert result is None
 
     def test_marg_conjunction(self, nl):
         """MARG with multi-formula conjunction branch."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- MARG[ edb1(x, s) & pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -727,7 +727,7 @@ class TestExecuteProgramProb:
 
     def test_prob_conjunction(self, nl):
         """PROB with multi-formula conjunction branch."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, s, p) :- PROB[ edb1(x, s) & pc1(s) ] = p.\n"
             "ans(x, s, p) :- derived(x, s, p).",
@@ -740,7 +740,7 @@ class TestExecuteProgramProb:
 
     def test_prob_without_conditional_regular_body(self, nl):
         """PROB single predicate with outside_connect filtering (plus body atoms)."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- edb1(x, s) & PROB[ pc1(s) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -753,7 +753,7 @@ class TestExecuteProgramProb:
 
     def test_prob_non_ans_head(self, nl):
         """PROB desugaring with non-ans rule head (line 552 in _build_prob_rule)."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "p(x, prob) :- PROB[ edb1(x, s) // pc1(s) ] = prob.\n"
             "ans(x, prob) :- p(x, prob).",
@@ -785,7 +785,7 @@ class TestClassifyProbPredicateBranches:
 
     def test_prob_existential(self, nl):
         """ExistentialPredicate inside PROB — hits ExistentialPredicate branch."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "derived(x, p) :- PROB[ exists(s st r1(x, s)) ] = p.\n"
             "ans(x, p) :- derived(x, p).",
@@ -815,7 +815,7 @@ class TestMiscGrammar:
 
     def test_negation_body(self, nl):
         """Negation in a rule body (~R(x, y))."""
-        result = _execute_program(
+        result = execute_program(
             nl,
             "ans(x) :- R(x, y) & ~(x == 2).",
         )
@@ -1086,7 +1086,7 @@ class TestShowRAFlag:
             calls.append(kwargs)
 
         monkeypatch.setattr(
-            "neurolang_apps.utils.cli._execute_program", fake_execute_program
+            "neurolang_apps.utils.cli.execute_program", fake_execute_program
         )
         main(["--show-ra"] + flags + ["ans(x) :- P(x)"])
         assert calls[0]["show_ra"] == options
@@ -1342,7 +1342,7 @@ class TestErrorReporting:
         def broken(*args, **kwargs):
             raise ValueError("boom")
 
-        monkeypatch.setattr("neurolang_apps.utils.cli._execute_program", broken)
+        monkeypatch.setattr("neurolang_apps.utils.cli.execute_program", broken)
         err = self.run_failing(capsys, "ans(x) :- item(x)")
         assert err.startswith("Internal error — ValueError: boom")
         assert "--debug" in err
@@ -1356,7 +1356,7 @@ class TestErrorReporting:
             except KeyError as error:
                 raise RuntimeError("outer") from error
 
-        monkeypatch.setattr("neurolang_apps.utils.cli._execute_program", broken)
+        monkeypatch.setattr("neurolang_apps.utils.cli.execute_program", broken)
         err = self.run_failing(capsys, "ans(x) :- item(x)")
         assert "caused by test_cli.py:" in err
         assert "KeyError: 'inner'" in err
@@ -1475,9 +1475,9 @@ class TestResultToDataFrameUsesBackendFrame:
 )
 def test_generated_columns(column, generated):
     """Check only positions and fresh names count as generated."""
-    from neurolang_apps.utils.cli import _is_generated_column
+    from neurolang_apps.utils.cli import is_generated_column
 
-    assert _is_generated_column(column) is generated
+    assert is_generated_column(column) is generated
 
 
 class PredicateArityError(NeuroLangException):

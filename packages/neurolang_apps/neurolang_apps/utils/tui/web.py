@@ -38,7 +38,7 @@ from rich.terminal_theme import TerminalTheme
 from rich.text import Text
 
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.cli import _declared_columns
+from neurolang_apps.utils.cli import declared_columns
 from neurolang_apps.utils.predicate_catalog import listed, predicate_catalog
 
 from . import nifti, query_graph, session
@@ -823,7 +823,7 @@ class WebRepl:
         described = engine_registry.get_predicates(engine) if engine else {}
         infos = [
             info for info in listed(predicate_catalog(
-                self.app._nl, _declared_columns(engine),
+                self.app._nl, declared_columns(engine),
                 self.app.loaded_relations, signatures,
             ))
             if info.kind == "session" or info.name in described
