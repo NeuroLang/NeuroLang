@@ -336,7 +336,7 @@ def collect_catalog(builder, symbol_table) -> dict:
     catalog = {}
     for depth, scope in enumerate(scopes):
         session = depth == 0 and len(scopes) > 1
-        for symbol, value in scope._symbols.items():
+        for symbol, value in scope.own_symbols.items():
             if getattr(symbol, "name", None) in catalog:
                 continue
             info = builder.info(symbol, value, session)

@@ -480,7 +480,7 @@ def _submit(app, program):
 
 def _session_symbols(app):
     """Return the symbols of the session's scope and their values."""
-    return list(app.nl.program_ir.symbol_table._symbols.items())
+    return list(app.nl.program_ir.symbol_table.own_symbols.items())
 
 
 def _same_symbols(before, after):
@@ -519,7 +519,7 @@ def test_failed_rule_of_a_predicate_is_not_added(app):
 def test_rule_added_to_a_predicate_replaces_its_rules(app):
     _submit(app, "active(x) :- person(x), sings(x)")
     session = app.nl.program_ir.symbol_table
-    assert len(session._symbols[Symbol("active")].formulas) == 2
+    assert len(session.own_symbols[Symbol("active")].formulas) == 2
     assert Symbol("active") not in session.enclosing_scope
     assert len(_command(app, ".idb active").splitlines()) == 2
     assert _query(app, "ans(x) :- active(x)") == {("alice",), ("bob",)}

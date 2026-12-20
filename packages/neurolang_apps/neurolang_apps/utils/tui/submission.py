@@ -99,7 +99,7 @@ def _commit(symbols, session) -> dict:
     previous = {}
     for symbol, value in symbols.items():
         previous[symbol] = session.get(symbol)
-        if session._symbols.get(symbol) is not None:
+        if session.own_symbols.get(symbol) is not None:
             del session[symbol]
         session[symbol] = value
     return previous
@@ -153,11 +153,11 @@ class Submission:
         """Commit the scope if the block succeeded, discard it otherwise."""
         self._program_ir.symbol_table = self.session
         if exc_type is None and self.keep:
-            self.previous = _commit(self.scope._symbols, self.session)
+            self.previous = _commit(self.scope.own_symbols, self.session)
         elif exc_type is None:
             self.previous = {
                 symbol: self.session.get(symbol)
-                for symbol in self.scope._symbols
+                for symbol in self.scope.own_symbols
             }
             _commit(self._loaded(), self.session)
             _commit(self._imported(), self.session)
@@ -173,7 +173,7 @@ class Submission:
         engine's command keeps), which discarding them would not undo.
         """
         return {
-            symbol: value for symbol, value in self.scope._symbols.items()
+            symbol: value for symbol, value in self.scope.own_symbols.items()
             if relation_rows(value) is not None and symbol not in self._facts
         }
 
@@ -185,7 +185,7 @@ class Submission:
         A query keeps them although its rules are local to it: a module
         is imported once in the session.
         """
-        imported = self.scope._symbols.get(IMPORTED_MODULES)
+        imported = self.scope.own_symbols.get(IMPORTED_MODULES)
         if imported is None:
             return {}
         before = self.session.get(IMPORTED_MODULES)
@@ -195,7 +195,7 @@ class Submission:
             for symbol in defined
         }
         return {
-            symbol: value for symbol, value in self.scope._symbols.items()
+            symbol: value for symbol, value in self.scope.own_symbols.items()
             if symbol in symbols or symbol == IMPORTED_MODULES
         }
 
@@ -227,7 +227,7 @@ class Submission:
         """Return whether the submission failed after defining symbols."""
         return (
             not self.committed and self.scope is not None
-            and bool(self.scope._symbols)
+            and bool(self.scope.own_symbols)
         )
 
     def added_rules(self) -> dict:
@@ -238,7 +238,7 @@ class Submission:
         included, that the predicates did not have before.
         """
         added = {}
-        for symbol, value in self.scope._symbols.items():
+        for symbol, value in self.scope.own_symbols.items():
             if isinstance(value, DatalogUnion):
                 before = getattr(self.previous.get(symbol), "formulas", ())
                 added[symbol] = tuple(
@@ -254,7 +254,7 @@ class Submission:
         left out (see :func:`is_user_symbol`).
         """
         lines, defined = [], set()
-        for symbol, value in self.scope._symbols.items():
+        for symbol, value in self.scope.own_symbols.items():
             extent = predicate_extent(value)
             if extent is not None and is_user_symbol(symbol):
                 previous = predicate_extent(self.previous.get(symbol))

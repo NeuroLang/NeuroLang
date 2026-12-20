@@ -77,7 +77,7 @@ def session_idb_symbols(nl) -> set:
     return {
         symbol
         for symbol in nl.program_ir.intensional_database()
-        if symbol in symbol_table._symbols
+        if symbol in symbol_table.own_symbols
         and not isinstance(symbol, AdornedSymbol)
         and symbol.name not in ontology
     }
@@ -87,7 +87,7 @@ def _drop_helpers(app, name: str) -> None:
     """Remove the session's helper predicates of the predicate *name*."""
     symbol_table = app.nl.program_ir.symbol_table
     helpers = [
-        symbol for symbol in symbol_table._symbols
+        symbol for symbol in symbol_table.own_symbols
         if isinstance(symbol, AdornedSymbol) and symbol.name == name
     ]
     for symbol in helpers:
@@ -169,7 +169,7 @@ def _session_value(app, name: str):
     """
     symbol = Symbol(name)
     symbol_table = app.nl.program_ir.symbol_table
-    if symbol in symbol_table._symbols:
+    if symbol in symbol_table.own_symbols:
         return symbol_table[symbol]
     if symbol in symbol_table:
         _warn(
@@ -363,7 +363,7 @@ def _cleared_line(app, symbol, value):
 
 def _cleared_lines(app) -> list:
     """Return the lines telling what ``.clear`` removes, by name."""
-    session = app.nl.program_ir.symbol_table._symbols
+    session = app.nl.program_ir.symbol_table.own_symbols
     lines = {
         symbol.name: _cleared_line(app, symbol, value)
         for symbol, value in session.items()
@@ -1099,7 +1099,7 @@ def no_last_query(app) -> bool:
 
 def _replace(symbol_table, symbol, value) -> None:
     """Set *symbol* to *value* in *symbol_table*, or remove it if None."""
-    if symbol in symbol_table._symbols:
+    if symbol in symbol_table.own_symbols:
         del symbol_table[symbol]
     if value is not None:
         symbol_table[symbol] = value
@@ -1117,7 +1117,7 @@ def last_query_scope(app):
     session = app.nl.program_ir.symbol_table
     saved = {}
     for symbol, added in app.last_added_rules.items():
-        value = session._symbols.get(symbol)
+        value = session.own_symbols.get(symbol)
         if isinstance(value, DatalogUnion):
             saved[symbol] = value
             rules = tuple(r for r in value.formulas if r not in added)

@@ -22,6 +22,11 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         self._version = 0
         self._by_type_cache = {}
 
+    @property
+    def own_symbols(self):
+        """The symbols bound in this table, not in the scopes enclosing it."""
+        return self._symbols
+
     def __len__(self):
         return len(self._symbols)
 
