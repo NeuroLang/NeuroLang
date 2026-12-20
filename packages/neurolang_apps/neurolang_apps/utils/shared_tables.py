@@ -64,7 +64,7 @@ def share(nl) -> int:
     saved = 0
     for relation in _relations(nl):
         frame = relation._container
-        if getattr(relation, "shared_table", None) is frame:
+        if getattr(relation, "_shared_table", None) is frame:
             continue  # shared already
         if len(frame) < MIN_ROWS or frame.shape[1] == 0 or _mapped(frame):
             continue
@@ -76,7 +76,7 @@ def share(nl) -> int:
                 break
             if other.equals(frame):
                 relation._container = other.copy(deep=False)
-                relation.shared_table = relation._container
+                relation._shared_table = relation._container
                 saved += int(frame.memory_usage(index=False).sum())
                 break
         else:

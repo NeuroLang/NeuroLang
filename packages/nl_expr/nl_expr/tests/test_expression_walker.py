@@ -243,3 +243,15 @@ def test_resolve_symbol_mixin():
 
     assert rs.walk(S_('a')) == C_('a')
     assert rs.walk(S_('b')) == C_(0)
+
+
+def test_own_symbols_exclude_the_enclosing_scope_and_are_read_only():
+    outer = expressions.TypedSymbolTable()
+    inner = expressions.TypedSymbolTable(enclosing_scope=outer)
+    a, b = S_('a'), S_('b')
+    outer[a] = C_(1)
+    inner[b] = C_(2)
+    assert set(inner.own_symbols) == {b}
+    assert a in inner
+    with raises(TypeError):
+        inner.own_symbols[a] = C_(3)

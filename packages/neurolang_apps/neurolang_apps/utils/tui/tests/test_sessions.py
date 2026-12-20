@@ -69,13 +69,13 @@ class _Index:
             raise ImportError("no torch")
         self.loads += 1
 
-    def _uses_numpy(self):
+    def uses_numpy(self):
         return False
 
     def download(self):
         pass
 
-    def _fork_safe(self):
+    def fork_safe(self):
         pass
 
 

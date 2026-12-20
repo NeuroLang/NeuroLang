@@ -801,7 +801,9 @@ class IclAgent(Agent):
                 result.error = (
                     reply.text.strip() or "The model wrote no query."
                 )
-                self.record_step(result, AgentStep(reply.text.strip(), "answer"))
+                self.record_step(
+                    result, AgentStep(reply.text.strip(), "answer")
+                )
                 return result
             check = check_query(
                 self.nl, query, self.language, "",
@@ -1019,7 +1021,9 @@ class ReactAgent(Agent):
             arguments = {**arguments, "query": toolbox.last_run_query}
         observation, final = toolbox.call(name, arguments)
         observation = truncate(observation)
-        self.record_step(result, AgentStep(thought, name, arguments, observation))
+        self.record_step(
+            result, AgentStep(thought, name, arguments, observation)
+        )
         return observation, final
 
     def _native_turn(self, result, messages, toolbox, temperature):

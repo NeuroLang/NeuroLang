@@ -736,7 +736,7 @@ class Session:
             if not self.forked.is_set():  # a start waiting for its process
                 # by a stop or a restart, as the page asks before a start:
                 # the page that waited is gone, or starts it again
-                self.failed("The session ended", SessionEnded)
+                self.fail("The session ended", SessionEnded)
         if pid is not None:
             usage = self.usage if self.usage and self.usage["pid"] == pid \
                 else {}
@@ -804,7 +804,7 @@ class Session:
             if of is conn:
                 done.set()
 
-    def failed(self, message: str, error=RuntimeError) -> None:
+    def fail(self, message: str, error=RuntimeError) -> None:
         self._failure, self._failure_type = message, error
         self.forked.set()
 
@@ -1129,7 +1129,7 @@ class Sessions:
                     {"type": "status", "message": value + "…"}
                 ))
             elif kind == "failed":
-                session.failed(value)
+                session.fail(value)
             elif kind == "forked":  # its process says hello at once
                 timer = threading.Timer(self.HELLO_SECONDS, self._late,
                                         args=(session, start, value))
@@ -1147,7 +1147,7 @@ class Sessions:
             sessions = list(self._sessions.values())
         for session in sessions:
             if not session.forked.is_set():
-                session.failed(self.dead)
+                session.fail(self.dead)
 
     #: Whether the server's process ends (status 1) when the builder ends
     #: on its own (killed for memory): a service manager then starts it
@@ -1174,7 +1174,7 @@ class Sessions:
         with session.lock:
             if session.starts == start and not session.forked.is_set():
                 _kill(pid)
-                session.failed(f"The process of the session ({pid}) did "
+                session.fail(f"The process of the session ({pid}) did "
                                 "not start: see the server's log")
 
     #: How often the usage of the processes is taken, in seconds.
