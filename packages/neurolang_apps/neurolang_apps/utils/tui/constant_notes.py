@@ -28,8 +28,8 @@ from neurolang_apps.utils.llm.context import datalog_name
 from neurolang_apps.utils.predicate_catalog import program_documentation
 from neurolang_apps.utils.sparql_endpoint import iri_n3, live_relations
 from .provenance import (
-    _add_rule_sorts,
-    _datalog_queries,
+    add_rule_sorts,
+    datalog_queries,
     declared_column_sorts,
 )
 from .submission import relation_rows
@@ -78,7 +78,7 @@ def identifier_notes(nl, program: str, label_predicates) -> list:
     live relation is asked for the labels of the IRIs of *program*. A
     documented live relation *program* reads has its description noted.
     """
-    rules, queries = _datalog_queries(nl, program)
+    rules, queries = datalog_queries(nl, program)
     expressions = [
         e for formula in (*rules, *queries.values())
         for _, e in expression_iterator(formula)
@@ -241,14 +241,14 @@ def _constant_notes(nl, engine_name, program) -> list:
         sort.name for sort in engine_registry.get_sorts(engine_name).values()
         if sort.type == "str"
     }
-    program_rules, queries = _datalog_queries(nl, program)
+    program_rules, queries = datalog_queries(nl, program)
     known = dict(declared)
     rules = [
         rule for union in nl.program_ir.intensional_database().values()
         for rule in getattr(union, "formulas", ())
     ]
     for rule in (*rules, *program_rules):
-        _add_rule_sorts(rule, known)
+        add_rule_sorts(rule, known)
     values = {}
     notes = []
     for head, body in [

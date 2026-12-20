@@ -339,7 +339,7 @@ def cmd_format(app, arg: str) -> None:
         )
 
 
-def _switch(app, arg: str, attribute: str, label: str) -> None:
+def switch(app, arg: str, attribute: str, label: str) -> None:
     """Show, or set with ``on``/``off``, the boolean setting *attribute*."""
     value = arg.strip().lower()
     if value in ("on", "off"):

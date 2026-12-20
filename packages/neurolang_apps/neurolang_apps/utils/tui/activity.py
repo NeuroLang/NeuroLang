@@ -16,7 +16,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from neurolang_apps.utils.llm.feedback_server import _now, _wal
+from neurolang_apps.utils.llm.feedback_server import utc_now, enable_wal
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity (
@@ -147,7 +147,7 @@ class ActivityLog:
     def __init__(self, path):
         self.path = str(path)
         with self._connect() as db:
-            _wal(db)
+            enable_wal(db)
             db.executescript(SCHEMA)
             columns = {row["name"] for row in db.execute(
                 "PRAGMA table_info(activity)")}
@@ -172,7 +172,7 @@ class ActivityLog:
 
     def add(self, user: str, kind: str, **fields) -> None:
         """Log the event *kind* of *user*, with *fields* (of COLUMNS)."""
-        row = {"created": _now(), "user": user, "kind": kind}
+        row = {"created": utc_now(), "user": user, "kind": kind}
         row.update((k, v) for k, v in fields.items() if k in self.COLUMNS)
         with self._connect() as db:
             db.execute(
@@ -419,7 +419,7 @@ class ActivityLog:
 
     def start_run(self) -> int:
         """Log a start of the server, and return the number of its run."""
-        now = _now()
+        now = utc_now()
         with self._connect() as db:
             return db.execute(
                 "INSERT INTO runs (started, last_seen, pid) VALUES (?, ?, ?)",
@@ -429,7 +429,7 @@ class ActivityLog:
     def beat(self, run: int, stopped: bool = False) -> None:
         """Log that the run *run* of the server is alive now, or, if
         *stopped*, that it stops now."""
-        now = _now()
+        now = utc_now()
         with self._connect() as db:
             db.execute(
                 "UPDATE runs SET last_seen = ?, stopped = "

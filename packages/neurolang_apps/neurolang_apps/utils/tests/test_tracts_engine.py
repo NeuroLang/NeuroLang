@@ -132,7 +132,7 @@ def test_the_example_at_the_prompt_and_view(
         lambda img, background, **kwargs: calls.append(
             (background, kwargs)) or "<html></html>",
     )
-    monkeypatch.setattr(nifti, "_open_in_browser", lambda *args: None)
+    monkeypatch.setattr(nifti, "open_in_browser", lambda *args: None)
     lines = io.StringIO(tests.example(tmp_path))
     status = app.run_batch(lines)
     out = console.file.getvalue()

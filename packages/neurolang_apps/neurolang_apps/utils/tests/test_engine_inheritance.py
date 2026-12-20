@@ -463,13 +463,13 @@ def test_the_destrieux_and_tian_regions_have_their_full_names():
     import pandas as pd
 
     from neurolang_apps.utils.engine_registry import (
-        _ENGINES_DIR, get_predicates)
+        ENGINES_DIR, get_predicates)
 
     for relation, regions, sides in (
             ("destrieux_name", 148, ("L ", "R ")),
             ("tian_name", 32, (" lh", " rh"))):
         entry = get_engine_config("neurosynth")["relations"][relation]
-        table = pd.read_csv(_ENGINES_DIR / entry["file"], sep="\t")
+        table = pd.read_csv(ENGINES_DIR / entry["file"], sep="\t")
         assert list(table.columns) == ["label", "name"]
         assert table.label.is_unique and len(table) == regions
         assert table.name.is_unique
@@ -483,7 +483,7 @@ def test_the_destrieux_and_tian_regions_have_their_full_names():
             assert relation in get_predicates(engine)
             guidance = get_engine_config(engine)["assistant_guidance"]
             assert relation in guidance, engine
-    names = pd.read_csv(_ENGINES_DIR / "mni_atlases/destrieux_names.tsv",
+    names = pd.read_csv(ENGINES_DIR / "mni_atlases/destrieux_names.tsv",
                         sep="\t").set_index("label").name
     assert names["L G front sup"] == "Superior frontal gyrus (F1), left"
     # the engine of Destrieux alone has its names too
@@ -498,19 +498,19 @@ def test_the_schaefer_parcels_and_the_abbreviations_are_named():
     import pandas as pd
 
     from neurolang_apps.utils.engine_registry import (
-        _ENGINES_DIR, get_predicates)
+        ENGINES_DIR, get_predicates)
 
     cfg = get_engine_config("neurosynth")
     for relation, parcels in (("schaefer_name", 100),
                               ("schaefer400_name", 400)):
-        table = pd.read_csv(_ENGINES_DIR / cfg["relations"][relation]["file"],
+        table = pd.read_csv(ENGINES_DIR / cfg["relations"][relation]["file"],
                             sep="\t")
         assert len(table) == parcels and table.label.is_unique
         assert table.name.is_unique
         assert table.name.str.contains(" network").all()
         assert table.name.str.endswith((", left", ", right")).all()
     abbreviations = pd.read_csv(
-        _ENGINES_DIR / cfg["relations"]["atlas_abbreviation"]["file"],
+        ENGINES_DIR / cfg["relations"]["atlas_abbreviation"]["file"],
         sep="\t")
     assert list(abbreviations.columns) == ["atlas", "abbreviation", "meaning"]
     assert not abbreviations.duplicated(["atlas", "abbreviation"]).any()
@@ -519,7 +519,7 @@ def test_the_schaefer_parcels_and_the_abbreviations_are_named():
                             ("destrieux", "destrieux_name"),
                             ("tian", "tian_name")):
         labels = pd.read_csv(
-            _ENGINES_DIR / cfg["relations"][relation]["file"], sep="\t").label
+            ENGINES_DIR / cfg["relations"][relation]["file"], sep="\t").label
         known = set(abbreviations[abbreviations.atlas == atlas].abbreviation)
         tokens = {t for label in labels for t in label.split()
                   if not t.isdigit()}

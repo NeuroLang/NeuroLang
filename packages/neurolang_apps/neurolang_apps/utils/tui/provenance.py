@@ -131,7 +131,7 @@ def head_sorts(terms, body, known: dict) -> tuple:
     return tuple(_term_sort(term, atoms, known, computed) for term in terms)
 
 
-def _add_rule_sorts(rule, known: dict) -> None:
+def add_rule_sorts(rule, known: dict) -> None:
     """Add the column sorts of the head of *rule* to *known*, if unknown."""
     head = getattr(rule, "consequent", None)
     name = getattr(getattr(head, "functor", None), "name", None)
@@ -153,7 +153,7 @@ def _query_sorts(head, body, known: dict) -> tuple:
     return head_sorts(terms, body, known)
 
 
-def _datalog_queries(nl, program: str) -> tuple:
+def datalog_queries(nl, program: str) -> tuple:
     """
     Return the rules of the Datalog *program* and its queries, by key.
 
@@ -177,7 +177,7 @@ def column_sorts(nl, engine_name: str, program: str, rules=()) -> dict:
     Return the sorts of the columns of the results of *program*'s queries.
 
     The result is a dict from the key of each result (see
-    :func:`_datalog_queries`) to a tuple of the :class:`ColumnSort` of each column, None where unknown. The sorts
+    :func:`datalog_queries`) to a tuple of the :class:`ColumnSort` of each column, None where unknown. The sorts
     follow from those the engine *engine_name* declares, then from the
     *rules* defined before and those of the *program*. A program that
     does not parse has none, nor one whose sorts cannot be told.
@@ -190,12 +190,12 @@ def column_sorts(nl, engine_name: str, program: str, rules=()) -> dict:
 
 def _column_sorts(nl, engine_name, program, rules) -> dict:
     """Return the column sorts of :func:`column_sorts`, or raise."""
-    program_rules, queries = _datalog_queries(nl, program)
+    program_rules, queries = datalog_queries(nl, program)
     known = {
         **declared_column_sorts(engine_name), **documented_column_sorts(nl)
     }
     for rule in (*rules, *program_rules):
-        _add_rule_sorts(rule, known)
+        add_rule_sorts(rule, known)
     return {
         key: _query_sorts(head, body, known)
         for key, (head, body) in queries.items()
@@ -234,7 +234,7 @@ def thresholded_columns(nl, program: str) -> dict:
     none.
     """
     try:
-        _, queries = _datalog_queries(nl, program)
+        _, queries = datalog_queries(nl, program)
     except Exception:
         return {}
     found = {}

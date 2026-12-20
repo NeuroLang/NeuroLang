@@ -100,7 +100,7 @@ ORDER BY created DESC
 _FEEDBACK_PATH = re.compile(r"^/api/answers/([0-9a-f]{32})/feedback$")
 
 
-def _now() -> str:
+def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
@@ -128,7 +128,7 @@ def validate(data, fields: dict, required: tuple) -> dict:
     return data
 
 
-def _wal(db) -> None:
+def enable_wal(db) -> None:
     """Put the database *db* in WAL mode, if not yet; the change waits for
     no other connection (of a process opening it at once): tried again."""
     for _ in range(300):
@@ -157,7 +157,7 @@ class FeedbackStore:
         self.path = str(path)
         try:
             with self._connect() as db:
-                _wal(db)
+                enable_wal(db)
                 db.executescript(SCHEMA)
                 # The groups of the user (neurolang-repl-serve --users),
                 # which a database made before them lacks; another process
@@ -195,7 +195,7 @@ class FeedbackStore:
         row = {name: data.get(name) for name in ANSWER_FIELDS}
         row["question"] = row["question"] or ""
         row["steps"] = json.dumps(row["steps"] or [])
-        row.update(id=uuid.uuid4().hex, created=_now())
+        row.update(id=uuid.uuid4().hex, created=utc_now())
         with self._connect() as db:
             _insert(db, "answers", row)
         return row["id"]
@@ -206,7 +206,7 @@ class FeedbackStore:
         if data["verdict"] not in VERDICTS:
             raise ValueError(f"verdict must be one of {', '.join(VERDICTS)}")
         row = {name: data.get(name) for name in FEEDBACK_FIELDS}
-        row.update(id=uuid.uuid4().hex, answer_id=answer_id, created=_now())
+        row.update(id=uuid.uuid4().hex, answer_id=answer_id, created=utc_now())
         with self._connect() as db:
             if not db.execute(
                 "SELECT 1 FROM answers WHERE id = ?", (answer_id,)

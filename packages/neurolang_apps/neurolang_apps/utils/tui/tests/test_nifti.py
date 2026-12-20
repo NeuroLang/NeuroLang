@@ -1259,7 +1259,7 @@ class TestViewStreamlines:
         tracts._execute_and_display(
             "ans(x, y, z, x2, y2, z2) :- mni(x, y, z), mni(x2, y2, z2)"
         )
-        assert nifti._result_kind(
+        assert nifti.result_kind(
             tracts, tracts.results[-1], nifti.SaveRequest(Path("x.nii"))
         ) == "network"
 
@@ -1282,7 +1282,7 @@ class TestViewStreamlines:
     def test_several_integer_columns_are_not_streamlines(self, tracts):
         tracts._nl.add_tuple_set([(1, 7), (2, 8)], name="pairs")
         tracts._execute_and_display("ans(a, b) :- pairs(a, b)")
-        assert nifti._result_kind(
+        assert nifti.result_kind(
             tracts, tracts.results[-1], nifti.SaveRequest(Path("x.nii"))
         ) == "voxels"
 

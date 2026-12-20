@@ -49,7 +49,7 @@ from neurolang_apps.utils.cli import (
     list_sets,
 )
 
-from .commands import _switch, command
+from .commands import switch, command
 from neurolang_apps.utils.predicate_catalog import (
     is_user_symbol,
     listed,
@@ -99,7 +99,7 @@ def _warn(app, message: str) -> None:
     app.console.print(message, style="yellow", markup=False)
 
 
-def _plural(count: int, noun: str) -> str:
+def plural(count: int, noun: str) -> str:
     """Return *count* and *noun*, e.g. ``1 rule`` or ``2 rules``."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
@@ -197,9 +197,9 @@ def _removal_message(name: str, unit: str, size: int, kept: int) -> str:
     It had *size* rules or facts, as *unit* names them, *kept* of which
     are the engine's and remain.
     """
-    message = f"removed {name} ({_plural(size - kept, unit)})"
+    message = f"removed {name} ({plural(size - kept, unit)})"
     if kept:
-        message += f"; its {_plural(kept, f'engine {unit}')} remain"
+        message += f"; its {plural(kept, f'engine {unit}')} remain"
     return message
 
 
@@ -218,7 +218,7 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
     """Remove the rule *number*, counted from 1, of the predicate *name*."""
     if not 1 <= number <= len(rules):
         _warn(
-            app, f"{name} has {_plural(len(rules), 'rule')}; there is no "
+            app, f"{name} has {plural(len(rules), 'rule')}; there is no "
             f"rule {number}. See .idb {name}.",
         )
         return
@@ -230,7 +230,7 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
     if remaining:
         symbol = Symbol(name).cast(UnionOfConjunctiveQueries)
         symbol_table[symbol] = DatalogUnion(remaining)
-        left = f"{_plural(len(remaining), 'rule')} left"
+        left = f"{plural(len(remaining), 'rule')} left"
     else:
         del symbol_table[Symbol(name)]
         _drop_helpers(app, name)
@@ -313,7 +313,7 @@ def cmd_rename(app, arg: str) -> None:
     columns and its description."""
     words = arg.split()
     if len(words) != 2:
-        _load_failed(app, "Usage: .rename OLD NEW")
+        load_failed(app, "Usage: .rename OLD NEW")
         return
     old, new = words
     value = _session_value(app, old)
@@ -322,12 +322,12 @@ def cmd_rename(app, arg: str) -> None:
         return
     table = app._nl.program_ir.symbol_table
     if old not in app.loaded_relations:
-        _load_failed(app, f"{old!r} is not a relation loaded in this "
+        load_failed(app, f"{old!r} is not a relation loaded in this "
                      "session: .rename renames those of .load and .image.")
     elif not _IDENTIFIER.match(new):
-        _load_failed(app, _INVALID_NAME.format(new))
+        load_failed(app, _INVALID_NAME.format(new))
     elif Symbol(new) in table:
-        _load_failed(app, f"{new!r} is already defined; give another name.")
+        load_failed(app, f"{new!r} is already defined; give another name.")
     else:
         documentation = app._nl.predicate_documentation().get(old)
         table[Symbol(new)] = table.pop(Symbol(old))
@@ -414,7 +414,7 @@ _INVALID_NAME = ("Invalid relation name {!r}: use letters, digits and '_', "
                  "not starting with a digit.")
 
 
-def _name_problem(app, name: str, explicit: bool):
+def name_problem(app, name: str, explicit: bool):
     """
     Return why *name* cannot name a loaded relation, or None.
 
@@ -459,7 +459,7 @@ def _load_error_message(path: Path, exc: Exception) -> str:
     return f"Cannot load {path}: {lines[0]}"
 
 
-def _load_failed(app, message: str, exc=None) -> None:
+def load_failed(app, message: str, exc=None) -> None:
     """Report that ``.load`` failed with *message* and the error *exc*."""
     app.failed = True
     if exc is not None and app.settings.debug:
@@ -479,7 +479,7 @@ def _add_relation(app, name: str, df: pd.DataFrame, path: Path) -> None:
     app.loaded_relations[name] = columns
     message = (
         f"loaded {name}({', '.join(columns)}): "
-        f"{_plural(len(df), 'row')} from {path}"
+        f"{plural(len(df), 'row')} from {path}"
     )
     if replaced:
         message += f" (replaces the previous {name})"
@@ -717,12 +717,12 @@ def cmd_load(app, arg: str) -> None:
     uploaded one only."""
     words = _load_arguments(arg)
     if words is None:
-        _load_failed(app, "Usage: .load PATH|UPLOADED [NAME]")
+        load_failed(app, "Usage: .load PATH|UPLOADED [NAME]")
         return
     data = app.uploads.get(words[0])
     if data is None and confined_roots() is not None and \
             not _confined_may_read(words[0]):
-        _load_failed(app, f"No file {words[0]} was uploaded: here the "
+        load_failed(app, f"No file {words[0]} was uploaded: here the "
                      "statements load the files uploaded (the page's Upload "
                      "button) by their name, and those of the folders they "
                      "may read (neurolang-query --mcp --allow-dir), not the "
@@ -734,16 +734,16 @@ def cmd_load(app, arg: str) -> None:
     try:
         df = _read_rows(path, data)
     except Exception as exc:
-        _load_failed(app, _load_error_message(path, exc), exc)
+        load_failed(app, _load_error_message(path, exc), exc)
         return
-    problem = _name_problem(app, name, explicit=len(words) == 2)
+    problem = name_problem(app, name, explicit=len(words) == 2)
     if problem:
-        _load_failed(app, problem)
+        load_failed(app, problem)
         return
     try:
         _add_relation(app, name, df, path)
     except Exception as exc:
-        _load_failed(app, _load_error_message(path, exc), exc)
+        load_failed(app, _load_error_message(path, exc), exc)
         return
     if data is not None:
         app.uploads.loaded(words[0], name)
@@ -793,11 +793,11 @@ def cmd_ontology(app, arg: str) -> None:
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
-        _load_failed(app, str(exc))
+        load_failed(app, str(exc))
         return
     names = options.get("--names", [None])[0]
     if len(words) != 1 or names not in NAMING_STYLES + (None,):
-        _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
+        load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
         return
     entry = {"url": words[0], "individuals": "--individuals" in options}
     if names is not None:  # else the default, label for a live ontology
@@ -819,13 +819,13 @@ def cmd_ontology(app, arg: str) -> None:
             )
         source = sparql_endpoint.describe(entry)
     elif "--live" in options:
-        _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "
+        load_failed(app, f"--live asks a SPARQL endpoint: Usage: "
                      f"{ONTOLOGY_USAGE}")
         return
     else:
         source = words[0]
     if source in app.loaded_ontologies or source in _engine_ontologies(app):
-        _load_failed(app, f"The ontology {source} is already loaded"
+        load_failed(app, f"The ontology {source} is already loaded"
                      + (": .clear unloads the ontologies of the session."
                         if source in app.loaded_ontologies else
                         ", by the engine."))
@@ -840,7 +840,7 @@ def cmd_ontology(app, arg: str) -> None:
         try:
             check_read(words[0], "ontology")
         except ConfinedError as exc:
-            _load_failed(app, f"{exc}; " + (
+            load_failed(app, f"{exc}; " + (
                 "ask an admin to allow the endpoint (admin console, SPARQL "
                 "endpoints), or load a copy without --live"
                 if "endpoint" in entry else
@@ -855,7 +855,7 @@ def cmd_ontology(app, arg: str) -> None:
             app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
         )
     except Exception as exc:
-        _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
+        load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
     added = sorted(
         (set(app._nl.ontology_predicates) - known)
@@ -867,7 +867,7 @@ def cmd_ontology(app, arg: str) -> None:
     )
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(
-        f"loaded the ontology {source}: {_plural(len(added), 'predicate')}"
+        f"loaded the ontology {source}: {plural(len(added), 'predicate')}"
         + (f" ({shown})" if added else ""),
         style="green", markup=False,
     )
@@ -951,7 +951,7 @@ def _loaded_as(app, upload: dict) -> str:
     predicates of the ontology it is (``.ontology``)."""
     predicates = ontology_predicates(app, upload["name"])
     if predicates is not None:
-        return f"ontology: {_plural(predicates, 'predicate')}"
+        return f"ontology: {plural(predicates, 'predicate')}"
     return ", ".join(upload["loaded"]) or "not loaded"
 
 
@@ -959,7 +959,7 @@ def _remove_upload(app, name: str) -> None:
     """Delete the uploaded file *name* from the session, telling which
     relations loaded from it stay; not the one loaded as an ontology."""
     if name in app.uploads and ontology_predicates(app, name) is not None:
-        _load_failed(app, f"{name} is the ontology loaded in this "
+        load_failed(app, f"{name} is the ontology loaded in this "
                           "session: .clear unloads it.")
         return
     listing = {upload["name"]: upload for upload in app.uploads.listing()}
@@ -1089,7 +1089,7 @@ def cmd_credits(app, arg: str) -> None:
         app.console.print(f"- {text}", markup=False, soft_wrap=True)
 
 
-def _no_last_query(app) -> bool:
+def no_last_query(app) -> bool:
     """Print a message and return True if no query has been run yet."""
     if app.last_query is None:
         app.console.print("[yellow]No query has been run yet.[/yellow]")
@@ -1138,7 +1138,7 @@ def rerun_last_query(app, **flags) -> None:
     such as ``dry_run``; errors and warnings are reported as when it
     first ran.
     """
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     (program,) = app.last_query
     try:
@@ -1161,7 +1161,7 @@ def rerun_last_query(app, **flags) -> None:
 def cmd_rewritten(app, arg: str) -> None:
     """Print the magic-sets rewriting of the last query, or toggle it."""
     if arg.strip():
-        _switch(app, arg, "show_rewritten", "Rewritten program")
+        switch(app, arg, "show_rewritten", "Rewritten program")
         return
     rerun_last_query(app, dry_run=True)
 
@@ -1180,7 +1180,7 @@ def cmd_scope(app, arg: str) -> None:
     the session, so that the next query can define rules of the same
     names. A submission without a query keeps its rules in any case.
     """
-    _switch(app, arg, "scope_queries", "Rules of a query local to it")
+    switch(app, arg, "scope_queries", "Rules of a query local to it")
 
 
 @command(
@@ -1190,7 +1190,7 @@ def cmd_scope(app, arg: str) -> None:
 def cmd_ra(app, arg: str) -> None:
     """Print the plans of the last query, or toggle printing them."""
     if arg.strip():
-        _switch(app, arg, "show_ra", "RA plans")
+        switch(app, arg, "show_ra", "RA plans")
         return
     rerun_last_query(app, show_ra=app.settings.ra_options)
 
@@ -1262,7 +1262,7 @@ def cmd_datalog(app, arg: str) -> None:
     if arg.strip():
         _print_datalog_of(app, arg.strip())
         return
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     (program,) = app.last_query
     try:

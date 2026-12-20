@@ -21,7 +21,7 @@ GRACE_SECONDS = 1.0
 EXIT_STATUS = 130
 
 
-def _raise_in_thread(thread: threading.Thread, exc_type) -> None:
+def raise_in_thread(thread: threading.Thread, exc_type) -> None:
     """Raise *exc_type* in *thread* when it next runs Python code."""
     ctypes.pythonapi.PyThreadState_SetAsyncExc(
         ctypes.c_ulong(thread.ident), ctypes.py_object(exc_type)
@@ -50,7 +50,7 @@ def _stop(worker: threading.Thread, done: threading.Event, on_stuck) -> None:
     (e.g. to tell that a second Ctrl+C quits) and a second Ctrl+C exits
     the process with status 130.
     """
-    _raise_in_thread(worker, KeyboardInterrupt)
+    raise_in_thread(worker, KeyboardInterrupt)
     try:
         _wait(done, GRACE_SECONDS)
         if not done.is_set():

@@ -37,7 +37,7 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.tui.brain_viewer import frame_hooks
 from neurolang_apps.utils.tui.commands import command
-from neurolang_apps.utils.tui.provenance import _datalog_queries
+from neurolang_apps.utils.tui.provenance import datalog_queries
 
 
 class Row(NamedTuple):
@@ -646,7 +646,7 @@ def query_graph(
     whose predicates are described in *descriptions* and whose relations
     have the *columns*, by name.
     """
-    rules, queries = _datalog_queries(nl, program)
+    rules, queries = datalog_queries(nl, program)
     builder = _Builder(nl, rules, descriptions or {}, columns or {})
     for key, (head, body) in queries.items():
         name = head.functor.name if isinstance(
@@ -1517,9 +1517,9 @@ def last_query_page(app, title: str = "The last query") -> str:
 )
 def cmd_graph(app, arg: str) -> None:
     """Show the graph of the last query."""
-    from neurolang_apps.utils.tui.session import _no_last_query
+    from neurolang_apps.utils.tui.session import no_last_query
 
-    if _no_last_query(app):
+    if no_last_query(app):
         return
     try:
         page = last_query_page(app)

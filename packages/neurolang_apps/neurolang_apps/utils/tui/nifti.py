@@ -1480,7 +1480,7 @@ def _view_nifti(
     printed, and opened in a browser when the REPL runs on a terminal.
     """
     try:
-        html = _html_file(
+        html = html_file(
             viewer_page(app, layers, request, title, **extra)
         )
     except Exception as exc:
@@ -1492,10 +1492,10 @@ def _view_nifti(
         f"Saved the viewer to: {html}", style="green", markup=False,
         highlight=False,
     )
-    _open_in_browser(app.console, html)
+    open_in_browser(app.console, html)
 
 
-def _html_file(page: str) -> Path:
+def html_file(page: str) -> Path:
     """Save the HTML *page* in a new temporary file, its path."""
     fd, html = tempfile.mkstemp(suffix=".html", prefix="neurolang_view_")
     with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -1503,7 +1503,7 @@ def _html_file(page: str) -> Path:
     return Path(html)
 
 
-def _open_in_browser(console, html: Path) -> None:
+def open_in_browser(console, html: Path) -> None:
     """Open *html* in a browser on a terminal, else tell to open it."""
     if console.is_terminal and webbrowser.open(html.as_uri()):
         console.print("Opened it in the browser.", style="dim")
@@ -1691,7 +1691,7 @@ def _view_image_file(app, image: SavedImage) -> Path:
     return Path(name)
 
 
-def _result_kind(app, block, request: SaveRequest) -> str:
+def result_kind(app, block, request: SaveRequest) -> str:
     """
     Return what the result *block* of *app* holds: ``streamlines`` for a
     column of the sort :data:`STREAMLINE_SORT`, even beside the pairs of
@@ -1963,11 +1963,11 @@ def _block_layers(app, block, request: ViewRequest):
     Return the layers of the result *block* for the viewer, as
     (kind, layers, extra); an exception tells why it cannot be shown.
 
-    *kind* is what the block holds (:func:`_result_kind`), *layers* are
+    *kind* is what the block holds (:func:`result_kind`), *layers* are
     (name, path) pairs of temporary NIfTI files and *extra* the keyword
     arguments of the viewer that the block draws, if any.
     """
-    kind = _result_kind(app, block, request.save)
+    kind = result_kind(app, block, request.save)
     if kind == "network":
         layers, connectome = last_result_network(app, block, request)
         return kind, layers, {"connectome": connectome}
@@ -2518,7 +2518,7 @@ def cmd_image(app, arg: str) -> None:
     """Load the NIfTI image, or the tractogram, of *arg* as a relation of
     the session."""
     from .session import (
-        _load_failed, _name_problem, default_relation_name, is_tractogram,
+        load_failed, name_problem, default_relation_name, is_tractogram,
     )
 
     try:
@@ -2542,7 +2542,7 @@ def cmd_image(app, arg: str) -> None:
                             f"the voxels within {radius:g} mm of the ends of "
                             "its streamlines are decoded as a mask.")
         for relation in (name, f"{name}_probability"):
-            problem = _name_problem(app, relation, "--name" in options)
+            problem = name_problem(app, relation, "--name" in options)
             if problem:
                 raise SaveError(
                     problem.replace(".load PATH", ".image PATH --name")
@@ -2561,10 +2561,10 @@ def cmd_image(app, arg: str) -> None:
                                 "--zscore).")
             data = _image_values(image, template, mask)
     except (SaveError, ConfinedError) as exc:
-        _load_failed(app, str(exc))
+        load_failed(app, str(exc))
         return
     except Exception as exc:
-        _load_failed(app, f"Cannot load {arg}: {exc}", exc)
+        load_failed(app, f"Cannot load {arg}: {exc}", exc)
         return
     if "brain_mask" in app._nl.symbols:
         brain = np.array(list(app._nl.symbols["brain_mask"].value), dtype=int)
@@ -2589,7 +2589,7 @@ def cmd_image(app, arg: str) -> None:
          "value": values[keep]}
     )
     if rows.empty:
-        _load_failed(app, (
+        load_failed(app, (
             f"No end of the streamlines of {source} is within {radius:g} mm "
             "of the brain: is the tractogram in mm in the engine's space "
             "(MNI152)?") if tracts else

@@ -123,7 +123,7 @@ def test_a_page_of_another_worker_is_left_alone(repl, monkeypatch, tmp_path):
 
     def page(*args, **kwargs):
         # another worker saves its page while this one is captured
-        other.append(nifti._html_file("<html>of another worker</html>"))
+        other.append(nifti.html_file("<html>of another worker</html>"))
         return "<html>page</html>"
 
     monkeypatch.setattr(nifti, "viewer_page", page)

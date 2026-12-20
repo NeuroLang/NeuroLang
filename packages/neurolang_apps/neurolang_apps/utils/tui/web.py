@@ -97,7 +97,7 @@ def lightweight_engines_yaml(directory) -> Path:
 
     from neurolang_apps.utils import engine_registry
 
-    config = engine_registry._load_yaml_config()
+    config = engine_registry.load_yaml_config()
     for engine in config["engines"].values():
         heavy = left_out(engine.get("datalog_init") or "")
         if "datalog_init" in engine:
@@ -113,7 +113,7 @@ def lightweight_engines_yaml(directory) -> Path:
                     relation.get("file", "")).startswith(("http://",
                                                          "https://")):
                 relation["file"] = str(
-                    engine_registry._ENGINES_DIR / relation["file"])
+                    engine_registry.ENGINES_DIR / relation["file"])
     path = Path(directory) / "engines.yaml"
     path.write_text(yaml.safe_dump(config))
     return path
@@ -883,7 +883,7 @@ class WebRepl:
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
             try:
-                kind = nifti._result_kind(
+                kind = nifti.result_kind(
                     self.app, block, nifti.SaveRequest(Path())
                 )
             except Exception:  # nor may the classification
@@ -992,7 +992,7 @@ def _viewers_returned():
 
     pages: list = []
     saved: list = []
-    with mock.patch.object(nifti, "_open_in_browser", shown):
+    with mock.patch.object(nifti, "open_in_browser", shown):
         try:
             yield pages
         finally:

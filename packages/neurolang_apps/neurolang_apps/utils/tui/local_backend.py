@@ -25,7 +25,7 @@ from typing import Callable, Optional
 from neurolang.confine import lifted
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.tui import constant_notes, session, web
-from neurolang_apps.utils.tui.interrupt import _raise_in_thread
+from neurolang_apps.utils.tui.interrupt import raise_in_thread
 
 
 def reply_payload(reply: web.Reply) -> dict:
@@ -235,7 +235,7 @@ class LocalBackend:
         worker = self._worker
         if worker is None:
             return False
-        _raise_in_thread(worker, KeyboardInterrupt)
+        raise_in_thread(worker, KeyboardInterrupt)
         return True
 
     def start(self, engine: str, text: bool = False) -> dict:

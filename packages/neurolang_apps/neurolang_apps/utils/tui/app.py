@@ -435,14 +435,14 @@ class InteractiveTuiApp:
         Show the HTML *page* of the graph of a query (``.graph``): save
         it, print its path and open it in a browser on a terminal.
         """
-        from .nifti import _html_file, _open_in_browser
+        from .nifti import html_file, open_in_browser
 
-        path = _html_file(page)
+        path = html_file(page)
         self.console.print(
             f"Saved the graph to: {path}", style="green", markup=False,
             highlight=False,
         )
-        _open_in_browser(self.console, path)
+        open_in_browser(self.console, path)
 
     def print_block(self, block: ResultBlock) -> None:
         """
