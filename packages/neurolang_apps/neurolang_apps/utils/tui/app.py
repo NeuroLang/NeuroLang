@@ -174,7 +174,7 @@ class InteractiveTuiApp:
         messages, notes and errors on *err_console* (default: stderr).
         What they print is recorded in the session's transcript.
         """
-        self._nl = nl
+        self.nl = nl
         self.settings = settings or TuiSettings()
         use_join_profile(
             self.settings.join_profile,
@@ -271,7 +271,7 @@ class InteractiveTuiApp:
     def _execute(self, program: str):
         """Run *program* and return its result."""
         return execute_program(
-            self._nl, program,
+            self.nl, program,
             show_rewritten=self.settings.show_rewritten,
             show_ra=self.settings.show_ra and self.settings.ra_options,
         )
@@ -291,36 +291,36 @@ class InteractiveTuiApp:
         ):
             warnings.simplefilter("always")
             for note in constant_notes(
-                self._nl, self.settings.engine_name, program
+                self.nl, self.settings.engine_name, program
             ):
                 warnings.warn(note)
             try:
                 return call_interruptibly(
-                    lambda: self._execute(program), self._print_stuck_hint
+                    lambda: self._execute(program), self.print_stuck_hint
                 )
             finally:
-                self._print_notes(caught)
+                self.print_notes(caught)
 
-    def _print_stuck_hint(self) -> None:
+    def print_stuck_hint(self) -> None:
         """Tell that the interrupted query is busy in native code."""
         self.err_console.print(
             "Interrupting... the query is busy in a native computation; "
             "press Ctrl+C again to quit NeuroLang.", style="yellow",
         )
 
-    def _print_notes(self, caught) -> None:
+    def print_notes(self, caught) -> None:
         """
         Print one note per distinct warning in *caught*, but for those on
         the predicates the engine leaves out, which are not available.
         """
-        known = known_symbol_names(self._nl)
+        known = known_symbol_names(self.nl)
         messages = [str(w.message) for w in caught]
         self._left_out_used = {
-            left_out_symbol(self._nl, message) for message in messages
+            left_out_symbol(self.nl, message) for message in messages
         } - {""}
         notes = dict.fromkeys(
             warning_note(message, known) for message in messages
-            if not left_out_symbol(self._nl, message)
+            if not left_out_symbol(self.nl, message)
         )
         self.show_notes(notes)
         for name in sorted(self._left_out_used):
@@ -337,7 +337,7 @@ class InteractiveTuiApp:
     def left_out_predicates(self) -> frozenset:
         """The predicates the engine leaves out, as the analyses that need
         the most memory with ``--light`` (see web.WebRepl)."""
-        return getattr(self._nl, "left_out_predicates", frozenset())
+        return getattr(self.nl, "left_out_predicates", frozenset())
 
     def _print_not_available(self, name: str) -> None:
         """Print that the predicate *name* is left out of the engine."""
@@ -347,20 +347,20 @@ class InteractiveTuiApp:
             style="red", markup=False, highlight=False,
         )
 
-    def _report_error(self, exc: Exception, program: str) -> None:
+    def report_error(self, exc: Exception, program: str) -> None:
         """
         Print the error *exc* of *program* as the CLI does, or that the
         predicate it does not find is one the engine leaves out.
         """
         self.failed = True
         self.last_error = str(exc)
-        missing = left_out_symbol(self._nl, str(exc))
+        missing = left_out_symbol(self.nl, str(exc))
         if missing:
             if missing not in self._left_out_used:
                 self._print_not_available(missing)
             return
         report_error(
-            exc, program, debug=self.settings.debug, nl=self._nl,
+            exc, program, debug=self.settings.debug, nl=self.nl,
             file=self.err_console.file,
             engine_name=self.settings.engine_name,
         )
@@ -496,7 +496,7 @@ class InteractiveTuiApp:
         """Return the rules of the engine's program, those defined so far."""
         return [
             rule
-            for union in self._nl.program_ir.intensional_database().values()
+            for union in self.nl.program_ir.intensional_database().values()
             for rule in union.formulas
         ]
 
@@ -508,7 +508,7 @@ class InteractiveTuiApp:
         :func:`~.provenance.column_sorts` tells them.
         """
         return column_sorts(
-            self._nl, self.settings.engine_name, program,
+            self.nl, self.settings.engine_name, program,
             self._session_rules(),
         )
 
@@ -559,7 +559,7 @@ class InteractiveTuiApp:
         succeeded.
         """
         submission = Submission(
-            self._nl, facts, keep=not (query and self.settings.scope_queries)
+            self.nl, facts, keep=not (query and self.settings.scope_queries)
         )
         try:
             result = self._submit(program, submission)
@@ -572,19 +572,19 @@ class InteractiveTuiApp:
             self._note_discarded(submission)
             return False
         except Exception as exc:
-            self._report_error(exc, program)
+            self.report_error(exc, program)
             self._note_discarded(submission)
             return False
         return True
 
-    def _execute_and_display(self, program: str) -> None:
+    def execute_and_display(self, program: str) -> None:
         """
         Run a submission and print what it gives.
 
         A query is announced, then its result and time are printed; what
         the submission defined is printed in any case.
         """
-        query, facts = submission_outline(self._nl, program)
+        query, facts = submission_outline(self.nl, program)
         run = self.agent_run
         if query and run and program.strip() == run.program.strip():
             self.last_query = (program,)
@@ -610,7 +610,7 @@ class InteractiveTuiApp:
                 f"[dim]Query completed in {elapsed:.2f} s[/dim]"
             )
 
-    def _handle_dot_command(self, line: str) -> None:
+    def handle_dot_command(self, line: str) -> None:
         """Run the dot-command on *line*."""
         run_command(self, line)
 
@@ -618,7 +618,7 @@ class InteractiveTuiApp:
         """Return the prompt showing the engine."""
         return f"nl({self.settings.engine_name})> "
 
-    def _print_banner(self) -> None:
+    def print_banner(self) -> None:
         """Print the engine, its relations and an example query."""
         name = self.settings.engine_name
         self.console.print(
@@ -658,7 +658,7 @@ class InteractiveTuiApp:
         around a peak that a study activates, ``kernel_radius_mm`` of the
         engine *config*, if it has both.
         """
-        grid = getattr(self._nl, "template", None)
+        grid = getattr(self.nl, "template", None)
         if grid is None or "kernel_radius_mm" not in config:
             return
         radius = engine_registry.kernel_radius_voxels(config, grid)
@@ -696,7 +696,7 @@ class InteractiveTuiApp:
                 entry.failed = self.failed
                 self.failed = failed or self.failed
 
-    def _run_line(self, line: str) -> None:
+    def run_line(self, line: str) -> None:
         """
         Run the dot-command or the query on *line*.
 
@@ -712,18 +712,18 @@ class InteractiveTuiApp:
         parts = split_at_commands(text)
         if len(parts) > 1:
             for part in parts:
-                self._run_line(part)
+                self.run_line(part)
             return
         if self.agent_run and text != self.agent_run.program.strip():
             self.agent_run = None  # the session may change: run the next query
         if is_transcript_command(text):
-            self._handle_dot_command(text)
+            self.handle_dot_command(text)
         elif text.startswith("."):
             with self._recording(text, "command"):
-                self._handle_dot_command(text)
+                self.handle_dot_command(text)
         else:
             with self._recording(text, "statement"):
-                self._execute_and_display(text)
+                self.execute_and_display(text)
 
     def _read_and_run(self, session) -> bool:
         """
@@ -744,23 +744,23 @@ class InteractiveTuiApp:
         except EOFError:
             return False
         try:
-            self._run_line(line)
+            self.run_line(line)
         except QuitRepl:
             return False
         except KeyboardInterrupt:
             self.console.print("[yellow]Interrupted[/yellow]")
         return True
 
-    def _run_initial_program(self, program: str) -> None:
+    def run_initial_program(self, program: str) -> None:
         """Run the query *program* given on the command line, if any."""
         if not program.strip():
             return
         importing = (
-            self._nl.program_ir.importing_from(self.settings.program_file)
+            self.nl.program_ir.importing_from(self.settings.program_file)
             if self.settings.program_file else nullcontext()
         )
         with importing, self._recording(program.strip(), "statement"):
-            self._execute_and_display(program.strip())
+            self.execute_and_display(program.strip())
 
     def run(self, session=None, initial_program: str = "") -> None:
         """
@@ -769,8 +769,8 @@ class InteractiveTuiApp:
         A non-empty *initial_program* is run as a query before the first
         prompt.
         """
-        self._print_banner()
-        self._run_initial_program(initial_program)
+        self.print_banner()
+        self.run_initial_program(initial_program)
         session = session or self._make_session()
         self.session = session
         while self._read_and_run(session):
@@ -785,10 +785,10 @@ class InteractiveTuiApp:
         *initial_program* is run first. Return the exit status: 1 if a
         statement failed, 0 otherwise.
         """
-        self._run_initial_program(initial_program)
+        self.run_initial_program(initial_program)
         for statement in split_statements(lines):
             try:
-                self._run_line(statement)
+                self.run_line(statement)
             except QuitRepl:
                 break
         return 1 if self.failed else 0

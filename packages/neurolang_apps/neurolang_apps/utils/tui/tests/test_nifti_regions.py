@@ -172,12 +172,12 @@ class TestAtlasSorts:
             )
 
     def test_the_labels_of_an_atlas(self, tiny):
-        values = engine_registry.atlas_label_values(tiny._nl, "cortex")
+        values = engine_registry.atlas_label_values(tiny.nl, "cortex")
         assert values == {"A": [1, 5], "B": [2]}
-        assert engine_registry.atlas_label_values(tiny._nl, "none") == {}
+        assert engine_registry.atlas_label_values(tiny.nl, "none") == {}
 
     def test_centroids(self, tiny):
-        centroids = nifti.region_centroids(tiny._nl, "cortex")
+        centroids = nifti.region_centroids(tiny.nl, "cortex")
         # A: x voxels 0 and 1, centres at -4 and -2 mm; y, z voxels 0..3
         np.testing.assert_allclose(centroids["A"], [-3.0, -1.0, -1.0])
         np.testing.assert_allclose(centroids["B"], [1.0, -1.0, -1.0])
@@ -187,8 +187,8 @@ class TestSaveRegions:
     """Check .save paints the regions of an atlas with their value."""
 
     def test_a_value_per_region(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(l, p) :- cortex_p(l, p)")
-        tiny._handle_dot_command(f".save {tmp_path / 'r.nii.gz'}")
+        tiny.execute_and_display("ans(l, p) :- cortex_p(l, p)")
+        tiny.handle_dot_command(f".save {tmp_path / 'r.nii.gz'}")
         img = nifti.read_nifti(tmp_path / "r.nii.gz")
         np.testing.assert_allclose(img.affine, CORTEX_AFFINE)
         assert img.header.get_xyzt_units()[0] == nifti.SPACE["units"]
@@ -202,10 +202,10 @@ class TestSaveRegions:
         assert "1 label of no region of the atlas skipped" in out
 
     def test_a_mask_without_a_value(self, tiny, tmp_path):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans(l) :- cortex_activated(l, s), (s == 3)"
         )
-        tiny._handle_dot_command(f".save {tmp_path / 'r.nii'}")
+        tiny.handle_dot_command(f".save {tmp_path / 'r.nii'}")
         data = _data(nifti.read_nifti(tmp_path / "r.nii"))
         assert data.dtype == np.uint8
         assert np.all(data[2:] == 1) and np.all(data[:2] == 0)
@@ -213,12 +213,12 @@ class TestSaveRegions:
     def test_regions_of_two_atlases_are_on_the_template(
         self, tiny, tmp_path
     ):
-        tiny._execute_and_display("""
+        tiny.execute_and_display("""
             region(l, s) :- cortex_activated(l, s)
             region(l, s) :- deep_activated(l, s)
             ans(l, count(s)) :- region(l, s)
         """)
-        tiny._handle_dot_command(f".save {tmp_path / 'r.nii'}")
+        tiny.handle_dot_command(f".save {tmp_path / 'r.nii'}")
         img = nifti.read_nifti(tmp_path / "r.nii")
         np.testing.assert_allclose(img.affine, TEMPLATE_AFFINE)
         data = _data(img)
@@ -231,11 +231,11 @@ class TestSaveRegions:
         assert "3 regions" in _output(tiny)
 
     def test_a_network_is_not_saved_as_an_image(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(a, b, p) :- cortex_pair(a, b, p)")
-        tiny._handle_dot_command(f".save {tmp_path / 'n.nii'}")
+        tiny.execute_and_display("ans(a, b, p) :- cortex_pair(a, b, p)")
+        tiny.handle_dot_command(f".save {tmp_path / 'n.nii'}")
         assert not (tmp_path / "n.nii").exists()
         assert "network" in _output(tiny) and ".view" in _output(tiny)
-        tiny._handle_dot_command(f".save {tmp_path / 'n.csv'}")
+        tiny.handle_dot_command(f".save {tmp_path / 'n.csv'}")
         assert len(pd.read_csv(tmp_path / "n.csv")) == 3
 
 
@@ -243,8 +243,8 @@ class TestViewRegions:
     """Check .view shows the regions of a result, all of them."""
 
     def test_every_region_is_shown(self, tiny, view_calls):
-        tiny._execute_and_display("ans(l, p) :- cortex_p(l, p)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l, p) :- cortex_p(l, p)")
+        tiny.handle_dot_command(".view")
         img, kwargs = view_calls[-1]
         assert "connectome" not in kwargs
         assert _data(img).max() == 0.75
@@ -253,27 +253,27 @@ class TestViewRegions:
     def test_regions_with_a_value_keep_their_top_5_percent(
         self, tiny, view_calls
     ):
-        tiny._execute_and_display("ans(l, p) :- cortex_p(l, p)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l, p) :- cortex_p(l, p)")
+        tiny.handle_dot_command(".view")
         assert view_calls[-1][1]["threshold"] == "95%"
         _remove_view_files(_output(tiny))
 
     def test_regions_alone_are_all_shown(self, tiny, view_calls):
-        tiny._execute_and_display("ans(l) :- cortex_activated(l, s)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l) :- cortex_activated(l, s)")
+        tiny.handle_dot_command(".view")
         assert view_calls[-1][1]["threshold"] == 0.0
         _remove_view_files(_output(tiny))
 
     def test_a_threshold_given(self, tiny, view_calls):
-        tiny._execute_and_display("ans(l, p) :- cortex_p(l, p)")
-        tiny._handle_dot_command(".view --threshold 50%")
+        tiny.execute_and_display("ans(l, p) :- cortex_p(l, p)")
+        tiny.handle_dot_command(".view --threshold 50%")
         assert view_calls[-1][1]["threshold"] == "50%"
         _remove_view_files(_output(tiny))
 
     def test_voxels_keep_the_top_5_percent(self, tiny, view_calls):
-        tiny._nl.add_tuple_set([(0.0, 0.0, 0.0, 1)], name="peak")
-        tiny._execute_and_display("ans(x, y, z) :- peak(x, y, z, s)")
-        tiny._handle_dot_command(".view")
+        tiny.nl.add_tuple_set([(0.0, 0.0, 0.0, 1)], name="peak")
+        tiny.execute_and_display("ans(x, y, z) :- peak(x, y, z, s)")
+        tiny.handle_dot_command(".view")
         assert view_calls[-1][1]["threshold"] == "95%"
         _remove_view_files(_output(tiny))
 
@@ -284,10 +284,10 @@ class TestViewRegionNames:
 
     def test_the_regions_of_a_result_with_values(self, tiny, view_calls):
         engine_registry._register_colours(
-            tiny._nl, "cortex", [(1, "#ff0000"), (2, "#00ff00")]
+            tiny.nl, "cortex", [(1, "#ff0000"), (2, "#00ff00")]
         )
-        tiny._execute_and_display("ans(l, p) :- cortex_p(l, p)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l, p) :- cortex_p(l, p)")
+        tiny.handle_dot_command(".view")
         img, kwargs = view_calls[-1]
         regions = kwargs["regions"]
         assert regions.names == ["A", "B"]
@@ -301,8 +301,8 @@ class TestViewRegionNames:
         _remove_view_files(_output(tiny))
 
     def test_regions_alone_are_in_their_colours(self, tiny, view_calls):
-        tiny._execute_and_display("ans(l) :- cortex_activated(l, s)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l) :- cortex_activated(l, s)")
+        tiny.handle_dot_command(".view")
         regions = view_calls[-1][1]["regions"]
         assert regions.coloured
         # an atlas without colours: those of the palette
@@ -315,11 +315,11 @@ class TestViewRegionNames:
         """The answers of a program with several, regions each, are told
         apart by the colour of their overlay: the colours of the atlas
         start hidden, the names of the regions are kept."""
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans[a](l) :- cortex_activated(l, s), (l == 'A')\n"
             "ans[b](l) :- cortex_activated(l, s), (l == 'B')\n"
         )
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         img, kwargs = view_calls[-1]
         assert [name for name, _ in img] == ["a: mask", "b: mask"]
         assert not kwargs["regions"].coloured
@@ -327,10 +327,10 @@ class TestViewRegionNames:
         _remove_view_files(_output(tiny))
 
     def test_regions_of_two_atlases(self, tiny, view_calls):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans(l) :- cortex_activated(l, s) | deep_activated(l, s)"
         )
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         regions = view_calls[-1][1]["regions"]
         assert sorted(regions.names) == ["A", "B", "C"]
         assert regions.image.shape == (8, 8, 8)
@@ -357,8 +357,8 @@ class TestViewNetworks:
     """Check .view shows pairs of regions or points as a network."""
 
     def test_pairs_of_regions(self, tiny, view_calls):
-        tiny._execute_and_display("ans(a, b, p) :- cortex_pair(a, b, p)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(a, b, p) :- cortex_pair(a, b, p)")
+        tiny.handle_dot_command(".view")
         img, kwargs = view_calls[-1]
         network = kwargs["connectome"]
         names = [node["name"] for node in network["nodes"]]
@@ -377,23 +377,23 @@ class TestViewNetworks:
         _remove_view_files(out)
 
     def test_pairs_of_a_derived_relation(self, tiny, view_calls):
-        tiny._execute_and_display("""
+        tiny.execute_and_display("""
             co(a, b, s) :- cortex_activated(a, s), cortex_activated(b, s)
             ans(a, b, count(s)) :- co(a, b, s), (a < b)
         """)
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         network = view_calls[-1][1]["connectome"]
         assert [e["value"] for e in network["edges"]] == [1.0]
         _remove_view_files(_output(tiny))
 
     def test_pairs_of_points_named_with_a_suffix(self, tiny, view_calls):
-        tiny._nl.add_tuple_set(
+        tiny.nl.add_tuple_set(
             [(-2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.5)], name="pp"
         )
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans(x1, y1, z1, x2, y2, z2, p) :- pp(x1, y1, z1, x2, y2, z2, p)"
         )
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         network = view_calls[-1][1]["connectome"]
         assert [n["name"] for n in network["nodes"]] == [
             "(-2, 0, 0)", "(2, 0, 0)",
@@ -402,10 +402,10 @@ class TestViewNetworks:
         _remove_view_files(_output(tiny))
 
     def test_several_value_columns_each_an_edge_value(self, tiny, view_calls):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans(a, b, p, q) :- cortex_pair(a, b, p), (q == 2 * p)"
         )
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         network = view_calls[-1][1]["connectome"]
         # The first value column, not 1 for every pair; each one offered.
         assert [e["value"] for e in network["edges"]] == [0.75]
@@ -418,11 +418,11 @@ class TestViewNetworks:
         _remove_view_files(out)
 
     def test_unknown_regions(self, tiny):
-        tiny._nl.add_tuple_set([("X", "Y", 0.5)], name="cortex_pair")
-        tiny._execute_and_display(
+        tiny.nl.add_tuple_set([("X", "Y", 0.5)], name="cortex_pair")
+        tiny.execute_and_display(
             "ans(a, b, p) :- cortex_pair(a, b, p), (a == 'X')"
         )
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         assert "no pair of two known regions" in _output(tiny)
 
 

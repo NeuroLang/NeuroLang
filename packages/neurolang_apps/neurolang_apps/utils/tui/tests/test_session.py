@@ -35,41 +35,41 @@ def app():
         nl, TuiSettings(engine_name="neurosynth"), console=console,
         err_console=console,
     )
-    app._execute_and_display("active(x) :- person(x), plays(x)")
+    app.execute_and_display("active(x) :- person(x), plays(x)")
     return app
 
 
 def _idb_names(app):
-    return [s.name for s in app._nl.program_ir.intensional_database()]
+    return [s.name for s in app.nl.program_ir.intensional_database()]
 
 
 def test_idb_lists_session_predicate(app):
-    app._handle_dot_command(".idb")
+    app.handle_dot_command(".idb")
     assert "active" in _output(app)
 
 
 def test_clear_all_removes_session_idb(app):
-    app._handle_dot_command(".clear")
+    app.handle_dot_command(".clear")
     assert "removed active (1 rule)" in _output(app)
     assert "active" not in _idb_names(app)
-    app._execute_and_display("again(x) :- person(x)")
+    app.execute_and_display("again(x) :- person(x)")
     assert "again" in _idb_names(app)
 
 
 def test_clear_specific_removes_predicate(app):
-    app._handle_dot_command(".clear active")
+    app.handle_dot_command(".clear active")
     assert "removed active (1 rule)" in _output(app)
     assert "active" not in _idb_names(app)
 
 
 def test_clear_rejects_engine_predicate(app):
-    app._handle_dot_command(".clear person")
+    app.handle_dot_command(".clear person")
     assert "is part of the engine" in _output(app)
-    assert "person" in [s.name for s in app._nl.program_ir.symbol_table]
+    assert "person" in [s.name for s in app.nl.program_ir.symbol_table]
 
 
 def test_sets_reuses_cli_listing(app, capsys):
-    app._handle_dot_command(".sets")
+    app.handle_dot_command(".sets")
     out = capsys.readouterr().out
     assert "person" in out and "Total RA sets" in out
 
@@ -81,8 +81,8 @@ def _plain_lines(out):
 
 def test_predicates_lists_the_session_and_loaded_ones(app, tmp_path):
     path = _write(tmp_path / "scores.csv", "Name,Score\nalice,3\n")
-    app._handle_dot_command(f".load {path}")
-    app._execute_and_display("pair(x, y) :- person(x), scores(y, s)")
+    app.handle_dot_command(f".load {path}")
+    app.execute_and_display("pair(x, y) :- person(x), scores(y, s)")
     lines = _plain_lines(_command(app, ".predicates"))
     assert lines[:4] == [
         "Predicate Kind Columns",
@@ -94,7 +94,7 @@ def test_predicates_lists_the_session_and_loaded_ones(app, tmp_path):
 
 
 def test_engines(app, capsys):
-    app._handle_dot_command(".engines")
+    app.handle_dot_command(".engines")
     out = capsys.readouterr().out
     assert "Available engines:" in out
     for name in ("destrieux", "neurosynth"):
@@ -110,9 +110,9 @@ def test_credits_tell_the_sources_of_the_data(app):
 
 
 def test_rewritten_shows_last_query(app, capsys):
-    app._execute_and_display("ans(x) :- active(x)")
+    app.execute_and_display("ans(x) :- active(x)")
     capsys.readouterr()
-    app._handle_dot_command(".rewritten")
+    app.handle_dot_command(".rewritten")
     assert "── rewritten program ──" in capsys.readouterr().out
     assert _idb_names(app).count("ans") <= 1
 
@@ -120,12 +120,12 @@ def test_rewritten_shows_last_query(app, capsys):
 def test_rewritten_without_query(capsys):
     console = Console(file=io.StringIO(), width=100)
     app = InteractiveTuiApp(NeurolangPDL(), console=console)
-    app._handle_dot_command(".rewritten")
+    app.handle_dot_command(".rewritten")
     assert "No query has been run yet." in _output(app)
 
 
 def test_datalog_prints_the_last_datalog_query(app, capsys):
-    app._execute_and_display("fan(x) :- active(x)\nans(x) :- fan(x)")
+    app.execute_and_display("fan(x) :- active(x)\nans(x) :- fan(x)")
     capsys.readouterr()
     out = _command(app, ".datalog") + capsys.readouterr().out
     assert "use .rewritten" not in out
@@ -138,21 +138,21 @@ def _command(app, line):
     app.console.file.seek(0)
     app.console.file.truncate()
     app.console.width = 1000
-    app._handle_dot_command(line)
+    app.handle_dot_command(line)
     return _output(app)
 
 
 def _query(app, query):
     """Run the Datalog *query* and return its rows as a set of tuples."""
-    app._execute_and_display(query)
+    app.execute_and_display(query)
     return set(app.results[0].frame.itertuples(index=False, name=None))
 
 
 @pytest.fixture
 def two_rules(app):
     """Return the REPL *app* where ``both`` has two rules."""
-    app._execute_and_display("both(x) :- person(x), plays(x)")
-    app._execute_and_display("both(x) :- person(x), sings(x)")
+    app.execute_and_display("both(x) :- person(x), plays(x)")
+    app.execute_and_display("both(x) :- person(x), sings(x)")
     return app
 
 
@@ -174,7 +174,7 @@ def conditional(app):
     """
     Return the REPL *app* where the conditional ``marg`` is defined.
     """
-    nl = app._nl
+    nl = app.nl
     nl.add_tuple_set(
         [("s1", "pain"), ("s1", "memory"), ("s2", "pain")], name="mentions"
     )
@@ -182,7 +182,7 @@ def conditional(app):
     nl.add_uniform_probabilistic_choice_over_set(
         [("s1",), ("s2",)], name="selected_study"
     )
-    app._execute_and_display(
+    app.execute_and_display(
         "marg(t, PROB) :- (selected_study(s) & mentions(s, t)) "
         "// (selected_study(s) & mentions(s, 'pain'))"
     )
@@ -241,7 +241,7 @@ def test_drop_session_rule_of_engine_predicate(app):
     nl.execute_datalog_program("named(x) :- person(x), plays(x)")
     console = Console(file=io.StringIO(), width=100)
     app = InteractiveTuiApp(nl, console=console, err_console=console)
-    app._execute_and_display("named(x) :- person(x), sings(x)")
+    app.execute_and_display("named(x) :- person(x), sings(x)")
     out = _command(app, ".drop named 1")
     assert "Rule 1 of named is part of the engine" in out
     assert "removed named (1 rule); its 1 engine rule remain" in _command(
@@ -264,7 +264,7 @@ def test_drop_session_rule_of_engine_predicate(app):
 def test_drop_refusals(app, line, message):
     assert message in _command(app, line)
     assert "active" in _idb_names(app)
-    assert "person" in [s.name for s in app._nl.program_ir.symbol_table]
+    assert "person" in [s.name for s in app.nl.program_ir.symbol_table]
 
 
 def _write(path, text):
@@ -305,11 +305,11 @@ def test_loaded_relation_keeps_its_header(
     app, tmp_path, capsys, text, columns
 ):
     path = _write(tmp_path / "myterms.csv", text)
-    app._handle_dot_command(f".load {path}")
+    app.handle_dot_command(f".load {path}")
     variables = ", ".join(columns)
-    app._execute_and_display(f"ans({variables}) :- myterms({variables})")
+    app.execute_and_display(f"ans({variables}) :- myterms({variables})")
     assert list(app.results[0].frame.columns) == columns
-    app._handle_dot_command(".sets")
+    app.handle_dot_command(".sets")
     assert str(columns) in capsys.readouterr().out
     frame = app.results[0].frame
     assert sorted(frame[columns[0]]) == ["memory", "pain"]
@@ -324,7 +324,7 @@ def test_loaded_relation_keeps_its_header(
     ],
 )
 def test_query_with_aggregation_in_head(app, aggregate, rows):
-    app._nl.add_tuple_set([(1, "a"), (2, "a"), (5, "b")], name="hits")
+    app.nl.add_tuple_set([(1, "a"), (2, "a"), (5, "b")], name="hits")
     assert _query(app, f"ans(t, {aggregate}(s)) :- hits(s, t)") == rows
     assert list(app.results[0].frame.columns) == ["t", aggregate]
     assert not app.failed
@@ -332,8 +332,8 @@ def test_query_with_aggregation_in_head(app, aggregate, rows):
 
 def test_sets_shows_loaded_columns(app, tmp_path, capsys):
     path = _write(tmp_path / "scores.csv", "Name,Score\nalice,3\n")
-    app._handle_dot_command(f".load {path}")
-    app._handle_dot_command(".sets")
+    app.handle_dot_command(f".load {path}")
+    app.handle_dot_command(".sets")
     assert "['Name', 'Score']" in capsys.readouterr().out
 
 
@@ -402,22 +402,22 @@ def test_load_usage(app):
 
 def test_clear_removes_loaded_relations(app, tmp_path, capsys):
     path = _write(tmp_path / "scores.csv", "Name\nalice\n")
-    app._handle_dot_command(f".load {path}")
+    app.handle_dot_command(f".load {path}")
     out = _command(app, ".clear")
     assert out.splitlines() == [
         "removed active (1 rule)", "removed relation scores"
     ]
-    assert "scores" not in [s.name for s in app._nl.program_ir.symbol_table]
+    assert "scores" not in [s.name for s in app.nl.program_ir.symbol_table]
     assert app.loaded_relations == {}
     assert "loaded scores" in _command(app, f".load {path}")
 
 
 def test_drop_loaded_relation(app, tmp_path):
     path = _write(tmp_path / "scores.csv", "Name\nalice\n")
-    app._handle_dot_command(f".load {path}")
+    app.handle_dot_command(f".load {path}")
     assert "is a relation, it has no rules" in _command(app, ".drop scores 1")
     assert "removed relation scores" in _command(app, ".drop scores")
-    assert "scores" not in [s.name for s in app._nl.program_ir.symbol_table]
+    assert "scores" not in [s.name for s in app.nl.program_ir.symbol_table]
     assert "scores" not in app.loaded_relations
 
 
@@ -429,8 +429,8 @@ def test_rename_loaded_relation(app):
     from neurolang_apps.utils.tui.session import store_upload
 
     store_upload(app, "uberon_0002616.csv", b"Name\nalice\n")
-    app._handle_dot_command(".load uberon_0002616.csv")
-    app._nl.document_predicate("uberon_0002616", "The brain regions.")
+    app.handle_dot_command(".load uberon_0002616.csv")
+    app.nl.document_predicate("uberon_0002616", "The brain regions.")
     assert "renamed uberon_0002616 as regions" in _command(
         app, ".rename uberon_0002616 regions"
     )
@@ -438,7 +438,7 @@ def test_rename_loaded_relation(app):
     assert "uberon_0002616" not in app.loaded_relations
     assert app.loaded_relations == {"regions": ["Name"]}
     assert app.uploads.listing()[0]["loaded"] == ["regions"]
-    catalog = EngineContext(app._nl, "", app.loaded_relations).catalog()
+    catalog = EngineContext(app.nl, "", app.loaded_relations).catalog()
     assert "regions" in catalog and "uberon_0002616" not in catalog
     assert catalog["regions"].description == "The brain regions."
 
@@ -456,7 +456,7 @@ def test_rename_loaded_relation(app):
 )
 def test_rename_refusals(app, tmp_path, line, message):
     path = _write(tmp_path / "scores.csv", "Name\nalice\n")
-    app._handle_dot_command(f".load {path}")
+    app.handle_dot_command(f".load {path}")
     assert message in _command(app, line)
     assert app.failed  # a refused rename is not kept by the page's session
     assert "scores" in app.loaded_relations
@@ -474,13 +474,13 @@ def _submit(app, program):
     app.console.file.seek(0)
     app.console.file.truncate()
     app.console.width = 1000
-    app._run_line(program)
+    app.run_line(program)
     return _output(app)
 
 
 def _session_symbols(app):
     """Return the symbols of the session's scope and their values."""
-    return list(app._nl.program_ir.symbol_table._symbols.items())
+    return list(app.nl.program_ir.symbol_table._symbols.items())
 
 
 def _same_symbols(before, after):
@@ -498,12 +498,12 @@ def _same_symbols(before, after):
     ],
 )
 def test_failed_submission_defines_nothing(app, program):
-    session = app._nl.program_ir.symbol_table
+    session = app.nl.program_ir.symbol_table
     before = _session_symbols(app)
     out = _submit(app, program)
     assert "nothing defined: the submission failed" in out
     assert app.failed
-    assert app._nl.program_ir.symbol_table is session
+    assert app.nl.program_ir.symbol_table is session
     assert _same_symbols(before, _session_symbols(app))
     assert sorted(_idb_names(app)) == ["active"]
     assert "'bar' is not an IDB predicate" in _command(app, ".datalog bar")
@@ -518,7 +518,7 @@ def test_failed_rule_of_a_predicate_is_not_added(app):
 
 def test_rule_added_to_a_predicate_replaces_its_rules(app):
     _submit(app, "active(x) :- person(x), sings(x)")
-    session = app._nl.program_ir.symbol_table
+    session = app.nl.program_ir.symbol_table
     assert len(session._symbols[Symbol("active")].formulas) == 2
     assert Symbol("active") not in session.enclosing_scope
     assert len(_command(app, ".idb active").splitlines()) == 2
@@ -531,7 +531,7 @@ def test_documenting_a_predicate_says_so(app):
     rule given with it (%%) is the rule's definition."""
     out = _submit(app, '.document(person, "The people of my lab.")')
     assert "documented person" in out and "nothing defined" not in out
-    assert app._nl.predicate_documentation()["person"].description == (
+    assert app.nl.predicate_documentation()["person"].description == (
         "The people of my lab.")
     out = _submit(app, "%% Those who sing.\nsinger(x) :- sings(x)")
     assert "defined singer" in out and "documented" not in out
@@ -544,7 +544,7 @@ def test_failed_query_without_definitions_says_nothing_more(app):
 
 
 def test_interrupted_submission_defines_nothing(app, monkeypatch):
-    nl = app._nl
+    nl = app.nl
 
     def interrupted(program):
         nl.execute_datalog_program("bar(x) :- person(x)")
@@ -563,7 +563,7 @@ def test_interrupted_submission_defines_nothing(app, monkeypatch):
 
 def test_session_works_after_a_failed_submission(app, tmp_path):
     path = _write(tmp_path / "scores.csv", "Name\nalice\n")
-    app._handle_dot_command(f".load {path}")
+    app.handle_dot_command(f".load {path}")
     _submit(app, "bar(x) :- scores(x)\nans(x) :- bar(x, y)")
     assert "scores" in app.loaded_relations
     _submit(app, "bar(x) :- scores(x)")
@@ -688,7 +688,7 @@ def test_facts_added_to_an_engine_relation(app, capsys):
         ("alice",), ("bob",), ("carol",)
     }
     capsys.readouterr()
-    app._handle_dot_command(".sets")
+    app.handle_dot_command(".sets")
     sets = [
         line.split()[0] for line in capsys.readouterr().out.splitlines()
         if line.strip()
@@ -701,12 +701,12 @@ def test_facts_added_to_an_engine_relation(app, capsys):
 @pytest.fixture
 def likes(app):
     """Return the REPL *app* where ``likes`` is a rule of the session."""
-    app._execute_and_display("likes(x, y) :- person(x), plays(y)")
+    app.execute_and_display("likes(x, y) :- person(x), plays(y)")
     return app
 
 
 def test_rewritten_shows_the_magic_sets_of_a_query(likes, capsys):
-    likes._execute_and_display("ans(x) :- likes(x, 'alice')")
+    likes.execute_and_display("ans(x) :- likes(x, 'alice')")
     capsys.readouterr()
     out = _command(likes, ".rewritten") + capsys.readouterr().out
     assert "── rewritten program ──" in out
@@ -716,7 +716,7 @@ def test_rewritten_shows_the_magic_sets_of_a_query(likes, capsys):
 
 def test_rewritten_has_the_rules_of_the_last_query_once(app, capsys):
     app.settings.scope_queries = False
-    app._execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
+    app.execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
     capsys.readouterr()
     out = _command(app, ".rewritten") + capsys.readouterr().out
     assert len(re.findall(r"^fan\(", out, re.MULTILINE)) == 1
@@ -724,7 +724,7 @@ def test_rewritten_has_the_rules_of_the_last_query_once(app, capsys):
 
 
 def test_ra_prints_the_plans_of_the_last_query(app, capsys):
-    app._execute_and_display("ans(x) :- active(x)")
+    app.execute_and_display("ans(x) :- active(x)")
     rows = list(app.results[0].frame.itertuples(index=False, name=None))
     capsys.readouterr()
     out = _command(app, ".ra") + capsys.readouterr().out
@@ -745,7 +745,7 @@ def test_ra_without_a_query(app):
 @pytest.mark.parametrize("scoped", [True, False])
 def test_ra_of_a_query_with_its_rules(app, capsys, scoped):
     app.settings.scope_queries = scoped
-    app._execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
+    app.execute_and_display("fan(x) :- person(x), plays(x)\nans(x) :- fan(x)")
     capsys.readouterr()
     out = _command(app, ".ra") + capsys.readouterr().out
     assert "fan" in out
@@ -772,7 +772,7 @@ def test_clear_keeps_the_engine_rules():
     nl.execute_datalog_program("named(x) :- person(x)")
     console = Console(file=io.StringIO(), width=100)
     app = InteractiveTuiApp(nl, console=console, err_console=console)
-    app._execute_and_display("named(x) :- person(x), person(x)")
+    app.execute_and_display("named(x) :- person(x), person(x)")
     assert _command(app, ".clear").splitlines() == [
         "removed named (1 rule); its 1 engine rule remain"
     ]
@@ -788,8 +788,8 @@ def test_clear_lists_a_conditional_once(conditional):
 
 @pytest.mark.parametrize("command", [".ra", ".rewritten"])
 def test_rerun_warnings_are_short_notes(app, capsys, command):
-    app._execute_and_display("fan(x) :- person(x)")
-    app._execute_and_display("ans(x) :- fan(x), plays(x)")
+    app.execute_and_display("fan(x) :- person(x)")
+    app.execute_and_display("ans(x) :- fan(x), plays(x)")
     _command(app, ".drop fan")
     capsys.readouterr()
     out = _command(app, command)
@@ -813,7 +813,7 @@ def ontology(app, tmp_path):
     """Return the path of a small ontology, its managers in the engine."""
     path = tmp_path / "staff.ttl"
     path.write_text(ONTOLOGY)
-    app._nl.add_tuple_set([("alice",)], name="Manager")
+    app.nl.add_tuple_set([("alice",)], name="Manager")
     return path
 
 
@@ -823,19 +823,19 @@ def _said(app):
 
 
 def _employees(app):
-    return set(app._nl.execute_datalog_program("ans(x) :- Employee(x)"))
+    return set(app.nl.execute_datalog_program("ans(x) :- Employee(x)"))
 
 
 def test_ontology_loads_a_file_into_the_session(app, ontology):
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     assert f"loaded the ontology {ontology}: 2 predicates (Employee" in (
         _said(app)
     )
-    assert "Employee" in app._nl.ontology_predicates
+    assert "Employee" in app.nl.ontology_predicates
     assert _employees(app) == {("alice",)}
     # the ontology's predicates are not those the session defined
     before = len(_output(app))
-    app._handle_dot_command(".idb")
+    app.handle_dot_command(".idb")
     assert "Employee" not in _output(app)[before:]
 
 
@@ -846,7 +846,7 @@ def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
 
     store_upload(app, "staff.ttl", ontology.read_bytes())
     assert "not loaded" in _command(app, ".uploads")
-    app._handle_dot_command(".ontology staff.ttl")
+    app.handle_dot_command(".ontology staff.ttl")
     out = _command(app, ".uploads")
     assert "ontology: 2 predicates" in out
     assert app.uploads.listing()[0]["loaded"] == []
@@ -860,7 +860,7 @@ def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
 
 
 def test_uploads_remove_ignores_an_ontology_not_uploaded(app, ontology):
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     out = _command(app, f".uploads remove {ontology}").replace("\n", "")
     assert f"No file {ontology} was uploaded" in out
     assert "is the ontology loaded" not in out
@@ -871,9 +871,9 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assistant knows of the engine, by source."""
     from neurolang_apps.utils.llm.context import EngineContext
 
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     summary = EngineContext(
-        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+        app.nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
     ).schema_summary()
     assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
         summary
@@ -888,9 +888,9 @@ def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     from neurolang_apps.utils.llm.context import EngineContext
 
     context = EngineContext(
-        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
+        app.nl, "neurosynth", app.loaded_relations, app.loaded_ontologies
     )
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     assert f"- ontology {ontology} (loaded in the session)" in (
         context.schema_summary()
     )
@@ -901,7 +901,7 @@ def _ontology_line(app, source):
     from neurolang_apps.utils.llm.context import EngineContext
 
     summary = EngineContext(
-        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies,
+        app.nl, "neurosynth", app.loaded_relations, app.loaded_ontologies,
         app.ontology_descriptions,
     ).schema_summary()
     return next(
@@ -913,7 +913,7 @@ def _ontology_line(app, source):
 def test_ontology_description_is_told_to_the_assistant(app, ontology):
     """``--description`` is kept for the session, on one line, and ends the
     line of the ontology in the schema the assistant reads."""
-    app._handle_dot_command(
+    app.handle_dot_command(
         f".ontology {ontology} --description 'Staff of the lab.\n  Managers "
         "are  employees.'"
     )
@@ -925,7 +925,7 @@ def test_ontology_description_is_told_to_the_assistant(app, ontology):
 
 
 def test_ontology_without_description_is_listed_as_before(app, ontology):
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     assert _ontology_line(app, ontology).endswith("2 predicates")
 
 
@@ -933,61 +933,61 @@ def test_ontology_description_is_cut(app, ontology):
     from neurolang_apps.utils.llm.config import DEFAULTS
 
     chars = DEFAULTS["ontology"]["description_chars"]
-    app._handle_dot_command(f".ontology {ontology} --description {'x' * 2000}")
+    app.handle_dot_command(f".ontology {ontology} --description {'x' * 2000}")
     line = _ontology_line(app, ontology)
     assert line.endswith("\u2014 " + "x" * chars)
 
 
 def test_clear_forgets_the_description_of_an_ontology(app, ontology):
-    app._handle_dot_command(f".ontology {ontology} --description first")
-    app._handle_dot_command(".clear")
+    app.handle_dot_command(f".ontology {ontology} --description first")
+    app.handle_dot_command(".clear")
     assert app.ontology_descriptions == {}
-    app._nl.add_tuple_set([("alice",)], name="Manager")
-    app._handle_dot_command(f".ontology {ontology}")
+    app.nl.add_tuple_set([("alice",)], name="Manager")
+    app.handle_dot_command(f".ontology {ontology}")
     assert "first" not in _ontology_line(app, ontology)
 
 
 def test_ontology_description_needs_a_text(app, ontology):
-    app._handle_dot_command(f".ontology {ontology} --description")
+    app.handle_dot_command(f".ontology {ontology} --description")
     assert "--description takes 1 value" in _said(app) and app.failed
     assert app.loaded_ontologies == {}
 
 
 def test_ontology_description_cannot_start_with_dashes(app, ontology):
-    app._handle_dot_command(f".ontology {ontology} --description '--x'")
+    app.handle_dot_command(f".ontology {ontology} --description '--x'")
     assert "--description takes 1 value, none starting with --" in _said(app)
     assert app.failed and app.loaded_ontologies == {}
 
 
 def test_an_ontology_is_loaded_once(app, ontology):
-    app._handle_dot_command(f".ontology {ontology}")
-    app._handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(f".ontology {ontology}")
     assert (f"The ontology {ontology} is already loaded: .clear unloads "
             "the ontologies of the session.") in _said(app)
     cogat = (
         "https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/"
         "master/ontology/cogat.v2.owl"
     )
-    app._handle_dot_command(f".ontology {cogat}")  # neurosynth loads it
+    app.handle_dot_command(f".ontology {cogat}")  # neurosynth loads it
     assert "is already loaded, by the engine." in _said(app)
 
 
 def test_clear_removes_the_ontologies_of_the_session(app, ontology):
     for _ in range(2):  # loaded again, as the first time
-        app._handle_dot_command(f".ontology {ontology}")
+        app.handle_dot_command(f".ontology {ontology}")
         assert _employees(app) == {("alice",)}
-        app._handle_dot_command(".clear")
+        app.handle_dot_command(".clear")
         assert f"removed ontology {ontology}" in _said(app)
-        assert app._nl.ontology_predicates == frozenset()
-        assert app._nl.program_ir.get_constraints() == {}
+        assert app.nl.ontology_predicates == frozenset()
+        assert app.nl.program_ir.get_constraints() == {}
         assert app.loaded_ontologies == {}
         # .clear removed the session's facts too
-        app._nl.add_tuple_set([("alice",)], name="Manager")
+        app.nl.add_tuple_set([("alice",)], name="Manager")
 
 
 def test_drop_refuses_a_predicate_of_an_ontology(app, ontology):
-    app._handle_dot_command(f".ontology {ontology}")
-    app._handle_dot_command(".drop Employee")
+    app.handle_dot_command(f".ontology {ontology}")
+    app.handle_dot_command(".drop Employee")
     assert "is a predicate of an ontology the session loaded" in _said(app)
     assert _employees(app) == {("alice",)}
 
@@ -995,11 +995,11 @@ def test_drop_refuses_a_predicate_of_an_ontology(app, ontology):
 def test_ontology_negation_open(app, ontology):
     """``--negation open`` makes the negation of the classes of the
     ontology the entailed one; another value is refused."""
-    app._handle_dot_command(f".ontology {ontology} --negation certain")
+    app.handle_dot_command(f".ontology {ontology} --negation certain")
     assert "negation is one of closed, open" in _said(app) and app.failed
-    app._handle_dot_command(f".ontology {ontology} --negation open")
+    app.handle_dot_command(f".ontology {ontology} --negation open")
     assert {"Employee", "Manager"} <= {
-        s.name for s in app._nl.program_ir.open_world_predicates
+        s.name for s in app.nl.program_ir.open_world_predicates
     }
 
 
@@ -1017,7 +1017,7 @@ def test_ontology_negation_open(app, ontology):
     ],
 )
 def test_ontology_tells_what_is_wrong(app, arguments, message):
-    app._handle_dot_command(f".ontology {arguments}")
+    app.handle_dot_command(f".ontology {arguments}")
     assert message in _said(app) and app.failed
     assert app.loaded_ontologies == {}
 
@@ -1032,12 +1032,12 @@ def test_an_uploaded_ontology_is_loaded_on_a_server(
     from neurolang_apps.utils.tui.session import store_upload
 
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
-    app._handle_dot_command(".ontology https://example.org/staff.owl")
+    app.handle_dot_command(".ontology https://example.org/staff.owl")
     assert "fetches no address" in _said(app)
     assert "upload the ontology" in _said(app)
     store_upload(app, "staff.ttl", ONTOLOGY.encode())
-    app._nl.add_tuple_set([("alice",)], name="Manager")
-    app._handle_dot_command(".ontology staff.ttl --names local")
+    app.nl.add_tuple_set([("alice",)], name="Manager")
+    app.handle_dot_command(".ontology staff.ttl --names local")
     assert "loaded the ontology staff.ttl: 2 predicates" in _said(app)
     assert _employees(app) == {("alice",)}
     assert "staff.ttl" in app.loaded_ontologies
@@ -1061,19 +1061,19 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
 
     monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
     app.settings.data_dir = str(tmp_path)
-    app._nl.add_tuple_set([(f"{EX}m1",)], name="Manager")
+    app.nl.add_tuple_set([(f"{EX}m1",)], name="Manager")
     command = (
         f".ontology https://example.org/sparql --classes-under {EX}Employee"
     )
-    app._handle_dot_command(command)
+    app.handle_dot_command(command)
     source = f"https://example.org/sparql (classes_under: {EX}Employee)"
     assert f"loaded the ontology {source}" in _said(app)
     assert _employees(app) == {(f"{EX}m1",)}
-    app._handle_dot_command(command)
+    app.handle_dot_command(command)
     assert "is already loaded: .clear unloads" in _said(app)
     assert len(queries) == 1
-    app._handle_dot_command(".clear")
-    app._handle_dot_command(command)  # from the cache
+    app.handle_dot_command(".clear")
+    app.handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
 
 
@@ -1151,11 +1151,11 @@ def test_ontology_live_asks_the_endpoint_at_each_query(
     address = "https://example.org/sparql"
     command = f".ontology {address} --classes-under {EX}Employee --live"
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
-    app._handle_dot_command(command)
+    app.handle_dot_command(command)
     assert "fetches no address" in _said(app) and queries == []
     assert "ask an admin to allow the endpoint" in _said(app)
     monkeypatch.setenv(ENDPOINTS_ENV, address)
-    app._handle_dot_command(command)
+    app.handle_dot_command(command)
     assert "loaded the ontology" in _said(app)
     # the live relations are listed with the ontology's predicates
     (listed,) = app.loaded_ontologies.values()
@@ -1206,16 +1206,16 @@ def test_ontology_live_names_by_label_unless_names_local(
         f".ontology https://example.org/sparql --classes-under {obo}UBERON_2"
         " --live"
     )
-    app._handle_dot_command(command + " --names local")
+    app.handle_dot_command(command + " --names local")
     (local,) = app.loaded_ontologies.values()
     assert {"UBERON_2", "BFO_0000050"} <= set(local)
-    app._handle_dot_command(".clear")
-    app._handle_dot_command(command)
+    app.handle_dot_command(".clear")
+    app.handle_dot_command(command)
     (labelled,) = app.loaded_ontologies.values()
     assert {"uberon_brain", "bfo_part_of"} <= set(labelled)
     assert not {"UBERON_2", "BFO_0000050"} & set(labelled)
 
 
 def test_ontology_live_asks_an_endpoint(app):
-    app._handle_dot_command(".ontology staff.ttl --live")
+    app.handle_dot_command(".ontology staff.ttl --live")
     assert "--live asks a SPARQL endpoint" in _said(app) and app.failed

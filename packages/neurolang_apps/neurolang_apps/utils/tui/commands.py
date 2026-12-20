@@ -71,7 +71,7 @@ def run_command(app, line: str) -> None:
     name, _, arg = line.strip().partition(" ")
     cmd = COMMANDS.get(name.lower())
     if cmd is None and _ENGINE_COMMAND.match(line.strip()):
-        app._execute_and_display(line.strip())
+        app.execute_and_display(line.strip())
         return
     if cmd is None:
         app.failed = True

@@ -117,7 +117,7 @@ def test_query_result_sorted_with_cli_helpers(engine):
     app = InteractiveTuiApp(
         engine, TuiSettings(sort_by=[("x", False)]), console=_console()
     )
-    app._execute_and_display("ans(x) :- Q(x)")
+    app.execute_and_display("ans(x) :- Q(x)")
     assert list(app.results[0].frame["x"]) == [3, 2, 1]
     text = _output(app)
     assert text.index("3") < text.index("2") < text.index("1 ")
@@ -180,7 +180,7 @@ def test_ctrl_d_ends_session(small_app, pipe_session):
 
 
 def test_parse_error_is_formatted(small_app):
-    small_app._execute_and_display("ans(x) :- P(x")
+    small_app.execute_and_display("ans(x) :- P(x")
     out = _output(small_app)
     assert "Datalog parse error" in out
     assert "^" in out
@@ -190,7 +190,7 @@ def test_parse_error_is_formatted(small_app):
 
 def test_debug_shows_traceback(engine):
     app = _app(engine, debug=True)
-    app._execute_and_display("ans(x) :- P(x")
+    app.execute_and_display("ans(x) :- P(x")
     out = _output(app)
     assert "Traceback (most recent call last)" in out
     assert "Datalog parse error" in out
@@ -199,7 +199,7 @@ def test_debug_shows_traceback(engine):
 def test_undefined_predicate_warning_is_a_short_note(engine):
     engine.add_tuple_set([(1,)], name="person")
     app = _app(engine)
-    app._execute_and_display("ans(x) :- persn(x)")
+    app.execute_and_display("ans(x) :- persn(x)")
     out = _output(app)
     assert (
         "note: predicate persn has no facts or rules — "
@@ -214,45 +214,45 @@ def _lines(app):
 
 
 def test_sort_command_resorts_last_result(small_app, capsys):
-    small_app._execute_and_display("ans(x) :- P(x)")
-    small_app._handle_dot_command(".sort x:desc")
+    small_app.execute_and_display("ans(x) :- P(x)")
+    small_app.handle_dot_command(".sort x:desc")
     assert small_app.settings.sort_by == [("x", False)]
     assert list(small_app.results[0].frame["x"]) == [2, 1]
-    small_app._handle_dot_command(".sort")
+    small_app.handle_dot_command(".sort")
     assert "Sort: x:desc" in _output(small_app)
-    small_app._handle_dot_command(".sort x:sideways")
+    small_app.handle_dot_command(".sort x:sideways")
     assert "invalid sort direction 'sideways'" in capsys.readouterr().err
-    small_app._handle_dot_command(".sort none")
+    small_app.handle_dot_command(".sort none")
     assert small_app.settings.sort_by == []
 
 
 def test_format_command(small_app):
-    small_app._handle_dot_command(".format csv")
-    small_app._execute_and_display("ans(x) :- P(x)")
+    small_app.handle_dot_command(".format csv")
+    small_app.execute_and_display("ans(x) :- P(x)")
     lines = _lines(small_app)
     assert lines[lines.index("x"):lines.index("x") + 3] == ["x", "1", "2"]
-    small_app._handle_dot_command(".format xml")
+    small_app.handle_dot_command(".format xml")
     assert "Unknown format 'xml'" in _output(small_app)
     assert small_app.settings.output_format == "csv"
 
 
 def test_ra_toggle_prints_plans_instead_of_results(small_app, capsys):
-    small_app._handle_dot_command(".ra on")
-    small_app._execute_and_display("ans(x) :- P(x)")
+    small_app.handle_dot_command(".ra on")
+    small_app.execute_and_display("ans(x) :- P(x)")
     assert "── deterministic stratum ──" in capsys.readouterr().out
     assert small_app.results == []
-    small_app._handle_dot_command(".ra off")
-    small_app._execute_and_display("ans(x) :- P(x)")
+    small_app.handle_dot_command(".ra off")
+    small_app.execute_and_display("ans(x) :- P(x)")
     assert "deterministic stratum" not in capsys.readouterr().out
     assert list(small_app.results[0].frame["x"]) == [1, 2]
 
 
 def test_rewritten_toggle(small_app, capsys):
-    small_app._handle_dot_command(".rewritten on")
-    small_app._execute_and_display("ans(x) :- P(x)")
+    small_app.handle_dot_command(".rewritten on")
+    small_app.execute_and_display("ans(x) :- P(x)")
     assert "── rewritten program ──" in capsys.readouterr().out
     assert list(small_app.results[0].frame["x"]) == [1, 2]
-    small_app._handle_dot_command(".rewritten off")
+    small_app.handle_dot_command(".rewritten off")
     assert "Rewritten program: off" in _output(small_app)
 
 
@@ -261,7 +261,7 @@ def long_app(engine):
     """Return a REPL whose last result has the 45 rows 0..44."""
     engine.add_tuple_set([(i,) for i in range(45)], name="R")
     app = _app(engine)
-    app._execute_and_display("ans(x) :- R(x)")
+    app.execute_and_display("ans(x) :- R(x)")
     return app
 
 
@@ -281,27 +281,27 @@ def test_more_shows_next_pages(long_app):
     console = long_app.console
     console.file.truncate(0)
     console.file.seek(0)
-    long_app._handle_dot_command(".more")
+    long_app.handle_dot_command(".more")
     out = _output(long_app)
     assert _shown_numbers(out) == list(range(20, 40))
     assert "45 rows · showing 21–40 · .more for next" in out
-    long_app._handle_dot_command(".more")
+    long_app.handle_dot_command(".more")
     assert "45 rows · showing 41–45 · end" in _output(long_app)
-    long_app._handle_dot_command(".more")
+    long_app.handle_dot_command(".more")
     assert "No more rows." in _output(long_app)
 
 
 def test_head_sets_page_size(long_app):
-    long_app._handle_dot_command(".head 5")
+    long_app.handle_dot_command(".head 5")
     assert long_app.settings.page_size == 5
     assert "45 rows · showing 1–5 · .more for next" in _output(long_app)
-    long_app._handle_dot_command(".head many")
+    long_app.handle_dot_command(".head many")
     assert "Page size must be a positive integer" in _output(long_app)
     assert long_app.settings.page_size == 5
 
 
 def test_all_shows_every_row(long_app):
-    long_app._handle_dot_command(".all")
+    long_app.handle_dot_command(".all")
     assert set(_shown_numbers(_output(long_app))) == set(range(45))
     assert long_app.results[0].remaining == 0
 
@@ -314,7 +314,7 @@ def test_caption_is_one_line_on_narrow_tables(long_app):
 
 
 def test_small_result_caption(small_app):
-    small_app._execute_and_display("ans(x) :- P(x)")
+    small_app.execute_and_display("ans(x) :- P(x)")
     assert "2 rows" in _lines(small_app)
 
 
@@ -322,13 +322,13 @@ def test_small_result_caption(small_app):
     (".hlep", ".help"), (".mroe", ".more"), (".quti", ".quit"),
 ])
 def test_unknown_command_suggests_closest(small_app, typed, suggestion):
-    small_app._handle_dot_command(typed)
+    small_app.handle_dot_command(typed)
     out = " ".join(_output(small_app).split())
     assert f"Unknown command {typed}. Did you mean {suggestion}?" in out
 
 
 def test_unknown_command_without_close_match(small_app):
-    small_app._handle_dot_command(".zzzzzz")
+    small_app.handle_dot_command(".zzzzzz")
     out = _output(small_app)
     assert "Unknown command .zzzzzz." in out
     assert "Did you mean" not in out
@@ -434,7 +434,7 @@ def vocabulary_engine():
 
 def test_banner_lists_relations_and_example(vocabulary_engine):
     app = _app(vocabulary_engine, engine_name="neurosynth")
-    app._print_banner()
+    app.print_banner()
     out = _output(app)
     assert "Engine: neurosynth" in out
     assert (
@@ -443,7 +443,7 @@ def test_banner_lists_relations_and_example(vocabulary_engine):
     assert "term_in_study_tfidf(study_id, term, tfidf)" in out
     assert "weighted_mention(study_id, term, tfidf)" in out
     assert "Try: ans(study, year, title) :- mentions(study, 'pain')" in out
-    app._execute_and_display(
+    app.execute_and_display(
         "ans(study, year, title) :- mentions(study, 'pain'), "
         "study_year(study, year), study_title(study, title)"
     )
@@ -458,7 +458,7 @@ def test_engine_examples_run_on_the_vocabulary(vocabulary_engine):
     examples = engine_examples("neurosynth")
     app = _app(vocabulary_engine, engine_name="neurosynth")
     for query in examples["datalog"]:
-        app._execute_and_display(query)
+        app.execute_and_display(query)
         assert not app.failed, query
         assert len(app.results[-1].frame) > 0, query
 
@@ -474,7 +474,7 @@ def test_engine_examples_default_to_the_first_relation():
 
 def test_help_examples_match_engine_columns(small_app):
     small_app.settings.engine_name = "neurosynth"
-    small_app._handle_dot_command(".help")
+    small_app.handle_dot_command(".help")
     out = _output(small_app)
     assert "term_in_study_tfidf(t, w, s)" not in out
     assert "mentions(study, 'pain')" in out
@@ -483,7 +483,7 @@ def test_help_examples_match_engine_columns(small_app):
 
 
 def test_help_of_an_unknown_topic(small_app):
-    small_app._handle_dot_command(".help sql")
+    small_app.handle_dot_command(".help sql")
     out = _output(small_app)
     assert "No help on 'sql'" in out and ".help feedback" in out
 
@@ -491,7 +491,7 @@ def test_help_of_an_unknown_topic(small_app):
 def test_several_obtain_blocks_are_all_kept(peaks_engine):
     peaks_engine.add_tuple_set([(i,) for i in range(30)], name="many")
     app = _app(peaks_engine, engine_name="neurosynth")
-    app._execute_and_display(
+    app.execute_and_display(
         "ans[peaks](i, j, k, study_id) :- peak_reported(i, j, k, study_id)\n"
         "ans[many](x) :- many(x)"
     )
@@ -503,7 +503,7 @@ def test_several_obtain_blocks_are_all_kept(peaks_engine):
     out = _output(app)
     assert "── peaks ──" in out and "── many ──" in out
     assert "30 rows · showing 1–20 · .more for next" in out
-    app._handle_dot_command(".more")
+    app.handle_dot_command(".more")
     assert "30 rows · showing 21–30 · end" in _output(app)
     assert app.results[0].remaining == 0
 
@@ -568,7 +568,7 @@ def test_banner_shows_the_atlas_columns():
 
 def test_no_sort_warning_on_empty_result(engine, capsys):
     app = _app(engine, sort_by=[("term", True)])
-    app._execute_and_display("ans(x) :- P(x), Q(x)")
+    app.execute_and_display("ans(x) :- P(x), Q(x)")
     assert "(empty)" in _output(app)
     assert "sort column" not in capsys.readouterr().err
 
@@ -594,7 +594,7 @@ def test_no_sort_warning_on_empty_result(engine, capsys):
 )
 def test_command_messages(small_app, line, message):
     small_app.console.width = 1000
-    small_app._handle_dot_command(line)
+    small_app.handle_dot_command(line)
     assert message in _output(small_app)
 
 
@@ -644,7 +644,7 @@ def test_pasted_block_with_comment_lines(small_app, pipe_session):
 
 def test_comment_line_alone_runs_nothing(small_app):
     calls = _recording_execute(small_app)
-    small_app._run_line("% nothing to run")
+    small_app.run_line("% nothing to run")
     assert calls == []
     assert _output(small_app) == ""
 
@@ -667,25 +667,25 @@ def test_what_a_query_imports_stays_in_the_session(engine, module):
     """The rules of a query are local to it; those of the modules it
     imports are the session's, imported once."""
     app = _app(engine)
-    app._execute_and_display(
+    app.execute_and_display(
         f'.import("{module}")\nlocal(x) :- twice(x)\nans(x) :- local(x)'
     )
     assert sorted(app.results[-1].frame.iloc[:, 0]) == [1, 2]
-    symbols = {s.name for s in app._nl.symbol_table}
+    symbols = {s.name for s in app.nl.symbol_table}
     assert {"twice", "side"} <= symbols and "local" not in symbols
-    app._execute_and_display(f'.import("{module}")')
-    app._execute_and_display("ans(x) :- twice(x)")
+    app.execute_and_display(f'.import("{module}")')
+    app.execute_and_display("ans(x) :- twice(x)")
     assert sorted(app.results[-1].frame.iloc[:, 0]) == [1, 2]
-    assert len(app._nl.symbol_table["twice"].formulas) == 1
+    assert len(app.nl.symbol_table["twice"].formulas) == 1
 
 
 def test_a_module_is_imported_again_after_clear(engine, module):
     app = _app(engine)
-    app._execute_and_display(f'.import("{module}")')
-    app._handle_dot_command(".clear")
-    assert "twice" not in app._nl.symbol_table
-    app._execute_and_display(f'.import("{module}")')
-    assert "twice" in app._nl.symbol_table
+    app.execute_and_display(f'.import("{module}")')
+    app.handle_dot_command(".clear")
+    assert "twice" not in app.nl.symbol_table
+    app.execute_and_display(f'.import("{module}")')
+    assert "twice" in app.nl.symbol_table
 
 
 def test_the_initial_program_imports_beside_its_file(engine, module):
@@ -693,7 +693,7 @@ def test_the_initial_program_imports_beside_its_file(engine, module):
     main = module.parent.parent / "main.dl"
     main.write_text('.import("lib/module.dl")\nans(x) :- twice(x)\n')
     app = _app(engine, program_file=str(main))
-    app._run_initial_program(main.read_text())
+    app.run_initial_program(main.read_text())
     assert sorted(app.results[-1].frame.iloc[:, 0]) == [1, 2]
 
 
@@ -722,8 +722,8 @@ def test_a_command_of_the_engine_runs_at_the_prompt(greeting_engine):
     """``.name(...)``, not a command of the REPL, is a command of the
     engine's Datalog."""
     app = _app(greeting_engine)
-    app._run_line('.greet("ada")')
-    app._execute_and_display("ans(x) :- greeted(x)")
+    app.run_line('.greet("ada")')
+    app.execute_and_display("ans(x) :- greeted(x)")
     assert list(app.results[-1].frame.iloc[:, 0]) == ["ada"]
     assert "Unknown command" not in _output(app)
 
@@ -731,14 +731,14 @@ def test_a_command_of_the_engine_runs_at_the_prompt(greeting_engine):
 def test_load_csv_runs_at_the_prompt(engine, tmp_path):
     (tmp_path / "t.csv").write_text("x,y\n1,a\n2,b\n")
     app = _app(engine)
-    app._run_line(f'.load_csv(pairs, "{tmp_path}/t.csv")')
-    app._execute_and_display("ans(x) :- pairs(x, y)")
+    app.run_line(f'.load_csv(pairs, "{tmp_path}/t.csv")')
+    app.execute_and_display("ans(x) :- pairs(x, y)")
     assert sorted(app.results[-1].frame.iloc[:, 0]) == [1, 2]
 
 
 def test_an_unknown_command_of_the_engine_is_its_error(engine):
     app = _app(engine)
-    app._run_line(".nope(1)")
+    app.run_line(".nope(1)")
     out = _output(app)
     assert "not supported" in out
     assert "Unknown command" not in out
@@ -747,15 +747,15 @@ def test_an_unknown_command_of_the_engine_is_its_error(engine):
 
 def test_a_dot_line_without_brackets_is_still_a_repl_command(engine):
     app = _app(engine)
-    app._run_line(".nope")
+    app.run_line(".nope")
     assert "Unknown command .nope" in _output(app)
 
 
 def test_a_command_of_the_engine_runs(greeting_engine):
     app = _app(greeting_engine)
-    app._run_line('.greet("ada")')
+    app.run_line('.greet("ada")')
     assert not app.failed
-    app._execute_and_display("ans(x) :- greeted(x)")
+    app.execute_and_display("ans(x) :- greeted(x)")
     assert list(app.results[-1].frame.iloc[:, 0]) == ["ada"]
 
 
@@ -764,16 +764,16 @@ def test_what_the_commands_of_a_query_load_stays(greeting_engine, tmp_path):
     commands loaded are the session's, as the state of the commands is."""
     (tmp_path / "t.csv").write_text("x,y\n1,a\n2,b\n")
     app = _app(greeting_engine)
-    app._execute_and_display(
+    app.execute_and_display(
         f'.greet("ada")\n.load_csv(pairs, "{tmp_path}/t.csv")\n'
         'twice(x) :- greeted(x)\nans(x) :- twice(x)'
     )
     assert list(app.results[-1].frame.iloc[:, 0]) == ["ada"]
-    app._execute_and_display("ans(x) :- greeted(x)")
+    app.execute_and_display("ans(x) :- greeted(x)")
     assert list(app.results[-1].frame.iloc[:, 0]) == ["ada"]
-    app._execute_and_display("ans(x) :- pairs(x, y)")
+    app.execute_and_display("ans(x) :- pairs(x, y)")
     assert sorted(app.results[-1].frame.iloc[:, 0]) == [1, 2]
-    assert "twice" not in {s.name for s in app._nl.symbol_table}
+    assert "twice" not in {s.name for s in app.nl.symbol_table}
 
 
 class TestEuclideanJoinProfile:

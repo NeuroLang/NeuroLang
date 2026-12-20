@@ -1103,11 +1103,11 @@ def result_image(app, block, request: SaveRequest) -> SavedImage:
         raise SaveError(NETWORK_MESSAGE)
     if points.space == LABEL_SPACE:
         return regions_to_nifti(
-            app._nl, block.frame, sorts, request._replace(points=points),
+            app.nl, block.frame, sorts, request._replace(points=points),
             block.sorts,
         )
     return result_to_nifti(
-        block.frame, engine_grid(app._nl, points.grid), sorts,
+        block.frame, engine_grid(app.nl, points.grid), sorts,
         request._replace(points=points), block.sorts,
     )
 
@@ -1712,7 +1712,7 @@ def result_kind(app, block, request: SaveRequest) -> str:
         points = point_columns(block.frame, sorts, block.sorts)
     except SaveError:
         column = streamline_column(
-            block.frame, block.sorts, integers=has_streamlines(app._nl)
+            block.frame, block.sorts, integers=has_streamlines(app.nl)
         )
         return "voxels" if column is None else "streamlines"
     return "regions" if points.space == LABEL_SPACE else "voxels"
@@ -1738,7 +1738,7 @@ def last_result_network(app, block, request: ViewRequest):
     states, networks = [], []
     for choice in choices or [request.save.value]:
         network = result_network(
-            app._nl, block.frame, sorts, groups,
+            app.nl, block.frame, sorts, groups,
             request.save._replace(value=choice), block.sorts,
         )
         if not network.edges:
@@ -1888,7 +1888,7 @@ def last_result_streamlines(app, block):
     be built.
     """
     column = streamline_column(block.frame, block.sorts)
-    if not has_streamlines(app._nl):
+    if not has_streamlines(app.nl):
         raise SaveError(
             f"The column {str(column)!r} holds streamline ids, but the "
             "engine has no streamlines: it gives their points with "
@@ -1900,9 +1900,9 @@ def last_result_streamlines(app, block):
     shown = brain_viewer.shown_streamlines(ids)
     lines = [
         np.asarray(points, dtype=np.float32).reshape(-1, 3)
-        for points in app._nl.streamline_points(shown)
+        for points in app.nl.streamline_points(shown)
     ]
-    background, space = streamline_background(app._nl)
+    background, space = streamline_background(app.nl)
     counts = _visits(lines, background.shape, background.affine)
     bundles = streamline_bundles(block.frame, column, shown)
     state = brain_viewer.streamlines_state(lines, len(ids), bundles)
@@ -1920,7 +1920,7 @@ def last_result_streamlines(app, block):
         f"Streamlines of the column {str(column)!r}: {len(lines)} of "
         f"{len(ids)} shown{notes}", style="green", markup=False,
     )
-    if not callable(getattr(app._nl, "streamline_background", None)):
+    if not callable(getattr(app.nl, "streamline_background", None)):
         app.console.print(
             "The engine has no streamline_background(): they are drawn on "
             "the MNI152 T1, where only streamlines in MNI space fall right.",
@@ -1995,7 +1995,7 @@ def result_regions(app, block, request: SaveRequest):
             block.frame, sorts, block.sorts
         )
         return regions_layer(
-            app._nl, block.frame, sorts, request._replace(points=points)
+            app.nl, block.frame, sorts, request._replace(points=points)
         )
     except Exception:  # the result is shown without its regions' names
         return None
@@ -2081,7 +2081,7 @@ def _thresholded_by_query(app, block) -> bool:
     if app.results_query is None:
         return False
     (program,) = app.results_query
-    compared = thresholded_columns(app._nl, program).get(
+    compared = thresholded_columns(app.nl, program).get(
         block.title, set()
     )
     try:
@@ -2420,7 +2420,7 @@ def decoding_query(
         word for rule in rules if ":-" in rule
         for word in re.findall(r"([A-Za-z_]\w*)\s*\(", rule.split(":-")[1])
     }
-    symbols = app._nl.program_ir.symbol_table
+    symbols = app.nl.program_ir.symbol_table
     missing = sorted(
         word for word in read - heads - {name, f"{name}_probability"}
         if Symbol(word) not in symbols and word not in ("sum", "count")
@@ -2443,7 +2443,7 @@ def tractogram_index(app, source: str, ident: str = "") -> dict:
     from .session import default_relation_name
 
     none = {"index": "", "indexed": ""}
-    tracts = getattr(app._nl.program_ir, "_tracts", None)
+    tracts = getattr(app.nl.program_ir, "_tracts", None)
     if tracts is None or not tracts.atlases:
         return none
     atlas, indexed = next(iter(tracts.atlases.items()))
@@ -2480,7 +2480,7 @@ def image_relation_name(app, source: str, replaced=()) -> str:
 
     base = default_relation_name(source)
     name, number = base, 1
-    symbols = app._nl.program_ir.symbol_table
+    symbols = app.nl.program_ir.symbol_table
     while name not in replaced and any(
         Symbol(relation) in symbols
         for relation in (name, f"{name}_probability")
@@ -2547,7 +2547,7 @@ def cmd_image(app, arg: str) -> None:
                 raise SaveError(
                     problem.replace(".load PATH", ".image PATH --name")
                 )
-        template = engine_template(app._nl)
+        template = engine_template(app.nl)
         if tracts:
             endpoints, streamlines = tractogram_endpoints(
                 _image_bytes(app, source))
@@ -2566,8 +2566,8 @@ def cmd_image(app, arg: str) -> None:
     except Exception as exc:
         load_failed(app, f"Cannot load {arg}: {exc}", exc)
         return
-    if "brain_mask" in app._nl.symbols:
-        brain = np.array(list(app._nl.symbols["brain_mask"].value), dtype=int)
+    if "brain_mask" in app.nl.symbols:
+        brain = np.array(list(app.nl.symbols["brain_mask"].value), dtype=int)
     else:
         brain = np.argwhere(np.asanyarray(template.dataobj) != 0)
     index = tuple(brain.T)
@@ -2597,13 +2597,13 @@ def cmd_image(app, arg: str) -> None:
         return
     for relation in (name, f"{name}_probability"):
         if relation in app.loaded_relations:  # the image's, loaded before
-            del app._nl.program_ir.symbol_table[Symbol(relation)]
+            del app.nl.program_ir.symbol_table[Symbol(relation)]
             del app.loaded_relations[relation]
-    app._nl.add_tuple_set(rows, name=name)
+    app.nl.add_tuple_set(rows, name=name)
     app.loaded_relations[name] = ["i", "j", "k", "value"]
     if source in app.uploads:
         app.uploads.loaded(source, name)
-    app._nl.document_predicate(
+    app.nl.document_predicate(
         name, tractogram_description(
             source, len(streamlines), len(rows), radius
         ) if tracts else
@@ -2673,9 +2673,9 @@ def _load_probabilities(
         how = ("1 - its local false discovery rate, the null of the map "
                f"N({null[0]:.2f}, {null[1]:.2f})")
     relation = f"{name}_probability"
-    app._nl.add_tuple_set(probabilities, name=relation)
+    app.nl.add_tuple_set(probabilities, name=relation)
     app.loaded_relations[relation] = ["i", "j", "k", "p"]
-    app._nl.document_predicate(
+    app.nl.document_predicate(
         relation, probability_description(source, mask, null, radius),
         replace=True,
     )

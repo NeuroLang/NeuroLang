@@ -403,7 +403,7 @@ def _make_agent(app, provider, assistant, language, strategy, **options):
     from neurolang_apps.utils.llm import make_agent
 
     return make_agent(
-        app._nl, provider, assistant, language, strategy,
+        app.nl, provider, assistant, language, strategy,
         engine_name=app.settings.engine_name, loaded=app.loaded_relations,
         ontologies=app.loaded_ontologies,
         ontology_descriptions=app.ontology_descriptions,
@@ -571,7 +571,7 @@ def _run_assistant(
             })
         try:
             result = call_interruptibly(
-                lambda: agent.run(question, previous), app._print_stuck_hint
+                lambda: agent.run(question, previous), app.print_stuck_hint
             )
         except LLMError as exc:  # a failure, shared too
             result = AgentResult(language=language, error=str(exc))
@@ -631,7 +631,7 @@ def cmd_explain(app, arg: str) -> None:
             client=state.client,
         )
         english = call_interruptibly(
-            lambda: agent.explain(program), app._print_stuck_hint
+            lambda: agent.explain(program), app.print_stuck_hint
         )
     except KeyboardInterrupt:
         app.failed = True
@@ -915,7 +915,7 @@ def cmd_refine(app, arg: str) -> None:
     from neurolang_apps.utils.llm.validation import check_query, run_preview
     (program,) = app.last_query
     language = "datalog"
-    check = check_query(app._nl, program, language)
+    check = check_query(app.nl, program, language)
     if not check.ok:
         app.failed = True
         app.console.print(
@@ -924,7 +924,7 @@ def cmd_refine(app, arg: str) -> None:
         )
         return
     preview = run_preview(
-        app._nl, program, language,
+        app.nl, program, language,
         app.assistant.config().assistant.preview_rows,
         app.settings.engine_name,
     )

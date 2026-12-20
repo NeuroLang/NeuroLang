@@ -457,11 +457,11 @@ def test_graph_shows_the_graph_of_the_last_query(nl):
     app = _app(nl)
     pages = []
     app.show_graph = pages.append
-    app._handle_dot_command(".graph")
+    app.handle_dot_command(".graph")
     assert "No query has been run yet" in app.console.file.getvalue()
     assert not pages
-    app._execute_and_display("ans(s) :- mentions(s, 'pain')")
-    app._handle_dot_command(".graph")
+    app.execute_and_display("ans(s) :- mentions(s, 'pain')")
+    app.handle_dot_command(".graph")
     [page] = pages
     assert ">mentions(s, t)" in page and ">tfidf" in page
 
@@ -470,17 +470,17 @@ def test_graph_draws_the_probabilities_of_the_last_result_only(nl):
     app = _app(nl)
     pages = []
     app.show_graph = pages.append
-    app._execute_and_display(
+    app.execute_and_display(
         "ans(r, p) :- PROB[activated(r, s), selected_study(s)] = p"
     )
-    app._handle_dot_command(".graph")
+    app.handle_dot_command(".graph")
     assert 'class="histogram"' in pages[-1]
     # A query that fails has no rows: those of the last one are not its.
-    app._execute_and_display(
+    app.execute_and_display(
         "ans(r, p) :- PROB[activated(r, s), selected_study(s)] = p, "
         "undefined_here(r)"
     )
-    app._handle_dot_command(".graph")
+    app.handle_dot_command(".graph")
     assert 'class="histogram"' not in pages[-1]
 
 

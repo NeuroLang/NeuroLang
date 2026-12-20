@@ -138,7 +138,7 @@ def test_the_example_at_the_prompt_and_view(
     out = console.file.getvalue()
     assert status == 0, out
     assert set(app.results[-1].frame.iloc[:, 0]) == files.expected("left")
-    app._handle_dot_command(".view")
+    app.handle_dot_command(".view")
     out = console.file.getvalue()
     assert "Streamlines of the column" in out, out
     background, kwargs = calls[-1]
@@ -166,10 +166,10 @@ def test_the_example_as_the_program_of_the_command_line(
     app = InteractiveTuiApp(
         nl, TuiSettings(), console=console, err_console=console
     )
-    app._run_initial_program(tests.example(tmp_path))
+    app.run_initial_program(tests.example(tmp_path))
     assert not app.failed, console.file.getvalue()
     assert set(app.results[-1].frame.iloc[:, 0]) == files.expected("left")
-    app._run_line('ans(x) :- streamline(x, t, s), (s < 2)')
+    app.run_line('ans(x) :- streamline(x, t, s), (s < 2)')
     assert not app.failed, console.file.getvalue()
     assert set(app.results[-1].frame.iloc[:, 0]) == {0, 1}
 

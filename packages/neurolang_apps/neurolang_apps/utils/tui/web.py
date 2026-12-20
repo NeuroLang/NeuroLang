@@ -596,7 +596,7 @@ class WebRepl:
             f"$ {self.command_line}", style="dim", markup=False,
             highlight=False,
         )
-        self.app._print_banner()
+        self.app.print_banner()
         left_out = sorted(self.app.left_out_predicates)
         if left_out:
             self.console.print(
@@ -622,7 +622,7 @@ class WebRepl:
         returned = _viewers_returned() if self.html else nullcontext([])
         with returned as viewers:
             try:
-                self.app._run_line(text)
+                self.app.run_line(text)
             except QuitRepl:
                 self.console.print(
                     "[dim]The session cannot end in a page: reload it to "
@@ -823,14 +823,14 @@ class WebRepl:
         described = engine_registry.get_predicates(engine) if engine else {}
         infos = [
             info for info in listed(predicate_catalog(
-                self.app._nl, declared_columns(engine),
+                self.app.nl, declared_columns(engine),
                 self.app.loaded_relations, signatures,
             ))
             if info.kind == "session" or info.name in described
             or not _from_an_ontology(info.name)
         ]
         owners = {name: source for source, names in {
-            **getattr(self.app._nl, "engine_ontologies", {}),
+            **getattr(self.app.nl, "engine_ontologies", {}),
             **self.app.loaded_ontologies,
         }.items() for name in names}
         return [

@@ -153,9 +153,9 @@ def test_toolbar(app):
         " neurosynth · page 20 · emacs · .help · "
         "Tab completes · Ctrl+D quits"
     )
-    app._handle_dot_command(".sort x:desc")
-    app._handle_dot_command(".format csv")
-    app._handle_dot_command(".head 5")
+    app.handle_dot_command(".sort x:desc")
+    app.handle_dot_command(".format csv")
+    app.handle_dot_command(".head 5")
     assert toolbar_text(app.settings, 200) == (
         " neurosynth · page 5 · sort x:desc · csv · emacs · "
         ".help · Tab completes · Ctrl+D quits"
@@ -174,19 +174,19 @@ def test_toolbar_fits_the_terminal(app):
 
 def test_vi_and_emacs_modes(app):
     app.session = app._make_session()
-    app._handle_dot_command(".mode vi")
+    app.handle_dot_command(".mode vi")
     assert app.session.editing_mode == EditingMode.VI
     assert " vi · " in toolbar(app)
-    app._handle_dot_command(".mode emacs")
+    app.handle_dot_command(".mode emacs")
     assert app.session.editing_mode == EditingMode.EMACS
-    app._handle_dot_command(".mode nano")
+    app.handle_dot_command(".mode nano")
     assert "Use one of: vi, emacs" in (
         app.console.file.getvalue()
     )
 
 
 def test_banner_mentions_tab(app):
-    app._print_banner()
+    app.print_banner()
     assert "Tab completes" in app.console.file.getvalue()
 
 
@@ -260,12 +260,12 @@ def test_conditional_predicate_offered_with_its_own_arity(neurosynth_app):
     A conditional is offered as itself, not as one of its helpers.
     """
     app = neurosynth_app
-    nl = app._nl
+    nl = app.nl
     nl.add_tuple_set([("pain",)], name="term")
     nl.add_uniform_probabilistic_choice_over_set(
         [("s1",)], name="selected_study"
     )
-    app._execute_and_display(
+    app.execute_and_display(
         "marg(t, PROB) :- (selected_study(s) & mentions(s, t)) "
         "// (selected_study(s) & mentions(s, 'pain'))"
     )
@@ -302,7 +302,7 @@ class TestDynamicCompletion:
 
     def test_session_rule_offered_once_defined(self, neurosynth_app):
         assert "myp" not in _metas(neurosynth_app, "ans(x) :- my")
-        neurosynth_app._execute_and_display(
+        neurosynth_app.execute_and_display(
             "myp(x) :- peak_reported(x, y, z, s)"
         )
         metas = _metas(neurosynth_app, "ans(x) :- my")
@@ -311,7 +311,7 @@ class TestDynamicCompletion:
     def test_loaded_relation_offered(self, neurosynth_app, tmp_path):
         path = tmp_path / "regions.csv"
         path.write_text("region,label\n1,amygdala\n")
-        neurosynth_app._handle_dot_command(f".load {path}")
+        neurosynth_app.handle_dot_command(f".load {path}")
         metas = _metas(neurosynth_app, "ans(x) :- reg")
         assert metas["regions"] == "regions(region, label) · loaded"
         assert _metas(neurosynth_app, "ans(x) :- regions(1, ")["label"] == (
@@ -328,7 +328,7 @@ class TestDynamicCompletion:
         ] == "term_in_study_tfidf(study(study_id), term, tfidf) · stored"
 
     def test_unknown_columns_shown_as_arity(self, neurosynth_app):
-        neurosynth_app._nl.add_tuple_set([(1, 2)], name="pairs")
+        neurosynth_app.nl.add_tuple_set([(1, 2)], name="pairs")
         assert _metas(neurosynth_app, "ans(x) :- pa")["pairs"] == (
             "pairs/2 · stored"
         )
@@ -352,7 +352,7 @@ class TestDynamicCompletion:
         assert "peak_reported" not in texts
 
     def test_idb_parameters_as_columns(self, neurosynth_app):
-        neurosynth_app._execute_and_display("myp(a, b) :- mentions(a, b)")
+        neurosynth_app.execute_and_display("myp(a, b) :- mentions(a, b)")
         texts = _words(neurosynth_app, "q(y) :- myp(")
         assert texts[:2] == ["a", "y"]
 
@@ -370,7 +370,7 @@ class TestDynamicCompletion:
         assert texts == ["mentions", "mean"]
 
     def test_probabilistic_choice(self, neurosynth_app):
-        neurosynth_app._nl.add_uniform_probabilistic_choice_over_set(
+        neurosynth_app.nl.add_uniform_probabilistic_choice_over_set(
             [("s1",), ("s2",)], name="selected_study"
         )
         assert _metas(neurosynth_app, "ans(x) :- sel")["selected_study"] == (
@@ -406,7 +406,7 @@ def test_argument_context():
 
 
 def test_help_lists_key_bindings(app):
-    app._handle_dot_command(".help")
+    app.handle_dot_command(".help")
     out = app.console.file.getvalue()
     for key in (
         "Tab", "Alt+Enter", "Ctrl+X Ctrl+E", "$EDITOR", "Ctrl+C", "Ctrl+D",
@@ -469,7 +469,7 @@ def test_entity_columns_completed_together(sorts_app):
 @pytest.fixture
 def values_app(sorts_app):
     """Return the REPL of :func:`sorts_app` with several terms."""
-    sorts_app._nl.add_tuple_set(
+    sorts_app.nl.add_tuple_set(
         [("pain",), ("parietal",), ("fear",), ("working memory",),
          ("alzheimer's",)],
         name="term",
@@ -531,7 +531,7 @@ class TestQuotedValues:
 
 def test_arity_error_notes_the_entities(sorts_app):
     """Check a wrong arity on a voxel predicate tells its columns."""
-    sorts_app._execute_and_display("ans(s) :- reports(s, i)")
+    sorts_app.execute_and_display("ans(s) :- reports(s, i)")
     out = sorts_app.console.file.getvalue()
     assert (
         "note: reports relates study(study_id) to voxel(i, j, k): "
@@ -566,6 +566,6 @@ def test_one_declaration_of_the_sorts(monkeypatch, tmp_path):
     completions = _completions(app, "ans(s) :- reports(s, ")
     assert completions[0].text == "x, y, z"
     assert completions[0].display_meta_text == "voxel(x, y, z) of reports"
-    app._handle_dot_command(".predicates")
+    app.handle_dot_command(".predicates")
     out = console.file.getvalue()
     assert "reports(study(study_id), voxel(x, y, z))" in out

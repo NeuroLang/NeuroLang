@@ -83,9 +83,9 @@ def make_completer(app) -> NeuroLangReplCompleter:
     return NeuroLangReplCompleter(
         lark_completer=lark,
         predicates=lambda: predicate_catalog(
-            app._nl, declared, app.loaded_relations, signatures
+            app.nl, declared, app.loaded_relations, signatures
         ),
-        column_values=ColumnValues(app._nl),
+        column_values=ColumnValues(app.nl),
     )
 
 

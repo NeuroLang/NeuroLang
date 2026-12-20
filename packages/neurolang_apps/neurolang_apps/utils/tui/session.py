@@ -85,7 +85,7 @@ def session_idb_symbols(nl) -> set:
 
 def _drop_helpers(app, name: str) -> None:
     """Remove the session's helper predicates of the predicate *name*."""
-    symbol_table = app._nl.program_ir.symbol_table
+    symbol_table = app.nl.program_ir.symbol_table
     helpers = [
         symbol for symbol in symbol_table._symbols
         if isinstance(symbol, AdornedSymbol) and symbol.name == name
@@ -111,11 +111,11 @@ def rule_text(rule) -> str:
 
 def _print_idb_table(app) -> None:
     """Print the session's predicates with their number of rules."""
-    symbols = session_idb_symbols(app._nl)
+    symbols = session_idb_symbols(app.nl)
     if not symbols:
         app.console.print("  [dim](no session-defined IDB predicates)[/dim]")
         return
-    idb = app._nl.program_ir.intensional_database()
+    idb = app.nl.program_ir.intensional_database()
     table = Table(
         title="Session IDB predicates", box=box.ROUNDED,
         header_style="bold cyan",
@@ -134,7 +134,7 @@ def _print_idb_table(app) -> None:
 
 def _print_rules(app, name: str) -> None:
     """Print the rules of the IDB predicate *name*, numbered from 1."""
-    symbol_table = app._nl.program_ir.symbol_table
+    symbol_table = app.nl.program_ir.symbol_table
     symbol = Symbol(name)
     value = symbol_table[symbol] if symbol in symbol_table else None
     if not isinstance(value, DatalogUnion):
@@ -168,7 +168,7 @@ def _session_value(app, name: str):
     If *name* is not defined in this session, print why and return None.
     """
     symbol = Symbol(name)
-    symbol_table = app._nl.program_ir.symbol_table
+    symbol_table = app.nl.program_ir.symbol_table
     if symbol in symbol_table._symbols:
         return symbol_table[symbol]
     if symbol in symbol_table:
@@ -183,7 +183,7 @@ def _session_value(app, name: str):
 
 def _engine_rules(app, name: str) -> tuple:
     """Return the rules of *name* defined outside the session's scope."""
-    enclosing = app._nl.program_ir.symbol_table.enclosing_scope
+    enclosing = app.nl.program_ir.symbol_table.enclosing_scope
     if enclosing is None or Symbol(name) not in enclosing:
         return ()
     value = enclosing[Symbol(name)]
@@ -205,7 +205,7 @@ def _removal_message(name: str, unit: str, size: int, kept: int) -> str:
 
 def _drop_all_rules(app, name: str, rules: tuple) -> None:
     """Remove the session's rules of the predicate *name*."""
-    del app._nl.program_ir.symbol_table[Symbol(name)]
+    del app.nl.program_ir.symbol_table[Symbol(name)]
     _drop_helpers(app, name)
     kept = len(_engine_rules(app, name))
     app.console.print(
@@ -226,7 +226,7 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
         _warn(app, f"Rule {number} of {name} is part of the engine.")
         return
     remaining = rules[:number - 1] + rules[number:]
-    symbol_table = app._nl.program_ir.symbol_table
+    symbol_table = app.nl.program_ir.symbol_table
     if remaining:
         symbol = Symbol(name).cast(UnionOfConjunctiveQueries)
         symbol_table[symbol] = DatalogUnion(remaining)
@@ -251,7 +251,7 @@ def drop(app, name: str, number=None) -> None:
     value = _session_value(app, name)
     if value is None:
         return
-    if name in getattr(app._nl, "ontology_predicates", ()):
+    if name in getattr(app.nl, "ontology_predicates", ()):
         _warn(app, f"{name!r} is a predicate of an ontology the session "
                    "loaded: .clear removes the ontologies of the session, "
                    "with its other predicates.")
@@ -268,7 +268,7 @@ def drop(app, name: str, number=None) -> None:
     elif number is not None:
         _warn(app, f"{name!r} is a relation, it has no rules.")
     else:
-        del app._nl.program_ir.symbol_table[Symbol(name)]
+        del app.nl.program_ir.symbol_table[Symbol(name)]
         app.loaded_relations.pop(name, None)
         app.console.print(
             f"removed relation {name}", style="green", markup=False
@@ -320,7 +320,7 @@ def cmd_rename(app, arg: str) -> None:
     if value is None:
         app.failed = True  # _session_value said why
         return
-    table = app._nl.program_ir.symbol_table
+    table = app.nl.program_ir.symbol_table
     if old not in app.loaded_relations:
         load_failed(app, f"{old!r} is not a relation loaded in this "
                      "session: .rename renames those of .load and .image.")
@@ -329,12 +329,12 @@ def cmd_rename(app, arg: str) -> None:
     elif Symbol(new) in table:
         load_failed(app, f"{new!r} is already defined; give another name.")
     else:
-        documentation = app._nl.predicate_documentation().get(old)
+        documentation = app.nl.predicate_documentation().get(old)
         table[Symbol(new)] = table.pop(Symbol(old))
         app.loaded_relations[new] = app.loaded_relations.pop(old)
         app.uploads.renamed(old, new)
         if documentation:
-            app._nl.document_predicate(
+            app.nl.document_predicate(
                 new, documentation.description, documentation.arguments,
                 replace=True,
             )
@@ -351,11 +351,11 @@ def _cleared_line(app, symbol, value):
     """
     extent = predicate_extent(value)
     if extent is None or not is_user_symbol(symbol) \
-            or symbol.name in getattr(app._nl, "ontology_predicates", ()):
+            or symbol.name in getattr(app.nl, "ontology_predicates", ()):
         return None
     if symbol.name in app.loaded_relations:
         return f"removed relation {symbol.name}"
-    enclosing = app._nl.program_ir.symbol_table.enclosing_scope
+    enclosing = app.nl.program_ir.symbol_table.enclosing_scope
     engine = predicate_extent(enclosing.get(symbol)) if enclosing else None
     kept = engine[1] if engine else 0
     return _removal_message(symbol.name, extent[2], extent[1], kept)
@@ -363,7 +363,7 @@ def _cleared_line(app, symbol, value):
 
 def _cleared_lines(app) -> list:
     """Return the lines telling what ``.clear`` removes, by name."""
-    session = app._nl.program_ir.symbol_table._symbols
+    session = app.nl.program_ir.symbol_table._symbols
     lines = {
         symbol.name: _cleared_line(app, symbol, value)
         for symbol, value in session.items()
@@ -385,8 +385,8 @@ def cmd_clear(app, arg: str) -> None:
         drop(app, name)
         return
     lines = _cleared_lines(app)
-    app._nl.program_ir.pop_scope()
-    open_session_scope(app._nl)
+    app.nl.program_ir.pop_scope()
+    open_session_scope(app.nl)
     app.loaded_relations.clear()
     app.loaded_ontologies.clear()
     app.ontology_descriptions.clear()
@@ -423,7 +423,7 @@ def name_problem(app, name: str, explicit: bool):
     """
     if not _IDENTIFIER.match(name):
         return _INVALID_NAME.format(name)
-    if Symbol(name) not in app._nl.program_ir.symbol_table:
+    if Symbol(name) not in app.nl.program_ir.symbol_table:
         return None
     if name not in app.loaded_relations:
         return (
@@ -473,8 +473,8 @@ def _add_relation(app, name: str, df: pd.DataFrame, path: Path) -> None:
     """Add the rows *df* read from *path* as the session relation *name*."""
     replaced = name in app.loaded_relations
     if replaced:
-        del app._nl.program_ir.symbol_table[Symbol(name)]
-    app._nl.add_tuple_set(df, name=name)
+        del app.nl.program_ir.symbol_table[Symbol(name)]
+    app.nl.add_tuple_set(df, name=name)
     columns = [str(column) for column in df.columns]
     app.loaded_relations[name] = columns
     message = (
@@ -847,19 +847,19 @@ def cmd_ontology(app, arg: str) -> None:
                 "upload the ontology (Upload data), then .ontology NAME "
                 "loads it"))
             return
-    known = set(getattr(app._nl, "ontology_predicates", ()))
-    live = sparql_endpoint.live_relations(app._nl)
+    known = set(getattr(app.nl, "ontology_predicates", ()))
+    live = sparql_endpoint.live_relations(app.nl)
     data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
     try:
         engine_registry.load_ontology_entry(
-            app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
+            app.nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
         )
     except Exception as exc:
         load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
     added = sorted(
-        (set(app._nl.ontology_predicates) - known)
-        | (sparql_endpoint.live_relations(app._nl) - live)
+        (set(app.nl.ontology_predicates) - known)
+        | (sparql_endpoint.live_relations(app.nl) - live)
     )
     app.loaded_ontologies[source] = added
     app.ontology_descriptions[source] = " ".join(
@@ -999,7 +999,7 @@ def _ago(seconds: int) -> str:
 @command(".sets", "List the engine's sets (EDB relations) and the loaded ones")
 def cmd_sets(app, arg: str) -> None:
     """Print the relational algebra sets of the engine."""
-    list_sets(app._nl, app.loaded_relations)
+    list_sets(app.nl, app.loaded_relations)
 
 
 def _print_predicates_table(app, infos) -> None:
@@ -1058,7 +1058,7 @@ def cmd_predicates(app, arg: str) -> None:
     engine = app.settings.engine_name
     signatures = engine_registry.get_signatures(engine) if engine else {}
     infos = listed(predicate_catalog(
-        app._nl, declared_columns(engine), app.loaded_relations,
+        app.nl, declared_columns(engine), app.loaded_relations,
         signatures,
     ))
     if app.console.is_terminal:
@@ -1114,7 +1114,7 @@ def last_query_scope(app):
     while the block runs: running the query again adds them again, so
     that they would be there twice.
     """
-    session = app._nl.program_ir.symbol_table
+    session = app.nl.program_ir.symbol_table
     saved = {}
     for symbol, added in app.last_added_rules.items():
         value = session._symbols.get(symbol)
@@ -1123,7 +1123,7 @@ def last_query_scope(app):
             rules = tuple(r for r in value.formulas if r not in added)
             _replace(session, symbol, DatalogUnion(rules) if rules else None)
     try:
-        with app._nl.scope:
+        with app.nl.scope:
             yield
     finally:
         for symbol, value in saved.items():
@@ -1146,11 +1146,11 @@ def rerun_last_query(app, **flags) -> None:
             warnings.simplefilter("always")
             try:
                 with last_query_scope(app):
-                    execute_program(app._nl, program, **flags)
+                    execute_program(app.nl, program, **flags)
             finally:
-                app._print_notes(caught)
+                app.print_notes(caught)
     except Exception as exc:
-        app._report_error(exc, program)
+        app.report_error(exc, program)
 
 
 @command(
@@ -1201,7 +1201,7 @@ def idb_rules(app, name: str):
 
     They are the rules as the engine holds them.
     """
-    value = app._nl.program_ir.symbol_table.get(Symbol(name))
+    value = app.nl.program_ir.symbol_table.get(Symbol(name))
     if not isinstance(value, DatalogUnion):
         return None
     return value.formulas
@@ -1221,7 +1221,7 @@ def _print_datalog_of(app, name: str) -> None:
         _warn(app, f"{name!r} is not an IDB predicate.")
         return
     printer = DatalogPrettyPrinter()
-    documentation = program_documentation(app._nl.program_ir).get(name)
+    documentation = program_documentation(app.nl.program_ir).get(name)
     doc = () if documentation is None else (printer.walk(
         documentation_command(name, *documentation)
     ),)
@@ -1234,7 +1234,7 @@ def _print_datalog_of(app, name: str) -> None:
 def _print_datalog_program(app, program: str) -> None:
     """Print the rules and the query of the Datalog *program*."""
     printer = DatalogPrettyPrinter()
-    parsed = app._nl.datalog_parser(program)
+    parsed = app.nl.datalog_parser(program)
     for formula in getattr(parsed, "formulas", (parsed,)):
         label = (
             "query" if isinstance(formula, Query)
@@ -1268,4 +1268,4 @@ def cmd_datalog(app, arg: str) -> None:
     try:
         _print_datalog_program(app, program)
     except Exception as exc:
-        app._report_error(exc, program)
+        app.report_error(exc, program)

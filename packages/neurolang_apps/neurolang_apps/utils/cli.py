@@ -1026,7 +1026,7 @@ def _export_session(args, nl, result, program):
             block_sorts = None
         blocks.append(ResultBlock(df, key, sorts=block_sorts))
     return SimpleNamespace(
-        settings=SimpleNamespace(engine_name=args.engine), _nl=nl,
+        settings=SimpleNamespace(engine_name=args.engine), nl=nl,
         results=blocks, failed=False,
         results_query=(program,),
         console=Console(stderr=True), err_console=Console(stderr=True),

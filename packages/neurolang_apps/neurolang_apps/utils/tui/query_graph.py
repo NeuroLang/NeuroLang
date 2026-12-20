@@ -1501,7 +1501,7 @@ def last_query_page(app, title: str = "The last query") -> str:
     (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
-        app._nl, program, engine_descriptions(engine),
+        app.nl, program, engine_descriptions(engine),
         engine_columns(engine),
     )
     results = app.results
@@ -1524,6 +1524,6 @@ def cmd_graph(app, arg: str) -> None:
     try:
         page = last_query_page(app)
     except Exception as exc:
-        app._report_error(exc, app.last_query[0])
+        app.report_error(exc, app.last_query[0])
         return
     app.show_graph(page)
