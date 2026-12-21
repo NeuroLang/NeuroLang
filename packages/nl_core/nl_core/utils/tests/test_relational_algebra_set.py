@@ -165,6 +165,13 @@ def test_relational_algebra_ra_selection(ra_module):
     assert ra_module.RelationalAlgebraSet.dum().selection({0: 1}).is_empty()
 
 
+def test_selection_of_an_empty_set_keeps_its_arity(ra_module):
+    ras = ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection({0: 1})
+    assert ras.arity == 3
+    assert ras.selection({0: 1}).arity == 3
+    assert ras.selection_columns({0: 1}).arity == 3
+
+
 def test_relational_algebra_ra_selection_columns(ra_module):
     a = [(i % 2, i, i * 2) for i in range(5)]
     ras = ra_module.RelationalAlgebraSet(a)
