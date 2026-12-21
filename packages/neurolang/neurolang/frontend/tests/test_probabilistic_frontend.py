@@ -3537,3 +3537,49 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
             "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
         )
     assert "p" not in nl.symbols
+
+
+def test_solver_that_declines_a_query_does_not_solve_the_others_again():
+    """
+    A query a solver declines falls to the next solver, the queries it
+    solved are not solved again: the solvers are tried by query.
+    """
+    from nl_core.probabilistic import weighted_model_counting
+
+    calls = []
+
+    def traced(name, solver, declined=()):
+        def solve(query, *args, **kwargs):
+            head = query.consequent.functor.name
+            calls.append((name, head))
+            if head in declined:
+                raise UnsupportedSolverError("declined")
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query, {"hard"}),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.2, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 1, 2), (0.6, 2, 1)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.4, 1), (0.9, 2)], name="t")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "easy(x, PROB) :- r(x), s(x, y)\n"
+            "hard(PROB) :- r(x), s(x, y), t(y)"
+        )
+        nl.solve_all()
+        easy = nl.solve_all()["easy"]
+    assert calls.count(("lifted", "easy")) == 1
+    assert ("wmc", "easy") not in calls
+    assert ("wmc", "hard") in calls
+    assert set(easy.as_pandas_dataframe().itertuples(index=False)) == {
+        (1, pytest.approx(0.5 * 0.3)), (2, pytest.approx(0.2 * 0.6)),
+    }

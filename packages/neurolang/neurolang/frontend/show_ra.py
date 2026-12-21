@@ -42,6 +42,7 @@ from nl_core.probabilistic.query_resolution import (
     _solve_within_language_prob_query,
     construct_within_language_succ_result,
     lift_solve_marg_query,
+    solve_with_first_solver,
     within_language_succ_query_to_intensional_rule,
 )
 from nl_core.probabilistic.weighted_model_counting import (
@@ -1123,6 +1124,8 @@ class ProbabilisticPlan:
     rows : dict
         number of rows each node of ``relation`` produced, by ``id`` of
         the node (``analyze`` mode only).
+    solver : callable
+        the probabilistic solver the plan is that of.
 
     """
 
@@ -1130,6 +1133,7 @@ class ProbabilisticPlan:
     provenance_column: object
     lineage: bool
     rows: dict = field(default_factory=dict)
+    solver: object = None
 
 
 class ShowRAStratumSolver(StratumSolver):
@@ -1189,10 +1193,10 @@ class ShowRAStratumSolver(StratumSolver):
         """
         Print the RA plan of every probabilistic query.
 
-        The plans are those of the solver the stratum is solved with: as
+        The plan of each query is that of the solver it is solved with: as
         in the evaluation, the first of the engine's solvers that can
-        solve all of the stratum's queries. Probabilistic rules that are
-        not queries are inlined in the queries using them.
+        solve it. Probabilistic rules that are not queries are inlined
+        in the queries using them.
         """
         print("── probabilistic stratum ──")
         engine = self.engine
@@ -1210,10 +1214,10 @@ class ShowRAStratumSolver(StratumSolver):
             rule for rule in prob_idb.formulas
             if is_within_language_prob_query(rule)
         )
-        solver, plans = self.stratum_plans(queries, cpl)
+        plans = self.stratum_plans(queries, cpl)
         if self.display.options.analyze:
             solution = self.evaluate_probabilistic_plans(
-                solution, plans, solver, cpl
+                solution, plans, cpl
             )
         for rule in prob_idb.formulas:
             if rule not in plans:
@@ -1226,29 +1230,29 @@ class ShowRAStratumSolver(StratumSolver):
         for rule in queries:
             parts = conditional_parts(rule, queries)
             if parts is None:
-                self.print_probabilistic_plan(rule, plans[rule], solver, cpl)
+                self.print_probabilistic_plan(rule, plans[rule], cpl)
             elif parts not in printed:
                 printed.add(parts)
-                self.print_conditional_plans(parts, plans, solver, cpl)
+                self.print_conditional_plans(parts, plans, cpl)
         return solution
 
-    def evaluate_probabilistic_plans(self, solution, plans, solver, cpl):
+    def evaluate_probabilistic_plans(self, solution, plans, cpl):
         """
         Evaluate the probabilistic queries' plans, counting their rows.
 
         The rows each plan node produced are stored in the plans; the
         returned solution is ``solution`` with the queries' results, as
         :func:`compute_probabilistic_solution` builds it. Lineage plans
-        are not evaluated: their query is solved by ``solver`` instead.
+        are not evaluated: their query is solved by the plan's solver instead.
         """
         solution = MapInstance(solution)
         for rule, plan in plans.items():
             if plan.lineage:
                 marg_solver = self.engine.probabilistic_marg_solvers[
-                    self.engine.probabilistic_solvers.index(solver)
+                    self.engine.probabilistic_solvers.index(plan.solver)
                 ]
                 relation = _solve_within_language_prob_query(
-                    cpl, rule, solver, marg_solver
+                    cpl, rule, plan.solver, marg_solver
                 )
             else:
                 result = plan_results(plan.relation, {}, plan.rows)
@@ -1263,7 +1267,7 @@ class ShowRAStratumSolver(StratumSolver):
             )
         return solution
 
-    def print_conditional_plans(self, parts, plans, solver, cpl):
+    def print_conditional_plans(self, parts, plans, cpl):
         """
         Print the numerator and denominator plans of a conditional query.
 
@@ -1283,19 +1287,19 @@ class ShowRAStratumSolver(StratumSolver):
         ):
             print(f"{label}:")
             self.print_probabilistic_plan(
-                rule, plans[rule], solver, cpl, dict(fresh_map)
+                rule, plans[rule], cpl, dict(fresh_map)
             )
 
     def print_probabilistic_plan(
-        self, rule, plan, solver, cpl, fresh_map=None
+        self, rule, plan, cpl, fresh_map=None
     ):
         """
-        Print the plan ``plan`` of the query ``rule`` solved by ``solver``.
+        Print the plan ``plan`` of the query ``rule``, with its solver.
 
         ``fresh_map`` maps fresh variables to the names they are already
         displayed with.
         """
-        notes = [f"[solver: {solver_description(solver)}]"]
+        notes = [f"[solver: {solver_description(plan.solver)}]"]
         if plan.lineage:
             notes.append(
                 "(lineage plan: its provenance is compiled into a decision "
@@ -1331,24 +1335,27 @@ class ShowRAStratumSolver(StratumSolver):
 
     def stratum_plans(self, queries, cpl):
         """
-        Return the solver of the probabilistic ``queries`` and their plans.
+        Return the plans of the probabilistic ``queries``, by query.
 
-        As in :meth:`NeurolangPDL._solve_probabilistic_stratum`, the
-        solver is the first of the engine's solvers that solves every
-        query; the plans map each query to its :class:`ProbabilisticPlan`.
+        As in :meth:`NeurolangPDL._solve_probabilistic_stratum`, each
+        query is solved by the first of the engine's solvers that does
+        not decline it; its :class:`ProbabilisticPlan` holds that solver.
         """
-        if not queries:
-            return None, {}
-        solvers = self.engine.probabilistic_solvers
-        for index, succ_solver in enumerate(solvers):
-            try:
-                return succ_solver, {
-                    query: self.query_plan(query, cpl, succ_solver)
-                    for query in queries
-                }
-            except UnsupportedSolverError:
-                if index == len(solvers) - 1:
-                    raise
+        solvers = tuple(
+            zip(
+                self.engine.probabilistic_solvers,
+                self.engine.probabilistic_marg_solvers,
+            )
+        )
+        return {
+            query: solve_with_first_solver(
+                solvers,
+                lambda succ_solver, marg_solver: self.query_plan(
+                    query, cpl, succ_solver
+                ),
+            )[1]
+            for query in queries
+        }
 
     def run_postprobabilistic(self, solution, postprob_idb):
         """
@@ -1461,9 +1468,10 @@ class ShowRAStratumSolver(StratumSolver):
             _, plan = wmc_prepare_and_translate_query(query, cpl)
             if isinstance(plan, ProvenanceAlgebraSet):
                 return ProbabilisticPlan(
-                    plan.relation, plan.provenance_column.value, False
+                    plan.relation, plan.provenance_column.value, False,
+                    solver=succ_solver,
                 )
-            return ProbabilisticPlan(plan, None, True)
+            return ProbabilisticPlan(plan, None, True, solver=succ_solver)
         provenance_set = self._unevaluated_provenance_set(
             rule, cpl, succ_solver
         )
@@ -1471,6 +1479,7 @@ class ShowRAStratumSolver(StratumSolver):
             provenance_set.relation,
             provenance_set.provenance_column.value,
             False,
+            solver=succ_solver,
         )
 
     def _unevaluated_provenance_set(self, rule, cpl, succ_solver):
