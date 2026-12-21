@@ -760,7 +760,7 @@ def solve_succ_query_sdd_direct(
     rules = reachable_code_from_query(query_predicate, cpl_program).formulas
     recursive = set().union(*recursive_components(rules))
     steps, flat_steps = [], []
-    for predicate in recursive:
+    for predicate in sorted(recursive, key=lambda predicate: predicate.name):
         step_query = recursive_step(
             predicate, cpl_program.intensional_database()[predicate].formulas
         )

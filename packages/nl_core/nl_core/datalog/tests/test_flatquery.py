@@ -48,6 +48,7 @@ P = Symbol("P")
 R = Symbol("R")
 Z = Symbol("Z")
 Q = Symbol("Q")
+S = Symbol("S")
 x = Symbol("x")
 y = Symbol("y")
 z = Symbol("z")
@@ -225,6 +226,22 @@ def test_flatten_query_not_reaching_the_recursive_predicate():
     assert flatten_query(Q(x), program) == Conjunction((Z(x),))
 
 
+def test_flatten_declines_the_recursive_predicates_which_are_not_opaque():
+    code = Union(
+        (
+            Implication(R(x), Conjunction((P(x, y), R(y)))),
+            Implication(Q(x), Conjunction((Z(x), Q(x), P(x, x)))),
+            Implication(S(x), Conjunction((R(x), Q(x)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    assert flatten_query(R(x), program, {R}) == Conjunction((R(x),))
+    with pytest.raises(RecursiveProgramError):
+        flatten_query(S(x), program, {R})
+    assert flatten_query(S(x), program, {R, Q}) == Conjunction((R(x), Q(x)))
+
+
 def test_flatten_non_recursive_views_deeper_than_the_walker_can_go(
     recursion_limit
 ):
@@ -238,8 +255,9 @@ def test_flatten_non_recursive_views_deeper_than_the_walker_can_go(
     )
     program = TestDatalogProgram()
     program.walk(code)
-    with pytest.raises(RecursiveProgramError):
+    with pytest.raises(UnsupportedProgramError) as error:
         flatten_query(views[-1](x), program)
+    assert not isinstance(error.value, RecursiveProgramError)
 
 
 def test_incorrect_program():
