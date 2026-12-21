@@ -726,8 +726,8 @@ Unreleased
 **Bug fixes:**
 
 - ``selection`` and ``selection_columns`` of an empty relational algebra set
-  keep its arity (pandas and polars backends): a second selection on the empty
-  result used to give a set of arity 0.
+  keep its arity (pandas and polars backends): a selection on an empty unnamed
+  set used to give a set of arity 0.
 
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
