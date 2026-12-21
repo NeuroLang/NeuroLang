@@ -923,6 +923,17 @@ def flatten_query(query, program, opaque=frozenset()):
         raise UnsupportedProgramError(
             "Only program with an intentional database are supported"
         )
+    if not opaque:
+        idb = program.intensional_database()
+        reachable = reachable_code([
+            idb[functor].formulas[0] for functor in {
+                atom.functor for atom in extract_logic_atoms(query)
+            } & idb.keys()
+        ], program)
+        if any(recursive_components(reachable.formulas)):
+            raise RecursiveProgramError(
+                "Flattening of recursive programs is not supported."
+            )
     try:
         res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
         res = SimplifyFlatQuery().walk(res)

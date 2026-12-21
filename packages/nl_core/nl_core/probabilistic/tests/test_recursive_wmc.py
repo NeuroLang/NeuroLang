@@ -13,7 +13,9 @@ from nl_expr.logic import Conjunction, Implication, Negation, Union
 
 pytest.importorskip("pysdd")
 
-from ...datalog.expression_processing import flatten_query  # noqa: E402
+from ...datalog.expression_processing import (  # noqa: E402
+    FlattenQueryInNonRecursiveUCQ, flatten_query
+)
 from ...datalog.instance import MapInstance  # noqa: E402
 from .. import dalvi_suciu_lift  # noqa: E402
 from .. import small_dichotomy_theorem_based_solver  # noqa: E402
@@ -188,8 +190,12 @@ def test_chase_that_does_not_converge_in_the_iterations_allowed(monkeypatch):
     ],
     ids=["small_dichotomy", "dalvi_suciu", "flatten_query"]
 )
-def test_lifted_solvers_decline_recursive_predicates(solver):
+def test_lifted_solvers_decline_recursive_predicates(solver, monkeypatch):
+    def refuse_to_walk(*args):
+        raise AssertionError("The query was walked.")
+
     program = CPLogicProgram()
     program.walk(Union(PATH_RULES))
+    monkeypatch.setattr(FlattenQueryInNonRecursiveUCQ, "walk", refuse_to_walk)
     with pytest.raises(RecursiveProgramError):
         solver(Implication(ans(x, y), path(x, y)), program)
