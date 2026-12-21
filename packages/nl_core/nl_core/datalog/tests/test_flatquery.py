@@ -23,25 +23,6 @@ from ..expression_processing import (
 )
 
 
-@pytest.fixture
-def recursion_limit():
-    """
-    For some unknown reason, pytest sets the recursionlimit to 10000
-    when running the tests, which is causing some issues
-    (`Segmentation fault`) when the flatten_query function raises a
-    RecursionError as is the case in `test_flatten_recursive`.
-    To avoid issues, we set the recursionlimit to 1000 (the default value
-    in python) with this fixture.
-    """
-    import sys
-
-    previous_limit = sys.getrecursionlimit()
-    recursion_limit = 1000
-    sys.setrecursionlimit(recursion_limit)
-    yield recursion_limit
-    sys.setrecursionlimit(previous_limit)
-
-
 EQ = Constant(operator.eq)
 
 P = Symbol("P")
@@ -242,10 +223,27 @@ def test_flatten_declines_the_recursive_predicates_which_are_not_opaque():
     assert flatten_query(S(x), program, {R, Q}) == Conjunction((R(x), Q(x)))
 
 
+def test_flatten_ignores_the_recursion_below_an_opaque_predicate():
+    T = Symbol("T")
+    code = Union(
+        (
+            Implication(T(x), Conjunction((P(x, y), T(y)))),
+            Implication(R(x), T(x)),
+            Implication(S(x), Conjunction((R(x), Z(x)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    assert flatten_query(S(x), program, {R}) == Conjunction((R(x), Z(x)))
+    with pytest.raises(RecursiveProgramError, match="T"):
+        flatten_query(S(x), program)
+
+
 def test_flatten_non_recursive_views_deeper_than_the_walker_can_go(
     recursion_limit
 ):
-    views = [Symbol(f"V{i}") for i in range(2 * recursion_limit // 5)]
+    # the walker takes about three frames for each view
+    views = [Symbol(f"V{i}") for i in range(recursion_limit // 2)]
     code = Union(
         (Implication(views[0](x), Z(x)),)
         + tuple(

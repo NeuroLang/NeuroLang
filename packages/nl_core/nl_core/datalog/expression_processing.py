@@ -484,7 +484,7 @@ def defining_rules(functors, program):
     return list(starts.values())
 
 
-def reachable_code(query, datalog):
+def reachable_code(query, datalog, opaque=frozenset()):
     """Produces the code reachable by a query
 
     Parameters
@@ -493,6 +493,8 @@ def reachable_code(query, datalog):
         Rule to figure out the reachable program from
     datalog : DatalogProgram
         datalog instance containing the EDB and IDB.
+    opaque : set of Symbol
+        Predicates that are not entered: their rules are not reachable.
 
     Returns
     -------
@@ -505,13 +507,13 @@ def reachable_code(query, datalog):
     reachable_code = []
     idb = datalog.intensional_database()
     to_reach = [q.consequent.functor for q in query]
-    reached = set()
-    seen_rules = set()
+    reached = set(opaque)
     while to_reach:
         p = to_reach.pop()
+        if p in reached:
+            continue
         reached.add(p)
         for rule in iter_implications(idb[p]):
-            seen_rules.add(rule)
             reachable_code.append(rule)
             for predicate in extract_logic_atoms(rule.antecedent):
                 functor = predicate.functor
@@ -938,10 +940,8 @@ def flatten_query(query, program, opaque=frozenset()):
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
     opaque : set of Symbol
-        Predicates whose atoms are kept, as if they had no rules. The check
-        for recursion ignores the rules of these predicates but still follows
-        the rules they use, so a recursive predicate reachable only through an
-        opaque one is declined too.
+        Predicates whose atoms are kept, as if they had no rules: the check
+        for recursion does not enter them either.
 
     Returns
     -------
@@ -954,13 +954,13 @@ def flatten_query(query, program, opaque=frozenset()):
         )
     reachable = reachable_code(defining_rules(
         [atom.functor for atom in extract_logic_atoms(query)], program
-    ), program)
-    if any(recursive_components([
-        rule for rule in reachable.formulas
-        if rule.consequent.functor not in opaque
-    ])):
+    ), program, opaque)
+    recursive = set().union(*recursive_components(reachable.formulas))
+    if recursive:
         raise RecursiveProgramError(
-            "Flattening of recursive programs is not supported."
+            "Flattening of recursive programs is not supported, the "
+            "recursive predicates are: "
+            + ", ".join(sorted(predicate.name for predicate in recursive))
         )
     try:
         res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
