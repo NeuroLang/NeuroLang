@@ -459,8 +459,8 @@ def iter_implications(expression):
     """
     Yield the implications of ``expression``.
 
-    ``expression`` is an implication, a union of implications, or anything
-    else, such as None or a constant, which has none.
+    An implication yields itself, a union yields each of its formulas, and
+    anything else, such as None or a constant, yields nothing.
     """
     if isinstance(expression, Implication):
         yield expression
@@ -938,7 +938,10 @@ def flatten_query(query, program, opaque=frozenset()):
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
     opaque : set of Symbol
-        Predicates whose atoms are kept, as if they had no rules.
+        Predicates whose atoms are kept, as if they had no rules. The check
+        for recursion ignores the rules of these predicates but still follows
+        the rules they use, so a recursive predicate reachable only through an
+        opaque one is declined too.
 
     Returns
     -------
