@@ -504,7 +504,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         ],
     ):
         if self.is_empty() or self._container is None:
-            return self  # a selection keeps the arity of an empty set
+            return type(self).create_view_from(self)
         c = self._container
         if _has_sentinel(c):
             c = _strip_sentinel(c)
@@ -561,7 +561,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     def selection_columns(self, select_criteria: Dict[int, int]):
         if self.is_empty() or self._container is None:
-            return self  # a selection keeps the arity of an empty set
+            return type(self).create_view_from(self)
         c = self._container
         if _has_sentinel(c):
             c = _strip_sentinel(c)
