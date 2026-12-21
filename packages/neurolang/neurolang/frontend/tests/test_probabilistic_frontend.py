@@ -21,6 +21,7 @@ from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
+    weighted_model_counting,
 )
 from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
@@ -145,7 +146,7 @@ def test_show_ra_conditional_query_provenance():
         ProbabilisticQuery,
     )
     from nl_core.probabilistic.query_resolution import (
-        _build_probabilistic_program,
+        build_probabilistic_program,
     )
     from nl_core.relational_algebra_provenance import ProvenanceAlgebraSet
     from ..show_ra import ShowRAStratumSolver
@@ -162,7 +163,7 @@ def test_show_ra_conditional_query_provenance():
         Symbol("Z")(x, ProbabilisticQuery(PROB, (x,))),
         Condition(Symbol("P")(x), Symbol("Q")(x)),
     )
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         MapInstance(),
         nl.program_ir.probabilistic_facts(),
         nl.program_ir.probabilistic_choices(),
@@ -2412,7 +2413,6 @@ def test_weighted_model_counting_of_a_choice_occurring_twice(
 ):
     """A probabilistic choice is a single random variable: a selected
     study is the only one selected."""
-    from nl_core.probabilistic import weighted_model_counting
     nl = NeurolangPDL(
         probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
         probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,),
@@ -3544,7 +3544,6 @@ def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     A query a solver declines falls to the next solver, the queries it
     solved are not solved again: the solvers are tried by query.
     """
-    from nl_core.probabilistic import weighted_model_counting
 
     calls = []
 

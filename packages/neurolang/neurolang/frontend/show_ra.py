@@ -9,7 +9,7 @@ import operator
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import AbstractSet
+from typing import AbstractSet, Callable
 
 import numpy as np
 
@@ -19,7 +19,6 @@ from nl_core.datalog.chase import ChaseNaive, ChaseSemiNaive
 from nl_core.datalog.instance import MapInstance
 from nl_core.datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_core.datalog import Implication
-from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expression_walker import ExpressionWalker, add_match
 from nl_expr.expressions import (
     Constant,
@@ -38,8 +37,8 @@ from nl_core.probabilistic.expression_processing import (
 )
 from nl_core.probabilistic.expressions import Condition, ProbabilisticQuery
 from nl_core.probabilistic.query_resolution import (
-    _build_probabilistic_program,
-    _solve_within_language_prob_query,
+    build_probabilistic_program,
+    solve_within_language_prob_query,
     construct_within_language_succ_result,
     lift_solve_marg_query,
     solve_with_first_solver,
@@ -1132,8 +1131,8 @@ class ProbabilisticPlan:
     relation: Expression
     provenance_column: object
     lineage: bool
+    solver: Callable
     rows: dict = field(default_factory=dict)
-    solver: object = None
 
 
 class ShowRAStratumSolver(StratumSolver):
@@ -1200,7 +1199,7 @@ class ShowRAStratumSolver(StratumSolver):
         """
         print("── probabilistic stratum ──")
         engine = self.engine
-        cpl, prob_idb = _build_probabilistic_program(
+        cpl, prob_idb = build_probabilistic_program(
             with_empty_relations(solution, prob_idb, engine.program_ir),
             engine.program_ir.probabilistic_facts(),
             engine.program_ir.probabilistic_choices(),
@@ -1251,7 +1250,7 @@ class ShowRAStratumSolver(StratumSolver):
                 marg_solver = self.engine.probabilistic_marg_solvers[
                     self.engine.probabilistic_solvers.index(plan.solver)
                 ]
-                relation = _solve_within_language_prob_query(
+                relation = solve_within_language_prob_query(
                     cpl, rule, plan.solver, marg_solver
                 )
             else:
@@ -1337,25 +1336,29 @@ class ShowRAStratumSolver(StratumSolver):
         """
         Return the plans of the probabilistic ``queries``, by query.
 
-        As in :meth:`NeurolangPDL._solve_probabilistic_stratum`, each
+        As in :func:`compute_probabilistic_solution`, each
         query is solved by the first of the engine's solvers that does
         not decline it; its :class:`ProbabilisticPlan` holds that solver.
         """
-        solvers = tuple(
+        return {
+            query: solve_with_first_solver(
+                self.solver_pairs,
+                lambda succ_solver, marg_solver: self.query_plan(
+                    query, cpl, succ_solver
+                ),
+            )
+            for query in queries
+        }
+
+    @property
+    def solver_pairs(self):
+        """The (SUCC, MARG) solver pairs of the engine, by priority."""
+        return tuple(
             zip(
                 self.engine.probabilistic_solvers,
                 self.engine.probabilistic_marg_solvers,
             )
         )
-        return {
-            query: solve_with_first_solver(
-                solvers,
-                lambda succ_solver, marg_solver: self.query_plan(
-                    query, cpl, succ_solver
-                ),
-            )[1]
-            for query in queries
-        }
 
     def run_postprobabilistic(self, solution, postprob_idb):
         """
@@ -1444,15 +1447,12 @@ class ShowRAStratumSolver(StratumSolver):
         the unevaluated RA plan. The rule is solved by the first of the
         engine's solvers that can.
         """
-        solvers = self.engine.probabilistic_solvers
-        for succ_solver in solvers:
-            try:
-                return self._unevaluated_provenance_set(
-                    rule, cpl, succ_solver
-                )
-            except UnsupportedSolverError:
-                if succ_solver == solvers[-1]:
-                    raise
+        return solve_with_first_solver(
+            self.solver_pairs,
+            lambda succ_solver, marg_solver: (
+                self._unevaluated_provenance_set(rule, cpl, succ_solver)
+            ),
+        )
 
     def query_plan(self, rule, cpl, succ_solver):
         """
@@ -1489,7 +1489,7 @@ class ShowRAStratumSolver(StratumSolver):
         if is_within_language_prob_query(rule):
             query = within_language_succ_query_to_intensional_rule(rule)
             if isinstance(rule.antecedent, Condition):
-                # As in the solver (_solve_within_language_prob_query), a
+                # As in the solver (solve_within_language_prob_query), a
                 # conditional query goes through the MARG solver, which
                 # splits it into joint and conditioning SUCC queries and
                 # does not run the RA solver on them.

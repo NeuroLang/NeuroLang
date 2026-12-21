@@ -383,6 +383,14 @@ def test_wmc_plans_are_lineage_plans(capsys):
     assert "person(x) ‹2 rows›" in out
 
 
+MIXED_SOLVERS = (
+    KNOWING
+    + "picking(x, PROB) :- chosen(x), person(x).\n"
+    + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
+    + "ans(x, q, r) :- both(x, q, r)."
+)
+
+
 def test_probabilistic_queries_show_the_solver_solving_each(capsys):
     """
     Check that each query of a stratum shows the solver solving it.
@@ -390,12 +398,7 @@ def test_probabilistic_queries_show_the_solver_solving_each(capsys):
     As in the evaluation, a query the small dichotomy solver can solve is
     solved by it, whatever the others of its stratum need (here WMC).
     """
-    program = (
-        KNOWING
-        + "picking(x, PROB) :- chosen(x), person(x).\n"
-        + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
-        + "ans(x, q, r) :- both(x, q, r)."
-    )
+    program = MIXED_SOLVERS
     out = show_ra_output(capsys, program, engine=knows_engine())
     assert out.count("[solver: weighted model counting") == 1
     assert out.count("[solver: small dichotomy theorem") == 1
@@ -666,6 +669,17 @@ def test_analyze_probabilistic_rows_match_evaluation(program, capsys):
     ]
     assert final[-1].endswith(f"‹{expected} rows›")
     assert "σ[p > 0.0] ‹" in out
+
+
+def test_analyze_mixed_solvers_rows_match_evaluation(capsys):
+    """Check analyzing queries of different solvers evaluates them all."""
+    expected = len(
+        knows_engine().execute_datalog_program(MIXED_SOLVERS)["ans"]
+    )
+    out = show_ra_output(
+        capsys, MIXED_SOLVERS, show_ra=ANALYZE, engine=knows_engine()
+    )
+    assert out.endswith(f"‹{expected} row{'s' * (expected != 1)}›\n")
 
 
 def test_analyze_conditional_parts_rows(capsys):

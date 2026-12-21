@@ -1,3 +1,4 @@
+import functools
 import logging
 import operator
 import typing
@@ -250,7 +251,7 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         return impl.consequent.probability.functor
 
 
-def _solve_within_language_prob_query(
+def solve_within_language_prob_query(
     cpl: CPLogicProgram,
     rule: Implication,
     succ_prob_solver: typing.Callable,
@@ -288,17 +289,18 @@ def solve_with_first_solver(solvers, solve):
 
     Returns
     -------
-    (callable, object)
-        the SUCC solver that solved the query, and the result.
-        The error of the last solver is raised when all decline.
+    object
+        the result of ``solve`` for the first solvers that do not
+        decline. The error of the last solver is raised when all
+        decline.
     """
     for succ_solver, marg_solver in solvers[:-1]:
         try:
-            return succ_solver, solve(succ_solver, marg_solver)
+            return solve(succ_solver, marg_solver)
         except UnsupportedSolverError:
             pass
     succ_solver, marg_solver = solvers[-1]
-    return succ_solver, solve(succ_solver, marg_solver)
+    return solve(succ_solver, marg_solver)
 
 
 def compute_probabilistic_solution(
@@ -310,10 +312,22 @@ def compute_probabilistic_solution(
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
 ):
-    """Solve each query with the first of ``solvers``, pairs of a SUCC
-    and a MARG solver, that does not decline it."""
+    """
+    Solve each probabilistic query with the first solver that does not
+    decline it.
+
+    Parameters
+    ----------
+    solvers : sequence of (callable, callable)
+        pairs of a SUCC and a MARG solver, by order of priority.
+
+    Returns
+    -------
+    MapInstance
+        the solution of each query.
+    """
     solution = MapInstance()
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         det_edb,
         pfact_db,
         pchoice_edb,
@@ -323,12 +337,10 @@ def compute_probabilistic_solution(
     )
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
-            _, relation = solve_with_first_solver(
+            relation = solve_with_first_solver(
                 solvers,
-                lambda succ_solver, marg_solver: (
-                    _solve_within_language_prob_query(
-                        cpl, rule, succ_solver, marg_solver
-                    )
+                functools.partial(
+                    solve_within_language_prob_query, cpl, rule
                 ),
             )
             solution[rule.consequent.functor] = Constant[AbstractSet](
@@ -454,7 +466,7 @@ def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
         )
 
 
-def _build_probabilistic_program(
+def build_probabilistic_program(
     det_edb,
     pfact_db,
     pchoice_edb,
