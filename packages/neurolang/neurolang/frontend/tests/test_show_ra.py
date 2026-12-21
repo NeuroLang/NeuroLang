@@ -673,9 +673,7 @@ def test_analyze_probabilistic_rows_match_evaluation(program, capsys):
 
 def test_analyze_mixed_solvers_rows_match_evaluation(capsys):
     """Check analyzing queries of different solvers evaluates them all."""
-    expected = len(
-        knows_engine().execute_datalog_program(MIXED_SOLVERS)["ans"]
-    )
+    expected = len(knows_engine().execute_datalog_program(MIXED_SOLVERS))
     out = show_ra_output(
         capsys, MIXED_SOLVERS, show_ra=ANALYZE, engine=knows_engine()
     )
