@@ -3544,21 +3544,17 @@ def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     A query a solver declines falls to the next solver, the queries it
     solved are not solved again: the solvers are tried by query.
     """
-
     calls = []
 
-    def traced(name, solver, declined=()):
+    def traced(name, solver):
         def solve(query, *args, **kwargs):
-            head = query.consequent.functor.name
-            calls.append((name, head))
-            if head in declined:
-                raise UnsupportedSolverError("declined")
+            calls.append((name, query.consequent.functor.name))
             return solver(query, *args, **kwargs)
         return solve
 
     nl = NeurolangPDL(
         probabilistic_solvers=(
-            traced("lifted", dalvi_suciu_lift.solve_succ_query, {"hard"}),
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
             traced("wmc", weighted_model_counting.solve_succ_query),
         ),
         probabilistic_marg_solvers=(

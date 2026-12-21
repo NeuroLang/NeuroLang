@@ -1120,11 +1120,11 @@ class ProbabilisticPlan:
         whether ``relation`` is a lineage plan, whose provenance is
         compiled to compute the probabilities, rather than a plan
         computing them.
+    solver : callable
+        probabilistic solver that gives the plan.
     rows : dict
         number of rows each node of ``relation`` produced, by ``id`` of
         the node (``analyze`` mode only).
-    solver : callable
-        the probabilistic solver the plan is that of.
 
     """
 
@@ -1289,9 +1289,7 @@ class ShowRAStratumSolver(StratumSolver):
                 rule, plans[rule], cpl, dict(fresh_map)
             )
 
-    def print_probabilistic_plan(
-        self, rule, plan, cpl, fresh_map=None
-    ):
+    def print_probabilistic_plan(self, rule, plan, cpl, fresh_map=None):
         """
         Print the plan ``plan`` of the query ``rule``, with its solver.
 
@@ -1342,23 +1340,11 @@ class ShowRAStratumSolver(StratumSolver):
         """
         return {
             query: solve_with_first_solver(
-                self.solver_pairs,
-                lambda succ_solver, marg_solver: self.query_plan(
-                    query, cpl, succ_solver
-                ),
+                self.engine.probabilistic_solvers,
+                lambda solver: self.query_plan(query, cpl, solver),
             )
             for query in queries
         }
-
-    @property
-    def solver_pairs(self):
-        """The (SUCC, MARG) solver pairs of the engine, by priority."""
-        return tuple(
-            zip(
-                self.engine.probabilistic_solvers,
-                self.engine.probabilistic_marg_solvers,
-            )
-        )
 
     def run_postprobabilistic(self, solution, postprob_idb):
         """
@@ -1448,10 +1434,8 @@ class ShowRAStratumSolver(StratumSolver):
         engine's solvers that can.
         """
         return solve_with_first_solver(
-            self.solver_pairs,
-            lambda succ_solver, marg_solver: (
-                self._unevaluated_provenance_set(rule, cpl, succ_solver)
-            ),
+            self.engine.probabilistic_solvers,
+            lambda solver: self._unevaluated_provenance_set(rule, cpl, solver),
         )
 
     def query_plan(self, rule, cpl, succ_solver):

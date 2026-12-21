@@ -1,4 +1,3 @@
-import functools
 import logging
 import operator
 import typing
@@ -276,31 +275,14 @@ def _solve_for_probabilistic_rule(
 
 
 def solve_with_first_solver(solvers, solve):
-    """
-    Solve with the first of ``solvers`` that does not decline.
-
-    Parameters
-    ----------
-    solvers : sequence of (callable, callable)
-        pairs of a SUCC and a MARG solver, by order of priority.
-    solve : callable
-        ``solve(succ_solver, marg_solver)`` solves a query, raising
-        :class:`UnsupportedSolverError` when the solvers decline it.
-
-    Returns
-    -------
-    object
-        the result of ``solve`` for the first solvers that do not
-        decline. The error of the last solver is raised when all
-        decline.
-    """
-    for succ_solver, marg_solver in solvers[:-1]:
+    """Return ``solve`` of the first solver not raising
+    :class:`UnsupportedSolverError`; the last one's error propagates."""
+    for solver in solvers[:-1]:
         try:
-            return solve(succ_solver, marg_solver)
+            return solve(solver)
         except UnsupportedSolverError:
             pass
-    succ_solver, marg_solver = solvers[-1]
-    return solve(succ_solver, marg_solver)
+    return solve(solvers[-1])
 
 
 def compute_probabilistic_solution(
@@ -312,20 +294,8 @@ def compute_probabilistic_solution(
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
 ):
-    """
-    Solve each probabilistic query with the first solver that does not
-    decline it.
-
-    Parameters
-    ----------
-    solvers : sequence of (callable, callable)
-        pairs of a SUCC and a MARG solver, by order of priority.
-
-    Returns
-    -------
-    MapInstance
-        the solution of each query.
-    """
+    """Solve each probabilistic query with the first of ``solvers``, pairs of
+    a SUCC and a MARG solver by priority, that does not decline it."""
     solution = MapInstance()
     cpl, prob_idb = build_probabilistic_program(
         det_edb,
@@ -339,8 +309,8 @@ def compute_probabilistic_solution(
         if is_within_language_prob_query(rule):
             relation = solve_with_first_solver(
                 solvers,
-                functools.partial(
-                    solve_within_language_prob_query, cpl, rule
+                lambda pair: solve_within_language_prob_query(
+                    cpl, rule, *pair
                 ),
             )
             solution[rule.consequent.functor] = Constant[AbstractSet](
