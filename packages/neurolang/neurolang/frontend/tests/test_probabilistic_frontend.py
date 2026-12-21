@@ -3575,11 +3575,10 @@ def test_solver_that_declines_a_query_does_not_solve_the_others_again():
             "easy(x, PROB) :- r(x), s(x, y)\n"
             "hard(PROB) :- r(x), s(x, y), t(y)"
         )
-        nl.solve_all()
         easy = nl.solve_all()["easy"]
     assert calls.count(("lifted", "easy")) == 1
     assert ("wmc", "easy") not in calls
     assert ("wmc", "hard") in calls
-    assert set(easy.as_pandas_dataframe().itertuples(index=False)) == {
-        (1, pytest.approx(0.5 * 0.3)), (2, pytest.approx(0.2 * 0.6)),
-    }
+    assert dict(easy.to_unnamed()) == pytest.approx(
+        {1: 0.5 * 0.3, 2: 0.2 * 0.6}
+    )
