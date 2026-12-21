@@ -383,13 +383,12 @@ def test_wmc_plans_are_lineage_plans(capsys):
     assert "person(x) ‹2 rows›" in out
 
 
-def test_probabilistic_stratum_is_solved_by_one_solver(capsys):
+def test_probabilistic_queries_show_the_solver_solving_each(capsys):
     """
-    Check that all queries of a stratum show the solver solving them all.
+    Check that each query of a stratum shows the solver solving it.
 
-    As in the evaluation, a query the small dichotomy solver can solve
-    is solved, with the others of its stratum, by the first solver that
-    solves them all (here WMC).
+    As in the evaluation, a query the small dichotomy solver can solve is
+    solved by it, whatever the others of its stratum need (here WMC).
     """
     program = (
         KNOWING
@@ -398,8 +397,8 @@ def test_probabilistic_stratum_is_solved_by_one_solver(capsys):
         + "ans(x, q, r) :- both(x, q, r)."
     )
     out = show_ra_output(capsys, program, engine=knows_engine())
-    assert out.count("[solver: weighted model counting") == 2
-    assert "small dichotomy" not in out
+    assert out.count("[solver: weighted model counting") == 1
+    assert out.count("[solver: small dichotomy theorem") == 1
     res = knows_engine().execute_datalog_program(program)
     assert len(res) == 1
 
