@@ -1,8 +1,9 @@
 from collections import defaultdict
-from pytest import raises
+from pytest import mark, raises
 
 from .. import expression_walker
 from .. import expressions
+from ..logic import Conjunction
 
 from typing import Callable, AbstractSet, Tuple
 
@@ -278,7 +279,12 @@ def test_rebuilt_expression_does_not_rewalk_walked_arguments():
     ) == F_(f, (S_('w'),))
 
 
-def test_rebuilt_expression_rewalks_expression_left_unchanged_before():
+@mark.parametrize("wrap", [
+    lambda e: F_(e, (S_('z'),)),
+    # The only argument is a tuple
+    lambda e: Conjunction((e,)),
+])
+def test_rebuilt_expression_rewalks_expression_left_unchanged_before(wrap):
     class ResolveSymbols(
         expression_walker.ResolveSymbolMixin,
         expression_walker.ExpressionWalker
@@ -286,7 +292,7 @@ def test_rebuilt_expression_rewalks_expression_left_unchanged_before():
         def __init__(self, symbol_table):
             self.symbol_table = symbol_table
 
-    f, x, y, z = S_('f'), S_('x'), S_('y'), S_('z')
+    f, x, y = S_('f'), S_('x'), S_('y')
     expression = F_(f, (y,))
     walker = ResolveSymbols({})
     assert walker.walk(expression) is expression
@@ -294,4 +300,4 @@ def test_rebuilt_expression_rewalks_expression_left_unchanged_before():
     walker.symbol_table[x] = expression
     walker.symbol_table[y] = C_(1)
 
-    assert walker.walk(F_(x, (z,))) == F_(F_(f, (C_(1),)), (z,))
+    assert walker.walk(wrap(x)) == wrap(F_(f, (C_(1),)))
