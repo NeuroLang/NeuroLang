@@ -1950,6 +1950,8 @@ def test_left_join_without_common_columns_does_not_write_through(ra_module):
 
 def test_discard_does_not_change_a_frozen_copy(ra_module):
     mutable = ra_module.RelationalAlgebraSet([(1, 2), (3, 4)])
+    # Deduplicate first: otherwise hashing the copy gives it a new frame.
+    len(mutable)
     frozen = ra_module.RelationalAlgebraFrozenSet(mutable)
     before = hash(frozen)
 

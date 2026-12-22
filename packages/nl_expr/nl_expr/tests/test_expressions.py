@@ -442,14 +442,15 @@ def test_hash_computed_once_unless_it_can_change():
     hash(expression)
     assert '_hash' not in pickle.loads(pickle.dumps(expression)).__dict__
 
-    # A relation facts are added to, at any depth, is hashed again.
+    # A relation facts are added to, at any depth, is hashed again. It is a
+    # direct argument here: CPython 3.14 keeps the hash of a stored tuple.
     class Growing(set):
         def __hash__(self):
             return len(self)
 
     relation = Growing()
     constant = C_[AbstractSet[int]](relation, verify_type=False)
-    expression = F_(S_('f'), (F_(S_('g'), (constant,)),))
+    expression = logic.Negation(logic.Negation(constant))
     before = hash(expression)
     relation.add(1)
     assert hash(expression) != before

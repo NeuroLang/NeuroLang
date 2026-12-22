@@ -1102,10 +1102,11 @@ Unreleased
   (*Using NeuroLang online*) is new, and the install page now sets up the
   query assistant.
 
-- Expressions: the hash of an expression is computed once, unless it holds a
-  relation that facts are added to, and is not pickled; a subclass check of a
-  parametrised class, as in ``isinstance(x, Constant[AbstractSet])``, is kept
-  in that class, rather than in a cache of 128 entries shared by all classes.
+- Expressions: the hash of an expression is computed once and is not pickled;
+  an expression does not cache the hash when it holds a relation that facts
+  are added to. A subclass check of a parametrised class, as in
+  ``isinstance(x, Constant[AbstractSet])``, is kept in that class, rather than
+  in a cache of 128 entries shared by all classes.
   ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
   the one walked. Discarding from a pandas relational algebra set no longer
   changes the sets sharing its rows.
