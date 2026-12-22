@@ -218,7 +218,9 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     def __contains__(self, element):
         element = self._normalise_element(element)
-        if self.is_empty() or self.is_dee() or len(element) != self.arity:
+        if self.is_dee():
+            res = len(element) == 0
+        elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
             col = True

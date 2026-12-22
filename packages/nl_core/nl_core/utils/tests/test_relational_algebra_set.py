@@ -1946,3 +1946,14 @@ def test_left_join_without_common_columns_does_not_write_through(ra_module):
     assert joined.columns == ("x", "y")
     assert left.columns == ("x",)
     assert set(left) == {(1,), (2,)}
+
+
+def test_relation_without_columns_contains_the_empty_tuple(ra_module):
+    for cls in (
+        ra_module.RelationalAlgebraFrozenSet,
+        ra_module.NamedRelationalAlgebraFrozenSet,
+    ):
+        assert () in cls.dee()
+        assert ("a",) not in cls.dee()
+        assert () not in cls.dum()
+

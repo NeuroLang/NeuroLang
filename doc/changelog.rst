@@ -17,6 +17,12 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Bug fixes:**
+
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
+
 **New features:**
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of

@@ -398,6 +398,10 @@ class DesambiguateQuantifiedVariables(LogicExpressionWalker):
             )
         walked = []
         rest = list(formulas)
+        # the first formula has none before it to freshen it apart
+        rest[0] = FreshenVariablesWhenQuantified(
+            free_variables[1]
+        ).walk(rest[0])
         while len(rest) > 1:
             walked.append(self.walk(rest[0]))
             avoided = (
@@ -457,7 +461,9 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
 
         new_expression = expression.apply(
             head,
-            FreshenVariablesWhenQuantified({head}).walk(body)
+            FreshenVariablesWhenQuantified(
+                set(self.free_variables) | {head}
+            ).walk(body)
         )
         return new_expression
 
