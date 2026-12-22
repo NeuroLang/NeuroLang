@@ -10,7 +10,6 @@ from contextlib import contextmanager
 from functools import WRAPPER_ASSIGNMENTS, lru_cache, wraps
 from itertools import chain
 from warnings import warn
-from weakref import WeakKeyDictionary
 import warnings
 
 from .exceptions import NeuroLangException
@@ -111,9 +110,9 @@ class ParametricTypeClassMeta(type):
             '__parameterized__', False
         )
         obj = super().__new__(cls, name, bases, attributes, **kwargs)
-        # Answers of is_leq_informative for the subclass checks of this
-        # class; it holds no reference of its own to the classes checked.
-        obj._subclass_cache = WeakKeyDictionary()
+        # Answers of the subclass checks of this class; the classes checked
+        # are all kept by __getitem__'s cache.
+        obj._subclass_cache = {}
         return obj
 
     def __repr__(self):
@@ -129,26 +128,21 @@ class ParametricTypeClassMeta(type):
     def __subclasscheck__(self, other):
         if other is self:
             return True
-        elif (
-            isinstance(other, ParametricTypeClassMeta) and
-            other.__parameterized__
+        if not (
+            isinstance(other, ParametricTypeClassMeta)
+            and other.__parameterized__
         ):
-            return self.__subclasscheck__parameterized(other)
-        else:
             return super().__subclasscheck__(other)
-
-    def __subclasscheck__parameterized(self, other):
         if not self.__parameterized__:
             return super().__subclasscheck__(other.__generic_class__)
         answer = self._subclass_cache.get(other)
         if answer is None:
-            answer = issubclass(
-                other.__generic_class__,
-                self.__generic_class__
-            ) and is_leq_informative(
-                other._nl_class_type, self._nl_class_type
+            answer = self._subclass_cache[other] = (
+                issubclass(other.__generic_class__, self.__generic_class__)
+                and is_leq_informative(
+                    other._nl_class_type, self._nl_class_type
+                )
             )
-            self._subclass_cache[other] = answer
         return answer
 
     def __instancecheck__(self, other):
@@ -542,7 +536,8 @@ class Symbol(NonConstant):
     def __getstate__(self):
         # Pickle a tuple instead of a set for _symbols to avoid calling hash
         # upon deserialization
-        state = super().__getstate__()
+        # Not super(): Symbol[int] is a sibling of Symbol, not a subclass.
+        state = Expression.__getstate__(self)
         state["_symbols"] = tuple(self._symbols)
         return state
 

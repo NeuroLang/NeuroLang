@@ -1107,7 +1107,8 @@ Unreleased
   parametrised class, as in ``isinstance(x, Constant[AbstractSet])``, is kept
   in that class, rather than in a cache of 128 entries shared by all classes.
   ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
-  the one walked.
+  the one walked. Discarding from a pandas relational algebra set no longer
+  changes the sets sharing its rows.
   
 **Changes:**
 

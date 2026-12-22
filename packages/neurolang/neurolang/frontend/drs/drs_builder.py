@@ -146,10 +146,10 @@ class DRSBuilder(ExpressionWalker):
     )
     def implication(self, impl):
         drs_ant = impl.antecedent
-        drs_con = impl.consequent
+        consequent = impl.consequent
         drs_con = DRS(
-            tuple(set(drs_con.referents) - set(drs_ant.referents)),
-            drs_con.expressions,
+            tuple(set(consequent.referents) - set(drs_ant.referents)),
+            consequent.expressions,
         )
         return self.walk(Implication(drs_con, drs_ant))
 

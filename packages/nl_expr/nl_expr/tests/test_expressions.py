@@ -456,7 +456,10 @@ def test_hash_computed_once_unless_it_can_change():
 
 
 def test_subclass_checks_cached_per_class():
-    checked = C_[float]
+    class Local(expressions.Constant):
+        pass
+
+    checked = Local[float]
 
     with mock.patch.object(
         expressions, 'is_leq_informative',
@@ -464,5 +467,13 @@ def test_subclass_checks_cached_per_class():
     ) as compared:
         for _ in range(2):
             for arity in range(1, 200):
-                issubclass(C_[Tuple[(int,) * arity]], checked)
+                issubclass(Local[Tuple[(int,) * arity]], checked)
         assert compared.call_count == 199
+
+
+def test_copy_of_parametrised_symbol():
+    symbol = S_[int]('x')
+    assert copy.copy(symbol) == S_('x')
+
+    expression = F_(S_('f'), (symbol,))
+    assert copy.deepcopy(expression) == expression

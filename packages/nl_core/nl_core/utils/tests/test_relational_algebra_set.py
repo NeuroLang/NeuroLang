@@ -1946,3 +1946,14 @@ def test_left_join_without_common_columns_does_not_write_through(ra_module):
     assert joined.columns == ("x", "y")
     assert left.columns == ("x",)
     assert set(left) == {(1,), (2,)}
+
+
+def test_discard_does_not_change_a_frozen_copy(ra_module):
+    mutable = ra_module.RelationalAlgebraSet([(1, 2), (3, 4)])
+    frozen = ra_module.RelationalAlgebraFrozenSet(mutable)
+    before = hash(frozen)
+
+    mutable.discard((1, 2))
+
+    assert len(frozen) == 2
+    assert hash(frozen) == before
