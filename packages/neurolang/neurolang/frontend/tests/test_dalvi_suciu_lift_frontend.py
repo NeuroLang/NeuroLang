@@ -1286,8 +1286,9 @@ def test_self_join_on_tuples_overlapping_deterministic_atoms_select(
 
 
 def test_self_join_with_an_atom_no_deterministic_atom_selects(renamed):
-    """A third atom of ``te``, on any dataset: its tuples overlap those of
-    the other two, none is renamed, and the query is declined."""
+    """A third atom of ``te``, on any dataset, selects its tuples by
+    ``s != 'AD'``, which no other atom takes: the comparison splits the
+    relation and the query is lifted."""
     program = (
         "ans(PROB) :- target('X', g), te(d1, g, 'AD'), organ(d1, 'brain'),"
         " te(d2, g, 'AD'), organ(d2, 'blood'), te(d3, g, s), (s != 'AD')"
@@ -1301,12 +1302,10 @@ def test_self_join_with_an_atom_no_deterministic_atom_selects(renamed):
             for g in ("G1", "G2")
         )
 
-    with pytest.raises(dalvi_suciu_lift.NonLiftableException):
-        _solve(program, {"te": TE}, DETERMINISTIC, LIFTED_ONLY)
-    assert not any(renamed)
-    result = _solve(program, {"te": TE}, DETERMINISTIC, {})
+    result = _solve(program, {"te": TE}, DETERMINISTIC, LIFTED_ONLY)
     expected = _by_enumeration({"te": TE}, satisfies)
     assert result == [pytest.approx(expected)]
+    assert not any(renamed)
 
 
 @pytest.mark.parametrize("d2, lifted", [

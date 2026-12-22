@@ -55,6 +55,7 @@ from nl_expr.logic.transformations import (
     SimplifyTruthValuesMixin,
 )
 from nl_expr.logic.unification import most_general_unifier
+from nl_expr.type_system import is_leq_informative
 from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import AggregatedVariableReplacedByConstantError
 from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
@@ -1110,10 +1111,19 @@ def is_aggregation_predicate(predicate):
     )
 
 
+def is_equality_to_unify(functor):
+    """Whether *functor* is ``==`` as a rule writes it.  One typed from its
+    operands, as a query's, is a condition to check, not a substitution."""
+    return functor == EQ and (
+        is_leq_informative(EQ.type, functor.type)
+        or is_leq_informative(functor.type, EQ.type)
+    )
+
+
 def is_var_equality_to_var_or_const(formula):
     return (
         isinstance(formula, FunctionApplication)
-        and formula.functor == EQ
+        and is_equality_to_unify(formula.functor)
         and len(formula.args) == 2
         and all(isinstance(arg, (Symbol, Constant)) for arg in formula.args)
         and any(isinstance(arg, Symbol) for arg in formula.args)
@@ -1123,7 +1133,7 @@ def is_var_equality_to_var_or_const(formula):
 def is_symb_to_const_equality(formula):
     return (
         isinstance(formula, FunctionApplication)
-        and formula.functor == EQ
+        and is_equality_to_unify(formula.functor)
         and len(formula.args) == 2
         and any(isinstance(arg, Symbol) for arg in formula.args)
         and any(isinstance(arg, Constant) for arg in formula.args)
@@ -1397,7 +1407,7 @@ class CollapseConjunctiveAntecedents(CollapseConjunctions):
 
 def is_to_be_sorted_equality(formula):
     try:
-        is_eq_functor = formula.functor == Constant(operator.eq)
+        is_eq_functor = is_equality_to_unify(formula.functor)
     except (ValueError, AttributeError):
         return False
     return (
@@ -1447,7 +1457,7 @@ def is_inlineable_equality(formula):
     frontend translates to ``eq(x, Constant('value'))``.
     """
     try:
-        is_eq_functor = formula.functor == Constant(operator.eq)
+        is_eq_functor = is_equality_to_unify(formula.functor)
     except (ValueError, AttributeError):
         return False
     return (
