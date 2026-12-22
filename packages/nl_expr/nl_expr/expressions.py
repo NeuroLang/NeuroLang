@@ -457,11 +457,26 @@ class Expression(metaclass=ExpressionMeta):
                 self.__dict__['_hash'] = hash_
         return hash_
 
+    def computed_once(self, compute):
+        """
+        Return ``compute(self)``, computed once for this object and kept
+        with it: not shared with an equal expression, whose symbols may be
+        of other types. *compute* is the key, so it is a function of a
+        module, not one made at each call. It must depend on the arguments
+        alone, and neither they nor its result may be changed afterwards.
+        """
+        results = self.__dict__.setdefault('_computed', {})
+        if compute not in results:
+            results[compute] = compute(self)
+        return results[compute]
+
     def __getstate__(self):
         # The cached hash does not hold in another process (str hashes
-        # differ), nor for a copy whose arguments are then replaced.
+        # differ), nor for a copy whose arguments are then replaced, and
+        # the same goes for what was computed from the arguments.
         state = self.__dict__.copy()
         state.pop('_hash', None)
+        state.pop('_computed', None)
         return state
 
     def __lt__(self, other):
