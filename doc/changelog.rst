@@ -853,6 +853,10 @@ Unreleased
   its own name too. A join of two atoms that both read a shared name is not
   pushed down as one ``SELECT``: each endpoint is asked per atom.
 
+- Symbol table: a symbol whose value changed type after it was stored can be
+  deleted, and assigning it again no longer leaves the old value in the index
+  by type.
+
 **Performance:**
 
 - Weighted model counting can minimise the sentential decision diagram while
