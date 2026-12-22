@@ -138,6 +138,14 @@ def test_TypedSymbolTable():
         stb[S_('s6')] = 5
 
 
+def test_a_key_stored_as_none_can_be_deleted():
+    table = TypedSymbolTable()
+    symbol = S_("a")
+    table[symbol] = None
+    del table[symbol]
+    assert symbol not in table
+
+
 def test_free_variable_wrapping():
     def f(a: int) -> float:
         return 2. * int(a)

@@ -428,4 +428,3 @@ def test_projection_leaves_the_symbols_of_its_operands():
     assert projection._symbols == {collection, item}
     assert collection._symbols == {collection}
     assert item._symbols == {item}
-
