@@ -39,10 +39,7 @@ def conjunction_sharing_rows_plan(conjunction, symbol_table):
     if (
         _too_many(len(formulas)) or
         not _have_the_same_free_variables(formulas) or
-        any(
-            isinstance(e, (Disjunction, Negation))
-            for _, e in expression_iterator(conjunction)
-        )
+        _has_negation_or_disjunction(conjunction)
     ):
         return None
     variables, matrix = ExtractExistentialPrefix().walk(
@@ -76,11 +73,11 @@ def conjunction_sharing_rows_plan(conjunction, symbol_table):
 
 def at_least_sharing_rows_plan(rule, symbol_table):
     """Plan for the query of `_at_least_plan` when a variable `z` of `Y`,
-    rather than `x`, separates `∃x ∃Y ψ(x, Y)`, and `ψ(x, Y)` is `C(z) ∧
-    θ(x, z, Y')`, without a common probabilistic relation, `x` separating
-    `∃x ∃Y' θ(x, z, Y')`, or None: given the rows of `C(z)`, the events of
-    the values of `x` are independent. These are at most those of a
-    deterministic atom of `θ`."""
+    rather than `x`, separates `∃x ∃Y ψ(x, Y)`, and `ψ(x, Y)`, without
+    negation or disjunction, is `C(z) ∧ θ(x, z, Y')`, without a common
+    probabilistic relation, `x` separating `∃x ∃Y' θ(x, z, Y')`, or None:
+    given the rows of `C(z)`, the events of the values of `x` are
+    independent. These are at most those of a deterministic atom of `θ`."""
     parsed = _at_least_copies(rule.antecedent)
     if parsed is None:
         return None
@@ -88,6 +85,8 @@ def at_least_sharing_rows_plan(rule, symbol_table):
     if outside:
         return None
     formula = Conjunction(atoms)
+    if _has_negation_or_disjunction(formula):
+        return None
     for z in sorted(ys, key=lambda v: v.name):
         if not _separates(z, formula, symbol_table):
             continue
@@ -107,6 +106,13 @@ def at_least_sharing_rows_plan(rule, symbol_table):
                 symbol_table
             )
     return None
+
+
+def _has_negation_or_disjunction(formula):
+    return any(
+        isinstance(e, (Disjunction, Negation))
+        for _, e in expression_iterator(formula)
+    )
 
 
 def _too_many(events):
