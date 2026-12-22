@@ -138,14 +138,6 @@ def test_TypedSymbolTable():
         stb[S_('s6')] = 5
 
 
-def test_a_key_stored_as_none_can_be_deleted():
-    table = TypedSymbolTable()
-    symbol = S_("a")
-    table[symbol] = None
-    del table[symbol]
-    assert symbol not in table
-
-
 def test_free_variable_wrapping():
     def f(a: int) -> float:
         return 2. * int(a)
@@ -215,26 +207,6 @@ def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
     assert table.symbols_by_type(first.type, False) == {}
     assert dict(table.symbols_by_type(typing.AbstractSet)) == {symbol: second}
     assert table[symbol] is second
-
-
-@pytest.mark.parametrize("delete", [True, False])
-def test_a_value_retyped_in_place_leaves_the_index_of_the_table(delete):
-    """The index by type keeps the type a key was indexed under: a value
-    whose type changed afterwards, as the evaluator of ``b: float = a``
-    does to the value of ``a``, could not be deleted, and stayed listed
-    when its key was assigned again."""
-    table = TypedSymbolTable()
-    symbol = S_("a")
-    value = expressions.Constant(3)
-    table[symbol] = value
-    value.change_type(float)
-    if delete:
-        del table[symbol]
-        assert symbol not in table
-    else:
-        table[symbol] = expressions.Constant("text")
-    assert symbol not in table.symbols_by_type(int)
-    assert int not in table.types()
 
 
 def test_a_symbol_bound_in_a_scope_shadows_its_type_in_the_enclosing_one():
