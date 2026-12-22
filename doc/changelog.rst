@@ -725,6 +725,14 @@ Unreleased
 
 **Bug fixes:**
 
+- Queries joining predicates defined by one rule per constant, as
+  ``n('a') :- R('a')`` and ``n('b') :- S('b')``, no longer return a wrong
+  probability: a variable equal to two constants makes a conjunction false
+  instead of taking one of them, a union within a conjunction is not
+  rebuilt as a conjunction when equalities are unified, and a comparison of
+  two constants is evaluated before the plan (``'a' != 'a'`` was read as
+  true by the pandas back end).
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as

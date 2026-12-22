@@ -31,6 +31,7 @@ from ..relational_algebra import (
     ExtendedProjection,
     FunctionApplicationListMember,
     Materialise,
+    NamedRelationalAlgebraFrozenSet,
     NaturalJoin,
     Projection,
     PushInSelections,
@@ -587,6 +588,20 @@ class FilterZeroProbability(ExpressionWalker):
             ),
             expression.provenance_column
         )
+
+
+def no_answers(query):
+    """The result of `query` when its body is false: no tuples."""
+    head_var_names = tuple(
+        term.name for term in query.consequent.args
+        if isinstance(term, Symbol)
+    )
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
+            ("_p_",) + head_var_names
+        )),
+        str2columnstr_constant("_p_"),
+    )
 
 
 def generate_provenance_query_solver(

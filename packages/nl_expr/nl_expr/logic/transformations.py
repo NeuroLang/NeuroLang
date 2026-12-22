@@ -124,7 +124,8 @@ class NegationOfTruthValueMixin(PatternWalker):
 class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     """
     Simplify the truth values of a formula by the equivalences
-    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and ∃x ⊥ ≡ ⊥.
+    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and, for the
+    variables of the formulas removed, ∃x φ ≡ φ if x is not free in φ.
     """
 
     @add_match(Conjunction, lambda conjunction: FALSE in conjunction.formulas)
@@ -151,12 +152,13 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
 
     @add_match(ExistentialPredicate)
     def existential(self, existential):
-        """∃x ⊥ ≡ ⊥: the quantifier of a constant is not built by
-        `LogicExpressionWalker`, which rebuilds the quantifier of a body
-        simplified to ⊥, so that the body is simplified here."""
+        """∃x φ ≡ φ if x is not free in φ, as in ⊥: such a quantifier is
+        not built by `LogicExpressionWalker`, which rebuilds the
+        quantifier of a simplified body, so that the body is simplified
+        here."""
         body = self.walk(existential.body)
-        if body == FALSE:
-            return FALSE
+        if existential.head not in extract_logic_free_variables(body):
+            return body
         if body is existential.body:
             return existential
         return self.walk(existential.apply(existential.head, body))

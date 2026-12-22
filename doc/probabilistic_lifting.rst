@@ -984,7 +984,13 @@ Equalities within disjuncts
    The variables an equality makes the same are unified, in each disjunct
    of a union apart, as the equality holds in its disjunct only. A
    disjunct keeps its equalities if unifying them would replace a variable
-   of the query's head, which every disjunct shares.
+   of the query's head, which every disjunct shares. For the same reason a
+   disjunction within a conjunction is left as it is, with the variables
+   that the conjunction makes the same replaced in it. A variable equal to
+   two constants leaves their equality, :math:`x = a \land x = b \equiv
+   x = a \land a = b`, and a comparison of two constants is replaced by its
+   truth value: the rules :math:`n(a) \leftarrow R(a)` and :math:`m(b)
+   \leftarrow S(b)` make :math:`\exists x\, (n(x) \land m(x))` false.
 
 
 Checks
@@ -2648,7 +2654,12 @@ Rewriting of the choices
    their classes, closed by transitivity, are unified, a variable with the
    constant of its class. A class with two different constants has no
    solution, so the conjunction is false, and so is a disjunction all of
-   whose disjuncts are; a false disjunct is dropped.
+   whose disjuncts are; a false disjunct is dropped. Substituting equals
+   for equals under the equalities of a conjunction is an equivalence for
+   each of its conjuncts, disjunctions included, whose own equalities hold
+   in their disjuncts and are not used outside them. A quantifier left
+   without its variable is removed, :math:`\exists x\, \varphi \equiv
+   \varphi`, as the domain is not empty (``SimplifyTruthValuesMixin``).
 
    A ground conjunct :math:`C(\bar a)` decides the atoms of :math:`C`
    elsewhere in its conjunction (``ChoicesGivenAsserted``). In a world

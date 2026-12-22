@@ -519,7 +519,7 @@ def lift_optimization_for_choice_predicates(query, program):
             unified_conj = GuaranteeConjunction().walk(unified_antecedent)
             # The atoms of the choice not unified into one are different
             # tuples, which are not true together
-            if sum(
+            if FALSE in unified_conj.formulas or sum(
                 getattr(formula, "functor", None) == functor
                 for formula in unified_conj.formulas
             ) > 1:

@@ -934,7 +934,23 @@ def flatten_query(query, program):
     return res
 
 
-class SimplifyFlatQuery(SimplifyTruthValuesMixin, RemoveTrivialOperations):
+class ComparisonOfConstantsMixin(PatternWalker):
+    @add_match(
+        FunctionApplication(Constant, (Constant, Constant)),
+        lambda comparison: comparison.functor.value in COMPARISONS
+    )
+    def comparison_of_constants(self, comparison):
+        """A comparison of constants, as `x = 'a'` with the query's `'a'`
+        for the head variable `x`, is true or false."""
+        left, right = comparison.args
+        return TRUE if comparison.functor.value(left.value, right.value) \
+            else FALSE
+
+
+class SimplifyFlatQuery(
+    ComparisonOfConstantsMixin, SimplifyTruthValuesMixin,
+    RemoveTrivialOperations
+):
     """`RemoveTrivialOperations`, also removing the truth values the
     comparisons of constants give, ⊤ ∧ φ ≡ φ, ⊥ ∧ φ ≡ ⊥, ⊥ ∨ φ ≡ φ."""
 
@@ -988,17 +1004,6 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         row = tuple(arg.value for arg in atom.args)
         return TRUE if row in relation else FALSE
 
-    @add_match(
-        FunctionApplication(Constant, (Constant, Constant)),
-        lambda comparison: comparison.functor.value in COMPARISONS
-    )
-    def comparison_of_constants(self, comparison):
-        """A comparison of constants, as `x = 'a'` with the query's `'a'`
-        for the head variable `x`, is true or false."""
-        left, right = comparison.args
-        return TRUE if comparison.functor.value(left.value, right.value) \
-            else FALSE
-
     @add_match(FunctionApplication(Constant, ...))
     def builtin_application(self, fa):
         return fa
@@ -1043,9 +1048,8 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
             constant = next(
                 arg for arg in equality.args if isinstance(arg, Constant)
             )
-            if symbol in symb_to_const:
+            if symb_to_const.setdefault(symbol, constant) != constant:
                 return False
-            symb_to_const[symbol] = constant
         return True
 
     @add_match(Conjunction)
@@ -1059,10 +1063,9 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
                 new_formulas += new_formula.formulas
             else:
                 new_formulas += (new_formula,)
-        if len(new_formulas) > 0:
-            res = Conjunction(tuple(new_formulas))
-        else:
-            res = new_formulas[0]
+        res = Conjunction(new_formulas)
+        if not self._check_compatibility_symb_to_const_eqs(res):
+            return FALSE
         return res
 
     @add_match(Negation(FunctionApplication))
@@ -1146,6 +1149,19 @@ class RemoveDuplicatedAntecedentPredicates(PatternWalker):
         )
 
 
+class ExtractConjunctPredicates(elp.ExtractLogicPredicates):
+    """The predicates of a conjunction, a disjunction in it being one of
+    them: what holds in a disjunct does not hold in the conjunction."""
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return OrderedSet([expression])
+
+
+def conjunct_predicates(expression):
+    return ExtractConjunctPredicates().walk(expression)
+
+
 class UnifyVariableEqualitiesMixin(PatternWalker):
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Disjunction),
@@ -1171,7 +1187,8 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
                 else disjunct
             )
         return Implication(
-            implication.consequent, Disjunction(tuple(disjuncts))
+            implication.consequent,
+            SimplifyFlatQuery().walk(Disjunction(tuple(disjuncts)))
         )
 
     @add_match(
@@ -1186,25 +1203,35 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
         )
         and any(
             is_var_equality_to_var_or_const(formula)
-            for formula in extract_logic_predicates(implication.antecedent)
+            for formula in conjunct_predicates(implication.antecedent)
         ),
     )
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
         replacer = ReplaceSymbolWalker(substitutions)
+        # An equality is left if a variable equals two constants, as
+        # 'a' = 'b', which is false.
         antecedent = Conjunction(
             tuple(
                 formula
-                for formula in extract_logic_predicates(implication.antecedent)
-                if not is_var_equality_to_var_or_const(formula)
+                for formula in map(
+                    replacer.walk,
+                    conjunct_predicates(implication.antecedent)
+                )
+                if not (
+                    isinstance(formula, FunctionApplication) and
+                    formula.functor == EQ and
+                    formula.args[0] == formula.args[1]
+                )
             )
         )
-        antecedent = replacer.walk(antecedent)
         if len(antecedent.formulas) == 0:
             antecedent = TRUE
         else:
-            antecedent = remove_conjunction_duplicates(antecedent)
+            antecedent = SimplifyFlatQuery().walk(
+                remove_conjunction_duplicates(antecedent)
+            )
         consequent = replacer.walk(implication.consequent)
         self._check_no_agg_var_replaced_by_const(
             implication.consequent, consequent
@@ -1235,7 +1262,7 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_variable_equalities(expression):
         equality_predicates = set(
             predicate
-            for predicate in extract_logic_predicates(expression)
+            for predicate in conjunct_predicates(expression)
             if is_var_equality_to_var_or_const(predicate)
         )
         eq_sets = list()
