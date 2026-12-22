@@ -95,14 +95,15 @@ The main sections are:
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 
-    ``sdd_minimization`` (``True``)
+    ``sdd_minimization`` (``False``)
         Weighted model counting reorders the variables of the sentential
         decision diagram while it compiles it, when the diagram grows.  The
-        probabilities are the same; on a query that cannot be lifted, such as
-        ``PROB() :- r(x), s(x, y), t(y)``, the diagram is otherwise
-        exponential in the number of tuples.  Turn it off for queries whose
-        diagrams stay small, where the search for the order only costs time.
-        Recursive queries are not affected.
+        probabilities are the same.  Turn it on for a Boolean query that
+        cannot be lifted, such as ``ans(PROB) :- r(x), s(x, y), t(y)``,
+        whose diagram is otherwise exponential in the number of tuples.
+        With several answers, which share tuples, the search for the order
+        can make a query much slower, minutes instead of a fraction of a
+        second.
 
 ``[ONTOLOGIES]``
     ``max_rewritings``

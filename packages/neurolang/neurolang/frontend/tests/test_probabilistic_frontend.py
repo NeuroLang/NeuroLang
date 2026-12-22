@@ -3579,7 +3579,7 @@ def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     )
 
 
-def test_sdd_minimization_does_not_change_the_probabilities():
+def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     """Weighted model counting gives the same probabilities whether or not
     it minimises the decision diagram while compiling it."""
     from nl_expr.config import config
@@ -3591,6 +3591,16 @@ def test_sdd_minimization_does_not_change_the_probabilities():
         + [(rng.uniform(), int(rng.integers(10)), i) for i in range(10)],
         "t": [(rng.uniform(), i) for i in range(10)],
     }
+    created = []
+    sdd_manager = weighted_model_counting.sdd.SddManager
+
+    def recording_manager(**kwargs):
+        created.append(kwargs["auto_gc_and_minimize"])
+        return sdd_manager(**kwargs)
+
+    monkeypatch.setattr(
+        weighted_model_counting.sdd, "SddManager", recording_manager
+    )
     previous = config.get("PROBABILISTIC_SOLVER", "sdd_minimization")
     probabilities = {}
     try:
@@ -3613,6 +3623,7 @@ def test_sdd_minimization_does_not_change_the_probabilities():
             probabilities[minimize] = [tuple(row) for row in result]
     finally:
         config.set("PROBABILISTIC_SOLVER", "sdd_minimization", previous)
+    assert created == [False, True]
     assert probabilities["True"] == [
         pytest.approx(row) for row in probabilities["False"]
     ]
