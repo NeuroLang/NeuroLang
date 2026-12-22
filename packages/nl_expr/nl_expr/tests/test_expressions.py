@@ -477,6 +477,26 @@ def test_copy_of_parametrised_symbol():
     assert copy.deepcopy(expression) == expression
 
 
+def test_constant_type_verified_once():
+    with mock.patch.object(
+        expressions, 'type_validation_value',
+        wraps=expressions.type_validation_value
+    ) as verified:
+        C_(1)
+        C_[AbstractSet](frozenset())
+    assert verified.call_count == 2
+
+
+def test_included_functions_constants_kept():
+    class Solver(Evaluator):
+        def function_double(self, x: int) -> int:
+            return 2 * x
+
+    solver = Solver()
+    double = solver.included_functions['double']
+    assert solver.included_functions['double'] is double
+
+
 def test_a_failed_assignment_keeps_the_symbol_and_its_place():
     from ..typed_symbol_table import TypedSymbolTable
 

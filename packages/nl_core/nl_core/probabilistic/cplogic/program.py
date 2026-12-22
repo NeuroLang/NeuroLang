@@ -97,9 +97,8 @@ class CPLogicMixin(PatternWalker):
         }
 
     def _get_pred_symbs(self, set_symb):
-        return self.symbol_table.get(
-            set_symb, Constant[typing.AbstractSet](set())
-        ).value
+        constant = self.symbol_table.get(set_symb)
+        return set() if constant is None else constant.value
 
     def not_relations(self):
         return (
