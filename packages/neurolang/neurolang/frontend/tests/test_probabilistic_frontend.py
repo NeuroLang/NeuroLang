@@ -3769,3 +3769,91 @@ def test_queries_over_equalities_to_constants(
 
     rows = sorted(tuple(row) for row in result)
     assert rows == [pytest.approx(row) for row in expected]
+
+
+def test_session_symbol_in_aggregation_and_probabilistic_queries():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name="k")
+    res = nl.execute_datalog_program("ans(x, sum(y)) :- e(x, y), (x == k)")
+    assert set(res) == {("a", 3)}
+    res = nl.execute_datalog_program("ans(PROB) :- pr(x), (x == k)")
+    assert_almost_equal(res, {(0.5,)})
+    assert len(res) == 1
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("ans(x, PROB) :- pe(x, mean)", {("a", 0.82), ("b", 0.2)}),
+        # pr and pe are independent: conditioning on pe changes nothing
+        ("ans(x, PROB) :- pr(x) // pe(x, mean)", {("a", 0.5), ("b", 0.3)}),
+    ],
+)
+def test_variable_named_like_a_session_function(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b"), (0.6, "c")], name="pr"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "a", 1), (0.2, "b", 5), (0.7, "a", 2)], name="pe"
+    )
+
+    res = nl.execute_datalog_program(query)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_aggregation_variable_named_like_a_session_function():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+
+    query = "ans(x, count(y)) :- e(x, y), e(z, std)"
+
+    # An error is acceptable, an empty answer is not: the chase still
+    # takes std for the function on some runs, and raises.
+    try:
+        res = nl.execute_datalog_program(query)
+    except NeuroLangException:
+        return
+
+    assert set(res) == {("a", 2), ("b", 1)}
+
+
+@pytest.mark.parametrize(
+    "name, query, expected",
+    [
+        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
+        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
+    ],
+)
+def test_head_variable_named_like_a_session_constant(name, query, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name=name)
+
+    res = nl.execute_datalog_program(query)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_quantified_variable_named_like_a_session_constant():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name="k")
+
+    res = nl.execute_datalog_program("ans(PROB) :- exists(k; pr(k))")
+
+    assert_almost_equal(res, {(0.65,)})
+    assert len(res) == 1

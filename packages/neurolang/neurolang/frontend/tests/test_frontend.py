@@ -1843,3 +1843,24 @@ def test_rows_of_a_head_with_a_repeated_variable_are_not_lost():
         ("a", "a"), ("b", "b"), ("c", "c"), ("a", "b"), ("b", "a")
     }
 
+
+@pytest.mark.parametrize(
+    "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
+)
+def test_aggregate_a_variable_of_a_region_point(frontend_class):
+    """A variable of the point stays in the tuple of ``contains`` when the
+    rule's variables are resolved."""
+    neurolang = frontend_class()
+    neurolang.add_symbol(contains, name="contains")
+    region1 = ExplicitVBR(np.array([[1, 0, 0], [1, 1, 0]]), np.eye(4))
+    region2 = ExplicitVBR(np.array([[2, 0, 0]]), np.eye(4))
+    neurolang.add_tuple_set(
+        [("A", region1), ("B", region2)], name="atlas"
+    )
+
+    res = neurolang.execute_datalog_program(
+        "p(l, max(i)) :- atlas(l, r), contains(r, (i, j, k))\n"
+        "ans(l, i) :- p(l, i)"
+    )
+
+    assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}

@@ -606,6 +606,13 @@ class Constant(Expression):
             self.__init_callable_formula__(value, auto_infer_type)
         elif auto_infer_type and self.type is Unknown:
             self.__auto_infer_type__()
+        elif isinstance(self.value, tuple):
+            # a tuple of a given type holds the variables of its elements,
+            # also when a walker rebuilds it with other ones
+            self._symbols = set().union(*(
+                element._symbols for element in self.value
+                if isinstance(element, Expression)
+            ))
         if not self.__verify_type__(self.value, self.type):
             raise NeuroLangTypeException(
                 "The value %s does not correspond to the type %s" %
