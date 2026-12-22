@@ -24,6 +24,9 @@ Unreleased
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
+- Equalities between variables, two equalities of one variable and false
+  conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+
 **New features:**
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of

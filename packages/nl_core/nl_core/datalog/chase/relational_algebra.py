@@ -423,6 +423,8 @@ class ChaseNamedRelationalAlgebraMixin:
                         rule = ReplaceSymbolWalker(
                             {equality.args[0]: equality.args[1]}
                         ).walk(rule)
+                    # the positions left are those of the previous rule
+                    break
         return rule
 
     @staticmethod

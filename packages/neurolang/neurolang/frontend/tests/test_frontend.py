@@ -1845,6 +1845,66 @@ def test_rows_of_a_head_with_a_repeated_variable_are_not_lost():
 
 
 @pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(x) :- (x == y), (y == z), t(z), u(z)",
+            {("a",)},
+        ),
+    ],
+)
+def test_equalities_between_variables_in_the_chase(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize("constraint", [False, True])
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(x) :- u(x), (1 == 2)\nans(x) :- p(x), t(x)",
+        "q(x) :- u(x), (x == 'a'), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), u(y), (x == y), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), (1 == 2)\nans(x) :- q(x)",
+    ],
+)
+def test_a_false_condition_gives_no_row(program, constraint):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("a",)], name="t")
+    if constraint:
+        with nl.environment as e:
+            nl.add_constraint(e.zz1[e.x], e.zz2[e.x])
+    assert set(nl.execute_datalog_program(program)) == set()
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- u(x), (y == 'a'), (y == 'b')", set()),
+        ("ans(x) :- u(x), (y == 'a'), (y == 'a')", {("a",), ("b",)}),
+        ("ans(x) :- b(x), (x == True)", {(True,)}),
+    ],
+)
+def test_repeated_equalities_and_truth_values(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([(True,), (False,)], name="b")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_comparison_with_a_boolean_constant():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(True,), (False,)], name="b")
+
+    res = nl.execute_datalog_program("ans(x) :- b(x), (x != True)")
+
+    assert set(res) == {(False,)}
+
+
+@pytest.mark.parametrize(
     "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
 )
 def test_aggregate_a_variable_of_a_region_point(frontend_class):
