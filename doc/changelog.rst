@@ -1101,6 +1101,13 @@ Unreleased
   guide to *Serving the REPL*. A page for guests of the online server
   (*Using NeuroLang online*) is new, and the install page now sets up the
   query assistant.
+
+- Expressions: the hash of an expression is computed once, unless it holds a
+  relation that facts are added to, and is not pickled; a subclass check of a
+  parametrised class, as in ``isinstance(x, Constant[AbstractSet])``, is kept
+  in that class for as long as the class checked exists, rather than in a
+  cache of 128 entries shared by all classes.  ``ReplaceFreeSymbolWalker``
+  returns a new quantifier instead of changing the one walked.
   
 **Changes:**
 

@@ -1,6 +1,10 @@
+import copy
+import gc
 import inspect
 import operator as op
+import weakref
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
+from unittest import mock
 
 import pickle
 import pytest
@@ -419,3 +423,57 @@ def test_a_failed_assignment_keeps_the_symbol_and_its_place():
     assert table[expressions.Symbol("a")] == expressions.Constant(1)
     table[expressions.Symbol("a")] = expressions.Constant(4)
     assert [s.name for s in table] == ["a", "b"]  # a keeps its place
+
+
+def test_hash_computed_once_unless_it_can_change():
+    class Counted:
+        hashes = 0
+
+        def __hash__(self):
+            Counted.hashes += 1
+            return 1
+
+    expression = F_(S_('f'), (C_[Unknown](Counted(), verify_type=False),))
+    hash(expression)
+    hash(expression)
+    assert Counted.hashes == 1
+    assert '_hash' not in copy.copy(expression).__dict__
+
+    # The cached value is not pickled: str hashes differ between processes.
+    expression = F_(S_('f'), (S_('x'),))
+    hash(expression)
+    assert '_hash' not in pickle.loads(pickle.dumps(expression)).__dict__
+
+    # A relation facts are added to, at any depth, is hashed again.
+    class Growing(set):
+        def __hash__(self):
+            return len(self)
+
+    relation = Growing()
+    constant = C_[AbstractSet[int]](relation, verify_type=False)
+    expression = F_(S_('f'), (F_(S_('g'), (constant,)),))
+    before = hash(expression)
+    relation.add(1)
+    assert hash(expression) != before
+
+
+def test_subclass_checks_cached_without_keeping_classes():
+    checked = C_[float]
+
+    class Temporary(C_[int]):
+        pass
+
+    assert not issubclass(Temporary, checked)
+    with mock.patch.object(
+        expressions, 'is_leq_informative',
+        wraps=expressions.is_leq_informative
+    ) as compared:
+        for _ in range(2):
+            for arity in range(1, 200):
+                issubclass(C_[Tuple[(int,) * arity]], checked)
+        assert compared.call_count == 199
+
+    reference = weakref.ref(Temporary)
+    del Temporary
+    gc.collect()
+    assert reference() is None

@@ -488,10 +488,10 @@ class ReplaceFreeSymbolWalker(ReplaceSymbolWalker):
     def stop_if_bound(self, expression):
         s = expression.head
         r = self.symbol_replacements.pop(s, None)
-        expression.body = self.walk(expression.body)
+        body = self.walk(expression.body)
         if r:
             self.symbol_replacements[s] = r
-        return expression
+        return expression.apply(s, body)
 
 
 class UsedQuantifiers(PatternWalker):
