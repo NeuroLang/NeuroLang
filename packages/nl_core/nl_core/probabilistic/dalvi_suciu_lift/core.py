@@ -1,6 +1,5 @@
 import logging
 from itertools import chain
-from typing import AbstractSet
 
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
@@ -14,7 +13,7 @@ from nl_expr.exceptions import (
     UnsupportedSolverError,
 )
 from nl_expr.expression_walker import expression_iterator
-from nl_expr.expressions import Constant, Symbol
+from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
     Conjunction,
@@ -27,11 +26,6 @@ from nl_expr.logic.transformations import (
     convert_to_pnf_with_dnf_matrix,
     standardise_apart,
 )
-from ...relational_algebra import (
-    NamedRelationalAlgebraFrozenSet,
-    str2columnstr_constant,
-)
-from ...relational_algebra_provenance import ProvenanceAlgebraSet
 from nl_expr.utils.various import log_performance
 from ..deterministic_subqueries import replace_deterministic_negations
 from ..exclusive_views import (
@@ -52,6 +46,7 @@ from ..probabilistic_ra_utils import (
 )
 from ..query_resolution import (
     compute_projections_needed_to_reintroduce_head_terms,
+    empty_succ_answer,
     generate_provenance_query_solver,
     lift_solve_marg_query,
 )
@@ -165,16 +160,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         isinstance(flat_query_body, Conjunction)
         and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
     ):
-        head_var_names = tuple(
-            term.name for term in query.consequent.args
-            if isinstance(term, Symbol)
-        )
-        return ProvenanceAlgebraSet(
-            Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-                ("_p_",) + head_var_names
-            )),
-            str2columnstr_constant("_p_"),
-        )
+        return empty_succ_answer(query)
 
     with log_performance(LOG, "Translation to extensional plan"):
         # The lifting rules identify variables by their names, which
