@@ -1828,3 +1828,18 @@ def test_a_string_constant_ending_in_a_backslash_stays_a_string():
     solution = nl.solve_all()
     assert set(solution["q"].as_pandas_dataframe()["x"]) == {"a\\", "q"}
     assert set(solution["p"].as_pandas_dataframe()["x"]) == {"q"}
+
+
+def test_rows_of_a_head_with_a_repeated_variable_are_not_lost():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a", "b"), ("b", "a")], name="v")
+
+    res = nl.execute_datalog_program(
+        "p(y, y) :- u(y)\np(y, x) :- v(y, x)\nans(y, x) :- p(y, x)"
+    )
+
+    assert set(res) == {
+        ("a", "a"), ("b", "b"), ("c", "c"), ("a", "b"), ("b", "a")
+    }
+
