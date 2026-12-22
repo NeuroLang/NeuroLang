@@ -1113,12 +1113,10 @@ Unreleased
 
 - ``ExpressionWalker`` walks an expression it rebuilt without walking again
   the arguments it is known to return unchanged: renaming every leaf of a
-  tree of 1000 nodes takes 1667 walks rather than 9028.  A rule with a side
-  effect runs once on such an argument.  Arguments
-  that are unchanged are not walked again, so this is only right for rules
-  whose result does not depend on what is walked in between (side effects,
-  or state such as the symbol table changing).
-  
+  tree of 1000 nodes takes 1667 walks rather than 9028.  This is only right
+  for rules whose result does not depend on what is walked in between (side
+  effects, or state such as the symbol table changing).
+
 **Changes:**
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
