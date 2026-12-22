@@ -206,7 +206,8 @@ def evaluation_blocks(plans: PlanChunks, records: list) -> str:
             "<h2>SPARQL queries sent to endpoints</h2><p>The endpoint "
             "answered the steps of the plans that read <code>from "
             "ENDPOINT (…)</code>; each query is shortened to the "
-            f"<code>log_characters</code> of its endpoint.</p>{sparql_html(records)}"
+            "<code>log_characters</code> of its endpoint.</p>"
+            f"{sparql_html(records)}"
         )
     return "".join(sections) + "</div>"
 
@@ -216,8 +217,9 @@ def plan_output(app) -> Optional[str]:
     again, as ``.ra`` does with the rows of each step counted; None if that
     failed, the error is reported."""
     plans, log = PlanChunks(), io.StringIO()
-    options = dataclasses.replace(app.settings.ra_options, analyze=True)
-    options = dataclasses.replace(options, on_rule=plans.recording)
+    options = dataclasses.replace(
+        app.settings.ra_options, analyze=True, on_rule=plans.recording
+    )
     with contextlib.redirect_stdout(plans), log_written(
         sparql_endpoint.LOG,
         logging.DEBUG,
