@@ -9,6 +9,7 @@ from operator import add, eq, ge, gt, le, lt, mul, ne, pow, sub, truediv
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expression_processing import tuple_as_application
 from nl_core.datalog.expressions import AggregationApplication
 from nl_expr.expressions import (
     Command,
@@ -853,7 +854,10 @@ class DatalogTransformer(Transformer):
 
     def comparison(self, ast):
         operator = Constant(OPERATOR[ast[1].value])
-        return operator(ast[0], ast[2])
+        right = ast[2]
+        if operator.value is eq:
+            right = tuple_as_application(right)
+        return operator(ast[0], right)
 
     def predicate(self, ast):
         if not isinstance(ast, Expression):

@@ -2,6 +2,7 @@ import typing
 
 import pytest
 
+from ...datalog.expression_processing import as_tuple
 from ...datalog.expressions import Fact
 from ...datalog.magic_sets import probabilistic_symbols
 from ...datalog.wrapped_collections import (
@@ -328,9 +329,8 @@ def test_negated_choice_atom_of_several_columns_is_another_tuple():
     """¬C(x, 1) ≡ ∃f ∃g (C(f, g) ∧ (f, g) ≠ (x, 1)), the comparison of
     tuples being f ≠ x ∨ g ≠ 1."""
     import operator
-    from ..expression_processing import _tuple
     C = Symbol("C")
-    one, tuple_ = Constant(1), Constant(_tuple)
+    one, tuple_ = Constant(1), Constant(as_tuple)
     choice = NegatedChoicesAsOtherTuples({C}).walk(Negation(C(x, one)))
     g = choice.head
     f = choice.body.head

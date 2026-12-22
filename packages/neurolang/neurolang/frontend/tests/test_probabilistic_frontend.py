@@ -3909,3 +3909,100 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+def engine_with_tuples():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(("z", "b"),), (("w", "c"),)], name="t")
+    nl.add_tuple_set([("z",), ("w",)], name="v")
+    nl.add_tuple_set([("b",)], name="s")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "z"), (0.25, "w")], name="pv"
+    )
+    return nl
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- t(x), v(y), (x == (y,'b'))", {("z", "b")}),
+        ("ans(x) :- v(y), (x == (y,'b'))", {("z", "b"), ("w", "b")}),
+        ("ans(x) :- t(x), v(y), s(z), (x == (y,z))", {("z", "b")}),
+        ("ans(x) :- t(x), v(y), (y == 'z'), (x == (y,'b'))", {("z", "b")}),
+        (
+            "ans(x) :- t(x), v(y), ((x == (y,'b')) | (x == (y,'c')))",
+            {("z", "b"), ("w", "c")},
+        ),
+        ("ans(x) :- v(y), (x == (up(y),'b'))", {("Z", "b"), ("W", "b")}),
+        (
+            "p(x) :- t(x), v(y), (x == (y,'b'))\nans(x) :- p(x)",
+            {("z", "b")},
+        ),
+    ],
+)
+def test_equality_to_a_tuple_holding_variables(program, expected):
+    nl = engine_with_tuples()
+    nl.add_symbol(lambda s: s.upper(), name="up")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row)[0] for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(x, PROB) :- t(x), pv(y), (x == (y,'b'))",
+            {("z", "b"): 0.5},
+        ),
+        (
+            "ans(x, PROB) :- pv(y), (x == (y,'b'))",
+            {("z", "b"): 0.5, ("w", "b"): 0.25},
+        ),
+        (
+            "ans(x, PROB) :- pv(y), (y == 'z'), (x == (y,'b'))",
+            {("z", "b"): 0.5},
+        ),
+        (
+            "r(x) :- pv(y), (x == (y,'b'))\nans(x, PROB) :- r(x)",
+            {("z", "b"): 0.5, ("w", "b"): 0.25},
+        ),
+    ],
+)
+def test_probabilistic_equality_to_a_tuple_holding_variables(
+    program, expected
+):
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(program)
+
+    probabilities = dict(tuple(row) for row in res)
+    assert probabilities.keys() == expected.keys()
+    for value, probability in expected.items():
+        assert np.isclose(probabilities[value], probability)
+
+
+def test_probabilistic_rule_with_an_equality_to_a_tuple_holding_variables():
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(
+        "p(y, PROB) :- t(x), pv(y), (x == (y,'b'))\nans(y, q) :- p(y, q)"
+    )
+
+    assert_almost_equal(res, {("z", 0.5)})
+    assert len(res) == 1
+
+
+def test_equality_to_a_nested_tuple_gives_values():
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- v(y), (x == (y, ('b','c')))"
+    )
+
+    values = {tuple(row)[0] for row in res}
+    assert values == {("z", ("b", "c")), ("w", ("b", "c"))}
+    assert all(
+        type(element) is str for _, inner in values for element in inner
+    )

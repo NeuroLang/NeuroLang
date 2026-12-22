@@ -935,6 +935,33 @@ def flatten_query(query, program):
     return res
 
 
+def as_tuple(*values):
+    """The function building a tuple of its arguments."""
+    return values
+
+
+def tuple_as_application(term):
+    """*term*, a tuple holding variables being the application of
+    `as_tuple` which builds it.
+    """
+    if isinstance(term, Constant[typing.Tuple]) and _is_computed(term):
+        return _as_application(term)
+    return term
+
+
+def _is_computed(term):
+    if isinstance(term, Constant[typing.Tuple]):
+        return any(map(_is_computed, term.value))
+    return not isinstance(term, Constant)
+
+
+def _as_application(term):
+    """The nested tuples too, the function receiving their values."""
+    if isinstance(term, Constant[typing.Tuple]):
+        return Constant(as_tuple)(*map(_as_application, term.value))
+    return term
+
+
 class SimplifyFlatQuery(SimplifyTruthValuesMixin, RemoveTrivialOperations):
     """`RemoveTrivialOperations`, also evaluating the comparisons of
     constants and removing the truth values they give, ⊤ ∧ φ ≡ φ,

@@ -7,6 +7,7 @@ in an ergonomic manner, and attention is paid to their representation
 """
 import operator as op
 from functools import wraps
+from operator import eq
 from types import BuiltinFunctionType
 from typing import (
     AbstractSet,
@@ -23,6 +24,7 @@ from typing import (
 from nl_core import datalog as dl
 from nl_expr import expressions as ir, logic as lg
 from nl_core.datalog import constraints_representation as cr
+from nl_core.datalog.expression_processing import tuple_as_application
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
 from nl_expr.expression_walker import (
     ExpressionWalker,
@@ -318,6 +320,8 @@ def op_bind(op):
         else:
             self_arg = self.expression
         new_args = (self_arg,) + new_args
+        if op is eq:
+            new_args = tuple(map(tuple_as_application, new_args))
         arg_types = [a.type for a in new_args]
         functor = ir.Constant[Callable[arg_types, ir.Unknown]](
             op, auto_infer_type=False

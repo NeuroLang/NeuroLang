@@ -10,6 +10,7 @@ from ..datalog import WrappedRelationalAlgebraSet
 from ..datalog.expression_processing import (
     EQ,
     UnifyVariableEqualities,
+    as_tuple,
     conjunct_formulas,
     extract_logic_atoms,
     extract_logic_predicates,
@@ -629,7 +630,7 @@ class NegatedChoicesAsOtherTuplesMixin(PatternWalker):
             return negation
         fs = tuple(Symbol[u.type].fresh() for u in atom.args)
         terms = (fs[0], atom.args[0]) if len(fs) == 1 else (
-            Constant(_tuple)(*fs), Constant(_tuple)(*atom.args)
+            Constant(as_tuple)(*fs), Constant(as_tuple)(*atom.args)
         )
         formula = Conjunction((
             atom.functor(*fs), Constant(operator.ne)(*terms)
@@ -637,10 +638,6 @@ class NegatedChoicesAsOtherTuplesMixin(PatternWalker):
         for f in fs:
             formula = ExistentialPredicate(f, formula)
         return formula
-
-
-def _tuple(*terms):
-    return terms
 
 
 class NegatedChoicesAsOtherTuples(

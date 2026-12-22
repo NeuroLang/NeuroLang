@@ -21,6 +21,7 @@ Unreleased
 
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- ``x == (y, 'b')``, a tuple holding a variable, never matched.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 

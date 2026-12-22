@@ -569,6 +569,18 @@ class FunctionApplicationToPythonLambda(PatternWalker):
     into a python `lambda` expression where the symbols are the parameters.
     """
 
+    @add_match(
+        Constant,
+        lambda e: isinstance(e.value, tuple)
+        and any(isinstance(v, Constant) for v in e.value),
+    )
+    def tuple_of_constants(self, e):
+        # the function receives values, not the constants holding them
+        return tuple(
+            self.walk(v)[0] if isinstance(v, Constant) else v
+            for v in e.value
+        ), OrderedSet()
+
     @add_match(Constant)
     def constant(self, e):
         return e.value, OrderedSet()
