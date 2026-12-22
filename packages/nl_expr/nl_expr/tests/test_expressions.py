@@ -1,6 +1,8 @@
 import copy
+import gc
 import inspect
 import operator as op
+import weakref
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
 from unittest import mock
 
@@ -13,6 +15,7 @@ from ..config import config
 from .. import expressions, logic
 from ..expression_walker import (
     ExpressionBasicEvaluator,
+    ExpressionWalker,
     TypedSymbolTableEvaluator,
 )
 from ..expressions import Expression, Unknown, expressions_behave_as_objects
@@ -448,14 +451,14 @@ def test_subclass_checks_cached_per_class():
         pass
 
     checked = Local[float]
+    classes = [Local[Tuple[(int,) * arity]] for arity in range(1, 200)]
 
     with mock.patch.object(
         expressions, 'is_leq_informative',
         wraps=expressions.is_leq_informative
     ) as compared:
-        for _ in range(2):
-            for arity in range(1, 200):
-                issubclass(Local[Tuple[(int,) * arity]], checked)
+        for class_ in classes * 2:
+            issubclass(class_, checked)
         assert compared.call_count == 199
 
 
@@ -495,6 +498,69 @@ def test_included_functions_constants_kept():
     solver = Solver()
     double = solver.included_functions['double']
     assert solver.included_functions['double'] is double
+
+
+def test_parametrised_classes_are_unique_not_nested_and_freed():
+    class Local(expressions.Constant):
+        pass
+
+    assert Local[int] is Local[int]
+    # Parametrising a parametrised class does not wrap it once more
+    assert Local[int][int] is Local[int]
+    assert Local[int][str] is Local[str]
+    symbol = S_('x')
+    for _ in range(1000):
+        symbol.change_type(int)
+        symbol.change_type(str)
+    assert symbol.type is str
+
+    reference = weakref.ref(Local[Tuple[int, str]])
+    value = Local[int](1)
+    value_class = weakref.ref(type(value))
+    # Held to the end: a cache keeping value's class would outlive value
+    checked = Local[object]
+    assert isinstance(value, checked)
+    # Matching it does not keep its class in the walker class's patterns
+    ExpressionWalker().walk(value)
+    del value
+    gc.collect()
+    assert reference() is None
+    assert value_class() is None
+
+
+def test_cast_keeps_optional_arguments():
+    application = F_(S_('f'), (C_(1),), kwargs={'k': C_(2)})
+    assert application.cast(int).kwargs == application.kwargs
+
+    constant = C_[AbstractSet](1, verify_type=False, auto_infer_type=False)
+    assert constant.cast(int).verify_type is False
+
+
+def test_cast_inspects_no_signature():
+    expression = F_(S_('f'), (S_('x'),))
+    kept = expression.cast(int)  # builds the parametrised class
+    with mock.patch.object(
+        inspect, 'signature', wraps=inspect.signature
+    ) as inspected:
+        assert expression.cast(int) == kept
+    assert inspected.call_count == 0
+
+
+def test_cast_keyword():
+    assert expressions.Keyword('ONE', 1).cast(float).word == 'ONE'
+
+
+def test_cast_keeps_symbols_of_constant():
+    constant = C_((S_('a'), S_('b')))
+    cast = constant.cast(Tuple)
+    assert cast is not constant
+    assert cast._symbols == {S_('a'), S_('b')}
+
+
+def test_cast_keeps_freshness_of_symbol():
+    assert S_.fresh().cast(int).is_fresh
+    assert not S_('a').cast(int).is_fresh
+    assert S_(...).__is_pattern__ and S_(...).cast(int).__is_pattern__
 
 
 def test_a_failed_assignment_keeps_the_symbol_and_its_place():
