@@ -114,7 +114,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         new_args = tuple()
         changed = False
         for arg in expression.args:
-            new_arg = self.walk(arg)
+            # a constant is a value here: a truth value is not a relation
+            new_arg = arg if isinstance(arg, Constant) else self.walk(arg)
             changed |= new_arg is not arg
             new_args += (new_arg,)
 
@@ -132,7 +133,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         new_args = tuple()
         changed = False
         for arg in args:
-            new_arg = self.walk(arg)
+            # a constant is a value here: a truth value is not a relation
+            new_arg = arg if isinstance(arg, Constant) else self.walk(arg)
             if isinstance(new_arg, Symbol):
                 new_arg = Constant[ColumnStr](
                     ColumnStr(new_arg.name), verify_type=False
@@ -671,8 +673,16 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         if len(stack) == 0:
             return output
         seen_counts = collections.defaultdict(int)
+        conditions = []
         while stack:
             formula = stack.pop()
+            if formula.args[0] in named_columns and (
+                formula.args[1] in named_columns
+                or TranslateToNamedRA.is_col_to_const_equality(formula)
+            ):
+                # both sides are bound: a condition, selected next round
+                conditions.append(formula)
+                continue
             seen_counts[formula] += 1
             if seen_counts[formula] > 2:
                 raise ForbiddenExpressionError(
@@ -695,7 +705,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             named_columns.add(dst)
             seen_counts = collections.defaultdict(int)
         new_output = ExtendedProjection(output, extended_projections)
-        classified_formulas["eq_formulas"] = []
+        classified_formulas["eq_formulas"] = conditions
         return new_output
 
     @staticmethod

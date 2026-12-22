@@ -1166,6 +1166,10 @@ class ExtractPredicatesOutsideDisjunctions(elp.ExtractLogicPredicates):
     def disjunction(self, expression):
         return OrderedSet([expression])
 
+    @add_match(Constant[bool], lambda constant: not constant.value)
+    def false(self, expression):
+        return OrderedSet([expression])
+
 
 def extract_predicates_outside_disjunctions(expression):
     return ExtractPredicatesOutsideDisjunctions().walk(expression)
