@@ -725,6 +725,13 @@ Unreleased
 
 **Bug fixes:**
 
+- Expressions: building a ``Projection`` no longer adds the free symbols of
+  its item to those of its collection.
+
+- Symbol table: a symbol whose value changed type after it was stored can be
+  deleted, and assigning it again no longer leaves the old value in the index
+  by type.
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as

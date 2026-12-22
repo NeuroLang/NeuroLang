@@ -209,6 +209,26 @@ def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
     assert table[symbol] is second
 
 
+@pytest.mark.parametrize("delete", [True, False])
+def test_a_value_retyped_in_place_leaves_the_index_of_the_table(delete):
+    """The index by type keeps the type a key was indexed under: a value
+    whose type changed afterwards, as the evaluator of ``b: float = a``
+    does to the value of ``a``, could not be deleted, and stayed listed
+    when its key was assigned again."""
+    table = TypedSymbolTable()
+    symbol = S_("a")
+    value = expressions.Constant(3)
+    table[symbol] = value
+    value.change_type(float)
+    if delete:
+        del table[symbol]
+        assert symbol not in table
+    else:
+        table[symbol] = expressions.Constant("text")
+    assert symbol not in table.symbols_by_type(int)
+    assert int not in table.types()
+
+
 def test_a_symbol_bound_in_a_scope_shadows_its_type_in_the_enclosing_one():
     outer = TypedSymbolTable()
     outer[S_("a")] = expressions.Constant(1)
