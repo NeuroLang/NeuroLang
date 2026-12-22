@@ -452,15 +452,17 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
             ) or
             isinstance(expression, type(pattern))
         ):
-            LOG.log(
-                FINEDEBUG,
-                "\t\t\t\t%(expression)s is not instance of pattern "
-                "class %(class)s",
-                {'expression': expression, 'class': pattern.__class__}
-            )
+            if LOG.isEnabledFor(FINEDEBUG):
+                LOG.log(
+                    FINEDEBUG,
+                    "\t\t\t\t%(expression)s is not instance of pattern "
+                    "class %(class)s",
+                    {'expression': expression, 'class': pattern.__class__}
+                )
             result = False
         elif isclass(pattern.type) and issubclass(pattern.type, Tuple):
-            LOG.log(FINEDEBUG, "\t\t\t\tMatch tuple")
+            if LOG.isEnabledFor(FINEDEBUG):
+                LOG.log(FINEDEBUG, "\t\t\t\tMatch tuple")
             if (
                 isclass(expression.type) and
                 issubclass(expression.type, Tuple)
@@ -478,12 +480,13 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
 
     def pattern_match_expression_parameters(self, pattern, expression):
         parameters = signature(pattern.__class__)
-        LOG.log(
-            FINEDEBUG,
-            "\t\t\t\tTrying to match parameters "
-            "%(expression)s with %(pattern)s",
-            {'expression': expression, 'pattern': pattern}
-        )
+        if LOG.isEnabledFor(FINEDEBUG):
+            LOG.log(
+                FINEDEBUG,
+                "\t\t\t\tTrying to match parameters "
+                "%(expression)s with %(pattern)s",
+                {'expression': expression, 'pattern': pattern}
+            )
 
         result = False
         for argname, arg in parameters.items():
@@ -495,11 +498,12 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
             if not match:
                 break
             else:
-                LOG.log(
-                    FINEDEBUG,
-                    "\t\t\t\t\tmatch %(p)s vs %(e)s",
-                    {'p': p, 'e': e}
-                )
+                if LOG.isEnabledFor(FINEDEBUG):
+                    LOG.log(
+                        FINEDEBUG,
+                        "\t\t\t\t\tmatch %(p)s vs %(e)s",
+                        {'p': p, 'e': e}
+                    )
         else:
             result = True
         return result
@@ -524,12 +528,13 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
                     result = False
                     break
             else:
-                LOG.log(
-                    FINEDEBUG,
-                    "\t\t\t\t\tMatched tuple's expression instance "
-                    "%(expression)s with %(pattern)s",
-                    {'expression': expression, 'pattern': pattern}
-                )
+                if LOG.isEnabledFor(FINEDEBUG):
+                    LOG.log(
+                        FINEDEBUG,
+                        "\t\t\t\t\tMatched tuple's expression instance "
+                        "%(expression)s with %(pattern)s",
+                        {'expression': expression, 'pattern': pattern}
+                    )
                 result = True
         return result
 
@@ -542,11 +547,12 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
                     result = False
                     break
             else:
-                LOG.log(
-                    FINEDEBUG,
-                    "\t\t\t\tMatch tuples %(expression)s with %(pattern)s",
-                    {'expression': expression, 'pattern': pattern}
-                )
+                if LOG.isEnabledFor(FINEDEBUG):
+                    LOG.log(
+                        FINEDEBUG,
+                        "\t\t\t\tMatch tuples %(expression)s with %(pattern)s",
+                        {'expression': expression, 'pattern': pattern}
+                    )
                 result = True
         return result
 
