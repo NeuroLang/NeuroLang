@@ -449,6 +449,9 @@ def parse_args(argv=None):
         parser.error("--notify-email mails the requests of --orcid")
     if args.mcp and not args.users:
         parser.error("--mcp needs --users")
+    if args.mcp and importlib.util.find_spec("mcp") is None:
+        parser.error("--mcp needs the mcp package: install the mcp extra "
+                     "(uv run ... --extra mcp, or neurolang-apps[mcp])")
     if args.default_engine and args.engines and \
             args.default_engine not in args.engines:
         parser.error(f"--default-engine {args.default_engine} is not one of "
