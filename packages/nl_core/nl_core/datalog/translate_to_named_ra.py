@@ -366,6 +366,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         if formula.functor == EQ:
             if self.is_column_equal_to_itself(formula):
                 pass
+            elif not isinstance(formula.args[0], Constant[ColumnStr]):
+                # only a column is defined by an equality: else a condition
+                classified_formulas["selection_formulas"].append(formula)
             elif isinstance(formula.args[1], (Constant, Symbol)):
                 classified_formulas["eq_formulas"].append(formula)
             elif isinstance(formula.args[1], FunctionApplication):
@@ -401,7 +404,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
     def process_positive_formulas(self, classified_formulas):
         pos_formulas = classified_formulas["pos_formulas"]
         if len(pos_formulas) == 0:
-            return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet([]))
+            # An empty conjunction is TRUE
+            return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet.dee())
         sources, targets, new_columns = (
             TranslateToNamedRA.split_computed_join_columns(classified_formulas)
         )
@@ -540,13 +544,6 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         # the previous difference, that match it: the result is the same,
         # and the expression grows linearly with the negations instead of
         # doubling with each (the previous difference was in both operands)
-        if classified_formulas["neg_formulas"] and not (
-            classified_formulas["pos_formulas"]
-        ):
-            # Without positive formulas, the negations restrict TRUE
-            output = Constant[AbstractSet](
-                NamedRelationalAlgebraFrozenSet.dee()
-            )
         positive = output
         named_columns = classified_formulas["named_columns"]
         for neg_formula in classified_formulas["neg_formulas"]:
@@ -650,7 +647,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @staticmethod
     def process_equality_formulas_constant(output, left, right, named_columns):
-        if isinstance(output, Constant[AbstractSet]) and output.value.is_dum():
+        if isinstance(output, Constant[AbstractSet]) and output.value.is_dee():
             named_columns.add(left)
             return Constant[AbstractSet[Tuple[right.type]]](
                 NamedRelationalAlgebraFrozenSet(
