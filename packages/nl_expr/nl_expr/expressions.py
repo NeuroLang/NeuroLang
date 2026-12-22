@@ -5,6 +5,7 @@ import operator as op
 import threading
 import types
 import typing
+from collections.abc import MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
 from functools import WRAPPER_ASSIGNMENTS, lru_cache, wraps
 from itertools import chain
@@ -109,6 +110,9 @@ class ParametricTypeClassMeta(type):
             '__parameterized__', False
         )
         obj = super().__new__(cls, name, bases, attributes, **kwargs)
+        # Answers of the subclass checks of this class; the classes checked
+        # are all kept by __getitem__'s cache.
+        obj._subclass_cache = {}
         return obj
 
     def __repr__(self):
@@ -121,36 +125,38 @@ class ParametricTypeClassMeta(type):
             r += '[{}]'.format(c)
         return r
 
-    @lru_cache(maxsize=128)
     def __subclasscheck__(self, other):
         if other is self:
             return True
-        elif (
-            isinstance(other, ParametricTypeClassMeta) and
-            other.__parameterized__
+        if not (
+            isinstance(other, ParametricTypeClassMeta)
+            and other.__parameterized__
         ):
-            return self.__subclasscheck__parameterized(other)
-        else:
             return super().__subclasscheck__(other)
-
-    def __subclasscheck__parameterized(self, other):
-        if self.__parameterized__:
-            return issubclass(
-                other.__generic_class__,
-                self.__generic_class__
-            ) and is_leq_informative(
-                other._nl_class_type, self._nl_class_type
+        if not self.__parameterized__:
+            return super().__subclasscheck__(other.__generic_class__)
+        answer = self._subclass_cache.get(other)
+        if answer is None:
+            answer = self._subclass_cache[other] = (
+                issubclass(other.__generic_class__, self.__generic_class__)
+                and is_leq_informative(
+                    other._nl_class_type, self._nl_class_type
+                )
             )
-        else:
-            return issubclass(
-                other.__generic_class__, self
-            )
+        return answer
 
     def __instancecheck__(self, other):
-        return (
-            super().__instancecheck__(other) or
-            issubclass(other.__class__, self)
-        )
+        # On the path of every pattern matched: answer without the Python
+        # calls that issubclass makes, where possible.
+        if super().__instancecheck__(other):
+            return True
+        cls = other.__class__
+        if self.__parameterized__:
+            answer = self._subclass_cache.get(cls)
+            return issubclass(cls, self) if answer is None else answer
+        if isinstance(cls, ParametricTypeClassMeta) and cls.__parameterized__:
+            cls = cls.__generic_class__
+        return super().__subclasscheck__(cls)
 
 
 def _check_expression_is_pattern(expression):
@@ -164,6 +170,20 @@ def _check_expression_is_pattern(expression):
         (isinstance(expression, Expression) and expression.__is_pattern__) or
         (inspect.isclass(expression) and issubclass(expression, Expression))
     )
+
+
+def _can_change_hash(value):
+    """
+    Whether the hash of an argument of an expression, already hashed, may
+    change later, as that of a relation facts are added to.
+    """
+    if isinstance(value, (tuple, frozenset)):
+        return any(map(_can_change_hash, value))
+    if isinstance(value, Constant):
+        return _can_change_hash(value.value)
+    if isinstance(value, Expression):
+        return not (isinstance(value, Symbol) or '_hash' in value.__dict__)
+    return isinstance(value, (MutableSet, MutableMapping, MutableSequence))
 
 
 class ExpressionMeta(ParametricTypeClassMeta):
@@ -425,7 +445,20 @@ class Expression(metaclass=ExpressionMeta):
         return r
 
     def __hash__(self):
-        return hash(self.unapply())
+        hash_ = self.__dict__.get('_hash')
+        if hash_ is None:
+            arguments = self.unapply()
+            hash_ = hash(arguments)
+            if not _can_change_hash(arguments):
+                self.__dict__['_hash'] = hash_
+        return hash_
+
+    def __getstate__(self):
+        # The cached hash does not hold in another process (str hashes
+        # differ), nor for a copy whose arguments are then replaced.
+        state = self.__dict__.copy()
+        state.pop('_hash', None)
+        return state
 
     def __lt__(self, other):
         """
@@ -510,7 +543,8 @@ class Symbol(NonConstant):
     def __getstate__(self):
         # Pickle a tuple instead of a set for _symbols to avoid calling hash
         # upon deserialization
-        state = self.__dict__.copy()
+        # Not super(): Symbol[int] is a sibling of Symbol, not a subclass.
+        state = Expression.__getstate__(self)
         state["_symbols"] = tuple(self._symbols)
         return state
 
