@@ -732,6 +732,8 @@ Unreleased
 
 - Expressions: building a ``Projection`` no longer adds the free symbols of
   its item to those of its collection.
+- A query comparing two constants once its equalities are unified, as
+  ``(x == 'a'), (x != 'b')``, raised an ``AttributeError``.
 
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at

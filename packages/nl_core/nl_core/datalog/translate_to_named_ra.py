@@ -340,6 +340,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
         for formula in expression.formulas:
             formula = self.walk(formula)
+            if isinstance(formula, Constant[bool]):
+                formula = self.translate_truth_value(formula)
             if isinstance(formula, Negation):
                 classified_formulas["neg_formulas"].append(formula.formula)
             elif isinstance(formula, FunctionApplication):
