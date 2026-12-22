@@ -538,7 +538,8 @@ def test_the_page_follows_the_graph_with_its_extra_html():
     page = graph_page(graph, "q", extra="<p id=\"more\">more</p>")
     assert page.index("id=\"detail\"") < page.index("id=\"more\"")
     assert page.index("id=\"more\"") < page.index("id=\"nodes\"")
-    assert "graph-select" in page and "id=\"more\"" not in graph_page(graph, "q")
+    assert "graph-select" in page
+    assert 'id="more"' not in graph_page(graph, "q")
 
 
 def test_the_graph_of_the_last_query_offers_the_plan_to_the_repl():

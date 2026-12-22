@@ -57,7 +57,8 @@ def test_the_lines_of_a_block_stay_in_it_as_printed():
 
 def test_a_page_has_the_plans_and_the_sparql_queries():
     page = evaluation_blocks(printed(PLAN), [
-        "SPARQL http://e/sparql: 2 rows in 0.10 s: SELECT ?x WHERE { ?x a <C> }",
+        "SPARQL http://e/sparql: 2 rows in 0.10 s: "
+        "SELECT ?x WHERE { ?x a <C> }",
         "SPARQL http://e/sparql: 1 rows in 0.20 s: ASK { ?x a <C> }",
         "The labels of 3 IRIs of http://e/sparql were not fetched: x",
         "Traceback (most recent call last):",

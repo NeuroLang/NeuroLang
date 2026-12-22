@@ -888,6 +888,11 @@ Unreleased
 
 **Performance:**
 
+- The probabilistic solvers are tried by query, not by stratum: a query a
+  solver declines no longer makes the queries it solved be solved again.
+  ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
+  show-ra shows the solver of each query.
+
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
   the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
