@@ -410,19 +410,6 @@ def test_change_type_clears_instance_attribute():
     )
 
 
-def test_a_failed_assignment_keeps_the_symbol_and_its_place():
-    from ..typed_symbol_table import TypedSymbolTable
-
-    table = TypedSymbolTable()
-    table[expressions.Symbol("a")] = expressions.Constant(1)
-    table[expressions.Symbol("b")] = expressions.Constant(2)
-    with pytest.raises(ValueError):
-        table[expressions.Symbol("a")] = 3
-    assert table[expressions.Symbol("a")] == expressions.Constant(1)
-    table[expressions.Symbol("a")] = expressions.Constant(4)
-    assert [s.name for s in table] == ["a", "b"]  # a keeps its place
-
-
 def test_hash_computed_once_unless_it_can_change():
     class Counted:
         hashes = 0
@@ -488,3 +475,16 @@ def test_copy_of_parametrised_symbol():
 
     expression = F_(S_('f'), (symbol,))
     assert copy.deepcopy(expression) == expression
+
+
+def test_a_failed_assignment_keeps_the_symbol_and_its_place():
+    from ..typed_symbol_table import TypedSymbolTable
+
+    table = TypedSymbolTable()
+    table[expressions.Symbol("a")] = expressions.Constant(1)
+    table[expressions.Symbol("b")] = expressions.Constant(2)
+    with pytest.raises(ValueError):
+        table[expressions.Symbol("a")] = 3
+    assert table[expressions.Symbol("a")] == expressions.Constant(1)
+    table[expressions.Symbol("a")] = expressions.Constant(4)
+    assert [s.name for s in table] == ["a", "b"]  # a keeps its place
