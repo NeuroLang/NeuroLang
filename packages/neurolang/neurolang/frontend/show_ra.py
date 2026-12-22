@@ -803,13 +803,13 @@ class ShowRAChaseMixin:
         relations of the part, by ``id`` of the leaf.
         """
         asked = {
-            id(rows): key
-            for key, rows in self._shared_cache("pushed_rows").items()
+            id(rows): (source, part)
+            for source, part, rows in self.pushed_parts()
         }
         names = {}
         for node in plan_nodes(pushed):
             if id(node) in asked:
-                source, part, _ = asked[id(node)]
+                source, part = asked[id(node)]
                 relations = sorted({
                     self.show_ra_display.symbol_name(leaf)
                     for leaf in plan_nodes(part) if isinstance(leaf, Symbol)
