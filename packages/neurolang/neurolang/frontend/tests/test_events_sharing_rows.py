@@ -20,17 +20,20 @@ GENES = ("a", "b", "c")
 DATASETS = ("d1", "d2")
 
 
-def _solve(facts, program, tuples=None):
-    nl = NeurolangPDL(
-        probabilistic_solvers=(
-            small_dichotomy_theorem_based_solver.solve_succ_query,
-            dalvi_suciu_lift.solve_succ_query,
-        ),
-        probabilistic_marg_solvers=(
-            small_dichotomy_theorem_based_solver.solve_marg_query,
-            dalvi_suciu_lift.solve_marg_query,
-        ),
-    )
+LIFTED = {
+    "probabilistic_solvers": (
+        small_dichotomy_theorem_based_solver.solve_succ_query,
+        dalvi_suciu_lift.solve_succ_query,
+    ),
+    "probabilistic_marg_solvers": (
+        small_dichotomy_theorem_based_solver.solve_marg_query,
+        dalvi_suciu_lift.solve_marg_query,
+    ),
+}
+
+
+def _solve(facts, program, tuples=None, solvers=LIFTED):
+    nl = NeurolangPDL(**solvers)
     for name, rows in facts.items():
         nl.add_probabilistic_facts_from_tuples(rows, name=name)
     for name, rows in (tuples or {}).items():
@@ -187,6 +190,49 @@ def test_declined(program):
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
     with pytest.raises(NonLiftableException):
         _solve(facts, program, CHOSEN)
+
+
+@pytest.mark.parametrize("body, datasets, holds", [
+    (
+        "te(z, g), ~tn(z, u), kk(u)", DATASETS[:1],
+        lambda world, d, g: (d, "2") not in world["tn"]
+    ),
+    (
+        "te(d, g), dr(d), ~bl(d, g)", DATASETS,
+        lambda world, d, g: (d,) in world["dr"] and (d, g) != ("d1", "a")
+    ),
+    (
+        "te(d, 'a'), te(d, g)", DATASETS,
+        lambda world, d, g: (d, "a") in world["te"]
+    ),
+    (
+        "te(d, g), topic(t), ~ex(d, t)", DATASETS,
+        lambda world, d, g: any((d, t) not in world["ex"] for t in "tu")
+    ),
+])
+def test_events_with_negation_or_disjunction(body, datasets, holds):
+    """The plans of the events that share rows do not take them: the
+    default solvers give the probability of the possible worlds."""
+    facts = {
+        "te": [(.5, d, g) for d in datasets for g in GENES[:2]],
+        "tn": [(.5, "d2", "2")], "dr": [(.5, "d1"), (.4, "d2")],
+        "ex": [(.3, "d1", "t")],
+    }
+    result = _solve(
+        facts,
+        f"ev(g) :- {body}.\n"
+        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        {
+            "chosen": [("a",), ("b",)], "kk": [("2",)],
+            "bl": [("d1", "a")], "topic": [("t",), ("u",)],
+        },
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * all(
+        any((d, g) in world["te"] and holds(world, d, g) for d in DATASETS)
+        for g in GENES[:2]
+    ))
+    assert result == pytest.approx(expected)
 
 
 def test_declined_above_the_configured_number_of_events(monkeypatch):

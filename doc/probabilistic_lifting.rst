@@ -1965,7 +1965,8 @@ Projection on a variable
      :math:`\exists x\, \exists Y\, \psi` and :math:`x` does not. The events
      are those of the values of :math:`x`, :math:`\theta(x, z)` the atoms
      connected to :math:`x` by the variables but :math:`z` and :math:`C` the
-     others, and :math:`x` separates :math:`\exists x\, \theta(x, z)`:
+     others, and :math:`x` separates :math:`\exists x\, \theta(x, z)`.
+     It declines a :math:`\psi` with a negation or a disjunction:
 
      .. code-block:: prolog
 
