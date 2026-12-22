@@ -21,6 +21,7 @@ from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
+    weighted_model_counting,
 )
 from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
@@ -145,7 +146,7 @@ def test_show_ra_conditional_query_provenance():
         ProbabilisticQuery,
     )
     from nl_core.probabilistic.query_resolution import (
-        _build_probabilistic_program,
+        build_probabilistic_program,
     )
     from nl_core.relational_algebra_provenance import ProvenanceAlgebraSet
     from ..show_ra import ShowRAStratumSolver
@@ -162,7 +163,7 @@ def test_show_ra_conditional_query_provenance():
         Symbol("Z")(x, ProbabilisticQuery(PROB, (x,))),
         Condition(Symbol("P")(x), Symbol("Q")(x)),
     )
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         MapInstance(),
         nl.program_ir.probabilistic_facts(),
         nl.program_ir.probabilistic_choices(),
@@ -2412,7 +2413,6 @@ def test_weighted_model_counting_of_a_choice_occurring_twice(
 ):
     """A probabilistic choice is a single random variable: a selected
     study is the only one selected."""
-    from nl_core.probabilistic import weighted_model_counting
     nl = NeurolangPDL(
         probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
         probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,),
@@ -3537,3 +3537,43 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
             "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
         )
     assert "p" not in nl.symbols
+
+
+def test_solver_that_declines_a_query_does_not_solve_the_others_again():
+    """
+    A query a solver declines falls to the next solver, the queries it
+    solved are not solved again: the solvers are tried by query.
+    """
+    calls = []
+
+    def traced(name, solver):
+        def solve(query, *args, **kwargs):
+            calls.append((name, query.consequent.functor.name))
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.2, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 1, 2), (0.6, 2, 1)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.4, 1), (0.9, 2)], name="t")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "easy(x, PROB) :- r(x), s(x, y)\n"
+            "hard(PROB) :- r(x), s(x, y), t(y)"
+        )
+        easy = nl.solve_all()["easy"]
+    assert calls.count(("lifted", "easy")) == 1
+    assert ("wmc", "easy") not in calls
+    assert ("wmc", "hard") in calls
+    assert dict(easy.to_unnamed()) == pytest.approx(
+        {1: 0.5 * 0.3, 2: 0.2 * 0.6}
+    )
