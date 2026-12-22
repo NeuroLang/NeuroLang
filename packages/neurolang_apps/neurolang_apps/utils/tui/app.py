@@ -203,6 +203,9 @@ class InteractiveTuiApp:
         # Where the events of the assistant are sent as they happen (a
         # function of a dict, see assistant.AGENT_EVENTS), e.g. by a page.
         self.agent_events = None
+        # What a host gives to change the engine (session.EngineSwitch),
+        # for .engine; none in a terminal.
+        self.engine_switch = None
         # The query the assistant ran last, with its result, until any other
         # input (an AgentRun, see show_agent_run).
         self.agent_run = None

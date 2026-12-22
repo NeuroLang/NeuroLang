@@ -101,7 +101,10 @@ class LocalBackend:
     too (see :meth:`build`). With *memory_mb*, a request that takes this
     process more than that much memory of its own (on Linux; see
     :func:`~.sessions.process_usage`) is interrupted as a stop does, and
-    its reply says so.
+    its reply says so. With the *offered* of :meth:`start`, the engines a
+    session may switch to with ``.engine NAME`` (see :meth:`_request_engine`),
+    it can do so: the backend does not start the engine a command asked for,
+    its host does, with the answer of :meth:`mcp`.
     """
 
     def __init__(
@@ -121,6 +124,10 @@ class LocalBackend:
         self.preload_embeddings = preload_embeddings
         self.repl: Optional[web.WebRepl] = None
         self._engine = ""
+        self._offered: Optional[list] = None
+        # The engine a command asked for (.engine), which the host starts
+        # once the request that ran it is answered.
+        self._pending = ""
         # The MCP server on the REPL, once a client asked (see mcp).
         self._mcp = None
         self._page_key = False  # whether the page gave the assistant's key
@@ -238,14 +245,17 @@ class LocalBackend:
         _raise_in_thread(worker, KeyboardInterrupt)
         return True
 
-    def start(self, engine: str, text: bool = False) -> dict:
+    def start(self, engine: str, text: bool = False,
+              offered: Optional[list] = None) -> dict:
         """
         Build the engine *engine* and a REPL on it, and return what the page
         is told when it is ready. Each start builds them anew, as the page
         does when it restarts: the rules of a session are not kept. With
         *text*, the REPL answers in plain text, not in HTML (that of an MCP
-        client, see :meth:`mcp`).
+        client, see :meth:`mcp`). With *offered*, the engines the session
+        may switch to (``.engine NAME``) are those.
         """
+        self._offered = offered
         return self._working(lambda: self._start(engine, text))
 
     def _start(self, engine: str, text: bool = False) -> dict:
@@ -271,6 +281,10 @@ class LocalBackend:
         )
         repl.app.uploads = session.Uploads(**self.uploads)
         repl.set_event_sink(lambda text: self.emit(json.loads(text)))
+        if self._offered is not None:
+            repl.app.engine_switch = session.EngineSwitch(
+                self._offered, self._request_engine
+            )
         self._use_machine_llm(repl)
         can_rate = False
         if isinstance(self.feedback, dict):  # this machine's database
@@ -308,14 +322,27 @@ class LocalBackend:
             **_assistant_choices(),
         }
 
+    def _request_engine(self, name: str) -> None:
+        """Have the session restart on the engine *name* once the request
+        at work is answered (:meth:`mcp` gives it); a ValueError if it is not
+        one of those offered."""
+        if name not in self._offered:
+            raise ValueError(
+                f"The engine {name} is not offered: one of "
+                f"{', '.join(self._offered)}."
+            )
+        self._pending = name
+
     def mcp(self, verb: str, path: str, headers: dict, body: bytes,
             base_url: str, results_dir: str) -> tuple:
         """
-        Answer the HTTP request of an MCP client, (status, headers, body),
-        with the MCP server on the REPL (see
+        Answer the HTTP request of an MCP client, (status, headers, body,
+        engine), with the MCP server on the REPL (see
         :mod:`~neurolang_apps.utils.mcp_server`), made at the first: the
         files of its answers in a folder of *results_dir*, linked under
-        *base_url*.
+        *base_url*. The *engine* is the one a command of the request asked
+        to switch to (``.engine NAME``), if any: the host starts it once the
+        request is answered.
         """
         from neurolang_apps.utils import mcp_server
 
@@ -330,7 +357,9 @@ class LocalBackend:
             self._mcp = (repl, session, bridge)
         _, session, bridge = self._mcp
         session.store.base_url = base_url
-        return bridge.call(verb, path, headers, body)
+        answer = bridge.call(verb, path, headers, body)
+        engine, self._pending = self._pending, ""
+        return (*answer, engine)
 
     def _repl(self) -> web.WebRepl:
         if self.repl is None:

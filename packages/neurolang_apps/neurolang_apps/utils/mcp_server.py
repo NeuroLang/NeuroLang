@@ -116,7 +116,10 @@ answer for a new question, call `ask` with `refine` set to the answer's id
 `repl`. `examples` gives example questions by topic, for a user who does
 not know what to ask; `status` tells the engine, its grid and whether it is
 built yet. `repl` runs statements and dot-commands (`.help`) in
-the session: the rules sent alone stay in it."""
+the session: the rules sent alone stay in it. On a hosted server
+(neurolang-repl-serve --users) `.engine NAME` switches the session's
+engine, losing its rules; where it cannot, it tells so. `status` tells the
+engine in use."""
 
 # What follows a result cut to the limit of the output's characters.
 NARROW = (

@@ -454,6 +454,19 @@ Every command
    * - ``.sets``, ``.predicates``, ``.engines``
      - the engine's relations, and the engines
      - both
+   * - ``.engine [NAME]``
+     - lists the engines, marking the current one (an MCP session on a
+       hosted server lists those the server offers, otherwise the registry's
+       are), or, with ``NAME``, restarts the session on that engine (its
+       rules are lost), one of those ``neurolang-repl-serve`` offers, after
+       the answer to the command is sent. Only an MCP client's session
+       (``--users``) switches this way: the page has its engine selector, a
+       terminal starts again with ``--engine NAME``. The switch lasts until
+       the client changes the engine of its address, the session ends (idle,
+       or ended by an administrator) or the engine is turned off; it
+       survives a stop of the session's process, or its being ended to make
+       room
+     - both
    * - ``.credits``
      - the sources of the engine's data, and how to acknowledge them; on
        the page, **Credits** lists them for each of its engines

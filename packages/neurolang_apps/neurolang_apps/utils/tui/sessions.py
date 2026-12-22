@@ -506,6 +506,9 @@ class Session:
         self.starts = 0
         self.pid: Optional[int] = None
         self.engine = ""
+        # The engine the address of the MCP client names, which the session
+        # may have switched from (.engine NAME).
+        self.asked = ""
         # The latest usage of its process (process_usage), and the most
         # private memory of its processes, in MB.
         self.usage: Optional[dict] = None
@@ -562,12 +565,16 @@ class Session:
 
     # The requests of the page.
 
-    def start(self, engine: str, text: bool = False) -> dict:
+    def start(self, engine: str, text: bool = False,
+              offered: Optional[list] = None, asked: str = "") -> dict:
         """Start the session anew, in a new process, on *engine*; with
-        *text*, its REPL answers in plain text (an MCP client's)."""
+        *text*, its REPL answers in plain text (an MCP client's); with
+        *offered*, the engines it may switch to (.engine) are those; *asked*
+        is the engine the address of the client names, if *engine* is not."""
         with self._starting:
             self.end("restarted")
             self.engine = engine
+            self.asked = asked or engine
             self._forked.clear()
             self._failure = None
             self.busy += 1
@@ -585,9 +592,16 @@ class Session:
                     self._call("use_identity", env=identity[0],
                                groups=identity[1])
                     self.identity = identity
-                ready = self._call(
-                    "start", engine=engine, **({"text": True} if text else {})
-                )
+                try:
+                    ready = self._call(
+                        "start", engine=engine,
+                        **({"text": True} if text else {}),
+                        **({"offered": offered} if offered is not None
+                           else {}),
+                    )
+                except Exception:  # its process has no REPL: not kept
+                    self.end("failed to start")
+                    raise
                 self.sessions._log(self, "start", text=engine)
                 if self.sessions.activity is not None:
                     from neurolang_apps.utils.tui.activity import LOG_NOTE
@@ -597,6 +611,11 @@ class Session:
             finally:
                 self.busy -= 1
                 self.used = time.monotonic()
+
+    def wait_started(self) -> None:
+        """Wait for the start at work, if any, to be over."""
+        with self._starting:
+            pass
 
     def submit(self, text: str) -> dict:
         pid = self.pid
@@ -663,7 +682,8 @@ class Session:
 
     def mcp(self, **request) -> tuple:
         """Answer the HTTP request of an MCP client (LocalBackend.mcp),
-        as a query: once a slot is free, within the server's time."""
+        with the engine a command asked to switch to, as a query: once a
+        slot is free, within the server's time."""
         return self._run("mcp", **request)
 
     def _run(self, method: str, **arguments):

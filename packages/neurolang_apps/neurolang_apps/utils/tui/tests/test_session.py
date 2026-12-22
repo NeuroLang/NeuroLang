@@ -17,6 +17,7 @@ from neurolang_apps.utils.tui import (  # noqa: E402
     InteractiveTuiApp,
     TuiSettings,
 )
+from neurolang_apps.utils.tui.session import EngineSwitch  # noqa: E402
 
 
 def _output(app):
@@ -100,6 +101,48 @@ def test_engines(app, capsys):
     for name in ("destrieux", "neurosynth"):
         assert f"  {name}\n" in out
     assert "Destrieux 2009 cortical atlas" in out
+
+
+def test_engine_lists_the_engines_and_marks_the_current_one(app):
+    out = _command(app, ".engine")
+    assert "  neurosynth (current)\n" in out
+    assert "  destrieux\n" in out
+
+
+def test_engine_lists_the_engines_the_host_offers_only(app):
+    app.engine_switch = EngineSwitch(["neurosynth"], print)
+    out = _command(app, ".engine")
+    assert "  neurosynth (current)\n" in out
+    assert "destrieux" not in out
+
+
+def test_engine_asks_the_host_to_switch(app):
+    asked = []
+    app.engine_switch = EngineSwitch(["destrieux"], asked.append)
+    out = _command(app, ".engine destrieux")
+    assert asked == ["destrieux"]
+    assert "Switching to destrieux" in out and not app.failed
+
+
+def test_engine_tells_why_the_host_refuses(app):
+    def refuse(name):
+        raise ValueError(f"The engine {name} is not offered")
+
+    app.engine_switch = EngineSwitch([], refuse)
+    assert "The engine nope is not offered" in _command(app, ".engine nope")
+    assert app.failed
+
+
+def test_engine_cannot_switch_without_a_host(app):
+    out = " ".join(_command(app, ".engine destrieux").split())
+    assert "cannot switch engines" in out
+    assert "--engine destrieux" in out and "engine selector" in out
+    assert app.failed
+
+
+def test_engine_says_the_session_is_on_the_engine_already(app):
+    out = " ".join(_command(app, ".engine neurosynth").split())
+    assert "already" in out and not app.failed
 
 
 def test_credits_tell_the_sources_of_the_data(app):
