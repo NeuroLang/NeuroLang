@@ -1696,9 +1696,14 @@ Unreleased
   solve some queries they declined, where a ``!=`` with a text separates the
   tuples of an atom from those of the others.
 
-
 - The free variables of an expression are computed once for each expression
   object: loading a program asked for them several times for each rule.
+
+- A pattern such as ``Constant[str]`` matches again the instances of a
+  subclass of that parametrised class.
+
+- The patterns of ``add_match`` are compiled once for each walker class:
+  matching no longer reads them again at every attempt.
 
 v0.1a23 (2026-11-15)
 --------------------
