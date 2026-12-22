@@ -22,6 +22,7 @@ from ..probabilistic_semiring_solver import (
 
 class ExtendedRAPToRAWalker(
     rap.IndependentDisjointProjectionsAndUnionMixin,
+    rap.SharedRowsProjectionSolverMixin,
     rap.WeightedNaturalJoinSolverMixin,
     ProbSemiringToRelationalAlgebraSolver,
 ):

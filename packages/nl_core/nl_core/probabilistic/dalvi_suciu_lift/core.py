@@ -109,6 +109,7 @@ from .query_checks import (
 from .ra_solver import ExtendedRAPToRAWalker, ReplaceAllSymbolsButConstantSets
 from .restrictions import ExcludedConstants
 from .separators import has_separator_variables
+from .shared_rows import conjunction_sharing_rows_plan
 
 
 LOG = logging.getLogger(__name__)
@@ -427,6 +428,11 @@ def dalvi_suciu_lift(rule, symbol_table):
     has_safe_plan, plan = disjoint_separator(rule_dnf, symbol_table)
     if has_safe_plan:
         return plan
+
+    if cnf_is_usable and len(rule_cnf.formulas) > 1:
+        plan = conjunction_sharing_rows_plan(rule_cnf, symbol_table)
+        if plan is not None:
+            return plan
 
     if (
         cnf_is_usable and

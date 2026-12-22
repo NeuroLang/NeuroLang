@@ -725,6 +725,10 @@ Unreleased
 
 **Bug fixes:**
 
+- Relational algebra: moving a computed column out of a join left the column
+  it is computed from in the result, so that a union with another relation
+  of the same columns failed.
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
@@ -854,6 +858,14 @@ Unreleased
   pushed down as one ``SELECT``: each endpoint is asked per atom.
 
 **Performance:**
+
+- The lifted solvers plan the probability that all, or at least ``k``, of
+  the events that share uncertain rows hold, as the genes with evidence in
+  a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
+  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
+  genes. For at most ``max_events_sharing_rows`` events (16), see
+  :ref:`events sharing rows <shared-rows>`.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
