@@ -112,7 +112,7 @@ class ParametricTypeClassMeta(type):
         )
         obj = super().__new__(cls, name, bases, attributes, **kwargs)
         # Answers of is_leq_informative for the subclass checks of this
-        # class; an entry dies with the class it is about.
+        # class; it holds no reference of its own to the classes checked.
         obj._subclass_cache = WeakKeyDictionary()
         return obj
 
@@ -176,7 +176,7 @@ def _can_change_hash(value):
     Whether the hash of an argument of an expression, already hashed, may
     change later, as that of a relation facts are added to.
     """
-    if isinstance(value, tuple):
+    if isinstance(value, (tuple, frozenset)):
         return any(map(_can_change_hash, value))
     if isinstance(value, Constant):
         return _can_change_hash(value.value)

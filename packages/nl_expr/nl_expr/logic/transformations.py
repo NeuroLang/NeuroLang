@@ -491,6 +491,8 @@ class ReplaceFreeSymbolWalker(ReplaceSymbolWalker):
         body = self.walk(expression.body)
         if r:
             self.symbol_replacements[s] = r
+        if body is expression.body:
+            return expression
         return expression.apply(s, body)
 
 

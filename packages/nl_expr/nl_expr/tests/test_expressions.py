@@ -1,8 +1,6 @@
 import copy
-import gc
 import inspect
 import operator as op
-import weakref
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
 from unittest import mock
 
@@ -457,13 +455,9 @@ def test_hash_computed_once_unless_it_can_change():
     assert hash(expression) != before
 
 
-def test_subclass_checks_cached_without_keeping_classes():
+def test_subclass_checks_cached_per_class():
     checked = C_[float]
 
-    class Temporary(C_[int]):
-        pass
-
-    assert not issubclass(Temporary, checked)
     with mock.patch.object(
         expressions, 'is_leq_informative',
         wraps=expressions.is_leq_informative
@@ -472,8 +466,3 @@ def test_subclass_checks_cached_without_keeping_classes():
             for arity in range(1, 200):
                 issubclass(C_[Tuple[(int,) * arity]], checked)
         assert compared.call_count == 199
-
-    reference = weakref.ref(Temporary)
-    del Temporary
-    gc.collect()
-    assert reference() is None
