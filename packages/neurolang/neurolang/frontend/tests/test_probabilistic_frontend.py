@@ -2762,6 +2762,7 @@ def test_query_aggregating_probabilities_in_its_head():
         # Equalities that cannot be inlined are kept.
         ("ans(v) :- act(v, y) & (v == 'a') & (v == 'b')", set()),
         ("ans(v) :- (v == 'a') & (v == 'b')", set()),
+        ("ans(v) :- (v == 'b') & ('a' == 'b')", set()),
         ("ans(v) :- act(v, y) & (v == 'b') & (v != 'c')", {("b",)}),
         ("ans(v, w) :- act(w, y) & (v == 'b') & (w == v)", {("b", "b")}),
         ("ans(v) :- act(v, y) & (v == 'b') & ~bad(v)", {("b",)}),
@@ -3857,3 +3858,54 @@ def test_quantified_variable_named_like_a_session_constant():
 
     assert_almost_equal(res, {(0.65,)})
     assert len(res) == 1
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- name(x, n), (lcase(n) == 'acme')", {("a",)}),
+        ("ans(x) :- name(x, n), ('acme' == lcase(n))", {("a",)}),
+        ("p(x) :- name(x, n), (lcase(n) == 'zed')\nans(x) :- p(x)", {("b",)}),
+        ("ans(x) :- name(x, n), (lcase(n) == lcase(x))", {("c",)}),
+        ("ans(x) :- (x == 'b'), (lcase('B') == 'c')", set()),
+        (
+            "p(x) :- name(x, n), ('acme' == lcase(n))\nans(x) :- p(x)",
+            {("a",)},
+        ),
+    ],
+)
+def test_equalities_of_a_computed_value(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", "Acme"), ("b", "zed"), ("c", "C")], name="name")
+    nl.add_symbol(lambda s: str(s).lower(), name="lcase")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize(
+    "others",
+    [[(0.5, "b")], [(0.5, "b"), (0.4, "A")]],
+)
+def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
+    facts = [(0.5, "a")]
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(facts, name="pr")
+    nl.add_probabilistic_facts_from_tuples(others, name="pq")
+    nl.add_symbol(lambda s: str(s).lower(), name="lcase")
+    res = nl.execute_datalog_program(
+        "ans(PROB) :- pr(x), pq(y), (lcase(x) == lcase(y))"
+    )
+    every = [("pr",) + f for f in facts] + [("pq",) + f for f in others]
+    expected = 0
+    for world in itertools.product([False, True], repeat=len(every)):
+        weight = np.prod([
+            p if chosen else 1 - p
+            for chosen, (_, p, _) in zip(world, every)
+        ])
+        present = [f for chosen, f in zip(world, every) if chosen]
+        if any(
+            r == "pr" and s == "pq" and x.lower() == y.lower()
+            for r, _, x in present
+            for s, _, y in present
+        ):
+            expected += weight
+    assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)

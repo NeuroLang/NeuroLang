@@ -1612,6 +1612,14 @@ Unreleased
   they had unknown units, qform code 0 and sform code 2 (aligned), and
   ``viewer.yaml`` names them (``nifti_space``).
 
+- A condition ``f(x) == value`` in a body failed (*Could not resolve
+  equality*), and ``f(x) == g(y)`` kept every row, also between functions of
+  probabilistic variables: they now keep the rows where it holds, as ``!=``
+  does.
+
+- A false condition was ignored in a body without atoms: ``ans(x) :-
+  (x == 'b'), ('a' == 'b')`` now gives no row.
+
 
 v0.1a23 (2026-11-15)
 --------------------
