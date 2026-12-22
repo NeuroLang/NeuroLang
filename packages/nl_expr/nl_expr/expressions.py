@@ -9,7 +9,6 @@ from collections.abc import MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
 from functools import WRAPPER_ASSIGNMENTS, cached_property, wraps
 from itertools import chain
-from warnings import warn
 from weakref import WeakKeyDictionary, WeakValueDictionary
 import warnings
 
@@ -424,19 +423,14 @@ class Expression(metaclass=ExpressionMeta):
         if self.__is_pattern__ or not isinstance(other, Expression):
             return super().__eq__(other)
 
-        # The types of the expressions, not of their classes: one without
-        # an explicit type is of type Unknown. As for constants, the more
-        # informative of two types refines the other.
+        # Types are not compared, as equality would not be transitive: an
+        # unknown type would match any, and object both int and Decimal.
         generic_class = getattr(type(self), '__generic_class__', type(self))
-        if not (
-            isinstance(other, generic_class) and (
-                is_leq_informative(self.type, other.type) or
-                is_leq_informative(other.type, self.type)
-            )
-        ):
-            return False
-
-        return self.unapply() == other.unapply()
+        return (
+            getattr(type(other), '__generic_class__', type(other))
+            is generic_class and
+            self.unapply() == other.unapply()
+        )
 
     def __repr__(self):
         name = type(self).__name__
@@ -684,25 +678,12 @@ class Constant(Expression):
         )
 
     def __eq__(self, other):
-        if self.type is Unknown:
-            warn('Making a comparison with types needed to be inferred')
-
         if isinstance(other, Expression):
-            value_equal = (
-                isinstance(other, Constant) and
-                (other.value == self.value)
-            )
-
-            return value_equal and (
-                is_leq_informative(self.type, other.type) or
-                is_leq_informative(other.type, self.type)
+            return isinstance(other, Constant) and bool(
+                other.value == self.value
             )
         else:
-            return (
-                hash(other) == hash(self) and
-                type_validation_value(other, self.type) and
-                self.value == other
-            )
+            return hash(other) == hash(self) and bool(self.value == other)
 
     def __hash__(self):
         return hash(self.value)

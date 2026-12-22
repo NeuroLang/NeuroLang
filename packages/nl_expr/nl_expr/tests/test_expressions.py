@@ -3,6 +3,8 @@ import gc
 import inspect
 import operator as op
 import weakref
+from decimal import Decimal
+from itertools import permutations
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
 from unittest import mock
 
@@ -272,24 +274,57 @@ def test_equality():
     assert S_('a')(C_(1)) != S_('a')(C_(1), C_(2))
 
 
+def test_equality_of_a_numpy_value_is_a_bool():
+    c = C_[int](numpy.int64(1), verify_type=False)
+    assert (c == C_(1)) is True and (c == 1) is True
+
+
 def test_equality_of_an_expression_typed_two_ways():
-    """An application built without a type, one of type ``Unknown`` and
-    one of type ``bool`` are equal either way round, as a set sees them.
-    Of types ``int`` and ``str``, they differ."""
+    """An application built without a type and ones of types ``Unknown``,
+    ``bool``, ``int`` and ``str`` are equal either way round, as a set sees
+    them."""
     a, x = S_('a'), S_('x')
-    typed = (F_(a, (x,)), F_[Unknown](a, (x,)), F_[bool](a, (x,)))
+    typed = (
+        F_(a, (x,)), F_[Unknown](a, (x,)), F_[bool](a, (x,)),
+        F_[int](a, (x,)), F_[str](a, (x,)),
+    )
     for e in typed:
         for f in typed:
             assert e == f
             s = {e}
             s.remove(f)
-    assert F_[int](a, (x,)) != F_[str](a, (x,))
-    assert F_[str](a, (x,)) != F_[int](a, (x,))
 
     changed = a(x)
     changed.change_type(bool)
     assert type(changed).__generic_class__ is F_
     assert changed == F_[bool](a, (x,)) == changed
+
+
+def test_equality_is_transitive():
+    """Expressions equal to the same one are equal, whatever their types,
+    and hash alike."""
+    for same in (
+        (
+            C_[int](1),
+            C_[Unknown](1, auto_infer_type=False, verify_type=False),
+            C_[Decimal](1, verify_type=False),
+        ),
+        (S_[int]('a'), S_('a'), S_[str]('a')),
+    ):
+        for e, f in permutations(same, 2):
+            assert e == f
+            assert hash(e) == hash(f)
+
+
+def test_equality_to_a_subclass_is_symmetric():
+    class Application(F_):
+        pass
+
+    args = (S_('f'), (S_('x'),))
+    parent, child = F_[int](*args), Application(*args)
+
+    assert parent != child
+    assert child != parent
 
 
 def test_instance_check():

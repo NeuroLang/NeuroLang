@@ -1620,6 +1620,12 @@ Unreleased
 - A false condition was ignored in a body without atoms: ``ans(x) :-
   (x == 'b'), ('a' == 'b')`` now gives no row.
 
+- Expressions: ``==`` no longer compares types, which made it not
+  transitive: ``Constant[int](1)`` and ``Constant[Decimal](1)`` were both
+  equal to an untyped ``1`` but not to each other.  The lifted solvers now
+  solve some queries they declined, where a ``!=`` with a text separates the
+  tuples of an atom from those of the others.
+
 
 v0.1a23 (2026-11-15)
 --------------------
