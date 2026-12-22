@@ -17,6 +17,11 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Bug fixes:**
+
+- A predicate defined with a repeated head variable, as ``p(y, y)``, beside
+  another rule could lose rows.
+
 **New features:**
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of

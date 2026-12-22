@@ -446,6 +446,8 @@ class ChaseNamedRelationalAlgebraMixin:
             substitutions.is_empty()
             or substitutions_columns.isdisjoint(consequent.args)
             or instance[consequent.functor].value.is_empty()
+            # p(x, x): the rows p(x, y), x != y, are not its rows
+            or len(set(consequent.args)) < len(consequent.args)
         ):
             return substitutions
 
