@@ -730,6 +730,9 @@ Unreleased
 
 **Bug fixes:**
 
+- Expressions: building a ``Projection`` no longer adds the free symbols of
+  its item to those of its collection.
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as

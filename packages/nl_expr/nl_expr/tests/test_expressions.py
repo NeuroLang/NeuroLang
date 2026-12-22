@@ -574,3 +574,12 @@ def test_a_failed_assignment_keeps_the_symbol_and_its_place():
     assert table[expressions.Symbol("a")] == expressions.Constant(1)
     table[expressions.Symbol("a")] = expressions.Constant(4)
     assert [s.name for s in table] == ["a", "b"]  # a keeps its place
+
+
+def test_projection_leaves_the_symbols_of_its_operands():
+    collection = expressions.Symbol("a")
+    item = expressions.Symbol("i")
+    projection = expressions.Projection(collection, item)
+    assert projection._symbols == {collection, item}
+    assert collection._symbols == {collection}
+    assert item._symbols == {item}

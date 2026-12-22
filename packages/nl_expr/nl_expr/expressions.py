@@ -899,8 +899,7 @@ class Projection(Definition):
         ):
             self._auto_infer_type(collection, item)
 
-        self._symbols = collection._symbols
-        self._symbols |= item._symbols
+        self._symbols = collection._symbols | item._symbols
 
         self.collection = collection
         self.item = item
