@@ -1,6 +1,8 @@
+import copy
 import inspect
 import operator as op
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
+from unittest import mock
 
 import pickle
 import pytest
@@ -406,6 +408,73 @@ def test_change_type_clears_instance_attribute():
     assert fa.type is bool, (
         f"After change_type(bool), fa.type should be bool, got {fa.type}"
     )
+
+
+def test_hash_computed_once_unless_it_can_change():
+    class Counted:
+        hashes = 0
+
+        def __hash__(self):
+            Counted.hashes += 1
+            return 1
+
+    expression = F_(S_('f'), (C_[Unknown](Counted(), verify_type=False),))
+    hash(expression)
+    hash(expression)
+    assert Counted.hashes == 1
+    assert '_hash' not in copy.copy(expression).__dict__
+
+    # The cached value is not pickled: str hashes differ between processes.
+    expression = F_(S_('f'), (S_('x'),))
+    hash(expression)
+    assert '_hash' not in pickle.loads(pickle.dumps(expression)).__dict__
+
+    # A relation facts are added to, at any depth, is hashed again. It is a
+    # direct argument here: CPython 3.14 keeps the hash of a stored tuple.
+    class Growing(set):
+        def __hash__(self):
+            return len(self)
+
+    relation = Growing()
+    constant = C_[AbstractSet[int]](relation, verify_type=False)
+    expression = logic.Negation(logic.Negation(constant))
+    before = hash(expression)
+    relation.add(1)
+    assert hash(expression) != before
+
+
+def test_subclass_checks_cached_per_class():
+    class Local(expressions.Constant):
+        pass
+
+    checked = Local[float]
+
+    with mock.patch.object(
+        expressions, 'is_leq_informative',
+        wraps=expressions.is_leq_informative
+    ) as compared:
+        for _ in range(2):
+            for arity in range(1, 200):
+                issubclass(Local[Tuple[(int,) * arity]], checked)
+        assert compared.call_count == 199
+
+
+def test_instance_check_of_parametrised_subclass_of_parametrised_class():
+    class Sub(expressions.Constant[int]):
+        pass
+
+    x = Sub[float](1.)
+    assert isinstance(x, expressions.Constant[int])
+    assert not issubclass(type(x), expressions.Constant[int])
+    assert isinstance(x, expressions.Constant[int])
+
+
+def test_copy_of_parametrised_symbol():
+    symbol = S_[int]('x')
+    assert copy.copy(symbol) == S_('x')
+
+    expression = F_(S_('f'), (symbol,))
+    assert copy.deepcopy(expression) == expression
 
 
 def test_a_failed_assignment_keeps_the_symbol_and_its_place():
