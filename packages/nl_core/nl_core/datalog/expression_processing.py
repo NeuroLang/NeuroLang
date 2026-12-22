@@ -1194,18 +1194,22 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
 
     @add_match(
         Implication(FunctionApplication(Symbol, ...), ...),
-        lambda implication: all(
-            isinstance(arg, (Symbol, Constant))
-            or (
-                isinstance(arg, FunctionApplication)
-                and all(isinstance(a, (Symbol, Constant)) for a in arg.args)
+        lambda implication: (
+            all(
+                isinstance(arg, (Symbol, Constant))
+                or (
+                    isinstance(arg, FunctionApplication)
+                    and all(
+                        isinstance(a, (Symbol, Constant)) for a in arg.args
+                    )
+                )
+                for arg in implication.consequent.args
             )
-            for arg in implication.consequent.args
-        )
-        and any(
-            is_var_equality_to_var_or_const(formula)
-            for formula in extract_predicates_outside_disjunctions(
-                implication.antecedent
+            and any(
+                is_var_equality_to_var_or_const(formula)
+                for formula in extract_predicates_outside_disjunctions(
+                    implication.antecedent
+                )
             )
         ),
     )
@@ -1246,7 +1250,10 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
                     term: const for term in eq_set if isinstance(term, Symbol)
                 }
             else:
-                chosen_symb = max(eq_set, key=lambda symb: symb.name)
+                # the first name, one given by the program if there is any
+                chosen_symb = min(
+                    eq_set, key=lambda symb: (symb.is_fresh, symb.name)
+                )
                 update = {
                     symb: chosen_symb for symb in eq_set if symb != chosen_symb
                 }

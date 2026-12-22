@@ -3648,6 +3648,8 @@ def test_query_does_not_inspect_builtins_again():
     ) as inspected:
         assert len(query()) == 2
     inspected.assert_not_called()
+
+
 _PR = "pr(x), "
 
 

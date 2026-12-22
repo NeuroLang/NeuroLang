@@ -213,7 +213,7 @@ def test_aggregation_symb_to_symb_eq():
     expected = Union(
         (
             Implication(
-                P(x, AggregationApplication(Constant(sum), (z,))), R(x, z, z)
+                P(x, AggregationApplication(Constant(sum), (y,))), R(x, y, y)
             ),
         )
     )
@@ -249,7 +249,7 @@ def test_unify_vareq_builtin():
     program = DatalogWithVariableEqualityUnification()
     program.walk(rule)
     expected = Union(
-        (Implication(P(y, y), Conjunction((Q(y), EQ(y, some_builtin(y))))),)
+        (Implication(P(x, x), Conjunction((Q(x), EQ(x, some_builtin(x))))),)
     )
     result = program.intensional_database()[P]
     assert logic_exp_commutative_equal(result, expected)
@@ -276,7 +276,7 @@ def test_disjunct_whose_unification_changes_the_head_keeps_its_equality():
     """The head is that of every disjunct: a disjunct whose unification
     would replace a variable of it is left as it is."""
     first = Conjunction((P(x, y), EQ(x, y)))
-    rule = Implication(R(x), Disjunction((first, Q(x))))
+    rule = Implication(R(y), Disjunction((first, Q(y))))
     result = UnifyVariableEqualities().walk(rule)
     assert result == rule
 
@@ -287,7 +287,7 @@ def test_disjunct_whose_unification_changes_the_head_keeps_its_equality():
         ((EQ(x, a), EQ(x, b)), FALSE),
         ((EQ(x, a), NE(x, b)), Q(a)),
         ((EQ(x, a), NE(x, a)), FALSE),
-        ((EQ(x, y), EQ(y, x)), Q(y)),
+        ((EQ(x, y), EQ(y, x)), Q(x)),
     ],
 )
 def test_comparisons_of_constants_are_evaluated(conditions, expected):
