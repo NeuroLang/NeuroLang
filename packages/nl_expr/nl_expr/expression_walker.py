@@ -197,23 +197,41 @@ class IdentityWalker(PatternWalker):
 
 
 class ExpressionWalker(PatternWalker):
-    """Walks through an expression and each of its arguments"""
+    """Walks through an expression and each of its arguments
+
+    An expression whose arguments changed is rebuilt and walked again.
+    That second walk does not repeat the walk of the arguments that it is
+    known to return as they are: those that the first walk returned
+    unchanged, or that :meth:`process_expression` itself left so.
+    """
+
+    # The expression being rebuilt, and the ids of its arguments that
+    # walking again would return as they are
+    _rebuilt = (None, frozenset())
+    # The last expression that process_expression left unchanged
+    _unchanged = None
 
     @add_match(Expression)
     def process_expression(self, expression):
+        rebuilt, walked = self._rebuilt
+        if rebuilt is not expression:
+            walked = frozenset()
         args = expression.unapply()
         new_args = tuple()
         changed = False
+        fixed = set()
         for arg in args:
             if isinstance(arg, Expression):
-                new_arg = self.walk(arg)
+                new_arg = self.walk_argument(arg, walked, fixed)
                 changed |= new_arg is not arg
             elif (
                 isinstance(arg, tuple)
                 and len(arg) > 0
                 and isinstance(arg[0], Expression)
             ):
-                new_arg, change = self.process_iterable_argument(arg)
+                new_arg, change = self.process_iterable_argument(
+                    arg, walked, fixed
+                )
                 changed |= change
             elif arg is Ellipsis:
                 raise NeuroLangException(
@@ -223,17 +241,38 @@ class ExpressionWalker(PatternWalker):
                 new_arg = arg
             new_args += (new_arg,)
 
-        if changed:
-            new_expression = expression.apply(*new_args)
-            return self.walk(new_expression)
-        else:
+        if not changed:
+            self._unchanged = expression
             return expression
 
-    def process_iterable_argument(self, arg):
+        previous = self._rebuilt
+        new_expression = expression.apply(*new_args)
+        self._rebuilt = (new_expression, fixed)
+        try:
+            return self.walk(new_expression)
+        finally:
+            self._rebuilt = previous
+
+    def walk_argument(self, argument, walked, fixed):
+        """
+        Walk `argument`, unless its id is in `walked`, and add to `fixed`
+        the id of the result if walking it again would not change it.
+        """
+        if id(argument) in walked:
+            result = argument
+        else:
+            result = self.walk(argument)
+        if result is argument or result is self._unchanged:
+            fixed.add(id(result))
+        self._unchanged = None
+        return result
+
+    def process_iterable_argument(self, arg, walked=frozenset(), fixed=None):
+        fixed = set() if fixed is None else fixed
         changed = False
         new_arg = list()
         for sub_arg in arg:
-            new_arg.append(self.walk(sub_arg))
+            new_arg.append(self.walk_argument(sub_arg, walked, fixed))
             changed |= new_arg[-1] is not sub_arg
         new_arg = type(arg)(new_arg)
         return new_arg, changed

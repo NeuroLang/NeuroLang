@@ -243,3 +243,36 @@ def test_resolve_symbol_mixin():
 
     assert rs.walk(S_('a')) == C_('a')
     assert rs.walk(S_('b')) == C_(0)
+
+
+def test_rebuilt_expression_does_not_rewalk_walked_arguments():
+    class Rename(expression_walker.ExpressionWalker):
+        def __init__(self, names):
+            self.names = names
+            self.walked = 0
+
+        def walk(self, expression):
+            self.walked += 1
+            return super().walk(expression)
+
+        @expression_walker.add_match(S_)
+        def symbol(self, symbol):
+            return self.names.get(symbol.name, symbol)
+
+    f = S_('f')
+    expression = S_('x')
+    for _ in range(20):
+        expression = F_(f, (expression, S_('z')))
+
+    identity = Rename({})
+    identity.walk(expression)
+    rename = Rename({'x': S_('y')})
+    renamed = rename.walk(expression)
+
+    assert S_('y') in renamed._symbols and S_('x') not in renamed._symbols
+    # One more walk of each rebuilt application and of the new symbol
+    assert rename.walked <= identity.walked + 21
+    # A replacement that the first walk did not walk is still walked
+    assert Rename({'x': S_('y'), 'y': S_('w')}).walk(
+        F_(f, (S_('x'),))
+    ) == F_(f, (S_('w'),))
