@@ -327,6 +327,10 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
         """The patterns, in order, that may match ``expression``."""
         patterns, by_type = self._dispatch()
         expression_type = type(expression)
+        # Parametrised classes have the patterns of their generic class,
+        # and keying by them here would keep every one of them.
+        if getattr(expression_type, '__parameterized__', False):
+            expression_type = expression_type.__generic_class__
         candidates = by_type.get(expression_type)
         if candidates is None:
             candidates = by_type[expression_type] = tuple(

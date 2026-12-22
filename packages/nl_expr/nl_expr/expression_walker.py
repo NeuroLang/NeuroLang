@@ -482,13 +482,14 @@ class TypedSymbolTableEvaluatorMixin(
     def statement(self, statement):
         rhs = self.walk(statement.rhs)
         return_type = unify_types(statement.type, rhs.type)
-        rhs.change_type(return_type)
-        statement.lhs.change_type(return_type)
-        if rhs is statement.rhs:
-            self.symbol_table[statement.lhs] = rhs
+        # cast rather than change_type: rhs may be the value of a symbol
+        rhs = rhs.cast(return_type)
+        lhs = statement.lhs.cast(return_type)
+        if rhs is statement.rhs and lhs is statement.lhs:
+            self.symbol_table[lhs] = rhs
             return statement
         else:
-            return self.walk(Statement[statement.type](statement.lhs, rhs))
+            return self.walk(Statement[statement.type](lhs, rhs))
 
 
 class TypedSymbolTableEvaluator(

@@ -857,6 +857,14 @@ Unreleased
   deleted, and assigning it again no longer leaves the old value in the index
   by type.
 
+- Expressions: evaluating ``b: float = a`` no longer changes the type of
+  ``a``'s value, and resolving the types of a rule builds a new rule instead
+  of changing the class of its head.  ``cast`` keeps the optional arguments
+  of the constructor, as a function application's ``kwargs``.  A
+  parametrised class (``Constant[int]``) is kept only while it is used, its
+  cache having been unbounded, and parametrising it again no longer wraps it
+  once more, which failed with a recursion error after 999 times.
+
 **Performance:**
 
 - Weighted model counting can minimise the sentential decision diagram while

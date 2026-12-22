@@ -243,3 +243,16 @@ def test_resolve_symbol_mixin():
 
     assert rs.walk(S_('a')) == C_('a')
     assert rs.walk(S_('b')) == C_(0)
+
+
+def test_typed_statement_does_not_change_the_value_it_reads():
+    solver = expression_walker.TypedSymbolTableEvaluator()
+    solver.walk(expressions.Statement(S_('a'), C_[int](3)))
+    value = solver.symbol_table['a']
+
+    res = solver.walk(expressions.Statement[float](S_('b'), S_('a')))
+
+    assert res.lhs.type is float
+    assert solver.symbol_table['b'].type is float
+    assert value.type is int and solver.symbol_table['a'] is value
+    del solver.symbol_table['a']
