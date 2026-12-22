@@ -198,6 +198,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
             unified_query.antecedent, symbol_table
         )
         shattered_symbols = set(symbol_table) - original_symbols
+        # Shattering multiplies the disjuncts.
+        verify_the_expansion_is_bounded(shattered_query_antecedent, DNF_SIZE)
 
         shattered_query_antecedent = convert_to_pnf_with_dnf_matrix(
             shattered_query_antecedent

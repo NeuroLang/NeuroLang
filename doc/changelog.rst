@@ -874,6 +874,8 @@ Unreleased
   parametrised class (``Constant[int]``) is kept only while it is used, its
   cache having been unbounded, and parametrising it again no longer wraps it
   once more, which failed with a recursion error after 999 times.
+- The small dichotomy solver declines a union of rules which shattering its
+  constants makes too large, instead of expanding it for a very long time.
 
 **Performance:**
 
