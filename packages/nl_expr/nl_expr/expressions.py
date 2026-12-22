@@ -148,16 +148,13 @@ class ParametricTypeClassMeta(type):
     def __instancecheck__(self, other):
         # On the path of every pattern matched: answer without the Python
         # calls that issubclass makes, where possible.
+        if super().__instancecheck__(other):
+            return True
         cls = other.__class__
         if self.__parameterized__:
             answer = self._subclass_cache.get(cls)
-            if answer is None:
-                answer = (
-                    super().__instancecheck__(other) or
-                    issubclass(cls, self)
-                )
-            return answer
-        if getattr(cls, '__parameterized__', False):
+            return issubclass(cls, self) if answer is None else answer
+        if isinstance(cls, ParametricTypeClassMeta) and cls.__parameterized__:
             cls = cls.__generic_class__
         return super().__subclasscheck__(cls)
 

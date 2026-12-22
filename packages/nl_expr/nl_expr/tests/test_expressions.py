@@ -472,6 +472,16 @@ def test_subclass_checks_cached_per_class():
         assert compared.call_count == 199
 
 
+def test_instance_check_of_parametrised_subclass_of_parametrised_class():
+    class Sub(expressions.Constant[int]):
+        pass
+
+    x = Sub[float](1.)
+    assert isinstance(x, expressions.Constant[int])
+    assert not issubclass(type(x), expressions.Constant[int])
+    assert isinstance(x, expressions.Constant[int])
+
+
 def test_copy_of_parametrised_symbol():
     symbol = S_[int]('x')
     assert copy.copy(symbol) == S_('x')
