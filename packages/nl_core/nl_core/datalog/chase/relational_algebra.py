@@ -654,6 +654,16 @@ class ChaseNamedRelationalAlgebraMixin:
             on_demand, cache, self._relational_atoms(predicates)
         ).walk(ra_code)
 
+    def pushed_parts(self):
+        """Return ``(source, part, rows)`` for each part of the plans of
+        this query its source was asked for, *rows* being the part itself
+        if the source refused it."""
+        return tuple(
+            (source, part, rows)
+            for (source, part, _), rows
+            in self._shared_cache("pushed_rows").items()
+        )
+
     def _asked_rows(self, functor):
         """The rows of the on-demand relation *functor* its source gave
         in a batch, or None if it was not asked yet."""

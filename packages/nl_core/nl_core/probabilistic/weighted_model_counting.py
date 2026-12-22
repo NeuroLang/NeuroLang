@@ -906,17 +906,9 @@ def sdd_solver_global_model(solver, set_probabilities):
 
 def sdd_solver_per_individual_row(solver, set_probabilities):
     probabilities = np.empty(set_probabilities.shape[0])
-    new_rows = []
-    with log_performance(LOG, "Minimize manager"):
-        new_rows = set_probabilities
-        solver.manager.minimize()
     with log_performance(LOG, "Model Count"):
         weights = solver.wmc_weights()
-        for i, row in enumerate(new_rows):
-            tt = [row]
-            nm = solver.manager.copy(tt)
-            tt[0].ref()
-            nm.minimize()
+        for i, row in enumerate(set_probabilities):
             wmc = row.wmc(log_mode=False)
             wmc.set_literal_weights_from_array(weights)
             probabilities[i] = wmc.propagate()
