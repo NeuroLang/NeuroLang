@@ -935,8 +935,20 @@ def flatten_query(query, program):
 
 
 class SimplifyFlatQuery(SimplifyTruthValuesMixin, RemoveTrivialOperations):
-    """`RemoveTrivialOperations`, also removing the truth values the
-    comparisons of constants give, ⊤ ∧ φ ≡ φ, ⊥ ∧ φ ≡ ⊥, ⊥ ∨ φ ≡ φ."""
+    """`RemoveTrivialOperations`, also evaluating the comparisons of
+    constants and removing the truth values they give, ⊤ ∧ φ ≡ φ,
+    ⊥ ∧ φ ≡ ⊥, ⊥ ∨ φ ≡ φ."""
+
+    @add_match(
+        FunctionApplication(Constant, (Constant, Constant)),
+        lambda comparison: comparison.functor.value in COMPARISONS
+    )
+    def comparison_of_constants(self, comparison):
+        """A comparison of constants, as `x = 'a'` with the query's `'a'`
+        for the head variable `x`, is true or false."""
+        left, right = comparison.args
+        return TRUE if comparison.functor.value(left.value, right.value) \
+            else FALSE
 
 
 class FlattenQueryInNonRecursiveUCQ(PatternWalker):
@@ -988,16 +1000,8 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         row = tuple(arg.value for arg in atom.args)
         return TRUE if row in relation else FALSE
 
-    @add_match(
-        FunctionApplication(Constant, (Constant, Constant)),
-        lambda comparison: comparison.functor.value in COMPARISONS
-    )
-    def comparison_of_constants(self, comparison):
-        """A comparison of constants, as `x = 'a'` with the query's `'a'`
-        for the head variable `x`, is true or false."""
-        left, right = comparison.args
-        return TRUE if comparison.functor.value(left.value, right.value) \
-            else FALSE
+    # Before `builtin_application`, which matches comparisons too
+    comparison_of_constants = SimplifyFlatQuery.comparison_of_constants
 
     @add_match(FunctionApplication(Constant, ...))
     def builtin_application(self, fa):
@@ -1043,9 +1047,8 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
             constant = next(
                 arg for arg in equality.args if isinstance(arg, Constant)
             )
-            if symbol in symb_to_const:
+            if symb_to_const.setdefault(symbol, constant) != constant:
                 return False
-            symb_to_const[symbol] = constant
         return True
 
     @add_match(Conjunction)
@@ -1146,6 +1149,18 @@ class RemoveDuplicatedAntecedentPredicates(PatternWalker):
         )
 
 
+class ExtractPredicatesOutsideDisjunctions(elp.ExtractLogicPredicates):
+    """The predicates of a formula, a disjunction being one of them."""
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return OrderedSet([expression])
+
+
+def extract_predicates_outside_disjunctions(expression):
+    return ExtractPredicatesOutsideDisjunctions().walk(expression)
+
+
 class UnifyVariableEqualitiesMixin(PatternWalker):
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Disjunction),
@@ -1160,18 +1175,21 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
         same are unified in each disjunct of a union apart, rebuilding the
         body as a conjunction of the predicates would turn the union into
         a conjunction. A disjunct whose unification would change the head,
-        which every disjunct shares, keeps its equalities.
+        which every disjunct shares, keeps its equalities, unless it is
+        false, and so dropped.
         """
         disjuncts = []
         for disjunct in implication.antecedent.formulas:
             unified = self.walk(Implication(implication.consequent, disjunct))
             disjuncts.append(
                 unified.antecedent
-                if unified.consequent == implication.consequent
+                if unified.antecedent == FALSE
+                or unified.consequent == implication.consequent
                 else disjunct
             )
         return Implication(
-            implication.consequent, Disjunction(tuple(disjuncts))
+            implication.consequent,
+            SimplifyFlatQuery().walk(Disjunction(tuple(disjuncts))),
         )
 
     @add_match(
@@ -1186,25 +1204,29 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
         )
         and any(
             is_var_equality_to_var_or_const(formula)
-            for formula in extract_logic_predicates(implication.antecedent)
+            for formula in extract_predicates_outside_disjunctions(
+                implication.antecedent
+            )
         ),
     )
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
         replacer = ReplaceSymbolWalker(substitutions)
-        antecedent = Conjunction(
-            tuple(
-                formula
-                for formula in extract_logic_predicates(implication.antecedent)
-                if not is_var_equality_to_var_or_const(formula)
+        # An equality of variables holds by the substitution, one to a
+        # constant becomes a comparison of constants.
+        formulas = tuple(
+            replacer.walk(formula)
+            for formula in extract_predicates_outside_disjunctions(
+                implication.antecedent
             )
+            if is_symb_to_const_equality(formula)
+            or not is_var_equality_to_var_or_const(formula)
         )
-        antecedent = replacer.walk(antecedent)
-        if len(antecedent.formulas) == 0:
-            antecedent = TRUE
-        else:
-            antecedent = remove_conjunction_duplicates(antecedent)
+        antecedent = (
+            SimplifyFlatQuery().walk(Conjunction(formulas))
+            if formulas else TRUE
+        )
         consequent = replacer.walk(implication.consequent)
         self._check_no_agg_var_replaced_by_const(
             implication.consequent, consequent
@@ -1235,7 +1257,9 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_variable_equalities(expression):
         equality_predicates = set(
             predicate
-            for predicate in extract_logic_predicates(expression)
+            for predicate in extract_predicates_outside_disjunctions(
+                expression
+            )
             if is_var_equality_to_var_or_const(predicate)
         )
         eq_sets = list()

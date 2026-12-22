@@ -127,6 +127,8 @@ def test_choice_atoms_with_constants():
         Conjunction((C(a, a), C(a, b), R(a))),
         Conjunction((C(x, x), C(a, b), R(x))),
         Conjunction((C(x, x), C(a, z), C(w, b), R(x))),
+        # unifying x with b leaves the comparison of a with b
+        Conjunction((C(x, a), C(b, b), R(x))),
     ):
         assert (
             lift_optimization_for_choice_predicates(conjunction, program)
