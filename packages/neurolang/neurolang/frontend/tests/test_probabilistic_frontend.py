@@ -1,5 +1,6 @@
 import itertools
 from typing import AbstractSet, Callable, Tuple
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,7 @@ from nl_expr.exceptions import (
     UnsupportedQueryError,
     WrongArgumentsInPredicateError,
 )
+from nl_expr import type_system
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Union
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
@@ -3627,3 +3629,22 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     assert probabilities["True"] == [
         pytest.approx(row) for row in probabilities["False"]
     ]
+
+
+def test_query_does_not_inspect_builtins_again():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.2, 2)], name="r")
+
+    def query():
+        with nl.scope:
+            return nl.execute_datalog_program("ans(x, PROB) :- r(x), d(x)\n")
+
+    query()
+    NeurolangPDL()
+    with mock.patch.object(
+        type_system, "typing_callable_from_annotated_function",
+        wraps=type_system.typing_callable_from_annotated_function,
+    ) as inspected:
+        assert len(query()) == 2
+    inspected.assert_not_called()

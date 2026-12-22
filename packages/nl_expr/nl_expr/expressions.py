@@ -7,7 +7,12 @@ import types
 import typing
 from collections.abc import MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
-from functools import WRAPPER_ASSIGNMENTS, lru_cache, wraps
+from functools import (
+    WRAPPER_ASSIGNMENTS,
+    cached_property,
+    lru_cache,
+    wraps,
+)
 from itertools import chain
 from warnings import warn
 import warnings
@@ -596,7 +601,8 @@ class Constant(Expression):
             )
 
         if auto_infer_type and self.type is not Unknown:
-            self.change_type(self.type)
+            # Not self.change_type, which verifies the type again
+            Expression.change_type(self, self.type)
 
     def __init_callable_formula__(self, value, auto_infer_type):
         self.__wrapped__ = value
@@ -1059,7 +1065,7 @@ class TypedSymbolTableMixin:
         self.simplify_mode = False
         self.add_included_constants_and_functions_to_symbol_table()
 
-    @property
+    @cached_property
     def included_functions(self):
         return self._get_included_symbol_definitions_with_prefix("function_")
 
@@ -1068,8 +1074,7 @@ class TypedSymbolTableMixin:
         return self._get_included_symbol_definitions_with_prefix("constant_")
 
     def add_included_constants_and_functions_to_symbol_table(self) -> None:
-        included = self.included_functions
-        included.update(self.included_constants)
+        included = {**self.included_functions, **self.included_constants}
         keyword_symbol_table = TypedSymbolTable()
         for k, v in included.items():
             keyword_symbol_table[Symbol[v.type](k)] = v

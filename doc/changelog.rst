@@ -1110,7 +1110,14 @@ Unreleased
   ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
   the one walked. Discarding from a pandas relational algebra set no longer
   changes the sets sharing its rows.
-  
+
+- A query no longer inspects the signatures of the builtin functions again
+  (42 inspections, and 0.8 s of type checks in 100 small probabilistic
+  queries): the constants of a solver's ``function_`` attributes are made once
+  per solver (those of its ``constant_`` attributes are not re-read by
+  queries), a constant's type is verified once rather than twice, and reading
+  the probabilistic predicates builds no constant.
+
 **Changes:**
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
