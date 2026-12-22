@@ -3577,3 +3577,53 @@ def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     assert dict(easy.to_unnamed()) == pytest.approx(
         {1: 0.5 * 0.3, 2: 0.2 * 0.6}
     )
+
+
+def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
+    """Weighted model counting gives the same probabilities whether or not
+    it minimises the decision diagram while compiling it."""
+    from nl_expr.config import config
+
+    rng = np.random.default_rng(0)
+    facts = {
+        "r": [(rng.uniform(), i) for i in range(10)],
+        "s": [(rng.uniform(), i, int(rng.integers(10))) for i in range(10)]
+        + [(rng.uniform(), int(rng.integers(10)), i) for i in range(10)],
+        "t": [(rng.uniform(), i) for i in range(10)],
+    }
+    created = []
+    sdd_manager = weighted_model_counting.sdd.SddManager
+
+    def recording_manager(**kwargs):
+        created.append(kwargs["auto_gc_and_minimize"])
+        return sdd_manager(**kwargs)
+
+    monkeypatch.setattr(
+        weighted_model_counting.sdd, "SddManager", recording_manager
+    )
+    previous = config.get("PROBABILISTIC_SOLVER", "sdd_minimization")
+    probabilities = {}
+    try:
+        for minimize in ("False", "True"):
+            config.set("PROBABILISTIC_SOLVER", "sdd_minimization", minimize)
+            nl = NeurolangPDL(
+                probabilistic_solvers=(
+                    weighted_model_counting.solve_succ_query,
+                ),
+                probabilistic_marg_solvers=(
+                    weighted_model_counting.solve_marg_query,
+                ),
+            )
+            for name, rows in facts.items():
+                nl.add_probabilistic_facts_from_tuples(rows, name=name)
+            with nl.scope:
+                result = nl.execute_datalog_program(
+                    "ans(PROB) :- r(x), s(x, y), t(y)"
+                )
+            probabilities[minimize] = [tuple(row) for row in result]
+    finally:
+        config.set("PROBABILISTIC_SOLVER", "sdd_minimization", previous)
+    assert created == [False, True]
+    assert probabilities["True"] == [
+        pytest.approx(row) for row in probabilities["False"]
+    ]

@@ -855,6 +855,11 @@ Unreleased
 
 **Performance:**
 
+- Weighted model counting can minimise the sentential decision diagram while
+  it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
+  default): a Boolean query that cannot be lifted on a few dozen tuples then
+  takes a second rather than minutes, with the same probabilities.
+
 - The probabilistic solvers are tried by query, not by stratum: a query a
   solver declines no longer makes the queries it solved be solved again.
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and

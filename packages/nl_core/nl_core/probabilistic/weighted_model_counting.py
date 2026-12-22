@@ -387,7 +387,9 @@ class SDDWMCSemiRingSolver(
             symbols_seen.add(symbol)
         self.manager = sdd.SddManager(
             var_count=self.var_count,
-            auto_gc_and_minimize=False
+            auto_gc_and_minimize=config.getboolean(
+                "PROBABILISTIC_SOLVER", "sdd_minimization"
+            ),
         )
         self.symbols_to_literals = dict()
         self.literals_to_symbos = dict()
