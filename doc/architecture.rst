@@ -86,8 +86,8 @@ A query, for ``NeurolangPDL``, goes through these steps:
    ``PROB`` and ``MARG``, goes to the solvers of ``probabilistic_solvers`` in
    this order: the solver of the small dichotomy theorem, the lifted plans of
    Dalvi and Suciu that :doc:`probabilistic_lifting` describes, and weighted
-   model counting. The next solver takes over when one raises
-   ``UnsupportedSolverError``, and weighted model counting is the general
+   model counting. The next solver takes over, for that query alone, when one
+   raises ``UnsupportedSolverError``. Weighted model counting is the general
    fallback, which compiles the lineage of each answer to a sentential
    decision diagram and counts its models.
 #. **Chase the rules over the probabilities.** The rules of the

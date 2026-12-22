@@ -86,7 +86,6 @@ from nl_expr.config import config
 from nl_expr.exceptions import (
     NeuroLangException,
     UnsupportedQueryError,
-    UnsupportedSolverError,
     UnsupportedProgramError,
 )
 from nl_expr.expression_walker import (
@@ -1866,25 +1865,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         det_solution = with_empty_relations(
             solution, prob_idb, self.program_ir
         )
-        for i, (succ_solver, marg_solver) in enumerate(
-            zip(self.probabilistic_solvers, self.probabilistic_marg_solvers)
-        ):
-            try:
-                prob_solution = compute_probabilistic_solution(
-                    det_solution,
-                    pfact_edb,
-                    pchoice_edb,
-                    prob_idb,
-                    succ_solver,
-                    marg_solver,
-                    self.check_qbased_pfact_tuple_unicity,
-                    self.program_ir.builtins(),
+        prob_solution = compute_probabilistic_solution(
+            det_solution,
+            pfact_edb,
+            pchoice_edb,
+            prob_idb,
+            tuple(
+                zip(
+                    self.probabilistic_solvers,
+                    self.probabilistic_marg_solvers,
                 )
-            except UnsupportedSolverError:
-                if i == len(self.probabilistic_solvers) - 1:
-                    raise
-            else:
-                break
+            ),
+            self.check_qbased_pfact_tuple_unicity,
+            self.program_ir.builtins(),
+        )
 
         wlq_symbs = set(
             rule.consequent.functor
