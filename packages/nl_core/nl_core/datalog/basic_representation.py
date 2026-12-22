@@ -21,6 +21,7 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
@@ -125,6 +126,23 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
             return expression
         else:
             return new_expression
+
+    def resolve_session_symbols(self, consequent, antecedent):
+        """*antecedent* with the values of the session symbols in it; a
+        variable of the head, or with the name of a function, stays."""
+        head = extract_logic_free_variables(consequent)
+        kept = {
+            variable: Symbol[variable.type].fresh()
+            for variable in extract_logic_free_variables(antecedent)
+            if variable in head
+            or callable(
+                getattr(self.symbol_table.get(variable), "value", None)
+            )
+        }
+        antecedent = self.walk(ReplaceExpressionWalker(kept).walk(antecedent))
+        return ReplaceExpressionWalker(
+            {fresh: variable for variable, fresh in kept.items()}
+        ).walk(antecedent)
 
     @add_match(Union)
     def union_of_cq(self, expression):

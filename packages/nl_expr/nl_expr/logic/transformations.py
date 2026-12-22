@@ -457,7 +457,9 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
 
         new_expression = expression.apply(
             head,
-            FreshenVariablesWhenQuantified({head}).walk(body)
+            FreshenVariablesWhenQuantified(
+                set(self.free_variables) | {head}
+            ).walk(body)
         )
         return new_expression
 
