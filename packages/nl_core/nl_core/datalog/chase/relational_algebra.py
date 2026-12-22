@@ -423,6 +423,8 @@ class ChaseNamedRelationalAlgebraMixin:
                         rule = ReplaceSymbolWalker(
                             {equality.args[0]: equality.args[1]}
                         ).walk(rule)
+                    # the positions left are those of the previous rule
+                    break
         return rule
 
     @staticmethod
@@ -446,6 +448,8 @@ class ChaseNamedRelationalAlgebraMixin:
             substitutions.is_empty()
             or substitutions_columns.isdisjoint(consequent.args)
             or instance[consequent.functor].value.is_empty()
+            # p(x, x): the rows p(x, y), x != y, are not its rows
+            or len(set(consequent.args)) < len(consequent.args)
         ):
             return substitutions
 

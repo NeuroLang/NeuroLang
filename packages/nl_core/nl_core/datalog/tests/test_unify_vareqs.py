@@ -12,7 +12,13 @@ from ...datalog.basic_representation import DatalogProgram
 from nl_expr.exceptions import ForbiddenExpressionError
 from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction, Disjunction, Implication, Union
+from nl_expr.logic import (
+    FALSE,
+    Conjunction,
+    Disjunction,
+    Implication,
+    Union,
+)
 from nl_expr.type_system import Unknown
 from nl_expr.utils.testing.logic import logic_exp_commutative_equal
 from ..expression_processing import (
@@ -35,6 +41,7 @@ b = Constant("b")
 c = Constant("c")
 
 EQ = Constant(operator.eq)
+NE = Constant(operator.ne)
 
 
 class DatalogWithVariableEqualityUnification(
@@ -206,7 +213,7 @@ def test_aggregation_symb_to_symb_eq():
     expected = Union(
         (
             Implication(
-                P(x, AggregationApplication(Constant(sum), (z,))), R(x, z, z)
+                P(x, AggregationApplication(Constant(sum), (y,))), R(x, y, y)
             ),
         )
     )
@@ -242,7 +249,7 @@ def test_unify_vareq_builtin():
     program = DatalogWithVariableEqualityUnification()
     program.walk(rule)
     expected = Union(
-        (Implication(P(y, y), Conjunction((Q(y), EQ(y, some_builtin(y))))),)
+        (Implication(P(x, x), Conjunction((Q(x), EQ(x, some_builtin(x))))),)
     )
     result = program.intensional_database()[P]
     assert logic_exp_commutative_equal(result, expected)
@@ -269,6 +276,28 @@ def test_disjunct_whose_unification_changes_the_head_keeps_its_equality():
     """The head is that of every disjunct: a disjunct whose unification
     would replace a variable of it is left as it is."""
     first = Conjunction((P(x, y), EQ(x, y)))
-    rule = Implication(R(x), Disjunction((first, Q(x))))
+    rule = Implication(R(y), Disjunction((first, Q(y))))
     result = UnifyVariableEqualities().walk(rule)
     assert result == rule
+
+
+@pytest.mark.parametrize(
+    "conditions, expected",
+    [
+        ((EQ(x, a), EQ(x, b)), FALSE),
+        ((EQ(x, a), NE(x, b)), Q(a)),
+        ((EQ(x, a), NE(x, a)), FALSE),
+        ((EQ(x, y), EQ(y, x)), Q(x)),
+    ],
+)
+def test_comparisons_of_constants_are_evaluated(conditions, expected):
+    rule = Implication(R(z), Conjunction((Q(x),) + conditions))
+    result = UnifyVariableEqualities().walk(rule)
+    assert result.antecedent == expected
+
+
+def test_false_disjunct_is_dropped_though_it_changes_the_head():
+    contradiction = Conjunction((P(x), EQ(x, a), EQ(x, b)))
+    rule = Implication(R(x), Disjunction((contradiction, Q(x))))
+    result = UnifyVariableEqualities().walk(rule)
+    assert result == Implication(R(x), Q(x))

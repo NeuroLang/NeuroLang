@@ -457,7 +457,9 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
 
         new_expression = expression.apply(
             head,
-            FreshenVariablesWhenQuantified({head}).walk(body)
+            FreshenVariablesWhenQuantified(
+                set(self.free_variables) | {head}
+            ).walk(body)
         )
         return new_expression
 
@@ -488,10 +490,12 @@ class ReplaceFreeSymbolWalker(ReplaceSymbolWalker):
     def stop_if_bound(self, expression):
         s = expression.head
         r = self.symbol_replacements.pop(s, None)
-        expression.body = self.walk(expression.body)
+        body = self.walk(expression.body)
         if r:
             self.symbol_replacements[s] = r
-        return expression
+        if body is expression.body:
+            return expression
+        return expression.apply(s, body)
 
 
 class UsedQuantifiers(PatternWalker):

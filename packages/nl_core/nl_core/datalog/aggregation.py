@@ -167,7 +167,11 @@ class DatalogWithAggregationMixin(PatternWalker):
     )
     def statement_intensional_aggregation(self, expression):
         consequent = expression.consequent
-        antecedent = expression.antecedent
+        # the session symbols holding constants, as in statement_intensional
+        antecedent = self.resolve_session_symbols(
+            consequent, expression.antecedent
+        )
+        expression = Implication(consequent, antecedent)
 
         self._validate_aggregation_implication_syntax(consequent, antecedent)
         check_range_restriction(expression, self.symbol_table)

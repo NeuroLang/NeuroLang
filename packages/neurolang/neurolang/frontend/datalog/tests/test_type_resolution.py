@@ -97,7 +97,9 @@ class TestTypeResolutionMixin:
         assert x.type is Unknown
         assert isinstance(result, type(rule))
         # Head FA type set to bool prevents infinite re-matching
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
+        # without retyping the rule that was walked
+        assert rule.consequent.type is Unknown
 
     def test_partial_resolution_mixed_predicates(self, solver):
         mixin, program = solver
@@ -195,11 +197,11 @@ class TestTypeResolutionMixin:
         Q = Symbol("Q")
 
         rule = Implication(Q(x), R(x))
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         # No row type info means no type propagation
         assert x.type is Unknown
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
     # ------------------------------------------------------------------
     # Coverage gap: column types can be Unknown (line 88)
@@ -229,13 +231,13 @@ class TestTypeResolutionMixin:
         Q = Symbol("Q")
 
         rule = Implication(Q(x, y), R(x, y))
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         # First column (int) propagates to x
         assert x.type is int
         # Second column (Unknown) is skipped — y stays Unknown
         assert y.type is Unknown
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
     # ------------------------------------------------------------------
     # Coverage gap: type unification with compatible types (lines 91-97)
@@ -320,11 +322,11 @@ class TestTypeResolutionMixin:
         Q = Symbol("Q")
 
         rule = Implication(Q(x), fn_sym(x))
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         # Variadic callable has no resolved parameter types
         assert x.type is Unknown
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
     # ------------------------------------------------------------------
     # Coverage gap: entry is neither EDB nor callable (line 112)
@@ -344,11 +346,11 @@ class TestTypeResolutionMixin:
         Q = Symbol("Q")
 
         rule = Implication(Q(x), R(x))
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         # No type info from a plain int constant
         assert x.type is Unknown
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
 
 
@@ -376,13 +378,13 @@ class TestTypeResolutionMixin:
 
         conj = Conjunction((R(x, y), S(y, z), T(z, w)))
         rule = Implication(Q(x, y, z, w), conj)
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         assert x.type is int
         assert y.type is int
         assert z.type is int
         assert w.type is int
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
     # ------------------------------------------------------------------
     # User requested: predicates with equalities
@@ -408,12 +410,12 @@ class TestTypeResolutionMixin:
 
         body = Conjunction((R(x, y), eq_const(y, Constant[float](2.5))))
         rule = Implication(Q(x, y), body)
-        mixin.walk(rule)
+        result = mixin.walk(rule)
 
         # x and y get types from R (the EDB), not from the equality atom
         assert x.type is int
         assert y.type is float
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
     # ------------------------------------------------------------------
     # IDB-to-IDB type propagation
@@ -643,7 +645,7 @@ class TestTypeResolutionMixin:
 
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            mixin.walk(rule)
+            result = mixin.walk(rule)
 
         # No warning despite Z having no symbol-table entry
         assert len(w) == 0, (
@@ -655,7 +657,7 @@ class TestTypeResolutionMixin:
         assert x.type is Unknown, "Body symbols should not be resolved"
 
         # Head FA type is set to bool (prevents re-matching on re-entry)
-        assert rule.consequent.type is bool
+        assert result.consequent.type is bool
 
 
 class TestTypeResolutionIntegration:

@@ -5,10 +5,11 @@ import operator as op
 import threading
 import types
 import typing
+from collections.abc import MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
-from functools import WRAPPER_ASSIGNMENTS, lru_cache, wraps
+from functools import WRAPPER_ASSIGNMENTS, cached_property, wraps
 from itertools import chain
-from warnings import warn
+from weakref import WeakKeyDictionary, WeakValueDictionary
 import warnings
 
 from .exceptions import NeuroLangException
@@ -87,16 +88,26 @@ def type_validation_value(value, type_):
 
 
 class ParametricTypeClassMeta(type):
-    @lru_cache(maxsize=None)
     def __getitem__(self, type_):
+        """
+        The class parametrised with `type_`, the same object for as long
+        as it is used. A parametrised class is parametrised anew from the
+        unparametrised one, not wrapped once more.
+        """
+        if self.__parameterized__:
+            return self.__generic_class__[type_]
+        parametrised = self._parametrised.get(type_)
+        if parametrised is None:
+            parametrised = self._parametrised.setdefault(
+                type_, self._parametrise(type_)
+            )
+        return parametrised
+
+    def _parametrise(self, type_):
         d = dict(self.__dict__)
         d['_nl_class_type'] = type_
         d['type'] = type_
-        # Of an already parametrised class, as change_type does, the
-        # generic class is that of the class.
-        d['__generic_class__'] = (
-            self.__generic_class__ if self.__parameterized__ else self
-        )
+        d['__generic_class__'] = self
         d['__no_explicit_type__'] = False
         d['__parameterized__'] = True
         return self.__class__(
@@ -109,6 +120,10 @@ class ParametricTypeClassMeta(type):
             '__parameterized__', False
         )
         obj = super().__new__(cls, name, bases, attributes, **kwargs)
+        # The answers of the subclass checks of this class and its
+        # parametrisations, neither keeping a class that is not used.
+        obj._subclass_cache = WeakKeyDictionary()
+        obj._parametrised = WeakValueDictionary()
         return obj
 
     def __repr__(self):
@@ -121,36 +136,38 @@ class ParametricTypeClassMeta(type):
             r += '[{}]'.format(c)
         return r
 
-    @lru_cache(maxsize=128)
     def __subclasscheck__(self, other):
         if other is self:
             return True
-        elif (
-            isinstance(other, ParametricTypeClassMeta) and
-            other.__parameterized__
+        if not (
+            isinstance(other, ParametricTypeClassMeta)
+            and other.__parameterized__
         ):
-            return self.__subclasscheck__parameterized(other)
-        else:
             return super().__subclasscheck__(other)
-
-    def __subclasscheck__parameterized(self, other):
-        if self.__parameterized__:
-            return issubclass(
-                other.__generic_class__,
-                self.__generic_class__
-            ) and is_leq_informative(
-                other._nl_class_type, self._nl_class_type
+        if not self.__parameterized__:
+            return super().__subclasscheck__(other.__generic_class__)
+        answer = self._subclass_cache.get(other)
+        if answer is None:
+            answer = self._subclass_cache[other] = (
+                issubclass(other.__generic_class__, self.__generic_class__)
+                and is_leq_informative(
+                    other._nl_class_type, self._nl_class_type
+                )
             )
-        else:
-            return issubclass(
-                other.__generic_class__, self
-            )
+        return answer
 
     def __instancecheck__(self, other):
-        return (
-            super().__instancecheck__(other) or
-            issubclass(other.__class__, self)
-        )
+        # On the path of every pattern matched: answer without the Python
+        # calls that issubclass makes, where possible.
+        if super().__instancecheck__(other):
+            return True
+        cls = other.__class__
+        if self.__parameterized__:
+            answer = self._subclass_cache.get(cls)
+            return issubclass(cls, self) if answer is None else answer
+        if isinstance(cls, ParametricTypeClassMeta) and cls.__parameterized__:
+            cls = cls.__generic_class__
+        return super().__subclasscheck__(cls)
 
 
 def _check_expression_is_pattern(expression):
@@ -164,6 +181,20 @@ def _check_expression_is_pattern(expression):
         (isinstance(expression, Expression) and expression.__is_pattern__) or
         (inspect.isclass(expression) and issubclass(expression, Expression))
     )
+
+
+def _can_change_hash(value):
+    """
+    Whether the hash of an argument of an expression, already hashed, may
+    change later, as that of a relation facts are added to.
+    """
+    if isinstance(value, (tuple, frozenset)):
+        return any(map(_can_change_hash, value))
+    if isinstance(value, Constant):
+        return _can_change_hash(value.value)
+    if isinstance(value, Expression):
+        return not (isinstance(value, Symbol) or '_hash' in value.__dict__)
+    return isinstance(value, (MutableSet, MutableMapping, MutableSequence))
 
 
 class ExpressionMeta(ParametricTypeClassMeta):
@@ -195,11 +226,14 @@ class ExpressionMeta(ParametricTypeClassMeta):
         if obj.__no_explicit_type__:
             obj._nl_class_type = typing.Any
         orig_init = obj.__init__
+        parameters = inspect.signature(orig_init).parameters.values()
         obj.__children__ = [
-            name for name, parameter
-            in inspect.signature(orig_init).parameters.items()
-            if parameter.default is inspect.Parameter.empty
+            p.name for p in parameters if p.default is inspect.Parameter.empty
         ][1:]
+        obj.__optional_children__ = [
+            p.name for p in parameters
+            if p.default is not inspect.Parameter.empty
+        ]
 
         def init_process_pattern(self, args):
             parameters = inspect.signature(self.__class__).parameters
@@ -350,16 +384,11 @@ class Expression(metaclass=ExpressionMeta):
     def cast(self, type_):
         if type_ == self.type:
             return self
-        parameters = inspect.signature(self.__class__).parameters
-        args = (
-            getattr(self, argname)
-            for argname, arg in parameters.items()
-            if arg.default is inspect.Parameter.empty
-        )
-        if hasattr(self.__class__, '__generic_class__'):
-            ret = self.__class__.__generic_class__[type_](*args)
-        else:
-            ret = self.__class__[type_](*args)
+        kwargs = {
+            name: self.__dict__[name]
+            for name in self.__optional_children__ if name in self.__dict__
+        }
+        ret = self.__class__[type_](*self.unapply(), **kwargs)
 
         # TODO: this should be ret.type is not type_
         #       but there is an issue with the type caching of Python
@@ -394,19 +423,14 @@ class Expression(metaclass=ExpressionMeta):
         if self.__is_pattern__ or not isinstance(other, Expression):
             return super().__eq__(other)
 
-        # The types of the expressions, not of their classes: one without
-        # an explicit type is of type Unknown. As for constants, the more
-        # informative of two types refines the other.
+        # Types are not compared, as equality would not be transitive: an
+        # unknown type would match any, and object both int and Decimal.
         generic_class = getattr(type(self), '__generic_class__', type(self))
-        if not (
-            isinstance(other, generic_class) and (
-                is_leq_informative(self.type, other.type) or
-                is_leq_informative(other.type, self.type)
-            )
-        ):
-            return False
-
-        return self.unapply() == other.unapply()
+        return (
+            getattr(type(other), '__generic_class__', type(other))
+            is generic_class and
+            self.unapply() == other.unapply()
+        )
 
     def __repr__(self):
         name = type(self).__name__
@@ -425,7 +449,20 @@ class Expression(metaclass=ExpressionMeta):
         return r
 
     def __hash__(self):
-        return hash(self.unapply())
+        hash_ = self.__dict__.get('_hash')
+        if hash_ is None:
+            arguments = self.unapply()
+            hash_ = hash(arguments)
+            if not _can_change_hash(arguments):
+                self.__dict__['_hash'] = hash_
+        return hash_
+
+    def __getstate__(self):
+        # The cached hash does not hold in another process (str hashes
+        # differ), nor for a copy whose arguments are then replaced.
+        state = self.__dict__.copy()
+        state.pop('_hash', None)
+        return state
 
     def __lt__(self, other):
         """
@@ -507,10 +544,18 @@ class Symbol(NonConstant):
         else:
             return f'S{{{self.name}}}'
 
+    def cast(self, type_):
+        # Not super(): Symbol[int] is a sibling of Symbol, not a subclass.
+        ret = Expression.cast(self, type_)
+        # Patterns skip __init__, so they have no is_fresh.
+        ret.is_fresh = getattr(self, 'is_fresh', False)
+        return ret
+
     def __getstate__(self):
         # Pickle a tuple instead of a set for _symbols to avoid calling hash
         # upon deserialization
-        state = self.__dict__.copy()
+        # Not super(): Symbol[int] is a sibling of Symbol, not a subclass.
+        state = Expression.__getstate__(self)
         state["_symbols"] = tuple(self._symbols)
         return state
 
@@ -555,6 +600,13 @@ class Constant(Expression):
             self.__init_callable_formula__(value, auto_infer_type)
         elif auto_infer_type and self.type is Unknown:
             self.__auto_infer_type__()
+        elif isinstance(self.value, tuple):
+            # a tuple of a given type holds the variables of its elements,
+            # also when a walker rebuilds it with other ones
+            self._symbols = set().union(*(
+                element._symbols for element in self.value
+                if isinstance(element, Expression)
+            ))
         if not self.__verify_type__(self.value, self.type):
             raise NeuroLangTypeException(
                 "The value %s does not correspond to the type %s" %
@@ -562,7 +614,8 @@ class Constant(Expression):
             )
 
         if auto_infer_type and self.type is not Unknown:
-            self.change_type(self.type)
+            # Not self.change_type, which verifies the type again
+            Expression.change_type(self, self.type)
 
     def __init_callable_formula__(self, value, auto_infer_type):
         self.__wrapped__ = value
@@ -625,25 +678,12 @@ class Constant(Expression):
         )
 
     def __eq__(self, other):
-        if self.type is Unknown:
-            warn('Making a comparison with types needed to be inferred')
-
         if isinstance(other, Expression):
-            value_equal = (
-                isinstance(other, Constant) and
-                (other.value == self.value)
-            )
-
-            return value_equal and (
-                is_leq_informative(self.type, other.type) or
-                is_leq_informative(other.type, self.type)
+            return isinstance(other, Constant) and bool(
+                other.value == self.value
             )
         else:
-            return (
-                hash(other) == hash(self) and
-                type_validation_value(other, self.type) and
-                self.value == other
-            )
+            return hash(other) == hash(self) and bool(self.value == other)
 
     def __hash__(self):
         return hash(self.value)
@@ -663,6 +703,13 @@ class Constant(Expression):
             return 'C{{{}: {}}}'.format(value_str, self.__type_repr__)
         else:
             return 'C{{{}}}'.format(value_str)
+
+    def cast(self, type_):
+        # Not super(): Constant[int] is a sibling of Constant, not a subclass.
+        ret = Expression.cast(self, type_)
+        # Not found again by the constructor when the type is given
+        ret._symbols = self._symbols
+        return ret
 
     def change_type(self, type_):
         self.__class__ = self.__class__[type_]
@@ -693,7 +740,8 @@ class Keyword(Constant):
     """
 
     def __init__(self, word, value):
-        super().__init__(value)
+        # Not super(): Keyword[X] is a sibling of Keyword, not a subclass.
+        Constant.__init__(self, value)
         self.word = word
 
     def __copy__(self):
@@ -839,8 +887,7 @@ class Projection(Definition):
         ):
             self._auto_infer_type(collection, item)
 
-        self._symbols = collection._symbols
-        self._symbols |= item._symbols
+        self._symbols = collection._symbols | item._symbols
 
         self.collection = collection
         self.item = item
@@ -1025,7 +1072,7 @@ class TypedSymbolTableMixin:
         self.simplify_mode = False
         self.add_included_constants_and_functions_to_symbol_table()
 
-    @property
+    @cached_property
     def included_functions(self):
         return self._get_included_symbol_definitions_with_prefix("function_")
 
@@ -1034,8 +1081,7 @@ class TypedSymbolTableMixin:
         return self._get_included_symbol_definitions_with_prefix("constant_")
 
     def add_included_constants_and_functions_to_symbol_table(self) -> None:
-        included = self.included_functions
-        included.update(self.included_constants)
+        included = {**self.included_functions, **self.included_constants}
         keyword_symbol_table = TypedSymbolTable()
         for k, v in included.items():
             keyword_symbol_table[Symbol[v.type](k)] = v

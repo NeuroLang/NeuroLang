@@ -537,8 +537,8 @@ class ExtendedProjection(UnaryRelationalAlgebraOperation):
             )
         )
 
-    def __hash__(self):
-        return hash((type(self),) + self.unapply())
+    # Explicit, as the class defines __eq__; the inherited hash is cached.
+    __hash__ = UnaryRelationalAlgebraOperation.__hash__
 
 
 class FunctionApplicationListMember(Definition):

@@ -1620,7 +1620,7 @@ class RelationalAlgebraSet(
                 for e, c in zip(value, self._container.items()):
                     col = col & (c[1] == e)
                 ix = self._container.index[col]
-                self._container.drop(index=ix, inplace=True)
+                self._container = self._container.drop(index=ix)
             except KeyError:
                 pass
 
