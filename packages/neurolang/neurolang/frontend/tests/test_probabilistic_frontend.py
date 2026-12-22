@@ -3648,3 +3648,124 @@ def test_query_does_not_inspect_builtins_again():
     ) as inspected:
         assert len(query()) == 2
     inspected.assert_not_called()
+
+
+_PR = "pr(x), "
+
+
+@pytest.mark.parametrize("named_rule", [False, True])
+@pytest.mark.parametrize(
+    "bodies, expected",
+    [
+        ([_PR + "(x == 'a')", _PR + "(x == 'b')"], 0.65),
+        ([_PR + "(x == 'a'), (x == 'b')"], None),
+        ([_PR + "(x == 'a'), (x != 'b')"], 0.5),
+        ([_PR + "(x == 'b'), (x > 'a')"], 0.3),
+        ([_PR + "u(y), (x == 'a'), (y == 'b'), (x != y)"], 0.5),
+        (
+            [
+                _PR + "(x == 'a'), (x == 'b')",
+                _PR + "(x == 'a')",
+            ],
+            0.5,
+        ),
+        ([_PR + "(x == 'a'), (x == 'a')"], 0.5),
+    ],
+)
+def test_equalities_to_constants(bodies, expected, named_rule):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    if named_rule:
+        rules = [f"q(x) :- {body}" for body in bodies]
+        rules.append("ans(PROB) :- q(x)")
+    else:
+        union = " | ".join(f"({body})" for body in bodies)
+        rules = [f"ans(PROB) :- {union}"]
+
+    result = nl.execute_datalog_program("\n".join(rules))
+
+    rows = [tuple(row) for row in result]
+    if expected is None:
+        assert rows == []
+    else:
+        assert rows == [pytest.approx((expected,))]
+
+
+_UNION = "((pr(x), (x == 'a')) | (pr(x), (x == 'b')))"
+_Q = f"q(x) :- {_PR}(x == 'a')\nq(x) :- {_PR}(x == 'b')"
+_R = "r(x) :- ps(x), pr('c')"
+
+
+@pytest.mark.parametrize("named_rule", [False, True])
+@pytest.mark.parametrize(
+    "rules, head, body, expected",
+    [
+        (_Q, "PROB", "q(x), u(y)", [(0.65,)]),
+        (_Q, "PROB", "(q(x)) // (q(x), u(x))", [(1.0,)]),
+        (_Q, "PROB", "q(x), (x != 'c')", [(0.65,)]),
+        (_Q, "x, PROB", "q(x), ps(x)", [("a", 0.2), ("b", 0.21)]),
+        ("", "PROB", f"u(y), {_UNION}", [(0.65,)]),
+        (
+            "",
+            "PROB",
+            "u(x), ~pr(x), ((ps(x), (x == 'a')) | ch(x))",
+            [(0.636,)],
+        ),
+        (
+            _R,
+            "PROB",
+            "(ch(x), ~pr('b')) | ((x < 'b'), r(x), (x == 'c'))",
+            [(0.7,)],
+        ),
+        ("", "x, PROB", "pr(x), (x == 'a'), (x == 'b')", []),
+        (
+            "",
+            "PROB",
+            "(pr(x), pt(x, y), ps(y)) "
+            "| (pt(x, y), ch(x), (x == 'a'), (x != 'b'))",
+            [(0.2134272,)],
+        ),
+        (
+            "",
+            "PROB",
+            "ps(x), (x == y), ch(x), (y == 'b'), "
+            "((ct(x, y), (x == 'a')) | (ps('b'), ch(y), (y == 'a')))",
+            [],
+        ),
+    ],
+)
+def test_queries_over_equalities_to_constants(
+    rules, head, body, expected, named_rule
+):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b"), (0.6, "c")], name="pr"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "a"), (0.7, "b")], name="ps"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.2, "a", "a"), (0.4, "b", "a"), (0.6, "b", "b")], name="pt"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(0.2, "a"), (0.5, "b"), (0.3, "c")], name="ch"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(0.25, "a", "b"), (0.75, "b", "b")], name="ct"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    if named_rule:
+        columns = head.replace("PROB", "p")
+        program = (
+            f"{rules}\nw({head}) :- {body}\nans({columns}) :- w({columns})"
+        )
+    else:
+        program = f"{rules}\nans({head}) :- {body}"
+
+    result = nl.execute_datalog_program(program)
+
+    rows = sorted(tuple(row) for row in result)
+    assert rows == [pytest.approx(row) for row in expected]

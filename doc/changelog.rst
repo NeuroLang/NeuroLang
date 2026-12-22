@@ -732,6 +732,11 @@ Unreleased
 
 - Expressions: building a ``Projection`` no longer adds the free symbols of
   its item to those of its collection.
+- Unions of rules with equalities to constants, and several comparisons of
+  one variable to constants, gave wrong probabilities, errors or no answer.
+  Contradictory equalities now give no row. A union of a deterministic
+  branch with an equality and a probabilistic one now raises.
+
 - A query comparing two constants once its equalities are unified, as
   ``(x == 'a'), (x != 'b')``, raised an ``AttributeError``.
 

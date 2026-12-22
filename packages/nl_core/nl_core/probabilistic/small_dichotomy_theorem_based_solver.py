@@ -189,6 +189,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
             cpl_program, flat_query_body
         )
         unified_query = UnifyVariableEqualities().walk(flat_query)
+        if unified_query.antecedent == FALSE:
+            return empty_succ_answer(query)
         _verify_fact_and_choice_e_quantification(symbol_table, unified_query)
         _verify_deterministic_e_quantification(symbol_table, unified_query)
         original_symbols = set(symbol_table)

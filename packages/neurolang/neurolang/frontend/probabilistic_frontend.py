@@ -2057,8 +2057,8 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _unify_variable_equalities(rule):
         """``rule`` with the variables it equates unified, as XRewrite takes
         an equality for an occurrence of its variables; a rule equating a
-        variable to a constant is kept, as the unifier keeps only one of two
-        constants."""
+        variable to a constant is kept, as equating it to two constants
+        unifies to a ⊥ body, which XRewrite cannot read."""
         if any(
             is_symb_to_const_equality(predicate)
             for predicate in extract_logic_predicates(rule.antecedent)

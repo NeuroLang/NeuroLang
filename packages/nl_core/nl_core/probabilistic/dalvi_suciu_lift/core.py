@@ -183,6 +183,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
             shattered_query, symbol_table = _prepare_and_optimise_query(
                 flat_query, cpl_program, deterministic_relations
             )
+            if shattered_query.antecedent == FALSE:
+                return empty_succ_answer(query)
             # The checks that a projection skipped are applied to each
             # query lifted.
             ra_query = lift_with_dependent_negations(
