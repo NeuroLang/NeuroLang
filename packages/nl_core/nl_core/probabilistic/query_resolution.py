@@ -11,6 +11,7 @@ from ..datalog.expression_processing import (
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
 from nl_expr.config import config
+from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import (
     ChainedWalker,
@@ -249,7 +250,7 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         return impl.consequent.probability.functor
 
 
-def _solve_within_language_prob_query(
+def solve_within_language_prob_query(
     cpl: CPLogicProgram,
     rule: Implication,
     succ_prob_solver: typing.Callable,
@@ -273,18 +274,30 @@ def _solve_for_probabilistic_rule(
     return provset.relation
 
 
+def solve_with_first_solver(solvers, solve):
+    """Return ``solve`` of the first solver not raising
+    :class:`UnsupportedSolverError`; the last one's error propagates."""
+    for solver in solvers[:-1]:
+        try:
+            return solve(solver)
+        except UnsupportedSolverError:
+            pass
+    return solve(solvers[-1])
+
+
 def compute_probabilistic_solution(
     det_edb,
     pfact_db,
     pchoice_edb,
     prob_idb,
-    succ_prob_solver,
-    marg_prob_solver,
+    solvers,
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
 ):
+    """Solve each probabilistic query with the first of ``solvers``, pairs of
+    a SUCC and a MARG solver by priority, that does not decline it."""
     solution = MapInstance()
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         det_edb,
         pfact_db,
         pchoice_edb,
@@ -294,8 +307,11 @@ def compute_probabilistic_solution(
     )
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
-            relation = _solve_within_language_prob_query(
-                cpl, rule, succ_prob_solver, marg_prob_solver
+            relation = solve_with_first_solver(
+                solvers,
+                lambda pair: solve_within_language_prob_query(
+                    cpl, rule, *pair
+                ),
             )
             solution[rule.consequent.functor] = Constant[AbstractSet](
                 relation.value.to_unnamed()
@@ -420,7 +436,7 @@ def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
         )
 
 
-def _build_probabilistic_program(
+def build_probabilistic_program(
     det_edb,
     pfact_db,
     pchoice_edb,
