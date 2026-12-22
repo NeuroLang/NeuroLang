@@ -276,3 +276,22 @@ def test_rebuilt_expression_does_not_rewalk_walked_arguments():
     assert Rename({'x': S_('y'), 'y': S_('w')}).walk(
         F_(f, (S_('x'),))
     ) == F_(f, (S_('w'),))
+
+
+def test_rebuilt_expression_rewalks_expression_left_unchanged_before():
+    class ResolveSymbols(
+        expression_walker.ResolveSymbolMixin,
+        expression_walker.ExpressionWalker
+    ):
+        def __init__(self, symbol_table):
+            self.symbol_table = symbol_table
+
+    f, x, y, z = S_('f'), S_('x'), S_('y'), S_('z')
+    expression = F_(f, (y,))
+    walker = ResolveSymbols({})
+    assert walker.walk(expression) is expression
+
+    walker.symbol_table[x] = expression
+    walker.symbol_table[y] = C_(1)
+
+    assert walker.walk(F_(x, (z,))) == F_(F_(f, (C_(1),)), (z,))

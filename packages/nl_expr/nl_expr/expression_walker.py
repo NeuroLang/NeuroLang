@@ -203,6 +203,10 @@ class ExpressionWalker(PatternWalker):
     That second walk does not repeat the walk of the arguments that it is
     known to return as they are: those that the first walk returned
     unchanged, or that :meth:`process_expression` itself left so.
+
+    Arguments that are unchanged are not walked again, so this is only
+    right for rules whose result does not depend on what is walked in
+    between (side effects, or state such as the symbol table changing).
     """
 
     # The expression being rebuilt, and the ids of its arguments that
@@ -222,7 +226,13 @@ class ExpressionWalker(PatternWalker):
         fixed = set()
         for arg in args:
             if isinstance(arg, Expression):
-                new_arg = self.walk_argument(arg, walked, fixed)
+                if id(arg) in walked:
+                    new_arg = arg
+                    fixed.add(id(arg))
+                else:
+                    self._unchanged = None
+                    new_arg = self.walk(arg)
+                    self._add_if_fixed(arg, new_arg, fixed)
                 changed |= new_arg is not arg
             elif (
                 isinstance(arg, tuple)
@@ -253,27 +263,36 @@ class ExpressionWalker(PatternWalker):
         finally:
             self._rebuilt = previous
 
-    def walk_argument(self, argument, walked, fixed):
+    def _add_if_fixed(self, argument, result, fixed):
         """
-        Walk `argument`, unless its id is in `walked`, and add to `fixed`
-        the id of the result if walking it again would not change it.
+        Add to `fixed` the id of `result`, obtained by walking `argument`,
+        if walking it again would not change it. `_unchanged` must have
+        been set to None before that walk.
         """
-        if id(argument) in walked:
-            result = argument
-        else:
-            result = self.walk(argument)
-        if result is argument or result is self._unchanged:
+        if result is argument or (
+            result is not None and result is self._unchanged
+        ):
             fixed.add(id(result))
-        self._unchanged = None
-        return result
 
     def process_iterable_argument(self, arg, walked=frozenset(), fixed=None):
+        """
+        Walk the elements of `arg`, except those whose id is in `walked`.
+        `fixed` is filled in place with the ids of the results that walking
+        again would not change.
+        """
         fixed = set() if fixed is None else fixed
         changed = False
         new_arg = list()
         for sub_arg in arg:
-            new_arg.append(self.walk_argument(sub_arg, walked, fixed))
-            changed |= new_arg[-1] is not sub_arg
+            if id(sub_arg) in walked:
+                result = sub_arg
+                fixed.add(id(sub_arg))
+            else:
+                self._unchanged = None
+                result = self.walk(sub_arg)
+                self._add_if_fixed(sub_arg, result, fixed)
+            new_arg.append(result)
+            changed |= result is not sub_arg
         new_arg = type(arg)(new_arg)
         return new_arg, changed
 

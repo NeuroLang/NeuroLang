@@ -72,7 +72,10 @@ further.
    is a ``PatternWalker`` with a last rule that walks the arguments of every
    expression no other rule matched, tuple arguments too, rebuilds it with
    ``apply`` if one changed, and walks the rebuilt expression again until no
-   rule changes it, so that a rule that never converges loops forever;
+   rule changes it, so that a rule that never converges loops forever.
+   Arguments that are unchanged are not walked again, so this is only right for
+   rules whose result does not depend on what is walked in between (side
+   effects, or state such as the symbol table changing);
 ``IdentityWalker``
    is a catch-all that returns what it is given, to end a stack of mixins.
 

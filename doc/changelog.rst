@@ -1102,17 +1102,22 @@ Unreleased
   (*Using NeuroLang online*) is new, and the install page now sets up the
   query assistant.
 
-- Expressions: the hash of an expression is computed once, unless it holds a
-  relation that facts are added to, and is not pickled; a subclass check of a
-  parametrised class, as in ``isinstance(x, Constant[AbstractSet])``, is kept
-  in that class for as long as the class checked exists, rather than in a
-  cache of 128 entries shared by all classes.  ``ReplaceFreeSymbolWalker``
-  returns a new quantifier instead of changing the one walked.
+- Expressions: the hash of an expression is computed once and is not pickled;
+  an expression does not cache the hash when it holds a relation that facts
+  are added to. A subclass check of a parametrised class, as in
+  ``isinstance(x, Constant[AbstractSet])``, is kept in that class, rather than
+  in a cache of 128 entries shared by all classes.
+  ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
+  the one walked. Discarding from a pandas relational algebra set no longer
+  changes the sets sharing its rows.
 
 - ``ExpressionWalker`` walks an expression it rebuilt without walking again
   the arguments it is known to return unchanged: renaming every leaf of a
   tree of 1000 nodes takes 1667 walks rather than 9028.  A rule with a side
-  effect runs once on such an argument.
+  effect runs once on such an argument.  Arguments
+  that are unchanged are not walked again, so this is only right for rules
+  whose result does not depend on what is walked in between (side effects,
+  or state such as the symbol table changing).
   
 **Changes:**
 
