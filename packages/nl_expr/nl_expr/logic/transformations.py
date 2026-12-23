@@ -127,7 +127,7 @@ class NegationOfTruthValueMixin(PatternWalker):
 class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     """
     Simplify the truth values of a formula by the equivalences
-    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and ∃x ⊥ ≡ ⊥.
+    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤ and ¬⊤ ≡ ⊥.
     """
 
     @add_match(Conjunction, lambda conjunction: FALSE in conjunction.formulas)
