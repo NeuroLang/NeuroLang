@@ -4006,3 +4006,25 @@ def test_equality_to_a_nested_tuple_gives_values():
     assert all(
         type(element) is str for _, inner in values for element in inner
     )
+
+
+def test_equality_to_a_tuple_holding_variables_in_the_query_builder():
+    nl = engine_with_tuples()
+
+    with nl.scope as e:
+        res = nl.query(
+            (e.x,), e.t(e.x) & e.v(e.y) & (e.x == (e.y, "b"))
+        )
+
+    assert {tuple(row) for row in res} == {(("z", "b"),)}
+
+
+def test_probabilistic_equality_to_a_tuple_of_constants_stays_a_value():
+    """A tuple holding no variable is not built by a function."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, ("z", "b"))], name="pt")
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- pt(x), (x == ('z','b'))")
+
+    assert_almost_equal(res, {(("z", "b"), 0.5)})
+    assert len(res) == 1
