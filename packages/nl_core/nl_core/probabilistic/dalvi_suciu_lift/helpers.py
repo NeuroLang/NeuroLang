@@ -1,4 +1,9 @@
-from nl_expr.logic import Disjunction, ExistentialPredicate, Negation
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Negation,
+)
 from nl_expr.logic.expression_processing import (
     ExtractExistentialPrefix,
     extract_logic_atoms,
@@ -92,7 +97,16 @@ def _is_negation(component):
     return isinstance(RTO.walk(component), Negation)
 
 
-def _have_the_same_free_variables(formulas):
+def positive_conjuncts_bind_all(conjuncts):
+    """Whether every free variable of the `conjuncts` is free in one which
+    is not a negation: a difference keeps the columns of its left side."""
+    positive = tuple(f for f in conjuncts if not isinstance(f, Negation))
+    return extract_logic_free_variables(
+        Conjunction(conjuncts)
+    ) <= extract_logic_free_variables(Conjunction(positive))
+
+
+def have_the_same_free_variables(formulas):
     """Inclusion-exclusion is only sound when all conjuncts have the same
     free variables: the disjunctions in the expansion are otherwise
     not range-restricted and the containment test used to compute the

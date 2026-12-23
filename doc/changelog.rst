@@ -21,7 +21,9 @@ Unreleased
 
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), ks(s), ~rs(s, x)``: such a
-  variable is now bound in the negation's plan, or the plan declined.
+  variable is now bound in the negation's plan, or the plan declined, also
+  when the relation that binds it has repeated variables or constants, and a
+  separator projection is declined instead of raising an error.
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.

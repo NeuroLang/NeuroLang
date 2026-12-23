@@ -12,7 +12,7 @@ from .helpers import (  # noqa: F401
     _deterministic_symbols,
     _existential_variables_and_body,
     _functors,
-    _have_the_same_free_variables,
+    have_the_same_free_variables,
     _is_existential_conjunct,
     _is_negation,
     _union_has_the_same_columns,

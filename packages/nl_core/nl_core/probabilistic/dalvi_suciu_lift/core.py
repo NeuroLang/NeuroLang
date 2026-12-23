@@ -90,7 +90,7 @@ from .helpers import (
     PQD,
     RTO,
     _deterministic_symbols,
-    _have_the_same_free_variables,
+    have_the_same_free_variables,
     _is_negation,
     _union_has_the_same_columns,
 )
@@ -438,7 +438,7 @@ def _conjunction_plan(conjunction, symbol_table):
         2 ** len(conjunction.formulas) - 1 <= config.getint(
             "PROBABILISTIC_SOLVER", "max_expansion_terms"
         ) and
-        _have_the_same_free_variables(conjunction.formulas)
+        have_the_same_free_variables(conjunction.formulas)
     ):
         try:
             plan = _package.inclusion_exclusion_conjunction(

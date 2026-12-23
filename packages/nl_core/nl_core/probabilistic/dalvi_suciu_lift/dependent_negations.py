@@ -25,7 +25,7 @@ from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
 )
-from ...relational_algebra import Projection, str2columnstr_constant
+from ...relational_algebra import str2columnstr_constant
 from ...relational_algebra.optimisers import join_in_chunks
 from nl_expr.utils.orderedset import OrderedSet
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
@@ -53,10 +53,11 @@ from .helpers import (
     _deterministic_symbols,
     _existential_variables_and_body,
     _functors,
-    _have_the_same_free_variables,
+    have_the_same_free_variables,
     _is_existential_conjunct,
     _is_negation,
     _union_has_the_same_columns,
+    positive_conjuncts_bind_all,
 )
 from .query_checks import (
     _verify_that_the_query_has_one_quantifier,
@@ -454,16 +455,9 @@ def bind_negations(formula, asserted, symbol_table):
         if variables and all(
             isinstance(getattr(atom, "functor", None), Symbol)
             for atom in atoms
-        ) and _have_the_same_free_variables(atoms):
-            # Shattering selected rows of a relation, with its columns:
-            # they are among those of the relation.
-            whole = ReplaceExpressionWalker({
-                atom: symbol_table[atom.functor].relation.relation(*atom.args)
-                for atom in atoms
-                if isinstance(symbol_table[atom.functor], Projection)
-            }).walk(binder)
+        ) and have_the_same_free_variables(atoms):
             domain = _materialised_atom(
-                add_existentials_except(whole, variables),
+                add_existentials_except(binder, variables),
                 tuple(sorted(variables, key=lambda v: v.name)), symbol_table
             )
             if domain is not None:
@@ -534,6 +528,9 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
         if not extract_logic_free_variables(f).isdisjoint(variables)
     )
     outside = tuple(f for f in conjuncts if f not in inside)
+    # The conjuncts outside are planned apart from those inside.
+    if not positive_conjuncts_bind_all(outside):
+        return None
     deterministic_symbols = _deterministic_symbols(body, symbol_table)
     if (
         outside and

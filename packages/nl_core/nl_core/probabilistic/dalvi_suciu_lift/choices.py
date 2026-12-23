@@ -7,6 +7,7 @@ from ... import relational_algebra_provenance as rap
 from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionWalker,
+    ReplaceSymbolWalker,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -30,6 +31,7 @@ from ...relational_algebra import (
     FunctionApplicationListMember,
     Materialise,
     Projection,
+    Selection,
     int2columnint_constant,
     str2columnstr_constant,
 )
@@ -120,7 +122,7 @@ def _materialised_atom(formula, columns, symbol_table):
     of the tuples of `formula`, its relations being replaced by their
     tuples, or None if one of them is not known as a set."""
     relations = {
-        atom.functor: _tuples_of(atom, symbol_table)
+        atom.functor: _tuples_of(atom.functor, symbol_table)
         for atom in extract_logic_atoms(formula)
         if isinstance(atom.functor, Symbol)
     }
@@ -134,10 +136,19 @@ def _materialised_atom(formula, columns, symbol_table):
     return functor(*columns)
 
 
-def _tuples_of(atom, symbol_table):
-    """The set of the tuples of an atom, without their probabilities, or
+def _tuples_of(functor, symbol_table):
+    """The set of the tuples of a relation, without their probabilities, or
     None if it is not known as a set."""
-    entry = symbol_table[atom.functor]
+    entry = symbol_table[functor]
+    if isinstance(entry, (Projection, Selection)):
+        # Shattering and ranking select rows and columns of another relation.
+        base = entry
+        while isinstance(base, (Projection, Selection)):
+            base = base.relation
+        tuples = _tuples_of(base, symbol_table)
+        if tuples is None:
+            return None
+        return ReplaceSymbolWalker({base: tuples}).walk(entry)
     relation = entry.relation
     if isinstance(relation, Symbol):
         relation = symbol_table[relation]
@@ -151,7 +162,8 @@ def _tuples_of(atom, symbol_table):
         entry.probability_column == int2columnint_constant(0)
     ):
         return Projection(relation, tuple(
-            int2columnint_constant(i) for i in range(1, len(atom.args) + 1)
+            int2columnint_constant(i)
+            for i in range(1, relation.value.arity)
         ))
     return None
 

@@ -25,7 +25,7 @@ from .helpers import (
     PQD,
     _deterministic_symbols,
     _functors,
-    _have_the_same_free_variables,
+    have_the_same_free_variables,
 )
 from .separators import _deterministic_relation, _separates
 
@@ -38,7 +38,7 @@ def conjunction_sharing_rows_plan(conjunction, symbol_table):
     formulas = conjunction.formulas
     if (
         _too_many(len(formulas)) or
-        not _have_the_same_free_variables(formulas) or
+        not have_the_same_free_variables(formulas) or
         _has_negation_or_disjunction(conjunction)
     ):
         return None

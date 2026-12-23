@@ -3985,9 +3985,11 @@ BOUND_OUTSIDE_QUERIES = [
 ]
 
 
-def _solve_bound_outside(program, probabilistic, **solvers):
+def _solve_bound_outside(
+    program, probabilistic, relations=BOUND_OUTSIDE_RELATIONS, **solvers
+):
     nl = NeurolangPDL(**solvers)
-    for name, rows in BOUND_OUTSIDE_RELATIONS.items():
+    for name, rows in relations.items():
         if name in probabilistic:
             nl.add_probabilistic_facts_from_tuples(rows, name=name)
         else:
@@ -3998,17 +4000,19 @@ def _solve_bound_outside(program, probabilistic, **solvers):
     }
 
 
-def _enumerate_bound_outside(answers, probabilistic):
+def _enumerate_bound_outside(
+    answers, probabilistic, relations=BOUND_OUTSIDE_RELATIONS
+):
     rows = [
         (name, p if name in probabilistic else 1., tuple(row))
-        for name, relation in BOUND_OUTSIDE_RELATIONS.items()
+        for name, relation in relations.items()
         for p, *row in relation
     ]
     expected = {}
     for present in itertools.product(*(
         (True,) if p == 1 else (True, False) for _, p, _ in rows
     )):
-        world = {name: set() for name in BOUND_OUTSIDE_RELATIONS}
+        world = {name: set() for name in relations}
         weight = 1.
         for here, (name, p, row) in zip(present, rows):
             weight *= p if here else 1 - p
@@ -4041,3 +4045,86 @@ def test_negated_variable_bound_outside_the_negation(
     else:
         res = _solve_bound_outside(program, probabilistic, **lifted)
         assert res == pytest.approx(expected)
+
+
+RANKED_RELATIONS = {
+    "e": [
+        (.5, "a", "a", "x"), (.4, "a", "b", "y"), (.7, "b", "b", "y"),
+        (.6, "c", "c", "c"),
+    ],
+    "rx": [(.5, 2, "x"), (.4, 3, "x"), (.2, 2, "y"), (.7, 2, "a"),
+           (.5, 2, "c")],
+    "kx": [(1., 2), (1., 3)],
+}
+
+
+def _some_s_not_rx(world, y):
+    return any((s, y) not in world["rx"] for (s,) in world["kx"])
+
+
+@pytest.mark.parametrize("program, answers", [
+    (
+        "ans(x, y, PROB) :- e(x, x, y), kx(s), ~rx(s, y)",
+        lambda w: [
+            (x, y) for x, z, y in w["e"] if x == z and _some_s_not_rx(w, y)
+        ],
+    ),
+    (
+        "ans(x, PROB) :- e(x, x, y), ~exists(s; kx(s), ~rx(s, y))",
+        lambda w: [
+            (x,) for x, z, y in w["e"]
+            if x == z and not _some_s_not_rx(w, y)
+        ],
+    ),
+    (
+        "ans(x, PROB) :- e(x, x, x), kx(s), ~rx(s, x)",
+        lambda w: [
+            (x,) for x, y, z in w["e"]
+            if x == y == z and _some_s_not_rx(w, x)
+        ],
+    ),
+    (
+        "ans(u, PROB) :- e('b', 'b', u), kx(s), ~rx(s, u)",
+        lambda w: [
+            (u,) for x, y, u in w["e"]
+            if x == y == "b" and _some_s_not_rx(w, u)
+        ],
+    ),
+])
+def test_negated_variable_bound_by_ranked_relation(program, answers):
+    probabilistic = ("e", "rx")
+    expected = _enumerate_bound_outside(answers, probabilistic,
+                                        RANKED_RELATIONS)
+    for solvers in ({}, dict(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )):
+        res = _solve_bound_outside(
+            program, probabilistic, RANKED_RELATIONS, **solvers
+        )
+        assert res == pytest.approx(expected)
+
+
+def test_separator_projection_declines_unbound_negation():
+    relations = {
+        "r": [(.5, 1), (.4, 2)],
+        "ea": [(.6, "c", "a"), (.3, "b", "a"), (.2, "d", "a")],
+        "kss": [(1., "c", 1)],
+    }
+    probabilistic = ("r", "ea")
+    program = (
+        "ans(x, PROB) :- r(x), "
+        "~exists(y; ea(y, 'a'), ~kss(y, x), (y != 'b'))"
+    )
+    expected = _enumerate_bound_outside(
+        lambda w: [
+            (x,) for (x,) in w["r"]
+            if not any(
+                z == "a" and y != "b" and (y, x) not in w["kss"]
+                for y, z in w["ea"]
+            )
+        ],
+        probabilistic, relations,
+    )
+    res = _solve_bound_outside(program, probabilistic, relations)
+    assert res == pytest.approx(expected)

@@ -45,6 +45,7 @@ from .dependent_negations import (
 )
 from .helpers import (
     RTO,
+    positive_conjuncts_bind_all,
     _existential_variables_and_body,
     _union_has_the_same_columns,
 )
@@ -234,10 +235,7 @@ def components_plan(
     positive = tuple(c for c in components if not isinstance(c, Negation))
     # A difference keeps the columns of its left side: it cannot subtract a
     # negation with a variable that only the rest of the query binds.
-    if positive and not (
-        extract_logic_free_variables(Conjunction(components))
-        <= extract_logic_free_variables(Conjunction(positive))
-    ):
+    if positive and not positive_conjuncts_bind_all(components):
         return NonLiftable(Conjunction(components))
 
     positive_formulas = []

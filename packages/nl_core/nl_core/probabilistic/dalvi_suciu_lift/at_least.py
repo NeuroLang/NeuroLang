@@ -237,7 +237,7 @@ class AtLeastOutsideAFilter(ExpressionWalker):
             return None
         tuples = self.symbol_table.get(entry.relation)
         relations = {
-            f.functor: _tuples_of(f, self.symbol_table)
+            f.functor: _tuples_of(f.functor, self.symbol_table)
             for f in filters.formulas
         }
         if not (
