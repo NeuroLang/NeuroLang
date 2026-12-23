@@ -3909,3 +3909,26 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+def test_negation_of_a_union_of_many_conjunctions_is_answered():
+    """The negation of a union of n conjunctions of two atoms has a
+    disjunctive normal form of 2 ** n disjuncts, on which the lifted solver
+    did not finish."""
+    n = 12
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, "x", i) for i in range(n)], name="a"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "x", i) for i in range(n)], name="b"
+    )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(n))
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+    assert len(res) == 1

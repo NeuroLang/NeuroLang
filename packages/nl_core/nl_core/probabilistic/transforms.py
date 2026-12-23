@@ -29,8 +29,10 @@ from nl_expr.logic.transformations import (
     CollapseDisjunctions,
     DistributeConjunctions,
     DistributeDisjunctions,
+    EliminateImplications,
     GuaranteeConjunction,
     GuaranteeDisjunction,
+    MoveNegationsToAtoms,
     MoveNegationsToAtomsInFONegE,
     PushExistentialsDown,
     RemoveDuplicatedConjunctsDisjuncts,
@@ -263,6 +265,18 @@ def verify_the_expansion_is_bounded(formula, size):
         raise NonLiftableException(
             f"A normal form of {terms} formulas, more than {bound}"
         )
+
+
+def convert_to_bounded_pnf_with_dnf_matrix(query):
+    """`convert_to_pnf_with_dnf_matrix` of a `query` whose disjunctive normal
+    form is not too large (`verify_the_expansion_is_bounded`), its size
+    counted with the negations moved to the atoms, as the conversion does.
+    """
+    negations_at_atoms = ChainedWalker(
+        EliminateImplications, MoveNegationsToAtoms
+    ).walk(query)
+    verify_the_expansion_is_bounded(negations_at_atoms, DNF_SIZE)
+    return convert_to_pnf_with_dnf_matrix(query)
 
 
 def minimize_component_disjunction(disjunction, head_vars=None):

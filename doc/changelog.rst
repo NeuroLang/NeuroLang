@@ -21,6 +21,9 @@ Unreleased
 
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 

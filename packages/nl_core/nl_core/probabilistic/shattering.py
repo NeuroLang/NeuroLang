@@ -18,10 +18,10 @@ from nl_expr.logic.transformations import (
     FactorConjunctQuantifiers,
     LogicExpressionWalker,
     RemoveTrivialOperations,
-    convert_to_pnf_with_dnf_matrix,
 )
 from ..relational_algebra import Projection, Selection, int2columnint_constant
 from .probabilistic_ra_utils import ProbabilisticFactSet
+from .transforms import convert_to_bounded_pnf_with_dnf_matrix
 
 EQ = Constant(operator.eq)
 NE = Constant(operator.ne)
@@ -58,7 +58,7 @@ class NormalizeNotEquals(LogicExpressionWalker):
 
 
 def conditions_per_symbol(ucq_query):
-    ucq_query_dnf = convert_to_pnf_with_dnf_matrix(ucq_query)
+    ucq_query_dnf = convert_to_bounded_pnf_with_dnf_matrix(ucq_query)
     ucq_query_dnf = NormalizeNotEquals().walk(ucq_query_dnf)
 
     conditions_per_symbol = collections.defaultdict(set)
