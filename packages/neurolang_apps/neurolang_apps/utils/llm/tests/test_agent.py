@@ -771,6 +771,30 @@ def test_the_refinement_leaves_out_what_is_not_known(nl):
     assert f"# Previous Datalog query\n{PAIN_DATALOG}" in message
 
 
+def test_a_refinement_is_given_the_turns_of_the_conversation(nl):
+    earlier = Previous("Which studies mention pain?", PAIN_DATALOG, "")
+    previous = Previous(
+        "Only those with a peak", PAIN_DATALOG, "2 rows",
+        earlier=(earlier,),
+    )
+    react, _ = agent(nl, ReactAgent, [
+        answer(PAIN_DATALOG), "The studies on pain.", "VERDICT: yes",
+    ], language="datalog", verify_rounds=1)
+    result = react.run("Now sort them", previous=previous)
+    assert result.valid and result.verified
+    message = _user_message(react)
+    assert f"# Earlier turn\nWhich studies mention pain?\n{PAIN_DATALOG}" in (
+        message
+    )
+    assert "# Previous question\nOnly those with a peak" in message
+    # the check judges the answer against the whole conversation
+    judged = react.client.requests[-1]["messages"][-1]["content"]
+    assert (
+        "Asked before, in order:\n- Which studies mention pain?\n"
+        "- Only those with a peak\nThen: Now sort them"
+    ) in judged
+
+
 def test_an_answer_tells_its_dollars_unless_the_provider_did(nl):
     from dataclasses import replace
 

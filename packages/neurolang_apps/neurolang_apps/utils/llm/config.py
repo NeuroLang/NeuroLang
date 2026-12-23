@@ -170,7 +170,9 @@ class AssistantConfig:
     verification and the comments of rules, which it also stops, are
     skipped as for any other failure of the model. The turns of the
     provider Claude Code are bounded by *max_steps* only (they still
-    count in the log, so in *monthly_calls*).
+    count in the log, so in *monthly_calls*). *history_turns* is the
+    most turns of a conversation (their questions and queries) a
+    refinement is given, at least the one it refines.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -179,6 +181,7 @@ class AssistantConfig:
     max_steps: int = _ASSISTANT["max_steps"]
     max_repairs: int = _ASSISTANT["max_repairs"]
     few_shot_k: int = _ASSISTANT["few_shot_k"]
+    history_turns: int = _ASSISTANT["history_turns"]
     samples: int = _ASSISTANT["samples"]
     fallback_provider: Optional[ProviderConfig] = None
     verify_provider: Optional[ProviderConfig] = None

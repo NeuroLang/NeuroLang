@@ -82,6 +82,9 @@ class AssistantState:
     # The REPL's last query when the last answer was made, to tell whether
     # a query ran since (see :func:`previous_attempt`).
     last_ran: Optional[tuple] = None
+    # The turns of the conversation before the last answer, oldest first,
+    # each a Previous, when that answer refined one (``--refine``).
+    earlier: tuple = ()
 
     def config(self):
         """Return the configuration, reading it the first time."""
@@ -482,7 +485,9 @@ def previous_attempt(app):
     Return the :class:`~.llm.agent.Previous` to refine, or None: the last
     query that ran, if one ran since the assistant's last answer (it may
     be the visitor's correction of it), else that answer, even if it
-    failed. The question is that of the assistant's last answer.
+    failed. The question is that of the assistant's last answer, and the
+    turns of the conversation before it come with it. An answer without a
+    query, such as an error of the provider, leaves the turn before it.
     """
     from neurolang_apps.utils.llm import Previous
 
@@ -490,10 +495,14 @@ def previous_attempt(app):
     asked = state.last_run[0] if state.last_run else ""
     ran = app.last_query
     if ran is not None and ran is not state.last_ran:
-        return Previous(asked, ran[0], run_outcome(app))
+        return Previous(asked, ran[0], run_outcome(app), state.earlier)
     if state.last_run and state.last_run[1].query:
         result = state.last_run[1]
-        return Previous(asked, result.query, _attempt_outcome(result))
+        return Previous(
+            asked, result.query, _attempt_outcome(result), state.earlier
+        )
+    if state.earlier:
+        return replace(state.earlier[-1], earlier=state.earlier[:-1])
     return None
 
 
@@ -560,9 +569,16 @@ def _run_assistant(
             f"[dim]Asking {provider.name} ({provider.model or provider.api}"
             f", {agent.strategy})...[/dim]"
         )
+        turns = ()
+        if previous:
+            turns = (*previous.earlier, replace(previous, earlier=()))
+            # the last ones only, at least the one being refined
+            turns = turns[-max(1, assistant.history_turns):]
+            previous = replace(previous, earlier=turns[:-1])
         if events:
             events({
                 "event": "ask", "question": question, "language": language,
+                "earlier": [t.question for t in turns if t.question],
                 "provider": provider.name,
                 "model": provider.model or provider.api,
                 "strategy": agent.strategy,
@@ -585,6 +601,7 @@ def _run_assistant(
         return
     _show_result(app, result)
     state.last_run = (question, result, provider, agent.strategy)
+    state.earlier = turns
     state.last_ran = app.last_query
     feedback = state.feedback(_say(app))
     answer = feedback and feedback.share(

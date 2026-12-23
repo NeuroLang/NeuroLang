@@ -17,6 +17,13 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Improvements:**
+
+- Refining a query is a conversation: ``.ask --refine`` gives the assistant
+  the questions and queries of the turns before (``history_turns``, 5 by
+  default), and the browser REPL has a line under each answer to add the next
+  one.
+
 **Bug fixes:**
 
 - A probabilistic query over a rule with a disjunct that is always false,

@@ -34,7 +34,7 @@ const [statusBox, out, input, question, history_] = ["status", "out", "input", "
 const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
-const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
+const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("refine-line"), $("refine-line-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
 // The viewer shown is of an earlier result once a query gives a new one, or
 // there is none yet: selecting its tab then views the last result (.view).
 let viewerStale = false;
@@ -103,6 +103,7 @@ function hideSummary() {
 }
 function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
+  $("follow-up").hidden = true; // only for the answer just given (see the agent's "done")
   $("summary-question").textContent = question ? `Asked: ${question}` : "";
   $("summary-text").textContent = out ? "" : explanation ?? "";
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
@@ -747,13 +748,16 @@ const workerMessages = {
     if (data.event === "ask") {
       live.open = true; // the steps are seen while they come; closed by the user, they stay closed
       showNoAnswer(null);
-      asking = { question: data.question ?? "", language: data.language ?? "datalog" };
+      // the question with those the assistant was given before it, a line each
+      asking = { question: [...(data.earlier ?? []), data.question ?? ""].join("\n"), language: data.language ?? "datalog" };
       hideSummary();
       hideRating();
     }
     if (data.event === "done") {
       showNoAnswer(noAnswer(data), asking?.question);
       showSummary(data, asking?.question);
+      $("follow-up").hidden = !assistantReady;
+      if (data.valid) $("refine-line").value = "";
       showRating();
       if (asking) asked.add({ ...asking, query: data.query ?? "", valid: data.valid, explanation: data.explanation, out_of_steps: data.out_of_steps });
       asking = null;
@@ -1267,14 +1271,23 @@ input.addEventListener("keydown", (event) => {
   }
 });
 // A dot-command is a line: the lines of the question are joined.
-const ask = (options = "") => {
-  const text = question.value.trim().replace(/\s*\n\s*/g, " ");
+const ask = (options = "", box = question) => {
+  const text = box.value.trim().replace(/\s*\n\s*/g, " ");
   if (!text) return;
   if (!assistantReady && !$("key").hidden) return openKey(); // without an assistant, Ask goes to the key
   run(`.ask ${options}${text}`);
 };
 // Refine changes the last query, with what happened to it, for the question.
 $("refine-run").addEventListener("click", () => ask("--refine "));
+// The line under an answer goes on with its conversation.
+const followUp = () => ask("--refine ", $("refine-line"));
+$("refine-line-run").addEventListener("click", followUp);
+$("refine-line").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault(); // not the Run of the form around it
+    followUp();
+  }
+});
 $("ask").addEventListener("submit", (event) => {
   event.preventDefault();
   ask();
@@ -1394,6 +1407,7 @@ $("llm-forget").addEventListener("click", () => {
   $("ask-note").hidden = false;
   $("explain").hidden = true;
   $("refine-run").hidden = true;
+  $("follow-up").hidden = true;
 });
 $("restart").addEventListener("click", () => {
   uploads.clear(); decodings.clear(); // a fresh session: without the rules, nor the files uploaded

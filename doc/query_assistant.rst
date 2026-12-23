@@ -285,6 +285,7 @@ order:
       max_steps: 16
       max_repairs: 3
       few_shot_k: 6
+      history_turns: 5       # earlier turns a refinement is given
       samples: 1
       # fallback_provider: anthropic
       temperature: 0.0
@@ -389,7 +390,13 @@ change the settings:
 
 **Refining a query.** ``.ask --refine QUESTION`` (also ``.llm --refine
 QUESTION``) changes the last query for a new or extended question instead of
-starting afresh. The model is given the previous question, if the assistant
+starting afresh. Refinements make a conversation: the question may be a
+follow-up, such as *only in the left hemisphere*, and the model is also given
+the questions and queries of the turns before it (at most ``history_turns``
+of them, until the next ``.ask`` without ``--refine``), as multi-turn
+text-to-SQL does (CoE-SQL, arXiv 2405.02712); a short window of them recovers
+most of what a model with no memory loses (arXiv 2605.26394). The model is
+given the previous question, if the assistant
 was asked one, the previous query, and what happened to it: the error it
 failed with, the first rows it gave, or that it gave none, and the notes of the
 engine (such as a predicate with no facts or rules). It is asked to keep what is
@@ -398,7 +405,9 @@ question has nothing to do with the query. The query is the last that ran, if
 one ran after the assistant's last answer (the answer, or the visitor's
 correction of it); otherwise it is the assistant's last attempt, even one that
 failed. Without either, the command says that there is nothing to refine. In
-the browser, the *Refine* button next to *Ask* does the same. The technique is
+the browser, the *Refine* button next to *Ask* does the same, and so does the
+line under an answer, where each *Enter* adds a turn to the conversation. The
+technique is
 that of the multi-turn text-to-SQL and the execution-feedback literature: an
 edit of the previous query (Chain-of-Editions, CoE-SQL, arXiv 2405.02712) with
 the feedback of its execution (as the refiner of MAC-SQL), which are
