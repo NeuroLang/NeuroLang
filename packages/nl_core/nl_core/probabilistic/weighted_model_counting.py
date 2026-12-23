@@ -32,6 +32,7 @@ from nl_expr.expressions import (
 )
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     ExistentialPredicate,
@@ -71,7 +72,10 @@ from .probabilistic_ra_utils import (
     ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query
 )
-from .query_resolution import lift_solve_marg_query as _solve_marg_query
+from .query_resolution import (
+    certain_succ_answer,
+    lift_solve_marg_query as _solve_marg_query
+)
 
 # Reloaded on a backend switch, for the class of the backend's sets.
 config.reload_on_backend_switch(__name__)
@@ -694,7 +698,7 @@ def solve_succ_query_boolean_diagram(
         query_predicate, cpl_program
     )
 
-    if flat_query == FALSE:
+    if flat_query in (FALSE, TRUE):
         return ra_query
 
     with log_performance(LOG, "Run RAP query"):
@@ -749,7 +753,7 @@ def solve_succ_query_sdd_direct(
         query_predicate, cpl_program
     )
 
-    if flat_query == FALSE:
+    if flat_query in (FALSE, TRUE):
         return ra_query
 
     with log_performance(LOG, "Run RAP query"):
@@ -796,6 +800,8 @@ def _prepare_and_translate_query(query_predicate, cpl_program):
 
         if flat_query == FALSE:
             ra_query = _build_empty_result_set(variables_to_project)
+        elif flat_query == TRUE:
+            ra_query = certain_succ_answer()
         else:
             flat_query = _project_disjuncts(flat_query, variables_to_project)
             with log_performance(LOG, "Translation and lifted optimisation"):

@@ -16,6 +16,7 @@ from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     Implication,
@@ -46,6 +47,7 @@ from ..probabilistic_ra_utils import (
 )
 from ..query_resolution import (
     compute_projections_needed_to_reintroduce_head_terms,
+    certain_succ_answer,
     empty_succ_answer,
     generate_provenance_query_solver,
     lift_solve_marg_query,
@@ -154,6 +156,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
                 *conditioned, run_relational_algebra_solver
             )
 
+    if flat_query_body == TRUE:
+        return certain_succ_answer()
     if FALSE in (
         flat_query_body,
         lift_optimization_for_choice_predicates(flat_query_body, cpl_program)

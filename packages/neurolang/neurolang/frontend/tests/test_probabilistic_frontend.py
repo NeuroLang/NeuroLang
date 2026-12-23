@@ -3909,3 +3909,38 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+@pytest.mark.parametrize(
+    "solver",
+    [
+        None,
+        dalvi_suciu_lift,
+        small_dichotomy_theorem_based_solver,
+        weighted_model_counting,
+    ],
+    ids=["default", "lifted", "dichotomy", "model counting"],
+)
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- kn(1)", {(1.,)}),
+        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
+        ("ans(PROB) :- kn(1) // r('a')", {(1.,)}),
+        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
+        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
+    ],
+)
+def test_query_that_is_true_in_every_world(program, expected, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
