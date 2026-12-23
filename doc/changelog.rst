@@ -738,6 +738,16 @@ Unreleased
 
 **Bug fixes:**
 
+- The lifted solvers of probabilistic queries (``dalvi_suciu_lift`` and
+  ``small_dichotomy_theorem_based_solver``) give the empty result, not an
+  ``IndexError``, for a selection with a repeated variable or a constant over
+  a predicate without tuples, undefined or empty, as ``ans(x) :- p(x, x)`` or
+  ``ans(x) :- P(x), p(x, 'a')``. This is reached through the solver API
+  only; the weighted model counting solver still raises an ``IndexError`` for
+  a conjunction with such a selection.
+- ``dalvi_suciu_lift`` no longer raises ``ValueError: Duplicated column
+  names`` for a repeated variable and a constant selected on a deterministic
+  relation that has tuples, as ``ans(x) :- q(x, x, 'a')``.
 - ``selection`` and ``selection_columns`` of an empty relational algebra set
   keep its arity (pandas and polars backends): a selection on an empty unnamed
   set used to give a set of arity 0.

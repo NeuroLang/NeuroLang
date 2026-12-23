@@ -45,6 +45,7 @@ x = Symbol("x")
 y = Symbol("y")
 z = Symbol("z")
 p = Symbol("p")
+q3 = Symbol("q3")
 
 a = Constant("a")
 b = Constant("b")
@@ -1173,6 +1174,119 @@ def test_empty_result_program(solver):
     query = Implication(ans(x), R(x, x))
     result = solver.solve_succ_query(query, cpl)
     expected = testing.make_prov_set([], ("_p_", "x"))
+    assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.fixture(params=["undefined", "empty"])
+def cpl_without_p_tuples(request):
+    cpl = CPLogicProgram()
+    if request.param == "empty":
+        cpl.add_extensional_predicate_from_tuples(p, [])
+    return cpl
+
+
+@pytest.mark.parametrize("solver", [
+    small_dichotomy_theorem_based_solver,
+    dalvi_suciu_lift,
+], ids=["small-dichotomy", "dalvi-suciu"])
+@pytest.mark.parametrize(
+    "atom", [p(x, x), p(x, a), p(a, x), p(x, x, a), p(x, a, b)],
+    ids=["p(x,x)", "p(x,'a')", "p('a',x)", "p(x,x,'a')", "p(x,'a','b')"]
+)
+def test_selection_on_predicate_without_tuples(
+    solver, atom, cpl_without_p_tuples
+):
+    query = Implication(ans(x), atom)
+    result = solver.solve_succ_query(query, cpl_without_p_tuples)
+    expected = testing.make_prov_set([], ("_p_", "x"))
+    assert testing.eq_prov_relations(result, expected)
+
+
+def test_projection_on_predicate_without_tuples(cpl_without_p_tuples):
+    query = Implication(ans(x), p(x, y))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_without_p_tuples)
+    expected = testing.make_prov_set([], ("_p_", "x"))
+    assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.mark.parametrize("solver", [
+    small_dichotomy_theorem_based_solver,
+    dalvi_suciu_lift,
+], ids=["small-dichotomy", "dalvi-suciu"])
+def test_selection_joined_to_predicate_without_tuples(
+    solver, cpl_without_p_tuples
+):
+    cpl_without_p_tuples.add_probabilistic_facts_from_tuples(
+        P, [(0.2, "a")]
+    )
+    query = Implication(ans(x), Conjunction((P(x), p(x, x))))
+    result = solver.solve_succ_query(query, cpl_without_p_tuples)
+    expected = testing.make_prov_set([], ("_p_", "x"))
+    assert testing.eq_prov_relations(result, expected)
+
+
+def test_boolean_conjunction_with_selection_on_predicate_without_tuples(
+    cpl_without_p_tuples
+):
+    cpl_without_p_tuples.add_probabilistic_facts_from_tuples(
+        P, [(0.2, "a"), (0.5, "b")]
+    )
+    query = Implication(ans(), Conjunction((P(x), p(x, x))))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_without_p_tuples)
+    expected = testing.make_prov_set([], ("_p_",))
+    assert testing.eq_prov_relations(result, expected)
+
+
+def test_union_with_selection_on_predicate_without_tuples(
+    cpl_without_p_tuples
+):
+    cpl_without_p_tuples.add_probabilistic_facts_from_tuples(
+        P, [(0.2, "a"), (0.5, "b"), (0.7, "c")]
+    )
+    cpl_without_p_tuples.walk(Implication(Z(), P(x)))
+    cpl_without_p_tuples.walk(Implication(Z(), p(x, x)))
+    query = Implication(ans(), Z())
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_without_p_tuples)
+    expected = testing.make_prov_set(
+        [(1 - 0.8 * 0.5 * 0.3,)], ("_p_",)
+    )
+    assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.mark.parametrize(
+    "query, columns, expected_rows",
+    [
+        (
+            Implication(ans(x), q3(x, x, a)),
+            ("_p_", "x"),
+            [(1.0, "a")],
+        ),
+        (
+            Implication(ans(x), Conjunction((P(x), q3(x, x, a)))),
+            ("_p_", "x"),
+            [(0.2, "a")],
+        ),
+        (
+            Implication(ans(x, y), Conjunction((R(x, y), q3(x, x, a)))),
+            ("_p_", "x", "y"),
+            [(0.3, "a", "a"), (0.4, "a", "b")],
+        ),
+    ],
+    ids=["q3", "P-and-q3", "R-and-q3"],
+)
+def test_selection_on_a_deterministic_relation_with_tuples(
+    solver, query, columns, expected_rows
+):
+    cpl = CPLogicProgram()
+    cpl.add_extensional_predicate_from_tuples(
+        q3, [("a", "a", "a"), ("a", "b", "a"), ("b", "b", "c")]
+    )
+    cpl.add_probabilistic_facts_from_tuples(P, [(0.2, "a"), (0.5, "b")])
+    cpl.add_probabilistic_facts_from_tuples(
+        R, [(0.3, "a", "a"), (0.4, "a", "b"), (0.6, "b", "a")]
+    )
+    result = solver.solve_succ_query(query, cpl)
+    expected = testing.make_prov_set(expected_rows, columns)
     assert testing.eq_prov_relations(result, expected)
 
 
