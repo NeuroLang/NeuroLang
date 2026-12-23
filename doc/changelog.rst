@@ -19,6 +19,18 @@ Unreleased
 
 **Bug fixes:**
 
+- With the pandas backend, the union, the intersection and the equality of
+  two relations failed with a ``ValueError`` when a column held text in one
+  and nulls only in the other; the null stays a null.
+
+- A probabilistic query on a recursive program fails at once with a
+  ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
+  recursive predicates, instead of after walking the rules down to the
+  recursion limit.
+
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
@@ -30,6 +42,12 @@ Unreleased
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
 **New features:**
+
+- Probabilistic queries on recursive predicates, as the paths of a graph of
+  probabilistic edges, are solved by weighted model counting, as ProbLog does:
+  ground once, then solve each strongly connected component of the ground
+  program by its least fixpoint on the diagrams (see
+  :ref:`recursive-predicates`).
 
 - Live SPARQL endpoints: a request is asked again as a GET after a status of
   ``get_statuses`` (405, 415), for an endpoint that does not read the form
@@ -737,6 +755,26 @@ Unreleased
 
 **Bug fixes:**
 
+- The lifted solvers of probabilistic queries (``dalvi_suciu_lift`` and
+  ``small_dichotomy_theorem_based_solver``) give the empty result, not an
+  ``IndexError``, for a selection with a repeated variable or a constant over
+  a predicate without tuples, undefined or empty, as ``ans(x) :- p(x, x)`` or
+  ``ans(x) :- P(x), p(x, 'a')``. This is reached through the solver API
+  only; the weighted model counting solver still raises an ``IndexError`` for
+  a conjunction with such a selection.
+- ``dalvi_suciu_lift`` no longer raises ``ValueError: Duplicated column
+  names`` for a repeated variable and a constant selected on a deterministic
+  relation that has tuples, as ``ans(x) :- q(x, x, 'a')``.
+- ``selection`` and ``selection_columns`` of an empty relational algebra set
+  keep its arity (pandas and polars backends): a selection on an empty unnamed
+  set used to give a set of arity 0.
+- ``copy`` of an empty unnamed relational algebra set (pandas backend) keeps
+  its arity, as the polars backend does: the difference of an empty set and
+  another set, and the union or intersection of an empty set with itself, used
+  to give a set of arity 0 there.
+- The difference of unnamed relational algebra sets that empties the left
+  operand keeps its arity (pandas and polars backends): it used to give a set
+  of arity 0 when it went through the generic ``Set.__sub__``.
 - Relational algebra: moving a computed column out of a join left the column
   it is computed from in the result, so that a union with another relation
   of the same columns failed.
@@ -832,6 +870,13 @@ Unreleased
   rules, so the exact fallback no longer fails with "All
   non-provenance columns must be the same", as for an ontology rewriting
   that makes a safe query the #P-hard H1.
+- Probabilistic queries: the weighted model counting solver gives its answers
+  to a query over relations without any tuple, as an empty or an undefined
+  predicate (none, also for a marginal query whose condition has no tuple;
+  probability 1 for a negation such as ``ans(PROB) :- ~E('a')``), instead of
+  aborting the process (``manager must have at least one
+  variable``, from pysdd). A frontend configured with the weighted model
+  counting solver alone was affected.
 - The assistant's check of arities accepts a rule defined with ``PROB``
   used with its probability as a last column, as in
   ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
