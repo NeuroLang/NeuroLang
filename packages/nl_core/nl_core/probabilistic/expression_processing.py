@@ -18,6 +18,7 @@ from ..datalog.expression_processing import (
     reachable_code
 )
 from ..datalog.magic_sets import random_predicate_symbols
+from ..relational_algebra.relational_algebra import python_value
 from nl_expr.exceptions import (
     NeuroLangFrontendException,
     UnexpectedExpressionError,
@@ -127,7 +128,7 @@ def group_probabilistic_facts_by_pred_symb(
 
 def const_or_symb_as_python_type(exp):
     if isinstance(exp, Constant):
-        return exp.value
+        return python_value(exp)
     else:
         return exp.name
 

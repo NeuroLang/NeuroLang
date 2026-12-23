@@ -41,7 +41,6 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
-from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
@@ -1179,9 +1178,8 @@ class DatalogTransformer(Transformer):
         # instances. Actual values are already transformed to Constant/Symbol
         # by other grammar rules, so no string value slips through here.
         values = tuple(a for a in ast if not isinstance(a, str))
-        # Explicitly mark each element's type as Unknown since at parse time
-        # we cannot determine the concrete types of tuple elements.
-        value_types = tuple(Unknown for _ in values)
+        # a symbol's type is not known yet, that of a constant is
+        value_types = tuple(value.type for value in values)
         result = Constant[Tuple[value_types]](
             values, auto_infer_type=False, verify_type=False
         )

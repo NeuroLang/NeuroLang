@@ -22,6 +22,9 @@ Unreleased
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - ``x == (y, 'b')``, a tuple holding a variable, never matched.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 

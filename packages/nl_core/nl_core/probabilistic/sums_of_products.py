@@ -39,6 +39,7 @@ from ..relational_algebra import (
 from ..relational_algebra.relational_algebra import (
     Column,
     RelationalAlgebraOperation,
+    python_value,
 )
 from ..relational_algebra.linear_algebra.expressions import (
     Contraction,
@@ -180,7 +181,7 @@ class ContractionPlan(PatternWalker):
         column, constant = selection.formula.args
         return SliceAxis(
             _of(self._unnamed(selection.relation), column.value),
-            column.value, constant.value,
+            column.value, python_value(constant),
         )
 
     @add_match(
@@ -191,7 +192,7 @@ class ContractionPlan(PatternWalker):
         axis, constant = selection.formula.args
         return SliceAxis(
             _of(self.walk(selection.relation), axis.value),
-            axis.value, constant.value,
+            axis.value, python_value(constant),
         )
 
     @add_match(NameColumns)

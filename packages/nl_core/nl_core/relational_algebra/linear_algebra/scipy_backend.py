@@ -25,6 +25,7 @@ from scipy import sparse
 from nl_expr.config import config
 from nl_expr.expression_walker import PatternWalker, add_match
 
+from ...utils.relational_algebra_set.pandas import equal_to
 from .encoding import EntityIndex, views_of_columns
 from .expressions import (
     Contraction,
@@ -579,7 +580,7 @@ def _rows(factor):
     if frame is None:
         frame = pd.DataFrame(columns=range(len(factor.positions)))
     for position, constant in factor.slices:
-        frame = frame[frame.iloc[:, position] == constant]
+        frame = frame[equal_to(frame.iloc[:, position], constant)]
     for first, second in factor.diagonals:
         frame = frame[frame.iloc[:, first] == frame.iloc[:, second]]
     return frame

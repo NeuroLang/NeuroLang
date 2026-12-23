@@ -118,6 +118,9 @@ class Expression(object):
                 new_args.append(ir.Symbol.fresh())
             elif isinstance(a, Expression):
                 new_args.append(a.expression)
+            elif isinstance(a, ir.Expression):
+                # an element of a tuple constant, not to be wrapped again
+                new_args.append(a)
             elif isinstance(a, tuple):
                 new_tuple = self._translate_tuple(a)
                 new_tuple_constant = self._build_tuple_constant(new_tuple)

@@ -4028,3 +4028,69 @@ def test_probabilistic_equality_to_a_tuple_of_constants_stays_a_value():
 
     assert_almost_equal(res, {(("z", "b"), 0.5)})
     assert len(res) == 1
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        # a tuple of as many elements as the relation has rows
+        ("ans(y) :- v(y), (y == ('z','w'))", set()),
+        ("ans(y) :- v(y), (y != ('z','w'))", {"z", "w"}),
+        ("ans(x) :- v(y), (x == ('z','w'))", {("z", "w")}),
+        (
+            "ans(x) :- v(y), (x == ('z', ('b','c')))",
+            {("z", ("b", "c"))},
+        ),
+        (
+            "ans(x) :- t(x), ((x == ('z','b')) | (x == ('q','b')))",
+            {("z", "b")},
+        ),
+        (
+            "p(('z','b')) :- v(y)\np(x) :- v(x)\nans(x) :- p(x)",
+            {("z", "b"), "z", "w"},
+        ),
+    ],
+)
+def test_a_tuple_of_constants_is_a_value(program, expected):
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row)[0] for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(y, PROB) :- pv(y), (y == ('z','w'))", {}),
+        (
+            "0.3 :: f(('z','b'))\nans(x, PROB) :- f(x)",
+            {("z", "b"): 0.3},
+        ),
+        (
+            "ans(x, PROB) :- pv(y), (x == ('z','b'))",
+            {("z", "b"): 0.625},
+        ),
+        (
+            "0.5 :: f(('z',('b','c')))\n"
+            "ans(x, PROB) :- f(x), (x == ('z',('b','c')))",
+            {("z", ("b", "c")): 0.5},
+        ),
+        (
+            "0.5 :: f(('z','b'))\n0.25 :: f(('w','c'))\n"
+            "0.75 :: f(('q','b'))\n"
+            "ans(x, PROB) :- f(x), ((x == ('z','b')) | (x == ('w','c')))",
+            {("z", "b"): 0.5, ("w", "c"): 0.25},
+        ),
+    ],
+)
+def test_probabilistic_tuple_of_constants_is_a_value(program, expected):
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(program)
+
+    probabilities = dict(tuple(row) for row in res)
+    # their repr: the values themselves, not constants equal to them
+    assert sorted(map(repr, probabilities)) == sorted(map(repr, expected))
+    for value, probability in expected.items():
+        assert np.isclose(probabilities[value], probability)

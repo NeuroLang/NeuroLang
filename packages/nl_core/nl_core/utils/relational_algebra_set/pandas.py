@@ -16,6 +16,14 @@ from .abstract import count_distinct, row_type
 NA = pd.NA
 
 
+def equal_to(column, value):
+    """Which elements of *column* are *value*."""
+    if isinstance(value, tuple):
+        # == would compare the column with the tuple's elements, row by row
+        return column.isin([value])
+    return column == value
+
+
 class RelationalAlgebraStringExpression(str):
     def __repr__(self):
         return "{}{{ {} }}".format(self.__class__.__name__, super().__repr__())
@@ -223,7 +231,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         else:
             col = True
             for e, c in zip(element, self._container.items()):
-                col = col & (c[1] == e)
+                col = col & equal_to(c[1], e)
             res = col.any()
         return res
 
@@ -405,13 +413,13 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         if callable(value):
             selector = self._container[col].apply(value)
         else:
-            selector = self._container[col] == value
+            selector = equal_to(self._container[col], value)
         ix = selector
         for col, value in it:
             if callable(value):
                 selector = self._container[col].apply(value)
             else:
-                selector = self._container[col] == value
+                selector = equal_to(self._container[col], value)
             ix &= selector
         return ix
 
@@ -1448,6 +1456,9 @@ class NamedRelationalAlgebraFrozenSet(
                     operation(row(values)) for values in
                     new_container.itertuples(index=False, name=None)
                 ]
+            elif isinstance(operation, tuple):
+                # pandas would take the tuple as the column's rows
+                new_container[dst_column] = [operation] * len(new_container)
             else:
                 new_container[dst_column] = operation
         new_container = new_container.loc[:, proj_columns]
@@ -1618,7 +1629,7 @@ class RelationalAlgebraSet(
                 value = self._normalise_element(value)
                 col = True
                 for e, c in zip(value, self._container.items()):
-                    col = col & (c[1] == e)
+                    col = col & equal_to(c[1], e)
                 ix = self._container.index[col]
                 self._container = self._container.drop(index=ix)
             except KeyError:
