@@ -21,6 +21,8 @@ Unreleased
 
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- An expression inside an atom, as ``n(x, x + 1)``, is refused with a
+  ``ForbiddenExpressionError``: it gave wrong rows or none.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.

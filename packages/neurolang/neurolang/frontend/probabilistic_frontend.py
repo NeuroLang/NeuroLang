@@ -1208,8 +1208,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         Return the rule to solve for ``query_atom`` and its head's arguments.
 
-        When the arguments of ``query_atom`` are variables and constants,
-        not all distinct variables, the rule is a fresh one,
+        When the arguments of ``query_atom`` are not all distinct
+        variables, the rule is a fresh one,
         ``q(v) :- query_atom`` with ``v`` the variables of ``query_atom``,
         which are returned, added to the program: magic sets then restrict
         the solved rules to the constants and repeated variables of
@@ -1221,9 +1221,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         variables = tuple(
             dict.fromkeys(arg for arg in args if isinstance(arg, ir.Symbol))
         )
-        if len(variables) == len(args) or not all(
-            isinstance(arg, (ir.Symbol, ir.Constant)) for arg in args
-        ):
+        if len(variables) == len(args):
             return symbol_entry.formulas[0], args
         goal = ir.Symbol.fresh()
         self.program_ir.walk(Implication(goal(*variables), query_atom))

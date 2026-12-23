@@ -13,6 +13,7 @@ from ... import frontend
 from nl_core.datalog import DatalogProgram, Fact, Implication
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedProgramError,
     WrongArgumentsInPredicateError,
@@ -1924,3 +1925,25 @@ def test_aggregate_a_variable_of_a_region_point(frontend_class):
     )
 
     assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}
+
+
+@pytest.mark.parametrize(
+    "atom", ("n(1, x, x + 1)", "n(x, x + 1, x + 1)")
+)
+def test_expression_inside_an_atom_is_refused(atom):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, 1, 2)], name="n")
+
+    with pytest.raises(ForbiddenExpressionError, match="expression"):
+        nl.execute_datalog_program(f"ans(x) :- {atom}")
+
+
+def test_expression_in_an_atom_of_a_probabilistic_query_is_refused():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 3)], name="n")
+
+    with pytest.raises(ForbiddenExpressionError, match="expression"):
+        nl.execute_datalog_program("""
+        h(x, y) :- n(x, y).
+        ans(x) :- h(x, x + 1).
+        """)
