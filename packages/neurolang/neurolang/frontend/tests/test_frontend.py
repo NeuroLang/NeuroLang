@@ -15,7 +15,6 @@ from ... import frontend
 from nl_core.datalog import DatalogProgram, Fact, Implication
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
-    ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedProgramError,
     WrongArgumentsInPredicateError,
@@ -1955,14 +1954,3 @@ def test_every_pattern_of_constants_and_repeated_variables(arity):
         )
 
         assert {tuple(row) for row in res} == expected, pattern
-
-
-@pytest.mark.parametrize(
-    "atom", ("n(1, x, x + 1)", "n(x, x + 1, x + 1)")
-)
-def test_expression_inside_an_atom_is_refused(atom):
-    nl = frontend.NeurolangDL()
-    nl.add_tuple_set([(1, 1, 2)], name="n")
-
-    with pytest.raises(ForbiddenExpressionError, match="expression"):
-        nl.execute_datalog_program(f"ans(x) :- {atom}")

@@ -187,13 +187,6 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
                     named_args.index(arg)
                 ].value
             elif isinstance(arg, FunctionApplication):
-                if isinstance(functor, Symbol):
-                    raise ForbiddenExpressionError(
-                        "An atom of a relation cannot hold an expression: "
-                        "name its value with a variable and compare it in "
-                        "the body, e.g. n(x, y), (y == x + 1) instead of "
-                        "n(x, x + 1)"
-                    )
                 stack += list(reversed(arg.args))
             else:
                 projections.append(

@@ -23,8 +23,6 @@ Unreleased
   wrong columns and could give wrong rows.
 - A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
   ``RecursionError``.
-- An expression inside an atom, as ``n(x, x + 1)``, is refused with a
-  ``ForbiddenExpressionError``: it gave wrong rows or none.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
