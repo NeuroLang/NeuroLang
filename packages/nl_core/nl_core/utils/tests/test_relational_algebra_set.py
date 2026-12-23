@@ -1948,6 +1948,16 @@ def test_left_join_without_common_columns_does_not_write_through(ra_module):
     assert set(left) == {(1,), (2,)}
 
 
+def test_relation_without_columns_contains_the_empty_tuple(ra_module):
+    for cls in (
+        ra_module.RelationalAlgebraFrozenSet,
+        ra_module.NamedRelationalAlgebraFrozenSet,
+    ):
+        assert () in cls.dee()
+        assert ("a",) not in cls.dee()
+        assert () not in cls.dum()
+
+
 def test_discard_does_not_change_a_frozen_copy(ra_module):
     mutable = ra_module.RelationalAlgebraSet([(1, 2), (3, 4)])
     # Deduplicate first: otherwise hashing the copy gives it a new frame.

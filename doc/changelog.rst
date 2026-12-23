@@ -22,7 +22,9 @@ Unreleased
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), ks(s), ~rs(s, x)``: such a
   variable is now bound in the negation's plan, or the plan declined.
-
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
