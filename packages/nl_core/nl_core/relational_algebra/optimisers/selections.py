@@ -69,14 +69,13 @@ class RewriteSelections(ew.PatternWalker):
             Selection(..., FunctionApplication(eq_, (Constant[Column], ...))),
             FunctionApplication(eq_, (Constant[Column], ...)),
         ),
-        # A comparison of two columns is not moved inside one with a
-        # constant: `invert_selection_order` would move it out again.
+        # Only comparisons of one kind are sorted by column here: the order of
+        # a comparison with a constant and one of two columns is set by
+        # `invert_selection_order`.
         lambda s: (
             s.formula.args[0].value > s.relation.formula.args[0].value
-            and (
-                isinstance(s.formula.args[1], Constant[Column])
-                or not isinstance(s.relation.formula.args[1], Constant[Column])
-            )
+            and isinstance(s.formula.args[1], Constant[Column])
+            == isinstance(s.relation.formula.args[1], Constant[Column])
         ),
     )
     def selection_selection_swap(self, selection):
