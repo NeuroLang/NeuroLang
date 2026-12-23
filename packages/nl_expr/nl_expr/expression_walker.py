@@ -603,10 +603,9 @@ class FunctionApplicationToPythonLambda(PatternWalker):
         str_eval = (
             f"lambda {', '.join(param_sym)}: {fun_sym}({', '.join(arg_sym)})"
         )
-        gs = globals()
-        ls = locals()
-        gs.update(arg_dict)
-        lambda_f = eval(str_eval, gs, ls)
+        # A namespace of its own: in the module's, each compiled function
+        # would keep alive what it closes over, such as a whole solver.
+        lambda_f = eval(str_eval, arg_dict)
         if hasattr(e.functor.value, "__annotations__"):
             for p in param_sym | {"return"}:
                 if p in e.functor.value.__annotations__:

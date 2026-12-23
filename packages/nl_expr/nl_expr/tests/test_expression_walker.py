@@ -1,3 +1,5 @@
+import gc
+import weakref
 from collections import defaultdict
 from pytest import raises
 
@@ -193,6 +195,24 @@ def test_convert_to_lambda():
     l3, args = fa2pl.walk(func)
     assert l3(x=3) == 2
     assert args == {'x'}
+
+
+def test_convert_to_lambda_keeps_nothing_alive():
+    class Owner:
+        def identity(self, x):
+            return x
+
+    owner = Owner()
+    reference = weakref.ref(owner)
+    func = C_(owner.identity)(S_('x'))
+    fa2pl = expression_walker.FunctionApplicationToPythonLambda()
+    lambda_, _ = fa2pl.walk(func)
+    assert lambda_(x=3) == 3
+
+    del owner, func, lambda_, _
+    gc.collect()
+
+    assert reference() is None
 
 
 def test_expression_walker_keep_fresh():

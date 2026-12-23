@@ -19,6 +19,9 @@ Unreleased
 
 **Bug fixes:**
 
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
 - With the polars backend, weighted model counting failed, at first with
   *'RelationalAlgebraFrozenSet' object has no attribute 'rename_columns'*:
   the columns of an unnamed set are now positions, as with pandas, and the
