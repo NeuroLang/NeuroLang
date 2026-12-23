@@ -268,6 +268,63 @@
         "version": "5ba77d47ed8e33e93f7df6f545d14e444c36d8fbde838ba6e4d2f2e2f7f9b1f2",
         "warmup_time": -1
     },
+    "probabilistic.TimeLiftableQuery.time_succ_query": {
+        "code": "class TimeLiftableQuery:\n    def time_succ_query(self, solver, n, backend):\n        \"\"\"``P(z(y))``, one probability per value of ``y``.\"\"\"\n        _solve(\n            self.nl,\n            \"z(y, PROB) :- q(x), p(x, y).\\n\"\n            \"ans(y, pr) :- z(y, pr).\",\n        )\n\n    def setup(self, solver, n, backend):\n        _skip_wmc_on_polars(solver, backend)\n        if solver == \"wmc\" and n > self.wmc_max_n:\n            raise NotImplementedError(\n                f\"WMC runs out of memory above n={self.wmc_max_n}\"\n            )\n        nl = _program(solver, backend)\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i, i % 20) for i in range(n)], name=\"p\"\n        )\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i) for i in range(n)], name=\"q\"\n        )\n        self.nl = nl",
+        "min_run_count": 2,
+        "name": "probabilistic.TimeLiftableQuery.time_succ_query",
+        "number": 0,
+        "param_names": [
+            "solver",
+            "n",
+            "backend"
+        ],
+        "params": [
+            [
+                "'lifted'",
+                "'wmc'"
+            ],
+            [
+                "100",
+                "200",
+                "1000000"
+            ],
+            [
+                "'pandas'",
+                "'polars'"
+            ]
+        ],
+        "repeat": 0,
+        "rounds": 2,
+        "sample_time": 0.01,
+        "timeout": 300,
+        "type": "time",
+        "unit": "seconds",
+        "version": "bf6b59068010dee550a4344ee5c79784a1cf6b9427eb23c4a6cea974e39b5990",
+        "warmup_time": -1
+    },
+    "probabilistic.TimeNonLiftableQuery.time_succ_query": {
+        "code": "class TimeNonLiftableQuery:\n    def time_succ_query(self, n):\n        \"\"\"``P(z)``, a single Boolean probability.\"\"\"\n        _solve(\n            self.nl,\n            \"z(PROB) :- r(x), s(x, y), t(y).\\n\"\n            \"ans(pr) :- z(pr).\",\n        )\n\n    def setup(self, n):\n        nl = _program(\"wmc\", \"pandas\")\n        nodes = [(0.5, i) for i in range(n)]\n        nl.add_probabilistic_facts_from_tuples(nodes, name=\"r\")\n        nl.add_probabilistic_facts_from_tuples(\n            [\n                (0.5, i, j % n)\n                for i in range(n)\n                for j in (i, i + 1, 3 * i + 2)\n            ],\n            name=\"s\",\n        )\n        nl.add_probabilistic_facts_from_tuples(nodes, name=\"t\")\n        self.nl = nl",
+        "min_run_count": 2,
+        "name": "probabilistic.TimeNonLiftableQuery.time_succ_query",
+        "number": 0,
+        "param_names": [
+            "n"
+        ],
+        "params": [
+            [
+                "10",
+                "14"
+            ]
+        ],
+        "repeat": 0,
+        "rounds": 2,
+        "sample_time": 0.01,
+        "timeout": 300,
+        "type": "time",
+        "unit": "seconds",
+        "version": "9189cadcc516c3892efb22abfbe6c3264c6b611aa4e481860559756e8afb7f74",
+        "warmup_time": -1
+    },
     "ras_operations.TimeRASOperations.time_cross_product": {
         "code": "class TimeRASOperations:\n    def time_cross_product(self, backend, n):\n        ras = self.RAS\n        sa = ras.RelationalAlgebraFrozenSet(self.tuples_a[: self.n_small])\n        sb = ras.RelationalAlgebraFrozenSet(self.tuples_b[: self.n_small])\n        len(sa.cross_product(sb))\n\n    def setup(self, backend, n):\n        config.set_query_backend(backend)\n    \n        import neurolang.utils.relational_algebra_set as ras_mod\n        importlib.reload(ras_mod)\n        self.RAS = ras_mod\n    \n        half = n // 2\n        self.tuples_a = [(i, i * 2, f\"a_{i % 100}\") for i in range(n)]\n        self.tuples_b = [\n            (i, i * 3, f\"b_{i % 100}\") for i in range(half, n + half)\n        ]\n        self.tuples_c = [(i, i // 2, f\"c_{i % 50}\") for i in range(n)]\n        self.n_small = max(1, min(500, n // 20))\n        self.n = n",
         "min_run_count": 2,
