@@ -3,6 +3,7 @@
 Verifies that all core operations produce identical results
 to the pandas backend on the same inputs.
 """
+from collections import namedtuple
 from typing import AbstractSet, Tuple
 
 import pytest
@@ -1152,3 +1153,71 @@ def test_union_and_replace_null_of_objects():
     assert {tuple(row) for row in filled} == {
         (1, first, first), (2, second, 0)
     }
+
+
+def test_difference_after_a_union_has_no_duplicates():
+    def relation(*rows):
+        return polars.NamedRelationalAlgebraFrozenSet(("x", "y"), rows)
+
+    union = relation((1, 2), (3, 4)) | relation((1, 2), (5, 6))
+    difference = union - relation((5, 6))
+
+    assert len(difference) == 2
+    assert list(difference) == [(1, 2), (3, 4)]
+
+
+def test_deduplicating_objects_keeps_the_column_types():
+    Pair = namedtuple("Pair", ("a", "b"))
+    rows = [(i, None, Pair(i, i)) for i in range(201)]
+    rows += [(201, "text", Pair(0, 0))]
+    relation = polars.NamedRelationalAlgebraFrozenSet(
+        ("x", "y", "z"), rows + rows[-2:]
+    )
+
+    assert len(relation) == len(rows)
+    result = list(relation)
+    assert [tuple(row) for row in result] == rows
+    assert all(isinstance(row.z, Pair) for row in result)
+
+
+def test_union_and_difference_of_unnamed_objects():
+    first, second = object(), object()
+    left = polars.RelationalAlgebraFrozenSet(
+        polars.NamedRelationalAlgebraFrozenSet(
+            ("x", "y"), [(1, first), (2, second)]
+        ).to_unnamed()
+    )
+    right = polars.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"), [(1, first)]
+    ).to_unnamed()
+
+    union = left | right
+
+    assert len(union) == 2
+    assert union == left
+    assert set(union - right) == {(2, second)}
+    assert set((left | right) - right) == {(2, second)}
+    assert len((left | right) - right) == 1
+
+
+def test_difference_after_an_unnamed_union():
+    left = polars.RelationalAlgebraFrozenSet([(1, 2), (3, 4)])
+    right = polars.RelationalAlgebraFrozenSet([(1, 2), (5, 6)])
+    removed = polars.RelationalAlgebraFrozenSet([(5, 6)])
+
+    assert len(left | right) == 3
+    assert (left | right) == polars.RelationalAlgebraFrozenSet(
+        [(1, 2), (3, 4), (5, 6)]
+    )
+    difference = (left | right) - removed
+    assert len(difference) == 2
+    assert sorted(difference) == [(1, 2), (3, 4)]
+
+
+def test_a_custom_aggregation_of_one_column_without_groups():
+    relation = polars.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"), [("a", 1), ("b", 2)]
+    )
+    result = relation.aggregate([], {"y": lambda s: sum(s) * 2})
+
+    assert list(result) == [(6,)]

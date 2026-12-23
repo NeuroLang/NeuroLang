@@ -144,9 +144,10 @@ def _lf_names(lf: pl.LazyFrame) -> list:
     return lf.collect_schema().names()
 
 
-def _lf_schema(lf: pl.LazyFrame):
-    """Get the schema of a LazyFrame without PerformanceWarning."""
-    return lf.collect_schema()
+def _add_aggregate_column(frame, column):
+    """Add the one-row *column* to the result of an aggregation without
+    groups. A result with no columns has no row, so it is made of *column*."""
+    return frame.with_columns(column) if frame.width else column.to_frame()
 
 
 def _concat_safe(dfs):
@@ -283,14 +284,17 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                         deduped = eager.unique(maintain_order=True)
                         self._container = deduped.lazy()
                     else:
-                        # Object types can't be row-encoded
-                        rows = list(dict.fromkeys(tuple(r) for r in eager.iter_rows()))
-                        if rows:
-                            self._container = pl.DataFrame(
-                                rows, schema=eager.columns, orient="row"
-                            ).lazy()
-                        else:
-                            self._container = pl.LazyFrame({})
+                        # Object types can't be row-encoded: keep the first
+                        # occurrence of each row by filtering the frame, so
+                        # that the columns keep their types
+                        seen = set()
+                        first = []
+                        for row in eager.iter_rows():
+                            first.append(row not in seen)
+                            seen.add(row)
+                        self._container = eager.filter(
+                            pl.Series(first, dtype=pl.Boolean)
+                        ).lazy()
             self._might_have_duplicates = False
 
     @classmethod
@@ -414,8 +418,8 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     @property
     def columns(self):
-        """The columns of an unnamed set are positions: integers, as in the
-        pandas backend, although polars labels them with text."""
+        """Integers for the numeric labels of an unnamed set, as in the pandas
+        backend; other labels are kept."""
         if self._container is not None:
             return tuple(
                 int(c) if c.isdigit() else c
@@ -728,9 +732,8 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 return self.copy()
             sc = _strip_sentinel(self._container)
             oc = _strip_sentinel(other._container)
+            # Deduplicated on demand: polars panics on ``unique`` over objects.
             merged = _concat_safe([sc, oc])
-            if merged is not None:
-                merged = merged.unique(maintain_order=True)
             output = self._empty_set_same_structure()
             output._container = merged
             return output
@@ -1232,7 +1235,7 @@ class NamedRelationalAlgebraFrozenSet(
         c = _strip_sentinel(self._container)
         if c is None:
             return self.copy()
-        if _lf_schema(c)[column] == pl.Object:
+        if c.collect_schema()[column] == pl.Object:
             # polars has no ``fill_null`` for objects
             filled = pl.col(column).map_elements(
                 lambda element: value if element is None else element,
@@ -1517,12 +1520,8 @@ class NamedRelationalAlgebraFrozenSet(
                     values_dict = {col: eager_c[col].to_list() for col in all_cols}
                     for dst, fun in aggs_multi_column.items():
                         agg_val = fun(_AggRowProxy(values_dict))
-                        column = pl.Series(name=dst, values=[agg_val])
-                        # Without other aggregations the result has no
-                        # columns and so no row: it is made of this one.
-                        eager_result = (
-                            eager_result.with_columns(column)
-                            if eager_result.width else column.to_frame()
+                        eager_result = _add_aggregate_column(
+                            eager_result, pl.Series(name=dst, values=[agg_val])
                         )
                 else:
                     for dst, fun in aggs_multi_column.items():
@@ -1541,10 +1540,8 @@ class NamedRelationalAlgebraFrozenSet(
                     values_dict = {col: eager_c[col].to_list() for col in all_cols}
                     for dst, src, fun in eager_aggs:
                         agg_val = fun(values_dict[src])
-                        column = pl.Series(name=dst, values=[agg_val])
-                        eager_result = (
-                            eager_result.with_columns(column)
-                            if eager_result.width else column.to_frame()
+                        eager_result = _add_aggregate_column(
+                            eager_result, pl.Series(name=dst, values=[agg_val])
                         )
                 else:
                     groups = eager_c.group_by(group_columns, maintain_order=True)
@@ -1769,6 +1766,8 @@ class NamedRelationalAlgebraFrozenSet(
     def __sub__(self, other):
         if not isinstance(other, NamedRelationalAlgebraFrozenSet):
             return super().__sub__(other)
+        self._drop_duplicates_if_needed()
+        other._drop_duplicates_if_needed()
         s_eager = self._eager()
         o_eager = other._eager()
         scont = _strip_sentinel(s_eager)
@@ -1786,8 +1785,6 @@ class NamedRelationalAlgebraFrozenSet(
             if other.is_dee():
                 return self.dum()
             return self.dee()
-        self._drop_duplicates_if_needed()
-        other._drop_duplicates_if_needed()
 
         if scont is None or ocont is None:
             return self.copy()
