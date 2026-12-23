@@ -4146,3 +4146,29 @@ def test_query_that_is_true_in_every_world(program, expected, solver):
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
+
+
+@pytest.mark.parametrize(
+    "solvers",
+    [
+        {},
+        dict(
+            probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+            probabilistic_marg_solvers=(
+                weighted_model_counting.solve_marg_query,
+            ),
+        ),
+    ],
+    ids=["default", "model counting"],
+)
+def test_recursive_query_that_is_true_in_every_world(solvers):
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(
+        "s() :- kn(1).\ns() :- s(), r('a').\nans(PROB) :- s()"
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {(1.,)})

@@ -90,10 +90,7 @@ from .probabilistic_ra_utils import (
     ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query
 )
-from .query_resolution import (
-    certain_succ_answer,
-    lift_solve_marg_query as _solve_marg_query
-)
+from .query_resolution import lift_solve_marg_query as _solve_marg_query
 from .stratification import reachable_code_from_query
 
 # Reloaded on a backend switch, for the class of the backend's sets.
@@ -737,7 +734,7 @@ def solve_succ_query_boolean_diagram(
         query_predicate, cpl_program
     )
 
-    if flat_query in (FALSE, TRUE):
+    if flat_query == FALSE:
         return ra_query
 
     with log_performance(LOG, "Run RAP query"):
@@ -825,7 +822,7 @@ def solve_succ_query_sdd_direct(
         query_predicate, cpl_program, recursive
     )
 
-    if flat_query in (FALSE, TRUE):
+    if flat_query == FALSE:
         return ra_query
 
     with log_performance(LOG, "Run RAP query"):
@@ -1150,7 +1147,7 @@ def prepare_and_translate_query(
         if flat_query == FALSE:
             ra_query = _build_empty_result_set(variables_to_project)
         elif flat_query == TRUE:
-            ra_query = certain_succ_answer()
+            ra_query = TranslateToNamedRA().walk(TRUE)
         else:
             flat_query = _project_disjuncts(flat_query, variables_to_project)
             with log_performance(LOG, "Translation and lifted optimisation"):
