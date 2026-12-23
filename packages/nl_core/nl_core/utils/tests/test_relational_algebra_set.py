@@ -396,6 +396,124 @@ def test_relational_algebra_ra_intersection(ra_module):
     assert first & set() == empty
 
 
+def a_column_of_text_and_a_column_of_nulls_only():
+    """
+    Two sets of the same columns, the second column being text in the first
+    and nulls only in the second, which pandas holds as floats. Only pandas:
+    polars holds a null as a null of the type of its column, and refuses
+    floats beside text.
+    """
+    import numpy as np
+    import pandas as pd
+
+    text = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["a", "b"], 1: ["b", np.nan]})
+    )
+    nulls = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["b", "c"], 1: [np.nan, np.nan]})
+    )
+    assert nulls.as_pandas_dataframe()[1].dtype.kind == "f"
+    return text, nulls
+
+
+def rows_with_none(rows):
+    import pandas as pd
+
+    return {tuple(None if pd.isna(v) else v for v in row) for row in rows}
+
+
+@pytest.mark.parametrize(
+    "operation, expected",
+    (
+        (operator.or_, {("a", "b"), ("b", None), ("c", None)}),
+        (operator.and_, {("b", None)}),
+    ),
+    ids=("union", "intersection"),
+)
+def test_a_column_of_text_and_a_column_of_nulls_only(operation, expected):
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    assert rows_with_none(operation(text, nulls)) == expected
+    assert not text == nulls
+
+
+def test_a_column_of_nulls_only_beside_text_the_other_way_round():
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    assert rows_with_none(nulls | text) == {
+        ("a", "b"), ("b", None), ("c", None)
+    }
+    assert rows_with_none(nulls & text) == {("b", None)}
+    assert not nulls == text
+
+
+def test_update_with_a_column_of_nulls_only_beside_text():
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    united = pandas.RelationalAlgebraSet(text)
+    united |= pandas.RelationalAlgebraSet(nulls)
+    assert rows_with_none(united) == {("a", "b"), ("b", None), ("c", None)}
+    remaining = pandas.RelationalAlgebraSet(text)
+    remaining -= pandas.RelationalAlgebraSet(nulls)
+    assert rows_with_none(remaining) == {("a", "b")}
+
+
+def test_named_intersection_with_a_column_of_nulls_only_beside_text():
+    text, nulls = (
+        pandas.NamedRelationalAlgebraFrozenSet(
+            ("x", "y"), unnamed.as_pandas_dataframe()
+        )
+        for unnamed in a_column_of_text_and_a_column_of_nulls_only()
+    )
+    assert rows_with_none(text & nulls) == {("b", None)}
+    assert rows_with_none(nulls & text) == {("b", None)}
+    assert text != nulls
+
+
+def test_an_empty_set_does_not_change_the_type_of_a_column_of_nulls():
+    import numpy as np
+    import pandas as pd
+
+    empty = pandas.RelationalAlgebraSet(
+        pd.DataFrame({0: ["x"], 1: ["y"]}).iloc[:0]
+    )
+    nulls = pandas.RelationalAlgebraSet(
+        pd.DataFrame({0: ["k"] * 30, 1: [np.nan] * 30})
+    )
+    assert len((empty | nulls) - nulls) == 0
+
+
+def test_named_intersection_of_nulls_with_an_empty_set_of_datetimes():
+    import numpy as np
+    import pandas as pd
+
+    nulls = pandas.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"), pd.DataFrame({"x": ["b"], "y": [np.nan]})
+    )
+    dates = pandas.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"),
+        pd.DataFrame(
+            {"x": ["b"], "y": pd.to_datetime(["2020-01-01"])}
+        ).iloc[:0],
+    )
+    assert len(nulls & dates) == 0
+    assert len(dates & nulls) == 0
+
+
+def test_a_column_of_nulls_beside_a_column_of_categories():
+    import numpy as np
+    import pandas as pd
+
+    categories = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["a"], 1: pd.Categorical(["u"])})
+    )
+    nulls = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["b"], 1: [np.nan]})
+    )
+    united = categories | nulls
+    assert rows_with_none(united) == {("a", "u"), ("b", None)}
+    assert not isinstance(
+        united.as_pandas_dataframe()[1].dtype, pd.CategoricalDtype
+    )
+
+
 def test_relational_algebra_ra_union_update(ra_module):
     first = ra_module.RelationalAlgebraSet([(7, 8), (9, 2)])
     second = ra_module.RelationalAlgebraSet([(9, 2), (42, 0)])

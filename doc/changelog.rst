@@ -19,6 +19,10 @@ Unreleased
 
 **Bug fixes:**
 
+- With the pandas backend, the union, the intersection and the equality of
+  two relations failed with a ``ValueError`` when a column held text in one
+  and nulls only in the other; the null stays a null.
+
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
