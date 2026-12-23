@@ -735,6 +735,10 @@ Unreleased
 
 **Bug fixes:**
 
+- Relational algebra: moving a computed column out of a join left the column
+  it is computed from in the result, so that a union with another relation
+  of the same columns failed.
+
 - Expressions: building a ``Projection`` no longer adds the free symbols of
   its item to those of its collection.
 - Unions of rules with equalities to constants, and several comparisons of
@@ -888,6 +892,16 @@ Unreleased
   constants makes too large, instead of expanding it for a very long time.
 
 **Performance:**
+
+- The lifted solvers plan the probability that all, or at least ``k``, of
+  the events that share uncertain rows hold, as the genes with evidence in
+  a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
+  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
+  genes. All of the events are still planned by inclusion–exclusion where it
+  lifts them (at most 6 events), which is faster on many answers. For at most
+  ``max_events_sharing_rows`` events (16), see
+  :ref:`events sharing rows <shared-rows>`.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

@@ -298,6 +298,13 @@ result from the probabilities of its inputs.
    * - ``DisjointProjection`` (disj-π)
      - :math:`\sum_i p_i`
      - projection of mutually exclusive tuples
+   * - ``ThresholdProjection`` (≥k-π)
+     - :math:`T_{n,k}`, the tail of the Poisson-binomial distribution
+     - at least :math:`k` of independent events
+   * - ``SharedRowsProjection`` (≥k-π)
+     - :math:`\sum_{|T| \geq k} F_m(T)`
+     - at least :math:`k`, or all, of the events independent given the
+       rows they share (see *Events sharing rows*)
    * - ``WeightedNaturalJoin`` (Σ)
      - :math:`\sum_j w_j \, p_j`
      - inclusion–exclusion with Möbius weights
@@ -1907,6 +1914,79 @@ Projection on a variable
    ``two_ev`` above, is still declined: shattering replaces each
    constant by a quantified variable of the copies.
 
+   .. _shared-rows:
+
+   *Events sharing rows.* The probability that all, or at least
+   :math:`k`, of the genes :math:`g_1, \dots, g_n` have evidence in a
+   reliable dataset, a gene's evidence being
+   :math:`E_i = \exists d\, (\mathrm{dr}(d) \land \mathrm{te}(d, g_i))`:
+   the events :math:`E_i` depend on each other, but only by the rows of
+   :math:`\mathrm{dr}`. In general, let the events be
+
+   .. math::
+
+      E_i = \exists z\, (C(z) \land \theta_i(z)), \qquad i = 1, \dots, n,
+
+   where the variables quantified in :math:`C` and in :math:`\theta_i` are
+   left out, :math:`z` separates the union of the :math:`E_i`, and no two
+   of :math:`C, \theta_1, \dots, \theta_n` have a probabilistic relation
+   in common. Let :math:`c_a = P[C(a)]` and
+   :math:`p_{i,a} = P[\theta_i(a)]`, given by the plans of :math:`C` and
+   :math:`\theta_i` with :math:`z` free, each lifted with every rule. With
+   the values :math:`a_1, \dots, a_m` of :math:`z` taken in turn, let
+   :math:`F_j(T)` be the probability that exactly the events of
+   :math:`T \subseteq \{1, \dots, n\}` hold thanks to one of the
+   :math:`j` first values:
+
+   .. math::
+
+      F_0(\emptyset) = 1, \qquad
+      F_j(T) = (1 - c_{a_j})\, F_{j-1}(T) + c_{a_j}
+      \sum_{U \subseteq T} F_{j-1}(U)
+      \prod_{i \in T \setminus U} p_{i,a_j}
+      \prod_{i \notin T} (1 - p_{i,a_j}),
+
+   and the probability that at least :math:`k` events hold is
+   :math:`\sum_{|T| \geq k} F_m(T)`, that all do :math:`F_m(\{1, \dots,
+   n\})`. ``SharedRowsProjection`` computes the sum on :math:`U` an event at
+   a time, so in :math:`O(2^n)` time for each of the at most :math:`nm`
+   rows of the plans, for each value of the free variables. Every term is
+   nonnegative: unlike those of inclusion–exclusion, none cancels another.
+   Two rules use it:
+
+   * ``conjunction_sharing_rows_plan``, tried after inclusion–exclusion,
+     when that is not applied (:ref:`bound-of-the-expansions`), declines a
+     term or has a plan that is not lifted, for a conjunction of :math:`n` clauses with the same
+     free variables, each a conjunction of atoms: :math:`k = n`. :math:`C`
+     is the atoms that all the clauses have once their variables are
+     unified. It has :math:`n + 1` subqueries to lift, inclusion–exclusion
+     :math:`2^n - 1`, but inclusion–exclusion is faster on many answers;
+   * ``at_least_sharing_rows_plan``, tried after ``_at_least_plan``, for the
+     same query :math:`Q_k` of the copies :math:`\psi(x_i, Y_i)`, without
+     other conjuncts, when a variable :math:`z` of :math:`Y` separates
+     :math:`\exists x\, \exists Y\, \psi` and :math:`x` does not. The events
+     are those of the values of :math:`x`, :math:`\theta(x, z)` the atoms
+     connected to :math:`x` by the variables but :math:`z` and :math:`C` the
+     others, and :math:`x` separates :math:`\exists x\, \theta(x, z)`.
+     It declines a :math:`\psi` with a negation or a disjunction:
+
+     .. code-block:: prolog
+
+        ev(g) :- te(d, g), dr(d).
+        ans(p) :- PROB[COUNT(g) >= 8 | chosen(g), ev(g)] = p.
+
+   The cost is exponential in the number :math:`n` of events, which the
+   first rule reads in the query, and which the second bounds by the number
+   of values of :math:`x` in a deterministic atom of :math:`\theta`, here
+   ``chosen(g)``. A query of more than ``[PROBABILISTIC_SOLVER]
+   max_events_sharing_rows`` events, 16 by default, is left to the other
+   rules, and so is one without such an atom, one whose events share
+   different rows, as :math:`\exists d\, (\mathrm{dr}(d) \land
+   \mathrm{te}(d, g_1))` with :math:`\exists d\, (\mathrm{dr}(d) \land
+   \mathrm{te}(d, g_2) \land \mathrm{qr}(d))`, a clause that is a union or
+   has a negation, and :math:`R(x) \land S(x, y) \land T(y)`, where neither
+   variable separates the query.
+
    For instance, the segregation of a term on the selected study,
 
    .. math::
@@ -3089,6 +3169,62 @@ Projection on a variable
    answer. Admitting the comparisons of a disjunct within its
    existentials adds no plan: they are planned, or the query declined,
    by the rules that lift the disjunct.
+
+   *Events sharing rows.* Let the free variables be fixed. A value
+   :math:`a` of :math:`z` makes :math:`E_i` hold in a world when
+   :math:`C(a) \land \theta_i(a)` does. Every atom of the clauses that is
+   connected to the atoms that only :math:`\theta_i` has by a variable
+   other than :math:`z` is in :math:`\theta_i` (``_split_connected``), so
+   :math:`C` and :math:`\theta_i` have no other quantified variable in
+   common, and :math:`\exists Y\, (C(a) \land \theta_i(a)) \equiv (\exists
+   Y\, C(a)) \land (\exists Y\, \theta_i(a))`: the plans of the two
+   sides, with :math:`z` free, are those of :math:`c_a` and
+   :math:`p_{i,a}`.
+
+   *Different values.* :math:`z` is in every probabilistic atom of the
+   clauses, at a common position for the atoms of a relation, and none is
+   of a choice (``_separates``, applied to the disjunction of the clauses,
+   or to :math:`\psi`, for which the atoms of all the values of :math:`x`
+   have :math:`z` at the same positions). The atoms of :math:`C(a),
+   \theta_1(a), \dots, \theta_n(a)` and those of :math:`C(b),
+   \theta_1(b), \dots, \theta_n(b)`, :math:`a \neq b`, are then
+   different tuples of tuple-independent relations: the sets
+   :math:`S_a = \{i : C(a) \land \theta_i(a)\}` are independent for
+   different values (Lemma 1).
+
+   *One value.* :math:`C(a), \theta_1(a), \dots, \theta_n(a)` are
+   independent (Lemma 1), as no two have a probabilistic relation in
+   common (``_shared_rows_plan``), or, for the events :math:`\theta(x, a)`
+   of the values of :math:`x`, as :math:`x` separates them. Hence
+   :math:`S_a` is empty if :math:`C(a)` does not hold, and otherwise has
+   each :math:`i` with probability :math:`p_{i,a}`, independently:
+   :math:`P[S_a = V] = (1 - c_a)\, [V = \emptyset] + c_a \prod_{i \in V}
+   p_{i,a} \prod_{i \notin V} (1 - p_{i,a})`.
+
+   *Recurrence.* The events that hold thanks to the :math:`j` first values
+   are :math:`H_j = S_{a_1} \cup \dots \cup S_{a_j}`, and
+   :math:`F_j(T) = P[H_j = T]`, with :math:`H_0 = \emptyset`. As
+   :math:`S_{a_j}` is independent of :math:`H_{j-1}`, :math:`F_j(T) =
+   \sum_{U \cup V = T} F_{j-1}(U)\, P[S_{a_j} = V]`. Its part in
+   :math:`1 - c_{a_j}` has :math:`V = \emptyset`, :math:`U = T`. In that
+   in :math:`c_{a_j}`, for :math:`U \subseteq T` the sets :math:`V` have
+   :math:`T \setminus U \subseteq V \subseteq T`: the elements of
+   :math:`U` are in :math:`V` or not, with probabilities of sum 1, which
+   leaves :math:`\prod_{i \in T \setminus U} p_{i,a_j} \prod_{i \notin T}
+   (1 - p_{i,a_j})`, the recurrence. The code makes it an event at a time:
+   for the event :math:`i`, the sets with :math:`i` receive
+   :math:`p_{i,a_j}` times the probability of the same sets without it,
+   which keep :math:`1 - p_{i,a_j}` of theirs. A value without a row in
+   the plan of :math:`C`, or an event without one for the value, has
+   probability 0 and changes nothing, so the join of the plans has the rows
+   needed; the events without any row never hold, and are in no :math:`T`.
+   At least :math:`k` events hold when :math:`|H_m| \geq k`, all of them
+   when :math:`|H_m| \geq n`.
+
+   That the query :math:`Q_k` holds when at least :math:`k` values of
+   :math:`x` satisfy :math:`\exists Y\, \psi` is proved for *At least k*
+   above, without their independence, which only the tail
+   :math:`T_{n,k}` needs: the recurrence replaces it.
 
 Algorithms from the literature
    The rules of `Algorithms from the literature`_ are proved in the papers

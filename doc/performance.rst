@@ -77,7 +77,7 @@ The main sections are:
         for a universally quantified separator variable.  Only do so if you
         know your queries are safe for lifted inference.
 
-    ``max_normal_form_clauses`` (32), ``max_expansion_terms`` (64), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4), ``max_ranked_variables`` (2)
+    ``max_normal_form_clauses`` (32), ``max_expansion_terms`` (64), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4), ``max_ranked_variables`` (2), ``max_events_sharing_rows`` (16)
         Limits of the lifted solvers, past which they decline a query and
         weighted model counting, which is exact, answers it.  The lifting
         steps are exact for any value; their cost grows exponentially, as
