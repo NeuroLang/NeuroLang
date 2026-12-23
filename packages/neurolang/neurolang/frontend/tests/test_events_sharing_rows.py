@@ -10,6 +10,7 @@ import pytest
 from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 
+from neurolang import relational_algebra_provenance as rap
 from neurolang.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
@@ -30,6 +31,14 @@ LIFTED = {
         dalvi_suciu_lift.solve_marg_query,
     ),
 }
+
+
+@pytest.fixture
+def without_inclusion_exclusion(monkeypatch):
+    """Conjunctions are left to `conjunction_sharing_rows_plan`."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_expansion_terms", "1"
+    )
 
 
 def _solve(facts, program, tuples=None, solvers=LIFTED):
@@ -84,7 +93,7 @@ CHOSEN = {"chosen": [(g,) for g in GENES]}
 
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("genes", [GENES[:2], GENES])
-def test_all_of_the_events(genes, seed):
+def test_all_of_the_events(genes, seed, without_inclusion_exclusion):
     facts = _facts(seed, te=(DATASETS, GENES), dr=(DATASETS,))
     program = EVIDENCE + "ans(p) :- PROB[" + ", ".join(
         f"ev('{g}')" for g in genes
@@ -122,7 +131,9 @@ def test_at_least_k_of_the_events(k, seed):
         lambda world, t: sum(_tagged(world, g, t) for g in GENES[:2]) >= 2
     ),
 ])
-def test_events_of_each_answer(event, holds, seed):
+def test_events_of_each_answer(
+    event, holds, seed, without_inclusion_exclusion
+):
     """The events are grouped by the answer variable, which the shared rows
     have in one relation and not in the other."""
     facts = _facts(
@@ -149,7 +160,9 @@ def _tagged(world, gene, tag):
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_events_of_different_relations_with_other_variables(seed):
+def test_events_of_different_relations_with_other_variables(
+    seed, without_inclusion_exclusion
+):
     """Each event has its own relations, one with a variable projected, and
     the deterministic atom of the shared rows restricts the datasets."""
     facts = _facts(
@@ -233,6 +246,46 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
         for g in GENES[:2]
     ))
     assert result == pytest.approx(expected)
+
+
+def test_small_conjunction_uses_inclusion_exclusion(monkeypatch):
+    lifted = []
+    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
+
+    def spy(expression, symbol_table):
+        lifted.append(len(expression.formulas))
+        return inclusion_exclusion(expression, symbol_table)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
+    )
+    monkeypatch.delattr(rap, "SharedRowsProjection")
+    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
+    result = _solve(
+        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), ev('b')] = p."
+    )
+    expected = _enumerate(facts, lambda world: [()] * all(
+        _evidence(world, g) for g in GENES[:2]
+    ))
+    assert lifted == [2]
+    assert result == pytest.approx(expected)
+
+
+def test_events_that_inclusion_exclusion_declines():
+    """A normal form of a term of inclusion-exclusion on these four events
+    is over `max_expansion_terms`."""
+    genes = ("a", "b", "c", "e")
+    facts = _facts(0, te=(DATASETS, genes), dr=(DATASETS,), rt=(DATASETS,))
+    program = "ev(g) :- te(d, g), dr(d), rt(d).\n" + "ans(p) :- PROB[" + (
+        ", ".join(f"ev('{g}')" for g in genes)
+    ) + "] = p."
+    expected = _enumerate(facts, lambda world: [()] * all(
+        any(
+            (d, g) in world["te"] and (d,) in world["dr"] and
+            (d,) in world["rt"] for d in DATASETS
+        ) for g in genes
+    ))
+    assert _solve(facts, program) == pytest.approx(expected)
 
 
 def test_declined_above_the_configured_number_of_events(monkeypatch):

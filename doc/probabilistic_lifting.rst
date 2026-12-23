@@ -1954,11 +1954,13 @@ Projection on a variable
    nonnegative: unlike those of inclusion–exclusion, none cancels another.
    Two rules use it:
 
-   * ``conjunction_sharing_rows_plan``, tried before inclusion–exclusion,
-     for a conjunction of :math:`n` clauses with the same free variables,
-     each a conjunction of atoms: :math:`k = n`. :math:`C` is the atoms
-     that all the clauses have once their variables are unified. It has
-     :math:`n + 1` subqueries to lift, inclusion–exclusion :math:`2^n - 1`;
+   * ``conjunction_sharing_rows_plan``, tried after inclusion–exclusion,
+     when that is not applied (:ref:`bound-of-the-expansions`), declines a
+     term or has a plan that is not lifted, for a conjunction of :math:`n` clauses with the same
+     free variables, each a conjunction of atoms: :math:`k = n`. :math:`C`
+     is the atoms that all the clauses have once their variables are
+     unified. It has :math:`n + 1` subqueries to lift, inclusion–exclusion
+     :math:`2^n - 1`, but inclusion–exclusion is faster on many answers;
    * ``at_least_sharing_rows_plan``, tried after ``_at_least_plan``, for the
      same query :math:`Q_k` of the copies :math:`\psi(x_i, Y_i)`, without
      other conjuncts, when a variable :math:`z` of :math:`Y` separates

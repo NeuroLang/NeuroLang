@@ -418,22 +418,40 @@ def dalvi_suciu_lift(rule, symbol_table):
         return plan
 
     if cnf_is_usable and len(rule_cnf.formulas) > 1:
-        plan = conjunction_sharing_rows_plan(rule_cnf, symbol_table)
+        plan = _conjunction_plan(rule_cnf, symbol_table)
         if plan is not None:
             return plan
-
-    if (
-        cnf_is_usable and
-        len(rule_cnf.formulas) > 1 and
-        2 ** len(rule_cnf.formulas) - 1 <= config.getint(
-            "PROBABILISTIC_SOLVER", "max_expansion_terms"
-        ) and
-        _have_the_same_free_variables(rule_cnf.formulas)
-    ):
-        return _package.inclusion_exclusion_conjunction(rule_cnf, symbol_table)
 
     plan = different_free_variables_plan(rule, symbol_table)
     if plan is not None:
         return plan
 
     return NonLiftable(rule)
+
+
+def _conjunction_plan(conjunction, symbol_table):
+    """Plan of a conjunction of clauses by inclusion-exclusion, faster on
+    many answers, or else conditioning on the rows its clauses share, or
+    None."""
+    plan = declined = None
+    if (
+        2 ** len(conjunction.formulas) - 1 <= config.getint(
+            "PROBABILISTIC_SOLVER", "max_expansion_terms"
+        ) and
+        _have_the_same_free_variables(conjunction.formulas)
+    ):
+        try:
+            plan = _package.inclusion_exclusion_conjunction(
+                conjunction, symbol_table
+            )
+        except NonLiftableException as exception:
+            declined = exception
+        else:
+            if _package.is_pure_lifted_plan(plan):
+                return plan
+    shared_rows = conjunction_sharing_rows_plan(conjunction, symbol_table)
+    if shared_rows is not None:
+        return shared_rows
+    if declined is not None:
+        raise declined
+    return plan
