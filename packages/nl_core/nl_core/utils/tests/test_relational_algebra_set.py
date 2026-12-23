@@ -1973,3 +1973,11 @@ def test_a_tuple_is_not_compared_as_a_column(ra_module):
 
     pairs = ra_module.RelationalAlgebraSet([(1, "z"), (2, "w")])
     assert len(pairs.selection({0: 1, 1: value})) == 0
+
+
+def test_a_tuple_is_compared_as_python_compares_it():
+    # pandas' isin, unlike ==, takes any two NaN inside tuples as equal
+    pandas = pytest.importorskip("nl_core.utils.relational_algebra_set.pandas")
+    ras = pandas.RelationalAlgebraSet([((float("nan"),),)])
+
+    assert len(ras.selection({0: (float("nan"),)})) == 0

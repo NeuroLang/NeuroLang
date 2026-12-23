@@ -40,6 +40,7 @@ __all__ = [
     "ReplaceSymbolWalker",
     "ReplaceSymbolsByConstants",
     "ReplaceExpressionsByValues",
+    "python_value",
     "TypedSymbolTableEvaluator",
     "ExpressionBasicEvaluator",
     "add_match",
@@ -458,6 +459,23 @@ class ReplaceExpressionsByValues(ExpressionWalker):
     @add_match(Constant)
     def constant(self, constant):
         return constant.value
+
+
+def python_value(constant):
+    """The value of *constant* as a cell of a relation holds it: a tuple
+    of constants is the tuple of their values."""
+    if isinstance(constant.value, tuple) and _holds_values(constant):
+        return ReplaceExpressionsByValues({}).walk(constant)
+    return constant.value
+
+
+def _holds_values(term):
+    """Whether *term*, a tuple or one of its elements, has no variable."""
+    if not isinstance(term, Constant):
+        return not isinstance(term, Expression)
+    return not isinstance(term.value, tuple) or all(
+        map(_holds_values, term.value)
+    )
 
 
 class ResolveSymbolMixin(PatternMatcher):
