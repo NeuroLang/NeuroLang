@@ -46,6 +46,7 @@ from nl_expr.logic.transformations import ExtractBoundVariables
 from ..keywords import COUNT
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
+    JOINT_ADORNMENT,
     PROB,
     Condition,
     Expectation,
@@ -1089,7 +1090,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
         head_args = extract_logic_free_variables(impl.consequent)
         num_head = AdornedSymbol(
-            impl.consequent.functor, "cond_num", None
+            impl.consequent.functor, JOINT_ADORNMENT, None
         )(*impl.consequent.args)
         num_body = conjunct_formulas(left, right)
         new_num = self.walk(

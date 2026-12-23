@@ -7,7 +7,9 @@ from ..datalog.aggregation import is_builtin_aggregation_functor
 from ..datalog.expression_processing import (
     EQ,
     conjunct_formulas,
-    extract_logic_free_variables
+    extract_logic_atoms,
+    extract_logic_free_variables,
+    reachable_code,
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
 from nl_expr.config import config
@@ -18,6 +20,7 @@ from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
     WalkExpressionsOnceMixin,
+    expression_iterator,
 )
 from nl_expr.expressions import (
     Constant,
@@ -25,7 +28,14 @@ from nl_expr.expressions import (
     FunctionApplication,
     Symbol,
 )
-from nl_expr.logic import TRUE, Conjunction, Implication, Union
+from nl_expr.logic import (
+    TRUE,
+    Conjunction,
+    Implication,
+    Negation,
+    Union,
+    UniversalPredicate,
+)
 from ..relational_algebra import (
     EliminateTrivialProjections,
     ExtendedProjection,
@@ -269,18 +279,51 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         return impl.consequent.probability.functor
 
 
-def _possible_conditions(provset):
+def _has_negation(rule, cpl):
+    """Whether the body of `rule`, or of a rule it reaches, has a negation."""
+    intensional_database = cpl.intensional_database()
+    rules = tuple(
+        reached_rule
+        for atom in extract_logic_atoms(rule.antecedent)
+        if isinstance(atom.functor, Symbol)
+        and isinstance(intensional_database.get(atom.functor), Union)
+        for reached_rule in intensional_database[atom.functor].formulas
+    )
+    if rules:
+        rules = reachable_code(rules, cpl).formulas
+    return any(
+        isinstance(expression, (Negation, UniversalPredicate))
+        for formula in (rule, *rules)
+        for _, expression in expression_iterator(formula.antecedent)
+    )
+
+
+def _is_above(probability, tolerance):
+    if probability > tolerance:
+        return True
+    if probability > 0:
+        LOG.warning(
+            "No conditional probability given a condition of probability "
+            "%s, taken for the rounding of an impossible one", probability
+        )
+    return False
+
+
+def _possible_conditions(provset, rule, cpl):
     """The tuples of `provset`, the probabilities of the conditions of a
-    conditional query, of a possible condition: a probability is 0 up to
-    rounding, and a conditional probability given it is undefined."""
+    conditional query, of a possible condition, given which alone a
+    conditional probability is defined. A negation gives an impossible
+    condition a probability of 0 only up to rounding."""
+    tolerance = 0.
+    if _has_negation(rule, cpl):
+        tolerance = config.getfloat(
+            "PROBABILISTIC_SOLVER", "min_condition_probability"
+        )
     return ProvenanceAlgebraSet(
         Selection(
             provset.relation,
-            Constant(operator.gt)(
-                provset.provenance_column,
-                Constant(config.getfloat(
-                    "PROBABILISTIC_SOLVER", "min_condition_probability"
-                )),
+            Constant(_is_above)(
+                provset.provenance_column, Constant(tolerance)
             ),
         ),
         provset.provenance_column,
@@ -300,7 +343,7 @@ def solve_within_language_prob_query(
         provset = succ_prob_solver(query, cpl)
         adornment = getattr(rule.consequent.functor, "adornment", None)
         if adornment == CONDITION_ADORNMENT:
-            provset = _possible_conditions(provset)
+            provset = _possible_conditions(provset, query, cpl)
     relation = construct_within_language_succ_result(provset, rule)
     return relation
 
@@ -401,9 +444,13 @@ def lift_solve_marg_query(rule, cpl, succ_solver):
     denominator_rule = Implication(
         Symbol.fresh()(*denominator_logic_variables), denominator_antecedent
     )
-    denominator_provset = _possible_conditions(succ_solver(
-        denominator_rule, cpl, run_relational_algebra_solver=False
-    ))
+    denominator_provset = _possible_conditions(
+        succ_solver(
+            denominator_rule, cpl, run_relational_algebra_solver=False
+        ),
+        denominator_rule,
+        cpl,
+    )
     query_solver = generate_provenance_query_solver({}, True)
     provset = query_solver.walk(
         Projection(

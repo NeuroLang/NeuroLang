@@ -11,9 +11,10 @@ from nl_expr.logic import (
 )
 
 PROB = Symbol("PROB")
-# Adornment of the predicate of the probabilities of the conditions of a
-# conditional query.
+# Adornments of the predicates of a conditional query: the probabilities of
+# its conditions, and of its conjunctions with the conditioned.
 CONDITION_ADORNMENT = "cond_den"
+JOINT_ADORNMENT = "cond_num"
 
 
 class ProbabilisticBinaryLogicOperator(BinaryLogicOperator):

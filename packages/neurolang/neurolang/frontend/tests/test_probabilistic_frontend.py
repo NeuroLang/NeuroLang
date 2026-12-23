@@ -3942,3 +3942,42 @@ def test_impossible_condition_gives_no_row(program, solver):
     res = nl.execute_datalog_program(program)
 
     assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), k('a')] = p",
+        "ans(x, PROB) :- r(x) // (f('a'), g('a'), k('a'))",
+    ],
+)
+def test_condition_of_small_probability_keeps_its_rows(program):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="g")
+    nl.add_probabilistic_facts_from_tuples([(1e-4, "a")], name="k")
+
+    res = nl.execute_datalog_program(program)
+
+    assert [tuple(row) for row in res] == [("a", pytest.approx(.5))]
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), ~r('b')] = p",
+        "h(x) :- f(x), ~r('b').\n"
+        "ans(x, p) :- PROB[r(x) // h('a'), g('a')] = p",
+    ],
+)
+def test_dropped_positive_condition_is_logged(program, caplog):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.5, "b")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="g")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
+    assert "rounding of an impossible one" in caplog.text

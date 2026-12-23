@@ -22,9 +22,10 @@ Unreleased
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
-  value where ``b`` is impossible: it now has no row.  The probability of
-  ``b`` up to which it is impossible is ``min_condition_probability`` in
-  ``[PROBABILISTIC_SOLVER]``.
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``, and a warning
+  is logged for a row of positive probability dropped so.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 

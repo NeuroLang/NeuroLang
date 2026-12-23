@@ -29,7 +29,11 @@ from nl_core.datalog.expression_processing import extract_logic_predicates
 from nl_core.datalog.expressions import AdornedSymbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expressions import (
-    PROB, Condition, ProbabilisticPredicate
+    CONDITION_ADORNMENT,
+    JOINT_ADORNMENT,
+    PROB,
+    Condition,
+    ProbabilisticPredicate,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation
@@ -220,14 +224,14 @@ class _Builder:
         for formula in _conjuncts(rule.antecedent):
             functor = getattr(formula, "functor", None)
             if isinstance(functor, AdornedSymbol) and functor.adornment in (
-                "cond_num", "cond_den"
+                JOINT_ADORNMENT, CONDITION_ADORNMENT
             ):
                 value = self.table.get(functor)
                 if isinstance(value, Union) and len(value.formulas) == 1:
                     parts[functor.adornment] = value.formulas[0]
         if len(parts) != 2:
             return rule
-        numerator, denominator = parts["cond_num"], parts["cond_den"]
+        numerator, denominator = parts[JOINT_ADORNMENT], parts[CONDITION_ADORNMENT]
         given = _conjuncts(denominator.antecedent)
         both = _conjuncts(numerator.antecedent)
         if both[len(both) - len(given):] != given:
