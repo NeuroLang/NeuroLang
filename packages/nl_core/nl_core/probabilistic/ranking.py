@@ -34,6 +34,7 @@ from nl_expr.logic.transformations import (
     LogicExpressionWalker,
     MakeExistentialsImplicit,
     SimplifyTruthValuesMixin,
+    convert_to_pnf,
 )
 from .expression_processing import is_comparison
 from .probabilistic_ra_utils import (
@@ -56,7 +57,7 @@ from ..relational_algebra import (
 def verify_that_the_query_is_ranked(query, symbol_table=None):
     argument_precedence = defaultdict(set)
     free_variables = _unordered_variables(query, symbol_table or {})
-    query = convert_to_bounded_pnf_with_dnf_matrix(query)
+    query = convert_to_pnf(query)
 
     for atom in extract_logic_atoms(query):
         if is_comparison(atom):

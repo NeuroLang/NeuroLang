@@ -244,10 +244,14 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   conjunction their sum (dually for the disjunctive normal form). A formula
   that the conversion does not multiply, as a conjunction of 250 atoms, is
   never declined;
-* the conversions to disjunctive normal form of the shattering of constants,
-  of the ranking, of the checks of unateness and of quantifiers, and of the
-  rule being planned, are bounded in the same way, counted once the negations
-  are moved to the atoms, as the conversion moves them
+* the shattering of constants and the checks of the ranking, of unateness
+  and of quantifiers only move the negations to the atoms and the quantifiers
+  to the front (:func:`~neurolang.logic.transformations.convert_to_pnf`):
+  they do not multiply the formula, and decline none for its size;
+* the conversions to disjunctive normal form of the ranking of the atoms and
+  of the rule being planned are bounded in the same way as the expansions,
+  counted once the negations are moved to the atoms, as the conversion moves
+  them
   (:func:`~neurolang.probabilistic.transforms.convert_to_bounded_pnf_with_dnf_matrix`):
   the negation of a union of :math:`k` conjunctions of two atoms has
   :math:`2^k` conjunctions;

@@ -18,10 +18,10 @@ from nl_expr.logic.transformations import (
     FactorConjunctQuantifiers,
     LogicExpressionWalker,
     RemoveTrivialOperations,
+    convert_to_pnf,
 )
 from ..relational_algebra import Projection, Selection, int2columnint_constant
 from .probabilistic_ra_utils import ProbabilisticFactSet
-from .transforms import convert_to_bounded_pnf_with_dnf_matrix
 
 EQ = Constant(operator.eq)
 NE = Constant(operator.ne)
@@ -58,46 +58,50 @@ class NormalizeNotEquals(LogicExpressionWalker):
 
 
 def conditions_per_symbol(ucq_query):
-    ucq_query_dnf = convert_to_bounded_pnf_with_dnf_matrix(ucq_query)
-    ucq_query_dnf = NormalizeNotEquals().walk(ucq_query_dnf)
+    ucq_query_pnf = convert_to_pnf(ucq_query)
+    ucq_query_pnf = NormalizeNotEquals().walk(ucq_query_pnf)
 
     conditions_per_symbol = collections.defaultdict(set)
     number_of_args = dict()
-    for atom in extract_logic_atoms(ucq_query_dnf):
+    for atom in extract_logic_atoms(ucq_query_pnf):
         if not isinstance(atom.functor, Symbol):
             continue
         condition = atom_to_constant_to_RA_conditions(atom)
         conditions_per_symbol[atom.functor] |= condition
         number_of_args[atom.functor] = len(atom.args)
 
-    # The conjunctions of the query too: under a negation, its normal form
-    # has the comparison in a disjunction with the negated atom.
+    # A comparison is of the atoms conjoined with it, at any depth: those of
+    # the other formulas of a conjunction with it. The conjunctions of the
+    # query too: under a negation, its normal form has the comparison in a
+    # disjunction with the negated atom.
     conjunctions = (
         expression
-        for query in (ucq_query_dnf, ucq_query)
+        for query in (ucq_query_pnf, ucq_query)
         for _, expression in expression_iterator(query)
-        if isinstance(expression, Conjunction) and
-        any(
-            _formula_is_ne(formula)
-            for formula in expression.formulas
-        )
+        if isinstance(expression, Conjunction)
     )
 
     for conjunction in conjunctions:
-        nes = (
-            formula for formula in conjunction.formulas
-            if _formula_is_ne(formula)
-        )
-        for ne in nes:
-            ne_symbol = ne.args[0]
-            ne_constant = ne.args[1]
-            for atom in extract_logic_atoms(conjunction):
+        for i, formula in enumerate(conjunction.formulas):
+            nes = tuple(
+                e for _, e in expression_iterator(formula)
+                if _formula_is_ne(e)
+            )
+            if not nes:
+                continue
+            others = Conjunction(
+                conjunction.formulas[:i] + conjunction.formulas[i + 1:]
+            )
+            for ne, atom in itertools.product(
+                nes, extract_logic_atoms(others)
+            ):
                 if not isinstance(atom.functor, Symbol):
                     continue
+                ne_symbol, ne_constant = ne.args
                 ne_conditions = {
-                    ne.functor(int2columnint_constant(i), ne_constant)
-                    for i, s in enumerate(atom.args)
-                    if s == ne_symbol
+                    ne.functor(int2columnint_constant(column), ne_constant)
+                    for column, arg in enumerate(atom.args)
+                    if arg == ne_symbol
                 }
                 if ne_conditions:
                     conditions_per_symbol[atom.functor] |= ne_conditions

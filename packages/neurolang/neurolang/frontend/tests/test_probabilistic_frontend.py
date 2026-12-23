@@ -3932,3 +3932,27 @@ def test_negation_of_a_union_of_many_conjunctions_is_answered():
 
     assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
     assert len(res) == 1
+
+
+def test_negation_of_a_union_of_many_projections_is_lifted():
+    """The checks of the query need no disjunctive normal form, of 2 ** 8
+    conjunctions here: the query is lifted, not declined."""
+    n = 8
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name, p in (("a", 0.3), ("b", 0.4)):
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, "x", "y", i) for i in range(n)], name=name
+        )
+    program = "\n".join(
+        f"h(x) :- a(x, y, {i}), b(x, y, {i})." for i in range(n)
+    )
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})

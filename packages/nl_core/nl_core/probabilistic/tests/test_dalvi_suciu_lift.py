@@ -1388,13 +1388,11 @@ def test_normal_form_beyond_the_bound_is_declined():
 @pytest.mark.parametrize(
     "conversion",
     (
-        shattering.sets_per_symbol,
-        ranking.verify_that_the_query_is_ranked,
         functools.partial(ranking.rank_query, symbol_table={}),
     ),
 )
 def test_dnf_beyond_the_bound_is_declined(conversion, negated):
-    """The shattering and the ranking decline a query with a disjunctive
+    """The ranking of the atoms declines a query with a disjunctive
     normal form of 128 conjunctions: a conjunction of 7 disjunctions of 2
     atoms, or the negation of a disjunction of 7 conjunctions of 2 atoms,
     whose negations move to the atoms."""
@@ -1410,6 +1408,18 @@ def test_dnf_beyond_the_bound_is_declined(conversion, negated):
         query = Negation(query)
     with pytest.raises(NonLiftableException, match="more than 64"):
         conversion(query)
+
+
+def test_checks_do_not_distribute_the_matrix():
+    """The shattering and the check of the ranking need no normal form of
+    the matrix: they do not decline a large one."""
+    x = Symbol("x")
+    query = Negation(Disjunction(tuple(
+        Conjunction((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(12)
+    )))
+    assert shattering.sets_per_symbol(query) == {}
+    assert ranking.verify_that_the_query_is_ranked(query)
 
 
 def test_negation_of_a_projected_union_beyond_the_bound_is_declined():
