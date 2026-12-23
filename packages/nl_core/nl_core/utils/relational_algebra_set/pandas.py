@@ -377,7 +377,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
 
         if isinstance(select_criteria, abc.ColumnwiseFunction):
             ix = select_criteria.of_columns(self._container)
@@ -444,7 +444,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
         it = iter(select_criteria.items())
         col1, col2 = next(it)
         ix = self._container[col1] == self._container[col2]
@@ -537,7 +537,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     def copy(self):
         output = self._empty_set_same_structure()
-        if len(self) > 0:
+        if self._container is not None:
             output._container = _copy(self._container)
         return output
 
