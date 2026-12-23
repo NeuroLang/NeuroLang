@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
     UnsupportedProgramError,
@@ -384,7 +385,9 @@ def _body_predicates(implication):
 
 def strongly_connected_components(edges):
     """``{node: index of its component}``, Tarjan's algorithm without
-    recursion; the nodes with no rule of their own are in no cycle."""
+    recursion; the nodes with no rule of their own are in no cycle. The
+    components are numbered dependencies first: a component refers only to
+    those of a lower index."""
     index, low, on_stack, stack = {}, {}, set(), []
     component, count = {}, 0
     for root in list(edges):
@@ -420,7 +423,7 @@ def strongly_connected_components(edges):
                     member = stack.pop()
                     on_stack.discard(member)
                     component[member] = count
-                    if member == node:
+                    if member is node:
                         break
                 count += 1
     return component
@@ -455,7 +458,38 @@ def stratify_obtain_new_stratum(to_process, seen):
     return new_seen, new_to_process, stratum
 
 
-def reachable_code(query, datalog):
+def iter_implications(expression):
+    """
+    Yield the implications of ``expression``.
+
+    An implication yields itself, a union yields each of its formulas, and
+    anything else, such as None or a constant, yields nothing.
+    """
+    if isinstance(expression, Implication):
+        yield expression
+    elif isinstance(expression, Union):
+        yield from expression.formulas
+
+
+def defining_rules(functors, program):
+    """
+    One rule of each of the intensional predicates among ``functors``.
+
+    The code reachable from a rule is that of all the rules of its
+    predicate: a rule of each predicate starts a single search.
+    Constraints (``RightImplication``) are not implications of the intensional
+    database and are excluded.
+    """
+    idb = program.intensional_database()
+    starts = {}
+    for functor in functors:
+        for rule in iter_implications(idb.get(functor)):
+            if isinstance(rule, Implication):
+                starts.setdefault(rule.consequent.functor, rule)
+    return list(starts.values())
+
+
+def reachable_code(query, datalog, opaque=frozenset()):
     """Produces the code reachable by a query
 
     Parameters
@@ -464,6 +498,8 @@ def reachable_code(query, datalog):
         Rule to figure out the reachable program from
     datalog : DatalogProgram
         datalog instance containing the EDB and IDB.
+    opaque : set of Symbol
+        Predicates that are not entered: their rules are not reachable.
 
     Returns
     -------
@@ -476,16 +512,13 @@ def reachable_code(query, datalog):
     reachable_code = []
     idb = datalog.intensional_database()
     to_reach = [q.consequent.functor for q in query]
-    reached = set()
-    seen_rules = set()
+    reached = set(opaque)
     while to_reach:
         p = to_reach.pop()
-        reached.add(p)
-        rules = idb[p]
-        if isinstance(rules, Constant):
+        if p in reached:
             continue
-        for rule in rules.formulas:
-            seen_rules.add(rule)
+        reached.add(p)
+        for rule in iter_implications(idb[p]):
             reachable_code.append(rule)
             for predicate in extract_logic_atoms(rule.antecedent):
                 functor = predicate.functor
@@ -898,7 +931,7 @@ class FreshenFreeVariables(PatternWalker):
         return self.walk(implication)
 
 
-def flatten_query(query, program):
+def flatten_query(query, program, opaque=frozenset()):
     """
     Construct the conjunction corresponding to a query on a program.
 
@@ -911,6 +944,9 @@ def flatten_query(query, program):
     program : a program with an intentional database
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
+    opaque : set of Symbol
+        Predicates whose atoms are kept, as if they had no rules: the check
+        for recursion does not enter them either.
 
     Returns
     -------
@@ -921,14 +957,25 @@ def flatten_query(query, program):
         raise UnsupportedProgramError(
             "Only program with an intentional database are supported"
         )
+    reachable = reachable_code(defining_rules(
+        [atom.functor for atom in extract_logic_atoms(query)], program
+    ), program, opaque)
+    recursive = set().union(*recursive_components(reachable.formulas))
+    if recursive:
+        raise RecursiveProgramError(
+            "Flattening of recursive programs is not supported, the "
+            "recursive predicates are: "
+            + ", ".join(sorted(predicate.name for predicate in recursive))
+        )
     try:
-        res = FlattenQueryInNonRecursiveUCQ(program).walk(query)
+        res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
         res = SimplifyFlatQuery().walk(res)
         if not isinstance(res, Constant):
             return GuaranteeConjunction().walk(res)
     except RecursionError:
         raise UnsupportedProgramError(
-            "Flattening of recursive programs is not supported."
+            "The rules are nested deeper than the recursion limit allows "
+            "to flatten."
         )
     except NeuroLangPatternMatchingNoMatch:
         raise UnsupportedProgramError("Expression not supported.")
@@ -984,9 +1031,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     union of conjunctive queries (UCQ)
     """
 
-    def __init__(self, program):
+    def __init__(self, program, opaque=frozenset()):
         self.program = program
-        self.idb = self.program.intensional_database()
+        self.idb = {
+            predicate: rules
+            for predicate, rules in program.intensional_database().items()
+            if predicate not in opaque
+        }
         self._rule_normaliser = FlattenQueryInNonRecursiveUCQ._RuleNormaliser()
 
     class _RuleNormaliser(
@@ -1095,6 +1146,12 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         else:
             res = new_formulas[0]
         return res
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return maybe_disjunct(
+            self.walk(formula) for formula in expression.formulas
+        )
 
     @add_match(Negation(FunctionApplication))
     def negation_function_application(self, expression):

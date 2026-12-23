@@ -5,13 +5,12 @@ import numpy as np
 from scipy.sparse.csgraph import connected_components
 
 from ..datalog.expression_processing import (
+    defining_rules,
     dependency_matrix,
     extract_logic_atoms,
 )
 from ..datalog.constraints_representation import (
-    RightImplication,
     get_list_of_intensional_rules,
-    iter_implications,
     reachable_code,
 )
 from nl_expr.exceptions import (
@@ -44,15 +43,9 @@ def reachable_code_from_query(query, program):
             extract_logic_atoms(q.antecedent)
         )
     ]
-    # The code reachable from a rule is that of all the rules of its
-    # predicate: one rule of each predicate starts a single search.
-    idb = program.intensional_database()
-    starts = {}
-    for pred in predicates:
-        for rule in iter_implications(idb.get(pred.functor, None)):
-            if not isinstance(rule, RightImplication):
-                starts.setdefault(rule.consequent.functor, rule)
-    reachable = set(reachable_code(list(starts.values()), program).formulas)
+    reachable = set(reachable_code(defining_rules(
+        [predicate.functor for predicate in predicates], program
+    ), program).formulas)
     return Union(tuple(reachable))
 
 
