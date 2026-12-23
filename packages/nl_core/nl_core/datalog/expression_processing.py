@@ -385,7 +385,9 @@ def _body_predicates(implication):
 
 def strongly_connected_components(edges):
     """``{node: index of its component}``, Tarjan's algorithm without
-    recursion; the nodes with no rule of their own are in no cycle."""
+    recursion; the nodes with no rule of their own are in no cycle. The
+    components are numbered dependencies first: a component refers only to
+    those of a lower index."""
     index, low, on_stack, stack = {}, {}, set(), []
     component, count = {}, 0
     for root in list(edges):
@@ -421,7 +423,7 @@ def strongly_connected_components(edges):
                     member = stack.pop()
                     on_stack.discard(member)
                     component[member] = count
-                    if member == node:
+                    if member is node:
                         break
                 count += 1
     return component
@@ -487,7 +489,7 @@ def defining_rules(functors, program):
     return list(starts.values())
 
 
-def reachable_code(query, datalog):
+def reachable_code(query, datalog, opaque=frozenset()):
     """Produces the code reachable by a query
 
     Parameters
@@ -496,6 +498,8 @@ def reachable_code(query, datalog):
         Rule to figure out the reachable program from
     datalog : DatalogProgram
         datalog instance containing the EDB and IDB.
+    opaque : set of Symbol
+        Predicates that are not entered: their rules are not reachable.
 
     Returns
     -------
@@ -508,7 +512,7 @@ def reachable_code(query, datalog):
     reachable_code = []
     idb = datalog.intensional_database()
     to_reach = [q.consequent.functor for q in query]
-    reached = set()
+    reached = set(opaque)
     while to_reach:
         p = to_reach.pop()
         if p in reached:
@@ -927,7 +931,7 @@ class FreshenFreeVariables(PatternWalker):
         return self.walk(implication)
 
 
-def flatten_query(query, program):
+def flatten_query(query, program, opaque=frozenset()):
     """
     Construct the conjunction corresponding to a query on a program.
 
@@ -940,6 +944,9 @@ def flatten_query(query, program):
     program : a program with an intentional database
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
+    opaque : set of Symbol
+        Predicates whose atoms are kept, as if they had no rules: the check
+        for recursion does not enter them either.
 
     Returns
     -------
@@ -952,7 +959,7 @@ def flatten_query(query, program):
         )
     reachable = reachable_code(defining_rules(
         [atom.functor for atom in extract_logic_atoms(query)], program
-    ), program)
+    ), program, opaque)
     recursive = set().union(*recursive_components(reachable.formulas))
     if recursive:
         raise RecursiveProgramError(
@@ -961,7 +968,7 @@ def flatten_query(query, program):
             + ", ".join(sorted(predicate.name for predicate in recursive))
         )
     try:
-        res = FlattenQueryInNonRecursiveUCQ(program).walk(query)
+        res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
         res = SimplifyFlatQuery().walk(res)
         if not isinstance(res, Constant):
             return GuaranteeConjunction().walk(res)
@@ -997,9 +1004,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     union of conjunctive queries (UCQ)
     """
 
-    def __init__(self, program):
+    def __init__(self, program, opaque=frozenset()):
         self.program = program
-        self.idb = self.program.intensional_database()
+        self.idb = {
+            predicate: rules
+            for predicate, rules in program.intensional_database().items()
+            if predicate not in opaque
+        }
         self._rule_normaliser = FlattenQueryInNonRecursiveUCQ._RuleNormaliser()
 
     class _RuleNormaliser(
@@ -1108,6 +1119,12 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         else:
             res = new_formulas[0]
         return res
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return maybe_disjunct(
+            self.walk(formula) for formula in expression.formulas
+        )
 
     @add_match(Negation(FunctionApplication))
     def negation_function_application(self, expression):

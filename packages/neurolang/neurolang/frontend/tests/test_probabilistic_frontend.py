@@ -1,7 +1,9 @@
 import itertools
+import math
 import subprocess
 import sys
 import textwrap
+from functools import partial
 from typing import AbstractSet, Callable, Tuple
 from unittest import mock
 
@@ -20,8 +22,9 @@ from nl_expr.exceptions import (
     WrongArgumentsInPredicateError,
 )
 from nl_expr import type_system
+from nl_expr.expression_walker import add_match
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Union
+from nl_expr.logic import Conjunction, Disjunction, Union
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
@@ -34,6 +37,7 @@ from nl_core.probabilistic.exceptions import (
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
+from nl_core.probabilistic.ground_circuit import Evaluate, Fact
 from ...regions import ExplicitVBR, SphericalVolume
 from nl_core.utils.relational_algebra_set import (
     NamedRelationalAlgebraFrozenSet,
@@ -3543,6 +3547,92 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
             "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
         )
     assert "p" not in nl.symbols
+
+
+class MaxProduct(Evaluate):
+    """The probability of the most probable derivation."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        return fact.probability
+
+    @add_match(Conjunction)
+    def times(self, conjunction):
+        values = [self.walk(formula) for formula in conjunction.formulas]
+        return None if None in values else math.prod(values)
+
+    @add_match(Disjunction)
+    def plus(self, disjunction):
+        values = [self.walk(formula) for formula in disjunction.formulas]
+        kept = [value for value in values if value is not None]
+        return max(kept) if kept else None
+
+
+def test_inference_semiring_of_recursive_query_is_pluggable():
+    """The solver evaluates in the semiring given, not in the SDDs."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(partial(
+            weighted_model_counting.solve_succ_query,
+            semiring=MaxProduct
+        ),),
+        probabilistic_marg_solvers=(
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c"), (.7, "a", "c")], name="edge"
+    )
+    result = nl.execute_datalog_program("""
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- path(x, y)
+    """)
+    assert {(x, y): p for x, y, p in result} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .7}
+    )
+
+
+def test_recursive_query_alone_is_solved_by_weighted_model_counting():
+    """The lifted solver declines the recursive query at once; the queries
+    next to it are not sent to weighted model counting."""
+    calls = []
+
+    def traced(name, solver):
+        def solve(query, *args, **kwargs):
+            calls.append((name, query.consequent.functor.name))
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c")], name="edge"
+    )
+    nl.add_probabilistic_facts_from_tuples([(.3, "a"), (.2, "b")], name="r")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "path(x, y) :- edge(x, y)\n"
+            "path(x, y) :- edge(x, z), path(z, y)\n"
+            "reach(x, y, PROB) :- path(x, y)\n"
+            "easy(x, PROB) :- r(x)"
+        )
+        solved = nl.solve_all()
+    assert ("wmc", "reach") in calls
+    assert ("wmc", "easy") not in calls
+    assert {(x, y): p for x, y, p in solved["reach"]} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .3}
+    )
+    assert dict(solved["easy"].to_unnamed()) == pytest.approx(
+        {"a": .3, "b": .2}
+    )
 
 
 def test_views_nested_deeper_than_the_recursion_limit_are_declined(

@@ -9,7 +9,7 @@ import textwrap
 import pytest
 
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Conjunction, Implication
+from nl_expr.logic import Conjunction, Implication, Union
 
 pytest.importorskip("pysdd")
 
@@ -126,3 +126,24 @@ def test_per_row_probability_without_tuples():
         rows = pd.concat([true, pd.Series([solver.manager.false()])])
         print(*sdd_solver_per_individual_row(solver, rows))
     """) == ["1.0", "0.0"]
+
+
+def test_a_bare_query_is_solved_as_the_rule_of_its_formula():
+    """The query ``SUCC[ P(x) ]`` is a formula, not a rule: it gives the
+    probabilities that the rule with the same body gives."""
+    program = CPLogicProgram()
+    P, Q, R, ans, x = (Symbol(name) for name in ("P", "Q", "R", "ans", "x"))
+    program.add_probabilistic_facts_from_tuples(P, [(.5, "a"), (.6, "b")])
+    program.add_probabilistic_facts_from_tuples(Q, [(.7, "a"), (.2, "b")])
+    program.walk(Union((Implication(R(x), Conjunction((P(x), Q(x)))),)))
+
+    def probabilities(query):
+        result = solve_succ_query(query, program)
+        df = result.relation.value.as_pandas_dataframe()
+        return dict(zip(df[x.name], df[result.provenance_column.value]))
+
+    for body in (P(x), Conjunction((P(x), Q(x))), R(x)):
+        assert probabilities(body) == pytest.approx(
+            probabilities(Implication(ans(x), body))
+        )
+    assert probabilities(R(x)) == pytest.approx({"a": .35, "b": .12})
