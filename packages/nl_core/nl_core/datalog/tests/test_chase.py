@@ -18,6 +18,7 @@ from ..chase import (ChaseGeneral, ChaseMGUMixin, ChaseNaive,
 from ..expressions import (Conjunction, Fact, Implication, TranslateToLogic,
                            Union)
 from ..instance import MapInstance
+from ..wrapped_collections import WrappedNamedRelationalAlgebraFrozenSet
 from ..expression_processing import EQ
 
 try:
@@ -1374,3 +1375,21 @@ def test_a_relation_on_demand_is_asked_for_the_values_another_atom_binds():
     solution = ChaseNamedStratified(dl).build_chase_solution()
     assert asked == [{1, 2}]
     assert set(solution[R].value.unwrap()) == {(1, 'a'), (2, 'b')}
+
+
+def test_a_repeated_head_variable_does_not_eliminate_substitutions():
+    """The row (a, b) of p does not give the row (a, a) of p(y, y)."""
+
+    class Chase(ChaseNamedRelationalAlgebraMixin, ChaseGeneral):
+        pass
+
+    instance = MapInstance({
+        S: C_[AbstractSet[Tuple[str, str]]](frozenset({C_(("a", "b"))}))
+    })
+    substitutions = WrappedNamedRelationalAlgebraFrozenSet(
+        ["y"], [("a",), ("b",)]
+    )
+    res = Chase(Datalog()).eliminate_already_computed(
+        S(y, y), instance, substitutions
+    )
+    assert {tuple(row) for row in res} == {("a",), ("b",)}

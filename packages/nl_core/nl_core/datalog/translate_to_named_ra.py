@@ -114,7 +114,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         new_args = tuple()
         changed = False
         for arg in expression.args:
-            new_arg = self.walk(arg)
+            # a constant is a value here: a truth value is not a relation
+            new_arg = arg if isinstance(arg, Constant) else self.walk(arg)
             changed |= new_arg is not arg
             new_args += (new_arg,)
 
@@ -132,7 +133,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         new_args = tuple()
         changed = False
         for arg in args:
-            new_arg = self.walk(arg)
+            # a constant is a value here: a truth value is not a relation
+            new_arg = arg if isinstance(arg, Constant) else self.walk(arg)
             if isinstance(new_arg, Symbol):
                 new_arg = Constant[ColumnStr](
                     ColumnStr(new_arg.name), verify_type=False
@@ -340,6 +342,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
         for formula in expression.formulas:
             formula = self.walk(formula)
+            if isinstance(formula, Constant[bool]):
+                formula = self.translate_truth_value(formula)
             if isinstance(formula, Negation):
                 classified_formulas["neg_formulas"].append(formula.formula)
             elif isinstance(formula, FunctionApplication):
@@ -364,6 +368,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         if formula.functor == EQ:
             if self.is_column_equal_to_itself(formula):
                 pass
+            elif not isinstance(formula.args[0], Constant[ColumnStr]):
+                # only a column is defined by an equality: else a condition
+                classified_formulas["selection_formulas"].append(formula)
             elif isinstance(formula.args[1], (Constant, Symbol)):
                 classified_formulas["eq_formulas"].append(formula)
             elif isinstance(formula.args[1], FunctionApplication):
@@ -399,7 +406,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
     def process_positive_formulas(self, classified_formulas):
         pos_formulas = classified_formulas["pos_formulas"]
         if len(pos_formulas) == 0:
-            return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet([]))
+            # An empty conjunction is TRUE
+            return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet.dee())
         sources, targets, new_columns = (
             TranslateToNamedRA.split_computed_join_columns(classified_formulas)
         )
@@ -538,13 +546,6 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         # the previous difference, that match it: the result is the same,
         # and the expression grows linearly with the negations instead of
         # doubling with each (the previous difference was in both operands)
-        if classified_formulas["neg_formulas"] and not (
-            classified_formulas["pos_formulas"]
-        ):
-            # Without positive formulas, the negations restrict TRUE
-            output = Constant[AbstractSet](
-                NamedRelationalAlgebraFrozenSet.dee()
-            )
         positive = output
         named_columns = classified_formulas["named_columns"]
         for neg_formula in classified_formulas["neg_formulas"]:
@@ -648,7 +649,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @staticmethod
     def process_equality_formulas_constant(output, left, right, named_columns):
-        if isinstance(output, Constant[AbstractSet]) and output.value.is_dum():
+        if isinstance(output, Constant[AbstractSet]) and output.value.is_dee():
             named_columns.add(left)
             return Constant[AbstractSet[Tuple[right.type]]](
                 NamedRelationalAlgebraFrozenSet(
@@ -672,8 +673,16 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         if len(stack) == 0:
             return output
         seen_counts = collections.defaultdict(int)
+        conditions = []
         while stack:
             formula = stack.pop()
+            if formula.args[0] in named_columns and (
+                formula.args[1] in named_columns
+                or TranslateToNamedRA.is_col_to_const_equality(formula)
+            ):
+                # both sides are bound: a condition, selected next round
+                conditions.append(formula)
+                continue
             seen_counts[formula] += 1
             if seen_counts[formula] > 2:
                 raise ForbiddenExpressionError(
@@ -696,7 +705,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             named_columns.add(dst)
             seen_counts = collections.defaultdict(int)
         new_output = ExtendedProjection(output, extended_projections)
-        classified_formulas["eq_formulas"] = []
+        classified_formulas["eq_formulas"] = conditions
         return new_output
 
     @staticmethod

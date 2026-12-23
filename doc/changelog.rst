@@ -22,6 +22,13 @@ Unreleased
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
+- A predicate defined with a repeated head variable, as ``p(y, y)``, beside
+  another rule could lose rows.
+- A session symbol in the body of a rule with aggregates or ``PROB`` is now
+  replaced by its value, where ``(x == k)`` was silently ignored.
+
+- Equalities between variables, two equalities of one variable and false
+  conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
 **New features:**
 
@@ -731,6 +738,20 @@ Unreleased
 
 **Bug fixes:**
 
+- Relational algebra: moving a computed column out of a join left the column
+  it is computed from in the result, so that a union with another relation
+  of the same columns failed.
+
+- Expressions: building a ``Projection`` no longer adds the free symbols of
+  its item to those of its collection.
+- Unions of rules with equalities to constants, and several comparisons of
+  one variable to constants, gave wrong probabilities, errors or no answer.
+  Contradictory equalities now give no row. A union of a deterministic
+  branch with an equality and a probabilistic one now raises.
+
+- A query comparing two constants once its equalities are unified, as
+  ``(x == 'a'), (x != 'b')``, raised an ``AttributeError``.
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
@@ -859,7 +880,31 @@ Unreleased
   its own name too. A join of two atoms that both read a shared name is not
   pushed down as one ``SELECT``: each endpoint is asked per atom.
 
+- Symbol table: a symbol whose value changed type after it was stored can be
+  deleted, and assigning it again no longer leaves the old value in the index
+  by type.
+
+- Expressions: evaluating ``b: float = a`` no longer changes the type of
+  ``a``'s value, and resolving the types of a rule builds a new rule instead
+  of changing the class of its head.  ``cast`` keeps the optional arguments
+  of the constructor, as a function application's ``kwargs``.  A
+  parametrised class (``Constant[int]``) is kept only while it is used, its
+  cache having been unbounded, and parametrising it again no longer wraps it
+  once more, which failed with a recursion error after 999 times.
+- The small dichotomy solver declines a union of rules which shattering its
+  constants makes too large, instead of expanding it for a very long time.
+
 **Performance:**
+
+- The lifted solvers plan the probability that all, or at least ``k``, of
+  the events that share uncertain rows hold, as the genes with evidence in
+  a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
+  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
+  genes. All of the events are still planned by inclusion–exclusion where it
+  lifts them (at most 6 events), which is faster on many answers. For at most
+  ``max_events_sharing_rows`` events (16), see
+  :ref:`events sharing rows <shared-rows>`.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
@@ -1103,7 +1148,23 @@ Unreleased
   guide to *Serving the REPL*. A page for guests of the online server
   (*Using NeuroLang online*) is new, and the install page now sets up the
   query assistant.
-  
+
+- Expressions: the hash of an expression is computed once and is not pickled;
+  an expression does not cache the hash when it holds a relation that facts
+  are added to. A subclass check of a parametrised class, as in
+  ``isinstance(x, Constant[AbstractSet])``, is kept in that class, rather than
+  in a cache of 128 entries shared by all classes.
+  ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
+  the one walked. Discarding from a pandas relational algebra set no longer
+  changes the sets sharing its rows.
+
+- A query no longer inspects the signatures of the builtin functions again
+  (42 inspections, and 0.8 s of type checks in 100 small probabilistic
+  queries): the constants of a solver's ``function_`` attributes are made once
+  per solver (those of its ``constant_`` attributes are not re-read by
+  queries), a constant's type is verified once rather than twice, and reading
+  the probabilistic predicates builds no constant.
+
 **Changes:**
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
@@ -1570,6 +1631,20 @@ Unreleased
   millimetres and the MNI code (4) as the qform and the sform code, where
   they had unknown units, qform code 0 and sform code 2 (aligned), and
   ``viewer.yaml`` names them (``nifti_space``).
+
+- A condition ``f(x) == value`` in a body failed (*Could not resolve
+  equality*), and ``f(x) == g(y)`` kept every row, also between functions of
+  probabilistic variables: they now keep the rows where it holds, as ``!=``
+  does.
+
+- A false condition was ignored in a body without atoms: ``ans(x) :-
+  (x == 'b'), ('a' == 'b')`` now gives no row.
+
+- Expressions: ``==`` no longer compares types, which made it not
+  transitive: ``Constant[int](1)`` and ``Constant[Decimal](1)`` were both
+  equal to an untyped ``1`` but not to each other.  The lifted solvers now
+  solve some queries they declined, where a ``!=`` with a text separates the
+  tuples of an atom from those of the others.
 
 
 v0.1a23 (2026-11-15)
