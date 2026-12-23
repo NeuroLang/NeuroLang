@@ -688,7 +688,15 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 if other.is_dee():
                     return self.dum()
                 return self.dee()
-        return super().__sub__(other)
+        difference = super().__sub__(other)
+        if (
+            difference is not NotImplemented
+            and self.arity > 0
+            and difference.is_empty()
+        ):
+            # the generic difference is built from an empty iterable
+            difference._container = self._container.head(0)
+        return difference
 
     def __or__(self, other):
         if self is other:
