@@ -1,6 +1,7 @@
 """The update of the checkout the REPL server runs from, and its service
 (systemd, launchd)."""
 
+import argparse
 import getpass
 import json
 import os
@@ -14,7 +15,8 @@ import threading
 import time
 from pathlib import Path
 
-from .config import HEALTH_PATH
+from .config import (
+    HEALTH_PATH, DEFAULTS, DEFAULT_SITE, DEFAULT_UPLOADS, DEFAULT_MCP_RESULTS)
 
 
 # The checkout the server runs from, which the console's update brings to
@@ -77,9 +79,9 @@ STARTS = ("import sys, serve_repl, neurolang_apps.utils.tui.sessions; "
 
 
 def find_uv() -> str:
-    """Return the path of uv, or None: in the PATH, else where it installs itself
-    (``~/.local/bin``, ``~/.cargo/bin``) for the user running the server,
-    the owner of the checkout and root, else in /usr/local/bin or
+    """Return the path of uv, or None: in the PATH, else where it installs
+    itself (``~/.local/bin``, ``~/.cargo/bin``) for the user running the
+    server and the owner of the checkout, else in /usr/local/bin or
     Homebrew's. A service has a short PATH (systemd's, or sudo's), which
     lacks the one the user's shell has."""
     import pwd
@@ -394,6 +396,32 @@ LOCAL_EXTRAS = "--extra apps --extra tui --extra llm"
 DASHBOARD_IMPORTS = "datasette, datasette_vega"
 
 
+def run_as(user: str = None) -> dict:
+    """Return the options of :func:`subprocess.run` that run a process as
+    *user*, with their groups and none of root's; none if *user* is None."""
+    if user is None:
+        return {}
+    import pwd
+
+    gid = pwd.getpwnam(user).pw_gid
+    return {"user": user, "group": gid,
+            "extra_groups": os.getgrouplist(user, gid)}
+
+
+def args_of_user(args, home: str):
+    """Return *args* as the service of a user of home *home* reads them:
+    a default under ``~``, which was expanded for the one installing, is
+    under *home*."""
+    moved = argparse.Namespace(**vars(args))
+    for name, default in (("site", DEFAULT_SITE),
+                          ("uploads_dir", DEFAULT_UPLOADS),
+                          ("mcp_results_dir", DEFAULT_MCP_RESULTS)):
+        if getattr(args, name) is default:  # not one that was given
+            under = DEFAULTS[name].partition("/")[2]
+            setattr(moved, name, Path(home) / under)
+    return moved
+
+
 def check_service_python(command: list, dashboard: bool = False,
                          user: str = None) -> None:
     """Stop, telling which extras to install with, if the Python of the
@@ -404,7 +432,8 @@ def check_service_python(command: list, dashboard: bool = False,
     extras = LOCAL_EXTRAS + (" --extra dashboard" if dashboard else "")
     result = subprocess.run(
         [command[0], "-c", f"import {modules}"], capture_output=True,
-        text=True, env=service_environment(command[0]), cwd="/", user=user,
+        text=True, env=service_environment(command[0]), cwd="/",
+        **run_as(user),
     )
     if result.returncode:
         error = (result.stderr.strip().splitlines() or ["?"])[-1]
@@ -418,10 +447,11 @@ def check_service_python(command: list, dashboard: bool = False,
 
 
 def service_paths(args) -> list:
-    """Return the files the server reads (``r``) and the folders it writes
-    in (``w``: the users file's, rewritten whole, and its requests; the
-    databases'; the uploads'; the MCP results'; the data's), as (path,
-    ``r`` or ``w``)."""
+    """Return what the server reads (``r``: its files and its working
+    directory) and writes (``w``: the folders of the users file, rewritten
+    whole, and its requests; the databases and their folders; the site,
+    the uploads', the MCP results' and the data's), as (path, ``r`` or
+    ``w``)."""
     read = [args.config, args.cert, args.key, args.key_password_file,
             args.password_file, args.env_file, args.orcid, args.secrets,
             args.users]
@@ -429,7 +459,11 @@ def service_paths(args) -> list:
     paths = [(Path(p).resolve(), "r") for p in read if p is not None]
     paths += [(Path(p).resolve().parent, "w") for p in written
               if p is not None]
-    for folder in (args.uploads_dir if args.users else None,
+    paths += [(Path(p).resolve(), "w")
+              for p in (args.feedback_db, args.activity_db)
+              if p is not None and Path(p).exists()]
+    paths.append((Path.cwd(), "r"))
+    for folder in (args.site, args.uploads_dir if args.users else None,
                    args.mcp_results_dir if args.mcp else None,
                    args.data_dir):
         if folder is not None:  # or the folder it will be made in
@@ -447,14 +481,15 @@ def check_service_files(python: str, args, user: str) -> None:
     script = (
         "import json, os, sys\n"
         "for path, mode in json.loads(sys.argv[1]):\n"
-        "    if not os.access(path, os.R_OK | (os.W_OK | os.X_OK"
-        " if mode == 'w' else 0)):\n"
+        "    need = os.R_OK | (os.W_OK if mode == 'w' else 0)\n"
+        "    need |= os.X_OK if os.path.isdir(path) else 0\n"
+        "    if not os.access(path, need):\n"
         "        print(f'{path} ({\"write in\" if mode == \"w\" else"
         " \"read\"})')\n"
     )
     result = subprocess.run([python, "-I", "-c", script, json.dumps(paths)],
                             capture_output=True, text=True, cwd="/",
-                            user=user)
+                            **run_as(user))
     lacking = result.stdout.split("\n")[:-1] or (
         [result.stderr.strip()] if result.returncode else [])
     if lacking:

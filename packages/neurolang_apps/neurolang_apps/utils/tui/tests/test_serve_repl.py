@@ -559,7 +559,7 @@ def manager(serve, tmp_path, monkeypatch, request):
 
     def run(command, check=True, **kwargs):
         if command[1] == "-I":  # the check of the service user's files
-            state.files.append((json.loads(command[-1]), kwargs["user"]))
+            state.files.append((json.loads(command[-1]), kwargs))
             return subprocess.CompletedProcess(command, 0, state.lacking, "")
         if command[1] == "-c":  # the check of the service's Python
             state.checked.append(command[2])
@@ -606,6 +606,15 @@ def test_the_service_is_installed_reinstalled_and_removed(
             "bootstrap", "bootout", "bootstrap", "bootout"]
 
 
+def _fake_user(monkeypatch, home, uid=1000):
+    """Make every user name that of one of home *home*."""
+    pwd = pytest.importorskip("pwd")
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: SimpleNamespace(
+        pw_name=name, pw_uid=uid, pw_gid=1001, pw_dir=str(home)))
+    monkeypatch.setattr(
+        os, "getgrouplist", lambda name, gid: [gid, 1002], raising=False)
+
+
 def test_a_service_of_the_system_runs_as_its_user(
     serve, tmp_path, manager, monkeypatch
 ):
@@ -617,8 +626,7 @@ def test_a_service_of_the_system_runs_as_its_user(
             serve.main(["--daemon", "install", "--service-user", "repl"])
         return
     monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
-    pwd = pytest.importorskip("pwd")
-    monkeypatch.setattr(pwd, "getpwnam", lambda name: name)
+    _fake_user(monkeypatch, tmp_path)
     serve.main(["--daemon", "install", "--site", str(tmp_path / "site")])
     users = tmp_path / "users.yaml"
     users.write_text(f"ann: {{password: '{serve.hash_password('a')}'}}\n")
@@ -631,11 +639,25 @@ def test_a_service_of_the_system_runs_as_its_user(
                  "NoNewPrivileges=yes", "WantedBy=multi-user.target"):
         assert line + "\n" in unit
     assert manager.users[-1] == "repl"  # its Python, run as the user
-    [(paths, user)] = manager.files
-    assert user == "repl"
+    [(paths, options)] = manager.files
+    assert options["user"] == "repl"
+    assert options["group"] == 1001
+    assert options["extra_groups"] == [1001, 1002]
+    assert [str(Path.cwd()), "r"] in paths
+    # the default site is the user's, not the installer's
+    assert str(tmp_path / ".cache/neurolang/repl-site") in unit
     assert [str(users), "r"] in paths
     assert [str(tmp_path), "w"] in paths  # the users file is rewritten
     assert manager.managed[-2:] == ["daemon-reload", "enable"]
+    # neither replaced by a service of root's, nor removed by another
+    with pytest.raises(SystemExit, match="--service-user"):
+        serve.main(["--daemon", "reinstall"])
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 1000)
+    for action in ("remove", "reinstall"):
+        with pytest.raises(SystemExit, match="as root"):
+            serve.main(["--daemon", action])
+    assert serve.service_file(system=True).read_text() == unit
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
     serve.main(["--daemon", "remove"])
     assert not serve.service_file(system=True).exists()
 
@@ -646,12 +668,33 @@ def test_a_service_user_lacking_a_file_is_told(
     if manager.platform != "linux":
         return
     monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
-    pwd = pytest.importorskip("pwd")
-    monkeypatch.setattr(pwd, "getpwnam", lambda name: name)
+    _fake_user(monkeypatch, tmp_path)
     manager.lacking = "/etc/key.pem (read)\n"
     with pytest.raises(SystemExit, match="repl cannot: /etc/key.pem"):
         serve.main(["--daemon", "install", "--service-user", "repl"])
     assert not serve.service_file(system=True).exists()
+
+
+def test_the_service_user_is_not_root(
+    serve, tmp_path, manager, monkeypatch
+):
+    if manager.platform != "linux":
+        return
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
+    _fake_user(monkeypatch, tmp_path, uid=0)
+    with pytest.raises(SystemExit, match="is root"):
+        serve.main(["--daemon", "install", "--service-user", "toor"])
+    assert not serve.service_file(system=True).exists()
+
+
+def test_an_existing_database_is_written_by_the_service_user(
+    serve, tmp_path
+):
+    db = tmp_path / "feedback.db"
+    args = serve.parse_args(["--feedback-db", str(db)])
+    assert (db, "w") not in serve.service_paths(args)
+    db.touch()
+    assert (db, "w") in serve.service_paths(args)
 
 
 def test_the_service_user_is_that_of_an_install_as_root(

@@ -414,9 +414,9 @@ def test_previews_stop_slow_queries_in_a_thread(nl, monkeypatch):
     nl.add_symbol(slow, name="slow")
     monkeypatch.delattr(os, "fork", raising=False)
     preview = run_preview(
-        nl, "ans(s, x) :- study(s) & (x == slow(s))", "datalog", timeout=0.2
+        nl, "ans(s, x) :- study(s) & (x == slow(s))", "datalog", timeout=1
     )
-    assert not preview.ok and "more than 0 s and was stopped" in preview.text
+    assert not preview.ok and "more than 1 s and was stopped" in preview.text
 
 
 def test_search_matches_iris_and_shows_varied_predicates(nl):

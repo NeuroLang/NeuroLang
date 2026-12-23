@@ -331,8 +331,8 @@ class Toolbox:
         self.answer_rows = ""
         self.answer_frames = None
         self.answer_preview = None
-        # The successful previews by exact query text.
-        self.previews = {}
+        # The last successful preview, as (query text, preview).
+        self.last_preview = (None, None)
         # The observations of the calls, with their problems, by tool and
         # arguments.
         self.observations = {}
@@ -429,13 +429,13 @@ class Toolbox:
 
     def _preview(self, query: str):
         """
-        The preview of *query*, run once per exact text (whitespace can
-        matter, in string constants): the engine does not change during
-        an ask, so a successful preview is reused by later run_query and
-        final_answer calls.
+        The preview of *query*. The engine does not change during an ask,
+        so the last successful one is reused by a run_query or
+        final_answer of the same exact text (whitespace can matter, in
+        string constants).
         """
-        preview = self.previews.get(query)
-        if preview is None:
+        text, preview = self.last_preview
+        if text != query:
             preview = run_preview(
                 self.context.nl, query, self.language, self.preview_rows,
                 self.context.engine_name if self.context.declared else "",
@@ -443,7 +443,7 @@ class Toolbox:
                 self.label_predicates,
             )
             if preview.ok:
-                self.previews[query] = preview
+                self.last_preview = (query, preview)
         return preview
 
     def tool_run_query(self, query: str):

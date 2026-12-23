@@ -115,7 +115,9 @@ assistant_guidance: >
   of the studies close to both, P(both) / (P(t1) P(t2)); by
   co-activation, the correlation across the regions of the lifts of
   their activations (mean and std of each, then the mean of the
-  products of the z-scores). Bind the definitions in close itself,
+  products of the z-scores). The graph over two texts is the one
+  exception to keeping a condition inline: it conditions on your
+  close. Bind the definitions in close itself,
   close(t, s) :- node(t, d), similar_study(d, s), selected_study(s):
   a rule over two texts, PROB of close(t1, s), close(t2, s), does not
   get them from the answer.
