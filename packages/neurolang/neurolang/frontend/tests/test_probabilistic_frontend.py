@@ -1,4 +1,9 @@
 import itertools
+import math
+import subprocess
+import sys
+import textwrap
+from functools import partial
 from typing import AbstractSet, Callable, Tuple
 from unittest import mock
 
@@ -17,8 +22,9 @@ from nl_expr.exceptions import (
     WrongArgumentsInPredicateError,
 )
 from nl_expr import type_system
+from nl_expr.expression_walker import add_match
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Union
+from nl_expr.logic import Conjunction, Disjunction, Union
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
@@ -31,6 +37,7 @@ from nl_core.probabilistic.exceptions import (
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
+from nl_core.probabilistic.ground_circuit import Evaluate, Fact
 from ...regions import ExplicitVBR, SphericalVolume
 from nl_core.utils.relational_algebra_set import (
     NamedRelationalAlgebraFrozenSet,
@@ -3542,6 +3549,107 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     assert "p" not in nl.symbols
 
 
+class MaxProduct(Evaluate):
+    """The probability of the most probable derivation."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        return fact.probability
+
+    @add_match(Conjunction)
+    def times(self, conjunction):
+        values = [self.walk(formula) for formula in conjunction.formulas]
+        return None if None in values else math.prod(values)
+
+    @add_match(Disjunction)
+    def plus(self, disjunction):
+        values = [self.walk(formula) for formula in disjunction.formulas]
+        kept = [value for value in values if value is not None]
+        return max(kept) if kept else None
+
+
+def test_inference_semiring_of_recursive_query_is_pluggable():
+    """The solver evaluates in the semiring given, not in the SDDs."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(partial(
+            weighted_model_counting.solve_succ_query,
+            semiring=MaxProduct
+        ),),
+        probabilistic_marg_solvers=(
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c"), (.7, "a", "c")], name="edge"
+    )
+    result = nl.execute_datalog_program("""
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- path(x, y)
+    """)
+    assert {(x, y): p for x, y, p in result} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .7}
+    )
+
+
+def test_recursive_query_alone_is_solved_by_weighted_model_counting():
+    """The lifted solver declines the recursive query at once; the queries
+    next to it are not sent to weighted model counting."""
+    calls = []
+
+    def traced(name, solver):
+        def solve(query, *args, **kwargs):
+            calls.append((name, query.consequent.functor.name))
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c")], name="edge"
+    )
+    nl.add_probabilistic_facts_from_tuples([(.3, "a"), (.2, "b")], name="r")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "path(x, y) :- edge(x, y)\n"
+            "path(x, y) :- edge(x, z), path(z, y)\n"
+            "reach(x, y, PROB) :- path(x, y)\n"
+            "easy(x, PROB) :- r(x)"
+        )
+        solved = nl.solve_all()
+    assert ("wmc", "reach") in calls
+    assert ("wmc", "easy") not in calls
+    assert {(x, y): p for x, y, p in solved["reach"]} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .3}
+    )
+    assert dict(solved["easy"].to_unnamed()) == pytest.approx(
+        {"a": .3, "b": .2}
+    )
+
+
+def test_views_nested_deeper_than_the_recursion_limit_are_declined(
+    recursion_limit
+):
+    """A non-recursive program that cannot be flattened is not a decline of
+    the solver: the error reaches the user."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.5, 2)], name="p")
+    depth = recursion_limit // 2
+    views = "".join(f"v{i}(x) :- v{i - 1}(x)\n" for i in range(1, depth))
+    with pytest.raises(UnsupportedProgramError, match="nested deeper"):
+        nl.execute_datalog_program(
+            f"v0(x) :- p(x)\n{views}ans(x, PROB) :- v{depth - 1}(x)"
+        )
+
+
 def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     """
     A query a solver declines falls to the next solver, the queries it
@@ -3630,6 +3738,41 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     assert probabilities["True"] == [
         pytest.approx(row) for row in probabilities["False"]
     ]
+
+
+def test_a_quantified_name_used_again_outside_its_quantifier():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("b",)], name="w")
+
+    res = nl.execute_datalog_program("ans(x) :- exists(x; w(x)), u(x)")
+
+    assert set(res) == {("a",), ("b",)}
+
+
+def test_a_quantified_name_in_a_quantifier_nested_in_another():
+    nl = NeurolangPDL()
+    nl.add_tuple_set(
+        [("a", "b"), ("b", "a"), ("c", "c"), ("a", "a")], name="v"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- exists(z; exists(x; v(x, 'b')), u(z)), t(x)"
+    )
+
+    assert set(res) == {("a",), ("d",)}
+
+
+def test_negated_existential_of_a_non_empty_relation_gives_no_row():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",)], name="u")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="pr")
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- pr(x), ~exists(w; u(w))"
+    )
+    assert len(res) == 0
 
 
 def test_query_does_not_inspect_builtins_again():
@@ -4210,3 +4353,37 @@ def test_contains_binds_the_variables_of_a_tuple(program):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == {("z", "b")}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- D(x)", []),
+    ("ans(PROB) :- ~D('a')", [(1.0,)]),
+    ("ans(x, PROB) :- P(x) // D(x)", []),
+], ids=["empty", "negated-empty", "conditioned-on-empty"])
+def test_weighted_model_counting_alone_on_an_empty_relation(program, expected):
+    """A query over a relation without any tuple gives its answers (none, or
+    probability 1 for a negation) when the only probabilistic solver is
+    weighted model counting. It aborted the process in pysdd, so it is run in
+    a subprocess."""
+    code = textwrap.dedent("""
+        import sys
+        from nl_core.probabilistic import weighted_model_counting
+        from neurolang.frontend.probabilistic_frontend import NeurolangPDL
+
+        nl = NeurolangPDL(
+            probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+            probabilistic_marg_solvers=(
+                weighted_model_counting.solve_marg_query,
+            ),
+        )
+        nl.add_tuple_set([], name="D")
+        nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="P")
+        with nl.scope:
+            result = nl.execute_datalog_program(sys.argv[1])
+        print([tuple(row) for row in result])
+    """)
+    run = subprocess.run(
+        [sys.executable, "-c", code, program], capture_output=True, text=True
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == str(expected)

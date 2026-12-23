@@ -7,6 +7,7 @@ from ...datalog.chase import (
     ChaseNamedRelationalAlgebraMixin,
 )
 from ...datalog.expression_processing import reachable_code
+from ...datalog.negation import DatalogProgramNegationMixin
 from nl_expr.exceptions import ForbiddenDisjunctionError
 from nl_expr.expression_walker import ExpressionBasicEvaluator
 from nl_expr.expressions import Constant, ExpressionBlock, Symbol
@@ -34,6 +35,13 @@ class Datalog(TranslateToLogic, DatalogProgram, ExpressionBasicEvaluator):
     pass
 
 
+class DatalogWithNegation(
+    TranslateToLogic, DatalogProgramNegationMixin, DatalogProgram,
+    ExpressionBasicEvaluator
+):
+    pass
+
+
 def remove_probability_column(relation):
     new_columns = tuple(
         Constant[ColumnInt](ColumnInt(i))
@@ -42,7 +50,9 @@ def remove_probability_column(relation):
     return RelationalAlgebraSolver().walk(Projection(relation, new_columns))
 
 
-def cplogic_to_datalog(cpl_program, predicate_symbols=None):
+def cplogic_to_datalog(
+    cpl_program, predicate_symbols=None, program_class=Datalog
+):
     """
     Convert a CP-Logic program to a deterministic Datalog program.
 
@@ -59,6 +69,8 @@ def cplogic_to_datalog(cpl_program, predicate_symbols=None):
         If given, only these predicates (rules and facts) are included
         in the Datalog program. By default, all the predicates of the
         program are included.
+    program_class : type, optional
+        The class of the Datalog program, :class:`Datalog` by default.
 
     Returns
     -------
@@ -68,7 +80,7 @@ def cplogic_to_datalog(cpl_program, predicate_symbols=None):
     """
     if predicate_symbols is None:
         predicate_symbols = cpl_program.predicate_symbols
-    dl = Datalog()
+    dl = program_class()
     for pred_symb in predicate_symbols:
         if pred_symb in cpl_program.intensional_database():
             if len(cpl_program.symbol_table[pred_symb].formulas) > 1:

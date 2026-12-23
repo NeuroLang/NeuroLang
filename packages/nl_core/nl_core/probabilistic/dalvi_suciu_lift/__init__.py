@@ -123,6 +123,10 @@ from .components import (  # noqa: F401
 from .disjoint_separator import (  # noqa: F401
     disjoint_separator,
 )
+from .shared_rows import (  # noqa: F401
+    at_least_sharing_rows_plan,
+    conjunction_sharing_rows_plan,
+)
 from .inclusion_exclusion import (  # noqa: F401
     _formulas_weights,
     inclusion_exclusion_conjunction,
