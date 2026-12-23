@@ -22,6 +22,7 @@ from nl_expr.exceptions import (
     WrongArgumentsInPredicateError,
 )
 from nl_expr import type_system
+from nl_expr.exceptions import NonLiftableException
 from nl_expr.expression_walker import add_match
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, Disjunction, Union
@@ -4158,3 +4159,27 @@ def test_negation_of_a_union_of_many_projections_is_lifted():
     )
 
     assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+
+
+def test_negation_of_a_union_is_declined_by_the_small_dichotomy_solver():
+    """It declines on the size of the normal form, without building it: a
+    union of 8 conjunctions of 2 atoms negates into 256 disjuncts."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            small_dichotomy_theorem_based_solver.solve_succ_query,
+        ),
+        probabilistic_marg_solvers=(
+            small_dichotomy_theorem_based_solver.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name in ("a", "b"):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.3, "x", i) for i in range(8)], name=name
+        )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(8))
+
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        nl.execute_datalog_program(
+            program + "\nans(x, PROB) :- t(x), ~h(x)"
+        )

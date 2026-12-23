@@ -1,4 +1,3 @@
-import functools
 from operator import eq, gt, lt
 from typing import AbstractSet
 
@@ -1385,13 +1384,7 @@ def test_normal_form_beyond_the_bound_is_declined():
 
 
 @pytest.mark.parametrize("negated", (False, True))
-@pytest.mark.parametrize(
-    "conversion",
-    (
-        functools.partial(ranking.rank_query, symbol_table={}),
-    ),
-)
-def test_dnf_beyond_the_bound_is_declined(conversion, negated):
+def test_dnf_beyond_the_bound_is_declined(negated):
     """The ranking of the atoms declines a query with a disjunctive
     normal form of 128 conjunctions: a conjunction of 7 disjunctions of 2
     atoms, or the negation of a disjunction of 7 conjunctions of 2 atoms,
@@ -1407,7 +1400,7 @@ def test_dnf_beyond_the_bound_is_declined(conversion, negated):
     if negated:
         query = Negation(query)
     with pytest.raises(NonLiftableException, match="more than 64"):
-        conversion(query)
+        ranking.rank_query(query, symbol_table={})
 
 
 def test_checks_do_not_distribute_the_matrix():

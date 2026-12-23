@@ -72,7 +72,11 @@ from .query_resolution import (
     empty_succ_answer
 )
 from .shattering import shatter_constants
-from .transforms import DNF_SIZE, verify_the_expansion_is_bounded
+from .transforms import (
+    DNF_SIZE,
+    convert_to_bounded_pnf_with_dnf_matrix,
+    verify_the_expansion_is_bounded
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -201,9 +205,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         )
         shattered_symbols = set(symbol_table) - original_symbols
         # Shattering multiplies the disjuncts.
-        verify_the_expansion_is_bounded(shattered_query_antecedent, DNF_SIZE)
-
-        shattered_query_antecedent = convert_to_pnf_with_dnf_matrix(
+        shattered_query_antecedent = convert_to_bounded_pnf_with_dnf_matrix(
             shattered_query_antecedent
         )
         shattered_query_antecedent = (
