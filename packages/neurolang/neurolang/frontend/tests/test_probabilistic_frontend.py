@@ -1,4 +1,7 @@
 import itertools
+import subprocess
+import sys
+import textwrap
 from typing import AbstractSet, Callable, Tuple
 from unittest import mock
 
@@ -3944,3 +3947,37 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- D(x)", []),
+    ("ans(PROB) :- ~D('a')", [(1.0,)]),
+    ("ans(x, PROB) :- P(x) // D(x)", []),
+], ids=["empty", "negated-empty", "conditioned-on-empty"])
+def test_weighted_model_counting_alone_on_an_empty_relation(program, expected):
+    """A query over a relation without any tuple gives its answers (none, or
+    probability 1 for a negation) when the only probabilistic solver is
+    weighted model counting. It aborted the process in pysdd, so it is run in
+    a subprocess."""
+    code = textwrap.dedent("""
+        import sys
+        from nl_core.probabilistic import weighted_model_counting
+        from neurolang.frontend.probabilistic_frontend import NeurolangPDL
+
+        nl = NeurolangPDL(
+            probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+            probabilistic_marg_solvers=(
+                weighted_model_counting.solve_marg_query,
+            ),
+        )
+        nl.add_tuple_set([], name="D")
+        nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="P")
+        with nl.scope:
+            result = nl.execute_datalog_program(sys.argv[1])
+        print([tuple(row) for row in result])
+    """)
+    run = subprocess.run(
+        [sys.executable, "-c", code, program], capture_output=True, text=True
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == str(expected)

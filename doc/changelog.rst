@@ -853,6 +853,13 @@ Unreleased
   rules, so the exact fallback no longer fails with "All
   non-provenance columns must be the same", as for an ontology rewriting
   that makes a safe query the #P-hard H1.
+- Probabilistic queries: the weighted model counting solver gives its answers
+  to a query over relations without any tuple, as an empty or an undefined
+  predicate (none, also for a marginal query whose condition has no tuple;
+  probability 1 for a negation such as ``ans(PROB) :- ~E('a')``), instead of
+  aborting the process (``manager must have at least one
+  variable``, from pysdd). A frontend configured with the weighted model
+  counting solver alone was affected.
 - The assistant's check of arities accepts a rule defined with ``PROB``
   used with its probability as a last column, as in
   ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
