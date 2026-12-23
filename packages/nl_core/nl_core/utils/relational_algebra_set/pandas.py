@@ -19,8 +19,8 @@ NA = pd.NA
 def equal_to(column, value):
     """Which elements of *column* are *value*."""
     if isinstance(value, tuple):
-        # == would compare the column with the tuple's elements, row by row
-        return column.isin([value])
+        # == with a tuple compares its elements with the rows: repeat it
+        value = pd.Series([value] * len(column), index=column.index)
     return column == value
 
 

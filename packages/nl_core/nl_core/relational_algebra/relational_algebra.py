@@ -62,23 +62,6 @@ def is_columnwise(expression) -> bool:
     return True
 
 
-def python_value(constant):
-    """The value of *constant* as a cell of a relation holds it: a tuple
-    of constants is the tuple of their values."""
-    if isinstance(constant.value, tuple) and _holds_values(constant):
-        return ew.ReplaceExpressionsByValues({}).walk(constant)
-    return constant.value
-
-
-def _holds_values(term):
-    """Whether *term*, a tuple or one of its elements, has no variable."""
-    if not isinstance(term, Constant):
-        return not isinstance(term, Expression)
-    return not isinstance(term.value, tuple) or all(
-        map(_holds_values, term.value)
-    )
-
-
 class Column:
     pass
 
@@ -947,7 +930,7 @@ class RelationalAlgebraSolver(
     def selection_by_constant(self, selection):
         col, val = selection.formula.args
         selected_relation = selection.relation.value.selection(
-            {col.value: python_value(val)}
+            {col.value: ew.python_value(val)}
         )
 
         return self._build_relation_constant(selected_relation)
@@ -1196,7 +1179,7 @@ class RelationalAlgebraSolver(
         elif isinstance(fun_exp, Constant[ColumnStr]):
             return RelationalAlgebraColumnStr(fun_exp.value)
         else:
-            return python_value(fun_exp)
+            return ew.python_value(fun_exp)
 
     @ew.add_match(GroupByAggregation(Constant, ..., ...))
     def aggregate(self, agg_op):

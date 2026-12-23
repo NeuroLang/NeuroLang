@@ -18,7 +18,6 @@ from ..datalog.expression_processing import (
     reachable_code
 )
 from ..datalog.magic_sets import random_predicate_symbols
-from ..relational_algebra.relational_algebra import python_value
 from nl_expr.exceptions import (
     NeuroLangFrontendException,
     UnexpectedExpressionError,
@@ -26,7 +25,8 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
-    add_match
+    add_match,
+    python_value
 )
 from nl_expr.expressions import (
     Constant,

@@ -19,7 +19,11 @@ from typing import AbstractSet
 
 from nl_expr.config import config
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
-from nl_expr.expression_walker import PatternWalker, add_match
+from nl_expr.expression_walker import (
+    PatternWalker,
+    add_match,
+    python_value,
+)
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 
 from ..relational_algebra import (
@@ -39,7 +43,6 @@ from ..relational_algebra import (
 from ..relational_algebra.relational_algebra import (
     Column,
     RelationalAlgebraOperation,
-    python_value,
 )
 from ..relational_algebra.linear_algebra.expressions import (
     Contraction,
