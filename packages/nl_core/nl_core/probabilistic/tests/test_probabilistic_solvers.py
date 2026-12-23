@@ -5,7 +5,12 @@ import numpy as np
 import pytest
 
 from ...datalog import Fact
-from nl_expr.exceptions import NonLiftableException, UnsupportedSolverError
+from ...datalog.expression_processing import FlattenQueryInNonRecursiveUCQ
+from nl_expr.exceptions import (
+    NonLiftableException,
+    RecursiveProgramError,
+    UnsupportedSolverError,
+)
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation, Union
 from ...relational_algebra import (
@@ -2051,3 +2056,24 @@ def test_choice_atoms_with_constants(solver):
         result = solver.solve_succ_query(Implication(ans(), body), cpl)
         expected = testing.make_prov_set(probabilities, ("_p_",))
         assert testing.eq_prov_relations(result, expected)
+
+
+@pytest.mark.parametrize(
+    "solver",
+    [small_dichotomy_theorem_based_solver, dalvi_suciu_lift],
+    ids=["small-dichotomy", "dalvi-suciu"],
+)
+def test_lifted_solvers_decline_recursive_predicates(solver, monkeypatch):
+    """A query on a recursive predicate is declined before it is walked."""
+
+    def refuse_to_walk(*args):
+        raise AssertionError("The query was walked.")
+
+    program = CPLogicProgram()
+    program.walk(Union((
+        Implication(Q(x, y), P(x, y)),
+        Implication(Q(x, y), Conjunction((P(x, z), Q(z, y)))),
+    )))
+    monkeypatch.setattr(FlattenQueryInNonRecursiveUCQ, "walk", refuse_to_walk)
+    with pytest.raises(RecursiveProgramError):
+        solver.solve_succ_query(Implication(ans(x, y), Q(x, y)), program)

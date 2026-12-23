@@ -2,7 +2,7 @@ import operator
 
 import pytest
 
-from nl_expr.exceptions import UnsupportedProgramError
+from nl_expr.exceptions import RecursiveProgramError, UnsupportedProgramError
 from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
@@ -16,29 +16,11 @@ from nl_expr.logic import (
 from ..basic_representation import DatalogProgram
 from .. import Fact
 from ..expression_processing import (
+    FlattenQueryInNonRecursiveUCQ,
     extract_logic_free_variables,
     extract_logic_predicates,
     flatten_query,
 )
-
-
-@pytest.fixture
-def recursion_limit():
-    """
-    For some unknown reason, pytest sets the recursionlimit to 10000
-    when running the tests, which is causing some issues
-    (`Segmentation fault`) when the flatten_query function raises a
-    RecursionError as is the case in `test_flatten_recursive`.
-    To avoid issues, we set the recursionlimit to 1000 (the default value
-    in python) with this fixture.
-    """
-    import sys
-
-    previous_limit = sys.getrecursionlimit()
-    recursion_limit = 1000
-    sys.setrecursionlimit(recursion_limit)
-    yield recursion_limit
-    sys.setrecursionlimit(previous_limit)
 
 
 EQ = Constant(operator.eq)
@@ -165,7 +147,7 @@ def test_flatten_with_2nd_level_disjunction():
     assert Z(z) == result.formulas[0] or Z(z) == result.formulas[1]
 
 
-def test_flatten_recursive(recursion_limit):
+def test_flatten_recursive():
     code = Union(
         (
             Implication(R(x, y), Conjunction((Z(y), Z(x)))),
@@ -176,6 +158,71 @@ def test_flatten_recursive(recursion_limit):
     program.walk(code)
     with pytest.raises(UnsupportedProgramError):
         flatten_query(R(x, y), program)
+
+
+def refuse_to_walk(*args):
+    raise AssertionError("The query was walked.")
+
+
+def test_flatten_recursive_declines_before_walking(monkeypatch):
+    code = Union(
+        (
+            Implication(R(x), Z(x)),
+            Implication(R(x), Conjunction((P(x, y), R(y)))),
+            Implication(Q(x), R(x)),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    monkeypatch.setattr(FlattenQueryInNonRecursiveUCQ, "walk", refuse_to_walk)
+    with pytest.raises(RecursiveProgramError):
+        flatten_query(Q(x), program)
+
+
+def test_flatten_mutually_recursive_declines_before_walking(monkeypatch):
+    code = Union(
+        (
+            Implication(R(x), Conjunction((P(x), Q(x)))),
+            Implication(Q(x), Conjunction((P(x), R(x)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    monkeypatch.setattr(FlattenQueryInNonRecursiveUCQ, "walk", refuse_to_walk)
+    with pytest.raises(RecursiveProgramError):
+        flatten_query(R(x), program)
+
+
+def test_flatten_query_not_reaching_the_recursive_predicate():
+    code = Union(
+        (
+            Implication(R(x), Z(x)),
+            Implication(R(x), Conjunction((P(x, y), R(y)))),
+            Implication(Q(x), Z(x)),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    assert flatten_query(Q(x), program) == Conjunction((Z(x),))
+
+
+def test_flatten_non_recursive_views_deeper_than_the_walker_can_go(
+    recursion_limit
+):
+    # the walker takes about three frames for each view
+    views = [Symbol(f"V{i}") for i in range(recursion_limit // 2)]
+    code = Union(
+        (Implication(views[0](x), Z(x)),)
+        + tuple(
+            Implication(view(x), previous(x))
+            for previous, view in zip(views, views[1:])
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    with pytest.raises(UnsupportedProgramError) as error:
+        flatten_query(views[-1](x), program)
+    assert not isinstance(error.value, RecursiveProgramError)
 
 
 def test_incorrect_program():

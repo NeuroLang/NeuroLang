@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
     UnsupportedProgramError,
@@ -455,6 +456,37 @@ def stratify_obtain_new_stratum(to_process, seen):
     return new_seen, new_to_process, stratum
 
 
+def iter_implications(expression):
+    """
+    Yield the implications of ``expression``.
+
+    An implication yields itself, a union yields each of its formulas, and
+    anything else, such as None or a constant, yields nothing.
+    """
+    if isinstance(expression, Implication):
+        yield expression
+    elif isinstance(expression, Union):
+        yield from expression.formulas
+
+
+def defining_rules(functors, program):
+    """
+    One rule of each of the intensional predicates among ``functors``.
+
+    The code reachable from a rule is that of all the rules of its
+    predicate: a rule of each predicate starts a single search.
+    Constraints (``RightImplication``) are not implications of the intensional
+    database and are excluded.
+    """
+    idb = program.intensional_database()
+    starts = {}
+    for functor in functors:
+        for rule in iter_implications(idb.get(functor)):
+            if isinstance(rule, Implication):
+                starts.setdefault(rule.consequent.functor, rule)
+    return list(starts.values())
+
+
 def reachable_code(query, datalog):
     """Produces the code reachable by a query
 
@@ -477,15 +509,12 @@ def reachable_code(query, datalog):
     idb = datalog.intensional_database()
     to_reach = [q.consequent.functor for q in query]
     reached = set()
-    seen_rules = set()
     while to_reach:
         p = to_reach.pop()
-        reached.add(p)
-        rules = idb[p]
-        if isinstance(rules, Constant):
+        if p in reached:
             continue
-        for rule in rules.formulas:
-            seen_rules.add(rule)
+        reached.add(p)
+        for rule in iter_implications(idb[p]):
             reachable_code.append(rule)
             for predicate in extract_logic_atoms(rule.antecedent):
                 functor = predicate.functor
@@ -921,6 +950,16 @@ def flatten_query(query, program):
         raise UnsupportedProgramError(
             "Only program with an intentional database are supported"
         )
+    reachable = reachable_code(defining_rules(
+        [atom.functor for atom in extract_logic_atoms(query)], program
+    ), program)
+    recursive = set().union(*recursive_components(reachable.formulas))
+    if recursive:
+        raise RecursiveProgramError(
+            "Flattening of recursive programs is not supported, the "
+            "recursive predicates are: "
+            + ", ".join(sorted(predicate.name for predicate in recursive))
+        )
     try:
         res = FlattenQueryInNonRecursiveUCQ(program).walk(query)
         res = SimplifyFlatQuery().walk(res)
@@ -928,7 +967,8 @@ def flatten_query(query, program):
             return GuaranteeConjunction().walk(res)
     except RecursionError:
         raise UnsupportedProgramError(
-            "Flattening of recursive programs is not supported."
+            "The rules are nested deeper than the recursion limit allows "
+            "to flatten."
         )
     except NeuroLangPatternMatchingNoMatch:
         raise UnsupportedProgramError("Expression not supported.")

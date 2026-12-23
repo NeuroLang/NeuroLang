@@ -3545,6 +3545,21 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     assert "p" not in nl.symbols
 
 
+def test_views_nested_deeper_than_the_recursion_limit_are_declined(
+    recursion_limit
+):
+    """A non-recursive program that cannot be flattened is not a decline of
+    the solver: the error reaches the user."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.5, 2)], name="p")
+    depth = recursion_limit // 2
+    views = "".join(f"v{i}(x) :- v{i - 1}(x)\n" for i in range(1, depth))
+    with pytest.raises(UnsupportedProgramError, match="nested deeper"):
+        nl.execute_datalog_program(
+            f"v0(x) :- p(x)\n{views}ans(x, PROB) :- v{depth - 1}(x)"
+        )
+
+
 def test_solver_that_declines_a_query_does_not_solve_the_others_again():
     """
     A query a solver declines falls to the next solver, the queries it
