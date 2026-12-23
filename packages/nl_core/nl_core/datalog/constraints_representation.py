@@ -8,7 +8,7 @@ sets and has support for constraints.
 
 from typing import Iterable, Tuple
 
-from .expression_processing import extract_logic_atoms
+from .expression_processing import extract_logic_atoms, iter_implications
 from .basic_representation import DatalogProgramMixin
 from nl_expr.expression_walker import (
     ExpressionWalker,
@@ -177,19 +177,6 @@ class DatalogConstraintsMixin(PatternWalker):
             frozenset({**self.open_world_predicates, **arities}.items()),
             auto_infer_type=False, verify_type=False,
         )
-
-
-def iter_implications(expression):
-    """
-    Yield the implications of ``expression``.
-
-    ``expression`` is an implication, a union of implications, or anything
-    else, such as None or a constant, which has none.
-    """
-    if isinstance(expression, Implication):
-        yield expression
-    elif isinstance(expression, Union):
-        yield from expression.formulas
 
 
 def get_list_of_intensional_rules(program):
