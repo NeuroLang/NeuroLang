@@ -39,16 +39,15 @@ jobs:
       - name: Restore previous benchmark results
         run: |
           set -euo pipefail
-          git fetch --no-tags --prune --depth=1 origin gh-pages || true
-          if git rev-parse origin/gh-pages >/dev/null 2>&1; then
-            git checkout origin/gh-pages -- results/ 2>/dev/null || true
-            if [ -d results ]; then
-              mkdir -p .asv/results
-              cp -r results/* .asv/results/
-              rm -rf results/
-              echo "Restored $(ls .asv/results/ | wc -l) result files from gh-pages"
-            fi
-          fi
+          # A failure here stops the job: deploying without the earlier
+          # results would drop the history from the dashboard.
+          # A repository without gh-pages needs the branch created first.
+          git fetch --no-tags --prune --depth=1 origin gh-pages
+          git checkout origin/gh-pages -- results/
+          mkdir -p .asv/results
+          cp -r results/* .asv/results/
+          rm -rf results/
+          echo "Restored $(ls .asv/results/ | wc -l) result files from gh-pages"
 
       - name: Run benchmarks
         run: |
