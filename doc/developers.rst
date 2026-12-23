@@ -59,4 +59,5 @@ Operating
    HTTPS and the AI assistant.
 
 Project
-   The :doc:`benchmarks` of ``master``; the :doc:`authors`; the :doc:`changelog` is in the top bar.
+   The :doc:`benchmarks` of ``master``; the :doc:`authors`; the :doc:`changelog`
+   is in the top bar.

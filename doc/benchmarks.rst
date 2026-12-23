@@ -16,9 +16,13 @@ regression shows as a step in a curve.
 
 The dashboard also opens `on its own page
 <https://neurolang.github.io/NeuroLang/>`_. It covers the chase, queries
-through the Datalog frontend, relational algebra operations and the two exact
+through the Datalog frontend, relational algebra operations and two of the exact
 probabilistic solvers, :doc:`lifted inference <probabilistic_lifting>` and
 weighted model counting, each timed alone.
+
+The dashboard draws one series per machine. Select the machine
+``github-actions`` for the current series. The other names are the runners of
+older commits.
 
 To confirm a step, both commits have to be timed on one machine, since the
 workflow runs on shared runners of varying speed. From a checkout,

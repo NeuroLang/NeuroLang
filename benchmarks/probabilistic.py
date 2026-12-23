@@ -3,6 +3,7 @@ Time probabilistic queries with each exact solver on its own.
 
 ``NeurolangPDL`` chains its solvers, so a timing through the default chain
 does not tell which one answered. Here the frontend gets a single solver.
+Each timing includes parsing and planning the program, not only solving it.
 """
 import importlib
 
@@ -28,9 +29,9 @@ def _program(solver, backend):
 
 def _skip_wmc_on_polars(solver, backend):
     """
-    Skip (asv skips a benchmark whose setup raises NotImplementedError):
-    weighted model counting fails on the polars backend, where its relations
-    have no ``rename_columns``.
+    Skip weighted model counting on polars, where it fails: its relations have
+    no ``rename_columns``. asv skips a benchmark whose setup raises
+    NotImplementedError.
     """
     if solver == "wmc" and backend == "polars":
         raise NotImplementedError("WMC does not run on polars")
@@ -46,12 +47,18 @@ class TimeLiftableQuery:
 
     """A hierarchical query, which both solvers answer."""
 
-    params = [list(SOLVERS), [100, 200], BACKENDS]
+    params = [list(SOLVERS), [100, 200, 1_000_000], BACKENDS]
     param_names = ["solver", "n", "backend"]
     timeout = 5 * 60
+    # Above this size weighted model counting runs out of memory.
+    wmc_max_n = 200
 
     def setup(self, solver, n, backend):
         _skip_wmc_on_polars(solver, backend)
+        if solver == "wmc" and n > self.wmc_max_n:
+            raise NotImplementedError(
+                f"WMC runs out of memory above n={self.wmc_max_n}"
+            )
         nl = _program(solver, backend)
         nl.add_probabilistic_facts_from_tuples(
             [(0.5, i, i % 20) for i in range(n)], name="p"

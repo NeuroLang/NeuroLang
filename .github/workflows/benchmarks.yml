@@ -41,6 +41,7 @@ jobs:
           set -euo pipefail
           # A failure here stops the job: deploying without the earlier
           # results would drop the history from the dashboard.
+          # A repository without gh-pages needs the branch created first.
           git fetch --no-tags --prune --depth=1 origin gh-pages
           git checkout origin/gh-pages -- results/
           mkdir -p .asv/results
