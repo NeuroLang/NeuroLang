@@ -4089,6 +4089,31 @@ def test_weighted_model_counting_alone_on_an_empty_relation(program, expected):
 
 
 @pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
+def test_quantified_variables_of_a_false_disjunct(solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+    nl.add_probabilistic_facts_from_tuples([(.52, "a")], name="q")
+    nl.add_tuple_set([("a",), ("b",)], name="ks")
+    nl.add_tuple_set([("a", 1), ("b", 1), ("b", 2)], name="ksn")
+
+    res = nl.execute_datalog_program(
+        "h1(x) :- ksn(x, u), exists(n1; ~t(1), ksn(x, n1)).\n"
+        "h1(y) :- exists(s3; ks(s3), q(s3)), ~exists(s2; ks(s2)), "
+        "ksn(y, u).\n"
+        "ans(u, PROB) :- ~h1('x'), t(u)."
+    )
+
+    assert_almost_equal(res, {(1, .5), (2, .4)})
+
+
+@pytest.mark.parametrize(
     "program, expected",
     [
         ("ans(PROB) :- (r('a') | ~r('a'))", {(1.,)}),
