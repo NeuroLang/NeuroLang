@@ -4334,6 +4334,7 @@ def test_assistants_are_copied_by_the_command_line(serve, tmp_path,
     serve.main(["--users", path, "--copy-llm", "ann", "bob"])
     assert "Nothing to copy" in capsys.readouterr().out
 
+
 def test_the_update_finds_uv_where_a_services_path_lacks_it(
     serve, tmp_path, monkeypatch
 ):

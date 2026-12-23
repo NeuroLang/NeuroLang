@@ -17,6 +17,23 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Restored (merged before, but never reached master):**
+
+- AI assistant: a query already run in the same ask is not run again for
+  the final answer.
+- AI assistant: a query timing out in a thread reads as a timeout, not as
+  an internal error.
+- AI assistant, macOS 15 and later: a query is stopped at its time limit
+  where numpy loaded before ``neurolang_apps``, as in a script or notebook.
+- AI assistant, meta-analysis examples: graphs of concepts of the Cognitive
+  Atlas, by text similarity, co-activation and its ontology.
+- ``neurolang-repl-serve --service-user``: a service of the system which
+  binds port 443 without running as root.
+- ``neurolang-repl-serve``: *Update and restart* finds uv where the PATH of
+  the service lacks it.
+- ``hcp_connectivity voxel-functional --atlas schaefer400_tian``: Tian's
+  subcortical regions, as voxels and parcels.
+
 **Bug fixes:**
 
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
