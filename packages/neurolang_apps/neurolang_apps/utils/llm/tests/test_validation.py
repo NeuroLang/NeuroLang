@@ -398,6 +398,27 @@ def test_previews_stop_slow_queries(forking, nl, monkeypatch):
     assert not preview.ok and "more than 0 s and was stopped" in preview.text
 
 
+def test_previews_stop_slow_queries_in_a_thread(nl, monkeypatch):
+    """Where the query runs in a thread rather than a child (no fork, or
+    numpy's BLAS would crash it), its timeout reads as such, not as an
+    internal error."""
+    import os
+    import time
+
+    def slow(s: int) -> int:
+        end = time.monotonic() + 5
+        while time.monotonic() < end:  # Python code, which the timeout stops
+            time.sleep(0.01)
+        return s
+
+    nl.add_symbol(slow, name="slow")
+    monkeypatch.delattr(os, "fork", raising=False)
+    preview = run_preview(
+        nl, "ans(s, x) :- study(s) & (x == slow(s))", "datalog", timeout=0.2
+    )
+    assert not preview.ok and "more than 0 s and was stopped" in preview.text
+
+
 def test_search_matches_iris_and_shows_varied_predicates(nl):
     blake = "http://dbpedia.org/resource/Quentin_Blake"
     nl.add_tuple_set(

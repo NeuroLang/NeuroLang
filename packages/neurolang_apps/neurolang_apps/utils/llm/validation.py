@@ -687,6 +687,8 @@ def _preview(
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             result = _execute(nl, text.strip(), language, dry_run=False)
+    except QueryTimeout:  # raised into the thread running it: see run_preview
+        raise
     except Exception as exc:
         return Preview(False, error_message(nl, exc, text, language))
     known = _known_symbol_names(nl)
