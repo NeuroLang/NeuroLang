@@ -177,7 +177,7 @@ const setBusy = (busy) => {
     $("stop").hidden = true;
     // After a follow-up, the next line is typed where it was.
     (followingUp && !$("follow-up").hidden ? $("refine-line") : input).focus();
-    followingUp = false;
+    $("refine-line-run").textContent = "Follow up";
   }
 };
 
@@ -822,10 +822,11 @@ const workerMessages = {
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
     else if (data.tables?.length) {
       markViewerStale(data.tables);
-      if (!data.failed && wantsBrain(data.tables)) viewInBrain();
     }
     else if (/^\.view\b/.test(lastRun.trim())) dropViewer(); // the view failed: its output says why
     setBusy(false);
+    // After setBusy: the view is a run of its own, busy until its reply.
+    if (!data.failed && !data.viewers?.length && data.tables?.length && wantsBrain(data.tables)) viewInBrain();
     if (data.failed) pointAtError(log.textContent);
     // On a narrow screen the result is under the query: it is brought into view.
     if (stacked.matches && !$("no-answer").hidden) $("no-answer").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1213,6 +1214,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
     history.add(text);
     showHistory();
   }
+  followingUp = false;
   setBusy(true);
   $("stop").hidden = false;
   $("failed").hidden = true;
@@ -1289,7 +1291,9 @@ const ask = (options = "", box = question) => {
 $("refine-run").addEventListener("click", () => ask("--refine "));
 // The line under an answer goes on with its conversation.
 const followUp = () => {
-  if (ask("--refine ", $("refine-line"))) followingUp = true;
+  if (!ask("--refine ", $("refine-line"))) return;
+  followingUp = true;
+  $("refine-line-run").textContent = "Refining…";
 };
 $("refine-line-run").addEventListener("click", followUp);
 $("refine-line").addEventListener("keydown", (event) => {

@@ -26,6 +26,8 @@ Unreleased
 
 **Bug fixes:**
 
+- The browser REPL could show *Ready* while a statement still ran after an
+  automatic brain view.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
