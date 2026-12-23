@@ -19,6 +19,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.

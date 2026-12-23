@@ -4111,3 +4111,25 @@ def test_quantified_variables_of_a_false_disjunct(solver):
     )
 
     assert_almost_equal(res, {(1, .5), (2, .4)})
+
+
+@pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
+def test_quantifier_left_without_its_variable(solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+    nl.add_tuple_set([(1, 1)], name="knn")
+
+    res = nl.execute_datalog_program(
+        "h1() :- exists(n1; t(n1), (u != n1)), t(u), knn(v, v).\n"
+        "h1() :- t(u), ~t(u).\n"
+        "ans(PROB) :- h1(), ~h1()."
+    )
+
+    assert all(row[-1] == 0 for row in res)
