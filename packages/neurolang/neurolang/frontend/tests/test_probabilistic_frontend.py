@@ -35,6 +35,7 @@ from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
     ForbiddenConditionalQueryNonConjunctive,
     RepeatedTuplesInProbabilisticRelationError,
+    UnsupportedProbabilisticQueryError,
     UnsupportedSolverError,
 )
 from nl_core.probabilistic.ground_circuit import Evaluate, Fact
@@ -4158,3 +4159,23 @@ def test_negation_and_equalities(program, expected):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, PROB) :- ~pi(x), (x == 1)",
+        "ans(x, PROB) :- ~i(x), (x == 1)",
+        "ans(y, PROB) :- s(z), contains(z, y), ~pi(y)",
+    ],
+)
+def test_negation_from_values_without_probabilities_is_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,)], name="i")
+    nl.add_tuple_set([(frozenset({0, 1}),)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    with pytest.raises(
+        UnsupportedProbabilisticQueryError, match="by a predicate"
+    ):
+        nl.execute_datalog_program(program)

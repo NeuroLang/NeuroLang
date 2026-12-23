@@ -80,6 +80,7 @@ from ..utils.relational_algebra_set import (
 )
 from ..datalog.chase import Chase
 from .cplogic.grounding import DatalogWithNegation, cplogic_to_datalog
+from .exceptions import UnsupportedProbabilisticQueryError
 from .expression_processing import lift_optimization_for_choice_predicates
 from .ground_circuit import Evaluate, Fact, is_monus, solve_components
 from .transforms import add_existentials_except
@@ -755,7 +756,21 @@ def solve_succ_query_boolean_diagram(
     )
 
 
+def _check_has_probabilities(prob_set_result):
+    """
+    Refuse a query left unsolved, as a negation subtracted from the values
+    of an equality or of ``contains``, which carry no probability.
+    """
+    if not isinstance(prob_set_result, ProvenanceAlgebraSet):
+        raise UnsupportedProbabilisticQueryError(
+            "Cannot compute the probabilities of this query: bind the "
+            "variables that an equality or contains defines also by a "
+            "predicate, as in i(x), ~p(x), (x == 1)"
+        )
+
+
 def sdd_compilation_and_wmc(prob_set_result, solver):
+    _check_has_probabilities(prob_set_result)
     sdd_compiler, sdd_program, prob_set_program = \
         sdd_compilation(prob_set_result)
 
@@ -843,6 +858,7 @@ def solve_succ_query_sdd_direct(
             solver = SDDWMCSemiRingSolver(symbol_table)
             prob_set_result = solver.walk(ra_query)
 
+    _check_has_probabilities(prob_set_result)
     df = prob_set_result.relation.value.as_pandas_dataframe()
     values = df[prob_set_result.provenance_column.value]
     if circuit:
