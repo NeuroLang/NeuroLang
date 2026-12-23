@@ -3632,6 +3632,41 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     ]
 
 
+def test_a_quantified_name_used_again_outside_its_quantifier():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("b",)], name="w")
+
+    res = nl.execute_datalog_program("ans(x) :- exists(x; w(x)), u(x)")
+
+    assert set(res) == {("a",), ("b",)}
+
+
+def test_a_quantified_name_in_a_quantifier_nested_in_another():
+    nl = NeurolangPDL()
+    nl.add_tuple_set(
+        [("a", "b"), ("b", "a"), ("c", "c"), ("a", "a")], name="v"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- exists(z; exists(x; v(x, 'b')), u(z)), t(x)"
+    )
+
+    assert set(res) == {("a",), ("d",)}
+
+
+def test_negated_existential_of_a_non_empty_relation_gives_no_row():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",)], name="u")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="pr")
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- pr(x), ~exists(w; u(w))"
+    )
+    assert len(res) == 0
+
+
 def test_query_does_not_inspect_builtins_again():
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="d")

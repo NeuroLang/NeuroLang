@@ -19,6 +19,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
