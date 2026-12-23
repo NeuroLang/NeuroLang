@@ -283,11 +283,11 @@ def test_conditioning_is_that_of_prob():
 
 
 def test_an_expectation_is_a_value_like_any():
-    # as the probability of PROB, the expectation joins the head
-    [(ten_times, mean)] = _rows(
+    # as the probability of PROB, the expectation can be computed with
+    [(ten_times,)] = _rows(
         "q(e) :- EXPECT[x | roll(x)] = m, (e == (m * 10))"
     )
-    assert (ten_times, mean) == pytest.approx((28.0, 2.8))
+    assert ten_times == pytest.approx(28.0)
 
 
 def test_the_variance_of_the_normalised_expectation():
@@ -518,11 +518,11 @@ def test_the_expectation_in_a_query():
         "ans(e) :- EXPECT[x | roll(x)] = e"
     ).as_pandas_dataframe().values.tolist()
     assert value == pytest.approx(2.8)
-    # and the expectation joins the head when it is not in it
-    [(ten_times, mean)] = _engine().execute_datalog_program(
+    # and the answer has the columns of the head only
+    [(ten_times,)] = _engine().execute_datalog_program(
         "ans(v) :- EXPECT[x | roll(x)] = m, (v == (m * 10))"
     ).as_pandas_dataframe().values.tolist()
-    assert (ten_times, mean) == pytest.approx((28.0, 2.8))
+    assert ten_times == pytest.approx(28.0)
 
 
 def test_the_expectations_of_named_queries():
@@ -555,7 +555,7 @@ def test_the_parsed_rule_is_a_rule_for_the_other_consumers():
 
 @pytest.mark.parametrize("head", ("q(g, e, p)", "ans(g, e)"))
 def test_an_expectation_and_a_probability_in_one_rule(head):
-    """The expectation and the probability both join the head."""
+    """The expectation and the probability, a column if in the head."""
     program = (
         f"{head} :- EXPECT[x | item(g, x)] = e, PROB[flag(y)] = p"
     )
@@ -571,8 +571,9 @@ def test_an_expectation_and_a_probability_in_one_rule(head):
     p_flag = 1 - (1 - 0.6) * (1 - 0.3) * (1 - 0.5)
     expected = _expectation(_items, lambda g, x: x)
     assert [row[0] for row in sorted(rows)] == [g for (g,) in sorted(expected)]
-    for (_, e, p), (group, mean) in zip(sorted(rows), sorted(expected.items())):
-        assert (e, p) == pytest.approx((mean, p_flag))
+    for row, (group, mean) in zip(sorted(rows), sorted(expected.items())):
+        values = (mean, p_flag) if head.startswith("q") else (mean,)
+        assert row[1:] == pytest.approx(values)
 
 
 @pytest.mark.parametrize("program, phrase", (
@@ -745,7 +746,7 @@ def test_python_knowing():
 
 
 def test_python_the_head_is_the_one_written():
-    """Unlike the text form, the result does not join the head."""
+    """The result is a column only if the head lists it."""
     rows = _python_rows(
         lambda nl, e: e.q.__setitem__(
             (e.y,), nl.expect(e.x, e.roll[e.x], e.m) & (e.y == e.m * 10)

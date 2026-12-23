@@ -562,19 +562,12 @@ class DatalogTransformer(Transformer):
             )
             return self._ans_main_rule_as_query(head, result)
 
-        if isinstance(body_or_cond, Conjunction):
-            expectations = [
-                f for f in body_or_cond.formulas
-                if isinstance(f, EventStatistic)
-            ]
-            if expectations:
-                # their results join the head
-                head = head.functor(*head.args, *(
-                    e.result for e in expectations if e.result not in head.args
-                ))
-                return self._ans_main_rule_as_query(
-                    head, Implication(head, body_or_cond)
-                )
+        if isinstance(body_or_cond, Conjunction) and any(
+            isinstance(f, EventStatistic) for f in body_or_cond.formulas
+        ):
+            return self._ans_main_rule_as_query(
+                head, Implication(head, body_or_cond)
+            )
 
         if is_query_head(head):
             return Query(ast[0], body_or_cond)

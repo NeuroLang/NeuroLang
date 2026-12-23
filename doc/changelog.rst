@@ -17,6 +17,13 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head.
+
 **Bug fixes:**
 
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
