@@ -241,7 +241,8 @@ def projection_plan(rule, symbol_table):
       and that of `b ≠ a` has not, so the events are mutually exclusive,
       and the plan is the disjoint projection of `lift(∃(X - {v}) φ)`.
 
-    `_at_least_plan` and `_independent_disjunction_plan` are tried last.
+    `_at_least_plan`, `at_least_sharing_rows_plan` and
+    `_independent_disjunction_plan` are tried last.
 
     Parameters
     ----------
@@ -260,6 +261,8 @@ def projection_plan(rule, symbol_table):
         plan = _separator_projection_plan(rule, symbol_table)
     if plan is None:
         plan = _at_least_plan(rule, symbol_table)
+    if plan is None:
+        plan = _package.at_least_sharing_rows_plan(rule, symbol_table)
     if plan is None:
         plan = _independent_disjunction_plan(rule, symbol_table)
     return plan

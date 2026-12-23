@@ -183,6 +183,10 @@ class UnsupportedSolverError(NeuroLangException):
     pass
 
 
+class RecursiveProgramError(UnsupportedProgramError, UnsupportedSolverError):
+    """A query depends on a recursive predicate, which cannot be flattened."""
+
+
 class ProtectedKeywordError(NeuroLangException):
     """
     One of the predicates in the program uses a reserved keyword.
