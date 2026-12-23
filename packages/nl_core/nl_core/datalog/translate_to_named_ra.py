@@ -183,7 +183,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             if isinstance(arg, Constant):
                 selections[counter] = arg
             elif arg in named_args:
-                selection_columns[counter] = named_args.index(arg)
+                selection_columns[counter] = projections[
+                    named_args.index(arg)
+                ].value
             elif isinstance(arg, FunctionApplication):
                 stack += list(reversed(arg.args))
             else:

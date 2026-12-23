@@ -19,6 +19,8 @@ Unreleased
 
 **Bug fixes:**
 
+- A constant before a repeated variable, as ``e('a', x, x)``, compared the
+  wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
