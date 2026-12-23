@@ -4086,3 +4086,23 @@ def test_weighted_model_counting_alone_on_an_empty_relation(program, expected):
     )
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == str(expected)
+
+
+@pytest.mark.parametrize("probabilistic", [False, True])
+def test_constant_before_a_repeated_variable(probabilistic):
+    nl = NeurolangPDL()
+    rows = [("a", "b", "b"), ("a", "a", "b"), ("c", "c", "c")]
+    if probabilistic:
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5,) + row for row in rows], name="e"
+        )
+        program = "ans(x, PROB) :- e('a', x, x)"
+        expected = [("b", .5)]
+    else:
+        nl.add_tuple_set(rows, name="e")
+        program = "ans(x) :- e('a', x, x)"
+        expected = [("b",)]
+
+    res = nl.execute_datalog_program(program)
+
+    assert [tuple(row) for row in res] == expected
