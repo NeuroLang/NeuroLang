@@ -23,6 +23,11 @@ Unreleased
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
 
+- A probabilistic query on a recursive program fails at once with a
+  ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
+  recursive predicates, instead of after walking the rules down to the
+  recursion limit.
+
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
