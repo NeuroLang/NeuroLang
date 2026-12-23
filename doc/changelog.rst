@@ -19,6 +19,10 @@ Unreleased
 
 **Bug fixes:**
 
+- With the polars backend, weighted model counting failed, at first with
+  *'RelationalAlgebraFrozenSet' object has no attribute 'rename_columns'*:
+  the columns of an unnamed set are now positions, as with pandas, and the
+  union and the null replacement of columns of objects work.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,

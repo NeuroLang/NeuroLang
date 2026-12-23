@@ -1128,3 +1128,27 @@ def test_an_aggregation_of_several_columns_without_groups():
         [], [("n", ("x", "y"), lambda t: count_distinct(t.x, t.y))]
     )
     assert list(result) == [(3,)]
+
+
+def test_unnamed_columns_are_positions():
+    ras = polars.RelationalAlgebraSet([(7, 8), (9, 2)])
+
+    assert ras.columns == (0, 1)
+    assert list(ras.as_pandas_dataframe().columns) == [0, 1]
+
+
+def test_union_and_replace_null_of_objects():
+    first, second = object(), object()
+    left = polars.NamedRelationalAlgebraFrozenSet(("x", "y"), [(1, first)])
+    right = polars.NamedRelationalAlgebraFrozenSet(("x", "y"), [(2, second)])
+
+    union = left | right
+
+    assert {tuple(row) for row in union} == {(1, first), (2, second)}
+    joined = union.left_naturaljoin(
+        polars.NamedRelationalAlgebraFrozenSet(("x", "z"), [(1, first)])
+    )
+    filled = joined.replace_null("z", 0)
+    assert {tuple(row) for row in filled} == {
+        (1, first, first), (2, second, 0)
+    }
