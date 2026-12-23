@@ -44,6 +44,7 @@ from ..expression_processing import (
     maybe_deconjunct_single_pred,
     is_to_be_sorted_equality,
     InlineEqualityConstantsMixin,
+    strongly_connected_components,
 )
 from ..instance import MapInstance
 
@@ -871,3 +872,14 @@ def test_dependency_matrix_sees_the_constraints_added():
         dependency_matrix(datalog)
     datalog.add_existential_rules({V(x): []})
     assert dependency_matrix(datalog)[0] == (R,)
+
+
+def test_strongly_connected_components_come_dependencies_first():
+    edges = {
+        "d": ["a"], "a": ["b"], "b": ["c", "a"], "c": [], "e": ["no rule"],
+    }
+    component = strongly_connected_components(edges)
+    assert component["a"] == component["b"]
+    assert component["c"] < component["a"] < component["d"]
+    assert "no rule" not in component
+    assert len(set(component.values())) == 4
