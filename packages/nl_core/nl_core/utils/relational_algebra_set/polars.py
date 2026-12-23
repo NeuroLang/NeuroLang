@@ -506,7 +506,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         ],
     ):
         if self.is_empty() or self._container is None:
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
         c = self._container
         if _has_sentinel(c):
             c = _strip_sentinel(c)
@@ -563,7 +563,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     def selection_columns(self, select_criteria: Dict[int, int]):
         if self.is_empty() or self._container is None:
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
         c = self._container
         if _has_sentinel(c):
             c = _strip_sentinel(c)
@@ -688,7 +688,15 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 if other.is_dee():
                     return self.dum()
                 return self.dee()
-        return super().__sub__(other)
+        difference = super().__sub__(other)
+        if (
+            difference is not NotImplemented
+            and self.arity > 0
+            and difference.is_empty()
+        ):
+            # the generic difference is built from an empty iterable
+            difference._container = self._container.head(0)
+        return difference
 
     def __or__(self, other):
         if self is other:
