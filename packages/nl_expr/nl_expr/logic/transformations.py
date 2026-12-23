@@ -151,14 +151,17 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
 
     @add_match(ExistentialPredicate)
     def existential(self, existential):
-        """∃x ⊥ ≡ ⊥: the quantifier of a constant is not built by
-        `LogicExpressionWalker`, which rebuilds the quantifier of a body
-        simplified to ⊥, so that the body is simplified here."""
+        """∃x ⊥ ≡ ⊥, and ∃x ψ ≡ ψ when x is not free in ψ, as when the
+        only disjunct with x is simplified to ⊥: such a quantifier is not
+        built by `LogicExpressionWalker`, which rebuilds that of a
+        simplified body, so that the body is simplified here."""
         body = self.walk(existential.body)
         if body == FALSE:
             return FALSE
         if body is existential.body:
             return existential
+        if existential.head not in extract_logic_free_variables(body):
+            return body
         return self.walk(existential.apply(existential.head, body))
 
 
