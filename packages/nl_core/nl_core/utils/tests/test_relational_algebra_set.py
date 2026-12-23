@@ -211,6 +211,36 @@ def test_operations_with_an_empty_set_keep_its_arity(ra_module, operation):
     assert operation(full, empty_ternary_set(ra_module)).arity == 3
 
 
+@pytest.mark.parametrize("size", (1, 2000), ids=("small", "large"))
+def test_difference_emptying_a_set_keeps_its_arity(ra_module, size):
+    rows = [(i, i + 1, i + 2) for i in range(size)]
+    frozen = ra_module.RelationalAlgebraFrozenSet(rows)
+    # a plain Python set, as handed over by the wrapped set operators, always
+    # goes through the generic difference, whatever the size
+    assert (frozen - set(rows)).arity == 3
+    assert (frozen - ra_module.RelationalAlgebraFrozenSet(rows)).arity == 3
+
+    mutable = ra_module.RelationalAlgebraSet(rows)
+    mutable -= ra_module.RelationalAlgebraSet(rows + [(-1, -1, -1)])
+    assert mutable.is_empty()
+    assert mutable.arity == 3
+
+
+@pytest.mark.parametrize("operand", (5, None))
+def test_difference_with_a_non_iterable_is_a_type_error(ra_module, operand):
+    frozen = ra_module.RelationalAlgebraFrozenSet([(3, 4, 5)])
+    with pytest.raises(TypeError):
+        frozen - operand
+
+
+def test_difference_keeps_the_dee_and_dum_arity(ra_module):
+    dee = ra_module.RelationalAlgebraSet.dee()
+    dum = ra_module.RelationalAlgebraSet.dum()
+    assert (dee - dee).is_dum()
+    assert (dum - dee).is_dum()
+    assert (dee - dum).is_dee()
+
+
 def test_relational_algebra_ra_selection_columns(ra_module):
     a = [(i % 2, i, i * 2) for i in range(5)]
     ras = ra_module.RelationalAlgebraSet(a)

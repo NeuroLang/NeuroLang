@@ -745,6 +745,9 @@ Unreleased
   its arity, as the polars backend does: the difference of an empty set and
   another set, and the union or intersection of an empty set with itself, used
   to give a set of arity 0 there.
+- The difference of unnamed relational algebra sets that empties the left
+  operand keeps its arity (pandas and polars backends): it used to give a set
+  of arity 0 when it went through the generic ``Set.__sub__``.
 - Relational algebra: moving a computed column out of a join left the column
   it is computed from in the result, so that a union with another relation
   of the same columns failed.

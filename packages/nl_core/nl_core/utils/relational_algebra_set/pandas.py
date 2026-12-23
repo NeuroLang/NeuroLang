@@ -570,7 +570,15 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                     # e.g. unhashable values: fall back to element-wise
                     # membership tests
                     pass
-        return super().__sub__(other)
+        difference = super().__sub__(other)
+        if (
+            difference is not NotImplemented
+            and self.arity > 0
+            and difference.is_empty()
+        ):
+            # the generic difference is built from an empty iterable
+            difference._container = self._container.iloc[:0]
+        return difference
 
     def _anti_join(self, other):
         """
