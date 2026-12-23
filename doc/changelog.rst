@@ -738,6 +738,13 @@ Unreleased
 
 **Bug fixes:**
 
+- ``selection`` and ``selection_columns`` of an empty relational algebra set
+  keep its arity (pandas and polars backends): a selection on an empty unnamed
+  set used to give a set of arity 0.
+- ``copy`` of an empty unnamed relational algebra set (pandas backend) keeps
+  its arity, as the polars backend does: the difference of an empty set and
+  another set, and the union or intersection of an empty set with itself, used
+  to give a set of arity 0 there.
 - Relational algebra: moving a computed column out of a join left the column
   it is computed from in the result, so that a union with another relation
   of the same columns failed.

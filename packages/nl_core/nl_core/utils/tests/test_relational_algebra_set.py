@@ -1,3 +1,4 @@
+import operator
 from typing import AbstractSet, Tuple
 import pytest
 
@@ -163,6 +164,51 @@ def test_relational_algebra_ra_selection(ra_module):
     )
 
     assert ra_module.RelationalAlgebraSet.dum().selection({0: 1}).is_empty()
+
+
+def empty_ternary_set(ra_module):
+    return ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection({0: 1})
+
+
+def test_selection_of_an_empty_set_keeps_its_arity(ra_module):
+    ras = empty_ternary_set(ra_module)
+    assert ras.arity == 3
+    assert ras.selection({0: 1}).arity == 3
+    assert ras.selection_columns({0: 1}).arity == 3
+
+
+@pytest.mark.parametrize("method", ("selection", "selection_columns"))
+def test_selection_of_an_empty_set_is_not_the_set(ra_module, method):
+    source = empty_ternary_set(ra_module)
+    selected = getattr(source, method)({0: 1})
+    selected.add((5, 5, 5))
+    assert source.is_empty()
+    assert source.arity == 3
+
+    source = empty_ternary_set(ra_module)
+    selected = getattr(source, method)({0: 1})
+    source.add((5, 5, 5))
+    assert selected.is_empty()
+    assert selected.arity == 3
+
+
+def test_copy_of_an_empty_set_keeps_its_arity(ra_module):
+    ras = empty_ternary_set(ra_module)
+    assert ras.copy().arity == 3
+
+
+@pytest.mark.parametrize(
+    "operation", (operator.and_, operator.or_, operator.sub),
+    ids=("intersection", "union", "difference")
+)
+def test_operations_with_an_empty_set_keep_its_arity(ra_module, operation):
+    full = ra_module.RelationalAlgebraSet([(3, 4, 5)])
+    same = empty_ternary_set(ra_module)
+    assert operation(same, same).arity == 3
+    other = empty_ternary_set(ra_module)
+    assert operation(empty_ternary_set(ra_module), other).arity == 3
+    assert operation(empty_ternary_set(ra_module), full).arity == 3
+    assert operation(full, empty_ternary_set(ra_module)).arity == 3
 
 
 def test_relational_algebra_ra_selection_columns(ra_module):
