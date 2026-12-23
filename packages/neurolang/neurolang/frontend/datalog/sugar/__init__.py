@@ -529,8 +529,8 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
     aggregations included, in the atoms of the body and as the result of
-    a statistic), and the rule
-    with the atom ``rules_of`` gives in its place; walked by *walker*.
+    a statistic), and the rule with the atom ``rules_of`` gives in its
+    place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas

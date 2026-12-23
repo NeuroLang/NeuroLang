@@ -291,7 +291,7 @@ def test_an_expectation_is_a_value_like_any():
 
 
 def test_the_variance_of_the_normalised_expectation():
-    [(variance, *_)] = _rows(
+    [(variance,)] = _rows(
         "q(v) :- EXPECT_NORM[x * x | roll(x)] = m2, "
         "EXPECT_NORM[x | roll(x)] = m1, (v == (m2 - m1 * m1))"
     )

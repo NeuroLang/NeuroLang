@@ -22,7 +22,9 @@ Unreleased
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
-  merge. A program that reads the result must list it in the head.
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
 
 **Bug fixes:**
 

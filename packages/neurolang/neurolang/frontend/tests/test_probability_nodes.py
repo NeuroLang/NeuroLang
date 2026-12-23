@@ -234,12 +234,24 @@ def test_the_answer_has_the_variables_of_the_head(
     result = nl.execute_datalog_program(program)
     assert tuple(result.columns) == columns
     assert _rounded(result) == _rounded(expected)
+    # equal rows are merged
+    assert len(result) == len(expected)
 
 
 def test_a_rule_keeps_the_variables_of_its_head_only():
     assert rows("q(x, s) :- PROB[pa(x)] = p, (s == (1 - p))") == {
         (x, round(1 - p, 9)) for x, p in FACTS.items()
     }
+
+
+def test_an_aggregate_does_not_group_by_the_result():
+    assert rows("q(count(x)) :- PROB[pa(x)] = p, (p > 0.4)") == {(2,)}
+
+
+@pytest.mark.parametrize("threshold, expected", [(0.2, True), (0.9, False)])
+def test_a_nullary_head(threshold, expected):
+    program = f"ans() :- PROB[pa(1)] = p, (p > {threshold})"
+    assert _builder().execute_datalog_program(program) is expected
 
 
 def test_named_queries_keep_the_variables_of_their_heads():
@@ -260,3 +272,14 @@ def test_a_result_read_by_another_event_is_grouped():
         "ans(m) :- PROB[pa(3)] = n, PROB[w(y, n), pa(y)] = m"
     )
     assert _rounded(result) == _rounded([(FACTS[1],)])
+
+
+def test_the_builder_groups_a_result_read_by_another_event():
+    nl = _builder()
+    nl.add_tuple_set([(1, FACTS[3]), (2, 0.)], name="w")
+    with nl.scope as e:
+        e.q[e.m] = (
+            nl.prob(e.pa[3], e.n)
+            & nl.prob(e.w[e.y, e.n] & e.pa[e.y], e.m)
+        )
+        assert _solved(nl, "q") == _rounded([(FACTS[1],)])
