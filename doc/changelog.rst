@@ -966,6 +966,17 @@ Unreleased
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
   show-ra shows the solver of each query.
 
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
+
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
   the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
@@ -1216,6 +1227,16 @@ Unreleased
   the probabilistic predicates builds no constant.
 
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other raises
+  ``IncompatibleJoinColumnsError``, as their join does: the union of named
+  sets turned the numbers into text and that of unnamed sets raised a
+  ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
