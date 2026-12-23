@@ -1697,6 +1697,9 @@ Unreleased
   tuples of an atom from those of the others.
 
 
+- The free variables of an expression are computed once for each expression
+  object: loading a program asked for them several times for each rule.
+
 v0.1a23 (2026-11-15)
 --------------------
 
