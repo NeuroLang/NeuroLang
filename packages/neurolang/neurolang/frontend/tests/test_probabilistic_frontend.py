@@ -11,6 +11,7 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
@@ -3909,3 +3910,99 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+# Relations and queries of a negated variable that only an atom outside of
+# the negation, or of its conjunction, binds.
+BOUND_OUTSIDE_RELATIONS = {
+    "t": [(.5, "a"), (.3, "b"), (.9, "c")],
+    "tc": [(.5, "a", 1), (.3, "b", 1), (.9, "c", 2)],
+    "rs": [(.5, 2, "b"), (.4, 3, "b"), (.2, 2, "c"), (.7, 2, "d")],
+    "ks": [(.6, 2), (.3, 3), (.8, 4)],
+}
+
+
+def _exists_s(world, x):
+    return any((s, x) not in world["rs"] for (s,) in world["ks"])
+
+
+BOUND_OUTSIDE_QUERIES = [
+    (
+        "ans(x, PROB) :- t(x), ~rs(s, x), ks(s)",
+        lambda w: [(x,) for (x,) in w["t"] if _exists_s(w, x)],
+    ),
+    (
+        "ans(PROB) :- t(x), ks(s), ~rs(s, x)",
+        lambda w: [()] if any(_exists_s(w, x) for (x,) in w["t"]) else [],
+    ),
+    (
+        "ans(x, PROB) :- t(x), ~exists(s; ks(s), ~rs(s, x))",
+        lambda w: [(x,) for (x,) in w["t"] if not _exists_s(w, x)],
+    ),
+    (
+        "ans(x, PROB) :- tc(x, 1), ~rs(s, x), ks(s)",
+        lambda w: [(x,) for x, c in w["tc"] if c == 1 and _exists_s(w, x)],
+    ),
+    (
+        "ans(x, PROB) :- t(x), ~rs(s, x), ks(s), (x != 'b')",
+        lambda w: [(x,) for (x,) in w["t"] if x != "b" and _exists_s(w, x)],
+    ),
+]
+
+
+def _solve_bound_outside(program, probabilistic, **solvers):
+    nl = NeurolangPDL(**solvers)
+    for name, rows in BOUND_OUTSIDE_RELATIONS.items():
+        if name in probabilistic:
+            nl.add_probabilistic_facts_from_tuples(rows, name=name)
+        else:
+            nl.add_tuple_set([row[1:] for row in rows], name=name)
+    res = nl.execute_datalog_program(program)
+    return {
+        tuple(row)[:-1]: tuple(row)[-1] for row in res if tuple(row)[-1] > 0
+    }
+
+
+def _enumerate_bound_outside(answers, probabilistic):
+    rows = [
+        (name, p if name in probabilistic else 1., tuple(row))
+        for name, relation in BOUND_OUTSIDE_RELATIONS.items()
+        for p, *row in relation
+    ]
+    expected = {}
+    for present in itertools.product(*(
+        (True,) if p == 1 else (True, False) for _, p, _ in rows
+    )):
+        world = {name: set() for name in BOUND_OUTSIDE_RELATIONS}
+        weight = 1.
+        for here, (name, p, row) in zip(present, rows):
+            weight *= p if here else 1 - p
+            if here:
+                world[name].add(row)
+        for answer in answers(world):
+            expected[answer] = expected.get(answer, 0) + weight
+    return expected
+
+
+@pytest.mark.parametrize(
+    "probabilistic", [("t", "tc", "rs"), ("rs",), ("t", "tc", "rs", "ks")]
+)
+@pytest.mark.parametrize("program, answers", BOUND_OUTSIDE_QUERIES)
+def test_negated_variable_bound_outside_the_negation(
+    program, answers, probabilistic
+):
+    expected = _enumerate_bound_outside(answers, probabilistic)
+    lifted = dict(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+
+    res = _solve_bound_outside(program, probabilistic)
+    assert res == pytest.approx(expected)
+    # With `ks` uncertain too, the Boolean query is #P-hard.
+    if "ks" in probabilistic and program.startswith("ans(PROB)"):
+        with pytest.raises(NonLiftableException):
+            _solve_bound_outside(program, probabilistic, **lifted)
+    else:
+        res = _solve_bound_outside(program, probabilistic, **lifted)
+        assert res == pytest.approx(expected)

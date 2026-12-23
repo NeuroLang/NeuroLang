@@ -25,7 +25,7 @@ from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
 )
-from ...relational_algebra import str2columnstr_constant
+from ...relational_algebra import Projection, str2columnstr_constant
 from ...relational_algebra.optimisers import join_in_chunks
 from nl_expr.utils.orderedset import OrderedSet
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
@@ -53,6 +53,7 @@ from .helpers import (
     _deterministic_symbols,
     _existential_variables_and_body,
     _functors,
+    _have_the_same_free_variables,
     _is_existential_conjunct,
     _is_negation,
     _union_has_the_same_columns,
@@ -403,7 +404,9 @@ def _separator_projection_plan(
     if split is None:
         return None
     separator, other_variables, inside, outside = split
-    inside_formula = Conjunction(inside)
+    inside_formula = bind_negations(
+        Conjunction(inside), Conjunction(outside), symbol_table
+    )
     plan = _projected_plan(
         add_existentials_except(
             inside_formula,
@@ -427,6 +430,50 @@ def _separator_projection_plan(
     if outside_plans is None:
         return None
     return rap.NaturalJoin(outside_plans[0], plan)
+
+
+def bind_negations(formula, asserted, symbol_table):
+    """`formula`, lifted apart from the conjunction `asserted` with it,
+    conjoined, for the variables of its negations that it does not bind,
+    with the deterministic relation `D` of their values in an atom, or a
+    disjunction of atoms, `A` of `asserted`: `A ∧ ¬N ≡ A ∧ D ∧ ¬N`."""
+    conjuncts = extract_conjuncts(_existential_variables_and_body(formula)[1])
+    negations = tuple(f for f in conjuncts if isinstance(f, Negation))
+    free_variables = extract_logic_free_variables(formula)
+    unbound = free_variables & extract_logic_free_variables(
+        Conjunction(negations)
+    ) - extract_logic_free_variables(
+        Conjunction(tuple(f for f in conjuncts if f not in negations))
+    )
+    domains = ()
+    for binder in extract_conjuncts(
+        _existential_variables_and_body(asserted, True)[1]
+    ):
+        atoms = getattr(binder, "formulas", (binder,))
+        variables = unbound & extract_logic_free_variables(binder)
+        if variables and all(
+            isinstance(getattr(atom, "functor", None), Symbol)
+            for atom in atoms
+        ) and _have_the_same_free_variables(atoms):
+            # Shattering selected rows of a relation, with its columns:
+            # they are among those of the relation.
+            whole = ReplaceExpressionWalker({
+                atom: symbol_table[atom.functor].relation.relation(*atom.args)
+                for atom in atoms
+                if isinstance(symbol_table[atom.functor], Projection)
+            }).walk(binder)
+            domain = _materialised_atom(
+                add_existentials_except(whole, variables),
+                tuple(sorted(variables, key=lambda v: v.name)), symbol_table
+            )
+            if domain is not None:
+                domains += (domain,)
+                unbound = unbound - variables
+    if not domains:
+        return formula
+    return add_existentials_except(
+        Conjunction(domains + conjuncts), free_variables
+    )
 
 
 def _projected_plan(

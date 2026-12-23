@@ -1250,7 +1250,12 @@ Independent negation
       P[Q_1 \land \lnot Q_2] = P[Q_1]\,(1 - P[Q_2]),
 
    computed with ``Difference``: the query is liftable when its positive
-   and negated parts are (see `Correctness of the plans`_). Fink and
+   and negated parts are (see `Correctness of the plans`_). ``Difference``
+   keeping the columns of its left side, a variable of :math:`Q_2` that
+   :math:`Q_1` does not have, and that another atom :math:`A(x)` of the
+   query has, is first bound by the deterministic relation
+   :math:`D = \{x : A(x)\}` (``bind_negations``); the plan is declined
+   when no atom has it. Fink and
    Olteanu study the converse, for queries with negation without repeated
    relations [Fink2014]_ [Fink2016]_.
 
@@ -2200,11 +2205,29 @@ Independent negation
    relation with :math:`A` and its free variables are among those of
    :math:`A`, which the range restriction of the rules, checked when they
    are declared (:func:`~neurolang.datalog.range_restriction.check_range_restriction`),
-   ensures, Lemma 1 gives, for every :math:`\theta`,
+   ensures for a rule but not for the parts of it planned apart, Lemma 1
+   gives, for every :math:`\theta`,
    :math:`P[(A \land \lnot N)\theta] = P[A\theta]\,(1 - P[N\theta])`, which
    ``Difference`` computes, a tuple of :math:`A` absent from the plan of
    :math:`N` having :math:`P[N\theta] = 0`. The query is thus liftable when
    :math:`A` and :math:`N` are.
+
+Variables bound outside of a negation
+   A part :math:`Q \land \lnot N` of a query :math:`A \land Q \land \lnot N`
+   planned apart from the conjunction :math:`A`, by a separator projection
+   or within a negated component, can have a variable :math:`x` of
+   :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
+   (K(u) \land \lnot N(x, u))`. Let :math:`D` have the values of :math:`x`
+   in the tuples of the relation of an atom of :math:`A`, or of the atoms of
+   a disjunction of :math:`A`, a relation whose constants were shattered
+   being replaced by the relation they select rows of. In every possible
+   world :math:`A` implies :math:`D(x)`, :math:`D` being the same in all of
+   them, so that :math:`A \land \lnot N \equiv A \land D \land \lnot N`,
+   and :math:`D \land Q` binds :math:`x`: the subtraction is then that of
+   *Independent negation* or *Negation by subtraction*. :math:`D` being deterministic, it shares no
+   probabilistic relation with the other parts and does not change their
+   independence. A part with a variable that no such atom has is declined
+   (``components_plan``), ``Difference`` having no column for it.
 
 Negation by subtraction
    :math:`A\theta` is the disjoint union of :math:`(A \land N)\theta` and

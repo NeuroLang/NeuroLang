@@ -26,6 +26,7 @@ from ...relational_algebra import (
 from ...relational_algebra.optimisers import join_in_chunks
 from nl_expr.utils.orderedset import OrderedSet
 from ..probabilistic_ra_utils import (
+    NonLiftable,
     is_atom_a_deterministic_relation,
     is_atom_a_probabilistic_choice_relation,
 )
@@ -38,7 +39,10 @@ from ..transforms import add_existentials_except
 
 from .. import dalvi_suciu_lift as _package
 from .connected_components import connected_components
-from .dependent_negations import _are_different_tuples_when_different
+from .dependent_negations import (
+    _are_different_tuples_when_different,
+    bind_negations,
+)
 from .helpers import (
     RTO,
     _existential_variables_and_body,
@@ -226,12 +230,23 @@ def components_plan(
     negative_operation=None,
     unary_negative_operation=None,
 ):
+    components = tuple(map(RTO.walk, components))
+    positive = tuple(c for c in components if not isinstance(c, Negation))
+    # A difference keeps the columns of its left side: it cannot subtract a
+    # negation with a variable that only the rest of the query binds.
+    if positive and not (
+        extract_logic_free_variables(Conjunction(components))
+        <= extract_logic_free_variables(Conjunction(positive))
+    ):
+        return NonLiftable(Conjunction(components))
+
     positive_formulas = []
     negative_formulas = []
     for component in components:
-        component = RTO.walk(component)
         if isinstance(component, Negation):
-            formula = _package.dalvi_suciu_lift(component.formula, symbol_table)
+            formula = _package.dalvi_suciu_lift(bind_negations(
+                component.formula, Conjunction(positive), symbol_table
+            ), symbol_table)
             negative_formulas.append(formula)
         else:
 
