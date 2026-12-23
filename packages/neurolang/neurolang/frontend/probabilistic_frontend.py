@@ -62,6 +62,7 @@ from nl_core.datalog.expression_processing import (
     extract_logic_predicates,
     is_aggregation_rule,
     is_symb_to_const_equality,
+    is_tuple_application,
     reachable_code,
 )
 from nl_core.datalog.magic_sets import (
@@ -1025,7 +1026,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             for rule in iter_implications(symbol_entry)
         ):
             symbol_entry = None
-        if _solved_as_query_rule(head, symbol_entry):
+        if _solved_as_query_rule(head, symbol_entry, query_pred_args):
             is_edb = symbol_entry is None or isinstance(
                 symbol_entry, ir.Constant
             )
@@ -2763,17 +2764,18 @@ def only_constraints(entry):
     )
 
 
-def _solved_as_query_rule(head, symbol_entry) -> bool:
+def _solved_as_query_rule(head, symbol_entry, args) -> bool:
     """
     Return whether a query is solved as a rule of its own.
 
     It is when its predicate is not defined by rules (*symbol_entry* is
-    not a union of rules) or when its *head* computes a term other than
-    a probability, such as the aggregate ``count(s)``.
+    not a union of rules), when its *head* computes a term other than
+    a probability, such as the aggregate ``count(s)``, or when one of its
+    *args* is a computed tuple, which only a rule refuses.
     """
     if not hasattr(symbol_entry, "formulas"):
         return True
-    return _computes_terms(head)
+    return _computes_terms(head) or any(map(is_tuple_application, args))
 
 
 def _computes_terms(head) -> bool:

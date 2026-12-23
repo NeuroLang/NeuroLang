@@ -194,6 +194,13 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         counter = 0
         while stack:
             arg = stack.pop()
+            # a function, unlike a relation, takes a tuple as it is
+            if isinstance(functor, Symbol) and is_tuple_application(arg):
+                raise ForbiddenExpressionError(
+                    "A tuple holding variables is not supported as an "
+                    "argument of an atom: compare it in the body, as "
+                    "t(x), (x == (y, 'b'))"
+                )
             if isinstance(arg, Constant):
                 selections[counter] = arg
             elif arg in named_args:

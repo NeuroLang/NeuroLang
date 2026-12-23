@@ -4177,3 +4177,36 @@ def test_a_tuple_holding_variables_is_refused_in_a_head():
 
     with pytest.raises(ForbiddenExpressionError):
         nl.execute_datalog_program("p((y,'b')) :- v(y)")
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(y) :- v(y), t((y,'b'))",
+        "ans(y) :- t((y,'b'))",
+        "ans(y) :- v(y), ~t((y,'b'))",
+        "p(x) :- t(x)\nans(y) :- p((y,'b'))",
+    ],
+)
+def test_a_tuple_holding_variables_is_refused_in_an_atom(program):
+    """It would match nothing, or give the whole rows."""
+    nl = engine_with_tuples()
+
+    with pytest.raises(ForbiddenExpressionError, match="argument of an atom"):
+        nl.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(y, z) :- r(l, s), contains(s, (y, z))",
+        "ans(y, z) :- r(l, s), v(y), contains(s, (y, z))",
+    ],
+)
+def test_contains_binds_the_variables_of_a_tuple(program):
+    nl = engine_with_tuples()
+    nl.add_tuple_set([("l1", frozenset({("z", "b")}))], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == {("z", "b")}
