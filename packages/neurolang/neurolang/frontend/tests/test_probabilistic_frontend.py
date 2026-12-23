@@ -4115,7 +4115,12 @@ def test_quantified_variables_of_a_false_disjunct(solver):
 
 @pytest.mark.parametrize("probabilistic", [False, True])
 def test_constant_before_a_repeated_variable(probabilistic):
-    nl = NeurolangPDL()
+    """The probabilistic query goes to model counting: the lifted solvers
+    give the right rows without the fix."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+        probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,),
+    )
     rows = [("a", "b", "b"), ("a", "a", "b"), ("c", "c", "c")]
     if probabilistic:
         nl.add_probabilistic_facts_from_tuples(
