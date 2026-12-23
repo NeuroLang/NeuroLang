@@ -4136,3 +4136,25 @@ def test_constant_before_a_repeated_variable(probabilistic):
     res = nl.execute_datalog_program(program)
 
     assert [tuple(row) for row in res] == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        # inv(0) is not computed: the negation drops the row first
+        ("ans(x, z) :- i(x), ~bad(x), (z == inv(x))", {(1, 1.0)}),
+        ("ans(x) :- ~bad(x), (x == 1)", {(1,)}),
+        # a list cannot be in the rows a negation is subtracted from
+        ("ans(x) :- i(x), ~bad(x), (z == lst(x))", {(1,)}),
+    ],
+)
+def test_negation_and_equalities(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_tuple_set([(0,)], name="bad")
+    nl.add_symbol(lambda x: 1 / x, name="inv")
+    nl.add_symbol(lambda x: [x], name="lst")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected

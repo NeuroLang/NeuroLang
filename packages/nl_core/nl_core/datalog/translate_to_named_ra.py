@@ -276,6 +276,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
         output = self.process_positive_formulas(classified_formulas)
 
+        # early, for the equalities not to compute on the rows they drop
         output = self.process_negative_formulas(classified_formulas, output)
 
         while (
@@ -309,6 +310,12 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
                 raise self._untranslatable_conjunction_error(expression)
             output = new_output
 
+        # those of the variables the equalities have bound
+        output = self.process_negative_formulas(classified_formulas, output)
+        if classified_formulas["neg_formulas"]:
+            raise NegativeFormulaNotSafeRangeException(
+                classified_formulas["neg_formulas"][0]
+            )
         return output
 
     @staticmethod
@@ -550,13 +557,16 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         # doubling with each (the previous difference was in both operands)
         positive = output
         named_columns = classified_formulas["named_columns"]
+        to_keep = []
         for neg_formula in classified_formulas["neg_formulas"]:
             neg_cols = TranslateToNamedRA.obtain_negative_columns(neg_formula)
+            if not neg_cols <= named_columns:
+                to_keep.append(neg_formula)
+                continue
             if named_columns > neg_cols:
                 neg_formula = NaturalJoin(positive, neg_formula)
-            elif named_columns != neg_cols:
-                raise NegativeFormulaNotSafeRangeException(neg_formula)
             output = Difference(output, neg_formula)
+        classified_formulas["neg_formulas"] = to_keep
         return output
 
     @staticmethod
