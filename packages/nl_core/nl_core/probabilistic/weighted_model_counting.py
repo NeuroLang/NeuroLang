@@ -385,15 +385,16 @@ class SDDWMCSemiRingSolver(
             n = len(self.symbol_table[symbol].value)
             self.var_count += n
             symbols_seen.add(symbol)
+        # An SDD manager needs a variable: a query without any tuple gets an
+        # unused one, which ``wmc_weights`` makes neutral in every count.
         self.manager = sdd.SddManager(
-            var_count=self.var_count,
+            var_count=max(self.var_count, 1),
             auto_gc_and_minimize=config.getboolean(
                 "PROBABILISTIC_SOLVER", "sdd_minimization"
             ),
         )
         self.symbols_to_literals = dict()
         self.literals_to_symbos = dict()
-        self.var_count = self.manager.var_count()
         self.positive_weights = []
         self._current_var = 1
 
@@ -412,7 +413,13 @@ class SDDWMCSemiRingSolver(
     def wmc_weights(self):
         if len(self.positive_weights) != self.var_count:
             raise NeuroLangException("Not all SDD variables have been used")
-        pos_weights = np.array(self.positive_weights)
+        # pysdd leaves a variable that the weights do not cover at weight 1
+        # for both literals, which doubles every count: the unused variable of
+        # a query without tuples gets the weights 0 (negative) and 1.
+        pos_weights = np.array(
+            self.positive_weights
+            + [1.] * (self.manager.var_count() - self.var_count)
+        )
         return np.r_[
             1 - pos_weights[::-1],
             pos_weights
