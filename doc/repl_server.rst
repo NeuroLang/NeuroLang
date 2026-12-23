@@ -130,8 +130,14 @@ Serving
    console`_).
 ``--host HOST``, ``--port PORT``
    Where it listens: ``127.0.0.1`` by default, this machine only; ``0.0.0.0``
-   for the network.  A port below 1024 needs root, which the service does
-   not have: use a port above, or a reverse proxy.
+   for the network.  A port below 1024 needs root, which the service of a
+   user does not have: use a port above, a reverse proxy, or
+   ``--service-user``.
+``--service-user USER``
+   With ``--daemon install`` or ``reinstall``, as root on Linux: a service
+   of the system running as USER, not root, which may bind a port below
+   1024 (443) and gains no other privilege.  The server's files must be
+   USER's to read, and its folders to write in; the install checks it.
 ``--server-name NAME``
    Without ``--users`` nor ``--password-file``, the server answers only the
    requests sent to (whose ``Host`` is) ``localhost``, ``127.0.0.1``,
