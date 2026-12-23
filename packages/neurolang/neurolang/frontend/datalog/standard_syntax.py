@@ -853,10 +853,7 @@ class DatalogTransformer(Transformer):
 
     def comparison(self, ast):
         operator = Constant(OPERATOR[ast[1].value])
-        right = ast[2]
-        if operator.value is eq:
-            right = tuple_as_application(right)
-        return operator(ast[0], right)
+        return operator(ast[0], ast[2])
 
     def predicate(self, ast):
         if not isinstance(ast, Expression):
@@ -1183,10 +1180,7 @@ class DatalogTransformer(Transformer):
         result = Constant[Tuple[value_types]](
             values, auto_infer_type=False, verify_type=False
         )
-        for v in values:
-            if isinstance(v, Symbol):
-                result._symbols.add(v)
-        return result
+        return tuple_as_application(result)
 
     def pos_int(self, ast):
         return Constant(int((ast[0]).value))

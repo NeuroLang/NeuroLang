@@ -7,7 +7,6 @@ in an ergonomic manner, and attention is paid to their representation
 """
 import operator as op
 from functools import wraps
-from operator import eq
 from types import BuiltinFunctionType
 from typing import (
     AbstractSet,
@@ -118,10 +117,8 @@ class Expression(object):
                 new_args.append(ir.Symbol.fresh())
             elif isinstance(a, Expression):
                 new_args.append(a.expression)
-            elif isinstance(a, (ir.Constant, ir.FunctionApplication)):
-                # an element of a tuple constant, not to be wrapped again.
-                # A Symbol still is: raw, it would reach the functions
-                # applied to the tuple in place of its value
+            elif isinstance(a, ir.Expression):
+                # an element of a tuple constant, not to be wrapped again
                 new_args.append(a)
             elif isinstance(a, tuple):
                 new_tuple = self._translate_tuple(a)
@@ -135,10 +132,7 @@ class Expression(object):
     def _build_tuple_constant(self, new_tuple):
         types = tuple(a.type for a in new_tuple)
         new_tuple = ir.Constant[Tuple[types]](new_tuple, verify_type=False)
-        for v in new_tuple.value:
-            if isinstance(v, ir.Symbol):
-                new_tuple._symbols.add(v)
-        return new_tuple
+        return tuple_as_application(new_tuple)
 
     def __setitem__(
         self,
@@ -325,8 +319,6 @@ def op_bind(op):
         else:
             self_arg = self.expression
         new_args = (self_arg,) + new_args
-        if op is eq:
-            new_args = tuple(map(tuple_as_application, new_args))
         arg_types = [a.type for a in new_args]
         functor = ir.Constant[Callable[arg_types, ir.Unknown]](
             op, auto_infer_type=False

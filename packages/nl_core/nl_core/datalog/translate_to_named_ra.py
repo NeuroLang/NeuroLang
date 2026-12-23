@@ -40,6 +40,7 @@ from ..relational_algebra.optimisers import join_in_chunks
 from ..relational_algebra.relational_algebra import str2columnstr_constant
 from nl_expr.type_system import is_leq_informative
 from ..utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
+from .expression_processing import is_tuple_application
 from .range_restriction import unbound_variables_error
 
 EQ = Constant(eq)
@@ -146,6 +147,19 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
                 n = len(new_arg.value)
                 new_arg = Constant[Tuple[(ColumnStr,) * n]](
                     tuple(ColumnStr(v.name) for v in new_arg.value)
+                )
+                changed |= True
+            elif (
+                expression.functor == CONTAINS
+                and is_tuple_application(new_arg)
+                and all(
+                    isinstance(v, Constant[ColumnStr]) for v in new_arg.args
+                )
+            ):
+                # the columns the elements of the set are exploded into
+                n = len(new_arg.args)
+                new_arg = Constant[Tuple[(ColumnStr,) * n]](
+                    tuple(v.value for v in new_arg.args)
                 )
                 changed |= True
             else:

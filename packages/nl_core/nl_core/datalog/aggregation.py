@@ -52,6 +52,7 @@ from .expression_processing import (
     extract_logic_atoms,
     is_aggregation_predicate,
     is_aggregation_rule,
+    is_tuple_application,
 )
 from .expressions import AggregationApplication, TranslateToLogic
 from .range_restriction import (
@@ -138,6 +139,12 @@ class TranslateToLogicWithAggregation(TranslateToLogic):
                 isinstance(arg, FunctionApplication)
                 and get_generic_type(type(arg)) is FunctionApplication
             ):
+                if is_tuple_application(arg):
+                    raise ForbiddenExpressionError(
+                        "A tuple holding variables is not supported in "
+                        "the head of a rule: build it in the body, as "
+                        "ans(x) :- v(y), (x == (y, 'b'))"
+                    )
                 if (
                     isinstance(arg.functor, Constant)
                     and arg.functor.value in ARITHMETIC_OPERATORS

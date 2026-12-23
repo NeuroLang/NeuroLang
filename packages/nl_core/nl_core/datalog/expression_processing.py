@@ -942,24 +942,22 @@ def as_tuple(*values):
 
 def tuple_as_application(term):
     """*term*, a tuple holding variables being the application of
-    `as_tuple` which builds it.
+    `as_tuple` which builds it. The inner tuples are to be given first.
     """
-    if isinstance(term, Constant[typing.Tuple]) and _is_computed(term):
-        return _as_application(term)
+    if isinstance(term, Constant[typing.Tuple]) and not all(
+        isinstance(element, Constant) for element in term.value
+    ):
+        return Constant(as_tuple)(*term.value)
     return term
 
 
-def _is_computed(term):
-    if isinstance(term, Constant[typing.Tuple]):
-        return any(map(_is_computed, term.value))
-    return not isinstance(term, Constant)
-
-
-def _as_application(term):
-    """The nested tuples too, the function receiving their values."""
-    if isinstance(term, Constant[typing.Tuple]):
-        return Constant(as_tuple)(*map(_as_application, term.value))
-    return term
+def is_tuple_application(term):
+    """Whether *term* is the application of `as_tuple`."""
+    return (
+        isinstance(term, FunctionApplication)
+        and isinstance(term.functor, Constant)
+        and term.functor.value is as_tuple
+    )
 
 
 class SimplifyFlatQuery(SimplifyTruthValuesMixin, RemoveTrivialOperations):

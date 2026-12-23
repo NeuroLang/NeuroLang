@@ -21,7 +21,9 @@ Unreleased
 
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
-- ``x == (y, 'b')``, a tuple holding a variable, never matched.
+- ``x == (y, 'b')``, a tuple holding a variable, never matched.  With the
+  other comparisons, as ``x != (y, 'b')``, and with ``contains``, its
+  variables were not seen either; in the head of a rule, it is now refused.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.

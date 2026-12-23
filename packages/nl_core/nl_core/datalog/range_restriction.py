@@ -35,6 +35,8 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 
+from .expression_processing import is_tuple_application
+
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
 
 
@@ -371,14 +373,18 @@ def _defined_variables(definition, bound, symbol_table):
     binds once the variables in *bound* are bound.
     """
     left, right = definition.args
-    if _function(definition.functor, symbol_table) is contains:
+    is_contains = _function(definition.functor, symbol_table) is contains
+    if is_contains:
         sides = ((left, right),)
     else:
         sides = ((right, left), (left, right))
     defined = set()
     for source, target in sides:
         if (
-            isinstance(target, Symbol)
+            (isinstance(target, Symbol) or (
+                is_contains and is_tuple_application(target)
+                and all(isinstance(a, Symbol) for a in target.args)
+            ))
             and extract_logic_free_variables(source) <= bound
         ):
             defined |= set(extract_logic_free_variables(target))

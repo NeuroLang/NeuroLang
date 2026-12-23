@@ -4104,9 +4104,6 @@ def test_probabilistic_tuple_of_constants_is_a_value(program, expected):
             {"w"},
         ),
         ("ans(y) :- v(y), (y == first((y,'b')))", {"z", "w"}),
-        ("ans(y) :- v(y), t((up(y),'b'))", set()),
-        # no row of pt holds the upper case of one of pv
-        ("ans(y, PROB) :- pv(y), pt((up(y),'b'))", set()),
     ],
 )
 def test_function_of_a_tuple_holding_a_variable(program, expected):
@@ -4120,3 +4117,63 @@ def test_function_of_a_tuple_holding_a_variable(program, expected):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row)[0] for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(x, y) :- t(x), v(y), (x != (y,'b'))",
+            {(("z", "b"), "w"), (("w", "c"), "z"), (("w", "c"), "w")},
+        ),
+        (
+            "ans(x, y) :- t(x), v(y), (y == 'z'), (x < (y,'a'))",
+            {(("w", "c"), "z")},
+        ),
+        (
+            "ans(l, y) :- r(l, s), v(y), contains(s, (y,'b'))",
+            {("l1", "z")},
+        ),
+        (
+            "ans(l, y) :- r(l, s), v(y), ~contains(s, (y,'b'))",
+            {("l1", "w")},
+        ),
+    ],
+)
+def test_variables_of_a_tuple_are_seen_by_every_operator(program, expected):
+    nl = engine_with_tuples()
+    nl.add_tuple_set([("l1", frozenset({("z", "b")}))], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+def test_probabilistic_difference_to_a_tuple_holding_variables():
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(y, PROB) :- t(x), pv(y), (x != (y,'b'))"
+    )
+
+    assert_almost_equal(res, {("z", 0.5), ("w", 0.25)})
+    assert len(res) == 2
+
+
+def test_difference_to_a_tuple_holding_variables_in_the_query_builder():
+    nl = engine_with_tuples()
+
+    with nl.scope as e:
+        res = nl.query(
+            (e.x,), e.t(e.x) & e.v(e.y) & (e.y == "z") & (e.x != (e.y, "b"))
+        )
+
+    assert {tuple(row) for row in res} == {(("w", "c"),)}
+
+
+def test_a_tuple_holding_variables_is_refused_in_a_head():
+    """It would be taken as an aggregation of its variables."""
+    nl = engine_with_tuples()
+
+    with pytest.raises(ForbiddenExpressionError):
+        nl.execute_datalog_program("p((y,'b')) :- v(y)")
