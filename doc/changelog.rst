@@ -19,6 +19,8 @@ Unreleased
 
 **Bug fixes:**
 
+- A constant before a repeated variable, as ``e('a', x, x)``, compared the
+  wrong columns and could give wrong rows.
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), ks(s), ~rs(s, x)``: such a
   variable is now bound in the negation's plan, or the plan declined, also
@@ -49,6 +51,9 @@ Unreleased
 
 **New features:**
 
+- The documentation has a :doc:`benchmarks` page with the history of the
+  timings of ``master``, which now include probabilistic queries solved by
+  lifted inference and by weighted model counting.
 - Probabilistic queries on recursive predicates, as the paths of a graph of
   probabilistic edges, are solved by weighted model counting, as ProbLog does:
   ground once, then solve each strongly connected component of the ground
