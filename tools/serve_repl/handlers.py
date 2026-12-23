@@ -36,14 +36,12 @@ from .service import CHECKOUT, update_check, update
 
 
 def local_page(target: str) -> str:
-    """The page of this site *target* names (``next=``), read as a browser
-    reads an address (``/\\host`` is ``//host``, tabs and line breaks are
-    dropped), else ``/``: never another site's, never a header's end."""
-    if re.search(r"[\x00-\x1f\x7f\\]", target):
+    """The page of this site *target* names (``next=``), else ``/``: never
+    another site's (browsers read ``//host`` and ``/\\host`` as one, and drop
+    tabs and line breaks), never a header's end."""
+    if not re.match(r"/(?!/)", target) or re.search(r"[\x00-\x1f\x7f\\]", target):
         return "/"
-    parts = urllib.parse.urlsplit(urllib.parse.urljoin("https://x/", target))
-    if parts.netloc != "x" or not target.startswith("/"):
-        return "/"
+    parts = urllib.parse.urlsplit(target)
     return urllib.parse.urlunsplit(("", "", parts.path, parts.query, ""))
 
 
