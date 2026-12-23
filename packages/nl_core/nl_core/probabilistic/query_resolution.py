@@ -62,7 +62,11 @@ from .expression_processing import (
     is_within_language_prob_query,
     within_language_succ_query_to_intensional_rule
 )
-from .expressions import Condition, ProbabilisticPredicate
+from .expressions import (
+    CONDITION_ADORNMENT,
+    Condition,
+    ProbabilisticPredicate,
+)
 from .probabilistic_ra_utils import (
     DeterministicFactSet,
     ProbabilisticChoiceSet,
@@ -265,6 +269,24 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         return impl.consequent.probability.functor
 
 
+def _possible_conditions(provset):
+    """The tuples of `provset`, the probabilities of the conditions of a
+    conditional query, of a possible condition: a probability is 0 up to
+    rounding, and a conditional probability given it is undefined."""
+    return ProvenanceAlgebraSet(
+        Selection(
+            provset.relation,
+            Constant(operator.gt)(
+                provset.provenance_column,
+                Constant(config.getfloat(
+                    "PROBABILISTIC_SOLVER", "min_condition_probability"
+                )),
+            ),
+        ),
+        provset.provenance_column,
+    )
+
+
 def solve_within_language_prob_query(
     cpl: CPLogicProgram,
     rule: Implication,
@@ -276,6 +298,8 @@ def solve_within_language_prob_query(
         provset = marg_prob_solver(query, cpl)
     else:
         provset = succ_prob_solver(query, cpl)
+        if getattr(rule.consequent.functor, "adornment", None) == CONDITION_ADORNMENT:
+            provset = _possible_conditions(provset)
     relation = construct_within_language_succ_result(provset, rule)
     return relation
 
@@ -376,9 +400,9 @@ def lift_solve_marg_query(rule, cpl, succ_solver):
     denominator_rule = Implication(
         Symbol.fresh()(*denominator_logic_variables), denominator_antecedent
     )
-    denominator_provset = succ_solver(
+    denominator_provset = _possible_conditions(succ_solver(
         denominator_rule, cpl, run_relational_algebra_solver=False
-    )
+    ))
     query_solver = generate_provenance_query_solver({}, True)
     provset = query_solver.walk(
         Projection(

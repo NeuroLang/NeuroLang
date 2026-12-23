@@ -3909,3 +3909,36 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+@pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
+@pytest.mark.parametrize(
+    "program",
+    [
+        # P[b] = 0 comes out as 5.6e-17 and as -8.9e-17
+        "ans(x, p) :- PROB[r(x) // ~exists(y; c(y))] = p",
+        "ans(p) :- PROB[r(x) // ~exists(x, v; d(x, v))] = p",
+        "ans(x, p) :- PROB[r(x) // r('a'), ~r('a')] = p",
+        "ans(x, PROB) :- r(x) // (r('a'), ~r('a'))",
+    ],
+)
+def test_impossible_condition_gives_no_row(program, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a"), (.2, "b"), (.7, "x")], name="c"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a", 1), (.2, "a", 2), (.3, "b", 1), (.4, "b", 2)], name="d"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
