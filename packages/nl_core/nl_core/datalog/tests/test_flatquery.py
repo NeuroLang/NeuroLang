@@ -29,6 +29,7 @@ P = Symbol("P")
 R = Symbol("R")
 Z = Symbol("Z")
 Q = Symbol("Q")
+S = Symbol("S")
 x = Symbol("x")
 y = Symbol("y")
 z = Symbol("z")
@@ -124,6 +125,23 @@ def test_flatten_with_top_level_disjunction():
     assert Z(x) in result.formulas
 
 
+def test_flatten_query_that_is_a_disjunction():
+    """The disjunction in a query, as ``f(x) or g(x)`` through the Python
+    API, is that of the rules of a predicate with each as a disjunct."""
+    code = Union(
+        (
+            Implication(Q(x), P(x)),
+            Implication(Q(y), Conjunction((Z(y), S(y)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    query = Disjunction((P(x), Conjunction((Z(x), S(x)))))
+    result = flatten_query(query, TestDatalogProgram())
+    assert isinstance(result, Conjunction)
+    assert result == flatten_query(Q(x), program)
+
+
 def test_flatten_with_2nd_level_disjunction():
     code = Union(
         (
@@ -204,6 +222,38 @@ def test_flatten_query_not_reaching_the_recursive_predicate():
     program = TestDatalogProgram()
     program.walk(code)
     assert flatten_query(Q(x), program) == Conjunction((Z(x),))
+
+
+def test_flatten_declines_the_recursive_predicates_which_are_not_opaque():
+    code = Union(
+        (
+            Implication(R(x), Conjunction((P(x, y), R(y)))),
+            Implication(Q(x), Conjunction((Z(x), Q(x), P(x, x)))),
+            Implication(S(x), Conjunction((R(x), Q(x)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    assert flatten_query(R(x), program, {R}) == Conjunction((R(x),))
+    with pytest.raises(RecursiveProgramError):
+        flatten_query(S(x), program, {R})
+    assert flatten_query(S(x), program, {R, Q}) == Conjunction((R(x), Q(x)))
+
+
+def test_flatten_ignores_the_recursion_below_an_opaque_predicate():
+    T = Symbol("T")
+    code = Union(
+        (
+            Implication(T(x), Conjunction((P(x, y), T(y)))),
+            Implication(R(x), T(x)),
+            Implication(S(x), Conjunction((R(x), Z(x)))),
+        )
+    )
+    program = TestDatalogProgram()
+    program.walk(code)
+    assert flatten_query(S(x), program, {R}) == Conjunction((R(x), Z(x)))
+    with pytest.raises(RecursiveProgramError, match="T"):
+        flatten_query(S(x), program)
 
 
 def test_flatten_non_recursive_views_deeper_than_the_walker_can_go(
