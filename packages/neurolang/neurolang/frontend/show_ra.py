@@ -35,12 +35,7 @@ from nl_expr.logic.transformations import RemoveDuplicatedConjunctsDisjuncts
 from nl_core.probabilistic.expression_processing import (
     is_within_language_prob_query,
 )
-from nl_core.probabilistic.expressions import (
-    CONDITION_ADORNMENT,
-    JOINT_ADORNMENT,
-    Condition,
-    ProbabilisticQuery,
-)
+from nl_core.probabilistic.expressions import Condition, ProbabilisticQuery
 from nl_core.probabilistic.query_resolution import (
     build_probabilistic_program,
     solve_within_language_prob_query,
@@ -192,7 +187,7 @@ def conditional_division_names(rule):
     for formula in formulas:
         functor = getattr(formula, "functor", None)
         if isinstance(functor, AdornedSymbol) and functor.adornment in (
-            JOINT_ADORNMENT, CONDITION_ADORNMENT
+            "cond_num", "cond_den"
         ):
             for argument in formula.args:
                 roles[argument] = functor.adornment
@@ -219,8 +214,8 @@ def _division_names(formula, roles):
     result = formula.args[0]
     numerator, denominator = formula.args[1].args
     if (
-        roles.get(numerator) != JOINT_ADORNMENT
-        or roles.get(denominator) != CONDITION_ADORNMENT
+        roles.get(numerator) != "cond_num"
+        or roles.get(denominator) != "cond_den"
         or not all(
             isinstance(symbol, Symbol) and _FRESH_NAME.match(symbol.name)
             for symbol in (result, numerator, denominator)
@@ -243,7 +238,7 @@ def conditional_parts(rule, queries):
     functor = rule.consequent.functor
     if not (
         isinstance(functor, AdornedSymbol)
-        and functor.adornment in (JOINT_ADORNMENT, CONDITION_ADORNMENT)
+        and functor.adornment in ("cond_num", "cond_den")
     ):
         return None
     parts = _conditional_parts_by(functor, queries, lambda f: f.expression)
@@ -252,7 +247,7 @@ def conditional_parts(rule, queries):
         parts = _conditional_parts_by(functor, queries, _unadorned_name)
     if len(parts) != 2:
         return None
-    return parts[JOINT_ADORNMENT], parts[CONDITION_ADORNMENT]
+    return parts["cond_num"], parts["cond_den"]
 
 
 _MAGIC_ADORNMENT = re.compile(r"(\^[bf]+)?_\d+$")
@@ -270,7 +265,7 @@ def _conditional_parts_by(functor, queries, key):
         other = query.consequent.functor
         if (
             isinstance(other, AdornedSymbol)
-            and other.adornment in (JOINT_ADORNMENT, CONDITION_ADORNMENT)
+            and other.adornment in ("cond_num", "cond_den")
             and key(other) == key(functor)
         ):
             parts[other.adornment] = query

@@ -4173,7 +4173,7 @@ def test_condition_of_small_probability_keeps_its_rows(program):
         "ans(x, p) :- PROB[r(x) // h('a'), g('a')] = p",
     ],
 )
-def test_dropped_positive_condition_is_logged(program, caplog):
+def test_negated_condition_within_the_tolerance_gives_no_row(program):
     nl = NeurolangPDL()
     nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.5, "b")], name="r")
     nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="f")
@@ -4182,4 +4182,3 @@ def test_dropped_positive_condition_is_logged(program, caplog):
     res = nl.execute_datalog_program(program)
 
     assert len(res) == 0
-    assert "rounding of an impossible one" in caplog.text

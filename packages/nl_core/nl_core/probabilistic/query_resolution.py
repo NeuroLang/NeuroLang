@@ -298,17 +298,6 @@ def _has_negation(rule, cpl):
     )
 
 
-def _is_above(probability, tolerance):
-    if probability > tolerance:
-        return True
-    if probability > 0:
-        LOG.warning(
-            "No conditional probability given a condition of probability "
-            "%s, taken for the rounding of an impossible one", probability
-        )
-    return False
-
-
 def _possible_conditions(provset, rule, cpl):
     """The tuples of `provset`, the probabilities of the conditions of a
     conditional query, of a possible condition, given which alone a
@@ -322,9 +311,7 @@ def _possible_conditions(provset, rule, cpl):
     return ProvenanceAlgebraSet(
         Selection(
             provset.relation,
-            Constant(_is_above)(
-                provset.provenance_column, Constant(tolerance)
-            ),
+            GT(provset.provenance_column, Constant(tolerance)),
         ),
         provset.provenance_column,
     )
