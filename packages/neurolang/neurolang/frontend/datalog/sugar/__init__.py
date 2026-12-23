@@ -541,7 +541,11 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         if isinstance(atom, FunctionApplication)
         for arg in atom.args
         if isinstance(arg, Symbol)
-    } | {f.result for f in formulas if isinstance(f, EventStatistic)}
+    } | {
+        f.result
+        for f in formulas
+        if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
+    }
     rules, atoms = [], []
     for node in formulas:
         if isinstance(node, node_class):

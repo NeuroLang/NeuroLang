@@ -608,7 +608,11 @@ class DatalogTransformer(Transformer):
             isinstance(f, Expectation)
             for f in getattr(main.antecedent, "formulas", ())
         ):
-            answer = head if aggregation else main.consequent
+            answer = head.functor(*(
+                Symbol.fresh()
+                if isinstance(arg, AggregationApplication) else arg
+                for arg in head.args
+            ))
             fresh_pred_sym = Symbol.fresh()
             formulas[-1] = Implication(
                 fresh_pred_sym(*main.consequent.args), main.antecedent

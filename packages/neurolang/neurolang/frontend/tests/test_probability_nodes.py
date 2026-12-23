@@ -248,6 +248,21 @@ def test_an_aggregate_does_not_group_by_the_result():
     assert rows("q(count(x)) :- PROB[pa(x)] = p, (p > 0.4)") == {(2,)}
 
 
+def test_an_aggregate_query_with_a_statistic():
+    result = _builder().execute_datalog_program(
+        "ans(count(x)) :- PROB[pa(x)] = p, (p > 0.4)"
+    )
+    assert _rounded(result) == {(2,)}
+
+
+def test_constant_results_of_statistics():
+    # pb(1) has probability 0.4, not 1
+    nl = _builder()
+    nl.execute_datalog_program("q(p) :- PROB[pa(1)] = p, PROB[pb(1)] = 1")
+    # an empty relation is not in the solution
+    assert "q" not in nl.solve_all()
+
+
 @pytest.mark.parametrize("threshold, expected", [(0.2, True), (0.9, False)])
 def test_a_nullary_head(threshold, expected):
     program = f"ans() :- PROB[pa(1)] = p, (p > {threshold})"

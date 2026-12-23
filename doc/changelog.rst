@@ -28,6 +28,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,
