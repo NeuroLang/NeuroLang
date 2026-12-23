@@ -1,4 +1,5 @@
 import operator
+from collections import namedtuple
 from typing import AbstractSet, Tuple
 
 import numpy
@@ -66,6 +67,29 @@ def test_selection(R1):
     sol = RelationalAlgebraSolver().walk(s).value
 
     assert sol == R1.selection({0: 0})
+
+
+@pytest.mark.parametrize(
+    "backend, value",
+    [
+        ("pandas", ("z", "b")),
+        ("polars", ("z", "b")),
+        # polars compares a namedtuple as a struct, not as these lists
+        ("pandas", namedtuple("Pair", "first second")("z", "b")),
+    ],
+)
+def test_selection_by_a_tuple_of_constants(backend, value):
+    module = pytest.importorskip(
+        f"nl_core.utils.relational_algebra_set.{backend}"
+    )
+    rows = [(("z", "b"),), (("w", "c"),)]
+    relation = C_[AbstractSet](module.RelationalAlgebraSet(rows))
+
+    res = RelationalAlgebraSolver().walk(
+        Selection(relation, eq_(C_(ColumnInt(0)), C_(value)))
+    ).value
+
+    assert len(res) == 1
 
 
 def test_selection_columns(R1):

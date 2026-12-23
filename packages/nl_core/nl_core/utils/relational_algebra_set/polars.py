@@ -203,6 +203,14 @@ def _vertical_concat(frames):
     return pl.concat(frames, how="vertical")
 
 
+def _equal_to(column, value):
+    """Which elements of *column* are *value*."""
+    if isinstance(value, tuple) and not column.dtype.is_nested():
+        # == would compare the column with the tuple's elements, row by row
+        return pl.repeat(False, len(column), dtype=pl.Boolean, eager=True)
+    return column == value
+
+
 def _has_sentinel(df):
     if df is None:
         return False
@@ -349,9 +357,9 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             for col_name, val in zip(self.columns, element):
                 col = eager[:, str(col_name)]
                 if mask is None:
-                    mask = (col == val)
+                    mask = _equal_to(col, val)
                 else:
-                    mask = mask & (col == val)
+                    mask = mask & _equal_to(col, val)
             return mask.any()
         except NotImplementedError:
             # Object type comparision not supported by Polars, fall back
@@ -484,14 +492,14 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             col_series = eager[:, col_name]
             mask = col_series.map_elements(value, return_dtype=pl.Boolean)
         else:
-            mask = eager[:, col_name] == value
+            mask = _equal_to(eager[:, col_name], value)
         for col, value in it:
             col_name = str(col)
             if callable(value):
                 col_series = eager[:, col_name]
                 sub_mask = col_series.map_elements(value, return_dtype=pl.Boolean)
             else:
-                sub_mask = eager[:, col_name] == value
+                sub_mask = _equal_to(eager[:, col_name], value)
             mask = mask & sub_mask
         return mask
 
@@ -1890,9 +1898,9 @@ class RelationalAlgebraSet(
             for i, val in enumerate(value):
                 col = eager[:, str(i)]
                 if mask is None:
-                    mask = (col == val)
+                    mask = _equal_to(col, val)
                 else:
-                    mask = mask & (col == val)
+                    mask = mask & _equal_to(col, val)
             if mask.any():
                 self._container = eager.filter(~mask).lazy()
         except KeyError:

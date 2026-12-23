@@ -4094,3 +4094,29 @@ def test_probabilistic_tuple_of_constants_is_a_value(program, expected):
     assert sorted(map(repr, probabilities)) == sorted(map(repr, expected))
     for value, probability in expected.items():
         assert np.isclose(probabilities[value], probability)
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(y) :- v(y), v(z), (z == 'w'), (y == first((z,'b')))",
+            {"w"},
+        ),
+        ("ans(y) :- v(y), (y == first((y,'b')))", {"z", "w"}),
+        ("ans(y) :- v(y), t((up(y),'b'))", set()),
+        # no row of pt holds the upper case of one of pv
+        ("ans(y, PROB) :- pv(y), pt((up(y),'b'))", set()),
+    ],
+)
+def test_function_of_a_tuple_holding_a_variable(program, expected):
+    nl = engine_with_tuples()
+    nl.add_symbol(lambda t: t[0], name="first")
+    nl.add_symbol(lambda s: s.upper(), name="up")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, ("z", "b")), (0.25, ("w", "c"))], name="pt"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row)[0] for row in res} == expected

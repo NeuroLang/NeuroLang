@@ -1961,12 +1961,15 @@ def test_discard_does_not_change_a_frozen_copy(ra_module):
     assert hash(frozen) == before
 
 
-def test_a_tuple_is_not_compared_as_a_column():
+def test_a_tuple_is_not_compared_as_a_column(ra_module):
     # as many rows as the tuple has elements
-    ras = pandas.RelationalAlgebraSet([("z",), ("w",)])
+    ras = ra_module.RelationalAlgebraSet([("z",), ("w",)])
     value = ("z", "w")
 
     assert (value,) not in ras
     assert len(ras.selection({0: value})) == 0
     ras.discard((value,))
     assert len(ras) == 2
+
+    pairs = ra_module.RelationalAlgebraSet([(1, "z"), (2, "w")])
+    assert len(pairs.selection({0: 1, 1: value})) == 0

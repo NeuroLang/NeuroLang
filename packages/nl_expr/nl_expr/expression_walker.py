@@ -424,9 +424,9 @@ class ReplaceExpressionsByValues(ExpressionWalker):
         value = constant_tuple.value
         if len(value) > 0 and isinstance(value[0], (Expression, tuple)):
             value = constant_tuple.value
-            value = type(value)(
-                self.walk(expression) for expression in constant_tuple.value
-            )
+            values = (self.walk(expression) for expression in value)
+            # a namedtuple takes its elements one by one, _make all at once
+            value = getattr(value, "_make", type(value))(values)
         return value
 
     @add_match(Constant[typing.Iterable])
