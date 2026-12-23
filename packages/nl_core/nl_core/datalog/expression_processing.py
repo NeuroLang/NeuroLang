@@ -215,8 +215,13 @@ def extract_logic_free_variables(expression):
         OrderedSet
             set of all free variables in the expression.
     """
-    translator = TranslateToDatalogSemantics()
-    datalog_code = translator.walk(expression)
+    if not isinstance(expression, Expression):  # a tuple of them
+        return _datalog_free_variables(expression)
+    return expression.computed_once(_datalog_free_variables).copy()
+
+
+def _datalog_free_variables(expression):
+    datalog_code = TranslateToDatalogSemantics().walk(expression)
     return elp.extract_logic_free_variables(datalog_code)
 
 
