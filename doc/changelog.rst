@@ -40,6 +40,9 @@ Unreleased
   another rule could lose rows.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused.
+- A variable that only occurs in negated formulas, as ``y`` in
+  ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
+  is solved.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 

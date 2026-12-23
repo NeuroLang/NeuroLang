@@ -16,6 +16,7 @@ import inspect
 from operator import contains, eq
 
 from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
     NeuroLangException,
     UnboundVariablesError,
     PredicateArityError,
@@ -68,6 +69,8 @@ def check_range_restriction(rule, symbol_table=None, query=False):
     ------
     UnboundVariablesError
         If a variable of the body is not bound.
+    NegativeFormulaNotSafeRangeException
+        If a variable of a negated literal is not bound.
     WrongArgumentsInPredicateError
         If a function of the body is applied to arguments its signature
         does not take.
@@ -79,13 +82,31 @@ def check_range_restriction(rule, symbol_table=None, query=False):
     functor = rule.consequent.functor
     if functor.is_fresh and not query:
         return
+    exempt = () if query else extract_logic_free_variables(rule.consequent)
     error = unbound_variables_error(
         rule.antecedent, symbol_table,
-        rule=None if query else functor.name, query=query,
-        exempt=() if query else extract_logic_free_variables(rule.consequent),
+        rule=None if query else functor.name, query=query, exempt=exempt,
     )
     if error is not None:
         raise error
+    _check_negations(rule.antecedent, symbol_table, exempt)
+
+
+def _check_negations(body, symbol_table, exempt):
+    """
+    Raise an error if a variable of a negated literal of *body* is not
+    bound by the positive literals, see :func:`check_range_restriction`.
+    """
+    literals = tuple(
+        (literal, _classify(literal, symbol_table))
+        for literal in _literals(body)
+    )
+    bound = _bound_variables(literals, symbol_table, exempt)
+    for literal, _ in literals:
+        if isinstance(literal, Negation) and not (
+            extract_logic_free_variables(literal) <= bound
+        ):
+            raise NegativeFormulaNotSafeRangeException(_renderer()(literal))
 
 
 def unbound_head_variables_error(rule, query=False):
@@ -128,8 +149,8 @@ def unbound_variables_error(
     """
     Return the error describing the unbound variables of *body*.
 
-    Variables that only occur in negated formulas are left to the
-    checks of negation, see
+    Variables that only occur in negated formulas are not reported here
+    but by :func:`check_range_restriction`, see
     :class:`~neurolang.exceptions.NegativeFormulaNotSafeRangeException`.
 
     Parameters
@@ -202,6 +223,10 @@ def _literals(formula):
             yield from _literals(subformula)
     elif isinstance(formula, ExistentialPredicate):
         yield from _literals(formula.body)
+    elif isinstance(formula, Negation) and isinstance(
+        formula.formula, Negation
+    ):
+        yield from _literals(formula.formula.formula)
     else:
         yield formula
 

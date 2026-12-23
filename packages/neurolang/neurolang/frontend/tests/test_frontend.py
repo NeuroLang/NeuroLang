@@ -1057,13 +1057,32 @@ def test_variable_defined_from_head_variable_bound_by_query_constant(
     assert res.to_unnamed() == {("s1",)}
 
 
-def test_variables_only_in_negations_left_to_negation_check():
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+        "ans(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+    ],
+)
+def test_variables_only_in_negations_refused_when_written(program):
     nl = _voxel_engine(frontend.NeurolangDL)
-    nl.execute_datalog_program(
-        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)"
-    )
     with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
-        nl.execute_datalog_program("ans(i) :- p(i)")
+        nl.execute_datalog_program(program)
+
+
+def test_variable_under_a_double_negation_is_bound():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    res = nl.execute_datalog_program(
+        "ans(s) :- ~(~peak_reported(i, j, k, s))"
+    )
+    assert res.to_unnamed() == {("s1",), ("s2",)}
+
+
+def test_head_variable_only_in_negation_refused_when_solved():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    nl.execute_datalog_program("p(i, j, k) :- ~voxel(i, j, k)")
+    with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
+        nl.execute_datalog_program("ans(i) :- p(i, j, k)")
 
 
 @ENGINES
