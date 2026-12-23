@@ -176,22 +176,24 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         projections = list()
         selections = dict()
         selection_columns = dict()
-        stack = list(reversed(expression.args))
-        counter = 0
-        while stack:
-            arg = stack.pop()
+        for counter, arg in enumerate(expression.args):
             if isinstance(arg, Constant):
                 selections[counter] = arg
             elif arg in named_args:
-                selection_columns[counter] = named_args.index(arg)
+                selection_columns[counter] = projections[
+                    named_args.index(arg)
+                ].value
             elif isinstance(arg, FunctionApplication):
-                stack += list(reversed(arg.args))
+                raise ForbiddenExpressionError(
+                    "An atom of a relation cannot hold an expression: name "
+                    "its value with a variable and compare it in the body, "
+                    "e.g. n(x, y), (y == x + 1) instead of n(x, x + 1)"
+                )
             else:
                 projections.append(
                     Constant[ColumnInt](counter, verify_type=False)
                 )
                 named_args.append(arg)
-            counter += 1
         in_set = self.generate_ra_expression(
             functor,
             selections,

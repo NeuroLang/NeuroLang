@@ -1,5 +1,7 @@
 import multiprocessing
+import random
 from collections import namedtuple
+from itertools import product
 from operator import add, contains
 from typing import AbstractSet, Callable, Tuple
 from unittest.mock import patch
@@ -13,6 +15,7 @@ from ... import frontend
 from nl_core.datalog import DatalogProgram, Fact, Implication
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedProgramError,
     WrongArgumentsInPredicateError,
@@ -1924,3 +1927,42 @@ def test_aggregate_a_variable_of_a_region_point(frontend_class):
     )
 
     assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}
+
+
+@pytest.mark.parametrize("arity", (3, 4))
+def test_every_pattern_of_constants_and_repeated_variables(arity):
+    values = ("a", "b", "c")
+    rows = random.Random(0).sample(
+        list(product(values, repeat=arity)), 3 ** arity // 3
+    )
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set(rows, name="e")
+
+    for pattern in product(("'a'", "x", "y", "z", "w"), repeat=arity):
+        names = [term for term in dict.fromkeys(pattern) if term != "'a'"]
+        # Each pattern once: its variables are named in order of appearance.
+        if not names or names != ["x", "y", "z", "w"][:len(names)]:
+            continue
+        head = ", ".join(names)
+        expected = set()
+        for row in rows:
+            value = {"'a'": "a"}
+            if all(value.setdefault(t, v) == v for t, v in zip(pattern, row)):
+                expected.add(tuple(value[name] for name in names))
+
+        res = nl.execute_datalog_program(
+            f"ans({head}) :- e({', '.join(pattern)})"
+        )
+
+        assert {tuple(row) for row in res} == expected, pattern
+
+
+@pytest.mark.parametrize(
+    "atom", ("n(1, x, x + 1)", "n(x, x + 1, x + 1)")
+)
+def test_expression_inside_an_atom_is_refused(atom):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, 1, 2)], name="n")
+
+    with pytest.raises(ForbiddenExpressionError, match="expression"):
+        nl.execute_datalog_program(f"ans(x) :- {atom}")
