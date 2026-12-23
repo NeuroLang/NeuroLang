@@ -362,39 +362,43 @@ def test_failures_are_shared(app, shared):
 
 
 @pytest.mark.parametrize("turns, kept", [
-    (5, ["Which studies mention pain?", "Only the first"]),
-    (1, ["Only the first"]),
+    (2, [
+        "Which studies mention pain?", "Only the first", "Count them",
+    ]),
+    (1, ["Which studies mention pain?", "Count them"]),
 ])
 def test_refinements_are_a_conversation(app, turns, kept):
-    app.assistant._config = app.assistant.config()
-    app.assistant._config.assistant.history_turns = turns
-    client = script(app, ASKED, ASKED, ASKED, ASKED)
+    app.assistant.config().assistant.history_turns = turns
+    client = script(app, ASKED, ASKED, ASKED, ASKED, ASKED)
     events = []
     app.agent_events = events.append
-    app._run_line(".ask --icl Which studies mention pain?")
-    app._run_line(".ask --icl --refine Only the first")
-    app._run_line(".ask --icl --refine Count them")
+    app.run_batch([".ask --icl Which studies mention pain?"])
+    app.run_batch([".ask --icl --refine Only the first"])
+    app.run_batch([".ask --icl --refine Count them"])
+    app.run_batch([".ask --icl --refine Sort them"])
     assert not app.failed
     asks = [e for e in events if e["event"] == "ask"]
     assert [e["earlier"] for e in asks] == [
-        [], ["Which studies mention pain?"], kept
+        [],
+        ["Which studies mention pain?"],
+        ["Which studies mention pain?", "Only the first"],
+        kept,
     ]
     message = client.requests[-1]["messages"][1]["content"]
-    assert "# Previous question\nOnly the first" in message
-    assert ("# Earlier turn\nWhich studies mention pain?" in message) == (
-        turns > 1
-    )
+    assert "# Earlier turn\nWhich studies mention pain?" in message
+    assert "# Previous question\nCount them" in message
+    assert ("# Earlier turn\nOnly the first" in message) == (turns > 1)
     # a new question starts a new conversation
-    app._run_line(".ask --icl Which studies mention fear?")
+    app.run_batch([".ask --icl Which studies mention fear?"])
     assert app.assistant.earlier == ()
 
 
 def test_a_follow_up_without_a_query_keeps_the_conversation(app):
     script(app, ASKED, "I cannot.", ASKED)
-    app._run_line(".ask --icl Which studies mention pain?")
-    app._run_line(".ask --icl --refine Only the unknown ones")
+    app.run_batch([".ask --icl Which studies mention pain?"])
+    app.run_batch([".ask --icl --refine Only the unknown ones"])
     app.failed = False
-    app._run_line(".ask --icl --refine Count them")
+    app.run_batch([".ask --icl --refine Count them"])
     assert not app.failed
     message = app.assistant.client.requests[-1]["messages"][1]["content"]
     assert "# Previous question\nWhich studies mention pain?" in message

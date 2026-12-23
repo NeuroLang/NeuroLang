@@ -103,7 +103,6 @@ function hideSummary() {
 }
 function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
   if (!valid || !(explanation || reads || question)) return hideSummary();
-  $("follow-up").hidden = true; // only for the answer just given (see the agent's "done")
   $("summary-question").textContent = question ? `Asked: ${question}` : "";
   $("summary-text").textContent = out ? "" : explanation ?? "";
   $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
@@ -169,13 +168,16 @@ setInterval(() => {
   tickWaiting(liveLog);
 }, 1000);
 const html = (markup) => Object.assign(document.createElement("div"), { innerHTML: markup }); // rich escapes its text
+let followingUp = false; // the statement running is a line added under an answer
 const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
   showBrainControls();
   if (!busy) {
     $("stop").hidden = true;
-    input.focus();
+    // After a follow-up, the next line is typed where it was.
+    (followingUp && !$("follow-up").hidden ? $("refine-line") : input).focus();
+    followingUp = false;
   }
 };
 
@@ -471,6 +473,7 @@ function showAsked() {
 function useAsked(entry) {
   putQuery(entry.query);
   showSummary({ valid: true, explanation: entry.explanation, out_of_steps: entry.out_of_steps }, entry.question);
+  $("follow-up").hidden = true; // the conversation is that of the last answer
   input.focus();
 }
 
@@ -581,6 +584,7 @@ function serverAssistant(ready, ownKey, assistants = [], chosen = "") {
   Object.assign($("ask-run"), { title: ready ? "" : "Add an API key to use the assistant" }).classList.toggle("ghost", !ready);
   $("explain").hidden = !ready;
   $("refine-run").hidden = !ready;
+  if (!ready) $("follow-up").hidden = true;
   $("ask-note").hidden = false;
   if (ready) {
     $("ask-note").textContent = `Asking uses the AI assistant ${ownKey ? "set for you on this server, unless you give your own API key" : "your admin set for you"}.`;
@@ -650,7 +654,10 @@ let tabId = null;
 // The engine to run, from the page's address: ?engine=NAME.
 function start({ restore = null } = {}) {
   lastTables = [];
-  if (!restore) session.replace([]); // a new engine has none of the rules
+  if (!restore) {
+    session.replace([]); // a new engine has none of the rules
+    $("follow-up").hidden = true; // nor the conversation
+  }
   rerun = null; // a stop, a restart, end what ran again
   worker?.terminate();
   const params = new URLSearchParams(location.search);
@@ -1276,11 +1283,14 @@ const ask = (options = "", box = question) => {
   if (!text) return;
   if (!assistantReady && !$("key").hidden) return openKey(); // without an assistant, Ask goes to the key
   run(`.ask ${options}${text}`);
+  return true;
 };
 // Refine changes the last query, with what happened to it, for the question.
 $("refine-run").addEventListener("click", () => ask("--refine "));
 // The line under an answer goes on with its conversation.
-const followUp = () => ask("--refine ", $("refine-line"));
+const followUp = () => {
+  if (ask("--refine ", $("refine-line"))) followingUp = true;
+};
 $("refine-line-run").addEventListener("click", followUp);
 $("refine-line").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.isComposing) {

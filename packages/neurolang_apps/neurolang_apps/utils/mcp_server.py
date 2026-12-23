@@ -682,6 +682,7 @@ class McpSession:
             question, result, ProviderConfig("mcp", "command", "client"),
             "react",
         )
+        app.assistant.earlier = ()
         app.assistant.last_ran = app.last_query
         answer.outcome = run_outcome(app)
         answer.tables = [

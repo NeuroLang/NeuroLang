@@ -429,19 +429,31 @@ def repair_prompt(query: str, error: str, language: str) -> str:
     )
 
 
+def conversation(question: str, previous=None) -> list:
+    """
+    Return the known questions of the conversation that *previous* (see
+    :class:`~.agent.Previous`) ends, oldest first, with *question* last.
+    """
+    turns = (*previous.earlier, previous) if previous else ()
+    return [*(turn.question for turn in turns if turn.question), question]
+
+
 def in_conversation(question: str, previous=None) -> str:
     """
     Return *question* preceded by those asked before it in the
-    conversation that *previous* (see :class:`~.agent.Previous`) ends,
-    or as it is if none is known.
+    conversation (see :func:`conversation`), saying which to answer, or
+    as it is if none is known.
     """
-    turns = (*previous.earlier, previous) if previous else ()
-    asked = [f"- {turn.question}" for turn in turns if turn.question]
-    if not asked:
+    questions = conversation(question, previous)
+    if len(questions) == 1:
         return question
-    return "\n".join(
-        ["Asked before, in order:", *asked, f"Then: {question}"]
-    )
+    return "\n".join([
+        "Questions of the conversation, in order:",
+        *(f"- {asked}" for asked in questions),
+        "Answer the last one. The conditions of the earlier ones still "
+        "hold unless it changes them; ignore them if it is unrelated "
+        "to them.",
+    ])
 
 
 def refinement_request(question: str, previous, language: str) -> str:

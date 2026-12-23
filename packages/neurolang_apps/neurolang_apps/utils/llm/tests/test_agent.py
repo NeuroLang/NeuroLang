@@ -790,8 +790,9 @@ def test_a_refinement_is_given_the_turns_of_the_conversation(nl):
     # the check judges the answer against the whole conversation
     judged = react.client.requests[-1]["messages"][-1]["content"]
     assert (
-        "Asked before, in order:\n- Which studies mention pain?\n"
-        "- Only those with a peak\nThen: Now sort them"
+        "Questions of the conversation, in order:\n"
+        "- Which studies mention pain?\n- Only those with a peak\n"
+        "- Now sort them\nAnswer the last one."
     ) in judged
 
 

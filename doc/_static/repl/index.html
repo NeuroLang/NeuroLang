@@ -164,7 +164,7 @@
   body[data-busy] .asked-actions button { pointer-events: none; opacity: .4; }
   #summary-question:empty { display: none; }
   #summary-question, .asked-question { white-space: pre-line; } /* a line for each turn of the conversation */
-  #follow-up { display: flex; gap: .5rem; margin-top: .5rem; }
+  #follow-up { display: flex; gap: .5rem; }
   #refine-line { flex: 1; min-width: 0; }
   /* The assistant found no query: said where the question is, with what to try. */
   #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: 4.5rem; }
@@ -629,11 +629,11 @@
           <p id="summary-text"></p>
           <p id="summary-reads" class="note"></p>
           <p id="summary-warning" class="agent-bad" role="alert"></p>
-          <div id="follow-up" hidden>
-            <input id="refine-line" autocomplete="off" aria-label="Add a line to the question, to refine the query" placeholder="Add a line, e.g. only in the left hemisphere">
-            <button id="refine-line-run" type="button" class="ghost" title="Change this query, keeping the conversation so far">Refine</button>
-          </div>
         </section>
+        <div id="follow-up" hidden>
+          <input id="refine-line" autocomplete="off" aria-label="Add a line to the question, to refine the query" placeholder="Add a line, e.g. only in the left hemisphere">
+          <button id="refine-line-run" type="button" class="ghost" title="Change this query, keeping the conversation so far">Refine</button>
+        </div>
         <div class="editor">
           <pre id="mirror" aria-hidden="true"></pre>
           <textarea id="input" spellcheck="false" aria-describedby="hint run-help" placeholder="ans(s) :- mentions(s, &quot;pain&quot;)" aria-label="Query"></textarea>

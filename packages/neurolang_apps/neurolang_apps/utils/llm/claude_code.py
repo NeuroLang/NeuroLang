@@ -180,7 +180,7 @@ class ClaudeCodeAgent(ReactAgent):
         result = AgentResult(language=self.language)
         self.bridge = Bridge(self, result, question)
         system = self.system_prompt(
-            self._in_conversation(question), text_tools=False
+            self._questions(question), text_tools=False
         )
         with claude_cli.settings(self.provider) as path:
             options = options_for(

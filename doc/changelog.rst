@@ -20,9 +20,9 @@ Unreleased
 **Improvements:**
 
 - Refining a query is a conversation: ``.ask --refine`` gives the assistant
-  the questions and queries of the turns before (``history_turns``, 5 by
-  default), and the browser REPL has a line under each answer to add the next
-  one.
+  the first turn of the conversation and the most recent ``history_turns``
+  turns (2 by default, the refined one included), and the browser REPL has a
+  line under each answer to add the next one.
 
 **Bug fixes:**
 

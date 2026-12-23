@@ -117,7 +117,9 @@ assistant:
   # max_calls: 40      # most requests to the model of a question
   max_repairs: 3       # ICL: rounds of reprompting with the query error
   few_shot_k: 6        # number of example questions in the prompt
-  history_turns: 5     # earlier turns a refinement (--refine) is given
+  # A refinement (--refine) is given the first turn of its conversation and
+  # the most recent history_turns ones, the refined one included.
+  history_turns: 2
   samples: 1           # answers voted on (self-consistency)
   # fallback_provider: openrouter   # answers when no majority, more than
                                     # half of the samples, gives the same rows

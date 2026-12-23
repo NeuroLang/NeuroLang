@@ -645,6 +645,11 @@ class Agent:
         answer: a follow-up alone does not say what the query is for."""
         return prompts.in_conversation(question, self.previous)
 
+    def _questions(self, question: str) -> str:
+        """Return the questions of the conversation, a line each, to
+        select the examples of the system prompt."""
+        return "\n".join(prompts.conversation(question, self.previous))
+
     def run(self, question: str, previous=None) -> AgentResult:
         """
         Return the query answering *question*; the one of *previous*, a
@@ -797,7 +802,7 @@ class IclAgent(Agent):
         result = AgentResult(language=self.language)
         messages = [
             {"role": "system", "content": self.system_prompt(
-                self._in_conversation(question)
+                self._questions(question)
             )},
             {"role": "user", "content": self._user_message(question)},
         ]
@@ -883,7 +888,7 @@ class ReactAgent(Agent):
         )
         messages = [
             {"role": "system", "content": self.system_prompt(
-                self._in_conversation(question), text_tools=not self.native
+                self._questions(question), text_tools=not self.native
             )},
             {"role": "user", "content": self._user_message(question)},
         ]

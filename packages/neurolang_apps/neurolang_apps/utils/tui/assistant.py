@@ -572,8 +572,8 @@ def _run_assistant(
         turns = ()
         if previous:
             turns = (*previous.earlier, replace(previous, earlier=()))
-            # the last ones only, at least the one being refined
-            turns = turns[-max(1, assistant.history_turns):]
+            # the first one, and the last ones with the one being refined
+            turns = turns[:1] + turns[1:][-assistant.history_turns:]
             previous = replace(previous, earlier=turns[:-1])
         if events:
             events({
