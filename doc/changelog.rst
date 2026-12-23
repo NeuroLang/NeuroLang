@@ -44,6 +44,9 @@ Unreleased
 
 **New features:**
 
+- The documentation has a :doc:`benchmarks` page with the history of the
+  timings of ``master``, which now include probabilistic queries solved by
+  lifted inference and by weighted model counting.
 - Probabilistic queries on recursive predicates, as the paths of a graph of
   probabilistic edges, are solved by weighted model counting, as ProbLog does:
   ground once, then solve each strongly connected component of the ground
