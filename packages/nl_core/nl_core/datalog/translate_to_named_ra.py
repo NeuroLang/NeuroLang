@@ -259,7 +259,12 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @add_match(Disjunction)
     def translate_disjunction(self, expression):
-        ra_formulas = self.walk(expression.formulas)
+        # A negation alone is subtracted as that of a conjunction.
+        ra_formulas = self.walk(tuple(
+            Conjunction((formula,))
+            if isinstance(formula, Negation) else formula
+            for formula in expression.formulas
+        ))
         ra_formulas = list(ra_formulas)
         formula = ra_formulas.pop()
         while len(ra_formulas) > 0:

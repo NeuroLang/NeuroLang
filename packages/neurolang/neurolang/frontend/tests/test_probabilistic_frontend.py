@@ -3909,3 +3909,22 @@ def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
         ):
             expected += weight
     assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- (r('a') | ~r('a'))", {(1.,)}),
+        ("ans(PROB) :- ~r('a') | r('b')", {(1 - .5 * .6,)}),
+        ("ans(PROB) :- ~r('a') | ~r('b')", {(1 - .5 * .4,)}),
+        ("ans(x, PROB) :- r(x), (~r('a') | r('b'))", {("a", .2), ("b", .4)}),
+    ],
+)
+def test_disjunct_that_is_a_negation_alone(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
