@@ -24,6 +24,9 @@ Unreleased
   variable is now bound in the negation's plan, or the plan declined, also
   when the relation that binds it has repeated variables or constants, and a
   separator projection is declined instead of raising an error.
+- A probabilistic query over a rule with a disjunct that is always false,
+  as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
+  *Symbol should be a free variable on the predicate*.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
