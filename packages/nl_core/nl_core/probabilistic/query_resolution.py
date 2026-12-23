@@ -298,7 +298,8 @@ def solve_within_language_prob_query(
         provset = marg_prob_solver(query, cpl)
     else:
         provset = succ_prob_solver(query, cpl)
-        if getattr(rule.consequent.functor, "adornment", None) == CONDITION_ADORNMENT:
+        adornment = getattr(rule.consequent.functor, "adornment", None)
+        if adornment == CONDITION_ADORNMENT:
             provset = _possible_conditions(provset)
     relation = construct_within_language_succ_result(provset, rule)
     return relation
