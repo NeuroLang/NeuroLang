@@ -45,6 +45,7 @@ from nl_expr.logic import (
 from nl_expr.logic.transformations import ExtractBoundVariables
 from ..keywords import COUNT
 from nl_core.probabilistic.expressions import (
+    CONDITION_ADORNMENT,
     PROB,
     Condition,
     EventStatistic,
@@ -1108,7 +1109,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         new_denum_prob_arg = ProbabilisticQuery(PROB, tuple(new_denum_args))
         new_denum_args.add(new_denum_prob_arg)
         denum_head = AdornedSymbol(
-            impl.consequent.functor, "cond_den", None
+            impl.consequent.functor, CONDITION_ADORNMENT, None
         )(*new_denum_args)
         new_denum = self.walk(
             Implication(denum_head, right)
