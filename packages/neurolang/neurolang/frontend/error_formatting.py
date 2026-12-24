@@ -195,7 +195,12 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
     grammar = _GRAMMARS.get(ctx.language, _datalog_grammar)()
     # Quoted keywords first: they are the most readable alternatives.
     shown = sorted(
-        {_describe_terminal(grammar, n) for n in names},
+        # TUPLE_LPAR is written by the parser, never by the user
+        {
+            _describe_terminal(grammar, n)
+            for n in names
+            if n != "TUPLE_LPAR"
+        },
         key=lambda e: (not _QUOTED_WORD.fullmatch(e), e),
     )
     if len(shown) > _MAX_EXPECTED:
