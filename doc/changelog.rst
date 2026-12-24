@@ -19,6 +19,8 @@ Unreleased
 
 **Bug fixes:**
 
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,

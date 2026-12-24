@@ -498,7 +498,9 @@ three answers are 0.666, 0.306 and 0.334; for ``v``, :math:`P(0, 1, 2) =
 (for ``k`` greater than 0). This differs from SQL's ``HAVING``, whose
 groups are those with at least one row. A group has a row when ``a`` has an answer of
 positive probability for it; groups without one have none, as for
-``PROB``, whatever the comparison. A row of a comparison that is a
+``PROB``, whatever the comparison. Without a group variable there is one
+group, which always exists: an event with no possible row has the count 0
+with probability 1. A row of a comparison that is a
 complement (``<``, ``<=``, ``==``, ``!=``) may have the probability 0,
 or a value off by the rounding of floating-point numbers, where ``PROB``
 leaves out the rows of probability 0.

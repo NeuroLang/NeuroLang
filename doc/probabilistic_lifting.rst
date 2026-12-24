@@ -118,7 +118,10 @@ plans`_, its proof.
    the ``PROB`` rules of :math:`Q_j`, :math:`j` copies of the event for
    pairwise different values of :math:`x`, and their sum by group, as
    stated in *At least k* of `Negations and comparisons sharing
-   relations`_. A node that is not a conjunct of a rule body (under a
+   relations`_. Without a group variable the one group exists in every
+   world, so :math:`q(0) = 1`, the constant of the complements, is a rule of
+   its own (:math:`P[c \mid c]` when :math:`c` is known) rather than read
+   from the rows of :math:`Q_1`. A node that is not a conjunct of a rule body (under a
    negation, a disjunction or an ``exists``), ``REL_RISK`` included, is
    refused, since its value
    would depend on the variables that bind it there. The probability of a count is not encoded as an
