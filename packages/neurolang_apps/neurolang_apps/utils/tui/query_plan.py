@@ -91,8 +91,9 @@ class PlanChunks:
             ):
                 # A label printed before a plan is of that plan: it
                 # ends the block before.
-                if blocks and blocks[-1][2][-1:] and blocks[-1][2][-1] in LABELS:
-                    title = f"{blocks[-1][2].pop()} {title}"
+                before = blocks[-1][2] if blocks else []
+                if before and before[-1] in LABELS:
+                    title = f"{before.pop()} {title}"
                 blocks.append((predicate if position == 0 else None,
                                title, lines))
         return blocks
@@ -199,10 +200,12 @@ _SCRIPT = """
 // The REPL is told where the plan starts, to scroll to it: after two frames and
 // their resize observers, when the graph is drawn and the height of this page
 // is told (see static/frame_hooks.js).
-if (parent !== window) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+const tellPlace = () => {
   const top = document.querySelector(".evaluation").getBoundingClientRect().top;
   parent.postMessage({ type: "neurolang-show", top }, "*");
-})));
+};
+if (parent !== window) requestAnimationFrame(
+  () => requestAnimationFrame(() => setTimeout(tellPlace)));
 for (const block of document.querySelectorAll(".step[data-predicate]")) {
   const node = () => document.querySelector(
     `.node[data-id="${CSS.escape(block.dataset.predicate)}"]`);

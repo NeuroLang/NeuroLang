@@ -1379,7 +1379,7 @@ let opened = false;
 new ResizeObserver(() => {
   if (opened || !graphBox.clientWidth) return zoomTo(scale);
   opened = true;
-  zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
+  zoomTo(fitted() >= 0.9 ? null : 1);
   graphBox.scrollLeft = graphBox.scrollWidth;
 }).observe(graphBox);
 const nodes = JSON.parse(document.getElementById("nodes").textContent);
