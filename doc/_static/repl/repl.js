@@ -1056,7 +1056,7 @@ window.addEventListener("message", (event) => {
   }
   const place = shownPlace(event, [...document.querySelectorAll("#graph iframe")]);
   if (place) { // the plan is under the graph, often below the fold
-    place.frame.style.scrollMarginTop = `${-place.top}px`;
+    place.frame.style.scrollMarginTop = `calc(var(--under-bar) - ${place.top}px)`;
     place.frame.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
