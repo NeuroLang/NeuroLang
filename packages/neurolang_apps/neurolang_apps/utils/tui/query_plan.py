@@ -18,7 +18,7 @@ import logging
 import re
 from typing import Optional
 
-from neurolang.frontend.show_ra import unadorned_name
+from neurolang.frontend.show_ra import CONDITIONAL_PARTS, unadorned_name
 from nl_core.datalog import Implication
 from neurolang_apps.utils import sparql_endpoint
 from neurolang_apps.utils.tui.app import log_written
@@ -29,6 +29,8 @@ from neurolang_apps.utils.tui.session import no_last_query, rerun_last_query
 # What the plans printed by ``.ra`` are made of: the title of a block of
 # them, between rules.
 TITLE = ("── ", " ──")
+# The lines ``.ra`` prints before each of the two plans of a conditional query.
+LABELS = tuple(f"{part}:" for part in CONDITIONAL_PARTS)
 # A query sent, logged by sparql_endpoint: its endpoint, rows or refusal and
 # time, then its text.
 QUERY = re.compile(
@@ -81,6 +83,10 @@ class PlanChunks:
             for position, (title, lines) in enumerate(
                 plan_blocks("".join(parts))
             ):
+                # A label printed before a plan is of that plan: it
+                # ends the block before.
+                if blocks and blocks[-1][2][-1:] and blocks[-1][2][-1] in LABELS:
+                    title = f"{blocks[-1][2].pop()} {title}"
                 blocks.append((predicate if position == 0 else None,
                                title, lines))
         return blocks
@@ -165,6 +171,12 @@ _STYLE = """
 # plans of its rule, and clicking a plan selects the node (see query_graph.py,
 # whose page tells the selection, and its code in the REPL's box).
 _SCRIPT = """
+// The REPL is told where the plan starts, to scroll to it: two frames on, when
+// its frame has the height of this page (see static/frame_hooks.js).
+if (parent !== window) requestAnimationFrame(() => requestAnimationFrame(() => {
+  const top = document.querySelector(".evaluation").getBoundingClientRect().top;
+  parent.postMessage({ type: "neurolang-show", top }, "*");
+}));
 for (const block of document.querySelectorAll(".step[data-predicate]")) {
   const node = () => document.querySelector(
     `.node[data-id="${CSS.escape(block.dataset.predicate)}"]`);

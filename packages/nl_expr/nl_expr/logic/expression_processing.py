@@ -3,7 +3,12 @@ from typing import Any
 
 from ..exceptions import NeuroLangException
 from ..expression_walker import PatternWalker, add_match
-from ..expressions import Constant, FunctionApplication, Symbol
+from ..expressions import (
+    Constant,
+    Expression,
+    FunctionApplication,
+    Symbol
+)
 from ..utils.orderedset import OrderedSet
 from . import (
     FALSE,
@@ -262,8 +267,13 @@ def extract_logic_free_variables(expression):
         OrderedSet
             set of all free variables in the expression.
     """
-    efvw = ExtractFreeVariablesWalker()
-    return efvw.walk(expression)
+    if not isinstance(expression, Expression):  # a tuple of them
+        return _free_variables(expression)
+    return expression.computed_once(_free_variables).copy()
+
+
+def _free_variables(expression):
+    return ExtractFreeVariablesWalker().walk(expression)
 
 
 class ExtractLogicPredicates(WalkLogicProgramAggregatingSets):

@@ -106,6 +106,12 @@ def log_written(logger: logging.Logger, level: int, file):
         logger.setLevel(before)
 
 
+# Warnings for the developers of a library, not for who runs a query.
+_LIBRARY_WARNINGS = (
+    DeprecationWarning, PendingDeprecationWarning, FutureWarning,
+)
+
+
 @dataclass
 class TuiSettings:
     """
@@ -312,7 +318,11 @@ class InteractiveTuiApp:
         the predicates the engine leaves out, which are not available.
         """
         known = _known_symbol_names(self._nl)
-        messages = [str(w.message) for w in caught]
+        # A library's deprecation says nothing about the query.
+        messages = [
+            str(w.message) for w in caught
+            if not issubclass(w.category, _LIBRARY_WARNINGS)
+        ]
         self._left_out_used = {
             left_out_symbol(self._nl, message) for message in messages
         } - {""}

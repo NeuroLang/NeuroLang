@@ -71,3 +71,12 @@ test("the notes of the rules the graph sends are taken from a frame of the page 
   assert.equal(sent(frame.contentWindow, { type: "neurolang-notes", notes: "x" }), null);
   assert.equal(sent(frame.contentWindow, { type: "other", notes }), null);
 });
+
+test("a plan asks the page to be scrolled to where it starts", async () => {
+  const { shownPlace } = await import("../../../../../../../doc/_static/repl/frames.js");
+  const frame = { contentWindow: {} };
+  const event = (top, source = frame.contentWindow) => ({ source, data: { type: "neurolang-show", top } });
+  assert.deepEqual(shownPlace(event(12.5), [frame]), { frame, top: 12.5 });
+  assert.equal(shownPlace(event(NaN), [frame]), null);
+  assert.equal(shownPlace(event(1, {}), [frame]), null);
+});

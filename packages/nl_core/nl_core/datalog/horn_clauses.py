@@ -43,6 +43,7 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import (
     DesambiguateQuantifiedVariables,
     EliminateImplications,
+    FreshenVariablesWhenQuantified,
     LogicExpressionWalker,
     MoveNegationsToAtoms,
     PushExistentialsDown,
@@ -476,6 +477,8 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     program in datalog. Throw a NeuroLangTranslateToHornClauseException
     otherwise. The functions of *symbol_table* do not restrict variables.
     """
+    # a quantified variable is not the session symbol of its name
+    exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
     exp = convert_to_srnf(exp)
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)
