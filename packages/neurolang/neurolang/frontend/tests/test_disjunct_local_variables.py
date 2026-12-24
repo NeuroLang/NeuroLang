@@ -133,3 +133,32 @@ def test_local_variables_beside_a_grouped_probability():
 def test_refused_unbound_variables(program):
     with pytest.raises(NeuroLangException):
         _solve(program)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, expected", [
+    # an aggregate reads a value once per binding of the body
+    ("ans(sum(x)) :- s(x, y) | t(x, y).", {(9,)}),
+    ("ans(sum(x)) :- s(x, y) | s(x, y), u(x).", {(5,)}),
+    ("ans(sum(x)) :- exists(y; s(x, y)) | exists(y; t(x, y)).", {(6,)}),
+])
+def test_aggregate_over_disjuncts_sharing_variables(
+    engine, program, expected
+):
+    nl = engine()
+    nl.add_tuple_set([(1, "u"), (1, "v"), (3, "u")], name="s")
+    nl.add_tuple_set([(1, "u"), (2, "u"), (2, "v")], name="t")
+    nl.add_tuple_set([(1,), (2,)], name="u")
+
+    result = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in result} == expected
+
+
+@pytest.mark.parametrize("program", [
+    "ans(count(x)) :- r(x) | e(x, y).",
+    "ans(x, count(y)) :- r(x) | e(x, y).",
+])
+def test_aggregate_refuses_a_variable_missing_from_a_disjunct(program):
+    with pytest.raises(NeuroLangException):
+        _solve(program)

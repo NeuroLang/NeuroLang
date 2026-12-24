@@ -17,6 +17,7 @@ import operator
 from functools import reduce
 from typing import Callable
 
+from ..probabilistic.expressions import PROB
 from .expressions import Fact
 from .negation import is_conjunctive_negation
 from .range_restriction import datalog_renderer, resolve_function
@@ -480,11 +481,17 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     # a quantified variable is not the session symbol of its name
     exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
     # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
-    # into the disjuncts, and y need be bound only in those that have it
-    for variable in (
-        extract_logic_free_variables(exp) - extract_logic_free_variables(head)
+    # into the disjuncts, and y need be bound only in those that have it.
+    # An aggregate reads a value once per y, so there y is not quantified.
+    if not any(
+        isinstance(arg, FunctionApplication) and arg.functor != PROB
+        for arg in head.args
     ):
-        exp = ExistentialPredicate(variable, exp)
+        for variable in (
+            extract_logic_free_variables(exp)
+            - extract_logic_free_variables(head)
+        ):
+            exp = ExistentialPredicate(variable, exp)
     exp = convert_to_srnf(exp)
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)

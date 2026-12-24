@@ -139,7 +139,9 @@ Variables that appear in the head must also appear in the body (the
 *range-restriction* property).  Variables used only in the body are
 existentially quantified.  Such a variable may be in one disjunct only of a
 disjunction (see below): in ``uses(x) :- tool(x) | traverses(x, y, h)``,
-``y`` and ``h`` need no value for a ``tool``.
+``y`` and ``h`` need no value for a ``tool``.  Not so when the head has an
+aggregate, which reads a value once per binding of the body: there each
+disjunct binds the variable, or it is quantified with ``exists``.
 
 A body may be a **disjunction**, written ``|`` (or ``∨``); ``,`` binds tighter
 than ``|``, and parentheses group:

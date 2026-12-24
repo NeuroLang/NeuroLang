@@ -59,7 +59,8 @@ Unreleased
 
 - A rule was refused as *not safe range* when a variable not in its head was
   in one disjunct only, as ``y`` in ``r(x) | e(x, y)``; it is existentially
-  quantified in that disjunct.
+  quantified in that disjunct.  A rule with an aggregate in its head is still
+  refused.
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
