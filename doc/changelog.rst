@@ -46,6 +46,11 @@ Unreleased
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
+- A program may give a predicate both facts and rules, as
+  ``under('c1'). under(c) :- sub(c, p), under(p).``, which failed with *has
+  been previously defined as Fact*.  Facts and rules in separate programs are
+  still refused; this error and the ones of different numbers of arguments
+  now name the predicate and say what to write.
 
 - A probabilistic query on a recursive program fails at once with a
   ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
