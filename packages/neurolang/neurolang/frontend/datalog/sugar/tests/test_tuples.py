@@ -1,4 +1,5 @@
 """Tests of the tuples written in rules and queries."""
+import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
@@ -9,6 +10,7 @@ from nl_expr.exceptions import (
 
 from ....deterministic_frontend import NeurolangDL
 from ....probabilistic_frontend import NeurolangPDL
+from ..tuples import element, has_length
 
 
 def assert_almost_equal(rows, expected):
@@ -578,3 +580,16 @@ def test_variable_of_a_tuple_with_the_name_of_a_relation(program):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == {("z",)}
+
+
+@pytest.mark.parametrize("function, argument", [(element, 1), (has_length, 2)])
+def test_taking_apart_a_column_is_taking_apart_each_value(function, argument):
+    values = [("z", "b"), "zb", ("w",), None, ((1, 2), (3, 4))]
+
+    column = function(pd.Series(values, index=range(5, 10)), argument)
+
+    assert function.columnwise
+    pd.testing.assert_series_equal(column, pd.Series(
+        [function(value, argument) for value in values], index=range(5, 10)
+    ))
+    assert function(pd.Series([], dtype=object), argument).empty

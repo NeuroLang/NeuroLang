@@ -11,6 +11,7 @@ an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
 ``t(w), w == (y, 'b')``.
 """
 from collections.abc import Hashable, Set
+from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
@@ -47,17 +48,38 @@ def tuple_literal(*elements):
     return elements
 
 
+def columnwise(function):
+    """
+    *function* of one value and an argument, also taking a column of the
+    values, which the relational algebra then gives all at once.
+    """
+    @wraps(function)
+    def on_values(value, argument):
+        # a column: a value can be a tuple, so it has dimensions too
+        if hasattr(value, "map"):
+            return value.map(lambda one: function(one, argument))
+        return function(value, argument)
+
+    on_values.columnwise = True
+    return on_values
+
+
+@columnwise
 def has_length(value, length):
     """Whether *value* is a tuple of *length* elements."""
+    # first, as this is asked of each value of a column
+    if isinstance(value, tuple):
+        return len(value) == length
     if not isinstance(value, Hashable):
         # the values of a relation are hashable: it did not keep the tuple
         raise UnsupportedProgramError(
             "The relational algebra backend in use does not store tuples: "
             "they cannot be taken apart"
         )
-    return isinstance(value, tuple) and len(value) == length
+    return False
 
 
+@columnwise
 def element(value, index):
     """
     The element at *index* of the tuple *value*, or None: it can be
