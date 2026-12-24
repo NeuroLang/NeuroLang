@@ -4142,6 +4142,77 @@ def test_constant_before_a_repeated_variable(probabilistic):
     "solver", [None, weighted_model_counting],
     ids=["default", "model counting"],
 )
+@pytest.mark.parametrize(
+    "program",
+    [
+        # P[b] = 0 comes out as 5.6e-17 and as -8.9e-17
+        "ans(x, p) :- PROB[r(x) // ~exists(y; c(y))] = p",
+        "ans(p) :- PROB[r(x) // ~exists(x, v; d(x, v))] = p",
+        "ans(x, p) :- PROB[r(x) // r('a'), ~r('a')] = p",
+        "ans(x, PROB) :- r(x) // (r('a'), ~r('a'))",
+    ],
+)
+def test_impossible_condition_gives_no_row(program, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a"), (.2, "b"), (.7, "x")], name="c"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a", 1), (.2, "a", 2), (.3, "b", 1), (.4, "b", 2)], name="d"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), k('a')] = p",
+        "ans(x, PROB) :- r(x) // (f('a'), g('a'), k('a'))",
+    ],
+)
+def test_condition_of_small_probability_keeps_its_rows(program):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="g")
+    nl.add_probabilistic_facts_from_tuples([(1e-4, "a")], name="k")
+
+    res = nl.execute_datalog_program(program)
+
+    assert [tuple(row) for row in res] == [("a", pytest.approx(.5))]
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), ~r('b')] = p",
+        "h(x) :- f(x), ~r('b').\n"
+        "ans(x, p) :- PROB[r(x) // h('a'), g('a')] = p",
+    ],
+)
+def test_negated_condition_within_the_tolerance_gives_no_row(program):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.5, "b")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="g")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
 def test_quantifier_left_without_its_variable(solver):
     solvers = {} if solver is None else dict(
         probabilistic_solvers=(solver.solve_succ_query,),
