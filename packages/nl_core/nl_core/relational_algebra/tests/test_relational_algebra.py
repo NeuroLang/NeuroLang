@@ -157,6 +157,34 @@ def test_selection_by_a_columnwise_function():
     )
 
 
+def test_selection_computes_native_conditions_first():
+    """The conditions pandas computes are not given to the function of
+    another, which is called with the rows they leave only."""
+    called_with = []
+
+    def is_even(value):
+        called_with.append(value)
+        return value % 2 == 0
+
+    x, y = map(str2columnstr_constant, 'xy')
+    and_ = C_(operator.and_)
+    relation = NamedRelationalAlgebraFrozenSet(
+        ('x', 'y'), [(i, i % 3) for i in range(100)]
+    )
+    s = Selection(
+        C_[AbstractSet[Tuple[int, int]]](relation),
+        and_(
+            and_(C_(operator.lt)(x, C_(10)), C_(is_even)(x)),
+            C_(operator.eq)(y, C_(1)),
+        ),
+    )
+
+    res = RelationalAlgebraSolver().walk(s).value
+
+    assert res == NamedRelationalAlgebraFrozenSet(('x', 'y'), [(4, 1)])
+    assert set(called_with) == {1, 4, 7}
+
+
 def test_extended_projection_by_a_columnwise_function():
     """A projection by a ``columnwise`` function computes the column once
     on the columns; called with a row, the same function gives the row's

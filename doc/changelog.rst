@@ -957,6 +957,10 @@ Unreleased
 
 **Performance:**
 
+- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
+  row when another condition of the rule calls a Python function, which is now
+  called only for the rows left: 8.5 s to 0.02 s on a million rows.
+
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,

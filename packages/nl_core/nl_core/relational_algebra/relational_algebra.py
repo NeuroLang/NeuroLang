@@ -1,5 +1,6 @@
 import math
 import operator
+from functools import reduce
 from itertools import chain
 from typing import AbstractSet, Callable, SupportsFloat, Tuple
 
@@ -858,6 +859,26 @@ class StringArithmeticWalker(ew.PatternWalker):
         )
 
 
+def conditions(formula):
+    """The conditions that *formula*, of a selection, joins by ``and_``."""
+    if (
+        isinstance(formula, FunctionApplication)
+        and formula.functor == Constant(operator.and_)
+    ):
+        return sum(map(conditions, formula.args), ())
+    return (formula,)
+
+
+def is_native(expression) -> bool:
+    """Whether the sets compute *expression* themselves, as pandas does
+    ``x < 3``, without calling a Python function."""
+    try:
+        StringArithmeticWalker().walk(expression)
+    except NeuroLangPatternMatchingNoMatch:
+        return False
+    return True
+
+
 class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
     @ew.add_match(Constant[ColumnStr])
     def column_str(self, expression):
@@ -939,6 +960,26 @@ class RelationalAlgebraSolver(
         )
 
         return self._build_relation_constant(selected_relation)
+
+    @ew.add_match(
+        Selection(
+            Constant, FunctionApplication(Constant(operator.and_), ...)
+        ),
+        lambda selection: len(
+            set(map(is_native, conditions(selection.formula)))
+        ) > 1,
+    )
+    def selection_native_conditions_first(self, selection):
+        # else the functions of the others would compute them too, maybe
+        # row by row; first, to leave these functions fewer rows
+        relation = selection.relation
+        formulas = conditions(selection.formula)
+        for native in (True, False):
+            relation = self.walk(Selection(relation, reduce(
+                Constant(operator.and_),
+                (f for f in formulas if is_native(f) is native),
+            )))
+        return relation
 
     @ew.add_match(
         Selection(Constant, FunctionApplication)
