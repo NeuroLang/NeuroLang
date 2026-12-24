@@ -19,6 +19,7 @@ from lark.exceptions import (
 )
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     NeuroLangException,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
@@ -291,6 +292,10 @@ def _format_unexpected_error(exc: BaseException, ctx: _Context) -> str:
 #: of the exception wins.
 _FORMATTERS = {
     SymbolNotFoundError: _format_symbol_not_found,
+    LostPredicateError: partial(
+        _format_neurolang_error,
+        title="Internal error — NeuroLang lost a predicate",
+    ),
     WrongArgumentsInPredicateError: partial(
         _format_neurolang_error,
         title="Arity mismatch — wrong number of arguments",

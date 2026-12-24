@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
@@ -57,6 +58,7 @@ from nl_expr.logic.transformations import (
 from nl_expr.logic.unification import most_general_unifier
 from nl_expr.type_system import is_leq_informative
 from nl_expr.utils.orderedset import OrderedSet
+from .range_restriction import datalog_renderer
 from .exceptions import AggregatedVariableReplacedByConstantError
 from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
 from .expressions import AggregationApplication, TranslateToLogic
@@ -625,6 +627,8 @@ def dependency_matrix(datalog, rules=None, instance=None):
                 and (functor not in datalog.symbol_table or functor in idb)
                 and (constraints is None or functor not in constraints.bodies)
             ):
+                if functor.is_fresh:
+                    raise LostPredicateError(datalog_renderer()(rule))
                 raise SymbolNotFoundError(f"Symbol not found {functor.name}")
 
     return idb_symbols, dependency_matrix

@@ -19,7 +19,7 @@ from typing import Callable
 
 from .expressions import Fact
 from .negation import is_conjunctive_negation
-from .range_restriction import _function
+from .range_restriction import _function, datalog_renderer
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import ChainedWalker, PatternWalker, add_match
 from nl_expr.expressions import ExpressionBlock
@@ -282,12 +282,12 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
         raise NeuroLangTranslateToHornClauseException(
             "Expression is not safe range: {}. Each variable must occur "
             "in a positive atom; in a disjunction, in a positive atom of "
-            "every disjunct".format(expression)
+            "every disjunct".format(datalog_renderer()(expression))
         )
     if not extract_logic_free_variables(head) <= range_restricted_variables(expression):
         raise NeuroLangTranslateToHornClauseException(
             "Variables in head ({}) must be present in body ({})".format(
-                head, expression
+                *map(datalog_renderer(), (head, expression))
             )
         )
 

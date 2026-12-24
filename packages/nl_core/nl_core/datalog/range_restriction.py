@@ -114,7 +114,7 @@ def unbound_head_variables_error(rule, query=False):
     ]
     if not unbound:
         return None
-    render = _renderer()
+    render = datalog_renderer()
     return UnboundVariablesError(
         None if query else rule.consequent.functor.name,
         tuple(map(render, unbound)), (),
@@ -188,7 +188,7 @@ def _error(literals, unbound, rule, query):
     ]
     atoms = [literal for literal, kind in literals if kind == _ATOM]
     example = _example(occurrences[:1], unbound, atoms)
-    render = _renderer()
+    render = datalog_renderer()
     return UnboundVariablesError(
         rule, tuple(map(render, unbound)), tuple(map(render, occurrences)),
         None if example is None else render(example), query,
@@ -427,7 +427,7 @@ def _has_arguments(atom, variables):
     )
 
 
-def _renderer():
+def datalog_renderer():
     """
     Return a function printing expressions as Datalog text, with the
     same names for the fresh variables of all of them.

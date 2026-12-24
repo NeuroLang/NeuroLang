@@ -21,6 +21,7 @@ from nl_expr.exceptions import (
 )
 from ..datalog.standard_syntax import parser as datalog_parser
 from ..error_formatting import format_error, print_formatted_error, use_color
+from ..probabilistic_frontend import NeurolangPDL
 
 PARSERS = {"Datalog": datalog_parser}
 
@@ -151,6 +152,31 @@ def test_symbol_not_found_without_close_match_gives_tip():
     out = format_error(exc, "ans(x) :- xyzzy(x)", known_symbols=["item"])
     assert "Did you mean" not in out
     assert f"Tip: {SymbolNotFoundError.suggestion}" in out
+
+
+def test_lost_predicate_is_not_reported_as_an_undefined_symbol():
+    out = format_error(exceptions.LostPredicateError("ans(x) :- R(x)"))
+    assert out.startswith("Internal error")
+    assert "ans(x) :- R(x)" in out
+    assert f"Tip: {exceptions.LostPredicateError.suggestion}" in out
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(p) :- PROB[undefined(x)] = p.", "Symbol not found undefined"),
+    ("ans(x, total(y)) :- s(x, y).", "Symbol not found total\n"),
+    ("ans(x, y) :- r(x) | s(x, y).", "r(x) ∨ s(x, y)."),
+])
+def test_engine_messages_show_the_names_of_the_program(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",)], name="r")
+    nl.add_tuple_set([("a", "b")], name="s")
+
+    with pytest.raises(exceptions.NeuroLangException) as error:
+        nl.execute_datalog_program(program)
+
+    out = format_error(error.value, program) + "\n"
+    assert expected in out
+    assert not any(leak in out for leak in ("fresh_", "S{", "λ"))
 
 
 def test_arity_mismatch():
