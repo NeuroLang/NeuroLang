@@ -829,4 +829,4 @@ def test_a_librarys_deprecation_is_not_a_note(engine):
         warnings.warn("library internals change", FutureWarning)
         warnings.warn("check the query", UserWarning)
     app._print_notes(caught)
-    assert app.last_notes == ["check the query"]
+    assert app.last_notes == ["note: check the query"]
