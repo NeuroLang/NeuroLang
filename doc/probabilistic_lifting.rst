@@ -250,7 +250,11 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   never declined;
 * inclusion–exclusion is not applied to a conjunction of :math:`n` clauses
   with :math:`2^n - 1` terms more than the bound, :math:`n \geq 7` with 64,
-  and the rules after it are tried.
+  and the rules after it are tried;
+* the program of a query where only some rules of a predicate merge (*Rules
+  which differ by a constant*) is declined when the conjunctive normal form
+  of its shattered query has more clauses than the bound and than the query
+  has occurrences of atoms.
 
 The bound changes no answer. A query declined is solved exactly by the
 next solver, weighted model counting. A query planned is planned by rules
@@ -882,7 +886,13 @@ Rules which differ by a constant
      form whose size is exponential in :math:`k`;
    * when some rules of a merged predicate stay apart, it is still a union,
      which :math:`D` can make #P-hard: the program as written is first, and
-     the partly merged one is tried when the solver declines it.
+     the partly merged one is tried when the solver declines it. That second
+     attempt is bounded: it is declined when the conjunctive normal form of
+     its shattered query is too large (:ref:`bound-of-the-expansions`),
+     before the query is ranked and lifted, which could take minutes to
+     decline it. The program as written and the fully merged one are not
+     bounded so. A partly merged program over the bound that the lifting
+     would plan is left to the next solver.
 
    In the same way, the equal disjunctions of values of a variable in a
    rule, :math:`x = c_1 \lor \dots \lor x = c_n` and :math:`y = c_1

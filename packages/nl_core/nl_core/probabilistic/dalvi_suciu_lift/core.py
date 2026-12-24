@@ -60,11 +60,13 @@ from ..ranking import (
 )
 from ..shattering import shatter_constants
 from ..transforms import (
+    CNF_SIZE,
     DNF_SIZE,
     add_existentials_except,
     check_lifting_budget,
     convert_rule_to_ucq,
     convert_to_dnf_existential_ucq,
+    verify_the_expansion_is_bounded,
 )
 
 from .. import dalvi_suciu_lift as _package
@@ -143,7 +145,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
     rule, and second when some rules of one stay apart.
 
     """
-    programs = (cpl_program,)
+    programs, whole = (cpl_program,), True
     merged = program_with_merged_rules(query, cpl_program)
     if merged is not None:
         program, whole = merged
@@ -154,13 +156,18 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
                 query, program, run_relational_algebra_solver
             )
     return _solve_succ_query_on(
-        query, programs[-1], run_relational_algebra_solver
+        query, programs[-1], run_relational_algebra_solver,
+        partly_merged=not whole
     )
 
 
-def _solve_succ_query_on(query, cpl_program, run_relational_algebra_solver):
+def _solve_succ_query_on(
+    query, cpl_program, run_relational_algebra_solver, partly_merged=False
+):
     """`solve_succ_query` on `cpl_program` itself, without merging its
-    rules; the queries it poses in turn go through `solve_succ_query`."""
+    rules; the queries it poses in turn go through `solve_succ_query`.
+    A `partly_merged` program is declined when the normal forms of the
+    lifting are large (:ref:`bound-of-the-expansions`)."""
     with log_performance(
         LOG,
         "Preparing query %s",
@@ -210,7 +217,8 @@ def _solve_succ_query_on(query, cpl_program, run_relational_algebra_solver):
             ra_query, symbol_table, shattered_query = non_repeating
         else:
             shattered_query, symbol_table = _prepare_and_optimise_query(
-                flat_query, cpl_program, deterministic_relations
+                flat_query, cpl_program, deterministic_relations,
+                bounded=partly_merged
             )
             if shattered_query.antecedent == FALSE:
                 return empty_succ_answer(query)
@@ -300,7 +308,7 @@ def _non_repeating_query_plan(
 
 
 def _prepare_and_optimise_query(
-    flat_query, cpl_program, deterministic_relations=None
+    flat_query, cpl_program, deterministic_relations=None, bounded=False
 ):
     flat_query_body = _normal_form(
         convert_to_dnf_existential_ucq, DNF_SIZE, flat_query.antecedent
@@ -323,6 +331,10 @@ def _prepare_and_optimise_query(
     shattered_query_body = shatter_constants(
         ExcludedConstants(ucq, symbol_table).walk(ucq), symbol_table
     )
+    if bounded:
+        # Ranking and lifting a union whose conjunctive normal form is
+        # large can take minutes to decline it.
+        verify_the_expansion_is_bounded(shattered_query_body, CNF_SIZE)
     shattered_query_body = partially_rank_query(
         shattered_query_body, symbol_table
     )

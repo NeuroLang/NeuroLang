@@ -513,6 +513,41 @@ def test_count_when_only_some_rules_merge(comparison, k, seed):
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
 
 
+def test_partly_merged_program_within_the_bound():
+    """The rules as written are declined, the partly merged ones lifted."""
+    facts = _facts(
+        0, sc=(GENES[:2],), rt=(GENES[:2],), te=(DATASETS, DATASETS)
+    )
+    facts["te"].append((.5, "d1", "d1"))
+    result = _solve(
+        facts,
+        "v('a') :- sc('a'), tg(h), te(h, h).\n"
+        "v('b') :- sc('b'), tg(h), te(h, h).\n"
+        "v(d) :- sc(d).\n"
+        "ans(p) :- PROB[v(g), rt(g)] = p.",
+        {"tg": [(d,) for d in DATASETS]}
+    )
+    expected = _enumerate(facts, lambda world: [()] * any(
+        g in world["sc"] and g in world["rt"]
+        for g in ((gene,) for gene in GENES[:2])
+    ))
+    assert result[()] == pytest.approx(expected[()])
+
+
+def test_partly_merged_program_above_the_bound():
+    facts = _facts(
+        0, sc=(GENES,), rt=(GENES,), te=(GENES, GENES)
+    )
+    with pytest.raises(NonLiftableException, match="A normal form of"):
+        _solve(
+            facts,
+            "v('a') :- sc('a'), rt('a').\n"
+            "v('c') :- sc('c'), rt('c').\n"
+            "v('b') :- te('b', 'b').\n"
+            "ans(p) :- PROB[COUNT(g) >= 3 | v(g)] = p."
+        )
+
+
 @pytest.mark.parametrize("comparison, k", [
     (">=", 2), ("==", 1), ("!=", 2), ("<=", 0)
 ])
