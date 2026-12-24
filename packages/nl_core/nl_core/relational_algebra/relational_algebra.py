@@ -621,6 +621,14 @@ class Destroy(UnaryRelationalAlgebraOperation):
         self.src_column = src_column
         self.dst_column = dst_column
 
+    def columns(self):
+        destination = self.dst_column.value
+        if not isinstance(destination, tuple):
+            destination = (destination,)
+        return super().columns() | OrderedSet(
+            map(str2columnstr_constant, destination)
+        )
+
     def __repr__(self):
         """Return a string representation of the set destruction."""
         return (

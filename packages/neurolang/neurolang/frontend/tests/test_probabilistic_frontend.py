@@ -35,7 +35,6 @@ from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
     ForbiddenConditionalQueryNonConjunctive,
     RepeatedTuplesInProbabilisticRelationError,
-    UnsupportedProbabilisticQueryError,
     UnsupportedSolverError,
 )
 from nl_core.probabilistic.ground_circuit import Evaluate, Fact
@@ -4147,6 +4146,17 @@ def test_constant_before_a_repeated_variable(probabilistic):
         ("ans(x) :- ~bad(x), (x == 1)", {(1,)}),
         # a list cannot be in the rows a negation is subtracted from
         ("ans(x) :- i(x), ~bad(x), (z == lst(x))", {(1,)}),
+        # nor those of the values the negation needs
+        ("ans(x) :- i(x), (y == x), ~bad(y), (z == lst(x))", {(1,)}),
+        (
+            "ans(x, z) :- i(x), (z == inv(y)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # the variable of the negation is an equality away
+        ("ans(x) :- i(x), ~bad(z), (z == y), (y == 0 + x)", {(1,)}),
+        # disjunctions, by De Morgan
+        ("ans(x) :- i(x), ~(~i(x), ~bad(x))", {(0,), (1,)}),
+        ("ans(x) :- ~(~bad(x), ~(x == 1))", {(0,), (1,)}),
     ],
 )
 def test_negation_and_equalities(program, expected):
@@ -4162,20 +4172,34 @@ def test_negation_and_equalities(program, expected):
 
 
 @pytest.mark.parametrize(
-    "program",
+    "program, expected",
     [
-        "ans(x, PROB) :- ~pi(x), (x == 1)",
-        "ans(x, PROB) :- ~i(x), (x == 1)",
-        "ans(y, PROB) :- s(z), contains(z, y), ~pi(y)",
+        ("ans(x, PROB) :- ~pi(x), (x == 0)", {(0, 0.5)}),
+        ("ans(x, PROB) :- ~i(x), (x == 1)", {(1, 1.0)}),
+        ("ans(PROB) :- ~pi(x), (x == 0)", {(0.5,)}),
+        (
+            "ans(x, PROB) :- (~pi(x) & (x == 0)) | i(x)",
+            {(0, 1.0)},
+        ),
+        (
+            "ans(y, PROB) :- s(z), contains(z, y), ~pi(y)",
+            {(0, 0.5), (1, 1.0)},
+        ),
+        ("ans(y, PROB) :- s(z), contains(z, y), pi(y)", {(0, 0.5)}),
+        (
+            "w(x) :- pi(x)\nw(y) :- w(x), e(x, y)\n"
+            "ans(x, PROB) :- ~w(x), (x == 1)",
+            {(1, 0.5)},
+        ),
     ],
 )
-def test_negation_from_values_without_probabilities_is_refused(program):
+def test_negation_from_values_true_in_every_world(program, expected):
     nl = NeurolangPDL()
     nl.add_tuple_set([(0,)], name="i")
+    nl.add_tuple_set([(0, 1)], name="e")
     nl.add_tuple_set([(frozenset({0, 1}),)], name="s")
     nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
 
-    with pytest.raises(
-        UnsupportedProbabilisticQueryError, match="by a predicate"
-    ):
-        nl.execute_datalog_program(program)
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected

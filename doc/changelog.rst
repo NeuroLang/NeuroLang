@@ -39,7 +39,9 @@ Unreleased
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A negated formula whose variables an equality binds, as in
-  ``~bad(x), (x == 1)``, was refused.
+  ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
+  negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``PROB`` of a rule with ``contains`` failed.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved.

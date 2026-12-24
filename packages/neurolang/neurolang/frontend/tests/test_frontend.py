@@ -1078,6 +1078,14 @@ def test_variable_under_a_double_negation_is_bound():
     assert res.to_unnamed() == {("s1",), ("s2",)}
 
 
+def test_query_expression_of_a_negated_disjunction():
+    nl = frontend.NeurolangDL()
+    p = nl.add_tuple_set([(0,), (1,)], name="p")
+    q = nl.add_tuple_set([(0,)], name="q")
+    x = nl.new_symbol(name="x")
+    assert nl.query((x,), ~(~p[x] | q[x])).to_unnamed() == {(1,)}
+
+
 def test_head_variable_only_in_negation_refused_when_solved():
     nl = _voxel_engine(frontend.NeurolangDL)
     nl.execute_datalog_program("p(i, j, k) :- ~voxel(i, j, k)")

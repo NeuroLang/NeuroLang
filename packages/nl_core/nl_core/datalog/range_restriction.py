@@ -30,11 +30,14 @@ from nl_expr.expression_walker import (
 from nl_expr.expressions import Constant, FunctionApplication, Lambda, Symbol
 from nl_expr.logic import (
     Conjunction,
+    Disjunction,
     ExistentialPredicate,
     Implication,
     Negation,
+    UniversalPredicate,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.transformations import MoveNegationsToAtoms
 
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
 
@@ -216,6 +219,16 @@ def _error(literals, unbound, rule, query):
     )
 
 
+def is_negated_disjunction(formula):
+    """Whether *formula* negates a conjunction that holds negations: it is
+    a disjunction, by De Morgan."""
+    return (
+        isinstance(formula, Negation)
+        and isinstance(formula.formula, Conjunction)
+        and any(isinstance(f, Negation) for f in formula.formula.formulas)
+    )
+
+
 def _literals(formula):
     """Yield the literals of the conjunctions and existentials of *formula*."""
     if isinstance(formula, Conjunction):
@@ -223,10 +236,12 @@ def _literals(formula):
             yield from _literals(subformula)
     elif isinstance(formula, ExistentialPredicate):
         yield from _literals(formula.body)
-    elif isinstance(formula, Negation) and isinstance(
-        formula.formula, Negation
+    elif is_negated_disjunction(formula) or (
+        isinstance(formula, Negation) and isinstance(
+            formula.formula, (Negation, Disjunction, UniversalPredicate)
+        )
     ):
-        yield from _literals(formula.formula.formula)
+        yield from _literals(MoveNegationsToAtoms().walk(formula))
     else:
         yield formula
 
