@@ -208,6 +208,7 @@
   .editor textarea:disabled { opacity: 1; }
   .editor:has(textarea:disabled) { opacity: .55; }
   .editor textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .editor ::highlight(located-rule) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
   .editor textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
   @media (forced-colors: active) { .editor textarea { color: CanvasText; -webkit-text-fill-color: CanvasText; } .editor pre { display: none; } }
   .tk-comment { color: var(--tk-comment); font-style: italic; }

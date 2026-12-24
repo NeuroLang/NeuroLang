@@ -75,3 +75,12 @@ test("the notes of the rules the graph sends are taken from a frame of the page 
 test("a message selects the node of one predicate, or those of several", () => {
   assert.deepEqual(selectMessage(["a", "b"]), { type: "neurolang-select", ids: ["a", "b"] });
 });
+
+test("a plan asks the page to be scrolled to where it starts", async () => {
+  const { shownPlace } = await import("../../../../../../../doc/_static/repl/frames.js");
+  const frame = { contentWindow: {} };
+  const event = (top, source = frame.contentWindow) => ({ source, data: { type: "neurolang-show", top } });
+  assert.deepEqual(shownPlace(event(12.5), [frame]), { frame, top: 12.5 });
+  assert.equal(shownPlace(event(NaN), [frame]), null);
+  assert.equal(shownPlace(event(1, {}), [frame]), null);
+});

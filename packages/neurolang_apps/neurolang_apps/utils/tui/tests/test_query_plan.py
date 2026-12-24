@@ -128,3 +128,13 @@ def test_a_block_has_the_predicate_of_its_chunk_only_when_it_starts_it():
 def test_a_page_of_an_app_without_a_last_query_is_none():
     repl = WebRepl(NeurolangPDL(), html=False)
     assert plan_page(repl.app) is None
+
+
+def test_the_label_of_a_part_of_a_conditional_query_heads_its_plan():
+    plans = PlanChunks()
+    plans.write("── conditional query P(a | b) ──\nnumerator:\n")
+    plans.chunks.append(("a", ["── rule a(x) :- b(x) ──\n⋈ ‹3 rows›\n"]))
+    assert [title for _, title, _ in plans.blocks()] == [
+        "conditional query P(a | b)", "numerator: rule a(x) :- b(x)",
+    ]
+    assert plans.blocks()[0][2] == []

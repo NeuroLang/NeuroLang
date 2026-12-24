@@ -24,7 +24,7 @@ import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, locateRequest, rulesNoted, selectMessage, shownPlace, themeMessage, themed } from "./frames.js";
 import { codeOf, ruleAt, ruleOf, rules, withoutCommands } from "./rules.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
@@ -1136,11 +1136,13 @@ function locate(name, nth = 0, names = [name], sentence = null) {
   located = name || null; // "" : the graph has no node selected
   markRule(names, sentence);
   const rule = name && ruleOf(editor.value, name, nth);
+  editor.mark(rule || null);
   if (!rule) return;
   input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
 }
 ["keyup", "click"].forEach((type) => input.addEventListener(type, () => {
   const name = ruleAt(editor.value, input.selectionStart);
+  editor.mark(null); // the caret is now where the visitor is
   if (!name || name === located) return;
   located = name;
   markRule(name);
@@ -1157,6 +1159,12 @@ window.addEventListener("message", (event) => {
   }
   if (asksPlan(event, graphFrames)) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
+    return;
+  }
+  const place = shownPlace(event, [...document.querySelectorAll("#graph iframe")]);
+  if (place) { // the plan is under the graph, often below the fold
+    place.frame.style.scrollMarginTop = `${-place.top}px`;
+    place.frame.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
   const asked = frameHeight(event, resultFrames());
