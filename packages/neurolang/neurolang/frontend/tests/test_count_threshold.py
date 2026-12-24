@@ -609,8 +609,8 @@ def _linked(world):
         id="values sharing rows"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 | seen('g1', x) | seen('g2', x) // "
-        "COUNT(x) >= 1 | seen('g1', x) | seen('g2', x)] = p",
+        "ans(p) :- PROB[COUNT(x) >= 2 | (seen('g1', x) | seen('g2', x)) // "
+        "COUNT(x) >= 1 | (seen('g1', x) | seen('g2', x))] = p",
         ["seen"], [],
         lambda c, w: len({
             x for (n, (g, x)) in w if n == "seen" and g in ("g1", "g2")
