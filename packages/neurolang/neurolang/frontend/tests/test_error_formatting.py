@@ -165,6 +165,10 @@ def test_lost_predicate_is_not_reported_as_an_undefined_symbol():
     ("ans(p) :- PROB[undefined(x)] = p.", "Symbol not found undefined"),
     ("ans(x, total(y)) :- s(x, y).", "Symbol not found total\n"),
     ("ans(x, y) :- r(x) | s(x, y).", "r(x) ∨ s(x, y)."),
+    (
+        "ans(p) :- PROB[COUNT(y) >= 2 | r(x) | s(x, y)] = p.",
+        "In a rule body",
+    ),
 ])
 def test_engine_messages_show_the_names_of_the_program(program, expected):
     nl = NeurolangPDL()

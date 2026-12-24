@@ -19,7 +19,7 @@ from typing import Callable
 
 from .expressions import Fact
 from .negation import is_conjunctive_negation
-from .range_restriction import _function, datalog_renderer
+from .range_restriction import datalog_renderer, resolve_function
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import ChainedWalker, PatternWalker, add_match
 from nl_expr.expressions import ExpressionBlock
@@ -370,7 +370,7 @@ def _is_restriction(atom, symbol_table):
     if isinstance(atom, FunctionApplication):
         if (
             isinstance(atom.functor, Symbol)
-            and _function(atom.functor, symbol_table) is not None
+            and resolve_function(atom.functor, symbol_table) is not None
         ):
             return False
         if is_leq_informative(atom.functor.type, Unknown):
