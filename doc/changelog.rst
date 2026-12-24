@@ -17,8 +17,20 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+
 **Bug fixes:**
 
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - Lifted inference could give wrong probabilities for a negation with a
@@ -43,6 +55,10 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -971,6 +987,17 @@ Unreleased
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
   show-ra shows the solver of each query.
 
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
+
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
   the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
@@ -1221,6 +1248,16 @@ Unreleased
   the probabilistic predicates builds no constant.
 
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other raises
+  ``IncompatibleJoinColumnsError``, as their join does: the union of named
+  sets turned the numbers into text and that of unnamed sets raised a
+  ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
@@ -1701,6 +1738,9 @@ Unreleased
   solve some queries they declined, where a ``!=`` with a text separates the
   tuples of an atom from those of the others.
 
+
+- The free variables of an expression are computed once for each expression
+  object: loading a program asked for them several times for each rule.
 
 v0.1a23 (2026-11-15)
 --------------------
