@@ -18,6 +18,7 @@ from nl_core.probabilistic.expressions import (
 )
 from nl_expr.exceptions import ForbiddenExpressionError
 from ...frontend import NeurolangDL, NeurolangPDL
+from .test_count_threshold import LIFTED_ONLY
 
 def test_the_nodes_of_a_body_share_their_ancestors():
     assert issubclass(Probability, ProbabilityNode)
@@ -117,8 +118,8 @@ def test_a_deterministic_engine_refuses_a_probability():
         nl.execute_datalog_program("q(x, p) :- PROB[a(x)] = p")
 
 
-def _builder():
-    nl = NeurolangPDL()
+def _builder(**solvers):
+    nl = NeurolangPDL(**solvers)
     nl.add_probabilistic_facts_from_tuples(
         [(p, x) for x, p in FACTS.items()], name="pa"
     )
@@ -177,3 +178,123 @@ def test_the_builder_gives_the_parser_s_node(text, build):
         assert node.result == parsed.result
         e.q[e.x, e.p] = e.a[e.x] & built
         assert _solved(nl, "q") == expected
+
+
+def _rounded(rows_):
+    return {tuple(round(v, 9) for v in row) for row in rows_}
+
+
+AT_LEAST_ONE = probability(bool)
+AT_LEAST_TWO = probability(lambda w: len(w) >= 2)
+
+
+@pytest.mark.parametrize("lifted_only", [True, False])
+@pytest.mark.parametrize("program, columns, expected", [
+    (
+        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = q, (p == (1 - q))",
+        ("p",), [(1 - AT_LEAST_TWO,)],
+    ),
+    (
+        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = p, "
+        "PROB[COUNT(x) >= 1 | pa(x)] = p2",
+        ("p",), [(AT_LEAST_TWO,)],
+    ),
+    (
+        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = p1, "
+        "PROB[COUNT(x) >= 1 | pa(x)] = p2, (p == (p1 / p2))",
+        ("p",), [(AT_LEAST_TWO / AT_LEAST_ONE,)],
+    ),
+    (
+        "ans(p, x) :- PROB[pa(x)] = q, (p == (1 - q))",
+        ("p", "x"), [(1 - p, x) for x, p in FACTS.items()],
+    ),
+    # equal rows merge once x is left out
+    (
+        "ans(p) :- a(x), PROB[pa(x)] = q, (p == (q * 0))",
+        ("p",), [(0,)],
+    ),
+    (
+        "ans(x, p) :- a(x), MARG[pa(x) // a(x)] = q, (p == (1 - q))",
+        ("x", "p"), [(x, 1 - p) for x, p in FACTS.items()],
+    ),
+    (
+        "ans(n) :- EXPECT[1 | pa(x)] = m, (n == (m * 10))",
+        ("n",), [(10 * sum(FACTS.values()),)],
+    ),
+    # pa and pb are independent: the relative risk is 1
+    (
+        "ans(x, s) :- a(x), REL_RISK[pa(x) // pb(x)] = r, (s == (r * 2))",
+        ("x", "s"), [(x, 2) for x in FACTS],
+    ),
+])
+def test_the_answer_has_the_variables_of_the_head(
+    program, columns, expected, lifted_only
+):
+    nl = _builder(**(LIFTED_ONLY if lifted_only else {}))
+    result = nl.execute_datalog_program(program)
+    assert tuple(result.columns) == columns
+    assert _rounded(result) == _rounded(expected)
+    # equal rows are merged
+    assert len(result) == len(expected)
+
+
+def test_a_rule_keeps_the_variables_of_its_head_only():
+    assert rows("q(x, s) :- PROB[pa(x)] = p, (s == (1 - p))") == {
+        (x, round(1 - p, 9)) for x, p in FACTS.items()
+    }
+
+
+def test_an_aggregate_does_not_group_by_the_result():
+    assert rows("q(count(x)) :- PROB[pa(x)] = p, (p > 0.4)") == {(2,)}
+
+
+def test_an_aggregate_query_with_a_statistic():
+    result = _builder().execute_datalog_program(
+        "ans(count(x)) :- PROB[pa(x)] = p, (p > 0.4)"
+    )
+    assert _rounded(result) == {(2,)}
+
+
+def test_constant_results_of_statistics():
+    # pb(1) has probability 0.4, not 1
+    nl = _builder()
+    nl.execute_datalog_program("q(p) :- PROB[pa(1)] = p, PROB[pb(1)] = 1")
+    # an empty relation is not in the solution
+    assert "q" not in nl.solve_all()
+
+
+@pytest.mark.parametrize("threshold, expected", [(0.2, True), (0.9, False)])
+def test_a_nullary_head(threshold, expected):
+    program = f"ans() :- PROB[pa(1)] = p, (p > {threshold})"
+    assert _builder().execute_datalog_program(program) is expected
+
+
+def test_named_queries_keep_the_variables_of_their_heads():
+    answers = _builder().execute_datalog_program(
+        "ans[two](p) :- PROB[COUNT(x) >= 2 | pa(x)] = q, (p == (1 - q))\n"
+        "ans[one](p) :- PROB[COUNT(x) >= 1 | pa(x)] = q, (p == (1 - q))"
+    )
+    for name, p in (("two", AT_LEAST_TWO), ("one", AT_LEAST_ONE)):
+        assert tuple(answers[name].columns) == ("p",)
+        assert _rounded(answers[name]) == _rounded([(1 - p,)])
+
+
+def test_a_result_read_by_another_event_is_grouped():
+    """Though not in the head, n is not projected in the second event."""
+    nl = _builder()
+    nl.add_tuple_set([(1, FACTS[3]), (2, 0.)], name="w")
+    result = nl.execute_datalog_program(
+        "ans(m) :- PROB[pa(3)] = n, PROB[w(y, n), pa(y)] = m"
+    )
+    assert _rounded(result) == _rounded([(FACTS[1],)])
+
+
+def test_the_builder_groups_a_result_read_by_another_event():
+    nl = _builder()
+    nl.add_tuple_set([(1, FACTS[3]), (2, 0.)], name="w")
+    with nl.scope as e:
+        e.q[e.m] = (
+            nl.prob(e.pa[3], e.n)
+            & nl.prob(e.w[e.y, e.n] & e.pa[e.y], e.m)
+        )
+        assert _solved(nl, "q") == _rounded([(FACTS[1],)])

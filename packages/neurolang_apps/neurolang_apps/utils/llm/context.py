@@ -574,14 +574,25 @@ class EngineContext:
                 lowered = values.str.lower()
                 mask = lowered.str.contains(needle, regex=False)
                 mask |= lowered.str.contains(iri_needle, regex=False)
-                for index in frame.index[mask][:MAX_FACTS_PER_COLUMN]:
-                    value = lowered[index]
-                    exact = value == needle or value.endswith(iri_needle)
-                    rank = (not exact, len(value))
-                    found.append(
-                        (rank, _fact(name, frame.loc[index].tolist()))
+                exact = (lowered == needle) | lowered.str.endswith(iri_needle)
+                ranks = pd.DataFrame({
+                    "inexact": (~exact[mask]).astype(int),
+                    "length": lowered[mask].str.len(),
+                })
+                # the best matches by rank, then by fact: not by the order
+                # of the rows, which a set does not have
+                best = ranks.nsmallest(
+                    MAX_FACTS_PER_COLUMN, ["inexact", "length"], keep="all"
+                )
+                column_found = [
+                    (
+                        (bool(inexact), length),
+                        _fact(name, frame.loc[index].tolist())
                     )
-        found.sort(key=lambda item: item[0])
+                    for index, inexact, length in best.itertuples()
+                ]
+                found += sorted(column_found)[:MAX_FACTS_PER_COLUMN]
+        found.sort()  # by rank, then fact, as the rows have no order
         return list(dict.fromkeys(found))
 
     def _closest_values(self, name, column, pattern, limit) -> str:

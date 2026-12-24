@@ -31,6 +31,7 @@ from ..relational_algebra import (
     ExtendedProjection,
     FunctionApplicationListMember,
     Materialise,
+    NamedRelationalAlgebraFrozenSet,
     NaturalJoin,
     Projection,
     PushInSelections,
@@ -150,6 +151,20 @@ def _qbased_probfact_needs_translation(formula: Implication) -> bool:
 
 
 LOG = logging.getLogger(__name__)
+
+
+def empty_succ_answer(query):
+    """The SUCC answer without any row, over the head variables of `query`."""
+    head_var_names = tuple(
+        term.name for term in query.consequent.args
+        if isinstance(term, Symbol)
+    )
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet(("_p_",) + head_var_names)
+        ),
+        str2columnstr_constant("_p_"),
+    )
 
 
 class QueryBasedProbFactToDetRule(PatternWalker):
