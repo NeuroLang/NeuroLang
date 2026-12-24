@@ -46,9 +46,6 @@ Unreleased
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
-- A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
-  text with a new line failed.
-
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
@@ -959,13 +956,6 @@ Unreleased
   constants makes too large, instead of expanding it for a very long time.
 
 **Performance:**
-
-- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
-  row when another condition of the rule calls a Python function, which is now
-  called only for the rows left: 8.5 s to 0.02 s on a million rows.
-- Two relations related by a value computed from each, as in ``p(a), q(b),
-  (x == f(a)), (x == g(b))`` or ``t((x, y)), u((x, z))``, are joined on it,
-  where their product was made first and could exhaust the memory.
 
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in

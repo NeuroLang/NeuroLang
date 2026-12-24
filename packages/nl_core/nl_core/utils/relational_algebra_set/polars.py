@@ -538,10 +538,9 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 if _has_sentinel(eager):
                     eager = _strip_sentinel(eager)
                 col_names = list(c.columns)
-                code = compile(expr_str, "<string>", "eval")
                 mask = eager.map_rows(
                     lambda row: _eval_row_with_builtins(
-                        code, col_names, tuple(row)
+                        expr_str, col_names, tuple(row)
                     )
                 ).to_series()
                 mask = mask.cast(pl.Boolean)
@@ -1972,7 +1971,6 @@ def _string_expr_to_polars(expr_str: str) -> pl.Expr:
 def _eval_row_with_builtins(op_str, col_names, row):
     env = dict(zip(col_names, row))
     globals_dict = {
-        **vars(np),
         "__builtins__": builtins,
         "np": np,
         "numpy": np,
