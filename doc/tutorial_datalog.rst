@@ -167,10 +167,11 @@ and on a side of the ``//`` of a rule, as in ``a(x) // (x < 3)``.
 
 .. note::
 
-   ``|`` is a disjunction everywhere, also inside ``PROB[...]`` and
-   ``MARG[...]``: ``PROB[a(x) | b(x)] = p`` is the probability of
-   ``a(x) | b(x)``.  A conditional probability is written with ``//`` only.
-   Before, ``|`` was a synonym of ``//``.
+   Inside the brackets of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
+   and ``REL_RISK``, a disjunction goes in parentheses:
+   ``PROB[(a(x) | b(x))] = p`` is the probability of ``a(x) | b(x)``.
+   A conditional probability is written with ``//``; ``PROB[a(x) | b(x)]``,
+   which could be read as one, is refused.
 
 A predicate without arguments, such as the event of a probabilistic query,
 may be written without parentheses: ``event`` is ``event()``, in a head
@@ -464,8 +465,8 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 ``PROB[COUNT(x) >= k | a(g, x)] = p`` is the probability that ``a(g, x)``
 holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
 ``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; the separator of
-the count and the event ``a`` is ``|`` (which is also a disjunction inside
-``a``: ``PROB[COUNT(x) >= 2 | a(x) | b(x)]`` counts the values of ``a`` or
+the count and the event ``a`` is ``|`` (a disjunction goes in parentheses:
+``PROB[COUNT(x) >= 2 | (a(x) | b(x))]`` counts the values of ``a`` or
 ``b``), and ``//`` conditions as in ``PROB``. In a
 possible world, the count is the number of distinct values :math:`x` for
 which :math:`a(g, x)` holds, and the answer is
@@ -709,8 +710,8 @@ expression of the variables of ``a`` (arithmetic, a function such as
 ``log(w)``, a constant); ``a`` is a query over probabilistic and deterministic relations, as the
 argument of ``PROB`` (the lifted solvers plan it as the ``PROB`` rule it is
 rewritten to, see below).
-The separator of ``f`` and ``a`` is ``|``, which is a disjunction inside
-``a`` (``EXPECT[f | a | b]`` is the expectation over ``a`` or ``b``).
+The separator of ``f`` and ``a`` is ``|``; a disjunction goes in
+parentheses (``EXPECT[f | (a | b)]`` is the expectation over ``a`` or ``b``).
 
 The variables of ``a`` that occur elsewhere in the rule (in its head or as
 an argument of another positive atom of its body) are its *grouping

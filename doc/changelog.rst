@@ -25,6 +25,12 @@ Unreleased
   merge. A program that reads the result must list it in the head. An aggregate
   in a head no longer also groups by the result. With the Python builder,
   a result read by another event is now grouped on.
+- A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
+  ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
+  parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
+  could be read as a condition, is refused; a condition is written
+  ``PROB[a(x) // b(x)]``. The ``|`` after ``COUNT(x) >= k`` and after the
+  value of an ``EXPECT`` stays.
 
 **Bug fixes:**
 
@@ -483,7 +489,7 @@ Unreleased
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
-  (``_exclusive_disjuncts_plan``): ``PROB[c('F') | c('T')]`` and the marginal
+  (``_exclusive_disjuncts_plan``): ``PROB[(c('F') | c('T'))]`` and the marginal
   of a node of a Bayesian network written with one choice per row of each
   probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
   \mathrm{node}]`, were declined. On the 900 questions of the BLInD

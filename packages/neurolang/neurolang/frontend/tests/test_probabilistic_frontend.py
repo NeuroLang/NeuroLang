@@ -293,7 +293,7 @@ def test_disjunction_with_a_constant_in_the_query(capsys):
 
 def test_probability_of_a_disjunction():
     """
-    PROB[p2(x) | p3(x)] is the probability of the disjunction, of two
+    PROB[(p2(x) | p3(x))] is the probability of the disjunction, of two
     independent facts even when they have the same probability, and
     PROB[p2(x) // p3(x)] that of p2(x) given p3(x).
     """
@@ -303,7 +303,7 @@ def test_probability_of_a_disjunction():
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.5, 3)], name="p3")
 
     res = nl.execute_datalog_program(
-        "ans(x, p) :- u(x), PROB[p2(x) | p3(x)] = p"
+        "ans(x, p) :- u(x), PROB[(p2(x) | p3(x))] = p"
     )
     assert dict(res.to_unnamed()) == pytest.approx({1: 0.75, 3: 0.6})
 

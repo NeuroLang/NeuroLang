@@ -339,7 +339,7 @@ def test_dependent_events_are_refused_by_the_lifted_solvers():
 
 def test_a_disjunctive_event_is_counted_by_model_counting():
     [(found,)] = _rows(
-        "ans(p) :- PROB[COUNT(x) >= 2 | seen('g1', x) | seen('g2', x)] = p",
+        "ans(p) :- PROB[COUNT(x) >= 2 | (seen('g1', x) | seen('g2', x))] = p",
         lifted_only=False
     )
     distribution = _distribution(
@@ -470,7 +470,7 @@ def test_a_count_at_the_limit_of_copies():
 def test_a_disjunctive_event_has_at_most_four_copies():
     with pytest.raises(NeuroLangException, match="disjunction"):
         _rows(
-            "ans(p) :- PROB[COUNT(x) >= 5 | seen('g1', x) | seen('g2', x)]"
+            "ans(p) :- PROB[COUNT(x) >= 5 | (seen('g1', x) | seen('g2', x))]"
             " = p"
         )
 

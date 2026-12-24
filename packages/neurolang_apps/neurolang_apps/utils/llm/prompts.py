@@ -28,7 +28,9 @@ per line; the query is the rule whose head is `ans(...)`.
 - The body is a conjunction separated by `,`: `ans(study) :-
   study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
   than `,`: `ans(study) :- (mentions(study, 'pain') |
-  mentions(study, 'ache')), study(study)`.
+  mentions(study, 'ache')), study(study)`. Inside `PROB[...]`,
+  `EXPECT[...]` or `REL_RISK[...]` it goes in parentheses:
+  `PROB[(a(x) | b(x))] = p`.
 - Negation: `~mentions(s, 'pain')`; its variables must be bound by a
   positive atom of the body.
 - Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,

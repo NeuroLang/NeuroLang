@@ -112,7 +112,7 @@ IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule
 prob_head_rule : "PROB" "[" predicate "]" IMPLICATION (condition | body)
-               | "PROB" "[" predicate PROB_SEP body "]" IMPLICATION (condition | body)
+               | "PROB" "[" predicate PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -163,7 +163,7 @@ predicate.2 : id_application
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x) >= k | event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison); "|" is also a disjunction in the event
+// least k values of x (any comparison)
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
                     | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction "]" "=" argument -> count_body_predicate
@@ -171,8 +171,7 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
 
 // EXPECT[f | event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f | event // knowing] = e conditioned as PROB is;
-// EXPECT_NORM divides by the sum of their probabilities. The "|" after f is
-// that of a disjunction in the event.
+// EXPECT_NORM divides by the sum of their probabilities.
 expect_body_predicate : "EXPECT" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 
@@ -185,8 +184,10 @@ count_function : "COUNT" "(" arguments ")"
 rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
-// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p
-?bracketed_conjunction : disjunction
+// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p. A
+// disjunction must be, PROB[(a(x) | b(x))] = p: "|" also reads as "given"
+?bracketed_conjunction : conjunction
+                       | conjunction (OR_SYMBOL conjunction)+ -> bare_disjunction
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
 // RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
@@ -688,6 +689,14 @@ class DatalogTransformer(Transformer):
                 "its own, m(e) :- EXPECT[x | a(x)] = e, and use m in the "
                 "rule."
             )
+
+    def bare_disjunction(self, ast):
+        raise ParserError(
+            "a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK "
+            "goes in parentheses, as in PROB[(a(x) | b(x))] = p; a condition "
+            "is written with //, as in PROB[a(x) // b(x)] = p",
+            line=ast[1].line, column=ast[1].column,
+        )
 
     def prob_body_predicate(self, ast):
         # PROB[pred] = var              → ast = [predicate, argument] (2 elements)

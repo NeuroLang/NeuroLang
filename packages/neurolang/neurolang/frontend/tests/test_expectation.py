@@ -491,7 +491,7 @@ def test_a_group_that_is_only_in_what_is_known():
 
 def test_a_disjunctive_event():
     """x is rolled or flagged: the events are not exclusive."""
-    found = _solve("q(e) :- EXPECT[x | roll(x) | flag(x)] = e")
+    found = _solve("q(e) :- EXPECT[x | (roll(x) | flag(x))] = e")
     _assert_close(
         found,
         _expectation(
@@ -793,7 +793,7 @@ def test_python_an_event_with_exists_a_disjunction_or_a_negation():
         "test_evidence(d, u, 'PD'), dataset_reliable(d))] = s"
     ))
     for text, event in (
-        ("roll(x) | flag(x)", lambda e: e.roll[e.x] | e.flag[e.x]),
+        ("(roll(x) | flag(x))", lambda e: e.roll[e.x] | e.flag[e.x]),
         ("roll(x), ~flag(x)", lambda e: e.roll[e.x] & ~e.flag[e.x]),
     ):
         _same_as_text(
