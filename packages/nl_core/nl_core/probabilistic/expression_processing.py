@@ -14,7 +14,8 @@ from ..datalog.expression_processing import (
     extract_logic_atoms,
     extract_logic_predicates,
     is_ground_predicate,
-    reachable_code
+    reachable_code,
+    rule_variables
 )
 from ..datalog.magic_sets import random_predicate_symbols
 from nl_expr.exceptions import (
@@ -731,6 +732,83 @@ class ChoicesGivenAsserted(
 
     def __init__(self, choice_symbols):
         self.choice_symbols = choice_symbols
+
+
+def _constants_to_merge(union):
+    """The first position of the heads of the rules of `union` at which
+    some only differ by their constant, with the groups of them, each rule
+    with its generalisation, or None if there is none."""
+    for position in range(len(union.formulas[0].consequent.args)):
+        groups = collections.defaultdict(list)
+        for rule in union.formulas:
+            if isinstance(rule.consequent.args[position], Constant):
+                general = _generalise(rule, position)
+                groups[_rename(general)].append((rule, general))
+        groups = [group for group in groups.values() if len(group) > 1]
+        if groups:
+            return position, groups
+    return None
+
+
+def _generalise(rule, position):
+    """The rule with a variable for the constant of its head at
+    `position`, and for it in its body."""
+    args = rule.consequent.args
+    variable = Symbol.fresh()
+    return Implication(
+        rule.consequent.functor(
+            *args[:position], variable, *args[position + 1:]
+        ),
+        ReplaceExpressionWalker({args[position]: variable}).walk(
+            rule.antecedent
+        )
+    )
+
+
+def _rename(rule):
+    """The rule with its variables named after their order in it."""
+    return ReplaceExpressionWalker({
+        variable: Symbol(str(i))
+        for i, variable in enumerate(rule_variables(rule))
+    }).walk(rule)
+
+
+class MergeRulesOfConstants(PatternWalker):
+    """
+    The rules of a predicate which only differ by the constant at a
+    position of their heads, and by it in their bodies, as one rule with a
+    relation of these constants. As x = c ∧ φ(c) ≡ x = c ∧ φ(x),
+
+        ⋁ᵢ (x = cᵢ ∧ φ(cᵢ)) ≡ φ(x) ∧ D(x),  D = {c₁, …, cₙ}.
+
+    `relations` holds the symbol of the relation of each set of constants.
+    """
+
+    def __init__(self):
+        self.relations = {}
+
+    @add_match(Union, lambda union: _constants_to_merge(union) is not None)
+    def merge(self, union):
+        position, groups = _constants_to_merge(union)
+        merged = {rule for group in groups for rule, _ in group}
+        return self.walk(Union(tuple(
+            rule for rule in union.formulas if rule not in merged
+        ) + tuple(self._merge(group, position) for group in groups)))
+
+    @add_match(Union)
+    def merged(self, union):
+        return union
+
+    def _merge(self, group, position):
+        constants = frozenset(
+            rule.consequent.args[position] for rule, _ in group
+        )
+        relation = self.relations.setdefault(constants, Symbol.fresh())
+        general = group[0][1]
+        return Implication(general.consequent, conjunct_formulas(
+            general.antecedent,
+            relation(general.consequent.args[position])
+        ))
 
 
 def is_probabilistic_predicate_symbol(pred_symb, program):

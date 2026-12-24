@@ -28,6 +28,8 @@ Unreleased
 
 **Bug fixes:**
 
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -61,6 +63,12 @@ Unreleased
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
 **New features:**
+
+- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
 
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
