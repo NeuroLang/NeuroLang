@@ -28,6 +28,10 @@ Unreleased
 
 **Bug fixes:**
 
+- A predicate whose rules give an argument text and numbers, as
+  ``v('A')`` and ``v(1)``, is refused with an
+  ``IncompatibleUnionColumnsError`` that speaks of the union and its
+  rules, not of a join.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
