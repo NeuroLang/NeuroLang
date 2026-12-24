@@ -1,4 +1,6 @@
 """Tests of the tuples written in rules and queries."""
+from collections import namedtuple
+
 import pandas as pd
 import pytest
 
@@ -593,3 +595,10 @@ def test_taking_apart_a_column_is_taking_apart_each_value(function, argument):
         [function(value, argument) for value in values], index=range(5, 10)
     ))
     assert function(pd.Series([], dtype=object), argument).empty
+
+
+def test_taking_apart_a_tuple_with_a_field_named_map():
+    value = namedtuple("Named", "map area")("z", "b")
+
+    assert has_length(value, 2)
+    assert element(value, 0) == "z"

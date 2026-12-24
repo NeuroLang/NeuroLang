@@ -55,8 +55,9 @@ def columnwise(function):
     """
     @wraps(function)
     def on_values(value, argument):
-        # a column: a value can be a tuple, so it has dimensions too
-        if hasattr(value, "map"):
+        # a column: a value can be a tuple, so it has dimensions too, and
+        # have a "map" that is not a method
+        if callable(getattr(value, "map", None)):
             return value.map(lambda one: function(one, argument))
         return function(value, argument)
 
