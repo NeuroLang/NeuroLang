@@ -838,6 +838,46 @@ Preparing the query
 Before lifting, :func:`~neurolang.probabilistic.dalvi_suciu_lift.solve_succ_query`
 rewrites the query as follows.
 
+Rules which differ by a constant
+   The rules of a predicate which only differ by the constant at a
+   position of their heads, and by it in their bodies, as
+   :math:`v(\mathtt{a}) \leftarrow \varphi(\mathtt{a})` and
+   :math:`v(\mathtt{b}) \leftarrow \varphi(\mathtt{b})`, are made one
+   rule with a relation of these constants
+   (:func:`~neurolang.probabilistic.exclusive_views.program_with_merged_rules`,
+   ``MergeRulesOfConstants``). The predicates reached from the query are
+   rewritten. A body comparison ``g == 'a'`` of a head variable is
+   already a constant of the head. *Proof.* :math:`x = c \land
+   \varphi(c) \equiv x = c \land \varphi(x)`, and the variables of a body
+   are local to its rule, so the rules can name them alike; hence
+
+   .. math::
+
+      \bigvee_i \exists \bar y\, (x = c_i \land \varphi(c_i, \bar y))
+      \equiv \exists \bar y\, (\varphi(x, \bar y) \land D(x)),
+      \quad D = \{c_1, \dots, c_n\}.
+
+   :math:`D` is deterministic, the same in every world, so each world has
+   the same tuples of :math:`v` with either rules, and every query over
+   :math:`v` the same probability. A comparison of a ``COUNT`` of
+   :math:`v` is then that of one conjunction, lifted by *At least k*
+   (`Ré and Suciu 2009 <https://doi.org/10.1007/s00778-009-0151-4>`__).
+
+   The merged rule can be a harder query for the rules of the lifting.
+   With :math:`\varphi(x) = \exists d\, (e(d, x) \land r(d))`,
+   :math:`\exists g\, (v(g) \land s(g))` becomes
+   :math:`\exists g\, \exists d\, (r(d) \land e(d, g) \land s(g) \land
+   D(g))`, which is #P-hard for an arbitrary :math:`D` (`Dalvi and Suciu
+   2012 <https://doi.org/10.1145/2395116.2395119>`__), while each of its two
+   rules is over one value only. The merged program is therefore tried
+   first, and the program as written when the solver declines it.
+
+   In the same way, the equal disjunctions of values of a variable in a
+   rule, :math:`x = c_1 \lor \dots \lor x = c_n` and :math:`y = c_1
+   \lor \dots \lor y = c_n`, are one auxiliary predicate of the facts
+   :math:`c_1, \dots, c_n` (``ConvertSRNFToHornClause``), so that the
+   copies of an event that ``COUNT`` makes use the same relation.
+
 Flattening
    The rules the query depends on are unfolded into its body, giving a
    union of conjunctive queries in disjunctive normal form.

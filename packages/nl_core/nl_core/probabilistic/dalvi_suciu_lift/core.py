@@ -1,4 +1,5 @@
 import logging
+from contextlib import suppress
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
@@ -31,6 +32,7 @@ from ..deterministic_subqueries import replace_deterministic_negations
 from ..exclusive_views import (
     given_an_asserted_choice,
     program_with_exclusive_views,
+    program_with_merged_rules,
 )
 from ..expression_processing import (
     ChoicesGivenAsserted,
@@ -133,6 +135,14 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         set.
 
     """
+    merged = program_with_merged_rules(query, cpl_program)
+    if merged is not None:
+        # The merged rules can be a harder query, which is declined.
+        with suppress(UnsupportedSolverError):
+            return solve_succ_query(
+                query, merged, run_relational_algebra_solver
+            )
+
     with log_performance(
         LOG,
         "Preparing query %s",
