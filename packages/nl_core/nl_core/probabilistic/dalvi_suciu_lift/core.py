@@ -434,9 +434,11 @@ def dalvi_suciu_lift(rule, symbol_table):
 
 def _conjunction_plan(conjunction, symbol_table):
     """Plan of a conjunction of clauses by inclusion-exclusion or by
-    conditioning on the rows its clauses share, tried in this order, reversed
-    from a configured number of clauses, as inclusion-exclusion grows
-    exponentially with it. Without a pure plan, raise the last
+    conditioning on the rows the clauses share. Inclusion-exclusion, which
+    grows exponentially with the clauses, is tried first, or last from a
+    configured number of them; it is left out when its terms exceed
+    max_expansion_terms or the clauses have different free variables.
+    Return the first pure plan; without one, raise the last
     `NonLiftableException`, or else return the impure plan or None."""
     formulas = conjunction.formulas
     planners = [

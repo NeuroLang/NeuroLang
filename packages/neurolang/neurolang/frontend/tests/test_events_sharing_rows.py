@@ -98,9 +98,10 @@ def _facts(seed, **positions):
     }
 
 
-def _evidence(world, gene):
+def _evidence(world, gene, *tag):
     return any(
-        (d, gene) in world["te"] and (d,) in world["dr"] for d in DATASETS
+        (d, gene, *tag) in world["te"] and (d,) in world["dr"]
+        for d in DATASETS
     )
 
 
@@ -282,7 +283,7 @@ def test_small_conjunction_uses_inclusion_exclusion(
 
 @pytest.mark.parametrize("seed", range(2))
 @pytest.mark.parametrize("n", range(2, 9))
-def test_all_of_n_events(n, seed):
+def test_all_of_n_events(n, seed, inclusion_exclusion_sizes):
     """With the configured choice of the plan."""
     genes = [f"g{i}" for i in range(n)]
     facts = _facts(seed, te=(DATASETS, genes), dr=(DATASETS,))
@@ -291,6 +292,9 @@ def test_all_of_n_events(n, seed):
     ) + "] = p.")
     expected = _enumerate(facts, lambda world: [()] * all(
         _evidence(world, g) for g in genes
+    ))
+    assert bool(inclusion_exclusion_sizes) == (n < config.getint(
+        "PROBABILISTIC_SOLVER", "shared_rows_first_events_boolean"
     ))
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
 
@@ -312,12 +316,20 @@ def test_shared_rows_are_tried_first_from_the_configured_number_of_events(
     facts = _facts(
         0, te=(DATASETS, GENES) + (("t", "u"),) * bool(args), dr=(DATASETS,)
     )
+    tags = [("t",), ("u",)] if args else [()]
     for genes in (GENES[:2], GENES):
-        _solve(
+        result = _solve(
             facts, f"ev(g{args}) :- {te}, dr(d).\n"
             f"ans({head}) :- PROB[" + ", ".join(
                 f"ev('{g}'{args})" for g in genes
             ) + "] = p."
+        )
+        expected = _enumerate(facts, lambda world: [
+            tag for tag in tags
+            if all(_evidence(world, g, *tag) for g in genes)
+        ])
+        assert {t: p for t, p in result.items() if p} == pytest.approx(
+            expected
         )
     assert inclusion_exclusion_sizes == [2]
 
