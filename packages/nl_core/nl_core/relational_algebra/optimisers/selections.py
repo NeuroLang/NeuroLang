@@ -66,17 +66,13 @@ class RewriteSelections(ew.PatternWalker):
 
     @ew.add_match(
         Selection(
-            Selection(..., FunctionApplication(eq_, (Constant[Column], ...))),
-            FunctionApplication(eq_, (Constant[Column], ...)),
+            Selection(
+                ...,
+                FunctionApplication(eq_, (Constant[Column], Constant[Column])),
+            ),
+            FunctionApplication(eq_, (Constant[Column], Constant[Column])),
         ),
-        # Only comparisons of one kind are sorted by column here: the order of
-        # a comparison with a constant and one of two columns is set by
-        # `invert_selection_order`.
-        lambda s: (
-            s.formula.args[0].value > s.relation.formula.args[0].value
-            and isinstance(s.formula.args[1], Constant[Column])
-            == isinstance(s.relation.formula.args[1], Constant[Column])
-        ),
+        lambda s: s.formula.args[0].value > s.relation.formula.args[0].value,
     )
     def selection_selection_swap(self, selection):
         new_selection = Selection(
