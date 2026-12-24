@@ -62,6 +62,12 @@ Unreleased
 
 - ``PROB[COUNT(x) θ k | a(x) // COUNT(x) θ' k' | a(x)]``: the probability
   of a count knowing a comparison of the count of the same event.
+- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
+
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.

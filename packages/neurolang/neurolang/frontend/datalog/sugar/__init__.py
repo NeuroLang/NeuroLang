@@ -16,6 +16,7 @@ from nl_core.datalog.expression_processing import (
     conjunction_needs_reordering,
     extract_logic_atoms,
     extract_logic_free_variables,
+    is_finite_set,
     order_conjunction_by_shared_variables,
 )
 from nl_core.datalog.expressions import (
@@ -671,7 +672,8 @@ def count_probability_rules(probability, outside):
 
     def at_least(j):
         if j > max_unlifted and any(
-            isinstance(f, Disjunction) for f in extract_conjuncts(event)
+            isinstance(f, Disjunction) and not is_finite_set(f)
+            for f in extract_conjuncts(event)
         ):
             raise NeuroLangFrontendException(
                 f"COUNT up to {j} values of a disjunction: the lifted "
