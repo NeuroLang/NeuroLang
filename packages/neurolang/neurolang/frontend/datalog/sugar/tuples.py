@@ -277,13 +277,15 @@ def taken_apart(formula):
         name = Symbol.fresh()
         formulas += (CONTAINS(term, name),)
         term = name
-    return formulas + (
-        Constant(has_length)(term, Constant(len(literal.args))),
-        *(
-            EQ(item, Constant(element)(term, Constant(index)))
-            for index, item in enumerate(literal.args)
-        ),
-    )
+    formulas += (Constant(has_length)(term, Constant(len(literal.args))),)
+    for index, item in enumerate(literal.args):
+        if isinstance(item, FunctionApplication) and not is_literal(item):
+            # a value to join on, computed apart
+            name = Symbol.fresh()
+            formulas += (EQ(name, item),)
+            item = name
+        formulas += (EQ(item, Constant(element)(term, Constant(index))),)
+    return formulas
 
 
 class DesugarTuplesMixin(PatternWalker):

@@ -418,41 +418,40 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             return self.natural_join(pos_formulas)
         return self.join_on_computed_columns(sources, targets, new_columns)
 
-    @staticmethod
-    def compute_shared_columns(classified_formulas):
+    def compute_shared_columns(self, classified_formulas):
         """
         The positive formulas, extended with the columns to join them on.
 
         A column `x` that several formulas `x == expr` define is computed
-        in each positive formula that binds the columns of an `expr`: else
-        the join would be a product, `x` being compared after it. The
-        formulas used are removed from the extended projection formulas.
+        in the join of the positive formulas that bind the columns of each
+        `expr`: else `x` would be compared in the product of them all. So
+        `expr` is computed for the rows of these formulas, which others
+        may restrict further. The formulas used are removed from the
+        extended projection formulas.
         """
+        pos_formulas = classified_formulas["pos_formulas"]
         formulas = classified_formulas["ext_proj_formulas"]
         definitions = collections.Counter(f.args[0] for f in formulas)
-        pos_formulas = []
-        for pos_formula in classified_formulas["pos_formulas"]:
-            columns = TranslateToNamedRA.formula_columns(pos_formula)
-            computed = {}
-            for formula in formulas:
-                column, expression = formula.args
-                if (
-                    definitions[column] > 1
-                    and column not in columns
-                    and get_expression_columns(expression) <= columns
-                ):
-                    computed.setdefault(column, formula)
-            if computed:
-                formulas = [
-                    f for f in formulas if f not in computed.values()
-                ]
-                pos_formula = TranslateToNamedRA.extend_with_columns(
-                    pos_formula, columns,
-                    {column: f.args[1] for column, f in computed.items()},
-                )
-                classified_formulas["named_columns"].update(computed)
-            pos_formulas.append(pos_formula)
-        classified_formulas["ext_proj_formulas"] = formulas
+        to_keep = []
+        for formula in formulas:
+            column, expression = formula.args
+            others, related = self.split_formulas_by_columns(
+                pos_formulas, get_expression_columns(expression)
+            )
+            columns = self.formulas_columns(related)
+            if (
+                related
+                and definitions[column] > 1
+                and column not in columns
+                and get_expression_columns(expression) <= columns
+            ):
+                pos_formulas = [self.extend_with_columns(
+                    self.natural_join(related), columns, {column: expression}
+                )] + others
+                classified_formulas["named_columns"].add(column)
+            else:
+                to_keep.append(formula)
+        classified_formulas["ext_proj_formulas"] = to_keep
         return pos_formulas
 
     def natural_join(self, formulas):

@@ -2,7 +2,7 @@ import math
 import operator
 from functools import reduce
 from itertools import chain
-from typing import AbstractSet, Callable, SupportsFloat, Tuple
+from typing import AbstractSet, Any, Callable, SupportsFloat, Tuple
 
 import numpy
 
@@ -769,15 +769,21 @@ class StringArithmeticWalker(ew.PatternWalker):
     """
 
     @ew.add_match(
-        FunctionApplication(Constant(operator.add), ...),
-        lambda fa: any(isinstance(arg, Constant[str]) for arg in fa.args),
+        FunctionApplication(Constant[Any](operator.add), ...),
+        lambda fa: any(
+            isinstance(arg, Constant[str])
+            and not isinstance(arg, Constant[ColumnStr])
+            for arg in fa.args
+        ),
     )
     def concatenation_of_constant(self, fa):
         # pandas does not evaluate it, nor the next one
         raise NeuroLangPatternMatchingNoMatch()
 
     @ew.add_match(
-        FunctionApplication(Constant(operator.pow), (..., Constant[int])),
+        FunctionApplication(
+            Constant[Any](operator.pow), (..., Constant[int])
+        ),
         lambda fa: fa.args[1].value < 0,
     )
     def negative_power(self, fa):

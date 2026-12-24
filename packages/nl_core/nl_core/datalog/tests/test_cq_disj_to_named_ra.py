@@ -511,8 +511,8 @@ def test_column_computed_from_two_relations_joins_them():
         )
 
     assert res == NaturalJoin(
-        extended("p", cs_a, C_(add)(cs_a, C_(1))),
         extended("q", cs_b, C_(mul)(cs_b, C_(2))),
+        extended("p", cs_a, C_(add)(cs_a, C_(1))),
     )
 
 

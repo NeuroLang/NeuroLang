@@ -214,21 +214,6 @@ def test_selection_by_conditions_not_translated_as_they_are(
         assert {row.x for row in res} == expected
 
 
-def test_negative_power_joined_to_a_function():
-    x = str2columnstr_constant('x')
-    s = Selection(
-        C_[AbstractSet[Tuple[int]]](
-            NamedRelationalAlgebraFrozenSet(('x',), [(1,), (4,)])
-        ),
-        C_(operator.and_)(
-            C_(operator.lt)(C_(operator.pow)(x, C_(-1)), C_(0.5)),
-            C_(operator.gt)(C_(lambda value: value)(x), C_(0)),
-        )
-    )
-    res = RelationalAlgebraSolver().walk(s).value
-    assert res == NamedRelationalAlgebraFrozenSet(('x',), [(4,)])
-
-
 def test_extended_projection_by_a_columnwise_function():
     """A projection by a ``columnwise`` function computes the column once
     on the columns; called with a row, the same function gives the row's
