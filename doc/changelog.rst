@@ -17,8 +17,20 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+
 **Bug fixes:**
 
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,
