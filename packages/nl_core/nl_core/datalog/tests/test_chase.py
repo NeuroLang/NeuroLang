@@ -860,22 +860,22 @@ def test_nested_function_application(chase_class):
 def test_rule_substitutions_keep_only_the_variables_of_the_head():
     """
     A rule's substitutions are projected on the variables of its head
-    before the rows already computed are removed: the variables of the
-    body alone (``x`` here) would make them as many as the combinations
-    of the body, tens of millions for the voxels of a Euclidean bound,
-    for a head of a few rows.
+    before its rows are built and the rows already computed are removed:
+    the variables of the body alone (``x`` here) would make them as many
+    as the combinations of the body, tens of millions for the voxels of a
+    Euclidean bound, for a head of a few rows.
     """
     class Chase(ChaseNonRecursive, ChaseNamedRelationalAlgebraMixin,
                 ChaseGeneral):
         compared = []
 
-        def eliminate_already_computed(self, consequent, instance,
-                                       substitutions):
+        def compute_result_set(self, rule, substitutions, instance,
+                               restriction_instance=None):
             Chase.compared.append(
                 (len(substitutions), set(substitutions.columns))
             )
-            return super().eliminate_already_computed(
-                consequent, instance, substitutions
+            return super().compute_result_set(
+                rule, substitutions, instance, restriction_instance
             )
 
     big, other, marker = S_('big'), S_('other'), S_('marker')
@@ -938,7 +938,8 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
     assert set(table[r].value) == {(5,)}
 
 
-def test_aggregation_rules_keep_the_variables_they_aggregate():
+@mark.parametrize('step_class', (ChaseNonRecursive, ChaseNaive))
+def test_aggregation_rules_keep_the_variables_they_aggregate(step_class):
     from ..aggregation import (
         AggregationApplication, BuiltinAggregationMixin,
         ChaseAggregationMixin, DatalogWithAggregationMixin,
@@ -951,21 +952,25 @@ def test_aggregation_rules_keep_the_variables_they_aggregate():
     ):
         pass
 
-    class Chase(ChaseAggregationMixin, ChaseNonRecursive,
+    class Chase(ChaseAggregationMixin, step_class,
                 ChaseNamedRelationalAlgebraMixin, ChaseGeneral):
         pass
 
-    pair = S_('pair')
+    pair, other = S_('pair'), S_('other')
     datalog = AggregationDatalog()
     datalog.add_extensional_predicate_from_tuples(
         pair, {(1, 'a'), (1, 'b'), (2, 'a')}
     )
-    datalog.walk(Imp_(
-        Q(y, AggregationApplication(S_('count'), (x,))),
-        Conjunction((pair(y, x),)),
-    ))
+    datalog.add_extensional_predicate_from_tuples(other, {(3, 7)})
+    datalog.walk(Eb_((
+        Imp_(Q(y, z), other(y, z)),
+        Imp_(
+            Q(y, AggregationApplication(S_('count'), (x,))),
+            Conjunction((pair(y, x),)),
+        ),
+    )))
     solution = Chase(datalog).build_chase_solution()
-    assert set(solution[Q].value) == {(1, 2), (2, 1)}
+    assert set(solution[Q].value) == {(1, 2), (2, 1), (3, 7)}
 
 
 E, F, P, R = S_('E'), S_('F'), S_('P'), S_('R')
@@ -978,6 +983,12 @@ SEMI_NAIVE_PROGRAMS = {
         Imp_(P(x, y), E(x, y)),
         Imp_(Q(x, y), P(x, z) & E(z, y)),
         Imp_(P(x, y), Q(x, z) & E(z, y)),
+    ),
+    # two rules of the same head read it, each with its delta
+    'two recursive rules': (
+        Imp_(P(x, y), E(x, y)),
+        Imp_(P(x, y), P(x, z) & E(z, y)),
+        Imp_(P(x, y), E(x, z) & P(z, y)),
     ),
     # R(0, 5) joins P(0, 4), derived late, with Q(4, 5), derived early,
     # while Q still grows: binding both atoms to their deltas would lose it.
@@ -1374,3 +1385,65 @@ def test_a_relation_on_demand_is_asked_for_the_values_another_atom_binds():
     solution = ChaseNamedStratified(dl).build_chase_solution()
     assert asked == [{1, 2}]
     assert set(solution[R].value.unwrap()) == {(1, 'a'), (2, 'b')}
+
+
+def test_repeated_head_variable_keeps_the_rows_of_the_other_rules(
+    chase_class
+):
+    """
+    Q(x, x) is derived for x = 1 although Q(1, 2), of another rule, is
+    already computed: the rows already computed are those of the head, not
+    those of its first column.
+    """
+    R_ = S_('R')
+    dl = Datalog()
+    dl.add_extensional_predicate_from_tuples(R_, {(1, 2)})
+    dl.add_extensional_predicate_from_tuples(S, {(1,)})
+    dl.walk(Eb_((
+        Imp_(Q(x, y), R_(x, y)),
+        Imp_(Q(x, x), S(x)),
+    )))
+    solution = chase_class(dl).build_chase_solution()
+    assert set(solution[Q].value) == {(1, 2), (1, 1)}
+
+
+@mark.parametrize('step_class', (ChaseNaive, ChaseSemiNaive))
+@mark.parametrize(
+    'edges, others, expected',
+    [
+        (
+            {(1., null), (null, 3.), (3., 1.)}, {(3., 1.)},
+            set(product((1., None, 3.), repeat=2))
+        )
+        for null in (None, float('nan'))
+    ] + [
+        # a delta of nulls only, held as objects beside floats
+        (
+            {(None, None)}, {(None, None), (5., None), (1., 7.)},
+            {(None, None), (5., None), (1., 7.)}
+        )
+    ]
+)
+def test_a_recursive_predicate_over_nulls_converges(
+    step_class, edges, others, expected
+):
+    class Chase(step_class, ChaseNamedRelationalAlgebraMixin, ChaseGeneral):
+        pass
+
+    dl = Datalog()
+    dl.add_extensional_predicate_from_tuples(E, edges)
+    dl.add_extensional_predicate_from_tuples(F, others)
+    dl.walk(Eb_((
+        Imp_(P(x, y), E(x, y)),
+        Imp_(P(x, y), F(x, y)),
+        Imp_(P(x, y), P(x, z) & E(z, y)),
+    )))
+    chase = Chase(dl)
+    # each iteration but the last derives a new row: fail early if not
+    chase.max_iterations = len(expected) + 1
+    solution = chase.build_chase_solution()
+    # NaN, unlike None, is not equal to itself
+    assert {
+        tuple(None if v != v else v for v in row)
+        for row in solution[P].value.unwrap()
+    } == expected

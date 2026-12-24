@@ -388,6 +388,27 @@ def test_wmc_plans_are_lineage_plans(capsys):
     assert "person(x) ‹2 rows›" in out
 
 
+def test_recursive_wmc_plan_keeps_the_recursive_predicates(capsys):
+    """The plan of a query on a recursive predicate, which the weighted
+    model counting solver grounds once, shows the predicate as an atom."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a", "b"), (0.6, "b", "c")], name="edge"
+    )
+    out = show_ra_output(
+        capsys,
+        "path(x, y) :- edge(x, y).\n"
+        "path(x, y) :- edge(x, z), path(z, y).\n"
+        "ans(x, y, PROB(x, y)) :- path(x, y).",
+        engine=nl,
+    )
+    assert (
+        "[solver: weighted model counting (knowledge compilation)]" in out
+    )
+    assert "lineage plan" in out
+    assert out.endswith("path(x, y)\n")
+
+
 MIXED_SOLVERS = (
     KNOWING
     + "picking(x, PROB) :- chosen(x), person(x).\n"

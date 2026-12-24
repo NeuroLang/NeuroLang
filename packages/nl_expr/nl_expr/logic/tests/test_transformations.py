@@ -20,6 +20,7 @@ from ..transformations import (
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
     standardise_apart
 )
@@ -482,3 +483,14 @@ def test_standardising_many_quantified_conjuncts():
     assert all(
         formula.body == P(formula.head) for formula in res.formulas
     )
+
+
+def test_replace_free_symbols_keeps_bound_ones():
+    a, b = Symbol("A"), Symbol("B")
+    exp = Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))
+
+    res = ReplaceFreeSymbolWalker({X: a}).walk(exp)
+    res = ReplaceFreeSymbolWalker({Y: b}).walk(res)
+
+    assert res == Conjunction((ExistentialPredicate(X, P(X, b)), Q(a, b)))
+    assert exp == Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))

@@ -1828,3 +1828,99 @@ def test_a_string_constant_ending_in_a_backslash_stays_a_string():
     solution = nl.solve_all()
     assert set(solution["q"].as_pandas_dataframe()["x"]) == {"a\\", "q"}
     assert set(solution["p"].as_pandas_dataframe()["x"]) == {"q"}
+
+
+def test_rows_of_a_head_with_a_repeated_variable_are_not_lost():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a", "b"), ("b", "a")], name="v")
+
+    res = nl.execute_datalog_program(
+        "p(y, y) :- u(y)\np(y, x) :- v(y, x)\nans(y, x) :- p(y, x)"
+    )
+
+    assert set(res) == {
+        ("a", "a"), ("b", "b"), ("c", "c"), ("a", "b"), ("b", "a")
+    }
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(x) :- (x == y), (y == z), t(z), u(z)",
+            {("a",)},
+        ),
+    ],
+)
+def test_equalities_between_variables_in_the_chase(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize("constraint", [False, True])
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(x) :- u(x), (1 == 2)\nans(x) :- p(x), t(x)",
+        "q(x) :- u(x), (x == 'a'), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), u(y), (x == y), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), (1 == 2)\nans(x) :- q(x)",
+    ],
+)
+def test_a_false_condition_gives_no_row(program, constraint):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("a",)], name="t")
+    if constraint:
+        with nl.environment as e:
+            nl.add_constraint(e.zz1[e.x], e.zz2[e.x])
+    assert set(nl.execute_datalog_program(program)) == set()
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- u(x), (y == 'a'), (y == 'b')", set()),
+        ("ans(x) :- u(x), (y == 'a'), (y == 'a')", {("a",), ("b",)}),
+        ("ans(x) :- b(x), (x == True)", {(True,)}),
+    ],
+)
+def test_repeated_equalities_and_truth_values(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([(True,), (False,)], name="b")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_comparison_with_a_boolean_constant():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(True,), (False,)], name="b")
+
+    res = nl.execute_datalog_program("ans(x) :- b(x), (x != True)")
+
+    assert set(res) == {(False,)}
+
+
+@pytest.mark.parametrize(
+    "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
+)
+def test_aggregate_a_variable_of_a_region_point(frontend_class):
+    """A variable of the point stays in the tuple of ``contains`` when the
+    rule's variables are resolved."""
+    neurolang = frontend_class()
+    neurolang.add_symbol(contains, name="contains")
+    region1 = ExplicitVBR(np.array([[1, 0, 0], [1, 1, 0]]), np.eye(4))
+    region2 = ExplicitVBR(np.array([[2, 0, 0]]), np.eye(4))
+    neurolang.add_tuple_set(
+        [("A", region1), ("B", region2)], name="atlas"
+    )
+
+    res = neurolang.execute_datalog_program(
+        "p(l, max(i)) :- atlas(l, r), contains(r, (i, j, k))\n"
+        "ans(l, i) :- p(l, i)"
+    )
+
+    assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}
