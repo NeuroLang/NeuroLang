@@ -126,7 +126,7 @@ class IncompatibleJoinColumnsError(RelationalAlgebraError):
         )
 
 
-class IncompatibleUnionColumnsError(IncompatibleJoinColumnsError):
+class IncompatibleUnionColumnsError(RelationalAlgebraError):
     """
     A column of a union holds text in one set and numbers in the other,
     as where the rules of a predicate give an argument values of both
@@ -134,14 +134,13 @@ class IncompatibleUnionColumnsError(IncompatibleJoinColumnsError):
     """
 
     def __init__(self, column, type_a, type_b):
-        RelationalAlgebraError.__init__(
-            self,
+        super().__init__(
             f"Cannot unite the column '{column}': one relation holds text "
             f"and the other numbers (types {type_a} and {type_b}), and a "
             "column of a union holds only one of the two. Check that the "
             "rules of a predicate give each argument values of one kind, "
             "the constants of their heads and the types of their data "
-            "included (the identifier '1' is not the number 1).",
+            "included (the identifier '1' is not the number 1)."
         )
 
 
