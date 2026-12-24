@@ -377,11 +377,11 @@ def test_the_graph_is_read_at_a_size_its_text_can_be_read_at_and_pans(nl):
     page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
     script = page.split("<script>")[-1]
     style = page.split("<style>")[1].split("</style>")[0]
-    # Fitted when that shows it at 90% or more, else at its size, from its
-    # left (the data) and the middle of its height; not the middle of its
-    # width, where zooming around the centre leaves it.
-    assert "zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2)" \
-        in script
+    # Fitted when that shows it at 90% or more, else at its size, on its
+    # right (the answer) once it has a width; not the middle of its width,
+    # where zooming around the centre leaves it.
+    assert "zoomTo(fitted() >= 0.9 ? null : 1);" in script
+    assert "graphBox.scrollLeft = graphBox.scrollWidth;" in script
     # The box is as high as a frame can show, so that its scrollbars are
     # within it; it is a region a keyboard can reach and scroll.
     assert ".graph { overflow: auto; max-height: 34rem;" in style
