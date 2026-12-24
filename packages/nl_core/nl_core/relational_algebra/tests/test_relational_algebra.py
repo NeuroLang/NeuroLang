@@ -189,15 +189,17 @@ def test_selection_computes_native_conditions_first():
 @pytest.mark.parametrize("condition, expected", [
     (lambda x, y: C_(operator.lt)(C_(math.log)(x, C_(2)), C_(3)), {1, 4}),
     (lambda x, y: C_(operator.lt)(C_(max)(x, C_(3)), C_(4)), {1}),
-    (lambda x, y: C_(operator.ne)(y, C_("a\nb")), {4, 8}),
+    (lambda x, y: C_(operator.ne)(y, C_("a\r\nb")), {4, 8}),
+    (lambda x, y: C_(operator.eq)(C_(operator.add)(y, C_("c")), C_("ac")),
+     {4}),
 ])
 def test_selection_by_conditions_not_translated_as_they_are(
     condition, expected
 ):
-    """A function of several arguments, as ``log(x, 2)``, is not translated
-    to one of its first; a text with a new line is."""
+    """What pandas does not evaluate, as ``log(x, 2)``, is not translated,
+    and a text is, whatever its characters."""
     x, y = map(str2columnstr_constant, 'xy')
-    rows = [(1, "a\nb"), (4, "a"), (8, "b")]
+    rows = [(1, "a\r\nb"), (4, "a"), (8, "b")]
     relation = C_[AbstractSet[Tuple[int, str]]](
         NamedRelationalAlgebraFrozenSet(('x', 'y'), rows)
     )
@@ -210,6 +212,21 @@ def test_selection_by_conditions_not_translated_as_they_are(
     ):
         res = RelationalAlgebraSolver().walk(selection).value
         assert {row.x for row in res} == expected
+
+
+def test_negative_power_joined_to_a_function():
+    x = str2columnstr_constant('x')
+    s = Selection(
+        C_[AbstractSet[Tuple[int]]](
+            NamedRelationalAlgebraFrozenSet(('x',), [(1,), (4,)])
+        ),
+        C_(operator.and_)(
+            C_(operator.lt)(C_(operator.pow)(x, C_(-1)), C_(0.5)),
+            C_(operator.gt)(C_(lambda value: value)(x), C_(0)),
+        )
+    )
+    res = RelationalAlgebraSolver().walk(s).value
+    assert res == NamedRelationalAlgebraFrozenSet(('x',), [(4,)])
 
 
 def test_extended_projection_by_a_columnwise_function():

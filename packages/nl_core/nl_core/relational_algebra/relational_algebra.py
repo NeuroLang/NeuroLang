@@ -768,6 +768,21 @@ class StringArithmeticWalker(ew.PatternWalker):
 
     """
 
+    @ew.add_match(
+        FunctionApplication(Constant(operator.add), ...),
+        lambda fa: any(isinstance(arg, Constant[str]) for arg in fa.args),
+    )
+    def concatenation_of_constant(self, fa):
+        # pandas does not evaluate it, nor the next one
+        raise NeuroLangPatternMatchingNoMatch()
+
+    @ew.add_match(
+        FunctionApplication(Constant(operator.pow), (..., Constant[int])),
+        lambda fa: fa.args[1].value < 0,
+    )
+    def negative_power(self, fa):
+        raise NeuroLangPatternMatchingNoMatch()
+
     @ew.add_match(FunctionApplication, is_arithmetic_operation)
     def arithmetic_operation(self, fa):
         return Constant[RelationalAlgebraStringExpression](
@@ -850,13 +865,8 @@ class StringArithmeticWalker(ew.PatternWalker):
 
     @ew.add_match(Constant[str])
     def process_constant_str(self, cst):
-        # A Python string literal of the value: its backslashes escaped
-        # first, else one ending it (``'a\'``) would escape its quote.
-        value = cst.value.replace("\\", "\\\\").replace('"', r'\"')
-        value = value.replace("\n", r"\n")
-        value = f'"{value}"'
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(value),
+            RelationalAlgebraStringExpression(repr(cst.value)),
             auto_infer_type=False,
         )
 
