@@ -1947,3 +1947,16 @@ def test_expression_in_an_atom_of_a_probabilistic_query_is_refused():
         h(x, y) :- n(x, y).
         ans(x) :- h(x, x + 1).
         """)
+
+
+def test_probabilistic_query_of_a_function_of_a_constant():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 2)], name="n")
+    nl.add_symbol(lambda x: x + 1, name="f", type_=Callable[[int], int])
+
+    res = nl.execute_datalog_program("""
+    h(x, y) :- n(x, y).
+    ans(x) :- h(x, f(1))
+    """)
+
+    assert set(res.to_unnamed()) == {(1,), (3,)}
