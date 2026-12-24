@@ -888,9 +888,9 @@ Rules which differ by a constant
      which :math:`D` can make #P-hard: the program as written is first, and
      the partly merged one is tried when the solver declines it. That second
      attempt is bounded: it is declined when the conjunctive normal form of
-     its shattered query is too large (:ref:`bound-of-the-expansions`),
-     before the query is ranked and lifted, which could take minutes to
-     decline it. The program as written and the fully merged one are not
+     its flattened query is too large (:ref:`bound-of-the-expansions`),
+     before the query is shattered, ranked and lifted, which could take
+     minutes, or recurse too deep, to decline it. The program as written and the fully merged one are not
      bounded so. A partly merged program over the bound that the lifting
      would plan is left to the next solver.
 

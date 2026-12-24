@@ -317,6 +317,10 @@ def _prepare_and_optimise_query(
         flat_query_body, cpl_program
     ))
     flat_query = Implication(flat_query.consequent, flat_query_body)
+    if bounded:
+        # Shattering, ranking and lifting a union whose conjunctive normal
+        # form is large can take minutes, or recurse too deep, to decline.
+        verify_the_expansion_is_bounded(flat_query_body, CNF_SIZE)
     unified_query = UnifyVariableEqualities().walk(flat_query)
     symbol_table = generate_probabilistic_symbol_table_for_query(
         cpl_program, unified_query.antecedent
@@ -331,10 +335,6 @@ def _prepare_and_optimise_query(
     shattered_query_body = shatter_constants(
         ExcludedConstants(ucq, symbol_table).walk(ucq), symbol_table
     )
-    if bounded:
-        # Ranking and lifting a union whose conjunctive normal form is
-        # large can take minutes to decline it.
-        verify_the_expansion_is_bounded(shattered_query_body, CNF_SIZE)
     shattered_query_body = partially_rank_query(
         shattered_query_body, symbol_table
     )

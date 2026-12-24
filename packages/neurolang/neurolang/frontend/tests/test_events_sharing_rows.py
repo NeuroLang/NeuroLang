@@ -548,6 +548,26 @@ def test_partly_merged_program_above_the_bound():
         )
 
 
+def test_partly_merged_program_too_large_to_shatter():
+    """The bound is checked before shattering, which recurses too deep on
+    this program: the default engine answers it by model counting."""
+    genes = ("A", "B", "C", "D")
+    facts = _facts(
+        0, e=(DATASETS[:2], genes), r=(DATASETS[:2],), s=(DATASETS,)
+    )
+    result = _solve(
+        facts,
+        "".join(f"v('{g}') :- r(h), e(d, '{g}').\n" for g in genes)
+        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 | v(g)] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * (sum(
+        bool(world["r"]) and any((d, g) in world["e"] for d in DATASETS)
+        for g in genes
+    ) + len(world["s"]) >= 5))
+    assert result[()] == pytest.approx(expected[()])
+
+
 @pytest.mark.parametrize("comparison, k", [
     (">=", 2), ("==", 1), ("!=", 2), ("<=", 0)
 ])
