@@ -181,8 +181,10 @@ class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
 
 
 def _arguments(formula):
-    """The arguments of an atom, the symbols of a negated one."""
-    return getattr(formula, "args", formula._symbols)
+    """The arguments of an atom, the variables of a negated one."""
+    return getattr(formula, "args", None) or extract_logic_free_variables(
+        formula
+    )
 
 
 def _existential_variables(sigma):
@@ -519,7 +521,7 @@ class OntologyRewriter:
         return self._dead_atoms(
             [(f.functor, f.args) for f in formulas if hasattr(f, "functor")],
             [f for f in formulas if not hasattr(f, "functor")],
-            q.consequent._symbols,
+            extract_logic_free_variables(q.consequent),
         )
 
     def _dead_atoms(self, atoms, others, distinguished):
@@ -534,7 +536,10 @@ class OntologyRewriter:
                 if (
                     isinstance(term, Constant)
                     or term in distinguished
-                    or any(term in f._symbols for f in others)
+                    or any(
+                        term in extract_logic_free_variables(f)
+                        for f in others
+                    )
                 ):
                     return True
                 if any(
@@ -599,7 +604,8 @@ class OntologyRewriter:
         key = id(q)
         cached = self._occurrences_cache.get(key)
         if cached is None or cached[0] is not q:
-            occurrences, blocked = {}, set(q.consequent._symbols)
+            occurrences = {}
+            blocked = set(extract_logic_free_variables(q.consequent))
             for f in getattr(q.antecedent, "formulas", (q.antecedent,)):
                 if hasattr(f, "functor"):
                     for k, arg in enumerate(f.args):
@@ -607,7 +613,7 @@ class OntologyRewriter:
                             (f, f.functor, k)
                         )
                 else:
-                    blocked |= f._symbols
+                    blocked |= extract_logic_free_variables(f)
             cached = self._occurrences_cache[key] = (
                 q, occurrences, blocked
             )
@@ -639,7 +645,9 @@ class OntologyRewriter:
             for atom in body
         ]
         others = [f for f in formulas if not hasattr(f, "functor")]
-        return self._dead_atoms(atoms, others, q.consequent._symbols)
+        return self._dead_atoms(
+            atoms, others, extract_logic_free_variables(q.consequent)
+        )
 
     def _null_positions(self, functor):
         """The positions of the existential of every constraint deriving
@@ -922,7 +930,7 @@ class OntologyRewriter:
         )
 
     def _is_distinguished(self, var, q):
-        return var in q.consequent._symbols
+        return var in extract_logic_free_variables(q.consequent)
 
     def _is_shared(self, a, q):
         """Whether ``a`` occurs more than once in ``q``, whose body counts as

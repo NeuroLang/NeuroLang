@@ -52,6 +52,8 @@ def test_a_variable_named_like_a_predicate(program):
     ("ans(x, {v}, PROB) :- pe(x, {v}), exists(z; ch(z), pe(x, z)).",
      "pe", "y"),
     ("ans(p) :- PROB[pe(s, {v}), pe({v}, b)] = p.", "r", "y"),
+    ("ans(p) :- PROB[ch({v}), (q({v}), e(x, {v}) | pe(x, 'b'))] = p.",
+     "ch", "y"),
 ])
 def test_a_variable_named_like_a_predicate_of_the_query(
     program, variable, other

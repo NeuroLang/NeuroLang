@@ -90,7 +90,7 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expression_walker import (
     ExpressionBasicEvaluator,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     TypedSymbolTableMixin,
 )
 from nl_expr.expressions import Constant
@@ -730,7 +730,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             for iri in sorted(i for i in iris if i in self._class_names):
                 bridges.append(Implication(
                     Symbol(self._class_names[iri])(instance),
-                    ReplaceExpressionWalker(
+                    ReplaceVariables(
                         {iri_term: Constant[str](iri)}
                     ).walk(rule.antecedent) if isinstance(iri_term, Symbol)
                     else rule.antecedent,
@@ -791,7 +791,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             v, k = atom.args
             lookups = [
                 f for f in formulas
-                if f is not atom and k in f._symbols and v not in f._symbols
+                if f is not atom and k in extract_logic_free_variables(f)
+                and v not in extract_logic_free_variables(f)
             ]
             if not lookups or any(
                 set(extract_logic_free_variables(f)) != {k} for f in lookups
@@ -808,7 +809,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                     rule.consequent,
                     Conjunction(tuple(
                         Symbol(self._class_names[iri])(v) if f is atom
-                        else ReplaceExpressionWalker(
+                        else ReplaceVariables(
                             {k: Constant[str](iri)}
                         ).walk(f)
                         for f in formulas

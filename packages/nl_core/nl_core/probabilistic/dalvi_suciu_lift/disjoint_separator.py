@@ -188,7 +188,10 @@ def disjoint_separator(query, symbol_table):
             )
         plan = join_in_chunks([
             _package.dalvi_suciu_lift(
-                ReplaceExpressionWalker(padding).walk(body), symbol_table
+                ReplaceExpressionWalker({
+                    atom: padding[atom.functor](*atom.args)
+                    for atom in choice_atoms
+                }).walk(body), symbol_table
             ),
             *(TranslateToNamedRA().walk(atom) for atom in choice_atoms),
         ])
