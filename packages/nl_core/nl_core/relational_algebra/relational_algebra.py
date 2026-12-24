@@ -1,5 +1,6 @@
 import math
 import operator
+from functools import partial
 from itertools import chain
 from typing import AbstractSet, Callable, SupportsFloat, Tuple
 
@@ -34,6 +35,7 @@ from ..utils.relational_algebra_set import (
 
 eq_ = Constant(operator.eq)
 COUNT = Constant(len)
+REBV = ew.ReplaceExpressionsByValues({})
 
 #: The operators numpy applies to whole columns as to single values.
 COLUMNWISE_OPERATORS = frozenset((
@@ -49,6 +51,8 @@ def is_columnwise(expression) -> bool:
     a function marked ``columnwise`` (whose arguments may be arrays, as
     ``euclidean``): it can then be computed on whole columns at once."""
     for _, sub in ew.expression_iterator(expression):
+        if isinstance(sub, Constant[Tuple]):
+            return False
         if isinstance(sub, FunctionApplication):
             function = getattr(sub.functor, "value", None)
             if not (
@@ -57,6 +61,15 @@ def is_columnwise(expression) -> bool:
             ):
                 return False
     return True
+
+
+def cell_value(constant, function):
+    """The value of *constant* for the storage to use on a column. It would
+    take a tuple as the values of the rows, not as one: then it is given
+    *function* of the tuple and of each row instead."""
+    if isinstance(constant, Constant[Tuple]):
+        return partial(function, REBV.walk(constant))
+    return constant.value
 
 
 class Column:
@@ -927,7 +940,7 @@ class RelationalAlgebraSolver(
     def selection_by_constant(self, selection):
         col, val = selection.formula.args
         selected_relation = selection.relation.value.selection(
-            {col.value: val.value}
+            {col.value: cell_value(val, operator.eq)}
         )
 
         return self._build_relation_constant(selected_relation)
@@ -1176,7 +1189,7 @@ class RelationalAlgebraSolver(
         elif isinstance(fun_exp, Constant[ColumnStr]):
             return RelationalAlgebraColumnStr(fun_exp.value)
         else:
-            return fun_exp.value
+            return cell_value(fun_exp, lambda value, row: value)
 
     @ew.add_match(GroupByAggregation(Constant, ..., ...))
     def aggregate(self, agg_op):

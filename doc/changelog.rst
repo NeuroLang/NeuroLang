@@ -38,6 +38,9 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now

@@ -23,6 +23,7 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expression_walker import (
     PatternWalker,
+    ReplaceExpressionsByValues,
     ReplaceExpressionWalker,
     add_match
 )
@@ -124,9 +125,12 @@ def group_probabilistic_facts_by_pred_symb(
     return probfacts, non_probfacts
 
 
+REBV = ReplaceExpressionsByValues({})
+
+
 def const_or_symb_as_python_type(exp):
     if isinstance(exp, Constant):
-        return exp.value
+        return REBV.walk(exp)
     else:
         return exp.name
 
