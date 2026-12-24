@@ -38,6 +38,8 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
+  matched, or raised.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -46,6 +48,11 @@ Unreleased
 
 **New features:**
 
+- Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
+  ``y`` and ``z`` the elements of the pairs; other values do not match. With
+  its variables bound, a tuple is built, also in the head of a rule. In a
+  constraint it is refused. Tuples are not taken apart with the polars
+  backend, which stores them as lists.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.
