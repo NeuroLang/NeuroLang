@@ -95,15 +95,18 @@ def holds_literals(expression):
     return any(is_literal(e) for _, e in expression_iterator(expression))
 
 
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
 def session_values(expression, symbol_table):
     """The values of the free symbols of *expression* that are neither a
     relation nor a function: they are not variables."""
     values = {}
     for symbol in extract_logic_free_variables(expression):
         value = symbol_table.get(symbol)
-        if isinstance(value, Constant) and not (
-            callable(value.value) or isinstance(value.value, Set)
-        ):
+        if is_value(value) and not callable(value.value):
             values[symbol] = value
     return values
 
@@ -158,9 +161,14 @@ class DesugarTuples(ExpressionWalker):
         formulas = ()
         for formula in conjunction.formulas:
             formulas += self._named(formula)
+        # a variable can have the name of a relation
+        symbols = {
+            symbol: value for symbol, value in self.symbol_table.items()
+            if is_value(value)
+        }
         patterns = True
         while patterns:
-            bound = bound_variables(Conjunction(formulas), self.symbol_table)
+            bound = bound_variables(Conjunction(formulas), symbols)
             patterns = tuple(f for f in formulas if is_pattern(f, bound))
             # first, to drop the other values before they are used
             formulas = sum(map(taken_apart, patterns), ()) + tuple(
@@ -173,7 +181,6 @@ class DesugarTuples(ExpressionWalker):
         if not (
             isinstance(formula, FunctionApplication)
             and isinstance(formula.functor, Symbol)
-            and holds_literals(formula)
         ):
             return (formula,)
         names = {}

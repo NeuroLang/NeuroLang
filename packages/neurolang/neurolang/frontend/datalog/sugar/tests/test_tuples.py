@@ -560,3 +560,21 @@ def test_probabilistic_session_symbol_in_a_negated_tuple(relation):
     )
 
     assert_almost_equal(res, {("z", 0.5), ("w", 0.25)})
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(v) :- t((v, 'b'))",
+        "q(x) :- v(x)\nans(q) :- t((q, 'b'))",
+        "q(x) :- v(x)\nans(q) :- r(s), contains(s, (q, 'b'))",
+        "q(x) :- v(x)\nans(q) :- (t((q, 'b')) | t((q, 'd')))",
+    ],
+)
+def test_variable_of_a_tuple_with_the_name_of_a_relation(program):
+    nl = engine_with_tuples()
+    nl.add_tuple_set([(frozenset({("z", "b")}),)], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == {("z",)}
