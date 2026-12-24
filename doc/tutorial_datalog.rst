@@ -522,7 +522,7 @@ the one counted is refused. Another event is known with ``exists``, as in
 ``PROB[COUNT(x) >= 2 | a(x) // exists(y; b(y))] = p``. There is no row where
 the probability of what is known is at most
 ``min_condition_probability`` (``[PROBABILISTIC_SOLVER]`` of
-``config.ini``).
+``config.ini``), so a rare condition, though possible, has none either.
 
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,

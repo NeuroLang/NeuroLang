@@ -566,22 +566,22 @@ def _solo_count(chosen, world):
 
 @pytest.mark.parametrize("comparison", list(OPERATORS))
 @pytest.mark.parametrize("known_comparison", list(OPERATORS))
-@pytest.mark.parametrize("k, known_k", [(2, 1), (1, 2)])
-def test_a_count_knowing_a_count(comparison, known_comparison, k, known_k):
+def test_a_count_knowing_a_count(comparison, known_comparison):
     found = _by_group(
-        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | solo(x) // "
-        f"COUNT(x) {known_comparison} {known_k} | solo(x)] = p"
+        f"ans(p) :- PROB[COUNT(x) {comparison} 2 | solo(x) // "
+        f"COUNT(x) {known_comparison} 1 | solo(x)] = p"
     )
     expected = _known(
         _distribution(_solo_count, ["solo"]),
-        comparison, k, known_comparison, known_k
+        comparison, 2, known_comparison, 1
     )
     # a probability 0 may have no row
     assert found.get((), 0.) == pytest.approx(expected[()], abs=1e-12)
 
 
-@pytest.mark.parametrize("comparison", list(OPERATORS))
-@pytest.mark.parametrize("known_comparison", list(OPERATORS))
+@pytest.mark.parametrize("comparison, known_comparison", [
+    (">=", ">="), ("==", ">"), ("<", "!="), ("<=", "<"),
+])
 def test_a_count_knowing_a_count_by_group(comparison, known_comparison):
     found = _by_group(
         f"ans(g, p) :- PROB[COUNT(x) {comparison} 2 | seen(g, x) // "

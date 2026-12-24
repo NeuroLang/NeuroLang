@@ -169,7 +169,8 @@ predicate.2 : id_application
 // PROB[COUNT(x) >= k | event] = var  —  the probability that the event holds for at
 // least k values of x (any comparison); "|" is also a disjunction in the event
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" bracketed_conjunction PROB_SEP (bracketed_conjunction | counted_event) "]" "=" argument
+                    | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
+                    | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
 counted_event : count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction
 
@@ -701,13 +702,6 @@ class DatalogTransformer(Transformer):
             pred = ast[0]
             cond_body = ast[2]   # ast[1] is the separator token
             result_var = ast[3]
-            if isinstance(cond_body, tuple):
-                raise NeuroLangFrontendException(
-                    "a count after // needs a count of the same event before "
-                    "it, as in PROB[COUNT(x) >= 2 | a(x) // COUNT(x) >= 1 | "
-                    "a(x)] = p; that a(x) holds for some x is known with "
-                    "exists, as in PROB[b(y) // exists(x; a(x))] = p"
-                )
         else:
             pred = ast[0]
             cond_body = None
@@ -715,6 +709,14 @@ class DatalogTransformer(Transformer):
         self._refuse_expectation_in_prob(pred, cond_body)
         return Probability(
             pred, TRUE if cond_body is None else cond_body, result_var
+        )
+
+    def count_after_event(self, ast):
+        raise NeuroLangFrontendException(
+            "a count after // needs a count of the same event before it, as "
+            "in PROB[COUNT(x) >= 2 | a(x) // COUNT(x) >= 1 | a(x)] = p; that "
+            "a(x) holds for some x is known with exists, as in "
+            "PROB[b(y) // exists(x; a(x))] = p"
         )
 
     def count_function(self, ast):
