@@ -1,7 +1,8 @@
 import math
 import operator
+from functools import reduce
 from itertools import chain
-from typing import AbstractSet, Callable, SupportsFloat, Tuple
+from typing import AbstractSet, Any, Callable, SupportsFloat, Tuple
 
 import numpy
 
@@ -732,6 +733,7 @@ def is_translatable_operation(exp):
         isinstance(exp, FunctionApplication)
         and isinstance(exp.functor, Constant)
         and exp.functor.value in EVAL_OP_TO_STR
+        and len(exp.args) == 1
     )
 
 
@@ -764,6 +766,27 @@ class StringArithmeticWalker(ew.PatternWalker):
     length of an other constant relation.
 
     """
+
+    @ew.add_match(
+        FunctionApplication(Constant[Any](operator.add), ...),
+        lambda fa: any(
+            isinstance(arg, Constant[str])
+            and not isinstance(arg, Constant[ColumnStr])
+            for arg in fa.args
+        ),
+    )
+    def concatenation_of_constant(self, fa):
+        # pandas does not evaluate it, nor the next one
+        raise NeuroLangPatternMatchingNoMatch()
+
+    @ew.add_match(
+        FunctionApplication(
+            Constant[Any](operator.pow), (..., Constant[int])
+        ),
+        lambda fa: fa.args[1].value < 0,
+    )
+    def negative_power(self, fa):
+        raise NeuroLangPatternMatchingNoMatch()
 
     @ew.add_match(FunctionApplication, is_arithmetic_operation)
     def arithmetic_operation(self, fa):
@@ -847,14 +870,30 @@ class StringArithmeticWalker(ew.PatternWalker):
 
     @ew.add_match(Constant[str])
     def process_constant_str(self, cst):
-        # A Python string literal of the value: its backslashes escaped
-        # first, else one ending it (``'a\'``) would escape its quote.
-        value = cst.value.replace("\\", "\\\\").replace('"', r'\"')
-        value = f'"{value}"'
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(value),
+            RelationalAlgebraStringExpression(repr(cst.value)),
             auto_infer_type=False,
         )
+
+
+def conditions(formula):
+    """The conditions that *formula*, of a selection, joins by ``and_``."""
+    if (
+        isinstance(formula, FunctionApplication)
+        and formula.functor == Constant(operator.and_)
+    ):
+        return sum(map(conditions, formula.args), ())
+    return (formula,)
+
+
+def is_native(expression) -> bool:
+    """Whether the sets compute *expression* themselves, as pandas does
+    ``x < 3``, without calling a Python function."""
+    try:
+        StringArithmeticWalker().walk(expression)
+    except NeuroLangPatternMatchingNoMatch:
+        return False
+    return True
 
 
 class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
@@ -931,6 +970,27 @@ class RelationalAlgebraSolver(
         )
 
         return self._build_relation_constant(selected_relation)
+
+    @ew.add_match(
+        Selection(
+            Constant, FunctionApplication(Constant(operator.and_), ...)
+        ),
+        lambda selection: (
+            not is_native(selection.formula)
+            and any(map(is_native, conditions(selection.formula)))
+        ),
+    )
+    def selection_native_conditions_first(self, selection):
+        # else the functions of the others would compute them too, maybe
+        # row by row; first, to leave these functions fewer rows
+        relation = selection.relation
+        formulas = conditions(selection.formula)
+        for native in (True, False):
+            relation = self.walk(Selection(relation, reduce(
+                Constant(operator.and_),
+                (f for f in formulas if is_native(f) is native),
+            )))
+        return relation
 
     @ew.add_match(
         Selection(Constant, FunctionApplication)
