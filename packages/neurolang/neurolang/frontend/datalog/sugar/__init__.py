@@ -609,6 +609,11 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
                 f"conjuncts, more than the {max_conjuncts} that "
                 "the lifting handles"
             )
+        if j == 0:
+            certain = Symbol.fresh()
+            if known is None:
+                return certain, Implication(certain(Constant(1.0)), TRUE)
+            return probability_rule(group, known, known)
         copies, xs = [event], [x]
         for _ in range(j - 1):
             renames = {v: Symbol.fresh() for v in {x} | projected}
@@ -622,19 +627,19 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
             group, body, TRUE if known is None else known
         )
 
-    probabilities = {
-        j: probability(j) for j in {j for _, j in terms} | {1}
-        if j >= 1 and (j > 1 or any(j == 0 for _, j in terms) or
-                       len(terms) > 1 or terms[0][1] == 1)
-    }
+    # the groups are those with a row of the event; without a group, the
+    # worlds without a row count too
+    first = 1 if group else 0
+    probabilities = {j: probability(j) for j in {
+        max(j, first) for _, j in terms
+    }}
     if len(terms) == 1 and terms[0][1] >= 1:
         pa, rule = probabilities[terms[0][1]]
         return [rule], pa(*group, result_var)
-    anchor = probabilities[1][0]
     weight = Symbol.fresh()
     sources = []
     for sign, j in terms:
-        source = probabilities[j][0] if j >= 1 else anchor
+        source = probabilities[max(j, first)][0]
         sources.append((
             (source(*group, weight),),
             Constant(mul)(Constant(float(sign)), weight) if j >= 1
