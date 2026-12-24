@@ -594,7 +594,7 @@ often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
 deterministic atoms, comparisons, ``exists``); the variables of either
 that occur elsewhere in the rule are the groups :math:`g`, one row each,
 and the others are projected in their event, as in ``PROB``. The result
-variable joins the head of the rule.
+variable is a column only if the head of the rule lists it.
 
 .. nl-repl::
 
@@ -729,8 +729,8 @@ sums over the :math:`x` alone), or written ``_``, which is projected as in a
 negation: ``EXPECT[1 | a(x, _)]`` is ``EXPECT[1 | exists(y; a(x, y))]``, the
 expected number of :math:`x` (before, ``_`` was summed as a named variable,
 and this was the expected number of pairs). An ``_`` in ``f`` is refused, as
-no event binds it. The result variable joins the head of the rule, as the
-probability of ``PROB`` does.
+no event binds it. The result variable is a column only if the head of the
+rule lists it, as for the probability of ``PROB``.
 
 .. nl-repl::
 

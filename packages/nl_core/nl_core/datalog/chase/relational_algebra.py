@@ -344,8 +344,6 @@ class ChaseNamedRelationalAlgebraMixin:
             rule = self.rewrite_constants_in_consequent(rule)
             rule = self.rewrite_antecedent_equalities(rule)
 
-            consequent = rule.consequent
-
             if isinstance(rule.antecedent, Conjunction):
                 predicates = rule.antecedent.formulas
             else:
@@ -357,15 +355,6 @@ class ChaseNamedRelationalAlgebraMixin:
             substitutions = self._rule_substitutions(
                 rule, predicates, instance, restriction_instance
             )
-
-            if consequent.functor in instance:
-                substitutions = self.eliminate_already_computed(
-                    consequent, instance, substitutions
-                )
-            if consequent.functor in restriction_instance:
-                substitutions = self.eliminate_already_computed(
-                    consequent, restriction_instance, substitutions
-                )
 
             return self.compute_result_set(
                 rule, substitutions, instance, restriction_instance
@@ -441,51 +430,6 @@ class ChaseNamedRelationalAlgebraMixin:
         )
         rule = Implication(consequent, antecedent)
         return rule
-
-    def eliminate_already_computed(self, consequent, instance, substitutions):
-        substitutions_columns = set(substitutions.columns)
-        if (
-            substitutions.is_empty()
-            or substitutions_columns.isdisjoint(consequent.args)
-            or instance[consequent.functor].value.is_empty()
-            # p(x, x): the rows p(x, y), x != y, are not its rows
-            or len(set(consequent.args)) < len(consequent.args)
-        ):
-            return substitutions
-
-        args = []
-        args_to_project = []
-        for i, arg in enumerate(consequent.args):
-            if not isinstance(arg, Symbol) or arg.name in args:
-                continue
-            args.append(arg.name)
-            args_to_project.append(i)
-
-        already_computed = NamedRelationalAlgebraFrozenSet(
-            args,
-            (
-                instance[consequent.functor]
-                .value.unwrap()
-                .projection(*args_to_project)
-            )
-        )
-        if substitutions_columns.symmetric_difference(args):
-            already_computed = (
-                already_computed
-                .naturaljoin(substitutions)
-                .projection(*substitutions.columns)
-            )
-        substitutions_unwrapped = substitutions.unwrap()
-        substitutions_unwrapped = substitutions_unwrapped - already_computed
-
-        res = WrappedNamedRelationalAlgebraFrozenSet(
-            substitutions_unwrapped.columns,
-            substitutions_unwrapped,
-            row_type=substitutions.row_type,
-            verify_row_type=False
-        )
-
-        return res
 
     def ra_symbol_table(self, predicates, instance, restriction_instance,
                         plan=None):
