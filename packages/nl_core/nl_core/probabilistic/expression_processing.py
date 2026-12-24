@@ -516,6 +516,8 @@ def lift_optimization_for_choice_predicates(query, program):
             unifier = UnifyVariableEqualities()
             rule = Implication(Symbol.fresh()(), conj)
             unified_antecedent = unifier.walk(rule).antecedent
+            if unified_antecedent == FALSE:
+                return FALSE
             unified_conj = GuaranteeConjunction().walk(unified_antecedent)
             # The atoms of the choice not unified into one are different
             # tuples, which are not true together

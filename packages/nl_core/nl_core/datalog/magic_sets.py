@@ -21,7 +21,8 @@ from nl_expr.expression_pattern_matching import (
     NeuroLangPatternMatchingNoMatch,
     add_match,
 )
-from nl_expr.logic import Negation
+from nl_expr.logic import FALSE, Negation
+from nl_expr.logic.expression_processing import extract_conjuncts
 from ..probabilistic.expressions import ProbabilisticQuery
 from . import extract_logic_predicates, DatalogProgram
 from .exceptions import (
@@ -309,6 +310,9 @@ class SIPS(ABC):
                 adorned_antecedent += (head,)
             else:
                 adorned_antecedent += (predicate,)
+        if FALSE in extract_conjuncts(rule.antecedent):
+            # not a predicate: kept, or the rule would derive rows
+            adorned_antecedent += (FALSE,)
         return arcs, adorned_antecedent
 
     def _adorn_predicate(

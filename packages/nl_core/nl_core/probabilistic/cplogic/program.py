@@ -97,9 +97,8 @@ class CPLogicMixin(PatternWalker):
         }
 
     def _get_pred_symbs(self, set_symb):
-        return self.symbol_table.get(
-            set_symb, Constant[typing.AbstractSet](set())
-        ).value
+        constant = self.symbol_table.get(set_symb)
+        return set() if constant is None else constant.value
 
     def not_relations(self):
         return (
@@ -366,6 +365,13 @@ class CPLogicMixin(PatternWalker):
 
     @add_match(Implication, is_within_language_prob_query)
     def within_language_succ_query(self, implication):
+        # the session symbols holding constants, as in statement_intensional
+        implication = Implication(
+            implication.consequent,
+            self.resolve_session_symbols(
+                implication.consequent, implication.antecedent
+            ),
+        )
         self._validate_within_language_succ_query(implication)
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table

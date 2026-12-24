@@ -45,7 +45,8 @@ from nl_core.probabilistic.query_resolution import (
     within_language_succ_query_to_intensional_rule,
 )
 from nl_core.probabilistic.weighted_model_counting import (
-    _prepare_and_translate_query as wmc_prepare_and_translate_query,
+    prepare_and_translate_query as wmc_prepare_and_translate_query,
+    recursive_predicates,
 )
 from nl_core.relational_algebra import RelationalAlgebraSolver
 from nl_core.relational_algebra_provenance import ProvenanceAlgebraSet
@@ -1007,14 +1008,18 @@ def lineage_leaf_sizes_and_arities(plan, cpl):
 
     The leaves of ``plan`` are predicate symbols of the CP-Logic program
     ``cpl``; the arity of a probabilistic table leaves out its
-    probability column, which the plan does not name.
+    probability column, which the plan does not name. A leaf that is a
+    predicate defined by rules, a recursive one, has no relation.
     """
     probabilistic = set(cpl.probabilistic_facts()) | set(
         cpl.probabilistic_choices()
     )
     sizes, arities = {}, {}
     for node in plan_nodes(plan):
-        if isinstance(node, Symbol) and node in cpl.symbol_table:
+        if (
+            isinstance(node, Symbol) and node in cpl.symbol_table
+            and isinstance(cpl.symbol_table[node], Constant)
+        ):
             relation = cpl.symbol_table[node].value
             sizes[node] = len(relation)
             arities[node] = relation.arity - (node in probabilistic)
@@ -1492,7 +1497,9 @@ class ShowRAStratumSolver(StratumSolver):
             rule.antecedent, Condition
         ):
             query = within_language_succ_query_to_intensional_rule(rule)
-            _, plan = wmc_prepare_and_translate_query(query, cpl)
+            _, plan = wmc_prepare_and_translate_query(
+                query, cpl, recursive_predicates(query, cpl)
+            )
             if isinstance(plan, ProvenanceAlgebraSet):
                 return ProbabilisticPlan(
                     plan.relation, plan.provenance_column.value, False,

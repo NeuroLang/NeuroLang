@@ -5,6 +5,7 @@
 import logging
 import operator as op
 from collections import Counter
+from functools import lru_cache, reduce
 from typing import AbstractSet
 
 import numpy as np
@@ -12,19 +13,29 @@ import pandas as pd
 
 from nl_expr.config import config
 from ..datalog.expression_processing import (
+    HeadConstantToBodyEquality,
+    HeadRepeatedVariableToBodyEquality,
     UnifyExistentialVariableEqualities,
+    defining_rules,
+    extract_logic_atoms,
     extract_logic_predicates,
-    flatten_query
+    flatten_query,
+    maybe_deconjunct_single_pred,
+    maybe_disjunct,
+    reachable_code,
+    recursive_components
 )
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
-from nl_expr.exceptions import NeuroLangException
+from nl_expr.exceptions import NeuroLangException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
     Constant,
+    Expression,
     ExpressionBlock,
     FunctionApplication,
     Symbol,
@@ -37,6 +48,7 @@ from nl_expr.logic import (
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
@@ -62,8 +74,14 @@ from ..relational_algebra_provenance import (
     RelationalAlgebraProvenanceExpressionSemringSolver
 )
 from nl_expr.utils.various import log_performance
-from ..utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
+from ..utils.relational_algebra_set import (
+    NamedRelationalAlgebraFrozenSet,
+    RelationalAlgebraFrozenSet
+)
+from ..datalog.chase import Chase
+from .cplogic.grounding import DatalogWithNegation, cplogic_to_datalog
 from .expression_processing import lift_optimization_for_choice_predicates
+from .ground_circuit import Evaluate, Fact, is_monus, solve_components
 from .transforms import add_existentials_except
 from .probabilistic_ra_utils import (
     DeterministicFactSet,
@@ -72,6 +90,7 @@ from .probabilistic_ra_utils import (
     generate_probabilistic_symbol_table_for_query
 )
 from .query_resolution import lift_solve_marg_query as _solve_marg_query
+from .stratification import reachable_code_from_query
 
 # Reloaded on a backend switch, for the class of the backend's sets.
 config.reload_on_backend_switch(__name__)
@@ -357,6 +376,13 @@ class WMCSemiRingSolver(
         raise NotImplementedError()
 
 
+def literal_weights(positive_weights):
+    """The weights of the literals of the variables of the SDDs, the negative
+    ones first, in reverse order."""
+    pos_weights = np.array(positive_weights)
+    return np.r_[1 - pos_weights[::-1], pos_weights]
+
+
 class SDDWMCSemiRingSolver(
     EliminateSuperfluousProjectionMixin,
     RenameOptimizations,
@@ -367,7 +393,15 @@ class SDDWMCSemiRingSolver(
         super().__init__(*args, **kwargs)
         self.translated_probfact_sets = dict()
         self.tagged_sets = []
-        self.var_count = 0
+        self.var_count = self.count_variables()
+        self.manager = self.new_manager()
+        self.symbols_to_literals = dict()
+        self.literals_to_symbos = dict()
+        self.positive_weights = []
+        self._current_var = 1
+
+    def count_variables(self):
+        var_count = 0
         symbols_seen = set()
         for v in self.symbol_table.values():
             if not isinstance(
@@ -383,17 +417,19 @@ class SDDWMCSemiRingSolver(
             if symbol in symbols_seen:
                 continue
             n = len(self.symbol_table[symbol].value)
-            self.var_count += n
+            var_count += n
             symbols_seen.add(symbol)
-        self.manager = sdd.SddManager(
-            var_count=self.var_count,
-            auto_gc_and_minimize=False
+        return var_count
+
+    def new_manager(self):
+        # An SDD manager needs a variable: a query without any tuple gets an
+        # unused one, which ``wmc_weights`` makes neutral in every count.
+        return sdd.SddManager(
+            var_count=max(self.var_count, 1),
+            auto_gc_and_minimize=config.getboolean(
+                "PROBABILISTIC_SOLVER", "sdd_minimization"
+            ),
         )
-        self.symbols_to_literals = dict()
-        self.literals_to_symbos = dict()
-        self.var_count = self.manager.var_count()
-        self.positive_weights = []
-        self._current_var = 1
 
     @add_match(Constant[AbstractSet], lambda e: e.value.is_dee())
     def dee(self, relation):
@@ -402,19 +438,24 @@ class SDDWMCSemiRingSolver(
         column = Symbol.fresh().name
         return ProvenanceAlgebraSet(
             Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-                (column,), [(self.manager.true(),)]
+                (column,), [(self.one(),)]
             )),
             str2columnstr_constant(column)
         )
 
+    def one(self):
+        return self.manager.true()
+
     def wmc_weights(self):
         if len(self.positive_weights) != self.var_count:
             raise NeuroLangException("Not all SDD variables have been used")
-        pos_weights = np.array(self.positive_weights)
-        return np.r_[
-            1 - pos_weights[::-1],
-            pos_weights
-        ]
+        # pysdd leaves a variable that the weights do not cover at weight 1
+        # for both literals, which doubles every count: the unused variable of
+        # a query without tuples gets the weights 0 (negative) and 1.
+        return literal_weights(
+            self.positive_weights
+            + [1.] * (self.manager.var_count() - self.var_count)
+        )
 
     def get_new_bernoulli_variable(self, probability):
         literal = self.manager.literal(self._current_var)
@@ -607,7 +648,7 @@ class SDDWMCSemiRingSolver(
             relation = self.walk(relation_symbol)
             df = relation.value.as_pandas_dataframe()
             previous_probability = 0
-            previous_expression = self.manager.true()
+            previous_expression = self.one()
             tag_expressions = []
             for probability in df[prob_column]:
                 adjusted_probability = probability / (1 - previous_probability)
@@ -688,7 +729,7 @@ def solve_succ_query_boolean_diagram(
 
         SUCC[ P(x) ]
     """
-    flat_query, ra_query = _prepare_and_translate_query(
+    flat_query, ra_query = prepare_and_translate_query(
         query_predicate, cpl_program
     )
 
@@ -732,9 +773,21 @@ def sdd_compilation_and_wmc(prob_set_result, solver):
     return res, provenance_column
 
 
+def recursive_predicates(query_predicate, cpl_program):
+    """
+    The recursive predicates that the query depends on, a set of symbols.
+
+    The query is a rule, or a bare formula such as ``P(x) & Q(x)``.
+    """
+    if not isinstance(query_predicate, Implication):
+        query_predicate = Implication(Symbol.fresh()(), query_predicate)
+    rules = reachable_code_from_query(query_predicate, cpl_program).formulas
+    return set().union(*recursive_components(rules))
+
+
 def solve_succ_query_sdd_direct(
     query_predicate, cpl_program,
-    per_row_model=True, run_relational_algebra_solver=True
+    per_row_model=True, run_relational_algebra_solver=True, semiring=None
 ):
     """
     Obtain the solution of a SUCC query on a CP-Logic program.
@@ -742,9 +795,30 @@ def solve_succ_query_sdd_direct(
     The SUCC query must take the form
 
         SUCC[ P(x) ]
+
+    The recursive predicates the query depends on are grounded once and
+    solved one strongly connected component at a time in the `semiring`, a
+    subclass of the walker :class:`~.ground_circuit.Evaluate`, by default
+    the SDDs and their model count (:class:`SDDSemiring`); see
+    ``doc/probabilistic_lifting.rst``. Then `per_row_model` has no effect,
+    as the probability is that of each row. A negation or a
+    probabilistic choice needs a semiring with a ``monus``. The negation of
+    a predicate of a lower stratum is supported, also in a recursive rule;
+    only an atom negated in its own recursive component is declined.
     """
-    flat_query, ra_query = _prepare_and_translate_query(
-        query_predicate, cpl_program
+    recursive = recursive_predicates(query_predicate, cpl_program)
+    steps, flat_steps = {}, {}
+    for predicate in sorted(recursive, key=lambda symbol: symbol.name):
+        step_query = recursive_step(
+            predicate, cpl_program.intensional_database()[predicate].formulas
+        )
+        flat_step, ra_step = prepare_and_translate_query(
+            step_query, cpl_program, recursive
+        )
+        flat_steps[predicate] = flat_step
+        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+    flat_query, ra_query = prepare_and_translate_query(
+        query_predicate, cpl_program, recursive
     )
 
     if flat_query == FALSE:
@@ -752,20 +826,31 @@ def solve_succ_query_sdd_direct(
 
     with log_performance(LOG, "Run RAP query"):
         symbol_table = generate_probabilistic_symbol_table_for_query(
-            cpl_program, flat_query
+            cpl_program,
+            Conjunction((flat_query, *flat_steps.values())) if flat_steps
+            else flat_query
         )
-        solver = SDDWMCSemiRingSolver(symbol_table)
-        prob_set_result = solver.walk(ra_query)
+        circuit = recursive or semiring is not None
+        if circuit:
+            solver = CircuitSolver(symbol_table)
+            ground_recursive_atoms(solver, cpl_program, steps)
+            result = solver.walk(ra_query)
+            semiring = (semiring or SDDSemiring)(solver.choice_count)
+            prob_set_result = evaluate_circuit(
+                result, Union(tuple(solver.rules)), semiring
+            )
+        else:
+            solver = SDDWMCSemiRingSolver(symbol_table)
+            prob_set_result = solver.walk(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
-    if per_row_model:
-        probabilities = sdd_solver_per_individual_row(
-            solver, df[prob_set_result.provenance_column.value]
-        )
+    values = df[prob_set_result.provenance_column.value]
+    if circuit:
+        probabilities = semiring.finalize(values)
+    elif per_row_model:
+        probabilities = sdd_solver_per_individual_row(solver, values)
     else:
-        probabilities = sdd_solver_global_model(
-            solver, df[prob_set_result.provenance_column.value]
-        )
+        probabilities = sdd_solver_global_model(solver, values)
 
     df[prob_set_result.provenance_column.value] = probabilities
 
@@ -780,13 +865,279 @@ def solve_succ_query_sdd_direct(
     )
 
 
-def _prepare_and_translate_query(query_predicate, cpl_program):
+class HeadNormaliser(
+    HeadConstantToBodyEquality,
+    HeadRepeatedVariableToBodyEquality,
+    ExpressionWalker
+):
+    pass
+
+
+def recursive_step(predicate, rules):
+    """One application of the *rules* of a recursive *predicate*."""
+    head = predicate(*(Symbol.fresh() for _ in rules[0].consequent.args))
+    bodies = []
+    for rule in map(HeadNormaliser().walk, rules):
+        if not all(isinstance(arg, Symbol) for arg in rule.consequent.args):
+            raise UnsupportedSolverError(
+                "A recursive predicate with a function application or an "
+                "aggregation in its head is not supported."
+            )
+        variables = dict(zip(rule.consequent.args, head.args))
+        bodies.append(ReplaceExpressionWalker(variables).walk(rule.antecedent))
+    return Implication(head, maybe_disjunct(bodies))
+
+
+class CircuitSolver(SDDWMCSemiRingSolver):
+    """The provenance of the rows is the circuit of the ground program, not
+    a diagram. `rules` are those of the ground atoms it adds."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rules = []
+        self.choice_count = 0
+
+    def count_variables(self):
+        return 0
+
+    def new_manager(self):
+        return None
+
+    def one(self):
+        return Conjunction(())
+
+    def get_new_bernoulli_variable(self, probability, choice=False):
+        self.positive_weights.append(probability)
+        self.choice_count += choice
+        return Fact(len(self.positive_weights), probability, choice)
+
+    def _internal_sum(self, x):
+        return Disjunction(tuple(x))
+
+    @staticmethod
+    def _internal_mul(left, right):
+        return Conjunction((left, right))
+
+    @staticmethod
+    def _internal_monus(left, right):
+        """The relation subtracted has 0 for the tuple that it lacks."""
+        if not isinstance(right, Expression):
+            return left
+        return Conjunction((left, Negation(right)))
+
+    def generate_sdd_expression(
+        self, adjusted_probability, tag_expressions, previous_expression
+    ):
+        """That no option up to this one holds is an atom of its own: as
+        nested expressions they would be as deep as the choice is long."""
+        bv = self.get_new_bernoulli_variable(adjusted_probability, True)
+        tag_expressions.append(self._internal_mul(bv, previous_expression))
+        atom = Symbol.fresh()()
+        monus = self._internal_monus(previous_expression, bv)
+        self.rules.append(Implication(atom, monus))
+        return atom
+
+
+class SDDSemiring(Evaluate):
+    """The SDDs of a manager of its own for each query, with a variable for
+    each of its facts, and their model count. The variables of the options of
+    the choices are the first, under a nearly balanced vtree; each other
+    fact adds one after the last, as the SDD manager of ProbLog 2 does. All
+    are numbered in the order of their first evaluation (see "Recursive
+    predicates" in ``doc/probabilistic_lifting.rst``)."""
+
+    def __init__(self, choice_count=0):
+        super().__init__(choice_count)
+        self.facts, self.probabilities, self.ordinary = {}, {}, 0
+        # A manager needs at least one variable. Unlike the manager of
+        # ``SDDWMCSemiRingSolver.new_manager``, it does not collect garbage
+        # or minimise: the values of the atoms are kept without references
+        # between the rounds of a fixpoint, and compared with ``!=``, and
+        # the minimisation changes the vtree, whose order of the variables
+        # is that of the choices and facts above.
+        self.manager = sdd.SddManager(
+            var_count=max(choice_count, 1), auto_gc_and_minimize=False
+        )
+
+    def wmc_weights(self):
+        # The variables that no formula uses have the literal weights 0 and
+        # 1 (the probability 1), which are neutral.
+        return literal_weights([
+            self.probabilities.get(variable, 1.)
+            for variable in range(1, self.manager.var_count() + 1)
+        ])
+
+    @add_match(Fact)
+    def fact(self, fact):
+        if fact.variable not in self.facts:
+            if fact.choice:
+                variable = len(self.probabilities) - self.ordinary + 1
+            else:
+                self.ordinary += 1
+                variable = self.choice_count + self.ordinary
+                if variable > self.manager.var_count():
+                    self.manager.add_var_after_last()
+            self.probabilities[variable] = fact.probability
+            self.facts[fact.variable] = self.manager.literal(variable)
+        return self.facts[fact.variable]
+
+    @add_match(Conjunction, is_monus)
+    def monus(self, conjunction):
+        left, negation = conjunction.formulas
+        left, right = self.walk(left), self.walk(negation.formula)
+        return left if left is None or right is None else left & ~right
+
+    @add_match(Conjunction)
+    def times(self, conjunction):
+        values = [self.walk(formula) for formula in conjunction.formulas]
+        return None if None in values else reduce(
+            op.and_, values, self.manager.true()
+        )
+
+    @add_match(Disjunction)
+    def plus(self, disjunction):
+        values = [self.walk(formula) for formula in disjunction.formulas]
+        kept = [value for value in values if value is not None]
+        return reduce(op.or_, kept, self.manager.false()) if kept else None
+
+    def finalize(self, values):
+        return sdd_solver_per_individual_row(self, values)
+
+
+def depends_on_probabilistic(functor, cpl_program):
+    """Whether the relation of the predicate `functor` can differ between
+    worlds: it is probabilistic, or defined from a probabilistic predicate."""
+    probabilistic = cpl_program.probabilistic_predicate_symbols
+    return functor in probabilistic or any(
+        atom.functor in probabilistic
+        for rule in reachable_code(
+            defining_rules([functor], cpl_program), cpl_program
+        ).formulas
+        for atom in extract_logic_atoms(rule.antecedent)
+    )
+
+
+def drop_negated_literals(cpl_program):
+    """A walker dropping the negated literals of the conjunctions that
+    depend on probabilistic predicates, the others being the same in every
+    world: the tuples of the rules without them hold in some world,
+    whatever the facts that are negated."""
+    def negated_probabilistic(formula):
+        return isinstance(formula, Negation) and any(
+            depends_on_probabilistic(atom.functor, cpl_program)
+            for atom in extract_logic_atoms(formula)
+        )
+
+    class DropNegatedLiterals(ExpressionWalker):
+        @add_match(
+            Conjunction,
+            lambda conjunction: any(
+                map(negated_probabilistic, conjunction.formulas)
+            )
+        )
+        def conjunction_with_negations(self, conjunction):
+            return maybe_deconjunct_single_pred(Conjunction(tuple(
+                formula for formula in conjunction.formulas
+                if not negated_probabilistic(formula)
+            )))
+
+    return DropNegatedLiterals()
+
+
+def deterministic_support(cpl_program, predicates):
+    """The chase of the rules of the `predicates`, on the facts of the
+    program as if all were true: their tuples that hold in some world."""
+    rules = reachable_code(
+        defining_rules(predicates, cpl_program), cpl_program
+    ).formulas
+    heads = {rule.consequent.functor for rule in rules}
+    used = {
+        atom.functor for rule in rules
+        for atom in extract_logic_atoms(rule.antecedent)
+    }
+    program = cplogic_to_datalog(
+        cpl_program,
+        sorted(
+            (used - heads) & cpl_program.predicate_symbols,
+            key=lambda symbol: symbol.name
+        ),
+        DatalogWithNegation
+    )
+    walker = drop_negated_literals(cpl_program)
+    for rule in rules:
+        program.walk(walker.walk(rule))
+    return Chase(program).build_chase_solution()
+
+
+def ground_recursive_atoms(solver, cpl_program, steps):
+    """
+    The rule of each ground atom of the recursive predicates, in the
+    circuit of `solver`, added to its `rules`: the relational algebra
+    `steps` are solved once on the tuples of their support, tagged with
+    their own ground atom.
+    """
+    def numbered(provenance_set, columns):
+        return solver.walk(NumberColumns(provenance_set, columns))
+
+    support, atoms = deterministic_support(cpl_program, steps), {}
+    constant = lru_cache(maxsize=None, typed=True)(Constant)
+    for predicate, (_, columns) in steps.items():
+        atoms[predicate] = {
+            row: predicate(*map(constant, row))
+            for row in support.elements[predicate].itervalues()
+        } if predicate in support.elements else {}
+        tuples = [(atom, *row) for row, atom in atoms[predicate].items()]
+        solver.symbol_table[predicate] = (
+            ProvenanceAlgebraSet(
+                Constant[AbstractSet](RelationalAlgebraFrozenSet(tuples)),
+                int2columnint_constant(0)
+            ) if tuples else
+            numbered(_build_empty_result_set(columns), columns)
+        )
+    rows = [
+        (predicate, formula, tuple(terms))
+        for predicate, (ra_step, columns) in steps.items()
+        for formula, *terms in numbered(
+            solver.walk(ra_step), columns
+        ).relation.value.itervalues()
+    ]
+    for predicate, formula, terms in rows:
+        if terms in atoms[predicate]:
+            solver.rules.append(Implication(atoms[predicate][terms], formula))
+        elif any(term != term for term in terms):
+            raise UnsupportedSolverError(
+                f"The tuple {terms} of a recursive step contains a NaN, "
+                "which is not equal to itself and so not in the "
+                "deterministic support of the recursive predicates."
+            )
+        # else a deterministic negation of the support chase excludes it
+
+
+def evaluate_circuit(provenance_set, program, semiring):
+    """The provenance set of the rows that are not False, with their value
+    in the `semiring`."""
+    relation = provenance_set.relation.value
+    column = provenance_set.provenance_column.value
+    df = relation.as_pandas_dataframe()
+    values = solve_components(program, list(df[column]), semiring)
+    kept = [i for i, value in enumerate(values) if value is not None]
+    df = df.iloc[kept].copy()
+    df[column] = [values[i] for i in kept]
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](type(relation)(relation.columns, df)),
+        provenance_set.provenance_column
+    )
+
+
+def prepare_and_translate_query(
+    query_predicate, cpl_program, opaque=frozenset()
+):
     with log_performance(LOG, 'Preparing query'):
         conjunctive_query, variables_to_project = prepare_initial_query(
             query_predicate
         )
 
-        flat_query = flatten_query(conjunctive_query, cpl_program)
+        flat_query = flatten_query(conjunctive_query, cpl_program, opaque)
         if len(cpl_program.pchoice_pred_symbs) > 0:
             flat_query = lift_optimization_for_choice_predicates(
                 flat_query, cpl_program

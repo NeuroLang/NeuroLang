@@ -1,6 +1,12 @@
+import copy
+import gc
 import inspect
 import operator as op
+import weakref
+from decimal import Decimal
+from itertools import permutations
 from typing import AbstractSet, Callable, Mapping, Sequence, Tuple
+from unittest import mock
 
 import pickle
 import pytest
@@ -11,6 +17,7 @@ from ..config import config
 from .. import expressions, logic
 from ..expression_walker import (
     ExpressionBasicEvaluator,
+    ExpressionWalker,
     TypedSymbolTableEvaluator,
 )
 from ..expressions import Expression, Unknown, expressions_behave_as_objects
@@ -267,24 +274,57 @@ def test_equality():
     assert S_('a')(C_(1)) != S_('a')(C_(1), C_(2))
 
 
+def test_equality_of_a_numpy_value_is_a_bool():
+    c = C_[int](numpy.int64(1), verify_type=False)
+    assert (c == C_(1)) is True and (c == 1) is True
+
+
 def test_equality_of_an_expression_typed_two_ways():
-    """An application built without a type, one of type ``Unknown`` and
-    one of type ``bool`` are equal either way round, as a set sees them.
-    Of types ``int`` and ``str``, they differ."""
+    """An application built without a type and ones of types ``Unknown``,
+    ``bool``, ``int`` and ``str`` are equal either way round, as a set sees
+    them."""
     a, x = S_('a'), S_('x')
-    typed = (F_(a, (x,)), F_[Unknown](a, (x,)), F_[bool](a, (x,)))
+    typed = (
+        F_(a, (x,)), F_[Unknown](a, (x,)), F_[bool](a, (x,)),
+        F_[int](a, (x,)), F_[str](a, (x,)),
+    )
     for e in typed:
         for f in typed:
             assert e == f
             s = {e}
             s.remove(f)
-    assert F_[int](a, (x,)) != F_[str](a, (x,))
-    assert F_[str](a, (x,)) != F_[int](a, (x,))
 
     changed = a(x)
     changed.change_type(bool)
     assert type(changed).__generic_class__ is F_
     assert changed == F_[bool](a, (x,)) == changed
+
+
+def test_equality_is_transitive():
+    """Expressions equal to the same one are equal, whatever their types,
+    and hash alike."""
+    for same in (
+        (
+            C_[int](1),
+            C_[Unknown](1, auto_infer_type=False, verify_type=False),
+            C_[Decimal](1, verify_type=False),
+        ),
+        (S_[int]('a'), S_('a'), S_[str]('a')),
+    ):
+        for e, f in permutations(same, 2):
+            assert e == f
+            assert hash(e) == hash(f)
+
+
+def test_equality_to_a_subclass_is_symmetric():
+    class Application(F_):
+        pass
+
+    args = (S_('f'), (S_('x'),))
+    parent, child = F_[int](*args), Application(*args)
+
+    assert parent != child
+    assert child != parent
 
 
 def test_instance_check():
@@ -408,6 +448,156 @@ def test_change_type_clears_instance_attribute():
     )
 
 
+def test_hash_computed_once_unless_it_can_change():
+    class Counted:
+        hashes = 0
+
+        def __hash__(self):
+            Counted.hashes += 1
+            return 1
+
+    expression = F_(S_('f'), (C_[Unknown](Counted(), verify_type=False),))
+    hash(expression)
+    hash(expression)
+    assert Counted.hashes == 1
+    assert '_hash' not in copy.copy(expression).__dict__
+
+    # The cached value is not pickled: str hashes differ between processes.
+    expression = F_(S_('f'), (S_('x'),))
+    hash(expression)
+    assert '_hash' not in pickle.loads(pickle.dumps(expression)).__dict__
+
+    # A relation facts are added to, at any depth, is hashed again. It is a
+    # direct argument here: CPython 3.14 keeps the hash of a stored tuple.
+    class Growing(set):
+        def __hash__(self):
+            return len(self)
+
+    relation = Growing()
+    constant = C_[AbstractSet[int]](relation, verify_type=False)
+    expression = logic.Negation(logic.Negation(constant))
+    before = hash(expression)
+    relation.add(1)
+    assert hash(expression) != before
+
+
+def test_subclass_checks_cached_per_class():
+    class Local(expressions.Constant):
+        pass
+
+    checked = Local[float]
+    classes = [Local[Tuple[(int,) * arity]] for arity in range(1, 200)]
+
+    with mock.patch.object(
+        expressions, 'is_leq_informative',
+        wraps=expressions.is_leq_informative
+    ) as compared:
+        for class_ in classes * 2:
+            issubclass(class_, checked)
+        assert compared.call_count == 199
+
+
+def test_instance_check_of_parametrised_subclass_of_parametrised_class():
+    class Sub(expressions.Constant[int]):
+        pass
+
+    x = Sub[float](1.)
+    assert isinstance(x, expressions.Constant[int])
+    assert not issubclass(type(x), expressions.Constant[int])
+    assert isinstance(x, expressions.Constant[int])
+
+
+def test_copy_of_parametrised_symbol():
+    symbol = S_[int]('x')
+    assert copy.copy(symbol) == S_('x')
+
+    expression = F_(S_('f'), (symbol,))
+    assert copy.deepcopy(expression) == expression
+
+
+def test_constant_type_verified_once():
+    with mock.patch.object(
+        expressions, 'type_validation_value',
+        wraps=expressions.type_validation_value
+    ) as verified:
+        C_(1)
+        C_[AbstractSet](frozenset())
+    assert verified.call_count == 2
+
+
+def test_included_functions_constants_kept():
+    class Solver(Evaluator):
+        def function_double(self, x: int) -> int:
+            return 2 * x
+
+    solver = Solver()
+    double = solver.included_functions['double']
+    assert solver.included_functions['double'] is double
+
+
+def test_parametrised_classes_are_unique_not_nested_and_freed():
+    class Local(expressions.Constant):
+        pass
+
+    assert Local[int] is Local[int]
+    # Parametrising a parametrised class does not wrap it once more
+    assert Local[int][int] is Local[int]
+    assert Local[int][str] is Local[str]
+    symbol = S_('x')
+    for _ in range(1000):
+        symbol.change_type(int)
+        symbol.change_type(str)
+    assert symbol.type is str
+
+    reference = weakref.ref(Local[Tuple[int, str]])
+    value = Local[int](1)
+    value_class = weakref.ref(type(value))
+    # Held to the end: a cache keeping value's class would outlive value
+    checked = Local[object]
+    assert isinstance(value, checked)
+    # Matching it does not keep its class in the walker class's patterns
+    ExpressionWalker().walk(value)
+    del value
+    gc.collect()
+    assert reference() is None
+    assert value_class() is None
+
+
+def test_cast_keeps_optional_arguments():
+    application = F_(S_('f'), (C_(1),), kwargs={'k': C_(2)})
+    assert application.cast(int).kwargs == application.kwargs
+
+    constant = C_[AbstractSet](1, verify_type=False, auto_infer_type=False)
+    assert constant.cast(int).verify_type is False
+
+
+def test_cast_inspects_no_signature():
+    expression = F_(S_('f'), (S_('x'),))
+    kept = expression.cast(int)  # builds the parametrised class
+    with mock.patch.object(
+        inspect, 'signature', wraps=inspect.signature
+    ) as inspected:
+        assert expression.cast(int) == kept
+    assert inspected.call_count == 0
+
+
+def test_cast_keyword():
+    assert expressions.Keyword('ONE', 1).cast(float).word == 'ONE'
+
+
+def test_cast_keeps_symbols_of_constant():
+    constant = C_((S_('a'), S_('b')))
+    cast = constant.cast(Tuple)
+    assert cast is not constant
+    assert cast._symbols == {S_('a'), S_('b')}
+
+
+def test_cast_keeps_freshness_of_symbol():
+    assert S_.fresh().cast(int).is_fresh
+    assert not S_('a').cast(int).is_fresh
+    assert S_(...).__is_pattern__ and S_(...).cast(int).__is_pattern__
+
+
 def test_a_failed_assignment_keeps_the_symbol_and_its_place():
     from ..typed_symbol_table import TypedSymbolTable
 
@@ -419,3 +609,12 @@ def test_a_failed_assignment_keeps_the_symbol_and_its_place():
     assert table[expressions.Symbol("a")] == expressions.Constant(1)
     table[expressions.Symbol("a")] = expressions.Constant(4)
     assert [s.name for s in table] == ["a", "b"]  # a keeps its place
+
+
+def test_projection_leaves_the_symbols_of_its_operands():
+    collection = expressions.Symbol("a")
+    item = expressions.Symbol("i")
+    projection = expressions.Projection(collection, item)
+    assert projection._symbols == {collection, item}
+    assert collection._symbols == {collection}
+    assert item._symbols == {item}
