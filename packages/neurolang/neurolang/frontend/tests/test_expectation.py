@@ -621,6 +621,21 @@ def test_the_printer_shows_the_expectation():
     assert printed.endswith("= e")
 
 
+@pytest.mark.parametrize("operator", ["EXPECT", "EXPECT_NORM"])
+def test_the_printer_parenthesises_a_disjunctive_event(operator):
+    from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+
+    from ..datalog.standard_syntax import parser
+
+    program = parser(
+        f"q(e) :- {operator}[x | (a(x) | b(x)) // (c(y) | d(y))] = e"
+    )
+
+    printed = DatalogPrettyPrinter().walk(program.formulas[0])
+
+    assert parser(printed) == program
+
+
 # The query builder: NeurolangPDL.expect builds the same expectation.
 
 def _engine_with_groups():

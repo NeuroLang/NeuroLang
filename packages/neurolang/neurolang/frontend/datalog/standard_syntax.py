@@ -111,7 +111,7 @@ rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule
-prob_head_rule : "PROB" "[" predicate "]" IMPLICATION (condition | body)
+prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
                | "PROB" "[" predicate PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
@@ -182,12 +182,13 @@ count_function : "COUNT" "(" arguments ")"
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
 rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
+                        | "REL_RISK" "[" bare_disjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
 // a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p. A
 // disjunction must be, PROB[(a(x) | b(x))] = p: "|" also reads as "given"
-?bracketed_conjunction : conjunction
-                       | conjunction (OR_SYMBOL conjunction)+ -> bare_disjunction
+?bracketed_conjunction : conjunction | bare_disjunction
+bare_disjunction : conjunction (OR_SYMBOL conjunction)+
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
 // RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
