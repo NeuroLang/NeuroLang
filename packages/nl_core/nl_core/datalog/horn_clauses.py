@@ -479,6 +479,12 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     """
     # a quantified variable is not the session symbol of its name
     exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
+    # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
+    # into the disjuncts, and y need be bound only in those that have it
+    for variable in (
+        extract_logic_free_variables(exp) - extract_logic_free_variables(head)
+    ):
+        exp = ExistentialPredicate(variable, exp)
     exp = convert_to_srnf(exp)
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)
