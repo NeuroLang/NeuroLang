@@ -461,3 +461,72 @@ def test_values_lifted_only_apart(event, holds):
         f"ans(p) :- PROB[{event}] = p."
     )
     assert result[()] == pytest.approx(expected[()])
+
+
+@pytest.mark.parametrize("certain", [
+    [("d1", "A"), ("d1", "B"), ("d2", "A")], [("d1", "A")]
+])
+@pytest.mark.parametrize("comparison, k", [
+    ("<", 2), ("<=", 1), ("!=", 1), ("!=", 2), ("==", 0), (">=", 0)
+])
+def test_count_of_rules_with_a_negated_certain_relation(
+    comparison, k, certain
+):
+    facts = {
+        "e": [(.5, "d1", "A"), (.3, "d2", "A"), (.4, "d1", "B")],
+        "r": [(.5, "d1"), (.7, "d2")],
+    }
+    result = _solve(
+        facts,
+        "v('A') :- e(d, 'A'), r(d), ~b(d, 'A').\n"
+        "v('B') :- e(d, 'B'), r(d), ~b(d, 'B').\n"
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        {"b": certain}, solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        sum(any(
+            (d, g) in world["e"] and (d,) in world["r"]
+            and (d, g) not in certain for d in DATASETS
+        ) for g in "AB"), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("comparison, k", [
+    (">=", 2), ("==", 1), ("!=", 2), ("<", 3)
+])
+def test_count_when_only_some_rules_merge(comparison, k, seed):
+    facts = _facts(seed, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
+    facts["sc"].append((.3, "d"))
+    result = _solve(
+        facts,
+        "v('a') :- te(d, 'a'), dr(d).\nv('b') :- te(d, 'b'), dr(d).\n"
+        "v('d') :- sc('d').\n"
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        _evidence(world, "a") + _evidence(world, "b")
+        + (("d",) in world["sc"]), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+@pytest.mark.parametrize("comparison, k", [
+    (">=", 2), ("==", 1), ("!=", 2), ("<=", 0)
+])
+def test_count_of_rules_with_two_constants_in_the_head(comparison, k):
+    facts = _facts(k, te=(DATASETS, GENES[:2]), dr=(DATASETS,))
+    result = _solve(
+        facts,
+        "".join(
+            f"v('{g}', '{h}') :- te(d, '{g}'), dr(d).\n"
+            for g, h in product(GENES[:2], "ab")
+        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g, 'a')] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        sum(_evidence(world, g) for g in GENES[:2]), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))

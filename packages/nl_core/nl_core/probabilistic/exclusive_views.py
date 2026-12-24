@@ -4,6 +4,9 @@ marginals: an *exclusive* predicate, at most one of whose tuples is true in
 every world, whose probabilistic relations no other atom of the query
 uses, is independent of the rest of the query, and its tuples are
 distributed as those of a probabilistic choice with the same marginals.
+
+`program_with_merged_rules` is the other rewriting of the program of a
+query: one rule for the rules which only differ by a constant.
 """
 import typing
 
@@ -48,8 +51,9 @@ def _program_with(program, relations, choices=(), fixed=()):
 
 def program_with_merged_rules(query, program):
     """`program` where the rules reached from `query` which only differ by
-    a constant are one rule (`MergeRulesOfConstants`), or None if there are
-    none."""
+    a constant are one rule (`MergeRulesOfConstants`), with whether each
+    predicate so rewritten is left with a single rule, or None if there are
+    no such rules."""
     idb = program.intensional_database()
     reached = reachable_code(defining_rules(
         [atom.functor for atom in extract_logic_atoms(query.antecedent)],
@@ -69,7 +73,7 @@ def program_with_merged_rules(query, program):
     })
     for symbol, union in merged.items():
         copy.symbol_table[symbol.cast(UnionOfConjunctiveQueries)] = union
-    return copy
+    return copy, all(len(union.formulas) == 1 for union in merged.values())
 
 
 def program_with_exclusive_views(query, program, solve):

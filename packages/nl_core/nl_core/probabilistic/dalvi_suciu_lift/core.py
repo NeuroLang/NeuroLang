@@ -134,15 +134,33 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         Provenance set labelled with probabilities for each tuple in the result
         set.
 
+    Notes
+    -----
+    Where rules reached from the query only differ by a constant, the query
+    is solved on the program with those rules merged and on the program as
+    written, the second being tried when the solver declines the first. The
+    merged program is first when each predicate merged is left with one
+    rule, and second when some rules of one stay apart.
+
     """
+    programs = (cpl_program,)
     merged = program_with_merged_rules(query, cpl_program)
     if merged is not None:
-        # The merged rules can be a harder query, which is declined.
+        program, whole = merged
+        programs = (program, cpl_program) if whole else (cpl_program, program)
+    for program in programs[:-1]:
         with suppress(UnsupportedSolverError):
-            return solve_succ_query(
-                query, merged, run_relational_algebra_solver
+            return _solve_succ_query_on(
+                query, program, run_relational_algebra_solver
             )
+    return _solve_succ_query_on(
+        query, programs[-1], run_relational_algebra_solver
+    )
 
+
+def _solve_succ_query_on(query, cpl_program, run_relational_algebra_solver):
+    """`solve_succ_query` on `cpl_program` itself, without merging its
+    rules; the queries it poses in turn go through `solve_succ_query`."""
     with log_performance(
         LOG,
         "Preparing query %s",

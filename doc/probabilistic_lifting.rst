@@ -865,16 +865,24 @@ Rules which differ by a constant
    the same tuples of :math:`v` with either rules, and every query over
    :math:`v` the same probability. A comparison of a ``COUNT`` of
    :math:`v` is then that of one conjunction, lifted by *At least k*
-   (`Ré and Suciu 2009 <https://doi.org/10.1007/s00778-009-0151-4>`__).
+   [Re2009]_.
 
    The merged rule can be a harder query for the rules of the lifting.
    With :math:`\varphi(x) = \exists d\, (e(d, x) \land r(d))`,
    :math:`\exists g\, (v(g) \land s(g))` becomes
    :math:`\exists g\, \exists d\, (r(d) \land e(d, g) \land s(g) \land
-   D(g))`, which is #P-hard for an arbitrary :math:`D` (`Dalvi and Suciu
-   2012 <https://doi.org/10.1145/2395116.2395119>`__), while each of its two
-   rules is over one value only. The merged program is therefore tried
-   first, and the program as written when the solver declines it.
+   D(g))`, which is #P-hard for an arbitrary :math:`D` [Dalvi2012]_,
+   while each of its two rules is over one value only. Both programs are
+   equivalent, so the query is tried on both, and the order only depends on
+   what the merge left:
+
+   * when the rules of each merged predicate became one, the merged program
+     is first: a comparison of its ``COUNT`` is that of one conjunction,
+     while with the :math:`k` rules as written it goes through a normal
+     form whose size is exponential in :math:`k`;
+   * when some rules of a merged predicate stay apart, it is still a union,
+     which :math:`D` can make #P-hard: the program as written is first, and
+     the partly merged one is tried when the solver declines it.
 
    In the same way, the equal disjunctions of values of a variable in a
    rule, :math:`x = c_1 \lor \dots \lor x = c_n` and :math:`y = c_1

@@ -400,3 +400,25 @@ def test_rules_which_differ_in_more_than_a_constant_are_kept(second):
         Implication(v(a), p(x, a)), second(v, p, q, x, a, b)
     ))
     assert MergeRulesOfConstants().walk(union) is union
+
+
+def test_rules_with_two_constant_head_positions_are_one_rule():
+    x, v, p = (Symbol(name) for name in ("x", "v", "p"))
+    c_, d_ = Constant("c"), Constant("d")
+    union = Union(tuple(
+        Implication(v(c, d), p(x, c, d)) for c in (a, b) for d in (c_, d_)
+    ))
+    merger = MergeRulesOfConstants()
+    (rule,) = merger.walk(union).formulas
+    assert not any(isinstance(arg, Constant) for arg in rule.consequent.args)
+    assert set(merger.relations) == {frozenset({a, b}), frozenset({c_, d_})}
+
+
+def test_only_some_rules_are_merged():
+    x, v, p, q = (Symbol(name) for name in ("x", "v", "p", "q"))
+    apart = Implication(v(Constant("c")), q(x))
+    merged = MergeRulesOfConstants().walk(Union((
+        Implication(v(a), p(x, a)), apart, Implication(v(b), p(x, b))
+    )))
+    assert len(merged.formulas) == 2
+    assert apart in merged.formulas
