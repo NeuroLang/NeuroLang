@@ -31,8 +31,8 @@ per line; the query is the rule whose head is `ans(...)`.
   mentions(study, 'ache')), study(study)`.
 - Negation: `~mentions(s, 'pain')`; its variables must be bound by a
   positive atom of the body.
-- Comparisons and arithmetic in parentheses: `(w > 0.1)`, `(c != 0)`,
-  `(bf == (a / b))` binds bf.
+- Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
+  `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
 - Functions are called as predicates: `startswith('lh', n)`.
 - `.import('dir/module.dl')`, a line of its own, adds the rules of a
   Datalog module; `'package:module.dl'` is one of a Python package.

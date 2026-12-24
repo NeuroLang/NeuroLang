@@ -79,6 +79,11 @@ def test_valid_syntax_formerly_flagged_by_hints(language, code):
     PARSERS[language](code)
 
 
+def test_the_slashes_of_an_iri_are_not_a_condition():
+    out = _format_parse_error("ans(x) :- <http://a.org/p>(x) y", "Datalog")
+    assert "A comparison after" not in out
+
+
 def test_hints_only_match_the_error_line():
     code = "A(x) :- R(x) % not where\nans(x) <- A(x)"
     out = _format_parse_error(code, "Datalog")

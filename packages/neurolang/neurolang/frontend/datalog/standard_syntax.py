@@ -804,13 +804,6 @@ class DatalogTransformer(Transformer):
         return Conjunction(conj)
 
     def disjunction(self, ast):
-        disjuncts = [c for c in ast if isinstance(c, Expression)]
-        if len(disjuncts) == 1:
-            # A formula in parentheses, (x < 3) or (a(x), b(x)): itself
-            formula = disjuncts[0]
-            if isinstance(formula, Conjunction) and len(formula.formulas) == 1:
-                formula = formula.formulas[0]
-            return formula
         return Disjunction(tuple(
             self._hide_anonymous(
                 c.formulas[0]

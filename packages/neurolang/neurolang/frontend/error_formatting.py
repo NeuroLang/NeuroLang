@@ -146,7 +146,8 @@ _HINTS = {
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
         (re.compile(
-            r"(?:~|//)[^()\[\]]*(?:==|!=|<|>)|(?:==|!=|<|>)[^()\[\]]*//"
+            r"(?:~|(?<!:)//)[^()\[\]]*(?:==|!=|<|>)"
+            r"|(?:==|!=|<|>)[^()\[\]]*(?<!:)//"
         ),
          "A comparison after '~', or on a side of the '//' of a rule, goes "
          "in\n    parentheses. Correct: ans(x) :- R(x), ~(x > 0)"),
