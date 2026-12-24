@@ -171,12 +171,13 @@ _STYLE = """
 # plans of its rule, and clicking a plan selects the node (see query_graph.py,
 # whose page tells the selection, and its code in the REPL's box).
 _SCRIPT = """
-// The REPL is told where the plan starts, to scroll to it: two frames on, when
-// its frame has the height of this page (see static/frame_hooks.js).
-if (parent !== window) requestAnimationFrame(() => requestAnimationFrame(() => {
+// The REPL is told where the plan starts, to scroll to it: after two frames and
+// their resize observers, when the graph is drawn and the height of this page
+// is told (see static/frame_hooks.js).
+if (parent !== window) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
   const top = document.querySelector(".evaluation").getBoundingClientRect().top;
   parent.postMessage({ type: "neurolang-show", top }, "*");
-}));
+})));
 for (const block of document.querySelectorAll(".step[data-predicate]")) {
   const node = () => document.querySelector(
     `.node[data-id="${CSS.escape(block.dataset.predicate)}"]`);
