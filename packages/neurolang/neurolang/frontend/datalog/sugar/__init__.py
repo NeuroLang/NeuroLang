@@ -29,7 +29,7 @@ from nl_expr.exceptions import (
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
 from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
-    ReplaceSymbolWalker,
+    ReplaceVariables,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.config import config
@@ -616,7 +616,7 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
         copies, xs = [event], [x]
         for _ in range(j - 1):
             renames = {v: Symbol.fresh() for v in {x} | projected}
-            copies.append(ReplaceExpressionWalker(renames).walk(event))
+            copies.append(ReplaceVariables(renames).walk(event))
             xs.append(renames[x])
         body = Conjunction(tuple(chain.from_iterable(
             c.formulas if isinstance(c, Conjunction) else (c,)
@@ -986,7 +986,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         other_bound = ExtractBoundVariables().walk(other_side)
         if ep.head in other_bound:
             fresh_var = Symbol[ep.head.type].fresh()
-            fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
+            fresh_ep = ReplaceVariables({ep.head: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
         else:
             lifted_ep = ep
@@ -1004,7 +1004,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         other_bound = ExtractBoundVariables().walk(other_side)
         if ep.head in other_bound:
             fresh_var = Symbol[ep.head.type].fresh()
-            fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
+            fresh_ep = ReplaceVariables({ep.head: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
         else:
             lifted_ep = ep
