@@ -76,6 +76,8 @@ Unreleased
   the system's theme, or the REPL's when it is shown in the Brain tab, where
   it has no card of its own and tells its height as the theme is sent.
 
+- The REPL no longer shows the deprecation warnings of libraries as notes on a
+  query.
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and

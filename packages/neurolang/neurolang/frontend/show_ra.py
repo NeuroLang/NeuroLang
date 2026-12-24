@@ -79,6 +79,7 @@ __all__ = [
     "show_ra_chase_class",
     "show_ra_options",
     "unadorned_name",
+    "CONDITIONAL_PARTS",
 ]
 
 
@@ -124,6 +125,9 @@ def show_ra_options(show_ra):
 
 
 QUERY_DISPLAY_NAMES = ("ans", "query", "ans_query")
+
+# The two plans a conditional query is solved with, as their labels name them.
+CONDITIONAL_PARTS = ("numerator", "denominator")
 
 _FRESH_NAME = re.compile(r"^fresh_\d+$")
 
@@ -1329,9 +1333,7 @@ class ShowRAStratumSolver(StratumSolver):
             f"{self.display.conditional_text(numerator, denominator, fresh_map)}"
             " ──"
         )
-        for label, rule in (
-            ("numerator", numerator), ("denominator", denominator)
-        ):
+        for label, rule in zip(CONDITIONAL_PARTS, parts):
             print(f"{label}:")
             self.print_probabilistic_plan(
                 rule, plans[rule], cpl, dict(fresh_map)

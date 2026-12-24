@@ -51,3 +51,12 @@ test("the button of the graph asks for the plan of the query, from a frame of th
   assert.equal(asks(frame.contentWindow, "neurolang-height"), false);
   assert.equal(asksPlan({ source: frame.contentWindow }, [frame]), false);
 });
+
+test("a plan asks the page to be scrolled to where it starts", async () => {
+  const { shownPlace } = await import("../../../../../../../doc/_static/repl/frames.js");
+  const frame = { contentWindow: {} };
+  const event = (top, source = frame.contentWindow) => ({ source, data: { type: "neurolang-show", top } });
+  assert.deepEqual(shownPlace(event(12.5), [frame]), { frame, top: 12.5 });
+  assert.equal(shownPlace(event(NaN), [frame]), null);
+  assert.equal(shownPlace(event(1, {}), [frame]), null);
+});

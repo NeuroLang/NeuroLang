@@ -24,7 +24,7 @@ import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
-import { asksPlan, frameHeight, themeMessage, themed } from "./frames.js";
+import { asksPlan, frameHeight, shownPlace, themeMessage, themed } from "./frames.js";
 import { tabAfter } from "./tabs.js";
 import { bundleEngines, engineChoice, withEngine } from "./engines.js";
 import { tabSession } from "./tab_session.js";
@@ -1052,6 +1052,12 @@ const theme = () => document.documentElement.dataset.theme;
 window.addEventListener("message", (event) => {
   if (asksPlan(event, [...document.querySelectorAll("#graph iframe")])) {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
+    return;
+  }
+  const place = shownPlace(event, [...document.querySelectorAll("#graph iframe")]);
+  if (place) { // the plan is under the graph, often below the fold
+    place.frame.style.scrollMarginTop = `${-place.top}px`;
+    place.frame.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
   const asked = frameHeight(event, resultFrames());
