@@ -496,8 +496,9 @@ three answers are 0.666, 0.306 and 0.334; for ``v``, :math:`P(0, 1, 2) =
 **What it counts.** The count includes the worlds where no value holds:
 ``COUNT(x) < k`` is :math:`1 - P[N_g \ge k]`, :math:`N_g = 0` included
 (for ``k`` greater than 0). This differs from SQL's ``HAVING``, whose
-groups are those with at least one row. A group has a row when ``a`` has an answer of
-positive probability for it; groups without one have none, as for
+groups are those with at least one row. A group has a row when ``a`` has an
+answer of positive probability for it, knowing the condition where there is
+one; groups without one have none, as for
 ``PROB``, whatever the comparison. Without a group variable there is one
 group, which always exists: an event with no possible row has the count 0
 with probability 1. A row of a comparison that is a

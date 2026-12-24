@@ -502,54 +502,30 @@ def test_count_before_the_probability_for_the_chosen():
     assert found == pytest.approx(0.5 + 0.2)
 
 
-@pytest.mark.parametrize("lifted_only", [True, False])
 @pytest.mark.parametrize("comparison", list(OPERATORS))
 @pytest.mark.parametrize("k", [0, 1, 2])
-def test_a_count_without_a_possible_row(comparison, k, lifted_only):
-    """The count is 0 in every world."""
-    rows = _rows(
-        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | seen('g9', x), "
-        "solo(x)] = p", lifted_only
-    )
-    _assert_probability(rows, float(OPERATORS[comparison](0, k)))
-
-
-@pytest.mark.parametrize("comparison", list(OPERATORS))
-@pytest.mark.parametrize("k", [0, 1, 2])
-@pytest.mark.parametrize("flag", ["g1", "g9"], ids=["possible", "impossible"])
-def test_a_count_without_a_possible_row_under_conditioning(
-    flag, comparison, k
+@pytest.mark.parametrize("event, flag, lifted_only", [
+    ("seen('g9', x), solo(x)", None, True),
+    ("seen('g9', x), solo(x)", None, False),
+    ("seen('g9', x), solo(x)", "g1", False),
+    ("seen('g9', x), solo(x)", "g9", False),
+    ("a(x), seen('g9', x)", None, False),
+], ids=["lifted", "default", "possible", "impossible", "shared rows"])
+def test_a_count_without_a_possible_row(
+    event, flag, lifted_only, comparison, k
 ):
-    """The count is 0 knowing a possible condition too; knowing an
-    impossible one there is no row."""
-    rows = _rows(
-        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | seen('g9', x), "
-        f"solo(x) // flag('{flag}')] = p", lifted_only=False
-    )
-    if (flag,) in FACTS["flag"]:
-        _assert_probability(rows, float(OPERATORS[comparison](0, k)))
-    else:
-        assert rows == []
-
-
-@pytest.mark.parametrize("comparison, k", [("==", 0), ("<", 2), (">=", 1)])
-def test_no_possible_row_of_events_sharing_uncertain_rows(comparison, k):
-    """The values of a share the rows of other, and none is in seen('g9')."""
+    """The count is 0 in every world, and knowing a possible condition;
+    knowing an impossible one there is no row."""
+    known = f" // flag('{flag}')" if flag else ""
     rows = _rows(
         "a(x) :- link(x, y), other(y).\n"
-        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | a(x), seen('g9', x)] = p",
-        lifted_only=False
+        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | {event}{known}] = p",
+        lifted_only
     )
-    distribution = _distribution(
-        lambda c, w: {(): len({
-            x for x in (1, 2, 3)
-            if ("seen", ("g9", x)) in w
-            and any(("link", (x, y)) in w and ("other", (y,)) in w
-                    for y in ("u", "v"))
-        })},
-        ["link", "other"]
-    )
-    _assert_probability(rows, _expected(distribution, comparison, k)[()])
+    if flag and (flag,) not in FACTS["flag"]:
+        assert rows == []
+    else:
+        _assert_probability(rows, float(OPERATORS[comparison](0, k)))
 
 
 @pytest.mark.parametrize("comparison, k", [("==", 0), ("<", 2)])
