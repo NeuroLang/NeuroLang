@@ -1,8 +1,11 @@
 """Tests of the tuples written in rules and queries."""
-import numpy as np
 import pytest
 
-from nl_expr.exceptions import ForbiddenExpressionError
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangFrontendException,
+    UnboundVariablesError,
+)
 
 from ....deterministic_frontend import NeurolangDL
 from ....probabilistic_frontend import NeurolangPDL
@@ -57,19 +60,19 @@ def test_equality_to_a_tuple_holding_variables(program, expected):
     [
         (
             "ans(x, PROB) :- t(x), pv(y), (x == (y,'b'))",
-            {("z", "b"): 0.5},
+            {(("z", "b"), 0.5)},
         ),
         (
             "ans(x, PROB) :- pv(y), (x == (y,'b'))",
-            {("z", "b"): 0.5, ("w", "b"): 0.25},
+            {(("z", "b"), 0.5), (("w", "b"), 0.25)},
         ),
         (
             "ans(x, PROB) :- pv(y), (y == 'z'), (x == (y,'b'))",
-            {("z", "b"): 0.5},
+            {(("z", "b"), 0.5)},
         ),
         (
             "r(x) :- pv(y), (x == (y,'b'))\nans(x, PROB) :- r(x)",
-            {("z", "b"): 0.5, ("w", "b"): 0.25},
+            {(("z", "b"), 0.5), (("w", "b"), 0.25)},
         ),
     ],
 )
@@ -80,10 +83,7 @@ def test_probabilistic_equality_to_a_tuple_holding_variables(
 
     res = nl.execute_datalog_program(program)
 
-    probabilities = dict(tuple(row) for row in res)
-    assert probabilities.keys() == expected.keys()
-    for value, probability in expected.items():
-        assert np.isclose(probabilities[value], probability)
+    assert_almost_equal(res, expected)
 
 
 def test_probabilistic_rule_with_an_equality_to_a_tuple_holding_variables():
@@ -130,10 +130,6 @@ def test_probabilistic_equality_to_a_tuple_of_constants_stays_a_value():
 def test_function_of_a_tuple_holding_a_variable(program, expected):
     nl = engine_with_tuples()
     nl.add_symbol(lambda t: t[0], name="first")
-    nl.add_symbol(lambda s: s.upper(), name="up")
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.5, ("z", "b")), (0.25, ("w", "c"))], name="pt"
-    )
 
     res = nl.execute_datalog_program(program)
 
@@ -395,3 +391,31 @@ def test_tuples_in_the_deterministic_engine(program, expected):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row)[0] for row in res} == expected
+
+
+def test_tuple_holding_a_constant_tuple_and_a_variable():
+    nl = engine_with_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- v(y), (x == (('b','c'),y))"
+    )
+
+    assert {tuple(row)[0] for row in res} == {
+        (("b", "c"), "z"), (("b", "c"), "w")
+    }
+
+
+def test_tuple_holding_a_variable_in_a_fact():
+    nl = engine_with_tuples()
+
+    with pytest.raises(NeuroLangFrontendException, match="read as a fact"):
+        nl.execute_datalog_program("f((k,'b')).")
+
+
+def test_tuple_holding_a_variable_in_a_probabilistic_fact():
+    nl = engine_with_tuples()
+
+    with pytest.raises(UnboundVariablesError, match="k"):
+        nl.execute_datalog_program(
+            "0.5 :: f((k,'b')).\nans(x, PROB) :- f(x)"
+        )

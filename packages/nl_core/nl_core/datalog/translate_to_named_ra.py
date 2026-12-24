@@ -162,7 +162,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         FunctionApplication(Builtin_pattern, ...),
         lambda exp: all(
             isinstance(arg, Constant)
-            and not issubclass(arg.type, (ColumnInt, ColumnStr))
+            and not isinstance(
+                arg, (Constant[ColumnInt], Constant[ColumnStr])
+            )
             for arg in exp.args
         ),
     )

@@ -1130,7 +1130,8 @@ class DatalogTransformer(Transformer):
         args = ast[0].args
         if not all(isinstance(a, (Constant, ExternalSymbol)) for a in args):
             written = ", ".join(
-                a.name if isinstance(a, Symbol) else repr(a.value)
+                a.name if isinstance(a, Symbol)
+                else repr(getattr(a, "value", a))
                 for a in args
             )
             raise NeuroLangFrontendException(

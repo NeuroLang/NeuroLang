@@ -23,12 +23,12 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     add_match,
     expression_iterator,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import (
-    TRUE,
     Conjunction,
     Disjunction,
     ExistentialPredicate,
@@ -72,6 +72,11 @@ def element(value, index):
     return None
 
 
+BUILD_TUPLES = ReplaceExpressionWalker(
+    {Constant(tuple_literal): Constant(as_tuple)}
+)
+
+
 def tuple_term(elements):
     """The term of the tuple of the expressions *elements*: a constant, or
     a `tuple_literal` if one of them is not."""
@@ -102,7 +107,7 @@ class DesugarTuples(ExpressionWalker):
 
     @add_match(FunctionApplication(Constant, ...), holds_literals)
     def literal_in_operator(self, application):
-        return BuildTuples().walk(application)
+        return BUILD_TUPLES.walk(application)
 
     @add_match(
         Implication(
@@ -113,11 +118,7 @@ class DesugarTuples(ExpressionWalker):
         # rewritten when it is walked by the program, as a `Condition`
         return rule
 
-    @add_match(
-        Implication,
-        lambda rule: rule.antecedent != TRUE
-        and holds_literals(rule.consequent),
-    )
+    @add_match(Implication, lambda rule: holds_literals(rule.consequent))
     def literal_in_head(self, rule):
         names = {}
         head = NameLiterals(names).walk(rule.consequent)
@@ -127,9 +128,7 @@ class DesugarTuples(ExpressionWalker):
 
     @add_match(Implication, holds_literals)
     def literal_in_rule(self, rule):
-        return rule.apply(
-            BuildTuples().walk(rule.consequent), self.walk(rule.antecedent)
-        )
+        return rule.apply(rule.consequent, self.walk(rule.antecedent))
 
     @add_match(FunctionApplication(Symbol, ...), holds_literals)
     def literal_in_atom(self, atom):
@@ -181,14 +180,6 @@ class DesugarTuples(ExpressionWalker):
         ) - extract_logic_free_variables(formula):
             walked = ExistentialPredicate(variable, walked)
         return walked
-
-
-class BuildTuples(ExpressionWalker):
-    """Replace each tuple by the application of the function building it."""
-
-    @add_match(FunctionApplication, is_literal)
-    def literal(self, literal):
-        return Constant(as_tuple)(*self.walk(literal.args))
 
 
 class NameLiterals(ExpressionWalker):

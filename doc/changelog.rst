@@ -51,8 +51,9 @@ Unreleased
 - Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
   ``y`` and ``z`` the elements of the pairs; other values do not match. With
   its variables bound, a tuple is built, also in the head of a rule. In a
-  constraint it is refused. Tuples are not taken apart with the polars
-  backend, which stores them as lists.
+  constraint it is refused, as is, in the query builder, one with a variable
+  local to ``|`` or ``exists``. With the polars backend, which stores tuples
+  as lists, they are neither taken apart nor compared.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.
