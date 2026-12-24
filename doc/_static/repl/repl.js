@@ -1120,7 +1120,7 @@ window.addEventListener("message", (event) => {
     if (!document.body.hasAttribute("data-busy")) run(SETTINGS.graph.plan_command);
     return;
   }
-  const place = shownPlace(event, [...document.querySelectorAll("#graph iframe")]);
+  const place = shownPlace(event, graphFrames);
   if (place) { // the plan is under the graph, often below the fold
     place.frame.style.scrollMarginTop = `calc(var(--under-bar) - ${place.top}px)`;
     place.frame.scrollIntoView({ block: "start", behavior: "smooth" });
