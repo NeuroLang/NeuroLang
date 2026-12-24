@@ -211,7 +211,9 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
-        return "unexpected token", repr(str(exc.token)), exc.expected
+        # TUPLE_LPAR stands for the "(" of the program
+        found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        return "unexpected token", repr(found), exc.expected
     if isinstance(exc, UnexpectedCharacters):
         return "unexpected character", repr(exc.char), exc.allowed
     return "unexpected end of input", None, getattr(exc, "expected", None)

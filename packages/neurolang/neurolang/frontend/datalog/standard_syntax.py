@@ -1420,7 +1420,8 @@ _BRACKETS = re.compile(
 )
 _EQUALITY = re.compile(r"\s*[=!]=")
 # What precedes the "(" of the arguments of a call rather than of a tuple
-_CALLED = re.compile(r"[\w`>)\]]\s*$")
+# "st", the "such that" of an existential, is not the name of a call
+_CALLED = re.compile(r"(?:(?!\bst\b)\b\w+|[`>)\]])\s*$")
 
 
 def _mark_left_tuples(code):
