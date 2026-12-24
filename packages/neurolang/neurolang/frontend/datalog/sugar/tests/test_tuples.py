@@ -368,6 +368,25 @@ def test_tuples_in_probabilistic_and_conditional_rules(program, expected):
     assert_almost_equal(nl.execute_datalog_program(program), expected)
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(y) :- v(y), contains(kt, y)", {"z"}),
+        ("ans(x) :- t(x), contains(kt, first(x))", {("z", "b")}),
+        ("ans(x) :- t(x), contains(kn, x)", {("z", "b")}),
+    ],
+)
+def test_contains_of_a_constant_tuple(program, expected):
+    nl = engine_with_tuples()
+    nl.add_symbol(("z", "b"), name="kt")
+    nl.add_symbol((("z", "b"), ("a", ("d", "e"))), name="kn")
+    nl.add_symbol(lambda x: x[0], name="first")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row)[0] for row in res} == expected
+
+
 def test_tuple_pattern_in_a_constraint_is_refused():
     nl = engine_with_tuples()
 

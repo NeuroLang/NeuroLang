@@ -16,7 +16,6 @@ from typing import Any
 
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.range_restriction import bound_variables
-from nl_core.relational_algebra.relational_algebra import as_tuple
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     UnsupportedProgramError,
@@ -37,6 +36,7 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.utils.various import as_tuple
 
 EQ = Constant(eq)
 CONTAINS = Constant(contains)

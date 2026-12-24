@@ -22,6 +22,7 @@ from nl_expr.expressions import (
     sure_is_not_pattern,
 )
 from nl_expr.utils.orderedset import OrderedSet
+from nl_expr.utils.various import as_tuple
 from ..utils.relational_algebra_set import (
     ColumnwiseFunction,
     NamedRelationalAlgebraFrozenSet,
@@ -57,11 +58,6 @@ def is_columnwise(expression) -> bool:
             ):
                 return False
     return True
-
-
-def as_tuple(*elements):
-    """The tuple of *elements*, built for each row."""
-    return elements
 
 
 class Column:
@@ -874,7 +870,9 @@ class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
     @ew.add_match(Constant[Tuple])
     def tuple_of_constants(self, expression):
         # built for each row: a frame takes a tuple as the values of its rows
-        return Constant(as_tuple)(*self.walk(expression.value))
+        # wrapped by the constant, its value may hold raw elements
+        elements = Constant(expression.value).value
+        return Constant(as_tuple)(*self.walk(elements))
 
 
 class ReplaceColumns(ew.ReplaceExpressionWalker):

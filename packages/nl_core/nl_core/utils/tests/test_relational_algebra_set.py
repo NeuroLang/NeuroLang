@@ -120,6 +120,15 @@ def test_as_numpy_array(ra_module):
     assert set(tuple(r) for r in ras_array) == a
 
 
+def test_contains_takes_elements_as_values():
+    functions = pandas.RelationalAlgebraFrozenSet([(len,), (max,)])
+    letters = pandas.RelationalAlgebraFrozenSet([("a",), ("b",)])
+
+    assert (len,) in functions
+    assert (min,) not in functions
+    assert (("a", "b"),) not in letters
+
+
 def test_relational_algebra_ra_projection(ra_module):
     a = [(i % 2, i, i * 2) for i in range(5)]
     ras = ra_module.RelationalAlgebraSet(a)

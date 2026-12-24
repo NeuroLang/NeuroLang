@@ -50,6 +50,11 @@ def log_performance(
     logger.log(level, end_message, *end_args)
 
 
+def as_tuple(*elements):
+    """The tuple of *elements*, built for each row."""
+    return elements
+
+
 def powerset(iterable):
     s = list(iterable)
     return chain.from_iterable(combinations(s, r) for r in range(len(s)+1))

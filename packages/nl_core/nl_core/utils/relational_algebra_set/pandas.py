@@ -225,9 +225,11 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
-            res = self._selection_dict(
-                dict(zip(self._container, element))
-            ).any()
+            # a callable element is a value here, not a predicate
+            res = self._selection_dict({
+                col: partial(operator.eq, value) if callable(value) else value
+                for col, value in zip(self._container, element)
+            }).any()
         return res
 
     @staticmethod
