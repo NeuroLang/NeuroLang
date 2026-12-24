@@ -78,6 +78,8 @@ Unreleased
 
 - The REPL no longer shows the deprecation warnings of libraries as notes on a
   query.
+- The graph of a query opens on its answer, and the rule selected in the graph
+  or in the list is highlighted in the code box.
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and

@@ -1095,11 +1095,13 @@ function locate(name, nth = 0) {
   located = name || null; // "" : the graph has no node selected
   markRule(located);
   const rule = name && ruleOf(editor.value, name, nth);
+  editor.mark(rule || null);
   if (!rule) return;
   input.setSelectionRange(rule.start, rule.end); // the focus stays where it is: the list, or the graph
 }
 ["keyup", "click"].forEach((type) => input.addEventListener(type, () => {
   const name = ruleAt(editor.value, input.selectionStart);
+  editor.mark(null); // the caret is now where the visitor is
   if (!name || name === located) return;
   located = name;
   markRule(name);
