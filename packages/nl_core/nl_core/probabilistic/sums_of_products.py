@@ -72,7 +72,7 @@ LOG = logging.getLogger(__name__)
 
 
 def _is_value(constant):
-    # a slice would compare the elements of a tuple with the rows
+    # a slice of a tuple holds one value per row, not the tuple
     return not isinstance(constant.value, (Column, tuple))
 
 

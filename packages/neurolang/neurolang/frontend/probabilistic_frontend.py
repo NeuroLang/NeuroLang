@@ -162,7 +162,11 @@ from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
-from .datalog.sugar.tuples import DesugarTuplesMixin, is_literal
+from .datalog.sugar.tuples import (
+    DesugarTuplesMixin,
+    is_literal,
+    session_values,
+)
 from .datalog.syntax_preprocessing import (
     ProbFol2DatalogMixin,
     rule_to_datalog,
@@ -1529,7 +1533,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         predicate`` over the free variables of ``predicate``, those in the
         query's ``head`` if given, and return it as stored in the program."""
         variables = extract_logic_free_variables(predicate.expression)
-        if head is not None:
+        if head is None:
+            variables -= set(session_values(
+                predicate.expression, self.program_ir.symbol_table
+            ))
+        else:
             variables &= set().union(*(
                 h._symbols for h in self._query_head_symbols(head)[0]
             ))

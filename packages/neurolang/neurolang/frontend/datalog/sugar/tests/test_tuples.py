@@ -522,3 +522,41 @@ def test_tuple_holding_a_variable_in_a_probabilistic_fact():
         nl.execute_datalog_program(
             "0.5 :: f((k,'b')).\nans(x, PROB) :- f(x)"
         )
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("r(x) :- t((x,y)), (y == 'b')\nans(x) :- r(x)", {"z"}),
+        ("ans(x) :- v(x), ~exists(y; t((x,y)), (y == 'z'))", {"z", "w"}),
+    ],
+)
+def test_equality_to_a_constant_of_a_variable_in_a_tuple(program, expected):
+    res = engine_with_tuples().execute_datalog_program(program)
+
+    assert {tuple(row)[0] for row in res} == expected
+
+
+@pytest.mark.parametrize("symbol", ["k", "@k"])
+def test_session_symbol_in_a_negated_tuple(symbol):
+    nl = engine_with_tuples()
+    nl.add_symbol("z", name="k")
+
+    res = nl.execute_datalog_program(f"ans(x) :- v(x), ~t(({symbol},'c'))")
+
+    assert {tuple(row)[0] for row in res} == {"z", "w"}
+
+
+@pytest.mark.parametrize("relation", ["t", "pt"])
+def test_probabilistic_session_symbol_in_a_negated_tuple(relation):
+    nl = engine_with_tuples()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, ("z", "b")), (0.25, ("w", "c"))], name="pt"
+    )
+    nl.add_symbol("z", name="k")
+
+    res = nl.execute_datalog_program(
+        f"ans(x, PROB) :- pv(x), ~{relation}((k,'c'))"
+    )
+
+    assert_almost_equal(res, {("z", 0.5), ("w", 0.25)})

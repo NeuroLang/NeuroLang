@@ -10,7 +10,7 @@ tuple is a pattern, and the term it is equal to is taken apart:
 an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
 ``t(w), w == (y, 'b')``.
 """
-from collections.abc import Hashable
+from collections.abc import Hashable, Set
 from operator import contains, eq, floordiv
 from typing import Any
 
@@ -50,10 +50,10 @@ def tuple_literal(*elements):
 def has_length(value, length):
     """Whether *value* is a tuple of *length* elements."""
     if not isinstance(value, Hashable):
-        # the values of a relation are hashable: it stored a tuple as a list
+        # the values of a relation are hashable: it did not keep the tuple
         raise UnsupportedProgramError(
-            "The tuples of a relation can only be taken apart with the "
-            "pandas backend"
+            "The relational algebra backend in use does not store tuples: "
+            "they cannot be taken apart"
         )
     return isinstance(value, tuple) and len(value) == length
 
@@ -93,6 +93,19 @@ def is_literal(term):
 def holds_literals(expression):
     """Whether *expression* holds tuples as they are written in a rule."""
     return any(is_literal(e) for _, e in expression_iterator(expression))
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {}
+    for symbol in extract_logic_free_variables(expression):
+        value = symbol_table.get(symbol)
+        if isinstance(value, Constant) and not (
+            callable(value.value) or isinstance(value.value, Set)
+        ):
+            values[symbol] = value
+    return values
 
 
 class DesugarTuples(ExpressionWalker):
@@ -157,8 +170,6 @@ class DesugarTuples(ExpressionWalker):
 
     def _named(self, formula):
         """The conjuncts of *formula*, the tuples of an atom named."""
-        if isinstance(formula, Conjunction):
-            return sum(map(self._named, formula.formulas), ())
         if not (
             isinstance(formula, FunctionApplication)
             and isinstance(formula.functor, Symbol)
@@ -170,6 +181,10 @@ class DesugarTuples(ExpressionWalker):
 
     def _quantified(self, formula):
         """*formula* rewritten, the variables this adds quantified in it."""
+        # else they are variables that nothing binds in *formula*
+        formula = ReplaceExpressionWalker(
+            session_values(formula, self.symbol_table)
+        ).walk(formula)
         walked = self.walk(formula)
         for variable in extract_logic_free_variables(
             walked
