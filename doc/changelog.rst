@@ -1257,10 +1257,11 @@ Unreleased
   set has no order, and the union keeps that of its operands.
 
 - The union of two sets of the pandas backend with text in a column of one
-  and numbers in the same column of the other raises
-  ``IncompatibleJoinColumnsError``, as their join does: the union of named
-  sets turned the numbers into text and that of unnamed sets raised a
-  ``ValueError``.
+  and numbers in the same column of the other, as where the rules of a
+  predicate give an argument ``'A'`` and ``1``, raises an
+  ``IncompatibleUnionColumnsError``, as their join raises an
+  ``IncompatibleJoinColumnsError``: the union of named sets turned the
+  numbers into text and that of unnamed sets raised a ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
