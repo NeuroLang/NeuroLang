@@ -406,16 +406,54 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         )
 
     def process_positive_formulas(self, classified_formulas):
-        pos_formulas = classified_formulas["pos_formulas"]
+        pos_formulas = self.compute_shared_columns(classified_formulas)
         if len(pos_formulas) == 0:
             # An empty conjunction is TRUE
             return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet.dee())
+        classified_formulas["pos_formulas"] = pos_formulas
         sources, targets, new_columns = (
             TranslateToNamedRA.split_computed_join_columns(classified_formulas)
         )
         if len(new_columns) == 0:
             return self.natural_join(pos_formulas)
         return self.join_on_computed_columns(sources, targets, new_columns)
+
+    @staticmethod
+    def compute_shared_columns(classified_formulas):
+        """
+        The positive formulas, extended with the columns to join them on.
+
+        A column `x` that several formulas `x == expr` define is computed
+        in each positive formula that binds the columns of an `expr`: else
+        the join would be a product, `x` being compared after it. The
+        formulas used are removed from the extended projection formulas.
+        """
+        formulas = classified_formulas["ext_proj_formulas"]
+        definitions = collections.Counter(f.args[0] for f in formulas)
+        pos_formulas = []
+        for pos_formula in classified_formulas["pos_formulas"]:
+            columns = TranslateToNamedRA.formula_columns(pos_formula)
+            computed = {}
+            for formula in formulas:
+                column, expression = formula.args
+                if (
+                    definitions[column] > 1
+                    and column not in columns
+                    and get_expression_columns(expression) <= columns
+                ):
+                    computed.setdefault(column, formula)
+            if computed:
+                formulas = [
+                    f for f in formulas if f not in computed.values()
+                ]
+                pos_formula = TranslateToNamedRA.extend_with_columns(
+                    pos_formula, columns,
+                    {column: f.args[1] for column, f in computed.items()},
+                )
+                classified_formulas["named_columns"].update(computed)
+            pos_formulas.append(pos_formula)
+        classified_formulas["ext_proj_formulas"] = formulas
+        return pos_formulas
 
     def natural_join(self, formulas):
         return join_in_chunks(formulas, nary=self.nary_joins)
@@ -428,19 +466,26 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         expression computing it from the columns of ``sources``, so the
         natural join is on the computed columns.
         """
-        extended_projections = tuple(
+        return NaturalJoin(
+            self.extend_with_columns(
+                self.natural_join(sources),
+                self.formulas_columns(sources),
+                new_columns,
+            ),
+            self.natural_join(targets),
+        )
+
+    @staticmethod
+    def extend_with_columns(relation, columns, new_columns):
+        """``relation``, of ``columns``, with those that ``new_columns``
+        maps to the expression computing them."""
+        return ExtendedProjection(relation, tuple(
             FunctionApplicationListMember(fun_exp, dst_column)
             for dst_column, fun_exp in new_columns.items()
         ) + tuple(
             FunctionApplicationListMember(column, column)
-            for column in TranslateToNamedRA.formulas_columns(sources)
-        )
-        return NaturalJoin(
-            ExtendedProjection(
-                self.natural_join(sources), extended_projections
-            ),
-            self.natural_join(targets),
-        )
+            for column in columns
+        ))
 
     @staticmethod
     def split_computed_join_columns(classified_formulas):

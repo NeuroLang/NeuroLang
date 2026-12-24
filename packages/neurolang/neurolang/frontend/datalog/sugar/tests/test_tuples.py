@@ -12,6 +12,7 @@ from nl_expr.exceptions import (
 
 from ....deterministic_frontend import NeurolangDL
 from ....probabilistic_frontend import NeurolangPDL
+from .. import tuples
 from ..tuples import element, has_length
 
 
@@ -602,3 +603,25 @@ def test_taking_apart_a_tuple_with_a_field_named_map():
 
     assert has_length(value, 2)
     assert element(value, 0) == "z"
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(y, z) :- t((y, z)), u((y, z))", {("z", "b")}),
+        ("ans(y, z) :- t((y, z)), c(y, z)", {("w", "c")}),
+        ("ans(y, z) :- t(x), c(y, z), (x == (y, z))", {("w", "c")}),
+        ("ans(y, z) :- c(y, z), ~t((y, z))", {("z", "d")}),
+        ("ans(y) :- c(y, z), (x == (y, z)), t(x)", {("w",)}),
+    ],
+)
+def test_tuples_are_compared_by_their_elements(program, expected, monkeypatch):
+    """No tuple is built to compare it with those of a relation."""
+    nl = engine_with_tuples()
+    nl.add_tuple_set([(("z", "b"),), (("z", "c"),)], name="u")
+    nl.add_tuple_set([("w", "c"), ("z", "d")], name="c")
+    monkeypatch.setattr(tuples, "BUILD_TUPLES", None)
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
