@@ -90,6 +90,13 @@ The main sections are:
         up on lifting earlier; the default stack is then no slower than
         model counting.  See :doc:`probabilistic_lifting`.
 
+    ``shared_rows_first_events``, ``shared_rows_first_events_boolean``
+        Not limits, but the choice of a plan: from this number of events, the
+        probability that all of them hold is planned by conditioning on the
+        rows they share before inclusion-exclusion, the second option being
+        for events without free variables.  Both plans are exact, and only
+        their speed differs.  See :ref:`events sharing rows <shared-rows>`.
+
     ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
         Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
         of its query, and the greatest count of a disjunction of events,

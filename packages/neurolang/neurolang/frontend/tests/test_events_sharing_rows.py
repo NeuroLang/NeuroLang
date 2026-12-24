@@ -41,6 +41,23 @@ def without_inclusion_exclusion(monkeypatch):
     )
 
 
+@pytest.fixture
+def inclusion_exclusion_sizes(monkeypatch):
+    """The number of clauses of each conjunction that inclusion-exclusion
+    plans."""
+    sizes = []
+    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
+
+    def spy(expression, symbol_table):
+        sizes.append(len(expression.formulas))
+        return inclusion_exclusion(expression, symbol_table)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
+    )
+    return sizes
+
+
 def _solve(facts, program, tuples=None, solvers=LIFTED):
     nl = NeurolangPDL(**solvers)
     for name, rows in facts.items():
@@ -248,17 +265,9 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     assert result == pytest.approx(expected)
 
 
-def test_small_conjunction_uses_inclusion_exclusion(monkeypatch):
-    lifted = []
-    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
-
-    def spy(expression, symbol_table):
-        lifted.append(len(expression.formulas))
-        return inclusion_exclusion(expression, symbol_table)
-
-    monkeypatch.setattr(
-        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
-    )
+def test_small_conjunction_uses_inclusion_exclusion(
+    monkeypatch, inclusion_exclusion_sizes
+):
     monkeypatch.delattr(rap, "SharedRowsProjection")
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
     result = _solve(
@@ -267,13 +276,83 @@ def test_small_conjunction_uses_inclusion_exclusion(monkeypatch):
     expected = _enumerate(facts, lambda world: [()] * all(
         _evidence(world, g) for g in GENES[:2]
     ))
-    assert lifted == [2]
+    assert inclusion_exclusion_sizes == [2]
     assert result == pytest.approx(expected)
 
 
-def test_events_that_inclusion_exclusion_declines():
-    """A normal form of a term of inclusion-exclusion on these four events
-    is over `max_expansion_terms`."""
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("n", range(2, 9))
+def test_all_of_n_events(n, seed):
+    """With the configured choice of the plan."""
+    genes = [f"g{i}" for i in range(n)]
+    facts = _facts(seed, te=(DATASETS, genes), dr=(DATASETS,))
+    result = _solve(facts, EVIDENCE + "ans(p) :- PROB[" + ", ".join(
+        f"ev('{g}')" for g in genes
+    ) + "] = p.")
+    expected = _enumerate(facts, lambda world: [()] * all(
+        _evidence(world, g) for g in genes
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+@pytest.mark.parametrize("option, te, head, args", [
+    ("shared_rows_first_events_boolean", "te(d, g)", "p", ""),
+    ("shared_rows_first_events", "te(d, g, t)", "t, p", ", t"),
+])
+def test_shared_rows_are_tried_first_from_the_configured_number_of_events(
+    option, te, head, args, monkeypatch, inclusion_exclusion_sizes
+):
+    for name in (
+        "shared_rows_first_events", "shared_rows_first_events_boolean"
+    ):
+        monkeypatch.setitem(
+            config["PROBABILISTIC_SOLVER"], name,
+            "3" if name == option else "9"
+        )
+    facts = _facts(
+        0, te=(DATASETS, GENES) + (("t", "u"),) * bool(args), dr=(DATASETS,)
+    )
+    for genes in (GENES[:2], GENES):
+        _solve(
+            facts, f"ev(g{args}) :- {te}, dr(d).\n"
+            f"ans({head}) :- PROB[" + ", ".join(
+                f"ev('{g}'{args})" for g in genes
+            ) + "] = p."
+        )
+    assert inclusion_exclusion_sizes == [2]
+
+
+def test_inclusion_exclusion_when_events_share_different_rows(
+    monkeypatch, inclusion_exclusion_sizes
+):
+    """The last two events also share `qr`, which the first does not have:
+    the shared rows, tried first, decline."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "shared_rows_first_events_boolean",
+        "3"
+    )
+    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), qr=(DATASETS,))
+    result = _solve(
+        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), exists(d; te(d, 'b'), "
+        "dr(d), qr(d)), exists(d; te(d, 'c'), dr(d), qr(d))] = p."
+    )
+    expected = _enumerate(facts, lambda world: [()] * (
+        _evidence(world, "a") and all(any(
+            (d, g) in world["te"] and (d,) in world["dr"] and
+            (d,) in world["qr"] for d in DATASETS
+        ) for g in "bc")
+    ))
+    assert inclusion_exclusion_sizes == [3]
+    assert result == pytest.approx(expected)
+
+
+def test_events_that_inclusion_exclusion_declines(monkeypatch):
+    """A normal form of a term of inclusion-exclusion, tried first on these
+    four events, is over `max_expansion_terms`."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "shared_rows_first_events_boolean",
+        "5"
+    )
     genes = ("a", "b", "c", "e")
     facts = _facts(0, te=(DATASETS, genes), dr=(DATASETS,), rt=(DATASETS,))
     program = "ev(g) :- te(d, g), dr(d), rt(d).\n" + "ans(p) :- PROB[" + (

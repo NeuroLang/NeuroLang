@@ -21,7 +21,10 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from nl_expr.logic.expression_processing import extract_logic_atoms
+from nl_expr.logic.expression_processing import (
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 from nl_expr.logic.transformations import (
     convert_to_pnf_with_dnf_matrix,
     standardise_apart,
@@ -430,28 +433,40 @@ def dalvi_suciu_lift(rule, symbol_table):
 
 
 def _conjunction_plan(conjunction, symbol_table):
-    """Plan of a conjunction of clauses by inclusion-exclusion, faster on
-    many answers, or else conditioning on the rows its clauses share, or
-    None."""
-    plan = declined = None
-    if (
-        2 ** len(conjunction.formulas) - 1 <= config.getint(
+    """Plan of a conjunction of clauses by inclusion-exclusion or by
+    conditioning on the rows its clauses share, tried in this order, reversed
+    from a configured number of clauses, as inclusion-exclusion grows
+    exponentially with it. Without a pure plan, raise the last
+    `NonLiftableException`, or else return the impure plan or None."""
+    formulas = conjunction.formulas
+    planners = [
+        _package.inclusion_exclusion_conjunction, conjunction_sharing_rows_plan
+    ]
+    if not (
+        2 ** len(formulas) - 1 <= config.getint(
             "PROBABILISTIC_SOLVER", "max_expansion_terms"
         ) and
-        _have_the_same_free_variables(conjunction.formulas)
+        _have_the_same_free_variables(formulas)
     ):
+        del planners[0]
+    elif len(formulas) >= config.getint(
+        "PROBABILISTIC_SOLVER",
+        "shared_rows_first_events"
+        if extract_logic_free_variables(conjunction)
+        else "shared_rows_first_events_boolean"
+    ):
+        planners.reverse()
+    impure = declined = None
+    for planner in planners:
         try:
-            plan = _package.inclusion_exclusion_conjunction(
-                conjunction, symbol_table
-            )
+            plan = planner(conjunction, symbol_table)
         except NonLiftableException as exception:
             declined = exception
         else:
-            if _package.is_pure_lifted_plan(plan):
-                return plan
-    shared_rows = conjunction_sharing_rows_plan(conjunction, symbol_table)
-    if shared_rows is not None:
-        return shared_rows
+            if plan is not None:
+                if _package.is_pure_lifted_plan(plan):
+                    return plan
+                impure = plan
     if declined is not None:
         raise declined
-    return plan
+    return impure

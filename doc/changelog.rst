@@ -951,10 +951,16 @@ Unreleased
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
   ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
-  genes. All of the events are still planned by inclusion–exclusion where it
-  lifts them (at most 6 events), which is faster on many answers. For at most
-  ``max_events_sharing_rows`` events (16), see
+  genes. For at most ``max_events_sharing_rows`` events (16), see
   :ref:`events sharing rows <shared-rows>`.
+
+- The probability that all of ``n`` events sharing uncertain rows hold is now
+  planned by conditioning on these rows before inclusion–exclusion, whose
+  :math:`2^n - 1` terms make it slower as ``n`` grows, from
+  ``[PROBABILISTIC_SOLVER] shared_rows_first_events`` events, or
+  ``shared_rows_first_events_boolean`` when they have no free variable. With
+  fewer events, inclusion–exclusion is still tried first, as it is faster on
+  many answers or shared rows. The probabilities are the same.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
