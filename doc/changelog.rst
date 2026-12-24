@@ -70,6 +70,8 @@ Unreleased
 
 **New features:**
 
+- A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
+  They are still needed after ``~`` and on a side of the ``//`` of a rule.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.

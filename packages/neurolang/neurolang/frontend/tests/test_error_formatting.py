@@ -46,12 +46,18 @@ def _format_parse_error(code, language):
         ("Datalog", "SELECT x FROM R", "not SQL", "ans(x) :- R(x)"),
         (
             "Datalog", "ans(x) :- R(x) WHERE x > 0", "with WHERE",
-            "ans(x) :- R(x), (x > 0)",
+            "ans(x) :- R(x), x > 0",
         ),
         (
             "Datalog", "ans(x) :- R(x), not S(x)", "Use '~'",
             "ans(x) :- R(x), ~S(x)",
         ),
+        ("Datalog", "ans(x) :- R(x), ~x > 0", "parentheses",
+         "ans(x) :- R(x), ~(x > 0)"),
+        ("Datalog", "q(x) :- R(x) // x > 0", "parentheses",
+         "q(x) :- R(x) // (x > 0)"),
+        ("Datalog", "q(x) :- x > 0 // R(x)", "parentheses",
+         "q(x) :- (x > 0) // R(x)"),
     ],
 )
 def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):

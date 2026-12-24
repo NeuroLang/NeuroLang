@@ -124,7 +124,7 @@ constraint : body RIGHT_IMPLICATION head
 RIGHT_IMPLICATION : "-:" | "\N{RIGHTWARDS ARROW}"
 
 existential_predicate : exists "(" existential_body ")"
-?existential_body : arguments (";" | SUCH_THAT_WORD) predicate ( "," predicate )*
+?existential_body : arguments (";" | SUCH_THAT_WORD) body_literal ("," body_literal)*
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
@@ -135,14 +135,10 @@ head_predicate : (identifier | iri_identifier) "(" [ arguments ] ")"
 ?body : disjunction
 ?disjunction : conjunction (OR_SYMBOL conjunction)*
 OR_SYMBOL : "|" | "\N{LOGICAL OR}"
-//conjunction : predicate ("," predicate)*
-conjunction : predicate (("," | "&" | AND_SYMBOL) predicate)*
+// A comparison is a formula of its own: a(x), x > 1
+conjunction : body_literal (("," | "&" | AND_SYMBOL) body_literal)*
+?body_literal : predicate | comparison
 AND_SYMBOL : "\N{LOGICAL AND}"
-
-// In parentheses a comparison is a formula of its own, a disjunct or a
-// conjunct: (t == 'a' | t == 'b'), (x < 3, y > 2).
-?parenthesised_disjunction : parenthesised_conjunction (OR_SYMBOL parenthesised_conjunction)* -> disjunction
-parenthesised_conjunction : (predicate | comparison) (("," | "&" | AND_SYMBOL) (predicate | comparison))* -> conjunction
 
 negated_predicate : ("~" | NEG_UNICODE ) predicate
 NEG_UNICODE : "\u00AC"
@@ -155,7 +151,7 @@ predicate.2 : id_application
           | iri_identifier "(" [ arguments ] ")" -> id_application
           | negated_predicate
           | existential_predicate
-          | "(" parenthesised_disjunction ")"
+          | "(" disjunction ")"
           | logical_constant
           | prob_body_predicate
           | expect_body_predicate
@@ -257,6 +253,8 @@ DOTS : "..."
 arithmetic_operation : term                          -> sing_op
                      | arithmetic_operation "+" term -> plus_op
                      | arithmetic_operation "-" term -> minus_op
+                     // "x - y > 1" in a body: after "x" a formula may end
+                     | (id_application | int_ext_identifier) "-" term -> minus_op
 term : factor          -> sing_term
      | term "*" factor -> mul_term
      | term "/" factor -> div_term

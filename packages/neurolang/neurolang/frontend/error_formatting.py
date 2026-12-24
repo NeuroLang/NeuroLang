@@ -141,10 +141,15 @@ _HINTS = {
          "    instead of 'SELECT x FROM predicate'."),
         (re.compile(r"\bwhere\b", re.IGNORECASE),
          "In Datalog, conditions go in the rule body separated by commas, "
-         "not\n    with WHERE. Example: ans(x) :- R(x), (x > 0)"),
+         "not\n    with WHERE. Example: ans(x) :- R(x), x > 0"),
         (re.compile(r"\bnot\b", re.IGNORECASE),
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
+        (re.compile(
+            r"(?:~|//)[^()\[\]]*(?:==|!=|<|>)|(?:==|!=|<|>)[^()\[\]]*//"
+        ),
+         "A comparison after '~', or on a side of the '//' of a rule, goes "
+         "in\n    parentheses. Correct: ans(x) :- R(x), ~(x > 0)"),
     ),
 }
 
