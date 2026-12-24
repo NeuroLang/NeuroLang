@@ -130,6 +130,26 @@ plans`_, its proof.
    sum over the answers (two independent facts of probability
    :math:`1/2`: :math:`\mathbb E[N] = 1`, :math:`P[N \geq 2] = 1/4`).
 
+   With a count of the same event after ``//``,
+   ``PROB[COUNT(x) θ k | a // COUNT(x) θ' k' | a'] = p``, no other query is
+   made. The events :math:`\exists Y\, a` and :math:`\exists Y'\, a'` must be
+   contained in each other (:math:`x` and the groups free), a test that is
+   sound, so :math:`N_g` is the same number in every world. Each comparison
+   is a sum of indicators, :math:`[N_g \,\theta\, k] = \sum_i c_i\,[N_g \ge i]`
+   and :math:`[N_g \,\theta'\, k'] = \sum_j d_j\,[N_g \ge j]`, and
+   :math:`[N_g \ge i]\,[N_g \ge j] = [N_g \ge \max(i, j)]`, so by linearity
+   of the expectation
+
+   .. math::
+
+       P[N_g \,\theta\, k \mid N_g \,\theta'\, k'] =
+       \frac{\sum_{i, j} c_i d_j\, q(\max(i, j))}{\sum_j d_j\, q(j)},
+       \qquad q(j) = P[N_g \ge j].
+
+   The quotient is taken where the denominator, the probability of what is
+   known, is more than ``min_condition_probability``, since its sum is 0 only
+   up to rounding when what is known is impossible.
+
 Solvers and their order
 -----------------------
 

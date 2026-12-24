@@ -2520,7 +2520,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             COUNT(variable.expression), ir.Constant(threshold)
         )
         return self._body_node(ProbabilityOfCount(
-            count, event.expression, self._known(known), result.expression
+            count, event.expression, self._known(known), TRUE,
+            result.expression
         ))
 
     def rel_risk(

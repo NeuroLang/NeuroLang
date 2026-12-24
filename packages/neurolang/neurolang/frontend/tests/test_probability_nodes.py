@@ -175,5 +175,8 @@ def test_the_builder_gives_the_parser_s_node(text, build):
         node = built.expression.formulas[0]
         assert type(node) is type(parsed)
         assert node.result == parsed.result
+        assert getattr(node, "known_count", None) == getattr(
+            parsed, "known_count", None
+        )
         e.q[e.x, e.p] = e.a[e.x] & built
         assert _solved(nl, "q") == expected

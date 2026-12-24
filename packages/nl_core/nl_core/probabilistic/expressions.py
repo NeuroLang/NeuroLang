@@ -101,21 +101,26 @@ class ProbabilityOfCount(ProbabilityNode):
     ``PROB[COUNT(x) θ k | event // known] = result`` in the body of a rule:
     the probability that the number of values of x for which *event* holds,
     knowing *known*, compares to k; *count* is the comparison
-    ``θ(COUNT(x), k)``.
+    ``θ(COUNT(x), k)``. With *known_count*, a comparison too (``TRUE`` for
+    none), what is known is that of the count of *known*.
     """
 
-    def __init__(self, count, event, known, result):
+    def __init__(self, count, event, known, known_count, result):
         self.count = count
         self.event = event
         self.known = known
+        self.known_count = known_count
         self.result = result
         self._symbols = (
             count._symbols | event._symbols | known._symbols
-            | result._symbols
+            | known_count._symbols | result._symbols
         )
 
     def __repr__(self):
-        return f"PROB[{self.count} | {self.event} // {self.known}] = " \
+        known = self.known
+        if self.known_count != TRUE:
+            known = f"{self.known_count} | {known}"
+        return f"PROB[{self.count} | {self.event} // {known}] = " \
             f"{self.result}"
 
 

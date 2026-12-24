@@ -48,6 +48,8 @@ Unreleased
 
 **New features:**
 
+- ``PROB[COUNT(x) θ k | a(x) // COUNT(x) θ' k' | a(x)]``: the probability
+  of a count knowing a comparison of the count of the same event.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.

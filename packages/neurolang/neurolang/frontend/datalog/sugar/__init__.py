@@ -4,7 +4,8 @@ Set of syntactic sugar processors at the intermediate level.
 
 import operator as op
 import typing
-from itertools import chain, combinations
+from collections import Counter
+from itertools import chain, combinations, product
 from operator import eq, ge, gt, le, lt, mul, ne, sub, truediv
 from typing import AbstractSet, Any, Callable, DefaultDict
 
@@ -42,8 +43,12 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from nl_expr.logic.transformations import ExtractBoundVariables
+from nl_expr.logic.transformations import (
+    ExtractBoundVariables,
+    standardise_apart,
+)
 from ..keywords import COUNT
+from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -553,7 +558,67 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     ))
 
 
-def count_rules(x, comparison, k, event, known, result_var, outside):
+def count_terms(count):
+    """
+    The terms ``(c, j)`` of ``P[θ(COUNT(x), k)] = Σ c q(j)``, for *count*
+    ``θ(COUNT(x), k)`` and ``q(j)`` the probability of at least ``j``
+    values, 1 for ``j = 0``.
+    """
+    k = count.args[1]
+    if not (isinstance(k, Constant) and isinstance(k.value, int)):
+        raise NeuroLangFrontendException(
+            f"COUNT is compared to an integer, not {k}"
+        )
+    terms = {
+        ge: ((1, k.value),), gt: ((1, k.value + 1),),
+        lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
+        eq: ((1, k.value), (-1, k.value + 1)),
+        ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
+    }[count.functor.value]
+    return tuple((sign, max(j, 0)) for sign, j in terms)
+
+
+def both_counts_terms(terms, known_terms):
+    """
+    The terms, as those of `count_terms`, of two comparisons of the same
+    count that hold together: ``N >= i`` and ``N >= j`` is ``N >= max(i, j)``.
+    """
+    both = Counter()
+    for (c, i), (d, j) in product(terms, known_terms):
+        both[max(i, j)] += c * d
+    return tuple((c, j) for j, c in both.items() if c) or ((0, 1),)
+
+
+def exists_all(variables, formula):
+    """``exists(variables; formula)``."""
+    for v in sorted(variables, key=lambda v: v.name, reverse=True):
+        formula = ExistentialPredicate(v, formula)
+    return formula
+
+
+def is_same_count(x, event, other_x, other, outside):
+    """
+    Whether ``COUNT(other_x) | other`` counts, for each group, the values
+    ``COUNT(x) | event`` does: the events, their other variables projected,
+    are contained in each other, which is found for the same text and up to
+    the names of the variables and the order of the conjuncts.
+    """
+    if (x, event) == (other_x, other):
+        return True
+    counted, other_counted = (
+        exists_all(count_groups(v, e, None, outside)[1], e)
+        for v, e in ((x, event), (other_x, other))
+    )
+    other_counted = ReplaceExpressionWalker({other_x: x}).walk(
+        standardise_apart(other_counted)
+    )
+    return (
+        is_contained(counted, other_counted)
+        and is_contained(other_counted, counted)
+    )
+
+
+def count_rules(count, event, known, known_count, result_var, outside):
     """Rules of ``PROB[COUNT(x) θ k | event // known] = result_var``.
 
     With the variables of the event that occur *outside* it as the
@@ -570,19 +635,26 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
     group over tagged terms, so that a missing ``q(j)`` is 0 and that
     equal terms are not merged. Returns the rules and the atom
     ``ex(g, result_var)`` for the body.
+
+    With *known_count*, ``θ'(COUNT(x'), k')`` of the same event *known*, the
+    result is the ratio of the probability of both comparisons to that of
+    the second, both sums of the ``q(j)``.
     """
-    if not (isinstance(k, Constant) and isinstance(k.value, int)):
-        raise NeuroLangFrontendException(
-            f"COUNT is compared to an integer, not {k}"
-        )
+    (x,) = count.args[0].args
+    terms, known_terms = count_terms(count), ()
+    if known_count is not None:
+        (known_x,) = known_count.args[0].args
+        if not is_same_count(x, event, known_x, known, outside):
+            raise NeuroLangFrontendException(
+                "the count in what is known must be of the event counted, as "
+                "in PROB[COUNT(x) >= 2 | a(x) // COUNT(x) >= 1 | a(x)] = p; "
+                "know another event with exists, as in "
+                "PROB[COUNT(x) >= 2 | a(x) // exists(y; b(y))] = p"
+            )
+        known = None
+        known_terms = count_terms(known_count)
+        terms = both_counts_terms(terms, known_terms)
     group, projected = count_groups(x, event, known, outside)
-    terms = {
-        ge: ((1, k.value),), gt: ((1, k.value + 1),),
-        lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
-        eq: ((1, k.value), (-1, k.value + 1)),
-        ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
-    }[comparison.value]
-    terms = tuple((sign, max(j, 0)) for sign, j in terms)
 
     max_unlifted = config.getint(
         "PROBABILISTIC_SOLVER", "max_unlifted_count"
@@ -629,25 +701,39 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
     # worlds without a row count too
     first = 1 if group else 0
     probabilities = {j: probability(j) for j in {
-        max(j, first) for _, j in terms
+        max(j, first) for _, j in terms + known_terms
     }}
-    if len(terms) == 1 and terms[0][1] >= 1:
-        pa, rule = probabilities[terms[0][1]]
-        return [rule], pa(*group, result_var)
-    weight = Symbol.fresh()
-    sources = []
-    for sign, j in terms:
-        source = probabilities[max(j, first)][0]
-        sources.append((
-            (source(*group, weight),),
-            Constant(mul)(Constant(float(sign)), weight) if j >= 1
-            else Constant(float(sign))
-        ))
-    rules, total = sum_rules(group, sources)
-    return (
-        [rule for _, rule in probabilities.values()] + rules,
-        total(*group, result_var)
+    rules = [rule for _, rule in probabilities.values()]
+
+    def total(terms):
+        """The atom of the sum of *terms*, of value the variable returned."""
+        value = Symbol.fresh()
+        if len(terms) == 1 and terms[0][0] == 1 and terms[0][1] >= 1:
+            return probabilities[terms[0][1]][0](*group, value), value
+        weight = Symbol.fresh()
+        sum_, symbol = sum_rules(group, [
+            (
+                (probabilities[max(j, first)][0](*group, weight),),
+                Constant(mul)(Constant(float(sign)), weight) if j
+                else Constant(float(sign))
+            ) for sign, j in terms
+        ])
+        rules.extend(sum_)
+        return symbol(*group, value), value
+
+    atom, value = total(terms)
+    if known_count is None:
+        return rules, atom.functor(*group, result_var)
+    known_atom, known_value = total(known_terms)
+    ratio, result = Symbol.fresh(), Symbol.fresh()
+    minimum = config.getfloat(
+        "PROBABILISTIC_SOLVER", "min_condition_probability"
     )
+    rules.append(Implication(ratio(*group, result), Conjunction((
+        atom, known_atom, Constant(gt)(known_value, Constant(minimum)),
+        Constant(eq)(result, Constant(truediv)(value, known_value)),
+    ))))
+    return rules, ratio(*group, result_var)
 
 
 def sum_rules(group, terms):
@@ -715,11 +801,11 @@ def probability_rules(probability, outside):
 def count_probability_rules(probability, outside):
     """The rules of ``PROB[COUNT(x) θ k | event // known] = p``, by
     `count_rules`."""
-    count = probability.count
-    known = None if probability.known == TRUE else probability.known
     return count_rules(
-        *count.args[0].args, count.functor, count.args[1],
-        probability.event, known, probability.result, outside
+        probability.count, probability.event,
+        None if probability.known == TRUE else probability.known,
+        None if probability.known_count == TRUE else probability.known_count,
+        probability.result, outside
     )
 
 
@@ -885,8 +971,7 @@ class TranslateExpectationMixin(ew.PatternWalker):
                     "values of x."
                 )
             _, projected = count_groups(*f.args, event, known, outside)
-            for y in sorted(projected, key=lambda v: v.name, reverse=True):
-                event = ExistentialPredicate(y, event)
+            event = exists_all(projected, event)
             f = Constant(1)
         variables = extract_logic_free_variables(event)
         # a group that only what is known has is a group all the same
