@@ -225,14 +225,9 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
-            col = True
-            for e, c in zip(element, self._container.items()):
-                if isinstance(e, tuple):
-                    # == would compare its elements with the rows
-                    col = col & c[1].map(partial(operator.eq, e))
-                else:
-                    col = col & (c[1] == e)
-            res = col.any()
+            res = self._selection_dict(
+                dict(zip(self._container, element))
+            ).any()
         return res
 
     @staticmethod
@@ -408,19 +403,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         Performs element-wise logical AND on the selection vector returned
         for each item in the select_criteria
         """
-        it = iter(select_criteria.items())
-        col, value = next(it)
-        if callable(value):
-            selector = self._container[col].apply(value)
-        else:
-            selector = self._container[col] == value
-        ix = selector
-        for col, value in it:
+        ix = True
+        for col, value in select_criteria.items():
+            if isinstance(value, tuple):
+                # == would compare its elements with the rows
+                value = partial(operator.eq, value)
             if callable(value):
                 selector = self._container[col].apply(value)
             else:
                 selector = self._container[col] == value
-            ix &= selector
+            ix = ix & selector
         return ix
 
     def selection_columns(self, select_criteria: Dict[int, int]):

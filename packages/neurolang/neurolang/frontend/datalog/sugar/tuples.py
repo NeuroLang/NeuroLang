@@ -16,6 +16,7 @@ from typing import Any
 
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.range_restriction import bound_variables
+from nl_core.relational_algebra.relational_algebra import as_tuple
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     UnsupportedProgramError,
@@ -43,11 +44,6 @@ CONTAINS = Constant(contains)
 
 def tuple_literal(*elements):
     """The tuple of *elements*, as it is written in a rule."""
-    return elements
-
-
-def as_tuple(*elements):
-    """The tuple of *elements*, built for each row."""
     return elements
 
 

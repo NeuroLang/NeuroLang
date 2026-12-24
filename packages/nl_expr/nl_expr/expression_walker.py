@@ -569,10 +569,6 @@ class FunctionApplicationToPythonLambda(PatternWalker):
     into a python `lambda` expression where the symbols are the parameters.
     """
 
-    @add_match(Constant[typing.Tuple])
-    def tuple_of_values(self, e):
-        return ReplaceExpressionsByValues({}).walk(e), OrderedSet()
-
     @add_match(Constant)
     def constant(self, e):
         return e.value, OrderedSet()

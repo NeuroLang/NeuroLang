@@ -1,6 +1,5 @@
 import math
 import operator
-from functools import partial
 from itertools import chain
 from typing import AbstractSet, Callable, SupportsFloat, Tuple
 
@@ -35,7 +34,6 @@ from ..utils.relational_algebra_set import (
 
 eq_ = Constant(operator.eq)
 COUNT = Constant(len)
-REBV = ew.ReplaceExpressionsByValues({})
 
 #: The operators numpy applies to whole columns as to single values.
 COLUMNWISE_OPERATORS = frozenset((
@@ -51,8 +49,6 @@ def is_columnwise(expression) -> bool:
     a function marked ``columnwise`` (whose arguments may be arrays, as
     ``euclidean``): it can then be computed on whole columns at once."""
     for _, sub in ew.expression_iterator(expression):
-        if isinstance(sub, Constant[Tuple]):
-            return False
         if isinstance(sub, FunctionApplication):
             function = getattr(sub.functor, "value", None)
             if not (
@@ -63,13 +59,9 @@ def is_columnwise(expression) -> bool:
     return True
 
 
-def cell_value(constant, function):
-    """The value of *constant* for the storage to use on a column. It would
-    take a tuple as the values of the rows, not as one: then it is given
-    *function* of the tuple and of each row instead."""
-    if isinstance(constant, Constant[Tuple]):
-        return partial(function, REBV.walk(constant))
-    return constant.value
+def as_tuple(*elements):
+    """The tuple of *elements*, built for each row."""
+    return elements
 
 
 class Column:
@@ -879,6 +871,11 @@ class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
     def column_int(self, expression):
         raise NeuroLangPatternMatchingNoMatch()
 
+    @ew.add_match(Constant[Tuple])
+    def tuple_of_constants(self, expression):
+        # built for each row: a frame takes a tuple as the values of its rows
+        return Constant(as_tuple)(*self.walk(expression.value))
+
 
 class ReplaceColumns(ew.ReplaceExpressionWalker):
     """Replace the columns of an expression, mapping columns to
@@ -940,7 +937,7 @@ class RelationalAlgebraSolver(
     def selection_by_constant(self, selection):
         col, val = selection.formula.args
         selected_relation = selection.relation.value.selection(
-            {col.value: cell_value(val, operator.eq)}
+            {col.value: val.value}
         )
 
         return self._build_relation_constant(selected_relation)
@@ -1164,7 +1161,7 @@ class RelationalAlgebraSolver(
         return self._build_relation_constant(result)
 
     def _compile_function_application_to_sql_fun_exp(self, fun_exp):
-        if isinstance(fun_exp, FunctionApplication):
+        if isinstance(fun_exp, (FunctionApplication, Constant[Tuple])):
             if any(
                 isinstance(expression, Constant[ColumnInt])
                 for _, expression in ew.expression_iterator(fun_exp)
@@ -1176,7 +1173,8 @@ class RelationalAlgebraSolver(
             try:
                 return self._saw.walk(fun_exp).value
             except NeuroLangPatternMatchingNoMatch:
-                fun, args = self._fa_2_lambda.walk(self._rccsbs.walk(fun_exp))
+                fun_exp = self._rccsbs.walk(fun_exp)
+                fun, args = self._fa_2_lambda.walk(fun_exp)
                 if is_columnwise(fun_exp):
                     # once on the columns, not once a row: euclidean over
                     # the 508 000 peaks of Neurosynth, 14 s a row at a time
@@ -1189,7 +1187,7 @@ class RelationalAlgebraSolver(
         elif isinstance(fun_exp, Constant[ColumnStr]):
             return RelationalAlgebraColumnStr(fun_exp.value)
         else:
-            return cell_value(fun_exp, lambda value, row: value)
+            return fun_exp.value
 
     @ew.add_match(GroupByAggregation(Constant, ..., ...))
     def aggregate(self, agg_op):

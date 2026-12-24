@@ -125,12 +125,9 @@ def group_probabilistic_facts_by_pred_symb(
     return probfacts, non_probfacts
 
 
-REBV = ReplaceExpressionsByValues({})
-
-
 def const_or_symb_as_python_type(exp):
     if isinstance(exp, Constant):
-        return REBV.walk(exp)
+        return ReplaceExpressionsByValues({}).walk(exp)
     else:
         return exp.name
 
