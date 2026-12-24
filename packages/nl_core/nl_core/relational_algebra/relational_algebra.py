@@ -734,6 +734,7 @@ def is_translatable_operation(exp):
         isinstance(exp, FunctionApplication)
         and isinstance(exp.functor, Constant)
         and exp.functor.value in EVAL_OP_TO_STR
+        and len(exp.args) == 1
     )
 
 
@@ -852,6 +853,7 @@ class StringArithmeticWalker(ew.PatternWalker):
         # A Python string literal of the value: its backslashes escaped
         # first, else one ending it (``'a\'``) would escape its quote.
         value = cst.value.replace("\\", "\\\\").replace('"', r'\"')
+        value = value.replace("\n", r"\n")
         value = f'"{value}"'
         return Constant[RelationalAlgebraStringExpression](
             RelationalAlgebraStringExpression(value),
