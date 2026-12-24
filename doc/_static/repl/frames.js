@@ -57,3 +57,11 @@ export function rulesNoted(event, frames) {
 // What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in,
 // or, given a list of names, all their nodes.
 export const selectMessage = (name) => (Array.isArray(name) ? { type: "neurolang-select", ids: name } : { type: "neurolang-select", id: name });
+
+// The frame of *frames* a message *event* of its page asks to be scrolled to,
+// and how far down the page that is; null for any other message.
+export function shownPlace(event, frames) {
+  if (event.data?.type !== "neurolang-show" || !Number.isFinite(event.data.top)) return null;
+  const frame = frames.find((candidate) => candidate.contentWindow === event.source);
+  return frame ? { frame, top: Math.max(0, event.data.top) } : null;
+}

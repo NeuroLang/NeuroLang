@@ -151,14 +151,17 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
 
     @add_match(ExistentialPredicate)
     def existential(self, existential):
-        """∃x ⊥ ≡ ⊥: the quantifier of a constant is not built by
-        `LogicExpressionWalker`, which rebuilds the quantifier of a body
-        simplified to ⊥, so that the body is simplified here."""
+        """∃x ⊥ ≡ ⊥, and ∃x ψ ≡ ψ when x is not free in ψ, as when the
+        only disjunct with x is simplified to ⊥: such a quantifier is not
+        built by `LogicExpressionWalker`, which rebuilds that of a
+        simplified body, so that the body is simplified here."""
         body = self.walk(existential.body)
         if body == FALSE:
             return FALSE
         if body is existential.body:
             return existential
+        if existential.head not in extract_logic_free_variables(body):
+            return body
         return self.walk(existential.apply(existential.head, body))
 
 
@@ -398,6 +401,10 @@ class DesambiguateQuantifiedVariables(LogicExpressionWalker):
             )
         walked = []
         rest = list(formulas)
+        # the first formula has none before it to freshen it apart
+        rest[0] = FreshenVariablesWhenQuantified(
+            free_variables[1]
+        ).walk(rest[0])
         while len(rest) > 1:
             walked.append(self.walk(rest[0]))
             avoided = (
@@ -457,7 +464,9 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
 
         new_expression = expression.apply(
             head,
-            FreshenVariablesWhenQuantified({head}).walk(body)
+            FreshenVariablesWhenQuantified(
+                set(self.free_variables) | {head}
+            ).walk(body)
         )
         return new_expression
 
@@ -488,10 +497,12 @@ class ReplaceFreeSymbolWalker(ReplaceSymbolWalker):
     def stop_if_bound(self, expression):
         s = expression.head
         r = self.symbol_replacements.pop(s, None)
-        expression.body = self.walk(expression.body)
+        body = self.walk(expression.body)
         if r:
             self.symbol_replacements[s] = r
-        return expression
+        if body is expression.body:
+            return expression
+        return expression.apply(s, body)
 
 
 class UsedQuantifiers(PatternWalker):

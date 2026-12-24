@@ -17,11 +17,58 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+
+**Bug fixes:**
+
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
+- A constant before a repeated variable, as ``e('a', x, x)``, compared the
+  wrong columns and could give wrong rows.
+- A probabilistic query over a rule with a disjunct that is always false,
+  as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
+  *Symbol should be a free variable on the predicate*.
+- With the pandas backend, the union, the intersection and the equality of
+  two relations failed with a ``ValueError`` when a column held text in one
+  and nulls only in the other; the null stays a null.
+
+- A probabilistic query on a recursive program fails at once with a
+  ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
+  recursive predicates, instead of after walking the rules down to the
+  recursion limit.
+
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
+- A predicate defined with a repeated head variable, as ``p(y, y)``, beside
+  another rule could lose rows.
+- A session symbol in the body of a rule with aggregates or ``PROB`` is now
+  replaced by its value, where ``(x == k)`` was silently ignored.
+
+- Equalities between variables, two equalities of one variable and false
+  conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+
 **New features:**
 
 - In ``.ra`` (``--show-ra``), a step whose rows an endpoint gave for a part of
   the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
   instead of ``Table(columns=[...])``.
+- The documentation has a :doc:`benchmarks` page with the history of the
+  timings of ``master``, which now include probabilistic queries solved by
+  lifted inference and by weighted model counting.
+- Probabilistic queries on recursive predicates, as the paths of a graph of
+  probabilistic edges, are solved by weighted model counting, as ProbLog does:
+  ground once, then solve each strongly connected component of the ground
+  program by its least fixpoint on the diagrams (see
+  :ref:`recursive-predicates`).
 
 - Brain viewer: the page is laid out as the REPL, in its colours
   (``tokens.css``): a card of controls beside a card of views when the page
@@ -50,6 +97,10 @@ Unreleased
   The comment prompts (the First, Then, Finally story) also apply to the
   comments of ``.ask``.
 
+- The REPL no longer shows the deprecation warnings of libraries as notes on a
+  query.
+- The graph of a query opens on its answer, and the rule selected in the graph
+  or in the list is highlighted in the code box.
 - ``.plan`` (and the *Explain how it was evaluated* button of the REPL's Graph
   tab) shows how the last query was evaluated, under its graph: the relational
   algebra plan of each rule, as ``.ra`` prints it, in blocks that fold, and
@@ -768,6 +819,40 @@ Unreleased
 
 **Bug fixes:**
 
+- The lifted solvers of probabilistic queries (``dalvi_suciu_lift`` and
+  ``small_dichotomy_theorem_based_solver``) give the empty result, not an
+  ``IndexError``, for a selection with a repeated variable or a constant over
+  a predicate without tuples, undefined or empty, as ``ans(x) :- p(x, x)`` or
+  ``ans(x) :- P(x), p(x, 'a')``. This is reached through the solver API
+  only; the weighted model counting solver still raises an ``IndexError`` for
+  a conjunction with such a selection.
+- ``dalvi_suciu_lift`` no longer raises ``ValueError: Duplicated column
+  names`` for a repeated variable and a constant selected on a deterministic
+  relation that has tuples, as ``ans(x) :- q(x, x, 'a')``.
+- ``selection`` and ``selection_columns`` of an empty relational algebra set
+  keep its arity (pandas and polars backends): a selection on an empty unnamed
+  set used to give a set of arity 0.
+- ``copy`` of an empty unnamed relational algebra set (pandas backend) keeps
+  its arity, as the polars backend does: the difference of an empty set and
+  another set, and the union or intersection of an empty set with itself, used
+  to give a set of arity 0 there.
+- The difference of unnamed relational algebra sets that empties the left
+  operand keeps its arity (pandas and polars backends): it used to give a set
+  of arity 0 when it went through the generic ``Set.__sub__``.
+- Relational algebra: moving a computed column out of a join left the column
+  it is computed from in the result, so that a union with another relation
+  of the same columns failed.
+
+- Expressions: building a ``Projection`` no longer adds the free symbols of
+  its item to those of its collection.
+- Unions of rules with equalities to constants, and several comparisons of
+  one variable to constants, gave wrong probabilities, errors or no answer.
+  Contradictory equalities now give no row. A union of a deterministic
+  branch with an equality and a probabilistic one now raises.
+
+- A query comparing two constants once its equalities are unified, as
+  ``(x == 'a'), (x != 'b')``, raised an ``AttributeError``.
+
 - Live SPARQL endpoints fail loudly instead of silently: the query assistant's
   preview tells the warnings of the run (a rewriting cut at
   ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
@@ -849,6 +934,13 @@ Unreleased
   rules, so the exact fallback no longer fails with "All
   non-provenance columns must be the same", as for an ontology rewriting
   that makes a safe query the #P-hard H1.
+- Probabilistic queries: the weighted model counting solver gives its answers
+  to a query over relations without any tuple, as an empty or an undefined
+  predicate (none, also for a marginal query whose condition has no tuple;
+  probability 1 for a negation such as ``ans(PROB) :- ~E('a')``), instead of
+  aborting the process (``manager must have at least one
+  variable``, from pysdd). A frontend configured with the weighted model
+  counting solver alone was affected.
 - The assistant's check of arities accepts a rule defined with ``PROB``
   used with its probability as a last column, as in
   ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
@@ -896,12 +988,52 @@ Unreleased
   its own name too. A join of two atoms that both read a shared name is not
   pushed down as one ``SELECT``: each endpoint is asked per atom.
 
+- Symbol table: a symbol whose value changed type after it was stored can be
+  deleted, and assigning it again no longer leaves the old value in the index
+  by type.
+
+- Expressions: evaluating ``b: float = a`` no longer changes the type of
+  ``a``'s value, and resolving the types of a rule builds a new rule instead
+  of changing the class of its head.  ``cast`` keeps the optional arguments
+  of the constructor, as a function application's ``kwargs``.  A
+  parametrised class (``Constant[int]``) is kept only while it is used, its
+  cache having been unbounded, and parametrising it again no longer wraps it
+  once more, which failed with a recursion error after 999 times.
+- The small dichotomy solver declines a union of rules which shattering its
+  constants makes too large, instead of expanding it for a very long time.
+
 **Performance:**
+
+- The lifted solvers plan the probability that all, or at least ``k``, of
+  the events that share uncertain rows hold, as the genes with evidence in
+  a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
+  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
+  genes. All of the events are still planned by inclusion–exclusion where it
+  lifts them (at most 6 events), which is faster on many answers. For at most
+  ``max_events_sharing_rows`` events (16), see
+  :ref:`events sharing rows <shared-rows>`.
+
+- Weighted model counting can minimise the sentential decision diagram while
+  it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
+  default): a Boolean query that cannot be lifted on a few dozen tuples then
+  takes a second rather than minutes, with the same probabilities.
 
 - The probabilistic solvers are tried by query, not by stratum: a query a
   solver declines no longer makes the queries it solved be solved again.
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
   show-ra shows the solver of each query.
+
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
 
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
@@ -1135,8 +1267,34 @@ Unreleased
   guide to *Serving the REPL*. A page for guests of the online server
   (*Using NeuroLang online*) is new, and the install page now sets up the
   query assistant.
-  
+
+- Expressions: the hash of an expression is computed once and is not pickled;
+  an expression does not cache the hash when it holds a relation that facts
+  are added to. A subclass check of a parametrised class, as in
+  ``isinstance(x, Constant[AbstractSet])``, is kept in that class, rather than
+  in a cache of 128 entries shared by all classes.
+  ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
+  the one walked. Discarding from a pandas relational algebra set no longer
+  changes the sets sharing its rows.
+
+- A query no longer inspects the signatures of the builtin functions again
+  (42 inspections, and 0.8 s of type checks in 100 small probabilistic
+  queries): the constants of a solver's ``function_`` attributes are made once
+  per solver (those of its ``constant_`` attributes are not re-read by
+  queries), a constant's type is verified once rather than twice, and reading
+  the probabilistic predicates builds no constant.
+
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other raises
+  ``IncompatibleJoinColumnsError``, as their join does: the union of named
+  sets turned the numbers into text and that of unnamed sets raised a
+  ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
@@ -1603,6 +1761,23 @@ Unreleased
   they had unknown units, qform code 0 and sform code 2 (aligned), and
   ``viewer.yaml`` names them (``nifti_space``).
 
+- A condition ``f(x) == value`` in a body failed (*Could not resolve
+  equality*), and ``f(x) == g(y)`` kept every row, also between functions of
+  probabilistic variables: they now keep the rows where it holds, as ``!=``
+  does.
+
+- A false condition was ignored in a body without atoms: ``ans(x) :-
+  (x == 'b'), ('a' == 'b')`` now gives no row.
+
+- Expressions: ``==`` no longer compares types, which made it not
+  transitive: ``Constant[int](1)`` and ``Constant[Decimal](1)`` were both
+  equal to an untyped ``1`` but not to each other.  The lifted solvers now
+  solve some queries they declined, where a ``!=`` with a text separates the
+  tuples of an atom from those of the others.
+
+
+- The free variables of an expression are computed once for each expression
+  object: loading a program asked for them several times for each rule.
 
 v0.1a23 (2026-11-15)
 --------------------

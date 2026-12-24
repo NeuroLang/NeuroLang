@@ -310,7 +310,9 @@ class SimplifyExtendedProjectionsWithConstants(ew.PatternWalker):
             new_join,
             tuple(
                 FunctionApplicationListMember(c, c)
-                for c in new_join.columns()
+                for c in expression.columns() - set(
+                    proj.dst_column for proj in projections_to_push_up
+                )
             ) + tuple(projections_to_push_up)
         )
         return self.walk(res)

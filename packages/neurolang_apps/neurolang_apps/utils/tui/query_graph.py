@@ -1373,9 +1373,15 @@ for (const type of ["pointerup", "pointercancel"]) {
     graphBox.classList.remove("panning");
   });
 }
-new ResizeObserver(() => zoomTo(scale)).observe(graphBox);
-// From its left, where the data are, and the middle of its height.
-zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
+// It opens on its right, where the answer is, and the middle of its height,
+// once it has a width: in a tab that is not shown it has none.
+let opened = false;
+new ResizeObserver(() => {
+  if (opened || !graphBox.clientWidth) return zoomTo(scale);
+  opened = true;
+  zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2);
+  graphBox.scrollLeft = graphBox.scrollWidth;
+}).observe(graphBox);
 const nodes = JSON.parse(document.getElementById("nodes").textContent);
 const svg = document.querySelector("svg");
 const detail = document.getElementById("detail");

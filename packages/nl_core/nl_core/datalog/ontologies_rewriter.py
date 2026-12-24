@@ -694,7 +694,7 @@ class OntologyRewriter:
         for f in getattr(q0.antecedent, "formulas", (q0.antecedent,)):
             if isinstance(f, Negation):
                 continue
-            if f.functor in sigma_free_vars.keys():
+            if getattr(f, "functor", None) in sigma_free_vars.keys():
                 new_sigmas = new_sigmas + list(sigma_free_vars[f.functor])
 
         return new_sigmas

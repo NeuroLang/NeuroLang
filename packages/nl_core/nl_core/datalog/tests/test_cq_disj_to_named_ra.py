@@ -1,4 +1,4 @@
-from operator import add, contains, eq, gt, mul, not_
+from operator import add, contains, eq, gt, mul, ne, not_
 from typing import AbstractSet, Callable, Tuple
 
 import numpy
@@ -8,7 +8,7 @@ from nl_expr import exceptions
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic import FALSE, TRUE, Disjunction, ExistentialPredicate
 from ...relational_algebra import (
     ColumnInt,
     ColumnStr,
@@ -1306,3 +1306,13 @@ def test_conjunction_of_atoms_sharing_nothing_with_the_last_is_a_flat_join(
             TranslateToNamedRA().walk(Conjunction(atoms))
         )
     )
+
+
+def test_comparisons_of_constants_in_a_conjunction():
+    atom = S_("R")(S_("x"))
+    for comparison, truth in (
+        (C_(ne)(C_("a"), C_("b")), TRUE),
+        (C_(ne)(C_("a"), C_("a")), FALSE),
+    ):
+        result = TranslateToNamedRA().walk(Conjunction((atom, comparison)))
+        assert result == TranslateToNamedRA().walk(Conjunction((atom, truth)))

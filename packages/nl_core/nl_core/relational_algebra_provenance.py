@@ -1,6 +1,7 @@
 import functools
 import math
 import operator
+from collections import defaultdict
 
 import numpy
 
@@ -221,6 +222,110 @@ def probability_of_at_least(probabilities, k):
     for p in probabilities:
         tail[1:] += p * (tail[:-1] - tail[1:])
     return tail[k]
+
+
+class SharedRowsProjection(NAryRelationalAlgebraOperation):
+    """The probability that at least `k` of events sharing uncertain rows
+    hold. The first of the `relations` has the probability of the shared
+    rows of each value of the column `shared`, and the others those of the
+    events with these rows, for that value: one event for each of these
+    relations, or, if there is only one, for each value of its column
+    `event`. An event holds if it does for some value of `shared`.
+    """
+    def __init__(self, relations, attributes, shared, event, k):
+        self.relations = relations
+        self.attributes = attributes
+        self.shared = shared
+        self.event = event
+        self.k = k
+
+    def columns(self):
+        return OrderedSet(self.attributes)
+
+    def __repr__(self) -> str:
+        return "≥{}-π_[{}|{}]({})".format(
+            self.k, ",".join(repr(attr) for attr in self.attributes),
+            self.shared, self.relations
+        )
+
+
+def probability_of_at_least_sharing_rows(rows, columns, k):
+    """Probability that at least `k` of the events of the `rows` hold,
+    `columns` being those of the shared value, the probability of its
+    shared rows, the event and its probability given these rows.
+    `satisfied[t_1, ..., t_n]` is that of the values so far making exactly
+    the events with `t_i = 1` hold. With the shared rows of the next value,
+    each event holds besides with its probability, independently; without
+    them, none does. In `O(2 ** n)` time for each of the rows, `n` being
+    the number of events."""
+    index, by_value = {}, defaultdict(list)
+    for value, p_shared, event, p in zip(*(rows[c] for c in columns)):
+        by_value[value, p_shared].append(
+            (index.setdefault(event, len(index)), p)
+        )
+    satisfied = numpy.zeros((2,) * len(index))
+    satisfied[(0,) * len(index)] = 1.
+    for (_, p_shared), events in by_value.items():
+        given_rows = satisfied.copy()
+        for i, p in events:
+            fails, holds = numpy.moveaxis(given_rows, i, 0)
+            holds += p * fails
+            fails *= 1 - p
+        satisfied = (1 - p_shared) * satisfied + p_shared * given_rows
+    counts = numpy.indices(satisfied.shape, sparse=True)
+    return satisfied[sum(counts) >= k].sum()
+
+
+class SharedRowsProjectionSolverMixin(PatternWalker):
+    @add_match(
+        SharedRowsProjection,
+        lambda projection: all(
+            isinstance(relation, ProvenanceAlgebraSet)
+            for relation in projection.relations
+        )
+    )
+    def shared_rows_projection(self, projection):
+        shared_rows, *events = projection.relations
+        shared_prov_col, prov_col, event_col = (
+            str2columnstr_constant(Symbol.fresh().name) for _ in range(3)
+        )
+        shared_rows = RenameColumn(
+            shared_rows.relation, shared_rows.provenance_column,
+            shared_prov_col
+        )
+        relations = []
+        for i, event in enumerate(events):
+            relation = NaturalJoin(shared_rows, RenameColumn(
+                event.relation, event.provenance_column, prov_col
+            ))
+            if projection.event is None:
+                relation = ConcatenateConstantColumn(
+                    relation, event_col, Constant[int](i)
+                )
+            relations.append(relation)
+        columns = (
+            projection.shared, shared_prov_col,
+            event_col if projection.event is None else projection.event,
+            prov_col
+        )
+        return self.walk(ProvenanceAlgebraSet(
+            GroupByAggregation(
+                functools.reduce(Union, relations),
+                projection.attributes,
+                [FunctionApplicationListMember(
+                    FunctionApplication(
+                        Constant(functools.partial(
+                            probability_of_at_least_sharing_rows,
+                            columns=tuple(c.value for c in columns),
+                            k=projection.k
+                        )),
+                        columns
+                    ),
+                    shared_prov_col,
+                )],
+            ),
+            shared_prov_col
+        ))
 
 
 class WeightedNaturalJoinSolverMixin(PatternWalker):

@@ -1,6 +1,5 @@
 import logging
 from itertools import chain
-from typing import AbstractSet
 
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
@@ -14,7 +13,7 @@ from nl_expr.exceptions import (
     UnsupportedSolverError,
 )
 from nl_expr.expression_walker import expression_iterator
-from nl_expr.expressions import Constant, Symbol
+from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
     Conjunction,
@@ -27,11 +26,6 @@ from nl_expr.logic.transformations import (
     convert_to_pnf_with_dnf_matrix,
     standardise_apart,
 )
-from ...relational_algebra import (
-    NamedRelationalAlgebraFrozenSet,
-    str2columnstr_constant,
-)
-from ...relational_algebra_provenance import ProvenanceAlgebraSet
 from nl_expr.utils.various import log_performance
 from ..deterministic_subqueries import replace_deterministic_negations
 from ..exclusive_views import (
@@ -52,6 +46,7 @@ from ..probabilistic_ra_utils import (
 )
 from ..query_resolution import (
     compute_projections_needed_to_reintroduce_head_terms,
+    empty_succ_answer,
     generate_provenance_query_solver,
     lift_solve_marg_query,
 )
@@ -109,6 +104,7 @@ from .query_checks import (
 from .ra_solver import ExtendedRAPToRAWalker, ReplaceAllSymbolsButConstantSets
 from .restrictions import ExcludedConstants
 from .separators import has_separator_variables
+from .shared_rows import conjunction_sharing_rows_plan
 
 
 LOG = logging.getLogger(__name__)
@@ -165,16 +161,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         isinstance(flat_query_body, Conjunction)
         and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
     ):
-        head_var_names = tuple(
-            term.name for term in query.consequent.args
-            if isinstance(term, Symbol)
-        )
-        return ProvenanceAlgebraSet(
-            Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-                ("_p_",) + head_var_names
-            )),
-            str2columnstr_constant("_p_"),
-        )
+        return empty_succ_answer(query)
 
     with log_performance(LOG, "Translation to extensional plan"):
         # The lifting rules identify variables by their names, which
@@ -197,6 +184,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
             shattered_query, symbol_table = _prepare_and_optimise_query(
                 flat_query, cpl_program, deterministic_relations
             )
+            if shattered_query.antecedent == FALSE:
+                return empty_succ_answer(query)
             # The checks that a projection skipped are applied to each
             # query lifted.
             ra_query = lift_with_dependent_negations(
@@ -428,18 +417,41 @@ def dalvi_suciu_lift(rule, symbol_table):
     if has_safe_plan:
         return plan
 
-    if (
-        cnf_is_usable and
-        len(rule_cnf.formulas) > 1 and
-        2 ** len(rule_cnf.formulas) - 1 <= config.getint(
-            "PROBABILISTIC_SOLVER", "max_expansion_terms"
-        ) and
-        _have_the_same_free_variables(rule_cnf.formulas)
-    ):
-        return _package.inclusion_exclusion_conjunction(rule_cnf, symbol_table)
+    if cnf_is_usable and len(rule_cnf.formulas) > 1:
+        plan = _conjunction_plan(rule_cnf, symbol_table)
+        if plan is not None:
+            return plan
 
     plan = different_free_variables_plan(rule, symbol_table)
     if plan is not None:
         return plan
 
     return NonLiftable(rule)
+
+
+def _conjunction_plan(conjunction, symbol_table):
+    """Plan of a conjunction of clauses by inclusion-exclusion, faster on
+    many answers, or else conditioning on the rows its clauses share, or
+    None."""
+    plan = declined = None
+    if (
+        2 ** len(conjunction.formulas) - 1 <= config.getint(
+            "PROBABILISTIC_SOLVER", "max_expansion_terms"
+        ) and
+        _have_the_same_free_variables(conjunction.formulas)
+    ):
+        try:
+            plan = _package.inclusion_exclusion_conjunction(
+                conjunction, symbol_table
+            )
+        except NonLiftableException as exception:
+            declined = exception
+        else:
+            if _package.is_pure_lifted_plan(plan):
+                return plan
+    shared_rows = conjunction_sharing_rows_plan(conjunction, symbol_table)
+    if shared_rows is not None:
+        return shared_rows
+    if declined is not None:
+        raise declined
+    return plan
