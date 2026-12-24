@@ -967,9 +967,10 @@ class RelationalAlgebraSolver(
         Selection(
             Constant, FunctionApplication(Constant(operator.and_), ...)
         ),
-        lambda selection: len(
-            set(map(is_native, conditions(selection.formula)))
-        ) > 1,
+        lambda selection: (
+            not is_native(selection.formula)
+            and any(map(is_native, conditions(selection.formula)))
+        ),
     )
     def selection_native_conditions_first(self, selection):
         # else the functions of the others would compute them too, maybe
