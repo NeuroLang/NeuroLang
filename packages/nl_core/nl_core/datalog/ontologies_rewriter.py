@@ -10,6 +10,7 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import FunctionApplication, Symbol
@@ -780,8 +781,8 @@ class OntologyRewriter:
         unified = self._full_unification(S) if len(S) > 1 else None
         if unified is None:
             return []
-        q = ReplaceSymbolWalker({
-            arg.name: u
+        q = ReplaceVariables({
+            arg: u
             for atom in S for arg, u in zip(atom.args, unified.args)
             if isinstance(arg, Symbol) and arg != u
         }).walk(q0)
@@ -940,7 +941,7 @@ class OntologyRewriter:
         a, renamed = self._replace(sigma.antecedent, index, renamed)
         b, renamed = self._replace(sigma.consequent, index, renamed)
         sus = {**a, **b}
-        sigma = ReplaceSymbolWalker(sus).walk(sigma)
+        sigma = ReplaceVariables(sus).walk(sigma)
 
         return sigma
 
@@ -970,8 +971,8 @@ class OntologyRewriter:
                 if value not in qS[0]:
                     break
                 value = qS[0][value]
-            substitution[symbol.name] = value
-        q = ReplaceSymbolWalker(substitution).walk(Implication(
+            substitution[symbol] = value
+        q = ReplaceVariables(substitution).walk(Implication(
             q.consequent,
             ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))

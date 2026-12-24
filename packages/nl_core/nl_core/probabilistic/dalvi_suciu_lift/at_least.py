@@ -8,6 +8,7 @@ from nl_expr.config import config
 from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -121,7 +122,7 @@ def _copies_by_quantified_variable(atoms, variables, xs):
     ) or not all(
         len(ys) == len(ys0) and any(
             Counter(
-                ReplaceExpressionWalker(
+                ReplaceVariables(
                     {x: x0, **dict(zip(sorted(ys, key=lambda v: v.name), p))}
                 ).walk(f) for f in fs
             ) == Counter(atoms0)
@@ -202,7 +203,7 @@ class AtLeastOutsideAFilter(ExpressionWalker):
         conjuncts = extract_conjuncts(body)
         filters = tuple(
             f for f in conjuncts
-            if f != ReplaceExpressionWalker({x: y}).walk(atom)
+            if f != ReplaceVariables({x: y}).walk(atom)
         )
         if not (
             len(filters) == len(conjuncts) - 1 and
@@ -217,14 +218,14 @@ class AtLeastOutsideAFilter(ExpressionWalker):
             return None
         if self.functors[atom.functor] != len(xs) + 1:
             return at_least
-        restricted = self._restricted(atom, x, ReplaceExpressionWalker(
+        restricted = self._restricted(atom, x, ReplaceVariables(
             {y: x}
         ).walk(Conjunction(filters)))
         if restricted is None:
             return at_least
         return ReplaceExpressionWalker({
-            ReplaceExpressionWalker({x: v}).walk(atom):
-            ReplaceExpressionWalker({x: v}).walk(restricted)
+            ReplaceVariables({x: v}).walk(atom):
+            ReplaceVariables({x: v}).walk(restricted)
             for v in xs
         }).walk(at_least)
 

@@ -24,7 +24,8 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
-    add_match
+    ReplaceVariables,
+    add_match,
 )
 from nl_expr.expressions import (
     Constant,
@@ -591,7 +592,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
                     pairs and len(substitution) == len(pairs) and
                     set(substitution) <= set(bound)
                 ):
-                    return Negation(ReplaceExpressionWalker(substitution).walk(
+                    return Negation(ReplaceVariables(substitution).walk(
                         RemoveExistentialOnVariables(set(substitution)).walk(
                             negation.formula
                         )
