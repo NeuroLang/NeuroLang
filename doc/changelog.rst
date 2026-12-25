@@ -87,6 +87,9 @@ Unreleased
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- ``PROB[COUNT(x) θ k // a(g, x)]`` has no row for a group of probability 0,
+  as ``PROB``; it had one for ``<``, ``<=``, ``==`` and ``!=``, not for
+  ``>=`` and ``>``.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
