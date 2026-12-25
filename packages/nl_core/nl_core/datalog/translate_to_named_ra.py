@@ -173,21 +173,6 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
     def translate_builtin_fa_constants(self, expression):
         return ExpressionBasicEvaluator.evaluate_function(self, expression)
 
-    @add_match(
-        FunctionApplication(Symbol, ...),
-        lambda exp: any(
-            isinstance(arg, FunctionApplication) for arg in exp.args
-        ),
-    )
-    def refuse_expression_in_atom(self, expression):
-        raise ForbiddenExpressionError(
-            "An atom of a relation cannot hold an expression: name its value "
-            "with a variable and compare it in the body, e.g. n(x, y), "
-            "(y == x + 1) instead of n(x, x + 1). If "
-            f"{expression.functor.name} is meant to be a function, it is "
-            "unknown"
-        )
-
     @add_match(FunctionApplication)
     def translate_fa(self, expression):
         functor = self.walk(expression.functor)
