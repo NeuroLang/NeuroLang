@@ -637,7 +637,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             # one, a recursive chase would not converge.
             if (
                 len(self._container) > _ANTI_JOIN_MIN_ROWS
-                or self._container.isna().any(axis=None)
+                or self._container.isna().to_numpy().any()
             ):
                 try:
                     return self._anti_join(other)
