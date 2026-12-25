@@ -544,198 +544,122 @@ def test_a_count_of_at_least_none_needs_no_plan():
     ) == [(1.0,)]
 
 
-def _known(distribution, comparison, k, known_comparison, known_k):
-    """P[N θ k // N θ' k'] of each group for which the latter is possible."""
+def _knowing(distribution, comparison, k):
+    """The distributions knowing N θ k, of the groups where it is possible."""
     result = {}
     for group, counts in distribution.items():
         known = {
-            n: p for n, p in counts.items()
-            if OPERATORS[known_comparison](n, known_k)
+            n: p for n, p in counts.items() if OPERATORS[comparison](n, k)
         }
         total = sum(known.values())
         if total > 0:
-            result[group] = sum(
-                p for n, p in known.items() if OPERATORS[comparison](n, k)
-            ) / total
+            result[group] = {n: p / total for n, p in known.items()}
     return result
-
-
-def _solo_count(chosen, world):
-    return {(): len({t for (n, t) in world if n == "solo"})}
 
 
 @pytest.mark.parametrize("comparison", list(OPERATORS))
 @pytest.mark.parametrize("known_comparison", list(OPERATORS))
 def test_a_count_knowing_a_count(comparison, known_comparison):
-    found = _by_group(
-        f"ans(p) :- PROB[COUNT(x) {comparison} 2 // solo(x) // "
-        f"COUNT(x) {known_comparison} 1 // solo(x)] = p"
-    )
-    expected = _known(
-        _distribution(_solo_count, ["solo"]),
-        comparison, 2, known_comparison, 1
-    )
-    # a probability 0 may have no row
-    assert found.get((), 0.) == pytest.approx(expected[()], abs=1e-12)
+    for head, event, distribution in (
+        ("p", "solo(x)", _distribution(
+            lambda c, w: {(): len(w)}, ["solo"]
+        )),
+        ("g, p", "seen(g, x)", _distribution(_seen_counts, ["seen"])),
+    ):
+        found = _by_group(
+            f"ans({head}) :- PROB[COUNT(x) {comparison} 2 // {event} // "
+            f"COUNT(x) {known_comparison} 1 // {event}] = p"
+        )
+        _assert_close(found, _expected(
+            _knowing(distribution, known_comparison, 1), comparison, 2
+        ))
 
 
-@pytest.mark.parametrize("comparison, known_comparison", [
-    (">=", ">="), ("==", ">"), ("<", "!="), ("<=", "<"),
-])
-def test_a_count_knowing_a_count_by_group(comparison, known_comparison):
-    found = _by_group(
-        f"ans(g, p) :- PROB[COUNT(x) {comparison} 2 // seen(g, x) // "
-        f"COUNT(x) {known_comparison} 1 // seen(g, x)] = p"
-    )
-    _assert_close(found, _known(
-        _distribution(_seen_counts, ["seen"]),
-        comparison, 2, known_comparison, 1
-    ))
-
-
-def _linked(world):
-    """The values of link whose y is in other."""
-    return {
-        x for (n, (x, *y)) in world
-        if n == "link" and ("other", (y[0],)) in world
-    }
-
-
-@pytest.mark.parametrize("program, names, choices, count", [
+@pytest.mark.parametrize("event, known, names, choices, values", [
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // link(x, y), other(y) // "
-        "COUNT(x) >= 1 // link(x, y), other(y)] = p",
-        ["link", "other"], [], lambda c, w: len(_linked(w)),
-        id="values sharing rows"
+        "link(x, y), other(y)", "COUNT(x) >= 1 // link(x, y), other(y)",
+        ["link", "other"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "link" and ("other", t[1:]) in w
+        }, id="values sharing rows"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // (seen('g1', x) | seen('g2', x)) // "
-        "COUNT(x) >= 1 // (seen('g1', x) | seen('g2', x))] = p",
+        "(seen('g1', x) | seen('g2', x))",
+        "COUNT(x) >= 1 // (seen('g1', x) | seen('g2', x))",
         ["seen"], [],
-        lambda c, w: len({
-            x for (n, (g, x)) in w if n == "seen" and g in ("g1", "g2")
-        }),
+        lambda c, w: {t[1] for (n, t) in w if t[0] in ("g1", "g2")},
         id="disjunction"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // sel(s), inside(s, x) // "
-        "COUNT(y) >= 1 // sel(t), inside(t, y)] = p",
+        "sel(s), inside(s, x)", "COUNT(y) >= 1 // sel(t), inside(t, y)",
         ["inside"], ["sel"],
-        lambda c, w: len({
-            x for (n, (s, x)) in w if n == "inside" and s == c["sel"]
-        }),
-        id="choice"
+        lambda c, w: {t[1] for (n, t) in w if t[0] == c["sel"]}, id="choice"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // link(x, y) // "
-        "COUNT(z) >= 1 // exists(w; link(z, w))] = p",
-        ["link"], [],
-        lambda c, w: len({t[0] for (n, t) in w if n == "link"}),
-        id="projected"
+        "link(x, y)", "COUNT(z) >= 1 // exists(w; link(z, w))",
+        ["link"], [], lambda c, w: {t[0] for (n, t) in w}, id="projected"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // link(x, _) // "
-        "COUNT(x) >= 1 // link(x, _)] = p",
-        ["link"], [],
-        lambda c, w: len({t[0] for (n, t) in w if n == "link"}),
-        id="anonymous"
+        "link(x, _)", "COUNT(x) >= 1 // link(x, _)",
+        ["link"], [], lambda c, w: {t[0] for (n, t) in w}, id="anonymous"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // solo(x), link(x, y) // "
-        "COUNT(z) >= 1 // link(z, u), solo(z)] = p",
-        ["solo", "link"], [],
-        lambda c, w: len({
-            t[0] for (n, t) in w if n == "link" and ("solo", (t[0],)) in w
-        }),
-        id="other names and order"
+        "solo(x), link(x, y)", "COUNT(z) >= 1 // link(z, u), solo(z)",
+        ["solo", "link"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "link" and ("solo", t[:1]) in w
+        }, id="other names and order"
     ),
     pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 2 // solo(x), ~exists(y; link(x, y)) // "
-        "COUNT(x) >= 1 // solo(x), ~exists(y; link(x, y))] = p",
-        ["solo", "link"], [],
-        lambda c, w: len({
-            t[0] for (n, t) in w
-            if n == "solo" and not any(("link", (t[0], y)) in w for y in "uv")
-        }),
+        "solo(x), ~exists(y; link(x, y))",
+        "COUNT(x) >= 1 // solo(x), ~exists(y; link(x, y))",
+        ["solo", "link"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "solo"
+        } - {t[0] for (n, t) in w if n == "link"},
         id="same text with a negation"
     ),
 ])
-def test_the_same_event_knowing_its_count(program, names, choices, count):
+def test_the_same_event_knowing_its_count(
+    event, known, names, choices, values
+):
     distribution = _distribution(
-        lambda c, w: {(): count(c, w)}, names, choices
+        lambda c, w: {(): len(values(c, w))}, names, choices
     )
-    [(found,)] = _rows(program, lifted_only=False)
+    [(found,)] = _rows(
+        f"ans(p) :- PROB[COUNT(x) >= 2 // {event} // {known}] = p",
+        lifted_only=False
+    )
     assert found == pytest.approx(
-        _known(distribution, ">=", 2, ">=", 1)[()]
+        _expected(_knowing(distribution, ">=", 1), ">=", 2)[()]
     )
 
 
-@pytest.mark.parametrize("program, message, writing", [
-    (
-        "ans(p) :- PROB[COUNT(x) >= 2 // solo(x) // "
-        "COUNT(y) >= 1 // other(y)] = p",
-        "must be of the event counted",
-        "ans(p) :- PROB[COUNT(x) >= 2 // solo(x) // exists(y; other(y))] = p",
-    ),
-    (
-        "ans(t, p) :- PROB[COUNT(x) >= 2 // link(x, t) // "
-        "COUNT(x) >= 1 // link(x, u)] = p",
-        "must be of the event counted",
-        "ans(t, p) :- PROB[COUNT(x) >= 2 // link(x, t) // "
-        "exists(x, u; link(x, u))] = p",
-    ),
-    (
-        "ans(p) :- PROB[COUNT(x) >= 2 // link(x, t), solo(x) // "
-        "COUNT(y) >= 1 // link(y, z), solo(x)] = p",
-        "must be of the event counted",
-        None,
-    ),
-    (
-        "ans(p) :- PROB[COUNT(x) >= 2 // link(x, t) // "
-        "COUNT(t) >= 1 // link(x, t)] = p",
-        "must be of the event counted",
-        None,
-    ),
-    (
-        "ans(p) :- PROB[solo(1) // COUNT(x) >= 1 // solo(x)] = p",
-        "needs a count of the same event",
-        "ans(p) :- PROB[solo(1) // exists(x; solo(x))] = p",
-    ),
+@pytest.mark.parametrize("head, query, known, writing", [
+    ("p", "COUNT(x) >= 2 // solo(x)", "COUNT(y) >= 1 // other(y)",
+     "exists(y; other(y))"),
+    ("t, p", "COUNT(x) >= 2 // link(x, t)", "COUNT(x) >= 1 // link(x, u)",
+     "exists(x, u; link(x, u))"),
+    ("p", "COUNT(x) >= 2 // link(x, t), solo(x)",
+     "COUNT(y) >= 1 // link(y, z), solo(x)", None),
+    ("p", "COUNT(x) >= 2 // link(x, t)", "COUNT(t) >= 1 // link(x, t)", None),
+    ("p", "solo(1)", "COUNT(x) >= 1 // solo(x)", "exists(x; solo(x))"),
 ])
-def test_what_is_refused_after_the_condition(program, message, writing):
-    with pytest.raises(NeuroLangException, match=message):
-        _rows(program)
+def test_a_known_count_of_another_event_is_refused(
+    head, query, known, writing
+):
+    program = f"ans({head}) :- PROB[{query} // {{}}] = p"
+    with pytest.raises(NeuroLangException, match="of the (same )?event"):
+        _rows(program.format(known))
     if writing is not None:
-        assert _rows(writing, lifted_only=False)
+        assert _rows(program.format(writing), lifted_only=False)
 
 
-@pytest.mark.parametrize("program", [
-    pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 1 // seen('g9', x) // "
-        "COUNT(x) >= 1 // seen('g9', x)] = p",
-        id="no possible row"
-    ),
-    pytest.param(
-        "ans(p) :- PROB[COUNT(s) >= 1 // sel(s) // "
-        "COUNT(s) == 0 // sel(s)] = p",
-        id="a choice"
-    ),
-    pytest.param(
-        "ans(p) :- PROB[COUNT(x) >= 1 // solo(x), ~solo(x) // "
-        "COUNT(x) >= 1 // solo(x), ~solo(x)] = p",
-        id="a negation"
-    ),
-])
-def test_an_impossible_count_gives_no_row(program):
-    assert _rows(program, lifted_only=False) == []
-
-
-def test_exclusive_comparisons_have_the_probability_zero():
-    rows = _rows(
-        "ans(p) :- PROB[COUNT(x) >= 2 // solo(x) // COUNT(x) < 2 // solo(x)]"
-        " = p"
-    )
-    _assert_probability(rows, 0.)
+@pytest.mark.parametrize("event, known", [
+    ("seen('g9', x)", ">= 1"), ("sel(x)", "== 0"), ("solo(x), ~solo(x)", ">= 1"),
+], ids=["no possible row", "a choice", "a negation"])
+def test_an_impossible_count_gives_no_row(event, known):
+    assert _rows(
+        f"ans(p) :- PROB[COUNT(x) >= 1 // {event} // COUNT(x) {known} // "
+        f"{event}] = p", lifted_only=False
+    ) == []
 
 
 @pytest.mark.parametrize("comparison", list(OPERATORS))
@@ -743,17 +667,15 @@ def test_exclusive_comparisons_have_the_probability_zero():
 def test_the_terms_of_two_comparisons(comparison, known_comparison):
     """Their sum at a count n, the term (c, j) being c when n >= j, is 1
     when both comparisons hold of n and 0 otherwise."""
-    functions = {name: Constant(f) for name, f in OPERATORS.items()}
+    holds, known_holds = OPERATORS[comparison], OPERATORS[known_comparison]
     for k, known_k in itertools.product(range(-2, 5), repeat=2):
         terms = both_counts_terms(*(
-            count_terms(functions[c](Symbol("COUNT")(Symbol("x")),
-                                     Constant(j)))
-            for c, j in ((comparison, k), (known_comparison, known_k))
+            count_terms(Constant(f)(Symbol("x"), Constant(j)))
+            for f, j in ((holds, k), (known_holds, known_k))
         ))
         for n in range(8):
             assert sum(c for c, j in terms if n >= j) == (
-                OPERATORS[comparison](n, k)
-                and OPERATORS[known_comparison](n, known_k)
+                holds(n, k) and known_holds(n, known_k)
             )
 
 

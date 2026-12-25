@@ -163,8 +163,8 @@ predicate.2 : id_application
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison), which "// COUNT(x) >= k2 // event" may follow,
-// the comparison of the count that is known
+// least k values of x (any comparison); "// COUNT(x) >= j // event" may follow, what is
+// known of the same count
 // "//" is the one separator of the probabilistic predicates, "|" being a
 // disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
@@ -744,18 +744,14 @@ class DatalogTransformer(Transformer):
     def counted_event(self, ast):
         # COUNT(x) θ k // event → [COUNT(x), θ, k, SEP, event]
         count, comparison, k, _, event = ast
-        return Constant(OPERATOR[comparison.value])(count, k), event
+        return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
 
     def count_body_predicate(self, ast):
         # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
-        # known None without "//", known an event or a counted event
-        (count, event), _, known, result = ast
-        known_count = TRUE
-        if isinstance(known, tuple):
-            known_count, known = known
+        # known None without the second "//"
+        counted, _, known, result = ast
         return ProbabilityOfCount(
-            count, event, TRUE if known is None else known, known_count,
-            result
+            *counted.unapply(), TRUE if known is None else known, result
         )
 
     def rel_risk_body_predicate(self, ast):

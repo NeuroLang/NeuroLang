@@ -210,6 +210,17 @@ class DatalogPrettyPrinter(PatternWalker):
             f" ({self.walk(expr.body)})"
         )
 
+    @add_match(Condition(FunctionApplication(
+        Constant,
+        (FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...)
+    ), ...))
+    def format_counted_event(self, expr: Condition) -> str:
+        count, threshold = expr.conditioned.args
+        return "{} {} {} // {}".format(
+            self.walk(count), OPERATOR_STRING[expr.conditioned.functor.value],
+            self.walk(threshold), self._walk_operand(expr.conditioning),
+        )
+
     @add_match(Condition)
     def format_condition(self, expr: Condition) -> str:
         return " // ".join(
@@ -241,23 +252,10 @@ class DatalogPrettyPrinter(PatternWalker):
 
     @add_match(ProbabilityOfCount)
     def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
-        if expr.known_count == TRUE:
-            event = self._format_event(expr.event, expr.known)
-        else:
-            event = "{} // {} // {}".format(
-                self._walk_operand(expr.event),
-                self._format_threshold(expr.known_count),
-                self._walk_operand(expr.known),
-            )
-        return "PROB[{} // {}] = {}".format(
-            self._format_threshold(expr.count), event, self.walk(expr.result)
+        event = self._format_event(
+            Condition(expr.count, expr.event), expr.known
         )
-
-    def _format_threshold(self, comparison) -> str:
-        # COUNT(x) θ k, written as it is read rather than for reading.
-        count, threshold = comparison.args
-        operator = OPERATOR_STRING[comparison.functor.value]
-        return f"{self.walk(count)} {operator} {self.walk(threshold)}"
+        return f"PROB[{event}] = {self.walk(expr.result)}"
 
     @add_match(RelativeRisk)
     def format_relative_risk(self, expr: RelativeRisk) -> str:
