@@ -22,6 +22,10 @@ from nl_core.datalog.expressions import (
     AdornedSymbol,
     AggregationApplication,
 )
+from nl_core.probabilistic.expression_processing import (
+    get_within_language_prob_query_prob_term,
+    is_within_language_prob_query,
+)
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
@@ -1077,6 +1081,36 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
             csqt_args += (arg,)
         consequent = implication.consequent.functor(*csqt_args)
         return self.walk(Implication(consequent, implication.antecedent))
+
+    @ew.add_match(
+        Implication(FunctionApplication, ...),
+        lambda implication: is_within_language_prob_query(implication)
+        and any(
+            isinstance(arg, Constant) for arg in implication.consequent.args
+        ),
+    )
+    def probability_beside_a_constant(self, implication):
+        """
+        Translate ``P('a', x, PROB(x)) :- Q(x)``, whose constant is no
+        variable of the event, to the equivalent
+
+            F(x, PROB(x)) :- Q(x)
+            P('a', x, p) :- F(x, p)
+        """
+        group = tuple(
+            arg
+            for arg in get_within_language_prob_query_prob_term(
+                implication
+            ).args
+            if not isinstance(arg, Constant)
+        )
+        probability, rule = probability_rule(group, implication.antecedent)
+        p = Symbol.fresh()
+        head = self._replace_prob_query_arg_by_var(implication.consequent, p)
+        return (
+            self.walk(rule),
+            self.walk(Implication(head, probability(*group, p))),
+        )
 
     @ew.add_match(
         Implication(..., Condition),
