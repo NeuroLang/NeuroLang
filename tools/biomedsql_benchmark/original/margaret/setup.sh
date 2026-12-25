@@ -31,7 +31,7 @@ $SSH "mkdir -p $B/code $B/db $B/logs"
 rsync -a --delete --exclude 'original/results/' -e "$RSYNC_SSH" "$T/" margaret:$B/code/
 rsync -a -e "$RSYNC_SSH" "$DBDIR/" margaret:$B/db/
 rm -rf "$T"
-$SSH "set -e; export UV_CACHE_DIR=$W/uv_cache UV_PYTHON_INSTALL_DIR=$W/uv_python SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+${ENGINE:0:9}; UV=\$HOME/.guix-profile/bin/uv; cd $B/code
+$SSH "set -e; export UV_NO_CONFIG=1 UV_CACHE_DIR=$W/uv_cache UV_PYTHON_INSTALL_DIR=$W/uv_python SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+${ENGINE:0:9}; UV=\$HOME/.guix-profile/bin/uv; cd $B/code
   [ -x $B/venv/bin/python ] || { \$UV python install 3.12 && \$UV venv --python 3.12 $B/venv; }
   \$UV pip install -q --python $B/venv/bin/python ./packages/nl_expr ./packages/nl_core ./packages/neurolang './packages/neurolang_apps[llm]' duckdb==2.0.1 sqlglot==30.41.0 pyarrow numpy pyyaml
   \$UV pip freeze --python $B/venv/bin/python > $B/code/tools/biomedsql_benchmark/original/venv_freeze.txt"
