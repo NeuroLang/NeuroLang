@@ -61,6 +61,10 @@ Unreleased
 
 **Bug fixes:**
 
+- An answer of probability 0 has no row, whichever solver answers: weighted
+  model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
+  where ``q('a')`` has probability 1 or in recursive programs, that rules,
+  counts and means over the answer then used.
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with

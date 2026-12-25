@@ -460,6 +460,12 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 ``PROB[(a(x, s), (x < y)) // (b(s), c(s))] = p`` is
 ``PROB[a(x, s), (x < y) // b(s), c(s)] = p``.
 
+What has probability 0 is not in the answer: there is no row with ``p`` 0
+for a region that no selected study activates, nor for an event and a
+condition that exclude each other. A rule that uses ``p`` has no row for it
+either, even if the rule does not return ``p``. A probability that is 0 only
+up to the rounding of floating-point numbers may keep a row, of some 1e-16.
+
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
