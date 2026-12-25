@@ -12,7 +12,6 @@ pytest.importorskip("httpx")
 
 from rich.console import Console  # noqa: E402
 
-from neurolang_apps.utils.llm.config import parse_config  # noqa: E402
 from neurolang_apps.utils.llm.tests.fakes import ScriptedClient  # noqa: E402
 from neurolang_apps.utils.tui import (  # noqa: E402
     InteractiveTuiApp,
@@ -35,20 +34,26 @@ CONFIG = {
 
 
 @pytest.fixture
-def app(monkeypatch):
-    """A REPL on a small engine whose assistant answers with a script."""
+def engine(monkeypatch):
+    """A small engine."""
     monkeypatch.delenv("NEUROLANG_LLM_FEEDBACK_URL", raising=False)
     from neurolang.frontend import NeurolangPDL
 
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="study")
     nl.add_tuple_set([(1, "pain"), (2, "fear")], name="mentions")
+    return nl
+
+
+@pytest.fixture
+def app(engine, tmp_path):
+    """A REPL on a small engine whose assistant answers with a script."""
+    (tmp_path / "llm.yaml").write_text(json.dumps(CONFIG))
     console = Console(file=io.StringIO(), width=100)
-    repl = InteractiveTuiApp(
-        nl, TuiSettings(), console=console, err_console=console
+    return InteractiveTuiApp(
+        engine, TuiSettings(llm_config=str(tmp_path / "llm.yaml")),
+        console=console, err_console=console,
     )
-    repl.assistant._config = parse_config(CONFIG)
-    return repl
 
 
 def output(app):
@@ -82,7 +87,7 @@ def test_parse_ask_unknown_option():
 def test_ask_puts_the_query_in_the_prompt(app):
     client = script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```\n"
                          "Studies mentioning pain.")
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     assert not app.failed
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
     text = output(app)
@@ -92,15 +97,15 @@ def test_ask_puts_the_query_in_the_prompt(app):
     assert "Datalog syntax" in system
 
 
-def test_ask_is_told_what_the_engine_leaves_out(app):
+def test_ask_is_told_what_the_engine_leaves_out(app, engine):
     """The assistant is told the predicates the engine leaves out, and
     is shown none of the examples using them."""
     app.settings.engine_name = "neurosynth"
-    app._nl.left_out_predicates = frozenset({"uniformity", "uniformity_llm"})
+    engine.left_out_predicates = frozenset({"uniformity", "uniformity_llm"})
     client = script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(
+    app.run_batch([
         ".ask --datalog What is the uniformity map of pain in the brain?"
-    )
+    ])
     system = client.requests[0]["messages"][0]["content"]
     assert "not available" in system and "uniformity_llm" in system
     assert "uniformity('" not in system and "uniformity_llm('" not in system
@@ -114,7 +119,7 @@ def test_ask_with_react_strategy_prints_the_steps(app):
         'Action: final_answer\nAction Input: {"query": '
         '"ans(s) :- mentions(s, \'pain\')", "explanation": "pain"}',
     )
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     text = output(app)
     assert "→ check_query()\n      ans(s) :- mentions(s, 'pain')" in text
     assert "The query is valid." in text
@@ -124,7 +129,7 @@ def test_ask_with_react_strategy_prints_the_steps(app):
 def test_ask_failure_keeps_the_last_attempt(app):
     wrong = "```datalog\nans(s) :- mention(s, 'pain')\n```"
     script(app, wrong, wrong)
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     assert app.failed
     text = output(app)
     assert "No valid query" in text and "last attempt" in text
@@ -139,14 +144,14 @@ def test_ask_reports_provider_errors(app):
             raise LLMError("first: HTTP 401: bad key")
 
     app.assistant.client = Failing()
-    app._run_line(".ask Which studies?")
+    app.run_batch([".ask Which studies?"])
     assert app.failed and "HTTP 401: bad key" in output(app)
 
 
 def test_ask_usage(app):
-    app._run_line(".ask")
+    app.run_batch([".ask"])
     assert "Usage: .ask" in output(app)
-    app._run_line(".ask --fast q")
+    app.run_batch([".ask --fast q"])
     assert "Unknown option --fast" in output(app)
 
 
@@ -161,24 +166,24 @@ def test_ask_without_httpx(app, monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", no_httpx)
-    app._run_line(".ask Which studies?")
+    app.run_batch([".ask Which studies?"])
     assert 'pip install "neurolang[llm]"' in output(app)
 
 
 def test_llm_shows_and_changes_the_settings(app):
-    app._run_line(".llm")
+    app.run_batch([".llm"])
     text = output(app)
     assert "Provider: first" in text and "Strategy: icl" in text
-    app._run_line(".llm provider second")
-    app._run_line(".llm strategy react")
+    app.run_batch([".llm provider second"])
+    app.run_batch([".llm strategy react"])
     assert app.assistant.provider == "second"
     assert app.assistant.strategy == "react"
     assert "Provider: second — anthropic" in output(app)
-    app._run_line(".llm provider third")
+    app.run_batch([".llm provider third"])
     assert app.failed and "Unknown LLM provider 'third'" in output(app)
     for line in (".llm strategy fast", ".llm strategy", ".llm provider"):
         app.failed = False
-        app._run_line(line)
+        app.run_batch([line])
         assert app.failed and "Usage: .llm [provider NAME" in output(app)
     assert app.assistant.strategy == "react"
 
@@ -196,7 +201,7 @@ def test_llm_question_writes_datalog_with_react(app):
     ``.llm QUESTION`` uses ReAct, although the configuration says ICL.
     """
     client = script(app, *REACT_PAIN)
-    app._run_line(".llm Which studies mention pain?")
+    app.run_batch([".llm Which studies mention pain?"])
     text = output(app)
     assert not app.failed
     assert "Asking first (m1, react)" in text
@@ -210,7 +215,7 @@ def test_llm_question_writes_datalog_with_react(app):
 
 def test_llm_one_word_question(app):
     script(app, *REACT_PAIN)
-    app._run_line(".llm pain?")
+    app.run_batch([".llm pain?"])
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
 
 
@@ -218,41 +223,41 @@ def test_llm_steps_of_one_question(app):
     """``.llm --steps 1`` stops the agent after one step: the query it ran
     with rows is the answer."""
     client = script(app, *REACT_PAIN)
-    app._run_line(".llm --steps 1 Which studies mention pain?")
+    app.run_batch([".llm --steps 1 Which studies mention pain?"])
     assert len(client.requests) == 1
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
     assert "after 1 steps" in output(app)
 
 
 def test_llm_steps_setting(app):
-    app._run_line(".llm steps 12")
+    app.run_batch([".llm steps 12"])
     assert app.assistant.steps == 12 and "steps: 12" in output(app)
     for line in (".llm steps none", ".llm --steps 0 q", ".llm --steps"):
         app.failed = False
-        app._run_line(line)
+        app.run_batch([line])
         assert app.failed
     assert app.assistant.steps == 12
 
 
 def test_llm_effort_setting(app):
-    app._run_line(".llm effort high")
+    app.run_batch([".llm effort high"])
     assert app.assistant.effort == "high" and "effort high" in output(app)
     assert app.assistant.provider_config().effort == "high"
     app.failed = False
-    app._run_line(".llm effort enormous")  # refused: the setting is kept
+    app.run_batch([".llm effort enormous"])  # refused: the setting is kept
     assert app.failed and app.assistant.effort == "high"
-    app._run_line(".llm effort default")
+    app.run_batch([".llm effort default"])
     assert app.assistant.effort is None
 
 
 def test_llm_puts_the_commented_query_in_the_prompt(app):
     app.assistant.config().assistant.comment_rules = True
     script(app, *REACT_PAIN, '["The studies mentioning pain"]')
-    app._run_line(".llm Which studies mention pain?")
+    app.run_batch([".llm Which studies mention pain?"])
     commented = "% The studies mentioning pain\nans(s) :- mentions(s, 'pain')"
     assert app.pending_input == commented
     assert "% The studies mentioning pain" in output(app)
-    app._run_line(app.pending_input)
+    app.run_batch([app.pending_input])
     assert not app.failed and len(app.results[-1].frame) == 1
 
 
@@ -267,13 +272,13 @@ def test_llm_question_without_httpx(app, monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", no_httpx)
-    app._run_line(".llm Which studies?")
+    app.run_batch([".llm Which studies?"])
     assert app.failed and 'pip install "neurolang[llm]"' in output(app)
 
 
-def test_settings_select_the_provider(app):
+def test_settings_select_the_provider(engine, app):
     settings = TuiSettings(llm_provider="second", llm_config="x.yaml")
-    repl = InteractiveTuiApp(app._nl, settings, console=app.console)
+    repl = InteractiveTuiApp(engine, settings, console=app.console)
     assert repl.assistant.provider == "second"
     assert repl.assistant.config_path == "x.yaml"
 
@@ -284,16 +289,25 @@ def test_help_lists_the_assistant_commands():
     assert "Write a Datalog query with the ReAct agent" in text
 
 
-def test_next_prompt_is_prefilled(app):
+def test_next_prompt_is_prefilled(app, monkeypatch):
+    from functools import partial
+
+    from prompt_toolkit import PromptSession
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
+    from neurolang_apps.utils.tui import app as app_module
+
     script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     with create_pipe_input() as pipe:
         pipe.send_text("\r")
-        session = app._make_session(input=pipe, output=DummyOutput())
-        assert app._read_and_run(session)
+        pipe.close()  # the REPL ends at the end of the input
+        monkeypatch.setattr(
+            app_module, "PromptSession",
+            partial(PromptSession, input=pipe, output=DummyOutput()),
+        )
+        app.run()
     assert app.pending_input == ""
     assert app.last_query == ("ans(s) :- mentions(s, 'pain')",)
     assert app.results and list(app.results[0].frame.iloc[:, 0]) == [1]
@@ -313,10 +327,11 @@ ASKED = "```datalog\nans(s) :- mentions(s, 'pain')\n```\nPain."
 
 
 @pytest.fixture
-def shared(app):
+def shared(app, monkeypatch):
     """The app sharing its answers with a mocked feedback server."""
     import httpx
 
+    from neurolang_apps.utils.llm import feedback
     from neurolang_apps.utils.llm.feedback import FeedbackClient
 
     posts = []
@@ -324,17 +339,20 @@ def shared(app):
     def handle(request):
         posts.append((request.url.path, json.loads(request.content)))
         return httpx.Response(201, json={"id": f"{len(posts):032x}"})
-    app.assistant._feedback = FeedbackClient(
+    client = FeedbackClient(
         "http://fb.test", "ann", lambda text: app.console.print(text),
         httpx.MockTransport(handle),
+    )
+    monkeypatch.setattr(
+        feedback, "feedback_client", lambda *args, **kwargs: client,
     )
     return posts
 
 
 def test_answers_are_shared_when_on(app, shared):
     script(app, ASKED, ASKED)
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line(".ask Which studies mention pain again?")
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch([".ask Which studies mention pain again?"])
     assert [path for path, _ in shared] == ["/api/answers"] * 2
     assert shared[0][1]["question"] == "Which studies mention pain?"
     assert shared[0][1]["query"] == "ans(s) :- mentions(s, 'pain')"
@@ -348,14 +366,14 @@ def test_failures_are_shared(app, shared):
 
     wrong = "```datalog\nans(s) :- mention(s, 'pain')\n```"
     script(app, wrong, wrong)
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
 
     class Failing:
         def complete(self, *args, **kwargs):
             raise LLMError("first: HTTP 401: bad key")
 
     app.assistant.client = Failing()
-    app._run_line(".ask Which studies?")
+    app.run_batch([".ask Which studies?"])
     assert app.failed and "HTTP 401: bad key" in output(app)
     assert [record["valid"] for _, record in shared] == [False, False]
     assert shared[0][1]["query"] == "ans(s) :- mention(s, 'pain')"
@@ -365,6 +383,7 @@ def test_failures_are_shared(app, shared):
 def test_rate_and_refine_on_grist(app, monkeypatch):
     import httpx
 
+    from neurolang_apps.utils.llm import feedback
     from neurolang_apps.utils.llm.feedback import GristFeedbackClient
 
     monkeypatch.setenv("GRIST_API_KEY", "k")
@@ -373,16 +392,19 @@ def test_rate_and_refine_on_grist(app, monkeypatch):
     def handle(request):
         sent.append((request.method, json.loads(request.content)))
         return httpx.Response(200, json={"records": [{"id": 3}]})
-    app.assistant._feedback = GristFeedbackClient(
+    client = GristFeedbackClient(
         "https://grist.test", "doc1", say=app.console.print,
         transport=httpx.MockTransport(handle),
     )
+    monkeypatch.setattr(
+        feedback, "feedback_client", lambda *args, **kwargs: client,
+    )
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line(".rate bad misses chronic pain")
-    app._run_line(".refine")
-    app._run_line("ans(s) :- mentions(s, 'fear')")
-    app._run_line(".refine submit fear")
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch([".rate bad misses chronic pain"])
+    app.run_batch([".refine"])
+    app.run_batch(["ans(s) :- mentions(s, 'fear')"])
+    app.run_batch([".refine submit fear"])
     assert not app.failed and "answer 3 rated incorrect" in output(app)
     assert [method for method, _ in sent] == ["POST", "PATCH", "PATCH"]
     assert [body["records"][0]["fields"] for _, body in sent[1:]] == [
@@ -394,12 +416,12 @@ def test_rate_and_refine_on_grist(app, monkeypatch):
 
 def test_rating_by_id_needs_sharing_on(app):
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line(f".rate {'f' * 32} good")
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch([f".rate {'f' * 32} good"])
     assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
     assert app.assistant.last_answer["id"] is None
     assert ".rate" in help_text() and ".refine" in help_text()
-    app._run_line(".help feedback")
+    app.run_batch([".help feedback"])
     assert "[COMMENT]" in output(app) and ".rate ID" in output(app)
 
 
@@ -409,14 +431,14 @@ def test_without_sharing_rate_is_kept_and_refine_fills_the_prompt(
     monkeypatch.setenv("HOME", str(tmp_path))
     from neurolang_apps.utils.llm.config import ratings_path
 
-    app._run_line(".rate good")
+    app.run_batch([".rate good"])
     assert app.failed and "No answer to rate" in output(app)
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     app.failed = False
-    app._run_line(".refine")
+    app.run_batch([".refine"])
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
-    app._run_line(".rate bad misses chronic pain")
+    app.run_batch([".rate bad misses chronic pain"])
     assert not app.failed and "rated incorrect" in output(app)
     (rating,) = [
         json.loads(line) for line in ratings_path().read_text().splitlines()
@@ -427,20 +449,20 @@ def test_without_sharing_rate_is_kept_and_refine_fills_the_prompt(
     assert rating["verdict"] == "incorrect"
     assert rating["comment"] == "misses chronic pain"
     assert rating["time"]
-    app._run_line(".refine submit")
+    app.run_batch([".refine submit"])
     assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
 
 
 def test_rate_the_last_answer_or_an_id(app, shared):
-    app._run_line(".rate good")
+    app.run_batch([".rate good"])
     assert app.failed and "No answer to rate" in output(app)
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     app.failed = False
-    app._run_line(".rate bad it misses chronic pain")
-    app._run_line(f".rate {'f' * 32} unsure")
+    app.run_batch([".rate bad it misses chronic pain"])
+    app.run_batch([f".rate {'f' * 32} unsure"])
     assert not app.failed
-    app._run_line(".rate great")
+    app.run_batch([".rate great"])
     assert app.failed and "Usage: .rate" in output(app)
     assert shared[1:] == [
         (f"/api/answers/{1:032x}/feedback",
@@ -453,14 +475,14 @@ def test_rate_the_last_answer_or_an_id(app, shared):
 
 def test_refine_shares_the_checked_query(app, shared):
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line(".refine")
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch([".refine"])
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
-    app._run_line(".refine submit")
+    app.run_batch([".refine submit"])
     assert app.failed and "Run the corrected query first" in output(app)
-    app._run_line("ans(s) :- mentions(s, 'fear')")
+    app.run_batch(["ans(s) :- mentions(s, 'fear')"])
     app.failed = False
-    app._run_line(".refine submit pain was wrong")
+    app.run_batch([".refine submit pain was wrong"])
     assert not app.failed
     path, rating = shared[-1]
     assert path == f"/api/answers/{1:032x}/feedback"
@@ -472,9 +494,9 @@ def test_refine_shares_the_checked_query(app, shared):
 
 def test_refine_does_not_share_a_failing_query(app, shared):
     script(app, ASKED)
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line("ans(s) :- mentions(s)")
-    app._run_line(".refine submit")
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch(["ans(s) :- mentions(s)"])
+    app.run_batch([".refine submit"])
     assert app.failed and "not shared" in output(app)
     assert len(shared) == 1
 
@@ -498,11 +520,11 @@ def test_feedback_end_to_end(app, tmp_path, monkeypatch):
     monkeypatch.setenv("NEUROLANG_LLM_FEEDBACK_URL", url)
     try:
         script(app, ASKED)
-        app._run_line(".ask Which studies mention pain?")
-        app._run_line(".rate bad")
-        app._run_line(".refine")
-        app._run_line("ans(s) :- mentions(s, 'fear')")
-        app._run_line(".refine submit fear, not pain")
+        app.run_batch([".ask Which studies mention pain?"])
+        app.run_batch([".rate bad"])
+        app.run_batch([".refine"])
+        app.run_batch(["ans(s) :- mentions(s, 'fear')"])
+        app.run_batch([".refine submit fear, not pain"])
         assert not app.failed
         with urllib.request.urlopen(f"{url}/api/answers") as response:
             (record,) = json.load(response)["answers"]
@@ -528,16 +550,16 @@ REACT_ANSWER = (
 
 
 @pytest.fixture
-def real_runs(app, monkeypatch):
+def real_runs(engine, monkeypatch):
     """The programs the engine runs from now on, for real."""
     runs = []
-    execute = app._nl.execute_datalog_program
+    execute = engine.execute_datalog_program
 
     def spy(program, *args, **kwargs):
         runs.append(program)
         return execute(program, *args, **kwargs)
 
-    monkeypatch.setattr(app._nl, "execute_datalog_program", spy)
+    monkeypatch.setattr(engine, "execute_datalog_program", spy)
     return runs
 
 
@@ -545,14 +567,14 @@ def test_react_shows_the_result_it_got_without_running_the_query_again(
     app, real_runs
 ):
     script(app, REACT_ANSWER)
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     real_runs.clear()  # the agent's own run is not the one counted
     [block] = app.results
     assert block.frame.values.tolist() == [[1]]
     assert real_runs == []
     assert "press Enter to see its result again" in output(app)
     # Enter on the query as it is shows the result again, still without a run.
-    app._run_line(app.pending_input)
+    app.run_batch([app.pending_input])
     assert real_runs == []
     assert "not run again" in output(app)
     assert app.results[0].frame.values.tolist() == [[1]]
@@ -601,19 +623,19 @@ def test_the_warnings_of_an_ask_are_shown_when_its_result_is_shown_again(
 
 def test_an_edited_query_is_run(app, real_runs):
     script(app, REACT_ANSWER)
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     real_runs.clear()  # the agent's own run is not the one counted
-    app._run_line("ans(s) :- mentions(s, 'fear')")
+    app.run_batch(["ans(s) :- mentions(s, 'fear')"])
     assert real_runs == ["ans(s) :- mentions(s, 'fear')"]
     assert app.results[0].frame.values.tolist() == [[2]]
 
 
 def test_any_other_input_before_enter_means_the_query_is_run(app, real_runs):
     script(app, REACT_ANSWER)
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     real_runs.clear()  # the agent's own run is not the one counted
-    app._run_line(".mode datalog")
-    app._run_line(app.pending_input)
+    app.run_batch([".mode datalog"])
+    app.run_batch([app.pending_input])
     assert real_runs == ["ans(s) :- mentions(s, 'pain')"]
 
 
@@ -624,32 +646,32 @@ def test_a_result_too_large_to_keep_is_run_when_asked(
 
     monkeypatch.setattr(validation, "MAX_KEPT_CELLS", 0)
     script(app, REACT_ANSWER)
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     real_runs.clear()  # the agent's own run is not the one counted
     assert app.results == [] and app.agent_run is None
     assert "edit it or press Enter to run it" in output(app)
-    app._run_line(app.pending_input)
+    app.run_batch([app.pending_input])
     assert real_runs == ["ans(s) :- mentions(s, 'pain')"]
 
 
 def test_rules_that_are_not_local_to_the_query_are_not_skipped(app, real_runs):
     app.settings.scope_queries = False
     script(app, REACT_ANSWER)
-    app._run_line(".ask --react Which studies mention pain?")
+    app.run_batch([".ask --react Which studies mention pain?"])
     real_runs.clear()  # the agent's own run is not the one counted
     assert app.results == [] and app.agent_run is None
-    app._run_line(app.pending_input)
+    app.run_batch([app.pending_input])
     assert real_runs == ["ans(s) :- mentions(s, 'pain')"]
 
 
 def test_ask_shows_the_summary_above_the_query_in_a_panel_of_its_own(app):
-    app.assistant._config.assistant.verify_rounds = 1
+    app.assistant.config().assistant.verify_rounds = 1
     script(
         app, *REACT_PAIN, "Every study of the database.",
         "VERDICT: no\nIt is not about pain.",
         *REACT_PAIN[1:], "Every study again.", "VERDICT: no\nStill not.",
     )
-    app._run_line(".llm Which studies mention pain?")
+    app.run_batch([".llm Which studies mention pain?"])
     text = output(app)
     summary = text.index("Summary")  # the log of the steps has none
     query = text.index("DATALOG query")
@@ -667,29 +689,27 @@ def test_ask_out_of_steps_says_it_is_no_final_answer(app):
     Out of steps, the last query that gave rows is shown under a summary
     saying it is no final answer, and the ``done`` event says so too.
     """
-    from neurolang_apps.utils.llm.agent import AgentResult
-    from neurolang_apps.utils.tui.assistant import _done_event
-
+    events = []
+    app.agent_events = events.append
     script(app, REACT_PAIN[0])
-    app._run_line(".llm --steps 1 Which studies mention pain?")
+    app.run_batch([".llm --steps 1 Which studies mention pain?"])
     text = output(app)
     summary = text.index("Summary")
     assert summary < text.index("Out of steps", summary) < text.index(
         "DATALOG query"
     )
     assert app.pending_input.endswith("ans(s) :- mentions(s, 'pain')")
-    done = _done_event(AgentResult(valid=True, out_of_steps=True))
-    assert done["out_of_steps"]
+    assert events[-1]["event"] == "done" and events[-1]["out_of_steps"]
 
 
 def test_ask_shows_the_query_read_back(app):
-    app.assistant._config.assistant.verify_rounds = 1
+    app.assistant.config().assistant.verify_rounds = 1
     script(
         app, *REACT_PAIN, "Every study of the database.",
         "VERDICT: no\nIt is not about pain.",
         *REACT_PAIN[1:], "Every study again.", "VERDICT: no\nStill not.",
     )
-    app._run_line(".llm Which studies mention pain?")
+    app.run_batch([".llm Which studies mention pain?"])
     text = output(app)
     assert "→ verify()" in text
     assert "Reads back as: Every study again." in text
@@ -697,9 +717,9 @@ def test_ask_shows_the_query_read_back(app):
 
 
 def test_explain_reads_the_last_query_in_english(app):
-    app._run_line("ans(s) :- mentions(s, 'pain')")
+    app.run_batch(["ans(s) :- mentions(s, 'pain')"])
     client = script(app, "The studies that mention the term pain.")
-    app._run_line(".explain")
+    app.run_batch([".explain"])
     assert not app.failed
     assert "Reads as: The studies that mention the term pain." in output(app)
     request = client.requests[0]["messages"][2]["content"]
@@ -708,9 +728,9 @@ def test_explain_reads_the_last_query_in_english(app):
 
 
 def test_explain_without_a_query_or_with_an_arg_says_the_usage(app):
-    app._run_line(".explain")
+    app.run_batch([".explain"])
     assert app.failed and "Run a query first" in output(app)
-    app._run_line(".explain ans(s) :- study(s)")
+    app.run_batch([".explain ans(s) :- study(s)"])
     assert "Usage: .explain" in output(app)
 
 
@@ -721,9 +741,9 @@ def test_explain_reports_provider_errors(app):
         def complete(self, *args, **kwargs):
             raise LLMError("first: HTTP 401: bad key")
 
-    app._run_line("ans(s) :- mentions(s, 'pain')")
+    app.run_batch(["ans(s) :- mentions(s, 'pain')"])
     app.assistant.client = Failing()
-    app._run_line(".explain")
+    app.run_batch([".explain"])
     assert app.failed and "HTTP 401: bad key" in output(app)
 
 
@@ -734,10 +754,10 @@ def _first_user_message(client, index=0):
 def test_refine_starts_from_the_last_attempt_even_if_it_failed(app):
     wrong = "```datalog\nans(s) :- mention(s, 'pain')\n```"
     script(app, wrong, wrong)
-    app._run_line(".ask Which studies mention pain?")
+    app.run_batch([".ask Which studies mention pain?"])
     assert app.failed
     client = script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(".ask --refine Only the first one")
+    app.run_batch([".ask --refine Only the first one"])
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
     message = _first_user_message(client)
     assert "# Previous question\nWhich studies mention pain?" in message
@@ -749,10 +769,10 @@ def test_refine_starts_from_the_last_attempt_even_if_it_failed(app):
 
 def test_refine_starts_from_the_query_run_since_with_its_error(app):
     script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(".ask Which studies mention pain?")
-    app._run_line("ans(s) :- nothing(s)")  # the visitor changed it
+    app.run_batch([".ask Which studies mention pain?"])
+    app.run_batch(["ans(s) :- nothing(s)"])  # the visitor changed it
     client = script(app, "```datalog\nans(s) :- study(s)\n```")
-    app._run_line(".ask --refine All of them")
+    app.run_batch([".ask --refine All of them"])
     message = _first_user_message(client)
     assert "# Previous question\nWhich studies mention pain?" in message
     assert "ans(s) :- nothing(s)" in message
@@ -762,18 +782,18 @@ def test_refine_starts_from_the_query_run_since_with_its_error(app):
 
 
 def test_refine_tells_the_error_of_a_query_that_failed(app):
-    app._run_line("ans(s) :- study(s")
+    app.run_batch(["ans(s) :- study(s"])
     client = script(app, "```datalog\nans(s) :- study(s)\n```")
-    app._run_line(".ask --refine Close the bracket")
+    app.run_batch([".ask --refine Close the bracket"])
     message = _first_user_message(client)
     assert "ans(s) :- study(s" in message
     assert "# What happened when it ran\nError:" in message
 
 
 def test_refine_tells_the_rows_of_the_query_that_ran(app):
-    app._run_line("ans(s, t) :- mentions(s, t)")
+    app.run_batch(["ans(s, t) :- mentions(s, t)"])
     client = script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(".ask --refine Only the studies of pain")
+    app.run_batch([".ask --refine Only the studies of pain"])
     message = _first_user_message(client)
     assert "# Previous question" not in message  # it was typed, not asked
     assert "ans(s, t) :- mentions(s, t)" in message
@@ -781,29 +801,29 @@ def test_refine_tells_the_rows_of_the_query_that_ran(app):
 
 
 def test_refine_tells_that_the_query_gave_no_rows(app):
-    app._run_line("ans(s) :- mentions(s, 'joy')")
+    app.run_batch(["ans(s) :- mentions(s, 'joy')"])
     client = script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
-    app._run_line(".ask --refine Rather pain")
+    app.run_batch([".ask --refine Rather pain"])
     assert "gave no rows" in _first_user_message(client)
 
 
 def test_refine_with_nothing_to_start_from_says_so(app):
-    app._run_line(".ask --refine Only the first one")
+    app.run_batch([".ask --refine Only the first one"])
     assert app.failed and "Nothing to refine" in output(app)
 
 
 def test_llm_refines_too_and_the_next_question_starts_afresh(app):
-    app._run_line("ans(s, t) :- mentions(s, t)")
+    app.run_batch(["ans(s, t) :- mentions(s, t)"])
     client = script(app, *REACT_PAIN)
-    app._run_line(".llm --refine Only the studies of pain")
+    app.run_batch([".llm --refine Only the studies of pain"])
     assert "# Previous Datalog query\nans(s, t) :- mentions(s, t)" in (
         _first_user_message(client)
     )
     client = script(app, *REACT_PAIN)
-    app._run_line(".llm Which studies mention pain?")
+    app.run_batch([".llm Which studies mention pain?"])
     assert _first_user_message(client) == "Which studies mention pain?"
 
 
 def test_refine_needs_a_question(app):
-    app._run_line(".ask --refine")
+    app.run_batch([".ask --refine"])
     assert app.failed and "Usage: .ask" in output(app)
