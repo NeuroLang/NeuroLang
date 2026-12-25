@@ -1327,6 +1327,11 @@ def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
     assert (error.value.line, error.value.column) == (2, column)
 
 
+def test_several_atoms_in_a_head_are_refused_with_one_rule_each():
+    with pytest.raises(ParserError, match="one rule for each atom"):
+        parser("MARG[h(x), g(x)] :- p(x)")
+
+
 # ── Negation and Existential inside PROB body ─────────────────────────────────
 
 def test_prob_body_negation():
