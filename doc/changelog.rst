@@ -41,9 +41,14 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
+  ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
@@ -63,6 +68,8 @@ Unreleased
   was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
+  wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
@@ -78,6 +85,9 @@ Unreleased
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -86,6 +96,8 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 

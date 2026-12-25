@@ -17,6 +17,7 @@ from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     Implication,
@@ -28,7 +29,6 @@ from nl_expr.logic.expression_processing import (
     union_has_the_same_columns,
 )
 from nl_expr.logic.transformations import (
-    convert_to_pnf_with_dnf_matrix,
     is_negation,
     standardise_apart,
 )
@@ -54,6 +54,7 @@ from ..probabilistic_ra_utils import (
 )
 from ..query_resolution import (
     compute_projections_needed_to_reintroduce_head_terms,
+    certain_succ_answer,
     empty_succ_answer,
     generate_provenance_query_solver,
     lift_solve_marg_query,
@@ -71,6 +72,7 @@ from ..transforms import (
     add_existentials_except,
     check_lifting_budget,
     convert_rule_to_ucq,
+    convert_to_bounded_pnf_with_dnf_matrix,
     convert_to_dnf_existential_ucq,
     verify_the_expansion_is_bounded,
 )
@@ -187,6 +189,8 @@ def _solve_succ_query_on(
                 *conditioned, run_relational_algebra_solver
             )
 
+    if flat_query_body == TRUE:
+        return certain_succ_answer()
     if FALSE in (
         flat_query_body,
         lift_optimization_for_choice_predicates(flat_query_body, cpl_program)
@@ -445,7 +449,7 @@ def dalvi_suciu_lift(rule, symbol_table):
             connected_components, rap.Union, symbol_table
         )
 
-    rule_pdnf = convert_to_pnf_with_dnf_matrix(rule_dnf)
+    rule_pdnf = convert_to_bounded_pnf_with_dnf_matrix(rule_dnf)
     has_svs, plan = has_separator_variables(rule_pdnf, symbol_table)
     # Otherwise the rules below are tried on the query as it is.
     if has_svs and _package.is_pure_lifted_plan(plan):

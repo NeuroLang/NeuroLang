@@ -38,6 +38,7 @@ from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     Implication,
@@ -69,10 +70,11 @@ from .query_resolution import (
     generate_provenance_query_solver,
     lift_solve_marg_query,
     compute_projections_needed_to_reintroduce_head_terms,
+    certain_succ_answer,
     empty_succ_answer
 )
 from .shattering import shatter_constants
-from .transforms import DNF_SIZE, verify_the_expansion_is_bounded
+from .transforms import convert_to_bounded_pnf_with_dnf_matrix
 
 LOG = logging.getLogger(__name__)
 
@@ -165,6 +167,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         ).walk(flatten_query(query.antecedent, cpl_program))
         check_lifting_budget(flat_query_body)
 
+    if flat_query_body == TRUE:
+        return certain_succ_answer()
     if FALSE in (
         flat_query_body,
         lift_optimization_for_choice_predicates(flat_query_body, cpl_program)
@@ -194,16 +198,12 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         _verify_fact_and_choice_e_quantification(symbol_table, unified_query)
         _verify_deterministic_e_quantification(symbol_table, unified_query)
         original_symbols = set(symbol_table)
-        # Shattering converts the query to disjunctive normal form.
-        verify_the_expansion_is_bounded(unified_query.antecedent, DNF_SIZE)
         shattered_query_antecedent = shatter_constants(
             unified_query.antecedent, symbol_table
         )
         shattered_symbols = set(symbol_table) - original_symbols
         # Shattering multiplies the disjuncts.
-        verify_the_expansion_is_bounded(shattered_query_antecedent, DNF_SIZE)
-
-        shattered_query_antecedent = convert_to_pnf_with_dnf_matrix(
+        shattered_query_antecedent = convert_to_bounded_pnf_with_dnf_matrix(
             shattered_query_antecedent
         )
         shattered_query_antecedent = (
