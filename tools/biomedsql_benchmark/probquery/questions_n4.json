@@ -1,0 +1,842 @@
+[
+ {
+  "id": "one-n0",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on valence. What are the chances that parcel 370 is activated?"
+ },
+ {
+  "id": "one-n1",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is activation of parcel 12 in a study on lexical processing?"
+ },
+ {
+  "id": "one-n2",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on valence. What are the chances that parcel 329 is activated?"
+ },
+ {
+  "id": "one-n3",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is activation of parcel 50 in a study on semantic memory?"
+ },
+ {
+  "id": "one-n4",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on speech perception. What are the chances that parcel 338 is activated?"
+ },
+ {
+  "id": "one-n5",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is activation of parcel 392 in a study on language production?"
+ },
+ {
+  "id": "one-n6",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on motor learning. What are the chances that parcel 309 is activated?"
+ },
+ {
+  "id": "one-n7",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is activation of parcel 99 in a study on task switching?"
+ },
+ {
+  "id": "one-n8",
+  "level": "one",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on familiarity. What are the chances that parcel 288 is activated?"
+ },
+ {
+  "id": "one-n9",
+  "level": "one",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is activation of parcel 266 in a study on face perception?"
+ },
+ {
+  "id": "any-n0",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on inhibition. What are the chances that it activates at least one parcel of the right orbitofrontal cortex?"
+ },
+ {
+  "id": "any-n1",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on inhibition activates one or more parcels of the left parahippocampal cortex?"
+ },
+ {
+  "id": "any-n2",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on language production. What are the chances that it activates at least one parcel of the LimbicA network?"
+ },
+ {
+  "id": "any-n3",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on language production activates one or more parcels of the SalVentAttnB network?"
+ },
+ {
+  "id": "any-n4",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on language production. What are the chances that it activates at least one parcel of the left auditory cortex?"
+ },
+ {
+  "id": "any-n5",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on source memory activates one or more parcels of the left lateral temporal cortex?"
+ },
+ {
+  "id": "any-n6",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on verbal fluency. What are the chances that it activates at least one parcel of the SalVentAttnA network?"
+ },
+ {
+  "id": "any-n7",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on emotion perception activates one or more parcels of the VisPeri network?"
+ },
+ {
+  "id": "any-n8",
+  "level": "any",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on spatial attention. What are the chances that it activates at least one parcel of the right somatomotor cortex?"
+ },
+ {
+  "id": "any-n9",
+  "level": "any",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study on spatial attention activates one or more parcels of the right superior parietal lobule?"
+ },
+ {
+  "id": "both-n0",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on motor learning. What are the chances that it activates at least one parcel of the left frontal operculum and, as well, at least one parcel of the right medial prefrontal cortex?"
+ },
+ {
+  "id": "both-n1",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on language comprehension activates one or more parcels of the left inferior parietal lobule and one or more parcels of the left somatomotor cortex?"
+ },
+ {
+  "id": "both-n2",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on semantic memory. What are the chances that it activates at least one parcel of the left orbitofrontal cortex and, as well, at least one parcel of the left temporal pole?"
+ },
+ {
+  "id": "both-n3",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on semantic memory activates one or more parcels of the right superior parietal lobule and one or more parcels of the left postcentral cortex?"
+ },
+ {
+  "id": "both-n4",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on language production. What are the chances that it activates at least one parcel of the left postcentral cortex and, as well, at least one parcel of the right somatomotor cortex?"
+ },
+ {
+  "id": "both-n5",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on memory consolidation activates one or more parcels of the left precuneus and posterior cingulate cortex and one or more parcels of the right somatomotor cortex?"
+ },
+ {
+  "id": "both-n6",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on language production. What are the chances that it activates at least one parcel of the left superior parietal lobule and, as well, at least one parcel of the left intraparietal sulcus?"
+ },
+ {
+  "id": "both-n7",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on inhibition activates one or more parcels of the right precuneus and posterior cingulate cortex and one or more parcels of the right lateral prefrontal cortex?"
+ },
+ {
+  "id": "both-n8",
+  "level": "both",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on mental rotation. What are the chances that it activates at least one parcel of the right inferior parietal lobule and, as well, at least one parcel of the left somatomotor cortex?"
+ },
+ {
+  "id": "both-n9",
+  "level": "both",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that one and the same study on learning activates one or more parcels of the left medial prefrontal cortex and one or more parcels of the left postcentral cortex?"
+ },
+ {
+  "id": "onlyfirst-n0",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on error detection. What are the chances that it activates at least one parcel of the left somatomotor cortex and none of the right auditory cortex?"
+ },
+ {
+  "id": "onlyfirst-n1",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on language comprehension activates one or more parcels of the left orbitofrontal cortex without activating any parcel of the right parahippocampal cortex?"
+ },
+ {
+  "id": "onlyfirst-n2",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on language comprehension. What are the chances that it activates at least one parcel of the left postcentral cortex and none of the left temporo-occipital cortex?"
+ },
+ {
+  "id": "onlyfirst-n3",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on response selection activates one or more parcels of the left auditory cortex without activating any parcel of the right temporo-occipital cortex?"
+ },
+ {
+  "id": "onlyfirst-n4",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on lexical retrieval. What are the chances that it activates at least one parcel of the right intraparietal sulcus and none of the left somatomotor cortex?"
+ },
+ {
+  "id": "onlyfirst-n5",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on recognition activates one or more parcels of the right precuneus and posterior cingulate cortex without activating any parcel of the right somatomotor cortex?"
+ },
+ {
+  "id": "onlyfirst-n6",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on mental imagery. What are the chances that it activates at least one parcel of the right retrosplenial cortex and none of the right insula?"
+ },
+ {
+  "id": "onlyfirst-n7",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on emotion perception activates one or more parcels of the right frontal eye field without activating any parcel of the left retrosplenial cortex?"
+ },
+ {
+  "id": "onlyfirst-n8",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on emotion. What are the chances that it activates at least one parcel of the right somatomotor cortex and none of the right intraparietal sulcus?"
+ },
+ {
+  "id": "onlyfirst-n9",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study on spatial attention activates one or more parcels of the right medial prefrontal cortex without activating any parcel of the right somatomotor cortex?"
+ },
+ {
+  "id": "twoplus-n0",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on motor planning. What are the chances that it activates two parcels of the left auditory cortex or more?"
+ },
+ {
+  "id": "twoplus-n1",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on arousal activates more than one parcel of the right lateral prefrontal cortex?"
+ },
+ {
+  "id": "twoplus-n2",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on error detection. What are the chances that it activates two parcels of the SomMotA network or more?"
+ },
+ {
+  "id": "twoplus-n3",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on valence activates more than one parcel of the SalVentAttnB network?"
+ },
+ {
+  "id": "twoplus-n4",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on lexical access. What are the chances that it activates two parcels of the right precuneus and posterior cingulate cortex or more?"
+ },
+ {
+  "id": "twoplus-n5",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on recognition activates more than one parcel of the right postcentral cortex?"
+ },
+ {
+  "id": "twoplus-n6",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on emotional memory. What are the chances that it activates two parcels of the SomMotA network or more?"
+ },
+ {
+  "id": "twoplus-n7",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on syntactic processing activates more than one parcel of the DefaultC network?"
+ },
+ {
+  "id": "twoplus-n8",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on spatial memory. What are the chances that it activates two parcels of the right lateral prefrontal cortex or more?"
+ },
+ {
+  "id": "twoplus-n9",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study on learning activates more than one parcel of the right medial prefrontal cortex?"
+ },
+ {
+  "id": "expected-n0",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on inhibition. How many parcels of the right parieto-occipital cortex should we expect it to activate?"
+ },
+ {
+  "id": "expected-n1",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "What is the mean number of active parcels of the right inferior parietal lobule per study on speech perception?"
+ },
+ {
+  "id": "expected-n2",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on source memory. How many parcels of the SalVentAttnA network should we expect it to activate?"
+ },
+ {
+  "id": "expected-n3",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "What is the mean number of active parcels of the DorsAttnB network per study on motor planning?"
+ },
+ {
+  "id": "expected-n4",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on perception. How many parcels of the left temporo-occipital cortex should we expect it to activate?"
+ },
+ {
+  "id": "expected-n5",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "What is the mean number of active parcels of the right superior parietal lobule per study on object recognition?"
+ },
+ {
+  "id": "expected-n6",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on motor planning. How many parcels of the VisPeri network should we expect it to activate?"
+ },
+ {
+  "id": "expected-n7",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "What is the mean number of active parcels of the DorsAttnB network per study on speech perception?"
+ },
+ {
+  "id": "expected-n8",
+  "level": "expected",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on motor execution. How many parcels of the left auditory cortex should we expect it to activate?"
+ },
+ {
+  "id": "expected-n9",
+  "level": "expected",
+  "template": "V1",
+  "split": "dev",
+  "question": "What is the mean number of active parcels of the right auditory cortex per study on motor execution?"
+ },
+ {
+  "id": "given-n0",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on sentence comprehension that activates at least one parcel of the right dorsal prefrontal cortex. What are the chances that it activates at least one parcel of the left auditory cortex too?"
+ },
+ {
+  "id": "given-n1",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Knowing that a random study on speech perception activates one or more parcels of the left temporo-occipital cortex, how probable is it that it activates one or more parcels of the left intraparietal sulcus?"
+ },
+ {
+  "id": "given-n2",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on source memory that activates at least one parcel of the left lateral prefrontal cortex. What are the chances that it activates at least one parcel of the left precuneus and posterior cingulate cortex too?"
+ },
+ {
+  "id": "given-n3",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Knowing that a random study on categorization activates one or more parcels of the left dorsal prefrontal cortex, how probable is it that it activates one or more parcels of the right intraparietal sulcus?"
+ },
+ {
+  "id": "given-n4",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on response selection that activates at least one parcel of the left frontal eye field. What are the chances that it activates at least one parcel of the right insula too?"
+ },
+ {
+  "id": "given-n5",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Knowing that a random study on lexical processing activates one or more parcels of the right superior parietal lobule, how probable is it that it activates one or more parcels of the left precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "given-n6",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on categorization that activates at least one parcel of the left inferior parietal lobule. What are the chances that it activates at least one parcel of the left parieto-occipital cortex too?"
+ },
+ {
+  "id": "given-n7",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Knowing that a random study on categorization activates one or more parcels of the right temporo-occipital cortex, how probable is it that it activates one or more parcels of the right medial prefrontal cortex?"
+ },
+ {
+  "id": "given-n8",
+  "level": "given",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on face perception that activates at least one parcel of the left orbitofrontal cortex. What are the chances that it activates at least one parcel of the right somatomotor cortex too?"
+ },
+ {
+  "id": "given-n9",
+  "level": "given",
+  "template": "V1",
+  "split": "dev",
+  "question": "Knowing that a random study on face recognition activates one or more parcels of the left intraparietal sulcus, how probable is it that it activates one or more parcels of the left auditory cortex?"
+ },
+ {
+  "id": "reverse-n0",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A random study turns out to activate at least one parcel of the left medial prefrontal cortex. What are the chances that it is on visual attention?"
+ },
+ {
+  "id": "reverse-n1",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study is on sustained attention, knowing that it activates one or more parcels of the right parieto-occipital cortex?"
+ },
+ {
+  "id": "reverse-n2",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A random study turns out to activate at least one parcel of the TempPar network. What are the chances that it is on lexical processing?"
+ },
+ {
+  "id": "reverse-n3",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study is on language production, knowing that it activates one or more parcels of the SomMotA network?"
+ },
+ {
+  "id": "reverse-n4",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A random study turns out to activate at least one parcel of the left precuneus and posterior cingulate cortex. What are the chances that it is on valence?"
+ },
+ {
+  "id": "reverse-n5",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study is on semantic memory, knowing that it activates one or more parcels of the left somatomotor cortex?"
+ },
+ {
+  "id": "reverse-n6",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A random study turns out to activate at least one parcel of the SomMotB network. What are the chances that it is on lexical retrieval?"
+ },
+ {
+  "id": "reverse-n7",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study is on visual imagery, knowing that it activates one or more parcels of the VisCent network?"
+ },
+ {
+  "id": "reverse-n8",
+  "level": "reverse",
+  "template": "V0",
+  "split": "dev",
+  "question": "A random study turns out to activate at least one parcel of the right parahippocampal cortex. What are the chances that it is on spatial memory?"
+ },
+ {
+  "id": "reverse-n9",
+  "level": "reverse",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study is on motor execution, knowing that it activates one or more parcels of the left parietal operculum?"
+ },
+ {
+  "id": "either-n0",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on lexical processing. What are the chances that it activates at least one parcel of the right lateral temporal cortex or at least one parcel of the right superior parietal lobule (or both)?"
+ },
+ {
+  "id": "either-n1",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on visual attention activates the left precuneus and posterior cingulate cortex, the left dorsal prefrontal cortex or the two of them, one active parcel being enough for each?"
+ },
+ {
+  "id": "either-n2",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on emotion perception. What are the chances that it activates at least one parcel of the left parieto-occipital cortex or at least one parcel of the right temporal pole (or both)?"
+ },
+ {
+  "id": "either-n3",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on emotion perception activates the left temporo-occipital cortex, the right postcentral cortex or the two of them, one active parcel being enough for each?"
+ },
+ {
+  "id": "either-n4",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on emotion perception. What are the chances that it activates at least one parcel of the right lateral temporal cortex or at least one parcel of the left insula (or both)?"
+ },
+ {
+  "id": "either-n5",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on semantic memory activates the left parahippocampal cortex, the right frontal operculum or the two of them, one active parcel being enough for each?"
+ },
+ {
+  "id": "either-n6",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on semantic memory. What are the chances that it activates at least one parcel of the right orbitofrontal cortex or at least one parcel of the left temporo-occipital cortex (or both)?"
+ },
+ {
+  "id": "either-n7",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on emotion perception activates the left inferior parietal lobule, the right parieto-occipital cortex or the two of them, one active parcel being enough for each?"
+ },
+ {
+  "id": "either-n8",
+  "level": "either",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on familiarity. What are the chances that it activates at least one parcel of the right somatomotor cortex or at least one parcel of the right parietal operculum (or both)?"
+ },
+ {
+  "id": "either-n9",
+  "level": "either",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study on mental rotation activates the right parahippocampal cortex, the right dorsal prefrontal cortex or the two of them, one active parcel being enough for each?"
+ },
+ {
+  "id": "three-n0",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on source memory. What are the chances that it activates at least one parcel of each of these three: the left inferior parietal lobule, the right lateral prefrontal cortex and the left intraparietal sulcus?"
+ },
+ {
+  "id": "three-n1",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on visual imagery activates the right frontal eye field, the right superior parietal lobule and the right inferior parietal lobule, one active parcel being enough for each?"
+ },
+ {
+  "id": "three-n2",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on lexical access. What are the chances that it activates at least one parcel of each of these three: the left somatomotor cortex, the left auditory cortex and the left medial prefrontal cortex?"
+ },
+ {
+  "id": "three-n3",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on error detection activates the left lateral prefrontal cortex, the left medial prefrontal cortex and the right postcentral cortex, one active parcel being enough for each?"
+ },
+ {
+  "id": "three-n4",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on semantic memory. What are the chances that it activates at least one parcel of each of these three: the right temporal pole, the left lateral temporal cortex and the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "three-n5",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on visual imagery activates the left lateral prefrontal cortex, the left precuneus and posterior cingulate cortex and the right postcentral cortex, one active parcel being enough for each?"
+ },
+ {
+  "id": "three-n6",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study on lexical retrieval. What are the chances that it activates at least one parcel of each of these three: the right inferior parietal lobule, the right precuneus and posterior cingulate cortex and the left superior parietal lobule?"
+ },
+ {
+  "id": "three-n7",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that one and the same study on language production activates the right dorsal prefrontal cortex, the left lateral prefrontal cortex and the right medial prefrontal cortex, one active parcel being enough for each?"
+ },
+ {
+  "id": "three-n8",
+  "level": "three",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study on motor execution. What are the chances that it activates at least one parcel of each of these three: the right somatomotor cortex, the right intraparietal sulcus and the right insula?"
+ },
+ {
+  "id": "three-n9",
+  "level": "three",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that one and the same study on motor execution activates the right insula, the left postcentral cortex and the left frontal operculum, one active parcel being enough for each?"
+ },
+ {
+  "id": "giventwo-n0",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Knowing that a random study on selective attention activates at least one parcel of the left somatomotor cortex and at least one parcel of the right retrosplenial cortex, how probable is it that it activates at least one parcel of the left temporal pole?"
+ },
+ {
+  "id": "giventwo-n1",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study on response selection turns out to activate both the left parietal operculum and the right medial prefrontal cortex, one active parcel being enough for each. What are the chances that it activates the right precuneus and posterior cingulate cortex too, through one parcel or more?"
+ },
+ {
+  "id": "giventwo-n2",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Knowing that a random study on inhibition activates at least one parcel of the left parahippocampal cortex and at least one parcel of the left temporo-occipital cortex, how probable is it that it activates at least one parcel of the left insula?"
+ },
+ {
+  "id": "giventwo-n3",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study on emotion perception turns out to activate both the left insula and the right postcentral cortex, one active parcel being enough for each. What are the chances that it activates the right parietal operculum too, through one parcel or more?"
+ },
+ {
+  "id": "giventwo-n4",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Knowing that a random study on lexical access activates at least one parcel of the right auditory cortex and at least one parcel of the right insula, how probable is it that it activates at least one parcel of the right temporal pole?"
+ },
+ {
+  "id": "giventwo-n5",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study on language production turns out to activate both the right medial prefrontal cortex and the right lateral temporal cortex, one active parcel being enough for each. What are the chances that it activates the right dorsal prefrontal cortex too, through one parcel or more?"
+ },
+ {
+  "id": "giventwo-n6",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Knowing that a random study on mental imagery activates at least one parcel of the right superior parietal lobule and at least one parcel of the left parieto-occipital cortex, how probable is it that it activates at least one parcel of the left lateral temporal cortex?"
+ },
+ {
+  "id": "giventwo-n7",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study on recognition turns out to activate both the right parietal operculum and the right dorsal prefrontal cortex, one active parcel being enough for each. What are the chances that it activates the left postcentral cortex too, through one parcel or more?"
+ },
+ {
+  "id": "giventwo-n8",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "dev",
+  "question": "Knowing that a random study on familiarity activates at least one parcel of the left parietal operculum and at least one parcel of the right precuneus and posterior cingulate cortex, how probable is it that it activates at least one parcel of the right medial prefrontal cortex?"
+ },
+ {
+  "id": "giventwo-n9",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "dev",
+  "question": "A random study on learning turns out to activate both the right orbitofrontal cortex and the left parietal operculum, one active parcel being enough for each. What are the chances that it activates the left temporal pole too, through one parcel or more?"
+ },
+ {
+  "id": "twoconcepts-n0",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study that is on both task switching and inhibition. What are the chances that it activates at least one parcel of the right frontal eye field?"
+ },
+ {
+  "id": "twoconcepts-n1",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on syntactic processing which is also on language comprehension activates one or more parcels of the left dorsal prefrontal cortex?"
+ },
+ {
+  "id": "twoconcepts-n2",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study that is on both recognition and semantic memory. What are the chances that it activates at least one parcel of the LimbicA network?"
+ },
+ {
+  "id": "twoconcepts-n3",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on task switching which is also on inhibition activates one or more parcels of the LimbicB network?"
+ },
+ {
+  "id": "twoconcepts-n4",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study that is on both syntactic processing and sentence comprehension. What are the chances that it activates at least one parcel of the left precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "twoconcepts-n5",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on syntactic processing which is also on language comprehension activates one or more parcels of the left auditory cortex?"
+ },
+ {
+  "id": "twoconcepts-n6",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Take a random study that is on both sustained attention and selective attention. What are the chances that it activates at least one parcel of the ContA network?"
+ },
+ {
+  "id": "twoconcepts-n7",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "How probable is it that a study on sentence comprehension which is also on syntactic processing activates one or more parcels of the LimbicA network?"
+ },
+ {
+  "id": "twoconcepts-n8",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "dev",
+  "question": "Take a random study that is on both face recognition and familiarity. What are the chances that it activates at least one parcel of the right precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "twoconcepts-n9",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "dev",
+  "question": "How probable is it that a study on familiarity which is also on face recognition activates one or more parcels of the right temporal pole?"
+ }
+]

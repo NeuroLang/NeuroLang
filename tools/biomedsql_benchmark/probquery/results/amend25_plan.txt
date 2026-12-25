@@ -1,0 +1,8 @@
+# Draft amendment 25, plan (amend25_plan.py; no model call): 96 scored and 24 development questions
+  qwen SQL: 2 arms x (96 x 3 + 24) questions x 15 s = 2.6 h with one client   (qwen38-27b-ilaas-a23-s1e-r1/S1.jsonl)
+  qwen NeuroLang: 2 arms x (96 x 3 + 24) questions x 43 s = 7.4 h with one client   (qwen38-27b-ilaas-a23-qg-r1/S2.jsonl)
+  qwen: billed 0 USD (ILAAS); 2.5 h with four clients
+  sonnet QG+: 0.1936 USD x 96 = 18.58 USD, one run   (sonnet55-anthropic-a19-qg/S2.jsonl)
+  sonnet S1E+: 0.0910 USD x 96 = 8.73 USD, one run   (sonnet55-anthropic-a19-s1e/S1.jsonl)
+  sonnet total: 27.32 USD, one run; proposed cap 35 USD
+  precision to expect: amendment 23, NeuroLang minus SQL -0.339, standard deviation of a question's difference within types 0.372; half-width of the 95% interval with 96 questions 0.074

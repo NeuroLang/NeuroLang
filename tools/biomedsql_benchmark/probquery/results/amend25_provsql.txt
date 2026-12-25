@@ -1,0 +1,4 @@
+# ProvSQL master c05680a60 on the 80 questions of amendment 23, no model (n3/provsql_n3.py, amend25_plan.py)
+  default: 5 right of 80, 1 refused
+  tree-decomposition: 0 right of 70, 70 refused
+  expected counts: 80 right of 80, 0 refused

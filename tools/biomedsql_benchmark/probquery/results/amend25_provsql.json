@@ -1,0 +1,2302 @@
+[
+ {
+  "value": 0.0020423813593721113,
+  "error": null,
+  "id": "one-0",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.010482000171836068,
+  "n": 618,
+  "seconds": 3.69
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-0",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.010482000171836068,
+  "n": 618,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.010482000171836071,
+  "error": null,
+  "id": "one-0",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.010482000171836068,
+  "n": 618,
+  "seconds": 0.07
+ },
+ {
+  "value": 0.10630829462887684,
+  "error": null,
+  "id": "one-1",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.005139807402250842,
+  "n": 338,
+  "seconds": 0.87
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-1",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.005139807402250842,
+  "n": 338,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.005139807402250842,
+  "error": null,
+  "id": "one-1",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.005139807402250842,
+  "n": 338,
+  "seconds": 0.02
+ },
+ {
+  "value": 0.0004339053146124833,
+  "error": null,
+  "id": "one-2",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.0060777709736680955,
+  "n": 345,
+  "seconds": 0.88
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-2",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.0060777709736680955,
+  "n": 345,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.006077770973668097,
+  "error": null,
+  "id": "one-2",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.0060777709736680955,
+  "n": 345,
+  "seconds": 0.02
+ },
+ {
+  "value": 0.0002003455303873383,
+  "error": null,
+  "id": "one-3",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.029440060037763113,
+  "n": 453,
+  "seconds": 1.09
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-3",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.029440060037763113,
+  "n": 453,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.029440060037763123,
+  "error": null,
+  "id": "one-3",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.029440060037763113,
+  "n": 453,
+  "seconds": 0.07
+ },
+ {
+  "value": 9.452419125592767e-06,
+  "error": null,
+  "id": "one-4",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.009017871782259388,
+  "n": 321,
+  "seconds": 0.53
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-4",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.009017871782259388,
+  "n": 321,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.00901787178225939,
+  "error": null,
+  "id": "one-4",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.009017871782259388,
+  "n": 321,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.005545926326451246,
+  "error": null,
+  "id": "one-5",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.008642688246724362,
+  "n": 1009,
+  "seconds": 2.76
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-5",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.008642688246724362,
+  "n": 1009,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.008642688246724359,
+  "error": null,
+  "id": "one-5",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.008642688246724362,
+  "n": 1009,
+  "seconds": 0.04
+ },
+ {
+  "value": 1.3172481542565292e-05,
+  "error": null,
+  "id": "one-6",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.015701346207801968,
+  "n": 453,
+  "seconds": 1.01
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-6",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.015701346207801968,
+  "n": 453,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.015701346207801965,
+  "error": null,
+  "id": "one-6",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.015701346207801968,
+  "n": 453,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.0020441464507870233,
+  "error": null,
+  "id": "one-7",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.008289561646452108,
+  "n": 185,
+  "seconds": 0.24
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-7",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.008289561646452108,
+  "n": 185,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.008289561646452108,
+  "error": null,
+  "id": "one-7",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.008289561646452108,
+  "n": 185,
+  "seconds": 0.02
+ },
+ {
+  "value": 0.003698297964394812,
+  "error": null,
+  "id": "one-8",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.022536886376172093,
+  "n": 392,
+  "seconds": 0.79
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-8",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.022536886376172093,
+  "n": 392,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.022536886376172086,
+  "error": null,
+  "id": "one-8",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.022536886376172093,
+  "n": 392,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.0017298382935417166,
+  "error": null,
+  "id": "one-9",
+  "kind": "one",
+  "way": "default",
+  "gold": 0.009125349529450674,
+  "n": 158,
+  "seconds": 0.21
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "one-9",
+  "kind": "one",
+  "way": "tree-decomposition",
+  "gold": 0.009125349529450674,
+  "n": 158,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.009125349529450674,
+  "error": null,
+  "id": "one-9",
+  "kind": "one",
+  "way": "expected counts",
+  "gold": 0.009125349529450674,
+  "n": 158,
+  "seconds": 0.02
+ },
+ {
+  "value": 0.006855165637509456,
+  "error": null,
+  "id": "any-0",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.1108660719989524,
+  "n": 1779,
+  "seconds": 9.57
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-0",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.1108660719989524,
+  "n": 1779,
+  "seconds": 0.17
+ },
+ {
+  "value": 0.11086607199895245,
+  "error": null,
+  "id": "any-0",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.1108660719989524,
+  "n": 1779,
+  "seconds": 0.29
+ },
+ {
+  "value": 0.012940649518110959,
+  "error": null,
+  "id": "any-1",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.0500989928222952,
+  "n": 470,
+  "seconds": 2.31
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-1",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.0500989928222952,
+  "n": 470,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.050098992822295206,
+  "error": null,
+  "id": "any-1",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.0500989928222952,
+  "n": 470,
+  "seconds": 0.08
+ },
+ {
+  "value": 5.5403348717656745e-05,
+  "error": null,
+  "id": "any-2",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.0356354208424927,
+  "n": 321,
+  "seconds": 0.63
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-2",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.0356354208424927,
+  "n": 321,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.0356354208424927,
+  "error": null,
+  "id": "any-2",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.0356354208424927,
+  "n": 321,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.00842593396016582,
+  "error": null,
+  "id": "any-3",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.023722142206417114,
+  "n": 769,
+  "seconds": 5.37
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-3",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.023722142206417114,
+  "n": 769,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.023722142206417125,
+  "error": null,
+  "id": "any-3",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.023722142206417114,
+  "n": 769,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.0038768897227765054,
+  "error": null,
+  "id": "any-4",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.10678757176374397,
+  "n": 618,
+  "seconds": 4.25
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-4",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.10678757176374397,
+  "n": 618,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.10678757176374407,
+  "error": null,
+  "id": "any-4",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.10678757176374397,
+  "n": 618,
+  "seconds": 0.17
+ },
+ {
+  "value": 0.06316866933854594,
+  "error": null,
+  "id": "any-5",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.06742822495263927,
+  "n": 1898,
+  "seconds": 11.27
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-5",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.06742822495263927,
+  "n": 1898,
+  "seconds": 0.14
+ },
+ {
+  "value": 0.06742822495263927,
+  "error": null,
+  "id": "any-5",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.06742822495263927,
+  "n": 1898,
+  "seconds": 0.23
+ },
+ {
+  "value": 0.0009080792440990047,
+  "error": null,
+  "id": "any-6",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.02205324269035934,
+  "n": 1009,
+  "seconds": 3.28
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-6",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.02205324269035934,
+  "n": 1009,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.022053242690359347,
+  "error": null,
+  "id": "any-6",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.02205324269035934,
+  "n": 1009,
+  "seconds": 0.12
+ },
+ {
+  "value": 0.0003770077649986475,
+  "error": null,
+  "id": "any-7",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.09527117560451961,
+  "n": 594,
+  "seconds": 3.78
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-7",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.09527117560451961,
+  "n": 594,
+  "seconds": 0.07
+ },
+ {
+  "value": 0.0952711756045196,
+  "error": null,
+  "id": "any-7",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.09527117560451961,
+  "n": 594,
+  "seconds": 0.12
+ },
+ {
+  "value": 0.011614051043789314,
+  "error": null,
+  "id": "any-8",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.17591445833832223,
+  "n": 158,
+  "seconds": 0.31
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-8",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.17591445833832223,
+  "n": 158,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.17591445833832217,
+  "error": null,
+  "id": "any-8",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.17591445833832223,
+  "n": 158,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.006241455394093048,
+  "error": null,
+  "id": "any-9",
+  "kind": "any",
+  "way": "default",
+  "gold": 0.058495286122511064,
+  "n": 392,
+  "seconds": 1.09
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "any-9",
+  "kind": "any",
+  "way": "tree-decomposition",
+  "gold": 0.058495286122511064,
+  "n": 392,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.05849528612251105,
+  "error": null,
+  "id": "any-9",
+  "kind": "any",
+  "way": "expected counts",
+  "gold": 0.058495286122511064,
+  "n": 392,
+  "seconds": 0.08
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "both-0",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.019928520774800056,
+  "n": 345,
+  "seconds": 7.19
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-0",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.019928520774800056,
+  "n": 345,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.019928520774800056,
+  "error": null,
+  "id": "both-0",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.019928520774800056,
+  "n": 345,
+  "seconds": 0.1
+ },
+ {
+  "value": 1.506290839620445e-05,
+  "error": null,
+  "id": "both-1",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.011556396478859591,
+  "n": 594,
+  "seconds": 7.6
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-1",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.011556396478859591,
+  "n": 594,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.011556396478859594,
+  "error": null,
+  "id": "both-1",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.011556396478859591,
+  "n": 594,
+  "seconds": 0.14
+ },
+ {
+  "value": 9.113035866862307e-05,
+  "error": null,
+  "id": "both-2",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.008183786157645338,
+  "n": 1779,
+  "seconds": 12.77
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-2",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.008183786157645338,
+  "n": 1779,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.008183786157645338,
+  "error": null,
+  "id": "both-2",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.008183786157645338,
+  "n": 1779,
+  "seconds": 0.25
+ },
+ {
+  "value": 0.0007204468674048384,
+  "error": null,
+  "id": "both-3",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.011873082176683777,
+  "n": 1009,
+  "seconds": 19.55
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-3",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.011873082176683777,
+  "n": 1009,
+  "seconds": 0.1
+ },
+ {
+  "value": 0.011873082176683782,
+  "error": null,
+  "id": "both-3",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.011873082176683777,
+  "n": 1009,
+  "seconds": 0.19
+ },
+ {
+  "value": 0.0010744720764881705,
+  "error": null,
+  "id": "both-4",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.00879283978137221,
+  "n": 185,
+  "seconds": 0.44
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-4",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.00879283978137221,
+  "n": 185,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.008792839781372207,
+  "error": null,
+  "id": "both-4",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.00879283978137221,
+  "n": 185,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.12339281287704625,
+  "error": null,
+  "id": "both-5",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.010137834128835913,
+  "n": 594,
+  "seconds": 4.24
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-5",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.010137834128835913,
+  "n": 594,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.010137834128835916,
+  "error": null,
+  "id": "both-5",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.010137834128835913,
+  "n": 594,
+  "seconds": 0.2
+ },
+ {
+  "value": 0.4265150019913625,
+  "error": null,
+  "id": "both-6",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.009886090882344415,
+  "n": 185,
+  "seconds": 0.67
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-6",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.009886090882344415,
+  "n": 185,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.009886090882344413,
+  "error": null,
+  "id": "both-6",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.009886090882344415,
+  "n": 185,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.41118204741839026,
+  "error": null,
+  "id": "both-7",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.009136539560720676,
+  "n": 185,
+  "seconds": 0.51
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-7",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.009136539560720676,
+  "n": 185,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.009136539560720676,
+  "error": null,
+  "id": "both-7",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.009136539560720676,
+  "n": 185,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.13142529406479486,
+  "error": null,
+  "id": "both-8",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.008715190008405854,
+  "n": 392,
+  "seconds": 1.62
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-8",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.008715190008405854,
+  "n": 392,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.008715190008405857,
+  "error": null,
+  "id": "both-8",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.008715190008405854,
+  "n": 392,
+  "seconds": 0.11
+ },
+ {
+  "value": 0.3776456853573514,
+  "error": null,
+  "id": "both-9",
+  "kind": "both",
+  "way": "default",
+  "gold": 0.010837594451288575,
+  "n": 158,
+  "seconds": 0.4
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "both-9",
+  "kind": "both",
+  "way": "tree-decomposition",
+  "gold": 0.010837594451288575,
+  "n": 158,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.010837594451288568,
+  "error": null,
+  "id": "both-9",
+  "kind": "both",
+  "way": "expected counts",
+  "gold": 0.010837594451288575,
+  "n": 158,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.004038618302061553,
+  "error": null,
+  "id": "onlyfirst-0",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.047640567511406086,
+  "n": 677,
+  "seconds": 4.66
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-0",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.047640567511406086,
+  "n": 677,
+  "seconds": 0.25
+ },
+ {
+  "value": 0.04764056751140607,
+  "error": null,
+  "id": "onlyfirst-0",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.047640567511406086,
+  "n": 677,
+  "seconds": 0.26
+ },
+ {
+  "value": 0.05839331495219414,
+  "error": null,
+  "id": "onlyfirst-1",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.08004025826468872,
+  "n": 1898,
+  "seconds": 11.67
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-1",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.08004025826468872,
+  "n": 1898,
+  "seconds": 0.25
+ },
+ {
+  "value": 0.08004025826468872,
+  "error": null,
+  "id": "onlyfirst-1",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.08004025826468872,
+  "n": 1898,
+  "seconds": 0.4
+ },
+ {
+  "value": 0.012315614634275815,
+  "error": null,
+  "id": "onlyfirst-2",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.09045141510691629,
+  "n": 321,
+  "seconds": 1.14
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-2",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.09045141510691629,
+  "n": 321,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.09045141510691625,
+  "error": null,
+  "id": "onlyfirst-2",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.09045141510691629,
+  "n": 321,
+  "seconds": 0.14
+ },
+ {
+  "value": 0.03573849124823707,
+  "error": null,
+  "id": "onlyfirst-3",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.06347527459537791,
+  "n": 427,
+  "seconds": 2.14
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-3",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.06347527459537791,
+  "n": 427,
+  "seconds": 0.12
+ },
+ {
+  "value": 0.06347527459537791,
+  "error": null,
+  "id": "onlyfirst-3",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.06347527459537791,
+  "n": 427,
+  "seconds": 0.15
+ },
+ {
+  "value": 0.018085078699900458,
+  "error": null,
+  "id": "onlyfirst-4",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.02196198789086235,
+  "n": 222,
+  "seconds": 0.51
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-4",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.02196198789086235,
+  "n": 222,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.02196198789086235,
+  "error": null,
+  "id": "onlyfirst-4",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.02196198789086235,
+  "n": 222,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.24602666203069737,
+  "error": null,
+  "id": "onlyfirst-5",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.036032320841593635,
+  "n": 222,
+  "seconds": 0.55
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-5",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.036032320841593635,
+  "n": 222,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.036032320841593635,
+  "error": null,
+  "id": "onlyfirst-5",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.036032320841593635,
+  "n": 222,
+  "seconds": 0.05
+ },
+ {
+  "value": 0.006160974506450509,
+  "error": null,
+  "id": "onlyfirst-6",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.04200707200728327,
+  "n": 427,
+  "seconds": 2.36
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-6",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.04200707200728327,
+  "n": 427,
+  "seconds": 0.23
+ },
+ {
+  "value": 0.04200707200728326,
+  "error": null,
+  "id": "onlyfirst-6",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.04200707200728327,
+  "n": 427,
+  "seconds": 0.28
+ },
+ {
+  "value": 0.009271828785861415,
+  "error": null,
+  "id": "onlyfirst-7",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.05304438017173276,
+  "n": 1779,
+  "seconds": 8.06
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-7",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.05304438017173276,
+  "n": 1779,
+  "seconds": 0.25
+ },
+ {
+  "value": 0.05304438017173277,
+  "error": null,
+  "id": "onlyfirst-7",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.05304438017173276,
+  "n": 1779,
+  "seconds": 0.33
+ },
+ {
+  "value": 0.006162924600267678,
+  "error": null,
+  "id": "onlyfirst-8",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.02085485893303544,
+  "n": 392,
+  "seconds": 1.87
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-8",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.02085485893303544,
+  "n": 392,
+  "seconds": 0.07
+ },
+ {
+  "value": 0.02085485893303544,
+  "error": null,
+  "id": "onlyfirst-8",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.02085485893303544,
+  "n": 392,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.016951906665867808,
+  "error": null,
+  "id": "onlyfirst-9",
+  "kind": "onlyfirst",
+  "way": "default",
+  "gold": 0.11782549056423824,
+  "n": 176,
+  "seconds": 0.4
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "onlyfirst-9",
+  "kind": "onlyfirst",
+  "way": "tree-decomposition",
+  "gold": 0.11782549056423824,
+  "n": 176,
+  "seconds": 0.11
+ },
+ {
+  "value": 0.11782549056423827,
+  "error": null,
+  "id": "onlyfirst-9",
+  "kind": "onlyfirst",
+  "way": "expected counts",
+  "gold": 0.11782549056423824,
+  "n": 176,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.0001918074452977851,
+  "error": null,
+  "id": "twoplus-0",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.00762517960490794,
+  "n": 1779,
+  "seconds": 8.64
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-0",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.00762517960490794,
+  "n": 1779,
+  "seconds": 0.23
+ },
+ {
+  "value": 0.0076251796049079425,
+  "error": null,
+  "id": "twoplus-0",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.00762517960490794,
+  "n": 1779,
+  "seconds": 0.34
+ },
+ {
+  "value": 1.5687131000502567e-05,
+  "error": null,
+  "id": "twoplus-1",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.007642482963487538,
+  "n": 579,
+  "seconds": 2.93
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-1",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.007642482963487538,
+  "n": 579,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.007642482963487544,
+  "error": null,
+  "id": "twoplus-1",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.007642482963487538,
+  "n": 579,
+  "seconds": 0.09
+ },
+ {
+  "value": null,
+  "error": "canceling statement due to statement timeout",
+  "id": "twoplus-2",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.10343422984723429,
+  "n": 713,
+  "seconds": 300.21
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-2",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.10343422984723429,
+  "n": 713,
+  "seconds": 0.27
+ },
+ {
+  "value": 0.10343422984723435,
+  "error": null,
+  "id": "twoplus-2",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.10343422984723429,
+  "n": 713,
+  "seconds": 0.99
+ },
+ {
+  "value": 0.4022830375759388,
+  "error": null,
+  "id": "twoplus-3",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.03418441660548375,
+  "n": 579,
+  "seconds": 8.79
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-3",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.03418441660548375,
+  "n": 579,
+  "seconds": 0.11
+ },
+ {
+  "value": 0.034184416605483735,
+  "error": null,
+  "id": "twoplus-3",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.03418441660548375,
+  "n": 579,
+  "seconds": 0.17
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "twoplus-4",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.03263453102868599,
+  "n": 185,
+  "seconds": 1.39
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-4",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.03263453102868599,
+  "n": 185,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.032634531028685985,
+  "error": null,
+  "id": "twoplus-4",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.03263453102868599,
+  "n": 185,
+  "seconds": 0.1
+ },
+ {
+  "value": 0.11888844337034474,
+  "error": null,
+  "id": "twoplus-5",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.010534907430824499,
+  "n": 579,
+  "seconds": 4.43
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-5",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.010534907430824499,
+  "n": 579,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.010534907430824494,
+  "error": null,
+  "id": "twoplus-5",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.010534907430824499,
+  "n": 579,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.8922987993334413,
+  "error": null,
+  "id": "twoplus-6",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.011616874697532621,
+  "n": 338,
+  "seconds": 1.79
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-6",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.011616874697532621,
+  "n": 338,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.011616874697532626,
+  "error": null,
+  "id": "twoplus-6",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.011616874697532621,
+  "n": 338,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.00032290719375658916,
+  "error": null,
+  "id": "twoplus-7",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.008550339617334882,
+  "n": 2307,
+  "seconds": 179.43
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-7",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.008550339617334882,
+  "n": 2307,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.008550339617334878,
+  "error": null,
+  "id": "twoplus-7",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.008550339617334882,
+  "n": 2307,
+  "seconds": 0.31
+ },
+ {
+  "value": 0.08733981437956322,
+  "error": null,
+  "id": "twoplus-8",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.05723155945133464,
+  "n": 392,
+  "seconds": 40.24
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-8",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.05723155945133464,
+  "n": 392,
+  "seconds": 0.07
+ },
+ {
+  "value": 0.05723155945133462,
+  "error": null,
+  "id": "twoplus-8",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.05723155945133464,
+  "n": 392,
+  "seconds": 0.26
+ },
+ {
+  "value": 0.19346411848334316,
+  "error": null,
+  "id": "twoplus-9",
+  "kind": "twoplus",
+  "way": "default",
+  "gold": 0.005408561349599211,
+  "n": 176,
+  "seconds": 0.56
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "twoplus-9",
+  "kind": "twoplus",
+  "way": "tree-decomposition",
+  "gold": 0.005408561349599211,
+  "n": 176,
+  "seconds": 0.03
+ },
+ {
+  "value": 0.0054085613495992065,
+  "error": null,
+  "id": "twoplus-9",
+  "kind": "twoplus",
+  "way": "expected counts",
+  "gold": 0.005408561349599211,
+  "n": 176,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.0005626687630431915,
+  "error": null,
+  "id": "expected-0",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.0005881464309551417,
+  "n": 579,
+  "seconds": 0.21
+ },
+ {
+  "value": 0.014506596166615513,
+  "error": null,
+  "id": "expected-0",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.014506596166615506,
+  "n": 579,
+  "seconds": 0.07
+ },
+ {
+  "value": 0.004511374544783988,
+  "error": null,
+  "id": "expected-1",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.004203944511752631,
+  "n": 594,
+  "seconds": 0.82
+ },
+ {
+  "value": 0.10107160197363524,
+  "error": null,
+  "id": "expected-1",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.10107160197363521,
+  "n": 594,
+  "seconds": 0.25
+ },
+ {
+  "value": 0.00032292868102857435,
+  "error": null,
+  "id": "expected-2",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.0003725664810058353,
+  "n": 338,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.015741484956344184,
+  "error": null,
+  "id": "expected-2",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.015741484956344184,
+  "n": 338,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.01452929237600158,
+  "error": null,
+  "id": "expected-3",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.011070447940172926,
+  "n": 618,
+  "seconds": 1.76
+ },
+ {
+  "value": 0.25582049681813784,
+  "error": null,
+  "id": "expected-3",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.25582049681813845,
+  "n": 618,
+  "seconds": 0.51
+ },
+ {
+  "value": 0.0028048454355288402,
+  "error": null,
+  "id": "expected-4",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.0027054715200100755,
+  "n": 222,
+  "seconds": 0.71
+ },
+ {
+  "value": 0.17403981431199939,
+  "error": null,
+  "id": "expected-4",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.1740398143119995,
+  "n": 222,
+  "seconds": 0.18
+ },
+ {
+  "value": 0.0006627349072453468,
+  "error": null,
+  "id": "expected-5",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.000351095952161951,
+  "n": 345,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.014533337080651658,
+  "error": null,
+  "id": "expected-5",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.014533337080651658,
+  "n": 345,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.01120994046239623,
+  "error": null,
+  "id": "expected-6",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.009487655974452077,
+  "n": 1898,
+  "seconds": 2.6
+ },
+ {
+  "value": 0.07138736299849852,
+  "error": null,
+  "id": "expected-6",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.07138736299849847,
+  "n": 1898,
+  "seconds": 0.47
+ },
+ {
+  "value": 0.003862246030493958,
+  "error": null,
+  "id": "expected-7",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.0034390631844462313,
+  "n": 618,
+  "seconds": 0.9
+ },
+ {
+  "value": 0.07947129666193624,
+  "error": null,
+  "id": "expected-7",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.0794712966619363,
+  "n": 618,
+  "seconds": 0.26
+ },
+ {
+  "value": 0.00012588830052409167,
+  "error": null,
+  "id": "expected-8",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.00012588830052409088,
+  "n": 176,
+  "seconds": 0.5
+ },
+ {
+  "value": 0.01021483420332126,
+  "error": null,
+  "id": "expected-8",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.010214834203321262,
+  "n": 176,
+  "seconds": 0.01
+ },
+ {
+  "value": 0.0008451494433496987,
+  "error": null,
+  "id": "expected-9",
+  "kind": "expected",
+  "way": "default",
+  "gold": 0.0008451494433502415,
+  "n": 144,
+  "seconds": 100.31
+ },
+ {
+  "value": 0.08381652222558882,
+  "error": null,
+  "id": "expected-9",
+  "kind": "expected",
+  "way": "expected counts",
+  "gold": 0.08381652222558889,
+  "n": 144,
+  "seconds": 0.04
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-0",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.13021722390605217,
+  "n": 427,
+  "seconds": 1.66
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-0",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.13021722390605217,
+  "n": 427,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.13021722390605206,
+  "error": null,
+  "id": "given-0",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.13021722390605217,
+  "n": 427,
+  "seconds": 0.21
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-1",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.19317856851080636,
+  "n": 453,
+  "seconds": 0.55
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-1",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.19317856851080636,
+  "n": 453,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.19317856851080636,
+  "error": null,
+  "id": "given-1",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.19317856851080636,
+  "n": 453,
+  "seconds": 0.12
+ },
+ {
+  "value": 0.023018240417322332,
+  "error": null,
+  "id": "given-2",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.06717714479160589,
+  "n": 1898,
+  "seconds": 10.24
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-2",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.06717714479160589,
+  "n": 1898,
+  "seconds": 0.23
+ },
+ {
+  "value": 0.06717714479160582,
+  "error": null,
+  "id": "given-2",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.06717714479160589,
+  "n": 1898,
+  "seconds": 0.5
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-3",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.04508030686199399,
+  "n": 618,
+  "seconds": 0.4
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-3",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.04508030686199399,
+  "n": 618,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.04508030686199399,
+  "error": null,
+  "id": "given-3",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.04508030686199399,
+  "n": 618,
+  "seconds": 0.07
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-4",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.14193795324155314,
+  "n": 453,
+  "seconds": 0.98
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-4",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.14193795324155314,
+  "n": 453,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.1419379532415532,
+  "error": null,
+  "id": "given-4",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.14193795324155314,
+  "n": 453,
+  "seconds": 0.16
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-5",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.08686927296064313,
+  "n": 470,
+  "seconds": 0.74
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-5",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.08686927296064313,
+  "n": 470,
+  "seconds": 0.08
+ },
+ {
+  "value": 0.08686927296064317,
+  "error": null,
+  "id": "given-5",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.08686927296064313,
+  "n": 470,
+  "seconds": 0.16
+ },
+ {
+  "value": 0.012824365168579174,
+  "error": null,
+  "id": "given-6",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.08769305724847486,
+  "n": 453,
+  "seconds": 5.66
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-6",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.08769305724847486,
+  "n": 453,
+  "seconds": 0.13
+ },
+ {
+  "value": 0.08769305724847486,
+  "error": null,
+  "id": "given-6",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.08769305724847486,
+  "n": 453,
+  "seconds": 0.25
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-7",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.016890442979944187,
+  "n": 594,
+  "seconds": 0.92
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-7",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.016890442979944187,
+  "n": 594,
+  "seconds": 0.09
+ },
+ {
+  "value": 0.016890442979944183,
+  "error": null,
+  "id": "given-7",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.016890442979944187,
+  "n": 594,
+  "seconds": 0.15
+ },
+ {
+  "value": 1.0,
+  "error": null,
+  "id": "given-8",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.13523909001256046,
+  "n": 144,
+  "seconds": 0.45
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-8",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.13523909001256046,
+  "n": 144,
+  "seconds": 0.21
+ },
+ {
+  "value": 0.1352390900125605,
+  "error": null,
+  "id": "given-8",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.13523909001256046,
+  "n": 144,
+  "seconds": 0.09
+ },
+ {
+  "value": 1.2799755260227968e-06,
+  "error": null,
+  "id": "given-9",
+  "kind": "given",
+  "way": "default",
+  "gold": 0.06658655297329559,
+  "n": 176,
+  "seconds": 0.28
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "given-9",
+  "kind": "given",
+  "way": "tree-decomposition",
+  "gold": 0.06658655297329559,
+  "n": 176,
+  "seconds": 0.04
+ },
+ {
+  "value": 0.06658655297329556,
+  "error": null,
+  "id": "given-9",
+  "kind": "given",
+  "way": "expected counts",
+  "gold": 0.06658655297329559,
+  "n": 176,
+  "seconds": 0.06
+ },
+ {
+  "value": 0.03529034805269257,
+  "error": null,
+  "id": "reverse-0",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.037239948473627625,
+  "n": 594,
+  "seconds": 107.96
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-0",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.037239948473627625,
+  "n": 594,
+  "seconds": 0.69
+ },
+ {
+  "value": 0.03723994847362773,
+  "error": null,
+  "id": "reverse-0",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.037239948473627625,
+  "n": 594,
+  "seconds": 1.57
+ },
+ {
+  "value": 0.015094449988241339,
+  "error": null,
+  "id": "reverse-1",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.017925110625286875,
+  "n": 185,
+  "seconds": 137.47
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-1",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.017925110625286875,
+  "n": 185,
+  "seconds": 0.91
+ },
+ {
+  "value": 0.017925110625286924,
+  "error": null,
+  "id": "reverse-1",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.017925110625286875,
+  "n": 185,
+  "seconds": 1.93
+ },
+ {
+  "value": 0.02000573553175096,
+  "error": null,
+  "id": "reverse-2",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.050111089344760926,
+  "n": 470,
+  "seconds": 94.05
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-2",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.050111089344760926,
+  "n": 470,
+  "seconds": 1.04
+ },
+ {
+  "value": 0.05011108934476096,
+  "error": null,
+  "id": "reverse-2",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.050111089344760926,
+  "n": 470,
+  "seconds": 1.7
+ },
+ {
+  "value": 0.021024816146753347,
+  "error": null,
+  "id": "reverse-3",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.1162462061593066,
+  "n": 1898,
+  "seconds": 15.43
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-3",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.1162462061593066,
+  "n": 1898,
+  "seconds": 0.3
+ },
+ {
+  "value": 0.11624620615930568,
+  "error": null,
+  "id": "reverse-3",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.1162462061593066,
+  "n": 1898,
+  "seconds": 0.77
+ },
+ {
+  "value": 0.009844760371628236,
+  "error": null,
+  "id": "reverse-4",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.03824552961350724,
+  "n": 427,
+  "seconds": 49.66
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-4",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.03824552961350724,
+  "n": 427,
+  "seconds": 0.65
+ },
+ {
+  "value": 0.038245529613507245,
+  "error": null,
+  "id": "reverse-4",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.03824552961350724,
+  "n": 427,
+  "seconds": 1.42
+ },
+ {
+  "value": 0.1394926004595874,
+  "error": null,
+  "id": "reverse-5",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.11461522665532926,
+  "n": 1898,
+  "seconds": 11.05
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-5",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.11461522665532926,
+  "n": 1898,
+  "seconds": 0.24
+ },
+ {
+  "value": 0.11461522665533007,
+  "error": null,
+  "id": "reverse-5",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.11461522665532926,
+  "n": 1898,
+  "seconds": 0.74
+ },
+ {
+  "value": 0.01395136610240954,
+  "error": null,
+  "id": "reverse-6",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.034507943454791044,
+  "n": 579,
+  "seconds": 97.6
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-6",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.034507943454791044,
+  "n": 579,
+  "seconds": 0.8
+ },
+ {
+  "value": 0.034507943454791024,
+  "error": null,
+  "id": "reverse-6",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.034507943454791044,
+  "n": 579,
+  "seconds": 1.49
+ },
+ {
+  "value": 0.0008106502929540818,
+  "error": null,
+  "id": "reverse-7",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.011081750906435697,
+  "n": 185,
+  "seconds": 29.83
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-7",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.011081750906435697,
+  "n": 185,
+  "seconds": 0.44
+ },
+ {
+  "value": 0.011081750906435716,
+  "error": null,
+  "id": "reverse-7",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.011081750906435697,
+  "n": 185,
+  "seconds": 1.39
+ },
+ {
+  "value": 0.008027905976446746,
+  "error": null,
+  "id": "reverse-8",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.009124587876986643,
+  "n": 144,
+  "seconds": 74.73
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-8",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.009124587876986643,
+  "n": 144,
+  "seconds": 0.72
+ },
+ {
+  "value": 0.009124587876986692,
+  "error": null,
+  "id": "reverse-8",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.009124587876986643,
+  "n": 144,
+  "seconds": 1.63
+ },
+ {
+  "value": 0.007406491026700678,
+  "error": null,
+  "id": "reverse-9",
+  "kind": "reverse",
+  "way": "default",
+  "gold": 0.007031185431272651,
+  "n": 144,
+  "seconds": 35.71
+ },
+ {
+  "value": null,
+  "error": "ProvSQL: Treewidth greater than 10",
+  "id": "reverse-9",
+  "kind": "reverse",
+  "way": "tree-decomposition",
+  "gold": 0.007031185431272651,
+  "n": 144,
+  "seconds": 0.53
+ },
+ {
+  "value": 0.007031185431272678,
+  "error": null,
+  "id": "reverse-9",
+  "kind": "reverse",
+  "way": "expected counts",
+  "gold": 0.007031185431272651,
+  "n": 144,
+  "seconds": 1.35
+ }
+]
