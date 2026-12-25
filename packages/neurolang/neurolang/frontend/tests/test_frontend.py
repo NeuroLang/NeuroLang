@@ -1991,3 +1991,13 @@ def test_a_function_defining_a_shared_variable_sees_the_rows_left():
 
     assert {tuple(row) for row in res} == {(2, 3)}
     assert sorted(set(called_with)) == [1, 2, 3]
+
+
+@pytest.mark.parametrize("terms", ("x, 'a', x", "x, x, 'a'"))
+def test_repeated_variable_around_a_constant(terms):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([("a", "a", "a"), ("b", "a", "c")], name="e")
+
+    res = nl.execute_datalog_program(f"ans(x) :- e({terms})")
+
+    assert [tuple(row) for row in res] == [("a",)]
