@@ -41,9 +41,14 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
+  ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
@@ -76,6 +81,8 @@ Unreleased
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
+  failed with an ``AttributeError``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -84,6 +91,8 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 

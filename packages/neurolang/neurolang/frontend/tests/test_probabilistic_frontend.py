@@ -4113,6 +4113,20 @@ def test_quantified_variables_of_a_false_disjunct(solver):
     assert_almost_equal(res, {(1, .5), (2, .4)})
 
 
+def test_quantifier_left_without_its_variable():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+
+    res = nl.execute_datalog_program(
+        "h1() :- exists(n1; t(n1), (u != n1)), t(u).\n"
+        "h1() :- t(u), ~t(u).\n"
+        "ans(PROB) :- ~h1()."
+    )
+
+    assert_almost_equal(res, {(1 - .5 * .4,)})
+    assert len(res) == 1
+
+
 @pytest.mark.parametrize("probabilistic", [False, True])
 def test_constant_before_a_repeated_variable(probabilistic):
     """The probabilistic query goes to model counting: the lifted solvers
@@ -4184,6 +4198,35 @@ def test_impossible_condition_gives_no_row(program, solver):
     res = nl.execute_datalog_program(program)
 
     assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "solver",
+    [None, dalvi_suciu_lift, small_dichotomy_theorem_based_solver],
+    ids=["default", "lifted", "dichotomy"],
+)
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- kn(1)", {(1.,)}),
+        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
+        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
+        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
+    ],
+)
+def test_query_that_is_true_in_every_world(program, expected, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
 
 
 @pytest.mark.parametrize(
@@ -4424,3 +4467,22 @@ def test_count_over_a_disjunction_guarded_by_another_variable():
     )
 
     assert_almost_equal(res, {(.6,)})
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- (r('a') | ~r('a'))", {(1.,)}),
+        ("ans(PROB) :- ~r('a') | r('b')", {(1 - .5 * .6,)}),
+        ("ans(PROB) :- ~r('a') | ~r('b')", {(1 - .5 * .4,)}),
+        ("ans(x, PROB) :- r(x), (~r('a') | r('b'))", {("a", .2), ("b", .4)}),
+    ],
+)
+def test_disjunct_that_is_a_negation_alone(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
