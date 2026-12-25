@@ -244,8 +244,6 @@ pos_item : arithmetic_operation
 ?function_application : "(" lambda_expression ")" "(" [ arguments ] ")" -> lambda_application
                      | id_application
 
-signed_int_ext_identifier : int_ext_identifier     -> signed_int_ext_identifier
-                          | "-" int_ext_identifier -> minus_signed_id
 ?int_ext_identifier : identifier
                     | ext_identifier
                     | lambda_expression
@@ -264,16 +262,21 @@ arithmetic_operation : term                          -> sing_op
 term : factor          -> sing_term
      | term "*" factor -> mul_term
      | term "/" factor -> div_term
-factor : exponent             -> sing_factor
-       | factor POW exponent -> pow_factor
+// "**" binds tighter than a "-" before it and groups to the right: as in
+// Python, -x ** 2 is -(x ** 2) and 2 ** 3 ** 2 is 2 ** (3 ** 2)
+factor : power      -> sing_factor
+       | "-" factor -> neg_factor
+?power : exponent
+       | exponent POW factor -> pow_factor
 POW : "**"
-?exponent : literal | function_application | signed_int_ext_identifier | "(" argument ")"
+?exponent : literal | function_application | int_ext_identifier | "(" argument ")"
 
 fact : head_predicate
-constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | ext_identifier))* ")"
+constant_predicate : identifier "(" constant_argument ("," constant_argument)* ")"
                    | identifier "(" ")"
                    | identifier
 
+?constant_argument : literal | ext_identifier | "-" number -> neg_factor
 ?literal : number | text | iri | tuple_literal | logical_constant
 
 // After "((y" the parser reads a parenthesised formula and cannot turn back at
@@ -307,9 +310,7 @@ SINGLE_QUOTE : "'"
 
 ?number : integer | float
 ?integer : INT     -> pos_int
-         | "-" INT -> neg_int
 ?float : FLOAT     -> pos_float
-       | "-" FLOAT -> neg_float
 
 logical_constant : FALSE | TRUE
 TRUE             : "True" | "\u22A4"
@@ -1026,12 +1027,6 @@ class DatalogTransformer(Transformer):
 
         return FunctionApplication(f, args=ast[1] if len(ast) > 1 else None)
 
-    def minus_signed_id(self, ast):
-        return Constant(mul)(Constant(-1), ast[0])
-
-    def signed_int_ext_identifier(self, ast):
-        return ast[0]
-
     def lambda_expression(self, ast):
         return Lambda(ast[0], ast[1])
 
@@ -1128,6 +1123,11 @@ class DatalogTransformer(Transformer):
         else:
             return 0
 
+    def neg_factor(self, ast):
+        if isinstance(ast[0], Constant):
+            return Constant(0 - ast[0].value)
+        return Constant(mul)(Constant(-1), ast[0])
+
     def pow_factor(self, ast):
         if len(ast) == 1:
             if isinstance(ast[0], Expression):
@@ -1200,14 +1200,8 @@ class DatalogTransformer(Transformer):
     def pos_int(self, ast):
         return Constant(int((ast[0]).value))
 
-    def neg_int(self, ast):
-        return Constant(0 - int((ast[0]).value))
-
     def pos_float(self, ast):
         return Constant(float((ast[0]).value))
-
-    def neg_float(self, ast):
-        return Constant(0 - float((ast[0]).value))
 
     def _default(self, ast):
         return ast
