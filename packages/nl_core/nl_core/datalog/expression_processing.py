@@ -912,20 +912,16 @@ class FreshenFreeVariables(PatternWalker):
     """
     Rename apart the variables of a rule, those of its head included, so
     that unifying its head with a query does not mix them with the query's.
+    Fresh variables are renamed too: a rule that the frontend adds may
+    have only fresh variables, which the query already has.
     """
 
-    @add_match(
-        Implication(FunctionApplication, ...),
-        lambda implication: any(
-            not var.is_fresh for var in rule_variables(implication)
-        ),
-    )
+    @add_match(Implication(FunctionApplication, ...))
     def implication_with_free_variables(self, implication):
         replacements = {
             var: Symbol.fresh() for var in rule_variables(implication)
         }
-        implication = ReplaceExpressionWalker(replacements).walk(implication)
-        return self.walk(implication)
+        return ReplaceExpressionWalker(replacements).walk(implication)
 
 
 def flatten_query(query, program, opaque=frozenset()):

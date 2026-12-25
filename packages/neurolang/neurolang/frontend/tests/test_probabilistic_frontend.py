@@ -4355,3 +4355,91 @@ def test_negated_group_beside_a_probability():
     )
 
     assert {tuple(row) for row in res} == {(0, 0.5), (1, 1.0)}
+
+
+@pytest.mark.parametrize(
+    "condition", ["g == 'A' | g > 'B'", "g > 'B' | g == 'A'"]
+)
+def test_prob_over_an_equality_or_a_comparison(condition):
+    """The disjunct ``g == 'A'`` has no atom: its tuple is certain, in the
+    union with the rows of the other disjunct."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "A"), (.4, "B"), (.8, "C")], name="t"
+    )
+
+    per_row = nl.execute_datalog_program(
+        f"ans(g, p) :- PROB[t(g), ({condition})] = p."
+    )
+    count = nl.execute_datalog_program(
+        f"ans(p) :- PROB[COUNT(g) >= 2 | t(g), ({condition})] = p."
+    )
+
+    assert sorted(g for g, _ in per_row) == ["A", "C"]
+    assert_almost_equal(per_row, {("A", .5), ("C", .8)})
+    assert_almost_equal(count, {(.4,)})
+
+
+def test_recursive_prob_over_an_equality_or_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.5, "b", "c"), (.5, "c", "d")], name="edge"
+    )
+
+    res = nl.execute_datalog_program(
+        "reach(x) :- edge('a', x).\n"
+        "reach(y) :- reach(x), edge(x, y), (x == 'b' | x > 'b').\n"
+        "ans(y, p) :- PROB[reach(y)] = p."
+    )
+
+    assert sorted(y for y, _ in res) == ["b", "c", "d"]
+    assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
+
+
+def test_count_over_a_disjunction_guarded_by_another_variable():
+    """The rule of the disjunction has a variable, ``u``, that its head
+    does not have, renamed apart in each copy that COUNT makes."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "u"), (.4, "b", "u"), (.8, "c", "v")], name="rs"
+    )
+
+    res = nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(y) >= 2 | rs(y, u), (y == 'a' | y > 'a')] = p."
+    )
+
+    assert_almost_equal(res, {(.6,)})
+
+
+def test_join_with_a_disjunction_left_with_constants_only():
+    """The disjunct of the two choices is always false: the disjunction is
+    then the relation of ``x == 'a'``, joined with the other atoms."""
+    r = {"a": .5, "b": .6, "c": .7}
+    s = {("a", "u"): .5, ("b", "v"): .6, ("c", "u"): .7}
+    t = {"u": .8, "v": .9}
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(.5, "a"), (.3, "b"), (.2, "c")], name="c"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, k) for k, p in r.items()], name="r"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *k) for k, p in s.items()], name="s"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, k) for k, p in t.items()], name="t"
+    )
+
+    res = nl.execute_datalog_program(
+        "ans(x, p) :- PROB[c(x), (c('a'), c('b') | x == 'a'), "
+        "r(z), s(z, v), t(v)] = p."
+    )
+
+    # c picks 'a', and some chain r(z), s(z, v), t(v) holds: each value of
+    # v has its own facts of r and s
+    no_chain_u = 1 - t["u"] * (
+        1 - (1 - r["a"] * s["a", "u"]) * (1 - r["c"] * s["c", "u"])
+    )
+    no_chain_v = 1 - t["v"] * r["b"] * s["b", "v"]
+    assert_almost_equal(res, {("a", .5 * (1 - no_chain_u * no_chain_v))})
