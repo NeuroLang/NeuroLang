@@ -3,7 +3,9 @@ from operator import add, eq, lt, mul, pow, sub, truediv
 import pytest
 
 
+from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic.transformations import RemoveTrivialOperationsMixin
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_expr.expressions import (
@@ -1137,6 +1139,29 @@ def test_negation_sign():
 
     assert parser('C(x) :- A(x), \N{NOT SIGN}B(x)') == expected
     assert parser('C(x) :- A(x), \N{NOT SIGN}(B(x))') == expected
+
+
+class _WithoutTrivialOperations(
+    RemoveTrivialOperationsMixin, ExpressionWalker
+):
+    """(φ) is φ, also where the parser reads it as ⋀(φ)."""
+
+
+@pytest.mark.parametrize("comparison", [
+    "x > 1", "x != y", "x - y > 1", "x == y - z - 1", "x - 1 == y",
+    "x * y + z <= 0", "f(x) >= y", "x == 'a'", "'a' == x",
+])
+@pytest.mark.parametrize("body", [
+    "a(x, y, z), {}", "{}, a(x, y, z)", "a(x, y, z) & {}",
+    "a(x, y, z), exists(w; b(w), {})",
+])
+def test_comparison_without_parentheses(body, comparison):
+    bare, parenthesised = (
+        _WithoutTrivialOperations().walk(parser("c(x) :- " + body.format(c)))
+        for c in (comparison, f"({comparison})")
+    )
+
+    assert bare == parenthesised
 
 
 def test_disjunction_conditioned():

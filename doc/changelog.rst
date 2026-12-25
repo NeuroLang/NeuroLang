@@ -117,6 +117,8 @@ Unreleased
 
 **New features:**
 
+- A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
+  They are still needed after ``~`` and on a side of the ``//`` of a rule.
 - Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
   ``y`` and ``z`` the elements of the pairs; other values do not match. With
   its variables bound, a tuple is built, also in the head of a rule. In a

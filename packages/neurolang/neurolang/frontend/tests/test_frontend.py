@@ -783,10 +783,10 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     B(x,y) :- 
     """
     )
-    expected = {'Signs': {'values': {'∃', '@', '('}},
-                'Numbers': {'values': set()},
+    expected = {'Signs': {'values': {'∃', '@', '(', '...'}},
+                'Numbers': {'values': {'<float>', '<integer>'}},
                 'Text': {'values': set()},
-                'Operators': {'values': {'¬', '~'}},
+                'Operators': {'values': {'¬', '~', '-'}},
                 'Cmd_identifier': {'values': set()},
                 'Functions': {'values': {'lambda'}},
                 'Identifier_regexp': {'values': set()},
@@ -805,7 +805,8 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
                 'Python string': {'values': set()},
                 'Strings': {'values': {'<cmd_identifier>',
                                        '<identifier_regexp>',
-                                       '<iri>'}},
+                                       '<iri>',
+                                       '<text>'}},
                 'commands': {'values': set()},
                 'functions': {'values': set()},
                 'base symbols': {'values': set()},

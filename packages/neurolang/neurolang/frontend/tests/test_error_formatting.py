@@ -46,12 +46,18 @@ def _format_parse_error(code, language):
         ("Datalog", "SELECT x FROM R", "not SQL", "ans(x) :- R(x)"),
         (
             "Datalog", "ans(x) :- R(x) WHERE x > 0", "with WHERE",
-            "ans(x) :- R(x), (x > 0)",
+            "ans(x) :- R(x), x > 0",
         ),
         (
             "Datalog", "ans(x) :- R(x), not S(x)", "Use '~'",
             "ans(x) :- R(x), ~S(x)",
         ),
+        ("Datalog", "ans(x) :- R(x), ~x > 0", "parentheses",
+         "ans(x) :- R(x), ~(x > 0)"),
+        ("Datalog", "q(x) :- R(x) // x > 0", "parentheses",
+         "q(x) :- R(x) // (x > 0)"),
+        ("Datalog", "q(x) :- x > 0 // R(x)", "parentheses",
+         "q(x) :- (x > 0) // R(x)"),
     ],
 )
 def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):
@@ -73,9 +79,14 @@ def test_valid_syntax_formerly_flagged_by_hints(language, code):
     PARSERS[language](code)
 
 
+def test_the_slashes_of_an_iri_are_not_a_condition():
+    out = _format_parse_error("ans(x) :- <http://a.org/p>(x) y", "Datalog")
+    assert "A comparison after" not in out
+
+
 def test_a_tuple_is_reported_with_the_parenthesis_of_the_program():
     out = _format_parse_error(
-        "ans(x) :- t(x), (a(y), b(y)) == x", "Datalog"
+        "ans(x) :- t(x), ~(a(y), b(y)) == x", "Datalog"
     )
     assert "Found: '('" in out
     assert "\N{LEFT WHITE PARENTHESIS}" not in out

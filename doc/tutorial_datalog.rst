@@ -152,13 +152,14 @@ than ``|``, and parentheses group:
 
 stands for three rules, one per disjunct.  Each disjunct must bind the
 variables of the head, and those of its negated atoms.  ``a(x), b(x) | c(x)``
-is ``(a(x), b(x)) | c(x)``.  Inside parentheses a comparison is a
-formula of its own, so that values are alternatives of a variable::
+is ``(a(x), b(x)) | c(x)``.  A comparison is a formula of its own, so that
+values are alternatives of a variable::
 
     ans(i, t) :- cogat_term(i, t), (t == 'motor execution' | t == 'motor planning')
 
-and ``b(x), (a(x) | x < 3)`` is ``b(x), (a(x) | (x < 3))``; outside
-parentheses a comparison keeps its own: ``b(x), (x < 3)``.
+It is written in a body with or without parentheses: ``b(x), x < 3`` is
+``b(x), (x < 3)``.  Parentheses are needed after ``~``, as in ``~(x < 3)``,
+and on a side of the ``//`` of a rule, as in ``a(x) // (x < 3)``.
 
 .. note::
 
@@ -247,8 +248,7 @@ Constants are written inline:
 
 String literals use single quotes ``'...'``.  Numeric constants are written
 directly: ``42``, ``3.14``.  The ``==`` operator tests equality and works for
-both strings and numbers (see Part 8 for more comparisons).  Comparisons in a
-rule body must be enclosed in parentheses.
+both strings and numbers (see Part 8 for more comparisons).
 
 
 .. _datalog-doc-comments:
@@ -1003,9 +1003,8 @@ Datalog rules support arithmetic expressions with ``+``, ``-``, ``*``,
 
     (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
 
-Parentheses control grouping, and the whole comparison is itself enclosed in
-parentheses.  The ``==`` operator binds the result of the expression to the
-variable on the left.
+Parentheses control grouping.  The ``==`` operator binds the result of the
+expression to the variable on the left.
 
 7.2 The Complete Bayes Factor Rule
 ------------------------------------
@@ -1049,8 +1048,7 @@ the browser, a click on the column's header does it.
 --------------------------------
 
 The ``(r == 'R G oc temp lat fusifor')`` filter uses the equality comparison
-operator.  Text Datalog supports the full comparison suite (always written
-between parentheses in a rule body):
+operator.  Text Datalog supports the full comparison suite:
 
 ========= =================
 Operator  Meaning

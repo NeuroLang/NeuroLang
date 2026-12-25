@@ -695,6 +695,17 @@ def test_probabilistic_tuple_on_the_left_of_a_comparison(comparison, holds):
     )
 
 
+def test_tuple_on_the_left_of_a_comparison_after_such_that():
+    """``st (`` opens a tuple, not the arguments of a call."""
+    nl = engine_for_left_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- t(x), exists(y st (y, 'b') == x, v(y))"
+    )
+
+    assert {tuple(row) for row in res} == {(T[0],)}
+
+
 @pytest.mark.parametrize(
     "comparison",
     ["((y & 'b') == x)", "((y, 'b') < x)", "((y, y < 'b') == x)"],
