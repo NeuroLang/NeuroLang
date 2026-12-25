@@ -23,6 +23,7 @@ from nl_expr.exceptions import (
     UnexpectedExpressionError,
 )
 from nl_expr.expression_walker import (
+    ExpressionBasicEvaluator,
     PatternWalker,
     ReplaceExpressionsByValues,
     ReplaceExpressionWalker,
@@ -58,7 +59,11 @@ from nl_expr.logic.transformations import (
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
-from .exceptions import DistributionDoesNotSumToOneError
+from .exceptions import (
+    DistributionDoesNotSumToOneError,
+    MalformedProbabilisticTupleError,
+    RepeatedTuplesInProbabilisticRelationError,
+)
 from .expressions import (
     PROB,
     ProbabilisticChoice,
@@ -134,8 +139,9 @@ def const_or_symb_as_python_type(exp):
 
 
 def probabilistic_fact_tuples(pfacts):
+    evaluate = ExpressionBasicEvaluator().walk
     return [
-        (const_or_symb_as_python_type(pf.consequent.probability),)
+        (const_or_symb_as_python_type(evaluate(pf.consequent.probability)),)
         + tuple(
             const_or_symb_as_python_type(arg)
             for arg in pf.consequent.body.args
@@ -200,6 +206,58 @@ def check_probabilistic_choice_set_probabilities_sum_to_one(ra_set):
         raise DistributionDoesNotSumToOneError(
             "Probability labels of a probabilistic choice should sum to 1. "
             f"Got {probs_sum} instead."
+        )
+
+
+def check_probabilities(pred_symb, ra_set, unique=True):
+    """
+    Check that the first column of the set of tuples `ra_set` of `pred_symb`
+    holds probabilities: values in [0, 1], up to rounding, and no NaN; and,
+    if `unique`, a single one for each tuple of the other columns.
+
+    Raises
+    ------
+    MalformedProbabilisticTupleError
+        If one is not.
+    RepeatedTuplesInProbabilisticRelationError
+        If a tuple has several.
+
+    """
+    values = numpy.asarray(ra_set.unique_values(0), dtype=float)
+    # 1 + p, as the tolerance is relative and none is left around p = 0
+    invalid = values[
+        ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))
+    ]
+    if len(invalid) > 0:
+        raise MalformedProbabilisticTupleError(
+            f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "
+            "a probability is between 0 and 1."
+        )
+    if unique:
+        _check_tuple_prob_unicity(pred_symb, ra_set)
+
+
+def _check_tuple_prob_unicity(pred_symb, ra_set):
+    length = len(ra_set)
+    proj_cols = list(ra_set.columns)[1:]
+    # without columns, there is a single tuple, ()
+    length_without_probs = (
+        len(ra_set.projection(*proj_cols)) if proj_cols else min(length, 1)
+    )
+    if length_without_probs != length:
+        n_repeated_tuples = length - length_without_probs
+        rows = ra_set.as_pandas_dataframe().iloc[:, 1:]
+        repeated = next(
+            rows[rows.duplicated()].itertuples(index=False, name=None)
+        ) if proj_cols else ()
+        raise RepeatedTuplesInProbabilisticRelationError(
+            n_repeated_tuples,
+            length,
+            f"`{pred_symb.name}` has the tuple {repeated} with several "
+            f"probabilities ({n_repeated_tuples} tuple repetitions, out of "
+            f"{length} total tuples). If a rule gives them, aggregate them "
+            "in its head: max(w) or mean(w) for a probability w, sum(w) in "
+            "a choice.",
         )
 
 

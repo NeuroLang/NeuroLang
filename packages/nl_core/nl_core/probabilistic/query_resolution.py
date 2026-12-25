@@ -1,6 +1,7 @@
 import logging
 import operator
 import typing
+from functools import partial
 from typing import AbstractSet, Tuple
 
 from ..datalog.aggregation import is_builtin_aggregation_functor
@@ -65,9 +66,9 @@ from ..relational_algebra_provenance import (
     ProvenanceAlgebraSet
 )
 from .cplogic.program import CPLogicProgram
-from .exceptions import RepeatedTuplesInProbabilisticRelationError
 from .expression_processing import (
     build_probabilistic_fact_set,
+    check_probabilities,
     construct_within_language_succ_result,
     is_query_based_probpredicate,
     is_within_language_prob_query,
@@ -179,6 +180,20 @@ def empty_succ_answer(query):
             NamedRelationalAlgebraFrozenSet(("_p_",) + head_var_names)
         ),
         str2columnstr_constant("_p_"),
+    )
+
+
+def certain_succ_answer():
+    """The SUCC answer of a query true in every possible world: the empty
+    tuple, with probability 1."""
+    probability_column = Symbol.fresh().name
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet(
+                (probability_column,), [(1.0,)]
+            )
+        ),
+        str2columnstr_constant(probability_column),
     )
 
 
@@ -488,28 +503,12 @@ def _add_to_probabilistic_program(
             ).value
         elif impl.antecedent.functor in det_edb:
             ra_set = det_edb[impl.antecedent.functor].value
-            if check_qbased_pfact_tuple_unicity:
-                _check_tuple_prob_unicity(ra_set)
         else:
             ra_set = WrappedRelationalAlgebraFrozenSet.dum()
     add_fun(pred_symb, ra_set.unwrap())
-
-
-def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
-    length = len(ra_set)
-    proj_cols = list(ra_set.columns)[1:]
-    length_without_probs = len(ra_set.projection(*proj_cols))
-    if length_without_probs != length:
-        n_repeated_tuples = length - length_without_probs
-        raise RepeatedTuplesInProbabilisticRelationError(
-            n_repeated_tuples,
-            length,
-            "Some tuples have multiple probability labels. "
-            f"Found {n_repeated_tuples} tuple repetitions, out of "
-            f"{length} total tuples. If your query-based probabilistic fact "
-            "leads to multiple probabilities for the same tuple, you might "
-            "want to consider aggregating these probabilities by taking their "
-            "maximum or average.",
+    if isinstance(expr, Union):
+        check_probabilities(
+            pred_symb, ra_set, unique=check_qbased_pfact_tuple_unicity
         )
 
 
@@ -529,8 +528,13 @@ def build_probabilistic_program(
         cpl.symbol_table[symbol] = function
     db_to_add_fun = [
         (det_edb, cpl.add_extensional_predicate_from_tuples),
-        (pfact_db, cpl.add_probabilistic_facts_from_tuples),
-        (pchoice_edb, cpl.add_probabilistic_choice_from_tuples),
+        # checked when added to the engine's program, not at each query
+        (pfact_db, partial(
+            cpl.add_probabilistic_facts_from_tuples, check=False
+        )),
+        (pchoice_edb, partial(
+            cpl.add_probabilistic_choice_from_tuples, check=False
+        )),
     ]
     for database, add_fun in db_to_add_fun:
         for pred_symb, expr in database.items():

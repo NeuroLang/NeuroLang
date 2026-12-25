@@ -2,7 +2,7 @@
 solvers give the probabilities of an enumeration of the possible worlds."""
 import operator
 from collections import Counter
-from itertools import product
+from itertools import combinations, product
 from math import prod
 from random import Random
 
@@ -11,7 +11,6 @@ import pytest
 from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 
-from neurolang import relational_algebra_provenance as rap
 from neurolang.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
@@ -35,11 +34,20 @@ LIFTED = {
 
 
 @pytest.fixture
-def without_inclusion_exclusion(monkeypatch):
-    """Conjunctions are left to `conjunction_sharing_rows_plan`."""
-    monkeypatch.setitem(
-        config["PROBABILISTIC_SOLVER"], "max_expansion_terms", "1"
+def inclusion_exclusion_sizes(monkeypatch):
+    """The number of clauses of each conjunction that inclusion-exclusion
+    plans."""
+    sizes = []
+    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
+
+    def spy(expression, symbol_table):
+        sizes.append(len(expression.formulas))
+        return inclusion_exclusion(expression, symbol_table)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
     )
+    return sizes
 
 
 def _solve(facts, program, tuples=None, solvers=LIFTED):
@@ -82,9 +90,10 @@ def _facts(seed, **positions):
     }
 
 
-def _evidence(world, gene):
+def _evidence(world, gene, *tag):
     return any(
-        (d, gene) in world["te"] and (d,) in world["dr"] for d in DATASETS
+        (d, gene, *tag) in world["te"] and (d,) in world["dr"]
+        for d in DATASETS
     )
 
 
@@ -94,7 +103,7 @@ CHOSEN = {"chosen": [(g,) for g in GENES]}
 
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("genes", [GENES[:2], GENES])
-def test_all_of_the_events(genes, seed, without_inclusion_exclusion):
+def test_all_of_the_events(genes, seed):
     facts = _facts(seed, te=(DATASETS, GENES), dr=(DATASETS,))
     program = EVIDENCE + "ans(p) :- PROB[" + ", ".join(
         f"ev('{g}')" for g in genes
@@ -115,7 +124,7 @@ def test_at_least_k_of_the_events(k, seed):
     ))
     result = _solve(
         facts,
-        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} | chosen(g), ev(g)] = p.",
+        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} // chosen(g), ev(g)] = p.",
         CHOSEN
     )
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
@@ -128,13 +137,11 @@ def test_at_least_k_of_the_events(k, seed):
         lambda world, t: _tagged(world, "a", t) and _tagged(world, "b", t)
     ),
     (
-        "COUNT(g) >= 2 | chosen(g), ev(g, t)",
+        "COUNT(g) >= 2 // chosen(g), ev(g, t)",
         lambda world, t: sum(_tagged(world, g, t) for g in GENES[:2]) >= 2
     ),
 ])
-def test_events_of_each_answer(
-    event, holds, seed, without_inclusion_exclusion
-):
+def test_events_of_each_answer(event, holds, seed):
     """The events are grouped by the answer variable, which the shared rows
     have in one relation and not in the other."""
     facts = _facts(
@@ -161,9 +168,7 @@ def _tagged(world, gene, tag):
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_events_of_different_relations_with_other_variables(
-    seed, without_inclusion_exclusion
-):
+def test_events_of_different_relations_with_other_variables(seed):
     """Each event has its own relations, one with a variable projected, and
     the deterministic atom of the shared rows restricts the datasets."""
     facts = _facts(
@@ -192,13 +197,13 @@ def test_events_of_different_relations_with_other_variables(
 @pytest.mark.parametrize("program", [
     # another conjunct shares the rows
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g), dr(e)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g), dr(e)] = p.",
     # no variable is in every uncertain atom
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
     # nothing bounds the number of events
     "ev(g) :- te(d, g), dr(d).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // ev(g)] = p.",
 ])
 def test_declined(program):
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
@@ -235,7 +240,7 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     result = _solve(
         facts,
         f"ev(g) :- {body}.\n"
-        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
         {
             "chosen": [("a",), ("b",)], "kk": [("2",)],
             "bl": [("d1", "a")], "topic": [("t",), ("u",)],
@@ -249,32 +254,43 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     assert result == pytest.approx(expected)
 
 
-def test_small_conjunction_uses_inclusion_exclusion(monkeypatch):
-    lifted = []
-    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
-
-    def spy(expression, symbol_table):
-        lifted.append(len(expression.formulas))
-        return inclusion_exclusion(expression, symbol_table)
-
-    monkeypatch.setattr(
-        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
-    )
-    monkeypatch.delattr(rap, "SharedRowsProjection")
-    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
-    result = _solve(
-        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), ev('b')] = p."
-    )
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("n", range(2, 9))
+def test_all_of_n_events(n, seed, inclusion_exclusion_sizes):
+    """Without inclusion-exclusion, whatever their number."""
+    genes = [f"g{i}" for i in range(n)]
+    facts = _facts(seed, te=(DATASETS, genes), dr=(DATASETS,))
+    result = _solve(facts, EVIDENCE + "ans(p) :- PROB[" + ", ".join(
+        f"ev('{g}')" for g in genes
+    ) + "] = p.")
     expected = _enumerate(facts, lambda world: [()] * all(
-        _evidence(world, g) for g in GENES[:2]
+        _evidence(world, g) for g in genes
     ))
-    assert lifted == [2]
+    assert inclusion_exclusion_sizes == []
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+def test_inclusion_exclusion_when_events_share_different_rows(
+    inclusion_exclusion_sizes
+):
+    """The last two events also share `qr`, which the first does not have:
+    the shared rows, tried first, decline."""
+    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), qr=(DATASETS,))
+    result = _solve(
+        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), exists(d; te(d, 'b'), "
+        "dr(d), qr(d)), exists(d; te(d, 'c'), dr(d), qr(d))] = p."
+    )
+    expected = _enumerate(facts, lambda world: [()] * (
+        _evidence(world, "a") and all(any(
+            (d, g) in world["te"] and (d,) in world["dr"] and
+            (d,) in world["qr"] for d in DATASETS
+        ) for g in "bc")
+    ))
+    assert inclusion_exclusion_sizes == [3]
     assert result == pytest.approx(expected)
 
 
-def test_events_that_inclusion_exclusion_declines():
-    """A normal form of a term of inclusion-exclusion on these four events
-    is over `max_expansion_terms`."""
+def test_events_sharing_two_relations():
     genes = ("a", "b", "c", "e")
     facts = _facts(0, te=(DATASETS, genes), dr=(DATASETS,), rt=(DATASETS,))
     program = "ev(g) :- te(d, g), dr(d), rt(d).\n" + "ans(p) :- PROB[" + (
@@ -289,6 +305,105 @@ def test_events_that_inclusion_exclusion_declines():
     assert _solve(facts, program) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("merged", ["0", "3"])
+@pytest.mark.parametrize("event", [
+    "ev('a', t), ev('b', t), ev('c', t)", "COUNT(g) >= 2 // chosen(g), ev(g, t)"
+])
+def test_many_shared_rows(event, merged, monkeypatch):
+    """The rows of the answers, from 1 to 40 each, merged by pairs or added
+    one at a time, give the inclusion-exclusion on the sets of genes."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
+    )
+    random = Random(0)
+    dr = {d: random.uniform(.05, .2) for d in range(40)}
+    te = {
+        (d, g, t): random.uniform(.1, .9)
+        for t in (1, 2, 3, 7, 40) for d in range(t) for g in GENES
+        if d == 0 or random.random() < .8
+    }
+
+    def none_of(genes, t):
+        return prod(
+            1 - p * (1 - prod(1 - te.get((d, g, t), 0) for g in genes))
+            for d, p in dr.items()
+        )
+
+    def all_of(genes, t):
+        return sum(
+            (-1) ** r * none_of(part, t) for r in range(len(genes) + 1)
+            for part in combinations(genes, r)
+        )
+
+    def probability(t):
+        if event.startswith("ev"):
+            return all_of(GENES, t)
+        return sum(
+            all_of(pair, t) for pair in combinations(GENES, 2)
+        ) - 2 * all_of(GENES, t)
+
+    result = _solve(
+        {
+            "te": [(p,) + row for row, p in te.items()],
+            "dr": [(p, d) for d, p in dr.items()],
+        },
+        "ev(g, t) :- te(d, g, t), dr(d).\n"
+        f"ans(t, p) :- PROB[{event}] = p.", CHOSEN
+    )
+    assert result == pytest.approx(
+        {(t,): probability(t) for t in (1, 2, 3, 7, 40)}
+    )
+
+
+@pytest.mark.parametrize("merged", ["0", "4"])
+def test_answers_with_different_events(merged, monkeypatch):
+    """Each answer has its own genes among the four of all of them, one
+    answer having fewer than the two counted."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
+    )
+    random = Random(0)
+    dr = [(random.uniform(.1, .9), d) for d in DATASETS]
+    genes = [("a", "b"), ("c",), ("b", "c", "e"), ("a", "e")]
+    te = [
+        [(random.uniform(.1, .9), d, g) for g in own for d in DATASETS]
+        for own in genes
+    ]
+    # Enough answers for the 3 ** 4 rows of the plans that merging needs.
+    answers = range(44)
+    result = _solve(
+        {"te": [row + (t,) for t in answers for row in te[t % 4]], "dr": dr},
+        "ev(g, t) :- te(d, g, t), dr(d).\n"
+        "ans(t, p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g, t)] = p.",
+        {"chosen": [(g,) for g in "abce"]}
+    )
+    expected = [
+        _enumerate({"te": rows, "dr": dr}, lambda world: [()] * (
+            sum(_evidence(world, g) for g in own) >= 2
+        )).get((), 0)
+        for own, rows in zip(genes, te)
+    ]
+    assert {t: result.get((t,), 0) for t in answers} == pytest.approx(
+        {t: expected[t % 4] for t in answers}
+    )
+
+
+@pytest.mark.parametrize("probability, gene", [
+    (1.0000000000000002, "b"), (1., None)
+])
+def test_probability_rounded_above_one_or_null_event(probability, gene):
+    facts = {
+        "te": [(probability, "d1", "a"), (.5, "d1", gene)],
+        "dr": [(.5, "d1")]
+    }
+    result = _solve(
+        facts, EVIDENCE +
+        "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
+        {"chosen": [("a",), (gene,)]}
+    )
+    assert result == {(): pytest.approx(.25)}
+
+
 def test_declined_above_the_configured_number_of_events(monkeypatch):
     monkeypatch.setitem(
         config["PROBABILISTIC_SOLVER"], "max_events_sharing_rows", "2"
@@ -297,13 +412,13 @@ def test_declined_above_the_configured_number_of_events(monkeypatch):
     with pytest.raises(NonLiftableException):
         _solve(
             facts, EVIDENCE +
-            "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.", CHOSEN
+            "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.", CHOSEN
         )
 
 
 @pytest.mark.parametrize("event", [
     ", ".join(f"ev('g{i}')" for i in range(12)),
-    "COUNT(g) >= 12 | chosen(g), ev(g)"
+    "COUNT(g) >= 12 // chosen(g), ev(g)"
 ])
 def test_many_events(event):
     """Twelve events in two datasets: P[all] is the sum on the sets of
@@ -327,7 +442,7 @@ def _rule_per_value(values, comparison, k):
     rules = "".join(
         f"v({c}) :- te(d{i}, {c}), dr(d{i}).\n" for i, c in enumerate(values)
     )
-    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p."
 
 
 def _rule_per_equality(values, comparison, k):
@@ -335,13 +450,13 @@ def _rule_per_equality(values, comparison, k):
         f"v(g{i}) :- te(d, g{i}), dr(d), (g{i} == {c}).\n"
         for i, c in enumerate(values)
     )
-    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p."
 
 
 def _disjunction_of_values(values, comparison, k):
     event = " | ".join(f"g == {c}" for c in values)
     return (
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | "
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // "
         f"te(d, g), dr(d), ({event})] = p."
     )
 
@@ -418,7 +533,7 @@ def test_count_of_listed_values_given_an_event():
         facts,
         "".join(
             f"v(h, '{g}') :- te(h, '{g}'), dr(h).\n" for g in GENES
-        ) + "ans(h, p) :- PROB[COUNT(g) >= 2 | v(h, g) // tg(h)] = p."
+        ) + "ans(h, p) :- PROB[COUNT(g) >= 2 // v(h, g) // tg(h)] = p."
     )
     assert result == pytest.approx({
         (d,): joint.get((d,), 0) / p for p, d in facts["tg"]
@@ -437,14 +552,14 @@ def test_rules_which_differ_in_more_than_a_constant():
         facts,
         "v('a') :- te('d1', 'a').\nv('b') :- rt('d3').\n"
         "v('b') :- te(d, 'a'), dr(d).\n"
-        "ans(p) :- PROB[COUNT(g) >= 2 | v(g)] = p."
+        "ans(p) :- PROB[COUNT(g) >= 2 // v(g)] = p."
     )
     assert result[()] == pytest.approx(expected[()])
 
 
 @pytest.mark.parametrize("event, holds", [
     ("v(g), tg(g)", lambda count: count >= 1),
-    ("COUNT(g) >= 2 | v(g), tg(g)", lambda count: count >= 2),
+    ("COUNT(g) >= 2 // v(g), tg(g)", lambda count: count >= 2),
 ])
 def test_values_lifted_only_apart(event, holds):
     """With one rule for both values these are refused: the rules as
@@ -480,7 +595,7 @@ def test_count_of_rules_with_a_negated_certain_relation(
         facts,
         "v('A') :- e(d, 'A'), r(d), ~b(d, 'A').\n"
         "v('B') :- e(d, 'B'), r(d), ~b(d, 'B').\n"
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p.",
         {"b": certain}, solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
@@ -503,7 +618,7 @@ def test_count_when_only_some_rules_merge(comparison, k, seed):
         facts,
         "v('a') :- te(d, 'a'), dr(d).\nv('b') :- te(d, 'b'), dr(d).\n"
         "v('d') :- sc('d').\n"
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
@@ -518,7 +633,6 @@ def test_partly_merged_program_within_the_bound():
     facts = _facts(
         0, sc=(GENES[:2],), rt=(GENES[:2],), te=(DATASETS, DATASETS)
     )
-    facts["te"].append((.5, "d1", "d1"))
     result = _solve(
         facts,
         "v('a') :- sc('a'), tg(h), te(h, h).\n"
@@ -544,7 +658,7 @@ def test_partly_merged_program_above_the_bound():
             "v('a') :- sc('a'), rt('a').\n"
             "v('c') :- sc('c'), rt('c').\n"
             "v('b') :- te('b', 'b').\n"
-            "ans(p) :- PROB[COUNT(g) >= 3 | v(g)] = p."
+            "ans(p) :- PROB[COUNT(g) >= 3 // v(g)] = p."
         )
 
 
@@ -558,7 +672,7 @@ def test_partly_merged_program_too_large_to_shatter():
     result = _solve(
         facts,
         "".join(f"v('{g}') :- r(h), e(d, '{g}').\n" for g in genes)
-        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 | v(g)] = p.",
+        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 // v(g)] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * (sum(
@@ -578,7 +692,7 @@ def test_count_of_rules_with_two_constants_in_the_head(comparison, k):
         "".join(
             f"v('{g}', '{h}') :- te(d, '{g}'), dr(d).\n"
             for g, h in product(GENES[:2], "ab")
-        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g, 'a')] = p.",
+        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g, 'a')] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](

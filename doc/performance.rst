@@ -90,6 +90,12 @@ The main sections are:
         up on lifting earlier; the default stack is then no slower than
         model counting.  See :doc:`probabilistic_lifting`.
 
+    ``max_events_merged_by_pairs`` (6)
+        Not a limit, but the choice of an algorithm: up to this number of
+        events sharing uncertain rows, many such rows are merged by array
+        operations, and otherwise added one at a time.  The probabilities
+        are the same.  See :ref:`events sharing rows <shared-rows>`.
+
     ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
         Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
         of its query, and the greatest count of a disjunction of events,
