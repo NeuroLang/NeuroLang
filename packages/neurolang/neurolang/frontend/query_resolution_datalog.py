@@ -457,7 +457,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             self.frontend_translator.walk(self._expand_resamplings(q))
             for q in queries
         ]
-        heads_and_bodies = [(q.head.arguments, q.body) for q in queries]
+        heads_and_bodies = [
+            (self._head_terms(q.head.arguments), q.body) for q in queries
+        ]
         for head, body in heads_and_bodies:
             self._check_query_head(head, body)
         if show_ra:
@@ -755,6 +757,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
+        if isinstance(head, tuple):
+            head = self._head_terms(head)
         self._check_query_head(head, predicate)
 
         solution_set, functor_orig = self._execute_query(
@@ -770,6 +774,12 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             return not (dry_run or show_ra) and len(solution_set) > 0
         else:
             return solution_set
+
+    def _head_terms(self, head):
+        """Return the terms of the *head* of a query, a tuple, as front-end
+        expressions, its constants, as ``'a'``, among them."""
+        atom = self.new_symbol()(*head)
+        return tuple(fe.Expression(self, t) for t in atom.expression.args)
 
     @staticmethod
     def _check_query_head(head, predicate) -> None:
