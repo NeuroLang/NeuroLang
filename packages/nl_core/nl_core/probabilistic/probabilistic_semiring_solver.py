@@ -14,6 +14,7 @@ from ..relational_algebra import (
     NumberColumns,
     Projection,
     RelationalAlgebraSolver,
+    Selection,
     int2columnint_constant,
     str2columnstr_constant
 )
@@ -74,6 +75,15 @@ class ProbSemiringSolverMixin(
                     expression.relation.relation,
                     expression.attributes
                 ))
+        )
+
+    @add_match(Selection(DeterministicFactSet, ...))
+    def push_selection_in_deterministic(self, expression):
+        # Walking a fact set without tuples gives a provenance set without
+        # columns, which the selection indexes out of range: it is returned
+        # unwalked, relying on the parent being walked again.
+        return DeterministicFactSet(
+            Selection(expression.relation.relation, expression.formula)
         )
 
     @add_match(

@@ -1038,7 +1038,7 @@ class TestProvenanceUnits:
     @pytest.mark.parametrize("statistic", [
         "PROB[reports(s, x, y, z)] = v",
         "PROB[reports(s, x, y, z) // reports(s2, x, y, z)] = v",
-        "EXPECT[1 | reports(s, x, y, z)] = v",
+        "EXPECT[1 // reports(s, x, y, z)] = v",
         "REL_RISK[reports(s, x, y, z) // reports(s2, x, y, z)] = v",
     ])
     def test_column_sorts_through_a_statistic_of_a_rule(

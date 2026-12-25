@@ -255,3 +255,26 @@ def test_own_symbols_exclude_the_enclosing_scope_and_are_read_only():
     assert a in inner
     with raises(TypeError):
         inner.own_symbols[a] = C_(3)
+
+
+def test_typed_statement_does_not_change_the_value_it_reads():
+    solver = expression_walker.TypedSymbolTableEvaluator()
+    solver.walk(expressions.Statement(S_('a'), C_[int](3)))
+    value = solver.symbol_table['a']
+
+    res = solver.walk(expressions.Statement[float](S_('b'), S_('a')))
+
+    assert res.lhs.type is float
+    assert solver.symbol_table['b'].type is float
+    assert value.type is int and solver.symbol_table['a'] is value
+    del solver.symbol_table['a']
+
+
+def test_replace_variables_keeps_the_predicate_of_an_atom():
+    b, y, R = S_('b'), S_('y'), S_('R')
+    replacer = expression_walker.ReplaceVariables({b: y})
+
+    assert replacer.walk(F_(b, (b,))) == F_(b, (y,))
+    assert replacer.walk(F_(R, (F_(b, (b,)),))) == F_(R, (F_(b, (y,)),))
+    atom = F_(b, (R,))
+    assert replacer.walk(atom) is atom

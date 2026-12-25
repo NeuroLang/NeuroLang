@@ -1,6 +1,7 @@
 """Tests for the core of the interactive REPL."""
 
 import re
+import warnings
 
 import pandas as pd
 
@@ -121,6 +122,36 @@ def test_query_result_sorted_with_cli_helpers(engine):
     assert list(app.results[0].frame["x"]) == [3, 2, 1]
     text = _output(app)
     assert text.index("3") < text.index("2") < text.index("1 ")
+
+
+def test_a_variable_projected_in_several_brackets_is_noted_once(engine):
+    """The REPL parses a query more than once: only its run tells."""
+    for name in ("seen", "found"):
+        engine.add_probabilistic_facts_from_tuples([(0.5, 1)], name=name)
+    app = _app(engine)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        app.execute_and_display(
+            "ans(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v"
+        )
+        app.handle_dot_command(".datalog")
+    assert [w for w in caught if "each its own" in str(w.message)] == []
+    assert " ".join(_output(app).split()).count("project x, each its own") == 1
+
+
+def test_each_rule_with_a_variable_projected_in_several_brackets_is_noted(
+    engine
+):
+    for name in ("seen", "found"):
+        engine.add_probabilistic_facts_from_tuples([(0.5, 1)], name=name)
+    app = _app(engine)
+    app.execute_and_display(
+        "a(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v\n"
+        "b(u, v) :- PROB[found(x)] = u, PROB[seen(x)] = v"
+    )
+    text = " ".join(_output(app).split())
+    assert "the rule for a project x" in text
+    assert "the rule for b project x" in text
 
 
 @pytest.fixture
@@ -470,6 +501,19 @@ def test_engine_examples_default_to_the_first_relation():
     assert examples["datalog"] == [
         "ans(name, region) :- destrieux(name, region)"
     ]
+
+
+def test_engine_examples_rename_a_column_named_like_its_relation(monkeypatch):
+    from neurolang_apps.utils.tui import commands
+
+    monkeypatch.setattr(
+        commands.engine_registry, "get_predicates",
+        lambda engine_name: {"study": {"columns": ["study", "year"]}},
+    )
+
+    assert commands._relation_examples("neurosynth") == {
+        "datalog": ["ans(study_, year) :- study(study_, year)"]
+    }
 
 
 def test_help_examples_match_engine_columns(small_app):

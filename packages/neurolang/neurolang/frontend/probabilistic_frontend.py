@@ -86,7 +86,6 @@ from nl_expr.config import config
 from nl_expr.exceptions import (
     NeuroLangException,
     UnsupportedQueryError,
-    UnsupportedSolverError,
     UnsupportedProgramError,
 )
 from nl_expr.expression_walker import (
@@ -162,6 +161,10 @@ from .datalog.sugar import (
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
+)
+from .datalog.sugar.tuples import (
+    DesugarTuplesMixin,
+    session_values,
 )
 from .datalog.syntax_preprocessing import (
     ProbFol2DatalogMixin,
@@ -273,6 +276,7 @@ class RegionFrontendCPLogicSolver(
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
     TranslateProbabilisticQueryMixin,
+    DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
     TranslateQueryBasedProbabilisticFactMixin,
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -318,7 +322,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             dalvi_suciu_lift.solve_marg_query,
             wmc_solve_marg_query,
         ),
-        check_qbased_pfact_tuple_unicity=False,
+        check_qbased_pfact_tuple_unicity=True,
         solver_class: Optional[Type] = None,
     ) -> "NeurolangPDL":
         """
@@ -337,6 +341,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         probabilistic_marg_solvers : Tuple[Callable], optional
             used to compute probabilistic solutions,
             by default (lifted_solve_marg_query, wmc_solve_marg_query)
+
+        check_qbased_pfact_tuple_unicity : bool, optional
+            whether a rule that gives several probabilities to a tuple is an
+            error, by default True. For facts and added tuples it always is.
 
         solver_class : Type, optional
             Custom solver class to use instead of RegionFrontendCPLogicSolver.
@@ -1209,8 +1217,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         Return the rule to solve for ``query_atom`` and its head's arguments.
 
-        When the arguments of ``query_atom`` are variables and constants,
-        not all distinct variables, the rule is a fresh one,
+        When the arguments of ``query_atom`` are not all distinct
+        variables, the rule is a fresh one,
         ``q(v) :- query_atom`` with ``v`` the variables of ``query_atom``,
         which are returned, added to the program: magic sets then restrict
         the solved rules to the constants and repeated variables of
@@ -1219,12 +1227,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         arguments are those of ``query_atom``.
         """
         args = query_atom.args
-        variables = tuple(
-            dict.fromkeys(arg for arg in args if isinstance(arg, ir.Symbol))
-        )
-        if len(variables) == len(args) or not all(
-            isinstance(arg, (ir.Symbol, ir.Constant)) for arg in args
-        ):
+        variables = tuple(extract_logic_free_variables(query_atom))
+        if variables == args:
             return symbol_entry.formulas[0], args
         goal = ir.Symbol.fresh()
         self.program_ir.walk(Implication(goal(*variables), query_atom))
@@ -1529,15 +1533,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         predicate`` over the free variables of ``predicate``, those in the
         query's ``head`` if given, and return it as stored in the program."""
         variables = extract_logic_free_variables(predicate.expression)
-        if head is not None:
+        if head is None:
+            variables -= set(session_values(
+                predicate.expression, self.program_ir.symbol_table
+            ))
+        else:
             variables &= set().union(*(
                 h._symbols for h in self._query_head_symbols(head)[0]
             ))
         variables = tuple(sorted(variables, key=lambda symbol: symbol.name))
         fresh = ir.Symbol.fresh()
-        self.program_ir.walk(Union((
-            Implication(fresh(*variables), predicate.expression),
-        )))
+        self.program_ir.walk(Union((Implication(
+            fresh(*variables),
+            self.translate_expression_to_datalog.walk(predicate.expression),
+        ),)))
         return self.program_ir.symbol_table[fresh].formulas[0]
 
     @staticmethod
@@ -1866,25 +1875,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         det_solution = with_empty_relations(
             solution, prob_idb, self.program_ir
         )
-        for i, (succ_solver, marg_solver) in enumerate(
-            zip(self.probabilistic_solvers, self.probabilistic_marg_solvers)
-        ):
-            try:
-                prob_solution = compute_probabilistic_solution(
-                    det_solution,
-                    pfact_edb,
-                    pchoice_edb,
-                    prob_idb,
-                    succ_solver,
-                    marg_solver,
-                    self.check_qbased_pfact_tuple_unicity,
-                    self.program_ir.builtins(),
+        prob_solution = compute_probabilistic_solution(
+            det_solution,
+            pfact_edb,
+            pchoice_edb,
+            prob_idb,
+            tuple(
+                zip(
+                    self.probabilistic_solvers,
+                    self.probabilistic_marg_solvers,
                 )
-            except UnsupportedSolverError:
-                if i == len(self.probabilistic_solvers) - 1:
-                    raise
-            else:
-                break
+            ),
+            self.check_qbased_pfact_tuple_unicity,
+            self.program_ir.builtins(),
+        )
 
         wlq_symbs = set(
             rule.consequent.functor
@@ -2063,8 +2067,8 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _unify_variable_equalities(rule):
         """``rule`` with the variables it equates unified, as XRewrite takes
         an equality for an occurrence of its variables; a rule equating a
-        variable to a constant is kept, as the unifier keeps only one of two
-        constants."""
+        variable to a constant is kept, as equating it to two constants
+        unifies to a ⊥ body, which XRewrite cannot read."""
         if any(
             is_symb_to_const_equality(predicate)
             for predicate in extract_logic_predicates(rule.antecedent)
@@ -2410,13 +2414,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The expected value *result* of *function* summed over the answers
         of the probabilistic *event*, as a conjunct of a rule's body:
-        ``EXPECT[function | event // known] = result`` of the Datalog
+        ``EXPECT[function // event // known] = result`` of the Datalog
         syntax, ``EXPECT_NORM`` when *normalised*.
 
         The variables of *event* that occur elsewhere in the rule, in its
-        head or in another atom, are grouped, one expectation per group;
-        the others are summed. Unlike the text form, the head is the one
-        written: *result* does not join it.
+        head or free in another conjunct, are grouped, one expectation per
+        group; the others are summed. *result* is a column only if the head
+        lists it.
 
         Parameters
         ----------
@@ -2507,7 +2511,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The probability *result* that the number of values of *variable*
         for which *event* holds compares (``">="``, ``"<"``...) to
-        *threshold*: ``PROB[COUNT(variable) comparison threshold | event //
+        *threshold*: ``PROB[COUNT(variable) comparison threshold // event //
         known] = result`` of the Datalog syntax.
 
         Examples
@@ -2784,9 +2788,10 @@ def _solved_as_query_rule(head, symbol_entry) -> bool:
 
 def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
-    such as the aggregate ``count(s)``."""
+    such as the aggregate ``count(s)``, or has a constant."""
     return isinstance(head, tuple) and any(
-        isinstance(h.expression, ir.FunctionApplication)
+        isinstance(h.expression, ir.Constant)
+        or isinstance(h.expression, ir.FunctionApplication)
         and h.expression.functor != PROB
         for h in head
     )

@@ -14,6 +14,9 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         self._symbols = collections.OrderedDict()
 
         self._symbols_by_type = collections.defaultdict(dict)
+        # the type each key is indexed under: that of its value may change
+        # afterwards (``change_type``)
+        self._indexed_types = {}
         self.enclosing_scope = enclosing_scope
         self.readonly = readonly
         # changed with each assignment or deletion: the symbols of a type,
@@ -45,26 +48,27 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         if not (value is None or isinstance(value, expressions.Expression)):
             raise ValueError("Wrong assignment %s" % str(value))
         self._version += 1
-        old = self._symbols.get(key)
-        if isinstance(old, expressions.Expression):
-            # the index by type no longer holds what the key was
-            bucket = self._symbols_by_type[old.type]
-            bucket.pop(key, None)
-            if not bucket:
-                del self._symbols_by_type[old.type]
+        self._remove_from_type_index(key)
         if isinstance(value, expressions.Expression):
             self._symbols[key] = value
-            if value.type not in self._symbols_by_type:
-                self._symbols_by_type[value.type] = dict()
+            self._indexed_types[key] = value.type
             self._symbols_by_type[value.type][key] = value
         else:
             self._symbols[key] = None
 
     def __delitem__(self, key):
         self._version += 1
-        value = self._symbols[key]
-        del self._symbols_by_type[value.type][key]
         del self._symbols[key]
+        self._remove_from_type_index(key)
+
+    def _remove_from_type_index(self, key):
+        """Forget what the index by type holds for ``key``, if anything."""
+        if key in self._indexed_types:
+            type_ = self._indexed_types.pop(key)
+            bucket = self._symbols_by_type[type_]
+            del bucket[key]
+            if not bucket:
+                del self._symbols_by_type[type_]
 
     def __iter__(self):
         keys = iter(self._symbols.keys())

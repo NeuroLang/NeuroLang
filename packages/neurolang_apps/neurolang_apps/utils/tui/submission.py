@@ -17,6 +17,7 @@ from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Constant, Query
 from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
 
+from neurolang_apps.utils.cli import parse_to_look
 from neurolang_apps.utils.predicate_catalog import is_user_symbol
 
 
@@ -66,7 +67,7 @@ def definition_line(name: str, extent, previous) -> str:
 
 def _datalog_outline(nl, program: str) -> tuple:
     """Return whether the Datalog *program* has a query, and its facts."""
-    parsed = nl.datalog_parser(program)
+    parsed = parse_to_look(nl.datalog_parser, program)
     formulas = getattr(parsed, "formulas", (parsed,))
     has_query = any(isinstance(f, Query) for f in formulas)
     facts = {f.fact.functor for f in formulas if isinstance(f, Fact)}

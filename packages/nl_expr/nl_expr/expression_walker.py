@@ -38,6 +38,7 @@ __all__ = [
     "WalkExpressionsOnceMixin",
     "WalkSharedExpressionsOnceMixin",
     "ReplaceSymbolWalker",
+    "ReplaceVariables",
     "ReplaceSymbolsByConstants",
     "ReplaceExpressionsByValues",
     "TypedSymbolTableEvaluator",
@@ -368,6 +369,18 @@ class ReplaceExpressionWalker(ExpressionWalker):
             return self.replace_expression(expression)
 
 
+class ReplaceVariables(ReplaceExpressionWalker):
+    """
+    φ[y/x], the variables of a formula replaced. The predicate of an atom
+    is not a variable, so it keeps its name: ``b(b)[y/b]`` is ``b(y)``, and
+    ∃b b(b) ≡ ∃y b(y).
+    """
+    @add_match(FunctionApplication(Symbol, ...))
+    def atom(self, atom):
+        args, changed = self.process_iterable_argument(atom.args)
+        return atom.apply(atom.functor, args) if changed else atom
+
+
 class ReplaceSymbolsByConstants(ExpressionWalker):
     def __init__(self, symbol_table):
         self.symbol_table = symbol_table
@@ -482,13 +495,14 @@ class TypedSymbolTableEvaluatorMixin(
     def statement(self, statement):
         rhs = self.walk(statement.rhs)
         return_type = unify_types(statement.type, rhs.type)
-        rhs.change_type(return_type)
-        statement.lhs.change_type(return_type)
-        if rhs is statement.rhs:
-            self.symbol_table[statement.lhs] = rhs
+        # cast rather than change_type: rhs may be the value of a symbol
+        rhs = rhs.cast(return_type)
+        lhs = statement.lhs.cast(return_type)
+        if rhs is statement.rhs and lhs is statement.lhs:
+            self.symbol_table[lhs] = rhs
             return statement
         else:
-            return self.walk(Statement[statement.type](statement.lhs, rhs))
+            return self.walk(Statement[statement.type](lhs, rhs))
 
 
 class TypedSymbolTableEvaluator(

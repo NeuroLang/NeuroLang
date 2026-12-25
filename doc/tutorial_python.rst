@@ -219,20 +219,14 @@ and queried:
 
     >>> with nl.environment as e:
     ...     res = nl.query((e.x, e.y), e.reachable(e.x, e.y))
-    >>> print(res)
-       x  y
-    0  0  1
-    1  0  2
-    2  0  3
-    3  1  2
-    4  1  3
-    5  2  3
+    >>> sorted(res.as_pandas_dataframe().itertuples(index=False, name=None))
+    [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 
 ``&`` is a conjunction, ``|`` a disjunction and ``~`` a negation, as in the
 text syntax; ``with nl.scope as e:`` writes rules that are forgotten at the
 end of the block.
 
-``nl.expect(f, event, result)`` is the ``EXPECT[f | event] = result`` of the
+``nl.expect(f, event, result)`` is the ``EXPECT[f // event] = result`` of the
 text syntax (:doc:`tutorial_datalog`, 5.5), a conjunct of a rule's body, with
 ``known=`` for ``//`` and ``normalised=True`` for ``EXPECT_NORM``. The head
 of the rule is the one you write:
@@ -249,7 +243,7 @@ of the rule is the one you write:
 
 In the same way ``nl.prob(event, result)`` is ``PROB[event] = result``
 (``known=`` for ``//``), ``nl.prob_count(x, ">=", k, event, result)`` is
-``PROB[COUNT(x) >= k | event] = result`` and ``nl.rel_risk(event, given,
+``PROB[COUNT(x) >= k // event] = result`` and ``nl.rel_risk(event, given,
 result)`` is ``REL_RISK[event // given] = result``; they build the nodes
 the parser builds from the text:
 
@@ -306,10 +300,8 @@ quantified. Every person has a parent, even if the data does not name it,
     ...     _ = nl.add_constraint(e.person[e.x], e.parent[e.y, e.x])
     ...     e.has_parent[e.x] = e.person[e.x] & e.parent[e.y, e.x]
     ...     res = nl.query((e.x,), e.has_parent(e.x))
-    >>> print(res)
-           x
-    0    Pat
-    1  Chris
+    >>> sorted(res.as_pandas_dataframe()["x"])
+    ['Chris', 'Pat']
 
 
 The REPL's commands in Python

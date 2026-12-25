@@ -783,10 +783,10 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     B(x,y) :- 
     """
     )
-    expected = {'Signs': {'values': {'∃', '@', '('}},
-                'Numbers': {'values': set()},
+    expected = {'Signs': {'values': {'∃', '@', '(', '...'}},
+                'Numbers': {'values': {'<float>', '<integer>'}},
                 'Text': {'values': set()},
-                'Operators': {'values': {'¬', '~'}},
+                'Operators': {'values': {'¬', '~', '-'}},
                 'Cmd_identifier': {'values': set()},
                 'Functions': {'values': {'lambda'}},
                 'Identifier_regexp': {'values': set()},
@@ -805,7 +805,8 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
                 'Python string': {'values': set()},
                 'Strings': {'values': {'<cmd_identifier>',
                                        '<identifier_regexp>',
-                                       '<iri>'}},
+                                       '<iri>',
+                                       '<text>'}},
                 'commands': {'values': set()},
                 'functions': {'values': set()},
                 'base symbols': {'values': set()},
@@ -1057,13 +1058,40 @@ def test_variable_defined_from_head_variable_bound_by_query_constant(
     assert res.to_unnamed() == {("s1",)}
 
 
-def test_variables_only_in_negations_left_to_negation_check():
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+        "ans(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+    ],
+)
+def test_variables_only_in_negations_refused_when_written(program):
     nl = _voxel_engine(frontend.NeurolangDL)
-    nl.execute_datalog_program(
-        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)"
-    )
     with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
-        nl.execute_datalog_program("ans(i) :- p(i)")
+        nl.execute_datalog_program(program)
+
+
+def test_variable_under_a_double_negation_is_bound():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    res = nl.execute_datalog_program(
+        "ans(s) :- ~(~peak_reported(i, j, k, s))"
+    )
+    assert res.to_unnamed() == {("s1",), ("s2",)}
+
+
+def test_query_expression_of_a_negated_disjunction():
+    nl = frontend.NeurolangDL()
+    p = nl.add_tuple_set([(0,), (1,)], name="p")
+    q = nl.add_tuple_set([(0,)], name="q")
+    x = nl.new_symbol(name="x")
+    assert nl.query((x,), ~(~p[x] | q[x])).to_unnamed() == {(1,)}
+
+
+def test_head_variable_only_in_negation_refused_when_solved():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    nl.execute_datalog_program("p(i, j, k) :- ~voxel(i, j, k)")
+    with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
+        nl.execute_datalog_program("ans(i) :- p(i, j, k)")
 
 
 @ENGINES
@@ -1782,6 +1810,25 @@ def _count(x) -> int:
             "ans(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n",
             {("pain", 2), ("emotion", 1)},
         ),
+        # the brackets group, whatever the head has
+        (
+            "ans(n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n",
+            {(2,), (1,)},
+        ),
+        (
+            "q(n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n\n"
+            "ans(n) :- q(n)",
+            {(2,), (1,)},
+        ),
+        # a result that is known selects the groups
+        (
+            "ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = 1",
+            {("emotion",)},
+        ),
+        (
+            "ans(s) :- AGGREGATE[s](mentions(s, t) @ count(t)) = s",
+            set(),
+        ),
     ],
 )
 def test_aggregate_in_ans_query(frontend_class, query, expected):
@@ -1795,6 +1842,36 @@ def test_aggregate_in_ans_query(frontend_class, query, expected):
     res = nl.execute_datalog_program(query)
     assert res is not None
     assert set(map(tuple, res.as_pandas_dataframe().values)) == expected
+
+
+@pytest.mark.parametrize("query, variable", [
+    ("ans(n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, s, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n", "s"),
+])
+def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
+    """A variable of the brackets is one of the body, and one of the head
+    is in the brackets or is the result."""
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
+    with pytest.raises(
+        exceptions.UnboundVariablesError, match=f"variable {variable} "
+    ):
+        nl.execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("result", ["n + 1", "1 + 2"])
+def test_aggregate_refuses_a_computed_result(result):
+    """The result is a variable or a constant: an expression is refused
+    with the way to write it."""
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
+    with pytest.raises(
+        exceptions.NeuroLangFrontendException, match="variable or a constant"
+    ):
+        nl.execute_datalog_program(
+            f"ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
+        )
 
 
 @pytest.mark.parametrize("frontend_class", [
@@ -1828,3 +1905,219 @@ def test_a_string_constant_ending_in_a_backslash_stays_a_string():
     solution = nl.solve_all()
     assert set(solution["q"].as_pandas_dataframe()["x"]) == {"a\\", "q"}
     assert set(solution["p"].as_pandas_dataframe()["x"]) == {"q"}
+
+
+def test_rows_of_a_head_with_a_repeated_variable_are_not_lost():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a", "b"), ("b", "a")], name="v")
+
+    res = nl.execute_datalog_program(
+        "p(y, y) :- u(y)\np(y, x) :- v(y, x)\nans(y, x) :- p(y, x)"
+    )
+
+    assert set(res) == {
+        ("a", "a"), ("b", "b"), ("c", "c"), ("a", "b"), ("b", "a")
+    }
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        (
+            "ans(x) :- (x == y), (y == z), t(z), u(z)",
+            {("a",)},
+        ),
+    ],
+)
+def test_equalities_between_variables_in_the_chase(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize("constraint", [False, True])
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(x) :- u(x), (1 == 2)\nans(x) :- p(x), t(x)",
+        "q(x) :- u(x), (x == 'a'), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), u(y), (x == y), (1 == 2)\nans(x) :- q(x)",
+        "q(x) :- u(x), (1 == 2)\nans(x) :- q(x)",
+    ],
+)
+def test_a_false_condition_gives_no_row(program, constraint):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("a",)], name="t")
+    if constraint:
+        with nl.environment as e:
+            nl.add_constraint(e.zz1[e.x], e.zz2[e.x])
+    assert set(nl.execute_datalog_program(program)) == set()
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- u(x), (y == 'a'), (y == 'b')", set()),
+        ("ans(x) :- u(x), (y == 'a'), (y == 'a')", {("a",), ("b",)}),
+        ("ans(x) :- b(x), (x == True)", {(True,)}),
+    ],
+)
+def test_repeated_equalities_and_truth_values(program, expected):
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([(True,), (False,)], name="b")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_comparison_with_a_boolean_constant():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(True,), (False,)], name="b")
+
+    res = nl.execute_datalog_program("ans(x) :- b(x), (x != True)")
+
+    assert set(res) == {(False,)}
+
+
+@pytest.mark.parametrize(
+    "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
+)
+def test_aggregate_a_variable_of_a_region_point(frontend_class):
+    """A variable of the point stays in the tuple of ``contains`` when the
+    rule's variables are resolved."""
+    neurolang = frontend_class()
+    neurolang.add_symbol(contains, name="contains")
+    region1 = ExplicitVBR(np.array([[1, 0, 0], [1, 1, 0]]), np.eye(4))
+    region2 = ExplicitVBR(np.array([[2, 0, 0]]), np.eye(4))
+    neurolang.add_tuple_set(
+        [("A", region1), ("B", region2)], name="atlas"
+    )
+
+    res = neurolang.execute_datalog_program(
+        "p(l, max(i)) :- atlas(l, r), contains(r, (i, j, k))\n"
+        "ans(l, i) :- p(l, i)"
+    )
+
+    assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}
+
+
+@pytest.mark.parametrize(
+    "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
+)
+@pytest.mark.parametrize("body, expected", [
+    ("n(x, x + 1)", {1, 2}),
+    ("n(x + 1, x + 1), p(x)", {3}),
+    ("p(x), ~n(x, x + 1)", {3}),
+    ("p(x), (n(x, x + 2) | n(x + 1, x + 1))", {3}),
+    ("p(x), exists(y; n(y, x * y), (y > 1))", {1}),
+    ("p(x), odd(x + 1)", {2}),
+])
+def test_expression_inside_an_atom(frontend_class, body, expected):
+    nl = frontend_class()
+    nl.add_tuple_set([(1, 2), (2, 3), (4, 4)], name="n")
+    nl.add_tuple_set([(1,), (2,), (3,)], name="p")
+    nl.add_symbol(
+        lambda x: x % 2 == 1, name="odd", type_=Callable[[int], bool]
+    )
+
+    res = nl.execute_datalog_program(f"ans(x) :- {body}")
+
+    assert set(res.to_unnamed()) == {(x,) for x in expected}
+
+
+def test_expression_inside_an_atom_does_not_bind_its_variables():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, 2), (2, 3)], name="n")
+
+    with pytest.raises(NeuroLangException, match="x"):
+        nl.execute_datalog_program("ans(x) :- n(y, x + 1)")
+
+
+def test_probabilistic_query_of_a_function_of_a_constant():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 2)], name="n")
+    nl.add_symbol(lambda x: x + 1, name="f", type_=Callable[[int], int])
+
+    res = nl.execute_datalog_program("""
+    h(x, y) :- n(x, y).
+    ans(x) :- h(x, f(1))
+    """)
+
+    assert set(res.to_unnamed()) == {(1,), (3,)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(z) :- r(x, y), (z == y + 'c')", {("ac",), ("bc",)}),
+    ("ans(x) :- r(x, y), (y + 'c' == 'ac')", {(1,)}),
+    ("ans(x) :- r(x, y), (y + 'c' == 'ac'), (same(x) > 0)", {(1,)}),
+    ("ans(x) :- r(x, y), (x ** -1 < 0.5), (same(x) > 0)", {(4,)}),
+])
+def test_operations_pandas_does_not_evaluate(program, expected):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, "a"), (4, "b")], name="r")
+    nl.add_symbol(lambda x: x, name="same")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(y) :- n(x), (y == (-2) ** x)", {(4,), (-8,)}),
+    ("ans(y) :- n(x), (y == (-0.5) ** x)", {(.25,), (-.125,)}),
+    ("ans(x) :- n(x), ((-2) ** x > 0)", {(2,)}),
+])
+def test_power_of_a_negative_number(program, expected):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+def test_power_of_a_negated_variable():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    with nl.scope as e:
+        e.q[e.y] = e.n[e.x] & (e.y == (-e.x) ** 2)
+        res = nl.query((e.y,), e.q(e.y))
+
+    assert {tuple(row) for row in res} == {(4,), (9,)}
+
+
+def test_a_function_defining_a_shared_variable_sees_the_rows_left():
+    """It is not computed for the rows that another atom on its argument
+    drops, nor are the relations it relates multiplied."""
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(i,) for i in range(1000)], name="a")
+    nl.add_tuple_set([(1,), (2,)], name="few")
+    nl.add_tuple_set([(1,), (3,)], name="b")
+    called_with = []
+
+    def inverse(x):
+        called_with.append(x)
+        return 6 // x
+
+    nl.add_symbol(inverse, name="inverse")
+
+    res = nl.execute_datalog_program(
+        "ans(x, z) :- a(x), few(x), b(z), "
+        "(w == inverse(x)), (w == inverse(z) + 1)"
+    )
+
+    assert {tuple(row) for row in res} == {(2, 3)}
+    assert sorted(set(called_with)) == [1, 2, 3]
+
+
+@pytest.mark.parametrize("terms", ("x, 'a', x", "x, x, 'a'"))
+def test_repeated_variable_around_a_constant(terms):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([("a", "a", "a"), ("b", "a", "c")], name="e")
+
+    res = nl.execute_datalog_program(f"ans(x) :- e({terms})")
+
+    assert [tuple(row) for row in res] == [("a",)]

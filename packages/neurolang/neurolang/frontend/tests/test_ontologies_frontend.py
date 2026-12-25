@@ -13,7 +13,6 @@ from nl_expr.logic import Conjunction, Implication, Union
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
-    UnsupportedProgramError,
 )
 from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
 from nl_expr.config import config
@@ -715,7 +714,7 @@ def test_conditional_probabilistic_query_on_an_ontology_class():
 
 def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
     """The rewriting defines the transitive property by a recursive rule
-    over probabilistic facts, which is not solved."""
+    over probabilistic facts, which weighted model counting solves."""
     nl = NeurolangPDL()
     nl.load_ontology(io.StringIO("""
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -725,8 +724,10 @@ def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
     nl.add_probabilistic_facts_from_tuples(
         [(0.5, 'a', 'b'), (0.5, 'b', 'c')], name='partOf'
     )
-    with pytest.raises(UnsupportedProgramError, match="recursive"):
-        nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
+    res = nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
+    assert {(x, y): p for x, y, p in res} == pytest.approx(
+        {('a', 'b'): 0.5, ('b', 'c'): 0.5, ('a', 'c'): 0.25}
+    )
 
 
 def test_negation_and_solve_all_over_chased_constraints():
@@ -2455,9 +2456,10 @@ def test_a_cut_rewriting_warns_at_every_query(cut_nl):
     for _ in range(2):
         with pytest.warns(CutRewritingWarning, match="was cut"):
             answers.append(cut_nl.execute_datalog_program("ans(x) :- C2(x)"))
-    assert answers[0].as_pandas_dataframe().equals(
-        answers[1].as_pandas_dataframe()
+    first, second = (
+        set(answer.as_pandas_dataframe().iloc[:, 0]) for answer in answers
     )
+    assert first == second
 
 
 def test_the_limit_of_a_cut_rewriting_can_be_raised(cut_nl, monkeypatch):

@@ -47,6 +47,7 @@ from neurolang_apps.utils.cli import (
     execute_program,
     declared_columns,
     list_sets,
+    parse_to_look,
 )
 
 from .commands import switch, command
@@ -1234,7 +1235,7 @@ def _print_datalog_of(app, name: str) -> None:
 def _print_datalog_program(app, program: str) -> None:
     """Print the rules and the query of the Datalog *program*."""
     printer = DatalogPrettyPrinter()
-    parsed = app.nl.datalog_parser(program)
+    parsed = parse_to_look(app.nl.datalog_parser, program)
     for formula in getattr(parsed, "formulas", (parsed,)):
         label = (
             "query" if isinstance(formula, Query)

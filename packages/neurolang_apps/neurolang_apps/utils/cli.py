@@ -56,6 +56,7 @@ import shlex
 import sys
 import time
 import traceback
+import warnings
 from pathlib import Path
 from typing import Optional
 
@@ -178,6 +179,13 @@ def declared_columns(engine_name: str) -> dict:
         for name, info in engine_registry.get_predicates(engine_name).items()
         if info.get("columns")
     }
+
+
+def parse_to_look(parse, program: str):
+    """The *program* parsed by *parse* only to look at it, not to run it:
+    the warnings of its rules are left to its run."""
+    with warnings.catch_warnings(action="ignore"):
+        return parse(program)
 
 
 def body_atoms(formula):

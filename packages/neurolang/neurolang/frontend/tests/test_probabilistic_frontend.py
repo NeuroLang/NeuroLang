@@ -1,5 +1,12 @@
 import itertools
+import math
+import re
+import subprocess
+import sys
+import textwrap
+from functools import partial
 from typing import AbstractSet, Callable, Tuple
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -10,24 +17,30 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
     WrongArgumentsInPredicateError,
 )
+from nl_expr import type_system
+from nl_expr.expression_walker import add_match
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Union
+from nl_expr.logic import Conjunction, Disjunction, Union
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
+    weighted_model_counting,
 )
 from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
     ForbiddenConditionalQueryNonConjunctive,
+    MalformedProbabilisticTupleError,
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
+from nl_core.probabilistic.ground_circuit import Evaluate, Fact
 from ...regions import ExplicitVBR, SphericalVolume
 from nl_core.utils.relational_algebra_set import (
     NamedRelationalAlgebraFrozenSet,
@@ -145,7 +158,7 @@ def test_show_ra_conditional_query_provenance():
         ProbabilisticQuery,
     )
     from nl_core.probabilistic.query_resolution import (
-        _build_probabilistic_program,
+        build_probabilistic_program,
     )
     from nl_core.relational_algebra_provenance import ProvenanceAlgebraSet
     from ..show_ra import ShowRAStratumSolver
@@ -162,7 +175,7 @@ def test_show_ra_conditional_query_provenance():
         Symbol("Z")(x, ProbabilisticQuery(PROB, (x,))),
         Condition(Symbol("P")(x), Symbol("Q")(x)),
     )
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         MapInstance(),
         nl.program_ir.probabilistic_facts(),
         nl.program_ir.probabilistic_choices(),
@@ -283,7 +296,7 @@ def test_disjunction_with_a_constant_in_the_query(capsys):
 
 def test_probability_of_a_disjunction():
     """
-    PROB[p2(x) | p3(x)] is the probability of the disjunction, of two
+    PROB[(p2(x) | p3(x))] is the probability of the disjunction, of two
     independent facts even when they have the same probability, and
     PROB[p2(x) // p3(x)] that of p2(x) given p3(x).
     """
@@ -293,7 +306,7 @@ def test_probability_of_a_disjunction():
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.5, 3)], name="p3")
 
     res = nl.execute_datalog_program(
-        "ans(x, p) :- u(x), PROB[p2(x) | p3(x)] = p"
+        "ans(x, p) :- u(x), PROB[(p2(x) | p3(x))] = p"
     )
     assert dict(res.to_unnamed()) == pytest.approx({1: 0.75, 3: 0.6})
 
@@ -493,7 +506,7 @@ def test_marg_query_unbound_variable():
     ('ans(streamline) :- uf(x, "left")', ("streamline",), "x"),
     ('both(s) :- uf(s, "left")\nans(study) :- both(s)', ("study",), "s"),
     ('n(count(x)) :- uf(x, h)\nans(count) :- n(c)', ("count",), "c"),
-    ('ans(study, year) :- uf(s, "left"), year(s, y)', ("study", "year"),
+    ('ans(study, year) :- uf(s, "left"), year_of(s, y)', ("study", "year"),
      "s, y"),
     ('ans[a](study) :- uf(s, "left")\nans[b](x) :- uf(x, "left")',
      ("study",), "s"),
@@ -1582,7 +1595,7 @@ def test_query_self_join_matrix_query_ds():
             (0.2, "alice", 1),
             (0.8, "bob", 1),
             (0.4, "sam", 2),
-            (0.3, "alice", 1)
+            (0.3, "carol", 1)
         ],
         name="names",
     )
@@ -2412,7 +2425,6 @@ def test_weighted_model_counting_of_a_choice_occurring_twice(
 ):
     """A probabilistic choice is a single random variable: a selected
     study is the only one selected."""
-    from nl_core.probabilistic import weighted_model_counting
     nl = NeurolangPDL(
         probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
         probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,),
@@ -2760,6 +2772,7 @@ def test_query_aggregating_probabilities_in_its_head():
         # Equalities that cannot be inlined are kept.
         ("ans(v) :- act(v, y) & (v == 'a') & (v == 'b')", set()),
         ("ans(v) :- (v == 'a') & (v == 'b')", set()),
+        ("ans(v) :- (v == 'b') & ('a' == 'b')", set()),
         ("ans(v) :- act(v, y) & (v == 'b') & (v != 'c')", {("b",)}),
         ("ans(v, w) :- act(w, y) & (v == 'b') & (w == v)", {("b", "b")}),
         ("ans(v) :- act(v, y) & (v == 'b') & ~bad(v)", {("b",)}),
@@ -2987,6 +3000,97 @@ def test_negated_atom_with_an_existential_variable(solver, head, answers):
     assert got == pytest.approx(expected)
 
 
+def _some_s(world, x):
+    return any((s, x) not in world["n"] for (s,) in world["k"])
+
+
+@pytest.mark.parametrize("certain", ["k", "k t tc", ""])
+@pytest.mark.parametrize("program, answers", [
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s)",
+     lambda w: {(x,) for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(PROB) :- t(x), k(s), ~n(s, x)",
+     lambda w: {() for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~exists(s; k(s), ~n(s, x))",
+     lambda w: {(x,) for (x,) in w["t"] if not _some_s(w, x)}),
+    ("ans(x, PROB) :- tc(x, 1), ~n(s, x), k(s)",
+     lambda w: {(x,) for x, c in w["tc"] if c == 1 and _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s), (x != 'b')",
+     lambda w: {(x,) for (x,) in w["t"] if x != "b" and _some_s(w, x)}),
+    ("ans(x, y, PROB) :- e(x, x, y), k(s), ~n(s, y)",
+     lambda w: {(x, y) for x, z, y in w["e"] if x == z and _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, y), ~exists(s; k(s), ~n(s, y))",
+     lambda w: {(x,) for x, z, y in w["e"] if x == z and not _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, x), k(s), ~n(s, x)",
+     lambda w: {(x,) for x, y, z in w["e"] if x == y == z and _some_s(w, x)}),
+    ("ans(u, PROB) :- e('b', 'b', u), k(s), ~n(s, u)",
+     lambda w: {(z,) for x, y, z in w["e"]
+                if x == y == "b" and _some_s(w, z)}),
+    ("ans(x, p) :- PROB[COUNT(s) >= 2 // t(x), k(s), ~n(s, x)] = p",
+     lambda w: {(x,) for (x,) in w["t"]
+                if sum((s, x) not in w["n"] for (s,) in w["k"]) >= 2}),
+])
+def test_negated_variable_bound_outside_the_negation(
+    program, answers, certain
+):
+    """Only an atom outside of the negation, or of its conjunction, has a
+    variable of the negation."""
+    relations = {
+        "t": [(.5, "a"), (.3, "b"), (.9, "c")],
+        "tc": [(.5, "a", 1), (.3, "b", 1), (.9, "c", 2)],
+        "e": [(.5, "a", "a", "b"), (.4, "a", "b", "b"), (.7, "b", "b", "c"),
+              (.6, "c", "c", "c")],
+        "n": [(.5, 2, "b"), (.4, 3, "b"), (.2, 2, "c"), (.7, 2, "d")],
+        "k": [(.6, 2), (.3, 3), (.8, 4)],
+    }
+    facts, sets = {}, {}
+    for name, rows in relations.items():
+        if f"{name}(" in program:
+            if name in certain.split():
+                sets[name] = {tuple(t) for _, *t in rows}
+            else:
+                facts[name] = rows
+    expected = {}
+    for world, probability in _possible_worlds(facts):
+        for answer in answers({**world, **sets}):
+            expected[answer] = expected.get(answer, 0) + probability
+
+    # Not liftable when all the relations are uncertain.
+    declined = not certain and (
+        program.startswith("ans(PROB)") or "e(x, x, y), ~exists" in program
+    )
+    for solver in ("default", "lift"):
+        nl = NeurolangPDL(**_solvers_by_name()[solver])
+        for name, rows in facts.items():
+            nl.add_probabilistic_facts_from_tuples(rows, name=name)
+        for name, rows in sets.items():
+            nl.add_tuple_set(rows, name=name)
+        if solver == "lift" and declined:
+            with pytest.raises(NonLiftableException):
+                nl.execute_datalog_program(program)
+            continue
+        res = nl.execute_datalog_program(program)
+        assert {
+            row[:-1]: row[-1] for row in map(tuple, res) if row[-1] > 0
+        } == pytest.approx(expected)
+
+
+def test_separator_projection_declines_unbound_negation():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.6, "c", "a"), (.3, "b", "a"), (.2, "d", "a")], name="ea"
+    )
+    nl.add_tuple_set([("c", 1)], name="kss")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- r(x), "
+        "~exists(y; ea(y, 'a'), ~kss(y, x), (y != 'b'))"
+    )
+
+    assert_almost_equal(res, {(1, .5 * .8), (2, .4 * .4 * .8)})
+    assert len(res) == 2
+
+
 def test_atom_with_more_arguments_than_columns_in_probabilistic_rule():
     """
     A probabilistic relation used with more arguments than its columns
@@ -3063,6 +3167,62 @@ def test_probabilistic_facts_submitted_one_at_a_time(facts):
         assert set(map(tuple, nl.execute_datalog_program(program))) == set(
             expected
         )
+
+
+@pytest.mark.parametrize("solver", ["default", "wmc"])
+@pytest.mark.parametrize("facts, expected", [
+    ("1::p('a')", {("a", 1.)}),
+    ("1::p('a')\n1::p('b')", {("a", 1.), ("b", 1.)}),
+    ("0::p('a')\n1::p('b')", {("b", 1.)}),
+    ("1/3::p('a')", {("a", 1 / 3)}),
+    ("1/3::p('a')\n1 - 0.5 * 0.5::p('b')", {("a", 1 / 3), ("b", .75)}),
+    ("1.0 ^ p('a')", {("a", 1.)}),
+    ("1 ^ p('a')", {("a", 1.)}),
+    ("1/4 ^ p('a')\n3/4 ^ p('b')", {("a", .25), ("b", .75)}),
+    ("b('a')\np(x)::1 :- b(x)", {("a", 1.)}),
+])
+def test_probabilities_written_as_integers_or_arithmetic(
+    facts, expected, solver
+):
+    nl = NeurolangPDL(**_solvers_by_name()[solver])
+
+    res = nl.execute_datalog_program(
+        facts + "\nh(x, PROB) :- p(x)\nans(x, p) :- h(x, p), (p > 0)"
+    )
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+def test_certain_facts_joined_with_themselves():
+    """The default solvers count the models of this query."""
+    res = NeurolangPDL().execute_datalog_program(
+        "1::e(1, 2)\n1::e(2, 3)\nans(PROB) :- e(x, y), e(y, z)"
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
+@pytest.mark.parametrize("fact", ["p(0.5, 'c')", "0.5::p('b')"])
+def test_a_fact_added_to_a_choice_of_one_fact(fact):
+    """It is refused, and the program is as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("1 ^ p('a')")
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program(fact)
+    res = nl.execute_datalog_program("ans(x, PROB) :- p(x)")
+    assert_almost_equal(res, {("a", 1.)})
+
+
+def test_certain_facts_joined_with_uncertain_ones():
+    nl = NeurolangPDL()
+
+    res = nl.execute_datalog_program(
+        "1::p('a')\n1::p('b')\n0.5::q('a')\n1/4::q('b')\n"
+        "ans(PROB) :- p(x), q(x)"
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {(1 - .5 * .75,)})
 
 
 @pytest.mark.parametrize("solver", ["default", "wmc"])
@@ -3219,6 +3379,137 @@ def test_choice_facts_must_sum_to_one():
         nl.execute_datalog_program(
             "0.3 ^ choice('a').\n0.3 ^ choice('b')."
         )
+
+
+@pytest.mark.parametrize("program, value", [
+    ("1.5 :: p('a').", "1.5"),
+    ("-0.5 :: p('a').", "-0.5"),
+    ("0.5 :: p('a').\n1.5 :: p('b').", "1.5"),
+    ("b('a', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
+    ("b('a', -0.5).\np(x) :: w :- b(x, w).", "-0.5"),
+    ("b('a', 0.5).\nb('b', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
+    ("1.5 ^ p('a').\n-0.5 ^ p('b').", "1.5"),
+    ("b('a', 1.5).\nb('b', -0.5).\np(x) ^ w :- b(x, w).", "1.5"),
+    ("2 :: p('a').", "2.0"),
+    ("-1 :: p('a').", "-1.0"),
+    ("3/2 :: p('a').", "1.5"),
+    ("2 :: p('a').\n1 :: p('b').", "2.0"),
+])
+def test_probability_out_of_range(program, value):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        MalformedProbabilisticTupleError, match=f"`p` .* {value}"
+    ):
+        nl.execute_datalog_program(program + "\nans(x, PROB) :- p(x).")
+
+
+@pytest.mark.parametrize("add, tuples", [
+    ("add_probabilistic_facts_from_tuples", [(2, "a")]),
+    ("add_probabilistic_facts_from_tuples", [(.5, "a"), (1.001, "b")]),
+    ("add_probabilistic_facts_from_tuples", [(.5, "a"), (np.nan, "b")]),
+    ("add_probabilistic_facts_from_tuples",
+     pd.DataFrame({"w": [.5, 1.001], "x": ["a", "b"]})),
+    ("add_probabilistic_choice_from_tuples", [(1.5, "a"), (-.5, "b")]),
+])
+def test_probability_out_of_range_of_added_tuples(add, tuples):
+    """The relation is not added; the program can still be queried."""
+    nl = NeurolangPDL()
+    with pytest.raises(MalformedProbabilisticTupleError, match="`p` "):
+        getattr(nl, add)(tuples, name="p")
+    assert_almost_equal(
+        nl.execute_datalog_program("0.5 :: q('a').\nans(x, PROB) :- q(x)."),
+        {("a", .5)}
+    )
+
+
+def test_probability_out_of_range_of_a_fact_is_not_kept():
+    """A probability is in [0, 1] up to rounding, as the sum of those of a
+    choice, and a refused fact leaves the program as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program(f"{1 + 1e-9} :: p('a').")
+    for facts in ("1.5 :: p('b').", "1.5 :: r('a').\n0.5 :: r('b')."):
+        with pytest.raises(MalformedProbabilisticTupleError):
+            nl.execute_datalog_program(facts)
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", 1.)}
+    )
+
+
+def test_probability_below_zero_by_rounding():
+    """1 - 1 of single-precision numbers is a 0, as 1 + 1e-9 is a 1."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(-float(np.finfo(np.float32).eps), "a"), (.5, "b")], name="p"
+    )
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("b", .5)}
+    )
+
+
+@pytest.mark.parametrize("program, repeated", [
+    ("0.9 :: p('a').\n0.8 :: p('a').\nans(PROB) :- p('a').", ("a",)),
+    ("0.9 :: p('a', 1).\n0.8 :: p('a', 1).\n0.8 :: p('a', 2).\n"
+     "ans(PROB) :- p('a', 1).", ("a", 1)),
+    ("0.9 :: p.\n0.8 :: p.\nans(PROB) :- p().", ()),
+    ("0.4 ^ p('a').\n0.6 ^ p('a').\nans(PROB) :- p('a').", ("a",)),
+    ("b('v', 1.0).\nb('v', 2.0).\np(x) :: exp(-d) :- b(x, d).\n"
+     "ans(PROB) :- p('v').", ("v",)),
+    ("b('v', 0.4).\nb('v', 0.6).\np(x) ^ w :- b(x, w).\n"
+     "ans(PROB) :- p('v').", ("v",)),
+])
+def test_tuple_of_several_probabilities(program, repeated):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape(f"`p` has the tuple {repeated} ")
+    ):
+        nl.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("add", [
+    "add_probabilistic_facts_from_tuples",
+    "add_probabilistic_choice_from_tuples",
+])
+def test_added_tuple_of_several_probabilities(add):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple ('a',) ")
+    ):
+        getattr(nl, add)([(.4, "a"), (.6, "a")], name="p")
+
+
+def test_added_tuple_of_several_probabilities_and_a_missing_value():
+    """A NaN is not equal to itself, but the tuple is the same."""
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple (1.0, nan) ")
+    ):
+        NeurolangPDL().add_probabilistic_facts_from_tuples(
+            [(.4, 1., np.nan), (.5, 1., np.nan)], name="p"
+        )
+
+
+def test_no_check_of_the_tuples_of_a_choice_rule():
+    nl = NeurolangPDL(check_qbased_pfact_tuple_unicity=False)
+    res = nl.execute_datalog_program(
+        "b('a', 0.3).\nb('a', 0.7).\np(x) ^ w :- b(x, w).\n"
+        "ans(PROB) :- p('a')."
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
+def test_fact_repeated_in_another_submission():
+    """The same fact again is the same tuple; with another probability it is
+    refused, and the program is as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("0.9 :: p('a').")
+    nl.execute_datalog_program("0.9 :: p('a').")
+    with pytest.raises(RepeatedTuplesInProbabilisticRelationError):
+        nl.execute_datalog_program("0.8 :: p('a').")
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", .9)}
+    )
 
 
 def _indications():
@@ -3534,6 +3825,1057 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     nl.add_tuple_set([(1,)], name="roll")
     with pytest.raises(ForbiddenExpressionError):
         nl.execute_datalog_program(
-            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x // roll(x)] = e"
         )
     assert "p" not in nl.symbols
+
+
+class MaxProduct(Evaluate):
+    """The probability of the most probable derivation."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        return fact.probability
+
+    @add_match(Conjunction)
+    def times(self, conjunction):
+        values = [self.walk(formula) for formula in conjunction.formulas]
+        return None if None in values else math.prod(values)
+
+    @add_match(Disjunction)
+    def plus(self, disjunction):
+        values = [self.walk(formula) for formula in disjunction.formulas]
+        kept = [value for value in values if value is not None]
+        return max(kept) if kept else None
+
+
+def test_inference_semiring_of_recursive_query_is_pluggable():
+    """The solver evaluates in the semiring given, not in the SDDs."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(partial(
+            weighted_model_counting.solve_succ_query,
+            semiring=MaxProduct
+        ),),
+        probabilistic_marg_solvers=(
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c"), (.7, "a", "c")], name="edge"
+    )
+    result = nl.execute_datalog_program("""
+        path(x, y) :- edge(x, y)
+        path(x, y) :- edge(x, z), path(z, y)
+        ans(x, y, PROB) :- path(x, y)
+    """)
+    assert {(x, y): p for x, y, p in result} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .7}
+    )
+
+
+def test_recursive_query_alone_is_solved_by_weighted_model_counting():
+    """The lifted solver declines the recursive query at once; the queries
+    next to it are not sent to weighted model counting."""
+    calls = []
+
+    def traced(name, solver):
+        def solve(query, *args, **kwargs):
+            calls.append((name, query.consequent.functor.name))
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.6, "b", "c")], name="edge"
+    )
+    nl.add_probabilistic_facts_from_tuples([(.3, "a"), (.2, "b")], name="r")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "path(x, y) :- edge(x, y)\n"
+            "path(x, y) :- edge(x, z), path(z, y)\n"
+            "reach(x, y, PROB) :- path(x, y)\n"
+            "easy(x, PROB) :- r(x)"
+        )
+        solved = nl.solve_all()
+    assert ("wmc", "reach") in calls
+    assert ("wmc", "easy") not in calls
+    assert {(x, y): p for x, y, p in solved["reach"]} == pytest.approx(
+        {("a", "b"): .5, ("b", "c"): .6, ("a", "c"): .3}
+    )
+    assert dict(solved["easy"].to_unnamed()) == pytest.approx(
+        {"a": .3, "b": .2}
+    )
+
+
+def test_views_nested_deeper_than_the_recursion_limit_are_declined(
+    recursion_limit
+):
+    """A non-recursive program that cannot be flattened is not a decline of
+    the solver: the error reaches the user."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.5, 2)], name="p")
+    depth = recursion_limit // 2
+    views = "".join(f"v{i}(x) :- v{i - 1}(x)\n" for i in range(1, depth))
+    with pytest.raises(UnsupportedProgramError, match="nested deeper"):
+        nl.execute_datalog_program(
+            f"v0(x) :- p(x)\n{views}ans(x, PROB) :- v{depth - 1}(x)"
+        )
+
+
+def test_solver_that_declines_a_query_does_not_solve_the_others_again():
+    """
+    A query a solver declines falls to the next solver, the queries it
+    solved are not solved again: the solvers are tried by query.
+    """
+    calls = []
+
+    def traced(name, solver):
+        def solve(query, *args, **kwargs):
+            calls.append((name, query.consequent.functor.name))
+            return solver(query, *args, **kwargs)
+        return solve
+
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            traced("lifted", dalvi_suciu_lift.solve_succ_query),
+            traced("wmc", weighted_model_counting.solve_succ_query),
+        ),
+        probabilistic_marg_solvers=(
+            dalvi_suciu_lift.solve_marg_query,
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.2, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 1, 2), (0.6, 2, 1)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.4, 1), (0.9, 2)], name="t")
+    with nl.scope:
+        nl.execute_datalog_program(
+            "easy(x, PROB) :- r(x), s(x, y)\n"
+            "hard(PROB) :- r(x), s(x, y), t(y)"
+        )
+        easy = nl.solve_all()["easy"]
+    assert calls.count(("lifted", "easy")) == 1
+    assert ("wmc", "easy") not in calls
+    assert ("wmc", "hard") in calls
+    assert dict(easy.to_unnamed()) == pytest.approx(
+        {1: 0.5 * 0.3, 2: 0.2 * 0.6}
+    )
+
+
+def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
+    """Weighted model counting gives the same probabilities whether or not
+    it minimises the decision diagram while compiling it."""
+    from nl_expr.config import config
+
+    rng = np.random.default_rng(0)
+    facts = {
+        "r": [(rng.uniform(), i) for i in range(10)],
+        "s": [(rng.uniform(), i, j) for i, j in sorted(
+            {(i, int(rng.integers(10))) for i in range(10)}
+            | {(int(rng.integers(10)), i) for i in range(10)}
+        )],
+        "t": [(rng.uniform(), i) for i in range(10)],
+    }
+    created = []
+    sdd_manager = weighted_model_counting.sdd.SddManager
+
+    def recording_manager(**kwargs):
+        created.append(kwargs["auto_gc_and_minimize"])
+        return sdd_manager(**kwargs)
+
+    monkeypatch.setattr(
+        weighted_model_counting.sdd, "SddManager", recording_manager
+    )
+    previous = config.get("PROBABILISTIC_SOLVER", "sdd_minimization")
+    probabilities = {}
+    try:
+        for minimize in ("False", "True"):
+            config.set("PROBABILISTIC_SOLVER", "sdd_minimization", minimize)
+            nl = NeurolangPDL(
+                probabilistic_solvers=(
+                    weighted_model_counting.solve_succ_query,
+                ),
+                probabilistic_marg_solvers=(
+                    weighted_model_counting.solve_marg_query,
+                ),
+            )
+            for name, rows in facts.items():
+                nl.add_probabilistic_facts_from_tuples(rows, name=name)
+            with nl.scope:
+                result = nl.execute_datalog_program(
+                    "ans(PROB) :- r(x), s(x, y), t(y)"
+                )
+            probabilities[minimize] = [tuple(row) for row in result]
+    finally:
+        config.set("PROBABILISTIC_SOLVER", "sdd_minimization", previous)
+    assert created == [False, True]
+    assert probabilities["True"] == [
+        pytest.approx(row) for row in probabilities["False"]
+    ]
+
+
+def test_a_quantified_name_used_again_outside_its_quantifier():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("b",)], name="w")
+
+    res = nl.execute_datalog_program("ans(x) :- exists(x; w(x)), u(x)")
+
+    assert set(res) == {("a",), ("b",)}
+
+
+def test_a_quantified_name_in_a_quantifier_nested_in_another():
+    nl = NeurolangPDL()
+    nl.add_tuple_set(
+        [("a", "b"), ("b", "a"), ("c", "c"), ("a", "a")], name="v"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- exists(z; exists(x; v(x, 'b')), u(z)), t(x)"
+    )
+
+    assert set(res) == {("a",), ("d",)}
+
+
+def test_negated_existential_of_a_non_empty_relation_gives_no_row():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",)], name="u")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="pr")
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- pr(x), ~exists(w; u(w))"
+    )
+    assert len(res) == 0
+
+
+def test_query_does_not_inspect_builtins_again():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.2, 2)], name="r")
+
+    def query():
+        with nl.scope:
+            return nl.execute_datalog_program("ans(x, PROB) :- r(x), d(x)\n")
+
+    query()
+    NeurolangPDL()
+    with mock.patch.object(
+        type_system, "typing_callable_from_annotated_function",
+        wraps=type_system.typing_callable_from_annotated_function,
+    ) as inspected:
+        assert len(query()) == 2
+    inspected.assert_not_called()
+
+
+_PR = "pr(x), "
+
+
+@pytest.mark.parametrize("named_rule", [False, True])
+@pytest.mark.parametrize(
+    "bodies, expected",
+    [
+        ([_PR + "(x == 'a')", _PR + "(x == 'b')"], 0.65),
+        ([_PR + "(x == 'a'), (x == 'b')"], None),
+        ([_PR + "(x == 'a'), (x != 'b')"], 0.5),
+        ([_PR + "(x == 'b'), (x > 'a')"], 0.3),
+        ([_PR + "u(y), (x == 'a'), (y == 'b'), (x != y)"], 0.5),
+        (
+            [
+                _PR + "(x == 'a'), (x == 'b')",
+                _PR + "(x == 'a')",
+            ],
+            0.5,
+        ),
+        ([_PR + "(x == 'a'), (x == 'a')"], 0.5),
+    ],
+)
+def test_equalities_to_constants(bodies, expected, named_rule):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    if named_rule:
+        rules = [f"q(x) :- {body}" for body in bodies]
+        rules.append("ans(PROB) :- q(x)")
+    else:
+        union = " | ".join(f"({body})" for body in bodies)
+        rules = [f"ans(PROB) :- {union}"]
+
+    result = nl.execute_datalog_program("\n".join(rules))
+
+    rows = [tuple(row) for row in result]
+    if expected is None:
+        assert rows == []
+    else:
+        assert rows == [pytest.approx((expected,))]
+
+
+_UNION = "((pr(x), (x == 'a')) | (pr(x), (x == 'b')))"
+_Q = f"q(x) :- {_PR}(x == 'a')\nq(x) :- {_PR}(x == 'b')"
+_R = "r(x) :- ps(x), pr('c')"
+
+
+@pytest.mark.parametrize("named_rule", [False, True])
+@pytest.mark.parametrize(
+    "rules, head, body, expected",
+    [
+        (_Q, "PROB", "q(x), u(y)", [(0.65,)]),
+        (_Q, "PROB", "(q(x)) // (q(x), u(x))", [(1.0,)]),
+        (_Q, "PROB", "q(x), (x != 'c')", [(0.65,)]),
+        (_Q, "x, PROB", "q(x), ps(x)", [("a", 0.2), ("b", 0.21)]),
+        ("", "PROB", f"u(y), {_UNION}", [(0.65,)]),
+        (
+            "",
+            "PROB",
+            "u(x), ~pr(x), ((ps(x), (x == 'a')) | ch(x))",
+            [(0.636,)],
+        ),
+        (
+            _R,
+            "PROB",
+            "(ch(x), ~pr('b')) | ((x < 'b'), r(x), (x == 'c'))",
+            [(0.7,)],
+        ),
+        ("", "x, PROB", "pr(x), (x == 'a'), (x == 'b')", []),
+        (
+            "",
+            "PROB",
+            "(pr(x), pt(x, y), ps(y)) "
+            "| (pt(x, y), ch(x), (x == 'a'), (x != 'b'))",
+            [(0.2134272,)],
+        ),
+        (
+            "",
+            "PROB",
+            "ps(x), (x == y), ch(x), (y == 'b'), "
+            "((ct(x, y), (x == 'a')) | (ps('b'), ch(y), (y == 'a')))",
+            [],
+        ),
+    ],
+)
+def test_queries_over_equalities_to_constants(
+    rules, head, body, expected, named_rule
+):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b"), (0.6, "c")], name="pr"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "a"), (0.7, "b")], name="ps"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.2, "a", "a"), (0.4, "b", "a"), (0.6, "b", "b")], name="pt"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(0.2, "a"), (0.5, "b"), (0.3, "c")], name="ch"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(0.25, "a", "b"), (0.75, "b", "b")], name="ct"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    if named_rule:
+        columns = head.replace("PROB", "p")
+        program = (
+            f"{rules}\nw({head}) :- {body}\nans({columns}) :- w({columns})"
+        )
+    else:
+        program = f"{rules}\nans({head}) :- {body}"
+
+    result = nl.execute_datalog_program(program)
+
+    rows = sorted(tuple(row) for row in result)
+    assert rows == [pytest.approx(row) for row in expected]
+
+
+def test_session_symbol_in_aggregation_and_probabilistic_queries():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name="k")
+    res = nl.execute_datalog_program("ans(x, sum(y)) :- e(x, y), (x == k)")
+    assert set(res) == {("a", 3)}
+    res = nl.execute_datalog_program("ans(PROB) :- pr(x), (x == k)")
+    assert_almost_equal(res, {(0.5,)})
+    assert len(res) == 1
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("ans(x, PROB) :- pe(x, mean)", {("a", 0.82), ("b", 0.2)}),
+        # pr and pe are independent: conditioning on pe changes nothing
+        ("ans(x, PROB) :- pr(x) // pe(x, mean)", {("a", 0.5), ("b", 0.3)}),
+    ],
+)
+def test_variable_named_like_a_session_function(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b"), (0.6, "c")], name="pr"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "a", 1), (0.2, "b", 5), (0.7, "a", 2)], name="pe"
+    )
+
+    res = nl.execute_datalog_program(query)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_aggregation_variable_named_like_a_session_function():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+
+    query = "ans(x, count(y)) :- e(x, y), e(z, std)"
+
+    # An error is acceptable, an empty answer is not: the chase still
+    # takes std for the function on some runs, and raises.
+    try:
+        res = nl.execute_datalog_program(query)
+    except NeuroLangException:
+        return
+
+    assert set(res) == {("a", 2), ("b", 1)}
+
+
+@pytest.mark.parametrize(
+    "name, query, expected",
+    [
+        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
+        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
+    ],
+)
+def test_head_variable_named_like_a_session_constant(name, query, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name=name)
+
+    res = nl.execute_datalog_program(query)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_quantified_variable_named_like_a_session_constant():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.3, "b")], name="pr"
+    )
+    nl.add_symbol("a", name="k")
+
+    res = nl.execute_datalog_program("ans(PROB) :- exists(k; pr(k))")
+
+    assert_almost_equal(res, {(0.65,)})
+    assert len(res) == 1
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- name(x, n), (lcase(n) == 'acme')", {("a",)}),
+        ("ans(x) :- name(x, n), ('acme' == lcase(n))", {("a",)}),
+        ("p(x) :- name(x, n), (lcase(n) == 'zed')\nans(x) :- p(x)", {("b",)}),
+        ("ans(x) :- name(x, n), (lcase(n) == lcase(x))", {("c",)}),
+        ("ans(x) :- (x == 'b'), (lcase('B') == 'c')", set()),
+        (
+            "p(x) :- name(x, n), ('acme' == lcase(n))\nans(x) :- p(x)",
+            {("a",)},
+        ),
+    ],
+)
+def test_equalities_of_a_computed_value(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", "Acme"), ("b", "zed"), ("c", "C")], name="name")
+    nl.add_symbol(lambda s: str(s).lower(), name="lcase")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize(
+    "others",
+    [[(0.5, "b")], [(0.5, "b"), (0.4, "A")]],
+)
+def test_probabilistic_equality_of_two_computed_values_is_not_dropped(others):
+    facts = [(0.5, "a")]
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(facts, name="pr")
+    nl.add_probabilistic_facts_from_tuples(others, name="pq")
+    nl.add_symbol(lambda s: str(s).lower(), name="lcase")
+    res = nl.execute_datalog_program(
+        "ans(PROB) :- pr(x), pq(y), (lcase(x) == lcase(y))"
+    )
+    every = [("pr",) + f for f in facts] + [("pq",) + f for f in others]
+    expected = 0
+    for world in itertools.product([False, True], repeat=len(every)):
+        weight = np.prod([
+            p if chosen else 1 - p
+            for chosen, (_, p, _) in zip(world, every)
+        ])
+        present = [f for chosen, f in zip(world, every) if chosen]
+        if any(
+            r == "pr" and s == "pq" and x.lower() == y.lower()
+            for r, _, x in present
+            for s, _, y in present
+        ):
+            expected += weight
+    assert np.isclose(sum(row[0] for row in res.to_unnamed()), expected)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- D(x)", []),
+    ("ans(PROB) :- ~D('a')", [(1.0,)]),
+    ("ans(x, PROB) :- P(x) // D(x)", []),
+], ids=["empty", "negated-empty", "conditioned-on-empty"])
+def test_weighted_model_counting_alone_on_an_empty_relation(program, expected):
+    """A query over a relation without any tuple gives its answers (none, or
+    probability 1 for a negation) when the only probabilistic solver is
+    weighted model counting. It aborted the process in pysdd, so it is run in
+    a subprocess."""
+    code = textwrap.dedent("""
+        import sys
+        from nl_core.probabilistic import weighted_model_counting
+        from neurolang.frontend.probabilistic_frontend import NeurolangPDL
+
+        nl = NeurolangPDL(
+            probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+            probabilistic_marg_solvers=(
+                weighted_model_counting.solve_marg_query,
+            ),
+        )
+        nl.add_tuple_set([], name="D")
+        nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="P")
+        with nl.scope:
+            result = nl.execute_datalog_program(sys.argv[1])
+        print([tuple(row) for row in result])
+    """)
+    run = subprocess.run(
+        [sys.executable, "-c", code, program], capture_output=True, text=True
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == str(expected)
+
+
+@pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
+def test_quantified_variables_of_a_false_disjunct(solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+    nl.add_probabilistic_facts_from_tuples([(.52, "a")], name="q")
+    nl.add_tuple_set([("a",), ("b",)], name="ks")
+    nl.add_tuple_set([("a", 1), ("b", 1), ("b", 2)], name="ksn")
+
+    res = nl.execute_datalog_program(
+        "h1(x) :- ksn(x, u), exists(n1; ~t(1), ksn(x, n1)).\n"
+        "h1(y) :- exists(s3; ks(s3), q(s3)), ~exists(s2; ks(s2)), "
+        "ksn(y, u).\n"
+        "ans(u, PROB) :- ~h1('x'), t(u)."
+    )
+
+    assert_almost_equal(res, {(1, .5), (2, .4)})
+
+
+def test_quantifier_left_without_its_variable():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+
+    res = nl.execute_datalog_program(
+        "h1() :- exists(n1; t(n1), (u != n1)), t(u).\n"
+        "h1() :- t(u), ~t(u).\n"
+        "ans(PROB) :- ~h1()."
+    )
+
+    assert_almost_equal(res, {(1 - .5 * .4,)})
+    assert len(res) == 1
+
+
+@pytest.mark.parametrize("probabilistic", [False, True])
+def test_constant_before_a_repeated_variable(probabilistic):
+    """The probabilistic query goes to model counting: the lifted solvers
+    give the right rows without the fix."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+        probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,),
+    )
+    rows = [("a", "b", "b"), ("a", "a", "b"), ("c", "c", "c")]
+    if probabilistic:
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5,) + row for row in rows], name="e"
+        )
+        program = "ans(x, PROB) :- e('a', x, x)"
+        expected = [("b", .5)]
+    else:
+        nl.add_tuple_set(rows, name="e")
+        program = "ans(x) :- e('a', x, x)"
+        expected = [("b",)]
+
+    res = nl.execute_datalog_program(program)
+
+    assert [tuple(row) for row in res] == expected
+
+
+def test_expression_inside_a_probabilistic_atom_is_lifted():
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 1, 2), (0.4, 2, 4), (0.3, 3, 4)], name="r"
+    )
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- r(x, x + 1)")
+
+    assert_almost_equal(res, {(1, 0.5), (3, 0.3)})
+    assert len(res) == 2
+
+
+@pytest.mark.parametrize(
+    "solver", [None, weighted_model_counting],
+    ids=["default", "model counting"],
+)
+@pytest.mark.parametrize(
+    "program",
+    [
+        # P[b] = 0 comes out as 5.6e-17 and as -8.9e-17
+        "ans(x, p) :- PROB[r(x) // ~exists(y; c(y))] = p",
+        "ans(p) :- PROB[r(x) // ~exists(x, v; d(x, v))] = p",
+        "ans(x, p) :- PROB[r(x) // r('a'), ~r('a')] = p",
+        "ans(x, PROB) :- r(x) // (r('a'), ~r('a'))",
+    ],
+)
+def test_impossible_condition_gives_no_row(program, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a"), (.2, "b"), (.7, "x")], name="c"
+    )
+    nl.add_probabilistic_choice_from_tuples(
+        [(.1, "a", 1), (.2, "a", 2), (.3, "b", 1), (.4, "b", 2)], name="d"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "solver",
+    [None, dalvi_suciu_lift, small_dichotomy_theorem_based_solver],
+    ids=["default", "lifted", "dichotomy"],
+)
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- kn(1)", {(1.,)}),
+        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
+        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
+        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
+    ],
+)
+def test_query_that_is_true_in_every_world(program, expected, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), k('a')] = p",
+        "ans(x, PROB) :- r(x) // (f('a'), g('a'), k('a'))",
+    ],
+)
+def test_condition_of_small_probability_keeps_its_rows(program):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-5, "a")], name="g")
+    nl.add_probabilistic_facts_from_tuples([(1e-4, "a")], name="k")
+
+    res = nl.execute_datalog_program(program)
+
+    assert [tuple(row) for row in res] == [("a", pytest.approx(.5))]
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, p) :- PROB[r(x) // f('a'), g('a'), ~r('b')] = p",
+        "h(x) :- f(x), ~r('b').\n"
+        "ans(x, p) :- PROB[r(x) // h('a'), g('a')] = p",
+    ],
+)
+def test_negated_condition_within_the_tolerance_gives_no_row(program):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.5, "b")], name="r")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="f")
+    nl.add_probabilistic_facts_from_tuples([(1e-7, "a")], name="g")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        # inv(0) is not computed: the negation drops the row first
+        ("ans(x, z) :- i(x), ~bad(x), (z == inv(x))", {(1, 1.0)}),
+        ("ans(x) :- ~bad(x), (x == 1)", {(1,)}),
+        # a list cannot be in the rows a negation is subtracted from
+        ("ans(x) :- i(x), ~bad(x), (z == lst(x))", {(1,)}),
+        # nor those of the values the negation needs
+        ("ans(x) :- i(x), (y == x), ~bad(y), (z == lst(x))", {(1,)}),
+        (
+            "ans(x, z) :- i(x), (z == inv(y)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # the variable of the negation is an equality away
+        ("ans(x) :- i(x), ~bad(z), (z == y), (y == 0 + x)", {(1,)}),
+        # disjunctions, by De Morgan
+        ("ans(x) :- i(x), ~(~i(x), ~bad(x))", {(0,), (1,)}),
+        ("ans(x) :- ~(~bad(x), ~(x == 1))", {(0,), (1,)}),
+        # groups that need no other atom: subtracted as they are
+        (
+            "ans(x, y) :- i(x), i(y), ~(bad(y), (x > y))",
+            {(0, 0), (0, 1), (1, 1)},
+        ),
+        ("ans(x) :- i(x), ~(i(x), ~bad(x))", {(0,)}),
+        ("ans(x) :- i(x), ~bad(1), ~bad(x)", {(1,)}),
+        (
+            "ans(x) :- i(x), i(y), ~(bad(x), ~bad(1)), ~(e(x, y), ~e(x, 0))",
+            {(1,)},
+        ),
+        # inv(0) is not computed: no negation needs z
+        (
+            "ans(x, z) :- i(x), ~bad(x), (z == inv(x)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # y, of a disjunct, is bound by an equality out of it
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~(y == 1))",
+            {(0, 1), (1, 2)},
+        ),
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~bad(y))",
+            {(1, 2)},
+        ),
+        (
+            "r(x) :- bad(x)\nr(y) :- r(x), i(y), ~(bad(y), i(y))\n"
+            "ans(x) :- r(x)",
+            {(0,), (1,)},
+        ),
+    ],
+)
+def test_negation_and_equalities(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_tuple_set([(0,)], name="bad")
+    nl.add_tuple_set([(0, 1)], name="e")
+    nl.add_symbol(lambda x: 1 / x, name="inv")
+    nl.add_symbol(lambda x: [x], name="lst")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x, PROB) :- ~pi(x), (x == 0)", {(0, 0.5)}),
+        ("ans(x, PROB) :- ~i(x), (x == 1)", {(1, 1.0)}),
+        ("ans(PROB) :- ~pi(x), (x == 0)", {(0.5,)}),
+        (
+            "ans(x, PROB) :- (~pi(x) & (x == 0)) | i(x)",
+            {(0, 1.0)},
+        ),
+        (
+            "ans(y, PROB) :- s(z), contains(z, y), ~pi(y)",
+            {(0, 0.5), (1, 1.0)},
+        ),
+        ("ans(y, PROB) :- s(z), contains(z, y), pi(y)", {(0, 0.5)}),
+        (
+            "ans(x, y, PROB) :- pi(x), (y == 0 + x), ~(e(x, y), i(y))",
+            {(0, 0, 0.5)},
+        ),
+        (
+            "w(x) :- pi(x)\nw(y) :- w(x), e(x, y)\n"
+            "ans(x, PROB) :- ~w(x), (x == 1)",
+            {(1, 0.5)},
+        ),
+    ],
+)
+def test_negation_from_values_true_in_every_world(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,)], name="i")
+    nl.add_tuple_set([(0, 1)], name="e")
+    nl.add_tuple_set([(frozenset({0, 1}),)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(PROB) :- i(x), ~pe(x, y)",
+        "ans(x, p) :- PROB[i(x), ~pe(x, y)] = p",
+        "ans(x, p) :- PROB[i(x) // i(x), ~pe(x, y)] = p",
+        "m(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(x, PROB) :- i(y), ~pe(x, y)",
+        "ans(x, p) :- PROB[~pe(x, x)] = p",
+    ],
+)
+def test_probability_of_an_unsafe_negation_is_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0, 1)], name="pe")
+
+    with pytest.raises(NegativeFormulaNotSafeRangeException, match="¬.pe"):
+        nl.execute_datalog_program(program)
+
+
+def test_head_variable_of_a_probability_bound_by_its_caller():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "m(x, p) :- PROB[~pi(x)] = p\nans(p) :- m(0, p)"
+    )
+
+    assert {tuple(row) for row in res} == {(0.5,)}
+
+
+def test_negated_group_beside_a_probability():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0), (0.25, 1)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- i(x), ~(pi(x), ~(x == 1))"
+    )
+
+    assert {tuple(row) for row in res} == {(0, 0.5), (1, 1.0)}
+
+
+@pytest.mark.parametrize(
+    "condition", ["g == 'A' | g > 'B'", "g > 'B' | g == 'A'"]
+)
+def test_prob_over_an_equality_or_a_comparison(condition):
+    """The disjunct ``g == 'A'`` has no atom: its tuple is certain, in the
+    union with the rows of the other disjunct."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "A"), (.4, "B"), (.8, "C")], name="t"
+    )
+
+    per_row = nl.execute_datalog_program(
+        f"ans(g, p) :- PROB[t(g), ({condition})] = p."
+    )
+    count = nl.execute_datalog_program(
+        f"ans(p) :- PROB[COUNT(g) >= 2 // t(g), ({condition})] = p."
+    )
+
+    assert sorted(g for g, _ in per_row) == ["A", "C"]
+    assert_almost_equal(per_row, {("A", .5), ("C", .8)})
+    assert_almost_equal(count, {(.4,)})
+
+
+def test_recursive_prob_over_an_equality_or_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.5, "b", "c"), (.5, "c", "d")], name="edge"
+    )
+
+    res = nl.execute_datalog_program(
+        "reach(x) :- edge('a', x).\n"
+        "reach(y) :- reach(x), edge(x, y), (x == 'b' | x > 'b').\n"
+        "ans(y, p) :- PROB[reach(y)] = p."
+    )
+
+    assert sorted(y for y, _ in res) == ["b", "c", "d"]
+    assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
+
+
+def test_probability_falling_with_the_square_of_a_distance():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("v", 1.)], name="a")
+
+    res = nl.execute_datalog_program(
+        "h(x) :: exp(-d ** 2 / 2) :- a(x, d).\nans(x, PROB) :- h(x)."
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {("v", np.exp(-.5))})
+
+
+def test_count_over_a_disjunction_guarded_by_another_variable():
+    """The rule of the disjunction has a variable, ``u``, that its head
+    does not have, renamed apart in each copy that COUNT makes."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "u"), (.4, "b", "u"), (.8, "c", "v")], name="rs"
+    )
+
+    res = nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(y) >= 2 // rs(y, u), (y == 'a' | y > 'a')] = p."
+    )
+
+    assert_almost_equal(res, {(.6,)})
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- (r('a') | ~r('a'))", {(1.,)}),
+        ("ans(PROB) :- ~r('a') | r('b')", {(1 - .5 * .6,)}),
+        ("ans(PROB) :- ~r('a') | ~r('b')", {(1 - .5 * .4,)}),
+        ("ans(x, PROB) :- r(x), (~r('a') | r('b'))", {("a", .2), ("b", .4)}),
+    ],
+)
+def test_disjunct_that_is_a_negation_alone(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+def test_negation_of_a_union_of_many_conjunctions_is_answered():
+    """The negation of a union of n conjunctions of two atoms has a
+    disjunctive normal form of 2 ** n disjuncts, on which the lifted solver
+    did not finish."""
+    n = 12
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, "x", i) for i in range(n)], name="a"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "x", i) for i in range(n)], name="b"
+    )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(n))
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+    assert len(res) == 1
+
+
+def test_negation_of_a_union_of_many_projections_is_lifted():
+    """The checks of the query need no disjunctive normal form, of 2 ** 8
+    conjunctions here: the query is lifted, not declined."""
+    n = 8
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name, p in (("a", 0.3), ("b", 0.4)):
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, "x", "y", i) for i in range(n)], name=name
+        )
+    program = "\n".join(
+        f"h(x) :- a(x, y, {i}), b(x, y, {i})." for i in range(n)
+    )
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+
+
+def test_negation_of_a_union_is_declined_by_the_small_dichotomy_solver():
+    """It declines on the size of the normal form, without building it: a
+    union of 8 conjunctions of 2 atoms negates into 256 disjuncts."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            small_dichotomy_theorem_based_solver.solve_succ_query,
+        ),
+        probabilistic_marg_solvers=(
+            small_dichotomy_theorem_based_solver.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name in ("a", "b"):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.3, "x", i) for i in range(8)], name=name
+        )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(8))
+
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        nl.execute_datalog_program(
+            program + "\nans(x, PROB) :- t(x), ~h(x)"
+        )
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- q(x), (r(1, x + 1) | q(1))",
+     {(1, 0.5), (2, 0.4 * 0.5)}),
+    ("ans(x, PROB) :- (q(x), (r(1, x + 1) | q(1))) // q(x)",
+     {(1, 1.0), (2, 0.5)}),
+])
+def test_expression_in_a_disjunct_of_a_probabilistic_query(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="q")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 1, 2)], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_tuple_pattern_beside_a_disjunction():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, (1, "b")), (2, (2, "c"))], name="t")
+    nl.add_tuple_set([(1,), (2,)], name="s")
+
+    res = nl.execute_datalog_program(
+        "ans(y) :- t(x, (y, 'b')), (s(y) | s(9))"
+    )
+
+    assert_almost_equal(res, {(1,)})
