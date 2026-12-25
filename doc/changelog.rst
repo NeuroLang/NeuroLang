@@ -28,6 +28,8 @@ Unreleased
 
 **Bug fixes:**
 
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -62,13 +64,44 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
+- A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
+  matched, or raised.
+- A negated formula whose variables an equality binds, as in
+  ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
+  negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``PROB`` of a rule with ``contains`` failed.
+- A variable that only occurs in negated formulas, as ``y`` in
+  ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
+  is solved, and also with ``PROB``, that gave an answer.
+- A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
+
+- A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
+  text with a new line failed.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
 **New features:**
+
+- Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
+  ``y`` and ``z`` the elements of the pairs; other values do not match. With
+  its variables bound, a tuple is built, also in the head of a rule. In a
+  constraint it is refused, as is, in the query builder, one with a variable
+  local to ``|`` or ``exists``. With the polars backend, which stores tuples
+  as lists, they are neither taken apart nor compared.
+- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
 
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
@@ -970,6 +1003,13 @@ Unreleased
 
 **Performance:**
 
+- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
+  row when another condition of the rule calls a Python function, which is now
+  called only for the rows left: 8.5 s to 0.02 s on a million rows.
+- Two relations related by a value computed from each, as in ``p(a), q(b),
+  (x == f(a)), (x == g(b))``, are joined on it, where their product was made
+  first and could exhaust the memory.
+
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
@@ -1257,10 +1297,11 @@ Unreleased
   set has no order, and the union keeps that of its operands.
 
 - The union of two sets of the pandas backend with text in a column of one
-  and numbers in the same column of the other raises
-  ``IncompatibleJoinColumnsError``, as their join does: the union of named
-  sets turned the numbers into text and that of unnamed sets raised a
-  ``ValueError``.
+  and numbers in the same column of the other, as where the rules of a
+  predicate give an argument ``'A'`` and ``1``, raises an
+  ``IncompatibleUnionColumnsError``, as their join raises an
+  ``IncompatibleJoinColumnsError``: the union of named sets turned the
+  numbers into text and that of unnamed sets raised a ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
