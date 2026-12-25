@@ -98,19 +98,28 @@ const engineSelect = $("engine");
 const agentLog = new AgentLog();
 const live = $("live");
 const liveLog = $("live-log");
-// What the query the assistant wrote does, above the box it is in: the model's
-// explanation, and the query read back in English, with the check's doubts.
+// What the query the assistant wrote does: the model's explanation, and the
+// query read back in English, with the check's doubts.
 // Out of steps, the query is no final answer: the explanation, which says so, is a warning.
+const wordsOf = ({ explanation, back_translation: reads, verified, verification, out_of_steps: out }) => ({
+  text: out ? "" : explanation ?? "",
+  reads: reads ? `Reads back as: ${reads}` : "",
+  warning: out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "",
+});
+// Those words above the box the query is in; not if they are *told* in the
+// conversation, until it is left (showThread).
 const summary = $("summary");
 function hideSummary() {
   summary.hidden = true;
 }
-function showSummary({ valid, explanation, back_translation: reads, verified, verification, out_of_steps: out }, question = "") {
-  if (!valid || !(explanation || reads || question)) return hideSummary();
+function showSummary(answer, question = "", told = false) {
+  const { text, reads, warning } = wordsOf(answer);
+  if (!answer.valid || !(text || reads || warning || question)) return hideSummary();
+  summary.classList.toggle("told", told);
   $("summary-question").textContent = question ? `Asked: ${question}` : "";
-  $("summary-text").textContent = out ? "" : explanation ?? "";
-  $("summary-reads").textContent = reads ? `Reads back as: ${reads}` : "";
-  $("summary-warning").textContent = out ? explanation : verified === false ? `The check found that the query may not answer the question: ${verification}` : "";
+  $("summary-text").textContent = text;
+  $("summary-reads").textContent = reads;
+  $("summary-warning").textContent = warning;
   summary.hidden = false;
 }
 
@@ -488,8 +497,9 @@ function queryBlock(query) {
 // An element *tag* of class *className* saying *text*.
 const saying = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent });
 
-// The reply to a *turn*: what the assistant said of its query, the query, how
-// many rows it gave and, for the last one, a way to them.
+// The reply to a *turn*: what the assistant said of its query, how many rows it
+// gave and, for the last one, a way to them, then the query with its words,
+// folded in the replies before the last unless the visitor opened it.
 function replyOf(turn, last) {
   const reply = saying("li", "turn-reply", "");
   if (turn.query === undefined) {
@@ -497,9 +507,14 @@ function replyOf(turn, last) {
     reply.append(saying("p", "note", `Writing the query…${steps}`));
     return reply;
   }
-  if (turn.text) reply.append(saying("p", "turn-text", turn.text));
-  reply.append(queryBlock(turn.query));
-  if (turn.warning) reply.append(saying("p", "agent-bad", turn.warning));
+  if (!turn.query) {
+    if (turn.answer?.error) reply.append(saying("p", "", turn.answer.error));
+    reply.append(queryBlock(""));
+    return reply;
+  }
+  const { text, reads, warning } = wordsOf(turn.answer);
+  if (text) reply.append(saying("p", "", text));
+  if (warning) reply.append(saying("p", "agent-bad", warning));
   if (turn.rows !== undefined) {
     const foot = saying("div", "turn-foot", "");
     foot.append(saying("p", "note", `${turn.rows} ${turn.rows === 1 ? "row" : "rows"}`));
@@ -511,11 +526,22 @@ function replyOf(turn, last) {
     }
     reply.append(foot);
   }
+  const shown = Object.assign(saying("details", "disclosure", ""), { open: turn.open ?? last });
+  const actions = saying("div", "asked-actions", "");
+  actions.append(Object.assign(saying("button", "", "Edit query"), {
+    type: "button", title: "Put this query in the box below, to edit and run it",
+    onclick: () => { putQuery(turn.query); showSummary(turn.answer, "", true); input.focus(); },
+  }));
+  shown.append(Object.assign(saying("summary", "", "Query"), { onclick: () => (turn.open = !shown.open) }));
+  if (reads) shown.append(saying("p", "note turn-reads", reads));
+  shown.append(queryBlock(turn.query), actions);
+  reply.append(shown);
   return reply;
 }
 
-// The conversation so far, above the box of the assistant, the newest last.
-function showThread() {
+// The conversation so far, above the box of the assistant, the newest last: its
+// last question comes into view, unless the visitor *stays* where they read.
+function showThread({ stays = false } = {}) {
   const thread = $("thread");
   thread.hidden = !turns.length;
   thread.replaceChildren(...turns.flatMap((turn, index) => {
@@ -523,7 +549,8 @@ function showThread() {
     said.append(saying("span", "sr-only", "You: "), turn.question);
     return [said, replyOf(turn, index === turns.length - 1)];
   }));
-  thread.scrollTop = thread.scrollHeight;
+  if (!stays && turns.length) thread.scrollTop = thread.lastElementChild.previousElementSibling.offsetTop - thread.offsetTop;
+  if (!turns.length) summary.classList.remove("told");
   const on = conversing();
   $("ask").classList.toggle("conversing", on);
   $("new-chat").hidden = !turns.length;
@@ -834,18 +861,15 @@ const workerMessages = {
     }
     if (data.event === "step" && turns.length) {
       turns.at(-1).steps = (turns.at(-1).steps ?? 0) + 1;
-      showThread();
+      showThread({ stays: true });
     }
     if (data.event === "done") {
       showNoAnswer(noAnswer(data), asking?.question);
-      showSummary(data); // the question is in the conversation above
+      showSummary(data, "", true);
       const turn = turns.at(-1);
       if (turn) {
         turn.query = data.valid ? data.query ?? "" : "";
-        // Out of steps, the explanation says so: the query is no final answer.
-        turn.text = !data.valid ? data.error : data.out_of_steps ? "" : data.back_translation || data.explanation;
-        turn.warning = data.out_of_steps ? data.explanation
-          : data.verified === false ? "The check found that it may not answer the question." : "";
+        turn.answer = data;
         if (!data.valid) question.value = turn.question; // to edit and send again
         showThread();
       }

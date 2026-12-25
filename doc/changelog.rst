@@ -23,6 +23,7 @@ Unreleased
   the first turn of the conversation and the most recent ``history_turns``
   turns (2 by default, the refined one included). In the browser REPL the
   questions and their queries make a chat, and each reply refines the last.
+  A reply has the whole answer, the comments on its rules included.
 
 **Bug fixes:**
 

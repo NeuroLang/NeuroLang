@@ -405,7 +405,9 @@ def test_the_steps_of_the_assistant_are_sent_while_it_works(repl):
     assert sent[first]["tool_calls"][0]["name"] == "check_query"
     step = sent[first + 1]
     assert step["action"] == "check_query" and step["observation"]
-    assert sent[-1]["valid"] and sent[-1]["query"].startswith("ans(x)")
+    assert sent[-1]["valid"]
+    assert sent[-1]["query"] == reply.prompt  # with its comments
+    assert sent[-1]["query"].startswith("% ")
     # What the page shows above the query: what it does, and how it reads back.
     assert sent[-1]["explanation"] == "Everyone."
     assert sent[-1]["back_translation"] == "Everyone with a name."

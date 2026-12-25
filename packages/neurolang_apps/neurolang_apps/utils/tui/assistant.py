@@ -281,7 +281,8 @@ def _also_sending(on_step, events):
 def _done_event(result) -> dict:
     """Return the ``done`` event of the *result* of the agent."""
     return {
-        "event": "done", "valid": result.valid, "query": result.query,
+        "event": "done", "valid": result.valid,
+        "query": runnable_query(result),
         "explanation": result.explanation, "error": result.error,
         "calls": result.calls, "tokens": result.usage.get("input", 0)
         + result.usage.get("output", 0),

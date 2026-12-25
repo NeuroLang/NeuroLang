@@ -140,6 +140,15 @@ test("the steps of the assistant open when it starts to work, and only then", ()
   assert.match(script, /data\.event === "ask"\) \{\n      live\.open = true;/);
 });
 
+test("an answer is told in the conversation, whole in its last reply, and not again above the query box", () => {
+  assert.match(script, /const \{ text, reads, warning \} = wordsOf\(turn\.answer\);/);
+  assert.match(script, /open: turn\.open \?\? last/); // the queries of the replies before are folded
+  assert.match(script, /showSummary\(data, "", true\);/);
+  assert.match(script, /if \(!turns\.length\) summary\.classList\.remove\("told"\);/); // the conversation left, the box has the words
+  assert.match(page, /#summary\.told > :is\(strong, #summary-text, #summary-reads, #summary-warning\)[^{]*\{ display: none; \}/);
+  assert.doesNotMatch(page, /line-clamp/);
+});
+
 test("a disabled menu item says why in text, and the legend's tracks stay on a phone", () => {
   assert.match(tableView, /element\("p", \{ className: "note", textContent: payload\.nifti_reason/);
   assert.match(page, /\.rt-table \.rt-track \{ display: none; \}/);

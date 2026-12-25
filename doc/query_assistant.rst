@@ -404,7 +404,10 @@ visitor's correction of it); otherwise it is the assistant's last attempt, even
 one that failed. Without either, the command says that there is nothing to
 refine. In the browser the questions and their queries are shown as a chat:
 *Enter* sends (*Shift+Enter* for a new line), a reply after an answer refines
-it, and *New question* starts over. Before that, the *Refine* button next to
+it, and *New question* starts over. The last reply has the whole answer: its
+explanation, its rows and the query, read back in English and with a comment on
+each rule. The replies before it keep their query folded, and *Edit query* puts
+the query of any of them back in the box. Before that, the *Refine* button next to
 *Ask* refines the last query that ran.
 
 The technique keeps the earlier questions and queries and edits the previous

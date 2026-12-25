@@ -247,9 +247,12 @@ def test_llm_effort_setting(app):
 def test_llm_puts_the_commented_query_in_the_prompt(app):
     app.assistant.config().assistant.comment_rules = True
     script(app, *REACT_PAIN, '["The studies mentioning pain"]')
+    events = []
+    app.agent_events = events.append
     app._run_line(".llm Which studies mention pain?")
     commented = "% The studies mentioning pain\nans(s) :- mentions(s, 'pain')"
     assert app.pending_input == commented
+    assert events[-1]["query"] == commented  # that of the page's chat
     assert "% The studies mentioning pain" in output(app)
     app._run_line(app.pending_input)
     assert not app.failed and len(app.results[-1].frame) == 1

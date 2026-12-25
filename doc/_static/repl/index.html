@@ -170,7 +170,8 @@
   .turn-question { align-self: flex-end; white-space: pre-wrap; padding: .5rem .75rem; background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg); }
   .turn-reply { align-self: flex-start; width: 92%; display: grid; gap: .3rem; padding: .5rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px; }
   .turn-reply p { margin: 0; font-size: .8125rem; }
-  .turn-reply .turn-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .turn-reply summary { font-size: .8125rem; }
+  .turn-reply details[open] > :not(:last-child) { margin-bottom: .3rem; }
   .turn-reply .asked-query { overflow-wrap: break-word; }
   .turn-foot { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
   #ask.conversing #refine-run, #ask.fresh #refine-run { display: none; } /* a reply refines; a new question is not yet one */
@@ -195,7 +196,9 @@
   #summary strong { display: flex; align-items: center; gap: .35rem; color: var(--teal); font-size: .8125rem; }
   #summary p { margin: .2rem 0 0; }
   #summary p:empty { display: none; }
-  #summary-reads { font-style: italic; }
+  #summary-reads, .turn-reads { font-style: italic; }
+  /* The words of an answer are in the conversation, while it is shown: here, only where they are. */
+  #summary.told > :is(strong, #summary-text, #summary-reads, #summary-warning), #summary:not(.told) > #summary-told { display: none; }
   /* The code box: a transparent textarea over a <pre> with the same text, coloured. */
   .editor { position: relative; }
   .editor pre, .editor textarea { margin: 0; padding: .7rem 2.5rem .7rem .85rem; border: 1px solid var(--control); border-radius: var(--radius); font: 13.5px/1.6 var(--mono); tab-size: 4;
@@ -635,6 +638,7 @@
         </div>
         <section id="summary" hidden aria-label="What the query does">
           <strong><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>Summary</strong>
+          <p id="summary-told" class="note">The query explained in the conversation above. Edit it here and run it again.</p>
           <p id="summary-question" class="note"></p>
           <p id="summary-text"></p>
           <p id="summary-reads" class="note"></p>
