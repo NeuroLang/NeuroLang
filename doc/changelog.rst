@@ -69,6 +69,10 @@ Unreleased
   now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+  any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
+  aggregate ``count`` in its place, which failed with a ``TypeError``, is
+  refused with an error that says to write ``COUNT``.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -165,6 +169,10 @@ Unreleased
 
 **New features:**
 
+- A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
+  rule project, each its own, and that the rule has nowhere else, is warned
+  of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
+  is the same. Statistics of one event, as those of a variance, are not.
 - ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
   of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.

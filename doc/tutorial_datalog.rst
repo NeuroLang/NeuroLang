@@ -465,7 +465,8 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 
 ``PROB[COUNT(x) >= k // a(g, x)] = p`` is the probability that ``a(g, x)``
 holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
-``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; ``//``
+``>``, ``==``, ``!=``, ``<``, ``<=``, with the count on either side
+(``2 <= COUNT(x)``); ``k`` is an integer; ``//``
 separates the count from the event ``a`` (a disjunction goes in parentheses:
 ``PROB[COUNT(x) >= 2 // (a(x) | b(x))]`` counts the values of ``a`` or
 ``b``), and a second ``//`` conditions as in ``PROB``. In a
@@ -748,7 +749,9 @@ variables and are the ones summed:
 
 with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
-rule: ``EXPECT`` sums them. A variable that is not to be summed is
+rule: ``EXPECT`` sums them. A variable that several ``EXPECT`` or ``PROB`` of
+different events share, and nothing else in the rule, is each one's own: the
+engine warns of it. A variable that is not to be summed is
 written under an ``exists`` (``EXPECT[w // exists(y; a(x, y)), score(x, w)]``
 sums over the :math:`x` alone), or written ``_``, which is projected as in a
 negation: ``EXPECT[1 // a(x, _)]`` is ``EXPECT[1 // exists(y; a(x, y))]``, the

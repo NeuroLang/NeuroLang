@@ -5,6 +5,7 @@ rewrites into rules: checked against the enumeration of the possible
 worlds, and refused clearly where they are not a conjunct of a rule body.
 """
 import itertools
+import warnings
 
 import pytest
 
@@ -352,3 +353,99 @@ def test_a_counted_variable_is_not_free_in_another_conjunct(statistic):
         NeuroLangFrontendException, match="does not occur elsewhere"
     ):
         rows(f"m(1)\nk(3)\nans(w) :- {statistic} = w, (m(x) | k(x))")
+
+
+def shared_warnings(run):
+    """The warnings of *run* on a variable that several brackets share."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        run()
+    return [
+        str(w.message) for w in caught if "each its own" in str(w.message)
+    ]
+
+
+SHARED = {
+    "PROB[pa(x)] = u, PROB[pb(x)] = v": "x",
+    "MARG[pa(x)] = u, PROB[pb(x)] = v": "x",
+    "PROB[pa(x)] = u, EXPECT[x // pb(x)] = v": "x",
+    "EXPECT_NORM[x // pa(x)] = u, EXPECT[x // pb(x)] = v": "x",
+    "PROB[COUNT(x) >= 2 // pa(x)] = u, PROB[pb(x)] = v": "x",
+    "REL_RISK[pa(x) // pb(y)] = u, PROB[pb(x)] = v": "x",
+    "PROB[pa(1) // pb(x)] = u, PROB[pa(x)] = v": "x",
+    "PROB[pa(x), pb(y)] = u, PROB[pa(y), pb(x)] = v": "x, y",
+    "PROB[pa(1)] = w, EXPECT[x // pa(x)] = u, EXPECT[x // pb(x)] = v": "x",
+    "PROB[pa(x)] = w, EXPECT[x // pa(x)] = u, EXPECT[x // pb(x)] = v": "x",
+    # an anonymous variable is not shared, x is
+    "PROB[r(x, _)] = u, PROB[s(x, _)] = v": "x",
+}
+
+
+@pytest.mark.parametrize("body", SHARED)
+@pytest.mark.parametrize("head", ["ans", "q"])
+def test_a_variable_projected_in_several_brackets_is_warned_of(head, body):
+    """One warning per rule, though a program is translated in several
+    passes, and the answer is that of the brackets renamed apart."""
+    messages = shared_warnings(
+        lambda: rows(f"r(1, 2)\ns(1, 2)\n{head}(u, v) :- {body}")
+    )
+    assert len(messages) == 1
+    assert f" project {SHARED[body]}, each its own" in messages[0]
+
+
+def test_the_warning_names_its_rule():
+    messages = " ".join(shared_warnings(lambda: rows(
+        "q(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v\n"
+        "r(u, v) :- PROB[pa(x)] = u, EXPECT[x // pb(x)] = v\n"
+        "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v"
+    )))
+    for name in ("q", "r", "ans"):
+        assert messages.count(f"the rule for {name} project x") == 1
+
+
+def test_the_warned_answer_is_that_of_the_brackets_renamed_apart():
+    assert rows("ans(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v") == rows(
+        "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(y)] = v"
+    )
+
+
+def test_the_builder_warns_of_a_variable_projected_in_several_brackets():
+    nl = _builder()
+
+    def run():
+        with nl.scope as e:
+            e.q[e.u, e.v] = (
+                nl.prob(e.pa[e.x], e.u) & nl.prob(e.pb[e.x], e.v)
+            )
+            nl.solve_all()
+
+    assert len(shared_warnings(run)) == 1
+
+
+@pytest.mark.parametrize("rule", [
+    # joined, by the head or by another atom
+    "ans(x, u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v",
+    "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v, m(x)",
+    # renamed apart, anonymous or bound in the bracket
+    "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(y)] = v",
+    "ans(u, v) :- PROB[pa(_)] = u, PROB[pb(_)] = v",
+    "ans(u, v) :- PROB[exists(x; pa(x))] = u, PROB[exists(x; pb(x))] = v",
+    # the two sides of one bracket
+    "ans(u) :- PROB[pa(x) // pb(x)] = u",
+    # the statistics of one event, its condition apart
+    "ans(u, v) :- EXPECT_NORM[x * x // pa(x)] = u, "
+    "EXPECT_NORM[x // pa(x)] = v",
+    "ans(u, v) :- PROB[COUNT(x) >= 2 // pa(x)] = u, "
+    "PROB[COUNT(x) >= 1 // pa(x)] = v",
+    "ans(u, v) :- PROB[pa(x) // pb(x)] = u, PROB[pa(x)] = v",
+    "ans(u, v) :- PROB[pa(x)] = u, EXPECT[x // pa(x)] = v",
+    # the same event with anonymous variables, each its own symbol
+    "ans(u, v) :- PROB[r(x, _) // m(x)] = u, PROB[r(x, _)] = v",
+    "ans(u, v) :- EXPECT[x // r(x, _)] = u, EXPECT[x * x // r(x, _)] = v",
+    "ans(u, v) :- PROB[COUNT(x) >= 1 // r(x, _)] = u, "
+    "PROB[COUNT(x) >= 2 // r(x, _)] = v",
+])
+def test_a_variable_not_shared_by_different_events_is_not_warned_of(rule):
+    assert shared_warnings(
+        lambda: rows(f"m(1)\nr(1, 2)\n{rule}")
+    ) == []
