@@ -84,7 +84,7 @@ def test_deterministic_disjunct_local_variable(engine, program, holds):
      lambda pr, q: bool(pr) or bool(q), None),
     ("ans(PROB) :- pr(x) | q(y).",
      lambda pr, q: bool(pr) or bool(q), None),
-    ("ans(p) :- PROB[COUNT(g) >= 2 | ((g == 'A', e(d1, g), pr(d1)) | "
+    ("ans(p) :- PROB[COUNT(g) >= 2 // ((g == 'A', e(d1, g), pr(d1)) | "
      "(g == 'B', e(d2, g), pr(d2)) | (g == 'C', e(d3, g), pr(d3)))] = p.",
      lambda pr, q: sum(_holds(g, pr) for g in GROUPS) >= 2, None),
     ("ans(p) :- PROB[(pr(x) | q(y)) // q('d1')] = p.",
@@ -128,7 +128,7 @@ def test_local_variables_beside_a_grouped_probability():
     "ans(x) :- r(x), ~e(x, y), (gr(x) | gr(y)).",
     "ans(p) :- PROB[(pr(x) | ~q(y))] = p.",
     # counted, and in one disjunct only
-    "ans(p) :- PROB[COUNT(x) >= 2 | (pr(x) | q(y))] = p.",
+    "ans(p) :- PROB[COUNT(x) >= 2 // (pr(x) | q(y))] = p.",
 ])
 def test_refused_unbound_variables(program):
     with pytest.raises(NeuroLangException):

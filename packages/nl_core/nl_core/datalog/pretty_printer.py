@@ -202,7 +202,7 @@ class DatalogPrettyPrinter(PatternWalker):
 
     @add_match(Expectation)
     def format_expectation(self, expr: Expectation) -> str:
-        return "EXPECT{}[{} | {}] = {}".format(
+        return "EXPECT{}[{} // {}] = {}".format(
             "_NORM" if expr.normalised.value else "", self.walk(expr.function),
             self._format_event(expr.event, expr.known),
             self.walk(expr.result),
@@ -216,7 +216,7 @@ class DatalogPrettyPrinter(PatternWalker):
     @add_match(ProbabilityOfCount)
     def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
         count, threshold = expr.count.args
-        return "PROB[{} {} {} | {}] = {}".format(
+        return "PROB[{} {} {} // {}] = {}".format(
             self.walk(count), OPERATOR_STRING[expr.count.functor.value],
             self.walk(threshold),
             self._format_event(expr.event, expr.known),

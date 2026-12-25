@@ -3544,7 +3544,7 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     nl.add_tuple_set([(1,)], name="roll")
     with pytest.raises(ForbiddenExpressionError):
         nl.execute_datalog_program(
-            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x // roll(x)] = e"
         )
     assert "p" not in nl.symbols
 

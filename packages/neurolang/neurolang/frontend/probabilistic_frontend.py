@@ -2405,7 +2405,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The expected value *result* of *function* summed over the answers
         of the probabilistic *event*, as a conjunct of a rule's body:
-        ``EXPECT[function | event // known] = result`` of the Datalog
+        ``EXPECT[function // event // known] = result`` of the Datalog
         syntax, ``EXPECT_NORM`` when *normalised*.
 
         The variables of *event* that occur elsewhere in the rule, in its

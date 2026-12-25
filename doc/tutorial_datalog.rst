@@ -462,12 +462,12 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``PROB[COUNT(x) >= k | a(g, x)] = p`` is the probability that ``a(g, x)``
+``PROB[COUNT(x) >= k // a(g, x)] = p`` is the probability that ``a(g, x)``
 holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
-``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; the separator of
-the count and the event ``a`` is ``|`` (a disjunction goes in parentheses:
-``PROB[COUNT(x) >= 2 | (a(x) | b(x))]`` counts the values of ``a`` or
-``b``), and ``//`` conditions as in ``PROB``. In a
+``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; ``//``
+separates the count from the event ``a`` (a disjunction goes in parentheses:
+``PROB[COUNT(x) >= 2 // (a(x) | b(x))]`` counts the values of ``a`` or
+``b``), and a second ``//`` conditions as in ``PROB``. In a
 possible world, the count is the number of distinct values :math:`x` for
 which :math:`a(g, x)` holds, and the answer is
 
@@ -489,9 +489,9 @@ hold.
     0.3 :: seen('u', 3).
     0.5 :: seen('v', 1).
     0.5 :: seen('v', 2).
-    ans[two_or_more](g, p) :- PROB[COUNT(x) >= 2 | seen(g, x)] = p
-    ans[exactly_one](g, p) :- PROB[COUNT(x) == 1 | seen(g, x)] = p
-    ans[fewer_than_two](g, p) :- PROB[COUNT(x) < 2 | seen(g, x)] = p
+    ans[two_or_more](g, p) :- PROB[COUNT(x) >= 2 // seen(g, x)] = p
+    ans[exactly_one](g, p) :- PROB[COUNT(x) == 1 // seen(g, x)] = p
+    ans[fewer_than_two](g, p) :- PROB[COUNT(x) < 2 // seen(g, x)] = p
 
 For ``u``, the distribution of the count is :math:`P(0) = 0.028`,
 :math:`P(1) = 0.306`, :math:`P(2) = 0.504`, :math:`P(3) = 0.162`, so the
@@ -546,7 +546,7 @@ and 20 s for 10000, against about 0.1 s). The event can have deterministic atoms
 projected in each copy (``exists(y; a(x, y))``, or ``a(x, y)`` with ``y``
 nowhere else), and conjuncts of other relations that do not depend on
 ``x``; so can a probabilistic choice with independent tuples of what is
-chosen, as in ``PROB[COUNT(x) >= 2 | sel(s), inside(s, x)]``, whose count is
+chosen, as in ``PROB[COUNT(x) >= 2 // sel(s), inside(s, x)]``, whose count is
 that of the chosen ``s``. Declined by the lifted solvers, and answered by
 model counting on the default engine (the right probability, in a time
 exponential in ``k``), are an event in which ``x`` is not a separator,
@@ -576,7 +576,7 @@ a relation of coverages:
 
 .. code-block:: neurolang
 
-    ans(label, p) :- PROB[COUNT(s) >= 10 | schaefer400_covered(label, s)] = p
+    ans(label, p) :- PROB[COUNT(s) >= 10 // schaefer400_covered(label, s)] = p
 
 5.2.2 REL_RISK — Relative Risk
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -704,14 +704,15 @@ Use ``PROB`` instead.
 5.5 EXPECT — Expected Values
 ------------------------------
 
-``EXPECT[f | a] = e`` binds ``e`` to the expected value of ``f`` summed over
+``EXPECT[f // a] = e`` binds ``e`` to the expected value of ``f`` summed over
 the tuples of the probabilistic query ``a``. ``f`` is any deterministic
 expression of the variables of ``a`` (arithmetic, a function such as
 ``log(w)``, a constant); ``a`` is a query over probabilistic and deterministic relations, as the
 argument of ``PROB`` (the lifted solvers plan it as the ``PROB`` rule it is
 rewritten to, see below).
-The separator of ``f`` and ``a`` is ``|``; a disjunction goes in
-parentheses (``EXPECT[f | (a | b)]`` is the expectation over ``a`` or ``b``).
+``//`` separates ``f`` from ``a``, as it does in every probabilistic
+construct; a disjunction goes in parentheses (``EXPECT[f // (a | b)]`` is the
+expectation over ``a`` or ``b``).
 
 The variables of ``a`` that occur elsewhere in the rule (in its head or as
 an argument of another positive atom of its body) are its *grouping
@@ -726,9 +727,9 @@ are the ones summed:
 with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
 rule: ``EXPECT`` sums them. A variable that is not to be summed is
-written under an ``exists`` (``EXPECT[w | exists(y; a(x, y)), score(x, w)]``
+written under an ``exists`` (``EXPECT[w // exists(y; a(x, y)), score(x, w)]``
 sums over the :math:`x` alone), or written ``_``, which is projected as in a
-negation: ``EXPECT[1 | a(x, _)]`` is ``EXPECT[1 | exists(y; a(x, y))]``, the
+negation: ``EXPECT[1 // a(x, _)]`` is ``EXPECT[1 // exists(y; a(x, y))]``, the
 expected number of :math:`x` (before, ``_`` was summed as a named variable,
 and this was the expected number of pairs). An ``_`` in ``f`` is refused, as
 no event binds it. The result variable is a column only if the head of the
@@ -736,7 +737,7 @@ rule lists it, as for the probability of ``PROB``.
 
 .. nl-repl::
 
-    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[1 // selected_study(s), mentions(s, t)] = n
 
 Exactly one study is selected in each possible world, so this is the
 expected number of terms the selected study mentions, the mean over the
@@ -748,28 +749,28 @@ studies of their number of terms. The sum is over the pairs
 
 .. nl-repl::
 
-    ans(r, n) :- EXPECT[1 | selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
+    ans(r, n) :- EXPECT[1 // selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
 
-**Counting distinct values.** ``EXPECT[COUNT(x) | a(g, x, y)] = n`` is the
+**Counting distinct values.** ``EXPECT[COUNT(x) // a(g, x, y)] = n`` is the
 expected number of distinct values of ``x`` for which the event holds: the
 other variables of the event than the groups, ``y``, are projected, as
-``PROB[COUNT(x) >= k | event]`` (5.2.1) projects them. It is written
-``EXPECT[1 | exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
-``EXPECT[1 | a(g, x, y)]`` counts the pairs :math:`(x, y)`:
+``PROB[COUNT(x) >= k // event]`` (5.2.1) projects them. It is written
+``EXPECT[1 // exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
+``EXPECT[1 // a(g, x, y)]`` counts the pairs :math:`(x, y)`:
 
 .. nl-repl::
 
-    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
-    ans(n) :- EXPECT[COUNT(s) | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[1 // selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[COUNT(s) // selected_study(s), mentions(s, t)] = n
 
 The first is the expected number of pairs (study, term), the mean number of
 terms of the selected study; the second is the expected number of studies
 that mention a term, the probability that the selected study mentions one,
 as the studies are counted once however many terms they mention. The counted
-variable occurs nowhere else in the rule (``EXPECT[COUNT(x) | ...]`` counts
+variable occurs nowhere else in the rule (``EXPECT[COUNT(x) // ...]`` counts
 a single variable), ``//`` conditions as in ``EXPECT``, and
-``EXPECT_NORM[COUNT(x) | ...]`` is refused: the count divided by its own
-expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x) | ...]``
+``EXPECT_NORM[COUNT(x) // ...]`` is refused: the count divided by its own
+expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x) // ...]``
 see also the proof in :doc:`probabilistic_lifting`.
 
 **Why it is right.** Let :math:`S_g(W) = \{x : W \models a(g, x)\}` be the
@@ -798,7 +799,7 @@ rewrites a conditional query, the rule
 
 .. code-block:: neurolang
 
-    ans(g, e) :- EXPECT[f(g, x) | a(g, x)] = e
+    ans(g, e) :- EXPECT[f(g, x) // a(g, x)] = e
 
 into one ``PROB`` rule, which the lifted solvers plan as any other, and
 one aggregation over its answers (an ``ans`` query reads a rule that holds
@@ -823,10 +824,10 @@ one inside ``PROB``, ``MARG`` or ``AGGREGATE`` is refused when the program
 is read, the others when the rule is added. ``f`` is deterministic: it is
 built of the variables, constants,
 arithmetic and builtin functions; a relation, probabilistic or not, called
-in ``f`` (``EXPECT[score(x) | a(x)]`` with ``score`` a relation) is refused
+in ``f`` (``EXPECT[score(x) // a(x)]`` with ``score`` a relation) is refused
 when the program is solved, with an error that says that a relation cannot
 be called inside an expression. For the value of a relation write it in the
-event, ``EXPECT[v | a(x), score(x, v)]``. From Python, ``nl.expect(f, a, e)``
+event, ``EXPECT[v // a(x), score(x, v)]``. From Python, ``nl.expect(f, a, e)``
 builds the same expectation (:doc:`tutorial_python`); the head of its rule
 is the one written, the result does not join it.
 
@@ -843,21 +844,21 @@ the expected sum over the answers of ``a`` knowing ``c``:
 
 .. nl-repl::
 
-    ans(r, n) :- EXPECT[1 | selected_study(s), destrieux_activated(r, s) // selected_study(u), mentions(u, 'face')] = n
+    ans(r, n) :- EXPECT[1 // selected_study(s), destrieux_activated(r, s) // selected_study(u), mentions(u, 'face')] = n
 
 A variable that ``c`` shares with ``a`` is a variable of the answer, and
 it is the event of each :math:`(g, x)` that conditions its own term, as in
 ``PROB``; a variable of ``c`` that ``a`` does not have is projected,
 unless it occurs elsewhere in the rule as above, where it is a grouping
-variable (``ans(r, e) :- EXPECT[w | sel(s), size(s, w) // sel(t), act(t,
+variable (``ans(r, e) :- EXPECT[w // sel(s), size(s, w) // sel(t), act(t,
 r)] = e`` has one expectation per ``r``). To know an event about the
 same random outcome without tying the values, name the variables of
-``c`` apart: in ``EXPECT[1 | active(l, s) // close('fear', t)]`` the
+``c`` apart: in ``EXPECT[1 // active(l, s) // close('fear', t)]`` the
 study ``s`` of the answers is the chosen study and ``close('fear', t)`` says that the chosen study is close to fear, so the
 expectation is the expected number of regions that the chosen study
 activates, knowing it is close to fear.
 
-**Normalised expectation.** ``EXPECT_NORM[f | a] = e`` is the average of
+**Normalised expectation.** ``EXPECT_NORM[f // a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,
 
 .. math::
@@ -885,9 +886,9 @@ A choice of three values and an event on them make the difference visible:
     value(2, 0.3).
     value(4, 0.5).
     roll(x) ^ p :- value(x, p).
-    ans[mean](e) :- EXPECT[x | roll(x)] = e
-    ans[above](e) :- EXPECT[x | roll(x), (x > 1)] = e
-    ans[above_norm](e) :- EXPECT_NORM[x | roll(x), (x > 1)] = e
+    ans[mean](e) :- EXPECT[x // roll(x)] = e
+    ans[above](e) :- EXPECT[x // roll(x), (x > 1)] = e
+    ans[above_norm](e) :- EXPECT_NORM[x // roll(x), (x > 1)] = e
 
 The three answers are :math:`0.2 + 0.6 + 2.0 = 2.8`, :math:`0.6 + 2.0 =
 2.6` and :math:`2.6 / 0.8 = 3.25`, the expected value of the roll knowing
@@ -898,9 +899,9 @@ that it is above 1. With independent facts the sum is the expected sum:
     0.5 :: item(1).
     0.5 :: item(2).
     0.5 :: item(3).
-    ans(e) :- EXPECT[x | item(x)] = e
+    ans(e) :- EXPECT[x // item(x)] = e
 
-is :math:`0.5 (1 + 2 + 3) = 3`, and ``EXPECT[1 | item(x)]`` is the expected
+is :math:`0.5 (1 + 2 + 3) = 3`, and ``EXPECT[1 // item(x)]`` is the expected
 number of items, 1.5.
 
 **Worked example: expected number of approved drugs.** On the tables of the
@@ -922,7 +923,7 @@ variable and the projected ones are written under an ``exists``:
 
 .. code-block:: neurolang
 
-    ans(s) :- EXPECT[1 | listed(u), drug_approved(u),
+    ans(s) :- EXPECT[1 // listed(u), drug_approved(u),
                      exists(g, d; drug_target(u, g), test_evidence(d, g, 'PD'))] = s
 
 (``listed`` is the deterministic rule of the drugs of the mesh heading.)
@@ -938,8 +939,8 @@ written with two of them,
 
 .. code-block:: neurolang
 
-    ans(g, v) :- EXPECT_NORM[f(g, x) * f(g, x) | a(g, x)] = m2,
-                 EXPECT_NORM[f(g, x) | a(g, x)] = m1, (v == (m2 - m1 * m1))
+    ans(g, v) :- EXPECT_NORM[f(g, x) * f(g, x) // a(g, x)] = m2,
+                 EXPECT_NORM[f(g, x) // a(g, x)] = m1, (v == (m2 - m1 * m1))
 
 For ``EXPECT`` over independent tuples the variance of the sum is
 :math:`\sum_x f^2\,P(1 - P)`, which is a different quantity (it needs the
