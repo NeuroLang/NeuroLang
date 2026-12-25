@@ -718,9 +718,8 @@ the variables it binds are projected, the others are those of the answer.
 5.4 SUCC — Success Probability
 -------------------------------
 
-The parser accepts ``SUCC[...] = p`` (and ``SUCC[...] :- body``) for
-compatibility, but these atoms are currently discarded before execution.
-Use ``PROB`` instead.
+The parser accepts ``SUCC[...] = p`` in a rule body for compatibility, but
+these atoms are currently discarded before execution. Use ``PROB`` instead.
 
 
 5.5 EXPECT — Expected Values
