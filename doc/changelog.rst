@@ -21,13 +21,36 @@ Unreleased
 
 - Refining a query is a conversation: ``.ask --refine`` gives the assistant
   the first turn of the conversation and the most recent ``history_turns``
-  turns (2 by default, the refined one included), and the browser REPL has a
-  line under each answer to add the next one.
+  turns (2 by default, the refined one included). In the browser REPL the
+  questions and their queries make a chat, and each reply refines the last.
 
 **Bug fixes:**
 
 - The browser REPL could show *Ready* while a statement still ran after an
   automatic brain view.
+
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+
+**Bug fixes:**
+
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
+- A probabilistic query over a disjunction of an equality and a
+  comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
+  ``NotImplementedError``.
+- ``PROB[COUNT(y) >= k | ...]`` over a disjunction guarded by an atom with
+  a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
+  a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,
@@ -47,14 +70,51 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
+- A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
+  matched, or raised.
+- A negated formula whose variables an equality binds, as in
+  ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
+  negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``PROB`` of a rule with ``contains`` failed.
+- A variable that only occurs in negated formulas, as ``y`` in
+  ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
+  is solved, and also with ``PROB``, that gave an answer.
+- A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
+  failed with an ``AttributeError``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
+
+- A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
+  text with a new line failed.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 
 **New features:**
 
+- Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
+  ``y`` and ``z`` the elements of the pairs; other values do not match. With
+  its variables bound, a tuple is built, also in the head of a rule. In a
+  constraint it is refused, as is, in the query builder, one with a variable
+  local to ``|`` or ``exists``. With the polars backend, which stores tuples
+  as lists, they are neither taken apart nor compared.
+- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
+- A tuple on the left of ``==`` or ``!=`` may start with a variable, as in
+  ``((y, 'b') == x)``, which the parser rejected.
+- The documentation has a :doc:`benchmarks` page with the history of the
+  timings of ``master``, which now include probabilistic queries solved by
+  lifted inference and by weighted model counting.
 - Probabilistic queries on recursive predicates, as the paths of a graph of
   probabilistic edges, are solved by weighted model counting, as ProbLog does:
   ground once, then solve each strongly connected component of the ground
@@ -952,6 +1012,13 @@ Unreleased
 
 **Performance:**
 
+- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
+  row when another condition of the rule calls a Python function, which is now
+  called only for the rows left: 8.5 s to 0.02 s on a million rows.
+- Two relations related by a value computed from each, as in ``p(a), q(b),
+  (x == f(a)), (x == g(b))``, are joined on it, where their product was made
+  first and could exhaust the memory.
+
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
@@ -971,6 +1038,17 @@ Unreleased
   solver declines no longer makes the queries it solved be solved again.
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
   show-ra shows the solver of each query.
+
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
 
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
@@ -1222,6 +1300,17 @@ Unreleased
   the probabilistic predicates builds no constant.
 
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other, as where the rules of a
+  predicate give an argument ``'A'`` and ``1``, raises an
+  ``IncompatibleUnionColumnsError``, as their join raises an
+  ``IncompatibleJoinColumnsError``: the union of named sets turned the
+  numbers into text and that of unnamed sets raised a ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public
@@ -1702,6 +1791,9 @@ Unreleased
   solve some queries they declined, where a ``!=`` with a text separates the
   tuples of an atom from those of the others.
 
+
+- The free variables of an expression are computed once for each expression
+  object: loading a program asked for them several times for each rule.
 
 v0.1a23 (2026-11-15)
 --------------------

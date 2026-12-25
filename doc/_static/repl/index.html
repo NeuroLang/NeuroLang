@@ -126,7 +126,7 @@
   #ask-run { min-height: 2.5rem; padding-inline: 1.1rem; }
   .ask-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem .75rem; flex-wrap: wrap; }
   #ask-note { flex: 1 1 16rem; }
-  #key { min-height: 1.75rem; padding: .15rem .6rem; font-size: .75rem; }
+  #key, #new-chat { min-height: 1.75rem; padding: .15rem .6rem; font-size: .75rem; }
   #ask-help { white-space: nowrap; }
   #llm-details > summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the API key button opens it */
   #llm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -163,10 +163,14 @@
   .asked-actions time { margin-left: auto; color: var(--faint); font-size: .75rem; }
   body[data-busy] .asked-actions button { pointer-events: none; opacity: .4; }
   #summary-question:empty { display: none; }
-  #summary-question, .asked-question { white-space: pre-line; } /* a line for each turn of the conversation */
-  #follow-up { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
-  #follow-up label { flex-basis: 100%; font-size: .8125rem; font-weight: 600; }
-  #refine-line { flex: 1; min-width: 0; }
+  .asked-question { white-space: pre-line; } /* a line for each turn of the conversation */
+  /* The conversation with the assistant: the visitor's questions at the right, its queries at the left. */
+  .thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 26rem; overflow: auto; }
+  .thread li { max-width: 92%; min-width: 0; overflow-wrap: anywhere; }
+  .turn-question { align-self: flex-end; white-space: pre-wrap; padding: .5rem .75rem; background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg); }
+  .turn-reply { align-self: flex-start; width: 92%; display: grid; gap: .3rem; padding: .5rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px; }
+  .turn-reply p { margin: 0; font-size: .8125rem; }
+  #ask.conversing #refine-run, #ask:not(.conversing) .sends, #ask.conversing .asks { display: none; }
   /* The assistant found no query: said where the question is, with what to try. */
   #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: 4.5rem; }
   #no-answer-title { margin: 0; display: flex; gap: .5rem; align-items: flex-start; font-weight: 650; }
@@ -439,7 +443,7 @@
   @media (pointer: coarse) {
     button:not(.guide-item):not(.guide-info):not(.rt-table button), select, .disclosure > summary, .menu > summary, .rt-bar .rt-menu > summary, .nav-menu > summary, .topbar nav a,
     #out.quiet > details > summary, .agent-obs > summary, input:not([type=checkbox]),
-    #key, #run, #ask-run, #refine-line, #refine-line-run, #tabs button, #theme button { min-height: 44px; }
+    #key, #run, #ask-run, #new-chat, #tabs button, #theme button { min-height: 44px; }
     .topbar nav a { display: inline-flex; align-items: center; }
     #theme button, .rt-bar button { min-width: 44px; }
   }
@@ -566,6 +570,7 @@
   <div class="pane">
     <section class="card" aria-labelledby="ask-title">
       <div class="card-head"><h2 id="ask-title">Ask in English</h2></div>
+      <ol id="thread" class="thread" hidden aria-live="polite" aria-label="Conversation with the assistant"></ol>
       <form id="ask">
         <div class="box">
           <textarea id="question" rows="1" placeholder="Ask in English, e.g. which studies mention pain?" aria-label="Question for the AI assistant" aria-describedby="ask-help" disabled></textarea>
@@ -577,7 +582,8 @@
           <select id="assistant-choice" hidden aria-label="AI assistant" title="The AI assistant that answers"></select>
           <button id="key" type="button" class="ghost" title="Your API key">API key</button>
           <button id="refine-run" type="button" class="ghost" hidden title="Change the last query for this question, keeping what the assistant and the engine said about it">Refine</button>
-          <span id="ask-help" class="note"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> asks</span>
+          <button id="new-chat" type="button" class="ghost" hidden title="Start a new conversation">New question</button>
+          <span id="ask-help" class="note"><span class="asks"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> asks</span><span class="sends"><kbd>Enter</kbd> sends</span></span>
         </div>
       </form>
       <section id="no-answer" role="alert" hidden aria-labelledby="no-answer-title">
@@ -631,11 +637,6 @@
           <p id="summary-reads" class="note"></p>
           <p id="summary-warning" class="agent-bad" role="alert"></p>
         </section>
-        <div id="follow-up" hidden>
-          <label for="refine-line">Add to your question</label>
-          <input id="refine-line" autocomplete="off" placeholder="e.g. only in the left hemisphere">
-          <button id="refine-line-run" type="button" class="ghost" title="Change this query, keeping the conversation so far">Follow up</button>
-        </div>
         <div class="editor">
           <pre id="mirror" aria-hidden="true"></pre>
           <textarea id="input" spellcheck="false" aria-describedby="hint run-help" placeholder="ans(s) :- mentions(s, &quot;pain&quot;)" aria-label="Query"></textarea>

@@ -402,9 +402,10 @@ only if the new question has nothing to do with the query. The query is the
 last that ran, if one ran after the assistant's last answer (the answer, or the
 visitor's correction of it); otherwise it is the assistant's last attempt, even
 one that failed. Without either, the command says that there is nothing to
-refine. In the browser, the *Refine* button next to *Ask* does the same, and so
-does the line under an answer, where each *Enter* adds a turn to the
-conversation.
+refine. In the browser the questions and their queries are shown as a chat:
+after an answer, *Enter* sends a reply that refines it (*Shift+Enter* for a new
+line), and *New question* starts over. Before that, the *Refine* button next to
+*Ask* refines the last query that ran.
 
 The technique keeps the earlier questions and queries and edits the previous
 query, as multi-turn text-to-SQL does (CoE-SQL,
