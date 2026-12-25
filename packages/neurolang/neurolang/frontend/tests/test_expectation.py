@@ -608,6 +608,17 @@ def test_an_expectation_is_refused_by_an_engine_without_probabilities():
     assert "AGGREGATE" in str(e.value)
 
 
+def test_the_deterministic_engine_refuses_a_constraint():
+    """It has no constraint layer: it ignored them."""
+    nl = NeurolangDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    with pytest.raises(NeuroLangException, match="NeurolangPDL"):
+        with nl.scope as e:
+            nl.add_constraint(e.d(e.x), e.c(e.x))
+    with pytest.raises(NeuroLangException, match="NeurolangPDL"):
+        nl.execute_datalog_program("(d(x), (x > 1)) -: c(x)\nans(x) :- c(x)")
+
+
 def test_the_printer_shows_the_expectation():
     from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 
