@@ -63,7 +63,9 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
-  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
+  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`, and a bracket
+  directly when its value is not asked: `ans(x) :- PROB[a(x)] > 0.3`; an x
+  that cannot happen has no row, in `PROB[a(x)] < 0.3` neither.
 - PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK are written alike, with
   `//` as their only separator: `PROB[a // b]`, `MARG[a // b]`,
   `PROB[COUNT(x) >= k // a // b]`, `EXPECT[f // a // b]`,

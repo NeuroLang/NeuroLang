@@ -455,6 +455,14 @@ probability of a predicate after marginalising over all unbound variables:
 This binds ``p_r`` to :math:`P(\mathtt{active\_region}(r))` —
 the fraction of selected studies that activate region ``r``.
 
+A bracket is compared directly when its value is not needed:
+``PROB[active_region(r)] > 0.3`` is ``PROB[active_region(r)] = p, p > 0.3``,
+with any comparison, on either side (``0.3 < PROB[...]``) and between two
+brackets, and so are ``MARG``, ``PROB[COUNT(x) >= k // ...]``, ``EXPECT``,
+``EXPECT_NORM`` and ``REL_RISK`` (below). What cannot happen has no
+probability, so it has no row: ``PROB[a(x)] < 0.3`` keeps only the ``x`` that
+can happen, and ``PROB[a(x)] == 0`` never holds.
+
 The equivalent in the Bayes Factor program:
 
 .. code-block:: neurolang
