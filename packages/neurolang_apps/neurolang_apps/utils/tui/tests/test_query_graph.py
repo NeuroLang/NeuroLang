@@ -551,3 +551,10 @@ def test_the_message_of_the_plan_button_is_the_one_the_repl_listens_for():
         Path(__file__).parents[6] / "doc" / "_static" / "repl" / "frames.js"
     ).read_text()
     assert f'type === "{PLAN_MESSAGE}"' in frames
+
+
+def test_a_disjunctive_event_is_shown_in_parentheses(nl):
+    graph = query_graph(
+        nl, "ans(r, p) :- PROB[(reliable(r) | activated(r, 1))] = p"
+    )
+    assert "PROB[(reliable(r) ∨ activated(r, 1))]" in _prob(graph).detail

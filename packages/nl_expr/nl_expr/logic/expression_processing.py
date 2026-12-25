@@ -440,3 +440,46 @@ class HasExistentialPredicates(PatternWalker):
             self.walk(f)
             for f in expression.unapply()
         )
+
+
+def extract_functors(formula):
+    """The functors of the atoms of *formula*."""
+    return {atom.functor for atom in extract_logic_atoms(formula)}
+
+
+def union_has_the_same_columns(formula):
+    """
+    Whether the disjuncts of *formula*, below its existential quantifiers,
+    all have its free variables, as the relations of a union need the
+    same columns: ``R(x, y) ∨ S(x)`` holds for any ``y`` when ``S(x)``
+    does, which the union of their plans cannot give.
+    """
+    free_variables = extract_logic_free_variables(formula)
+    while isinstance(formula, ExistentialPredicate):
+        formula = formula.body
+    if not isinstance(formula, Disjunction):
+        return True
+    return all(
+        free_variables <= extract_logic_free_variables(disjunct)
+        for disjunct in formula.formulas
+    )
+
+
+def have_the_same_free_variables(formulas):
+    """Inclusion-exclusion is only sound when all conjuncts have the same
+    free variables: the disjunctions in the expansion are otherwise
+    not range-restricted and the containment test used to compute the
+    Möbius weights does not apply.
+    """
+    free_variables = extract_logic_free_variables(formulas[0])
+    return all(
+        extract_logic_free_variables(formula) == free_variables
+        for formula in formulas[1:]
+    )
+
+
+def is_existential_conjunct(formula):
+    """Whether *formula* is an existential, possibly negated."""
+    if isinstance(formula, Negation):
+        formula = formula.formula
+    return isinstance(formula, ExistentialPredicate)

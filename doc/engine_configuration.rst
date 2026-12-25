@@ -376,8 +376,7 @@ The interactive REPL completes the columns of an entity together
 
 A note on the ``datalog_init`` syntax: the text Datalog parser does not
 distinguish variables from predicate names by case, so ``S`` and ``s`` are
-both variables, and the final ``.`` of a rule is optional.  Comparisons must
-be written between parentheses, as in ``(v > 0.03)``.  See
+both variables, and the final ``.`` of a rule is optional.  See
 :doc:`tutorial_datalog` for the full syntax.
 
 .. _text-embeddings-section:
