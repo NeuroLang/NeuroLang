@@ -27,6 +27,22 @@ class ColumnwiseFunction:
         return self.function(**{c: columns[c] for c in self.columns})
 
 
+class GroupsFunction:
+    """
+    An aggregation function of the rows of a group, a mapping of the names
+    of the columns to their values, whose *function* gives the values of all
+    the groups from the rows and the number, from 0, of the group of each,
+    or 0 for the rows of one group: a backend that can calls it once, rather
+    than once a group.
+    """
+
+    def __init__(self, function):
+        self.of_groups = function
+
+    def __call__(self, rows):
+        return self.of_groups(rows, 0)[0]
+
+
 def count_distinct(*columns: Iterable) -> int:
     """
     Return the number of distinct tuples of the values of *columns*, the

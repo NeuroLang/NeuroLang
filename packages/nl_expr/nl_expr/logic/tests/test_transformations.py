@@ -1,3 +1,5 @@
+import pytest
+
 from ...expressions import Symbol
 from .. import (
     FALSE,
@@ -20,6 +22,7 @@ from ..transformations import (
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
     standardise_apart
 )
@@ -399,6 +402,14 @@ def test_simplify_truth_values():
     assert stv.walk(Conjunction((P(X), Q(Y)))) == Conjunction((P(X), Q(Y)))
 
 
+@pytest.mark.parametrize(
+    "quantifier", [ExistentialPredicate, UniversalPredicate]
+)
+def test_quantifier_of_a_variable_simplified_away(quantifier):
+    exp = quantifier(Y, Disjunction((P(X), Conjunction((Q(Y), FALSE)))))
+    assert SimplifyTruthValues().walk(exp) == Disjunction((P(X),))
+
+
 # A formula of this many conjuncts used to exceed the recursion limit
 MANY = 1000
 
@@ -482,3 +493,14 @@ def test_standardising_many_quantified_conjuncts():
     assert all(
         formula.body == P(formula.head) for formula in res.formulas
     )
+
+
+def test_replace_free_symbols_keeps_bound_ones():
+    a, b = Symbol("A"), Symbol("B")
+    exp = Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))
+
+    res = ReplaceFreeSymbolWalker({X: a}).walk(exp)
+    res = ReplaceFreeSymbolWalker({Y: b}).walk(res)
+
+    assert res == Conjunction((ExistentialPredicate(X, P(X, b)), Q(a, b)))
+    assert exp == Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))

@@ -1,7 +1,8 @@
 import math
 import operator
+from functools import reduce
 from itertools import chain
-from typing import AbstractSet, Callable, SupportsFloat, Tuple
+from typing import AbstractSet, Any, Callable, SupportsFloat, Tuple
 
 import numpy
 
@@ -22,6 +23,7 @@ from nl_expr.expressions import (
     sure_is_not_pattern,
 )
 from nl_expr.utils.orderedset import OrderedSet
+from nl_expr.utils.various import as_tuple
 from ..utils.relational_algebra_set import (
     ColumnwiseFunction,
     NamedRelationalAlgebraFrozenSet,
@@ -537,8 +539,8 @@ class ExtendedProjection(UnaryRelationalAlgebraOperation):
             )
         )
 
-    def __hash__(self):
-        return hash((type(self),) + self.unapply())
+    # Explicit, as the class defines __eq__; the inherited hash is cached.
+    __hash__ = UnaryRelationalAlgebraOperation.__hash__
 
 
 class FunctionApplicationListMember(Definition):
@@ -620,6 +622,14 @@ class Destroy(UnaryRelationalAlgebraOperation):
         self.relation = relation
         self.src_column = src_column
         self.dst_column = dst_column
+
+    def columns(self):
+        destination = self.dst_column.value
+        if not isinstance(destination, tuple):
+            destination = (destination,)
+        return super().columns() | OrderedSet(
+            map(str2columnstr_constant, destination)
+        )
 
     def __repr__(self):
         """Return a string representation of the set destruction."""
@@ -732,6 +742,7 @@ def is_translatable_operation(exp):
         isinstance(exp, FunctionApplication)
         and isinstance(exp.functor, Constant)
         and exp.functor.value in EVAL_OP_TO_STR
+        and len(exp.args) == 1
     )
 
 
@@ -764,6 +775,27 @@ class StringArithmeticWalker(ew.PatternWalker):
     length of an other constant relation.
 
     """
+
+    @ew.add_match(
+        FunctionApplication(Constant[Any](operator.add), ...),
+        lambda fa: any(
+            isinstance(arg, Constant[str])
+            and not isinstance(arg, Constant[ColumnStr])
+            for arg in fa.args
+        ),
+    )
+    def concatenation_of_constant(self, fa):
+        # pandas does not evaluate it, nor the next one
+        raise NeuroLangPatternMatchingNoMatch()
+
+    @ew.add_match(
+        FunctionApplication(
+            Constant[Any](operator.pow), (..., Constant[int])
+        ),
+        lambda fa: fa.args[1].value < 0,
+    )
+    def negative_power(self, fa):
+        raise NeuroLangPatternMatchingNoMatch()
 
     @ew.add_match(FunctionApplication, is_arithmetic_operation)
     def arithmetic_operation(self, fa):
@@ -815,7 +847,7 @@ class StringArithmeticWalker(ew.PatternWalker):
     def negative_value(self, fa):
         return Constant[RelationalAlgebraStringExpression](
             RelationalAlgebraStringExpression(
-                "-({})".format(self.walk(fa.args[0]).value)
+                "(-{})".format(self.walk(fa.args[0]).value)
             ),
             auto_infer_type=False,
         )
@@ -833,28 +865,49 @@ class StringArithmeticWalker(ew.PatternWalker):
 
     @ew.add_match(Constant[int])
     def process_constant_int(self, cst):
+        # in parentheses, as the "-" of "-2 ** x" applies to the power
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(cst.value),
+            RelationalAlgebraStringExpression(
+                f"({cst.value})" if cst.value < 0 else cst.value
+            ),
             auto_infer_type=False,
         )
 
     @ew.add_match(Constant[float])
     def process_constant_float(self, cst):
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(cst.value),
+            RelationalAlgebraStringExpression(
+                f"({cst.value})" if cst.value < 0 else cst.value
+            ),
             auto_infer_type=False,
         )
 
     @ew.add_match(Constant[str])
     def process_constant_str(self, cst):
-        # A Python string literal of the value: its backslashes escaped
-        # first, else one ending it (``'a\'``) would escape its quote.
-        value = cst.value.replace("\\", "\\\\").replace('"', r'\"')
-        value = f'"{value}"'
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(value),
+            RelationalAlgebraStringExpression(repr(cst.value)),
             auto_infer_type=False,
         )
+
+
+def conditions(formula):
+    """The conditions that *formula*, of a selection, joins by ``and_``."""
+    if (
+        isinstance(formula, FunctionApplication)
+        and formula.functor == Constant(operator.and_)
+    ):
+        return sum(map(conditions, formula.args), ())
+    return (formula,)
+
+
+def is_native(expression) -> bool:
+    """Whether the sets compute *expression* themselves, as pandas does
+    ``x < 3``, without calling a Python function."""
+    try:
+        StringArithmeticWalker().walk(expression)
+    except NeuroLangPatternMatchingNoMatch:
+        return False
+    return True
 
 
 class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
@@ -865,6 +918,13 @@ class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
     @ew.add_match(Constant[ColumnInt])
     def column_int(self, expression):
         raise NeuroLangPatternMatchingNoMatch()
+
+    @ew.add_match(Constant[Tuple])
+    def tuple_of_constants(self, expression):
+        # built for each row: a frame takes a tuple as the values of its rows
+        # wrapped by the constant, its value may hold raw elements
+        elements = Constant(expression.value).value
+        return Constant(as_tuple)(*self.walk(elements))
 
 
 class ReplaceColumns(ew.ReplaceExpressionWalker):
@@ -931,6 +991,27 @@ class RelationalAlgebraSolver(
         )
 
         return self._build_relation_constant(selected_relation)
+
+    @ew.add_match(
+        Selection(
+            Constant, FunctionApplication(Constant(operator.and_), ...)
+        ),
+        lambda selection: (
+            not is_native(selection.formula)
+            and any(map(is_native, conditions(selection.formula)))
+        ),
+    )
+    def selection_native_conditions_first(self, selection):
+        # else the functions of the others would compute them too, maybe
+        # row by row; first, to leave these functions fewer rows
+        relation = selection.relation
+        formulas = conditions(selection.formula)
+        for native in (True, False):
+            relation = self.walk(Selection(relation, reduce(
+                Constant(operator.and_),
+                (f for f in formulas if is_native(f) is native),
+            )))
+        return relation
 
     @ew.add_match(
         Selection(Constant, FunctionApplication)
@@ -1151,7 +1232,7 @@ class RelationalAlgebraSolver(
         return self._build_relation_constant(result)
 
     def _compile_function_application_to_sql_fun_exp(self, fun_exp):
-        if isinstance(fun_exp, FunctionApplication):
+        if isinstance(fun_exp, (FunctionApplication, Constant[Tuple])):
             if any(
                 isinstance(expression, Constant[ColumnInt])
                 for _, expression in ew.expression_iterator(fun_exp)
@@ -1163,7 +1244,8 @@ class RelationalAlgebraSolver(
             try:
                 return self._saw.walk(fun_exp).value
             except NeuroLangPatternMatchingNoMatch:
-                fun, args = self._fa_2_lambda.walk(self._rccsbs.walk(fun_exp))
+                fun_exp = self._rccsbs.walk(fun_exp)
+                fun, args = self._fa_2_lambda.walk(fun_exp)
                 if is_columnwise(fun_exp):
                     # once on the columns, not once a row: euclidean over
                     # the 508 000 peaks of Neurosynth, 14 s a row at a time
@@ -1392,8 +1474,11 @@ def _unify_inferred_types(left, right):
     Unify the types `left` and `right` of relations, or of their columns,
     inferred from a tuple of each (see `_infer_relation_type`): a column
     with values of types that do not unify, as `int` and `str`, is of
-    type `Unknown`.
+    type `Unknown`. The rows of an empty
+    relation can be of type `Tuple[()]`, that says nothing of the others.
     """
+    if Tuple[()] in (left, right):
+        return right if left == Tuple[()] else left
     if (
         type_system.is_leq_informative(left, right)
         or type_system.is_leq_informative(right, left)
