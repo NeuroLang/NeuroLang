@@ -37,6 +37,7 @@ from ..probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
+from ..relational_algebra.relational_algebra import OPERATOR_STRING
 
 # Binary operators that should be printed infix.
 # Maps operator function → display symbol.
@@ -51,16 +52,6 @@ _INFIX_OPS = {
     _operator.sub: "\u2212",
     _operator.mul: "\u00d7",
     _operator.truediv: "\u00f7",
-}
-
-# The comparisons of PROB[COUNT(x) ...], as the parser reads them.
-_COUNT_COMPARISONS = {
-    _operator.eq: "==",
-    _operator.ne: "!=",
-    _operator.lt: "<",
-    _operator.le: "<=",
-    _operator.gt: ">",
-    _operator.ge: ">=",
 }
 
 
@@ -226,7 +217,7 @@ class DatalogPrettyPrinter(PatternWalker):
     def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
         count, threshold = expr.count.args
         return "PROB[{} {} {} | {}] = {}".format(
-            self.walk(count), _COUNT_COMPARISONS[expr.count.functor.value],
+            self.walk(count), OPERATOR_STRING[expr.count.functor.value],
             self.walk(threshold),
             self._format_event(expr.event, expr.known),
             self.walk(expr.result),
