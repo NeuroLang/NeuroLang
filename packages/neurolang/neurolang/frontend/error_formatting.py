@@ -255,7 +255,21 @@ def lark_error_message(exc: UnexpectedInput) -> str:
     if expected:
         ctx = _Context([], "Datalog", (), _plain)
         message += f" Expected: {_format_expected(ctx, expected)}"
-    return message
+    tip = _reserved_word_tip(exc)
+    return f"{message}\n{tip}" if tip else message
+
+
+def _reserved_word_tip(exc: UnexpectedInput) -> Optional[str]:
+    """Return the tip for a reserved word used as a name at *exc*, if any."""
+    kind, _, expected = _lark_error_details(exc)
+    if kind != "unexpected token":
+        return None
+    word = str(exc.token)
+    if word == ")" and "SUCH_THAT_WORD" in expected:
+        return "exists is a reserved word, written exists(x; p(x))"
+    if "CMD_IDENTIFIER" not in expected or not word.isidentifier():
+        return None
+    return f"{word} is a reserved word, not a name for a predicate or variable"
 
 
 def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:
@@ -272,6 +286,7 @@ def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:
         parts.append(ctx.label(
             "yellow", "Expected:", _format_expected(ctx, expected)
         ))
+    parts += _tip_block(ctx, _reserved_word_tip(exc))
     return "\n".join(parts + _suggestions_block(ctx, line))
 
 
