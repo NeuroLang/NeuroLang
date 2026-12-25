@@ -824,7 +824,9 @@ Inclusion–exclusion
    declined unless another rule lifts it. The rule is applied only when
    all the conjuncts have the same free variables
    (``_have_the_same_free_variables``), and when its :math:`2^n - 1` terms
-   are at most ``max_expansion_terms`` (see `Bound of the expansions`_).
+   are at most ``max_expansion_terms`` (see `Bound of the expansions`_),
+   and only after ``conjunction_sharing_rows_plan`` declines (see
+   :ref:`events sharing rows <shared-rows>`).
    :ref:`inclusion-exclusion` proves that the plan is exact although the
    containment test is not complete.
 
@@ -2188,15 +2190,31 @@ Projection on a variable
    a time, so in :math:`O(2^n)` time for each of the at most :math:`nm`
    rows of the plans, for each value of the free variables. Every term is
    nonnegative: unlike those of inclusion–exclusion, none cancels another.
+   Let :math:`F_A` be the same distribution for the values of a part
+   :math:`A` of those of :math:`z`. As :math:`z` separates the events, those
+   that hold thanks to disjoint parts :math:`A` and :math:`B` are
+   independent, and an event holds if it does thanks to one of them:
+
+   .. math::
+
+      F_{A \cup B}(T) = \sum_{U \cup V = T} F_A(U)\, F_B(V),
+
+   whose terms are nonnegative too. Taking an event at a time, :math:`3^n`
+   products give all the :math:`F_{A \cup B}(T)`: either neither part makes
+   the event hold, or :math:`A` does, whatever :math:`B`, or :math:`B`
+   only. When :math:`n`, counting the events of all the answers, is at most
+   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, and the answers
+   have :math:`3^n` rows of :math:`C` or more in all, those of every answer
+   are so merged by pairs, in :math:`\lceil\log_2 m\rceil` rounds of
+   operations on arrays.
    Two rules use it:
 
-   * ``conjunction_sharing_rows_plan``, tried after inclusion–exclusion,
-     when that is not applied (:ref:`bound-of-the-expansions`), declines a
-     term or has a plan that is not lifted, for a conjunction of :math:`n` clauses with the same
-     free variables, each a conjunction of atoms: :math:`k = n`. :math:`C`
-     is the atoms that all the clauses have once their variables are
-     unified. It has :math:`n + 1` subqueries to lift, inclusion–exclusion
-     :math:`2^n - 1`, but inclusion–exclusion is faster on many answers;
+   * ``conjunction_sharing_rows_plan``, for a conjunction of :math:`n`
+     clauses with the same free variables, each a conjunction of atoms:
+     :math:`k = n`. :math:`C` is the atoms that all the clauses have once
+     their variables are unified. It has :math:`n + 1` subqueries to lift,
+     inclusion–exclusion :math:`2^n - 1`: it is tried first, and
+     inclusion–exclusion when it declines;
    * ``at_least_sharing_rows_plan``, tried after ``_at_least_plan``, for the
      same query :math:`Q_k` of the copies :math:`\psi(x_i, Y_i)`, without
      other conjuncts, when a variable :math:`z` of :math:`Y` separates
