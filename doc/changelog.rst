@@ -289,8 +289,7 @@ Unreleased
 
 - A condition after ``//`` without any probabilistic atom, which changes no
   probability, is warned of, and so is a variable that ``EXPECT`` sums and that
-  its condition has too, which conditions each term on its own value. The
-  error of a ``COUNT`` whose condition shares its variables says what to write.
+  its condition has too, which conditions each term on its own value.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
