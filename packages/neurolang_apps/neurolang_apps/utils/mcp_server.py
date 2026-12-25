@@ -304,7 +304,7 @@ class McpSession:
         """The assistant on the session, for its prompt and its context."""
         app = repl.app
         return make_agent(
-            app._nl, ProviderConfig("mcp", "command", "client"),
+            app.nl, ProviderConfig("mcp", "command", "client"),
             self.config, LANGUAGE, "react", client=_NoModel(),
             engine_name=self.engine, loaded=app.loaded_relations,
             ontologies=app.loaded_ontologies,
@@ -589,12 +589,12 @@ class McpSession:
         """
         app = repl.app
         if part.startswith(".") or not submission_outline(
-            app._nl, part
+            app.nl, part
         )[0]:
             return repl.submit(part)
         config = self.config
         preview = run_preview(
-            app._nl, part, LANGUAGE, 0, self.engine, config.query_timeout,
+            app.nl, part, LANGUAGE, 0, self.engine, config.query_timeout,
             config.query_memory_mb, self.limits["max_cells"],
         )
         if not preview.ok or (

@@ -37,23 +37,23 @@ def app():
 
 
 def test_save_needs_a_result(app, tmp_path):
-    app._handle_dot_command(f".save {tmp_path / 'out.csv'}")
+    app.handle_dot_command(f".save {tmp_path / 'out.csv'}")
     assert "Nothing to save" in _output(app)
 
 
 def test_save_csv(app, tmp_path):
-    app._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-    app._handle_dot_command(f".save {tmp_path / 'sub' / 'out.csv'}")
+    app.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+    app.handle_dot_command(f".save {tmp_path / 'sub' / 'out.csv'}")
     saved = pd.read_csv(tmp_path / "sub" / "out.csv")
     assert saved.values.tolist() == [[1, 2, 3], [4, 5, 6]]
 
 
 def test_save_every_obtain_block(app, tmp_path):
-    app._execute_and_display(
+    app.execute_and_display(
         "ans[first](i, j, k) :- voxel(i, j, k)\n"
         "ans[second](i, j, k) :- voxel(i, j, k)"
     )
-    app._handle_dot_command(f".save {tmp_path / 'out.csv'}")
+    app.handle_dot_command(f".save {tmp_path / 'out.csv'}")
     assert (tmp_path / "out_first.csv").exists()
     assert (tmp_path / "out_second.csv").exists()
 
@@ -150,8 +150,8 @@ class TestNiftiPaths:
 
     def test_the_image_is_in_mni_space(self, tiny, tmp_path):
         """Check a saved image says its grid is MNI, in millimetres."""
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
         header = nifti.read_nifti(tmp_path / "out.nii.gz").header
         assert header.get_xyzt_units()[0] == nifti.SPACE["units"]
         code = nib.nifti1.xform_codes[nifti.SPACE["code"]]
@@ -161,8 +161,8 @@ class TestNiftiPaths:
         "out.nii", "out.nii.gz", "OUT.NII.GZ", "Out.Nii",
     ])
     def test_nifti_suffixes(self, tiny, tmp_path, name):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / name}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / name}")
         # the file has exactly the name asked for, whatever its case, so
         # that it is found on case-sensitive file systems too
         assert name in [p.name for p in tmp_path.iterdir()]
@@ -184,8 +184,8 @@ class TestNiftiPaths:
         nib.load looks for a lowercase suffix on case-sensitive file
         systems, so it cannot open 'Out.Nii' on Linux.
         """
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / name}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / name}")
 
         def no_load(*args, **kwargs):
             raise AssertionError("nib.load cannot open every NIfTI name")
@@ -197,51 +197,51 @@ class TestNiftiPaths:
             nifti.brain_viewer, "mni_background", lambda: None
         )
         monkeypatch.setattr(nifti.nib, "load", no_load)
-        tiny._handle_dot_command(f".view {tmp_path / name}")
+        tiny.handle_dot_command(f".view {tmp_path / name}")
         assert len(view_calls) == 1
         out = _output(tiny)
         Path(out.split("viewer to: ")[1].split()[0]).unlink()
 
     def test_nii_gz_is_compressed(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
         with open(tmp_path / "out.nii.gz", "rb") as f:
             assert f.read(2) == b"\x1f\x8b"
         assert isinstance(nib.load(tmp_path / "out.nii.gz"), nib.Nifti1Image)
 
     def test_csv_gz_stays_csv(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.csv.gz'}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.csv.gz'}")
         saved = pd.read_csv(tmp_path / "out.csv.gz")
         assert list(saved.columns) == ["i", "j", "k"]
         assert "CSV (gzip)" in _output(tiny)
 
     def test_tsv_is_tab_separated(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.tsv'}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.tsv'}")
         saved = pd.read_csv(tmp_path / "out.tsv", sep="\t")
         assert list(saved.columns) == ["i", "j", "k"]
         assert "TSV" in _output(tiny)
 
     def test_message_tells_what_was_written(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.csv'}")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.csv'}")
         assert "Saved 2 rows as CSV to" in _output(tiny)
 
     def test_several_blocks_keep_the_nifti_suffix(self, tiny, tmp_path):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans[first](i, j, k) :- voxel(i, j, k)\n"
             "ans[second](i, j, k) :- voxel(i, j, k)"
         )
-        tiny._handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.nii.gz'}")
         for name in ("out_first.nii.gz", "out_second.nii.gz"):
             assert isinstance(nib.load(tmp_path / name), nib.Nifti1Image)
 
 
 def _saved(app, tmp_path, query, options="", name="out.nii.gz"):
     """Run the Datalog *query*, save it in *name* and load the image."""
-    app._execute_and_display(query)
-    app._handle_dot_command(f".save {tmp_path / name} {options}".strip())
+    app.execute_and_display(query)
+    app.handle_dot_command(f".save {tmp_path / name} {options}".strip())
     return nib.load(tmp_path / name)
 
 
@@ -319,7 +319,7 @@ class TestSaveOnTheTemplate:
         assert np.asanyarray(img.dataobj)[1, 2, 3] == 1
 
     def test_probability(self, tiny, tmp_path):
-        tiny._nl.add_uniform_probabilistic_choice_over_set(
+        tiny.nl.add_uniform_probabilistic_choice_over_set(
             [(10,), (11,), (12,)], name="selected_study"
         )
         img = _saved(
@@ -337,18 +337,18 @@ class TestSaveErrors:
     """Check .save tells why it cannot write a NIfTI image."""
 
     def _error(self, app, tmp_path, query, options=""):
-        app._execute_and_display(query)
-        app._handle_dot_command(f".save {tmp_path / 'out.nii'} {options}")
+        app.execute_and_display(query)
+        app.handle_dot_command(f".save {tmp_path / 'out.nii'} {options}")
         assert not (tmp_path / "out.nii").exists()
         return _output(app)
 
     def test_no_template(self, tiny, tmp_path):
-        tiny._nl.template = None
+        tiny.nl.template = None
         out = self._error(tiny, tmp_path, "ans(i, j, k) :- voxel(i, j, k)")
         assert "no template" in out
 
     def test_no_voxel_columns(self, tiny, tmp_path):
-        tiny._nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
+        tiny.nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
         out = self._error(
             tiny, tmp_path, "ans(s, a, b, c) :- seen(s, a, b, c)"
         )
@@ -375,8 +375,8 @@ class TestSaveErrors:
         assert "--voxel takes 3 columns" in out
 
     def test_options_of_a_table(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.csv'} --value i")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.csv'} --value i")
         assert "NIfTI" in _output(tiny)
         assert not (tmp_path / "out.csv").exists()
 
@@ -388,7 +388,7 @@ class TestSaveErrors:
         assert "not integers" in out and "--mm" in out
 
     def test_voxels_outside_the_grid_are_counted(self, tiny, tmp_path):
-        tiny._nl.add_tuple_set([(9, 9, 9), (1, 1, 1)], name="far")
+        tiny.nl.add_tuple_set([(9, 9, 9), (1, 1, 1)], name="far")
         img = _saved(tiny, tmp_path, "ans(i, j, k) :- far(i, j, k)")
         assert np.count_nonzero(np.asanyarray(img.dataobj)) == 1
         # the console wraps after the path, whose length is the temporary
@@ -466,7 +466,7 @@ class TestUnits:
 
 def test_help_save_tells_the_convention(tiny):
     """Check ``.help save`` documents the voxels and their value."""
-    tiny._handle_dot_command(".help save")
+    tiny.handle_dot_command(".help save")
     out = _output(tiny)
     assert "space: voxel" in out and "space: mm" in out
     assert "--value COLUMN" in out and "maximum" in out
@@ -477,7 +477,7 @@ def test_help_save_tells_the_convention(tiny):
 
 
 def test_help_lists_the_save_options(tiny):
-    tiny._handle_dot_command(".help")
+    tiny.handle_dot_command(".help")
     assert ".save PATH [--value COLUMN]" in _output(tiny)
     assert ".help save" in _output(tiny)
 
@@ -493,7 +493,7 @@ def _terminal_app(app):
     """Return a REPL on the engine of *app* whose console is a terminal."""
     console = Console(file=io.StringIO(), width=200, force_terminal=True)
     return InteractiveTuiApp(
-        app._nl, app.settings, console=console, err_console=console
+        app.nl, app.settings, console=console, err_console=console
     )
 
 
@@ -501,7 +501,7 @@ class TestView:
     """Check .view shows an image in the interactive brain viewer."""
 
     def test_missing_file(self, tiny, tmp_path):
-        tiny._handle_dot_command(f".view {tmp_path / 'missing.nii'}")
+        tiny.handle_dot_command(f".view {tmp_path / 'missing.nii'}")
         assert "File not found" in _output(tiny)
 
     def test_opens_the_viewer_in_a_browser(
@@ -513,7 +513,7 @@ class TestView:
             nifti.webbrowser, "open", lambda url: opened.append(url) or True
         )
         app = _terminal_app(tiny)
-        app._handle_dot_command(f".view {tiny_image}")
+        app.handle_dot_command(f".view {tiny_image}")
         assert len(opened) == 1 and opened[0].startswith("file://")
         html = Path(opened[0][len("file://"):])
         assert html.suffix == ".html" and html.stat().st_size > 0
@@ -526,7 +526,7 @@ class TestView:
         pytest.importorskip("nilearn.plotting")
         opened = []
         monkeypatch.setattr(nifti.webbrowser, "open", opened.append)
-        tiny._handle_dot_command(f".view {tiny_image}")
+        tiny.handle_dot_command(f".view {tiny_image}")
         assert opened == []
         out = _output(tiny)
         path = out.split("viewer to: ")[1].split()[0]
@@ -545,7 +545,7 @@ class TestView:
             return "<html></html>"
 
         monkeypatch.setattr(nifti.brain_viewer, "viewer_html", viewer_html)
-        tiny._handle_dot_command(f".view {tiny_image}")
+        tiny.handle_dot_command(f".view {tiny_image}")
         img, background, kwargs = calls[0]
         assert img.shape == (4, 4, 4)
         assert np.array_equal(img.affine, TINY_AFFINE)
@@ -582,7 +582,7 @@ class TestViewOptions:
     """Check the threshold and colormap options of .view."""
 
     def _view(self, app, line, calls):
-        app._handle_dot_command(line)
+        app.handle_dot_command(line)
         out = _output(app)
         if "viewer to: " in out:
             Path(out.split("viewer to: ")[1].split()[0]).unlink()
@@ -649,7 +649,7 @@ class TestViewOptions:
         assert message in out and "File not found" not in out
 
     def test_help_lists_the_view_options(self, tiny):
-        tiny._handle_dot_command(".help")
+        tiny.handle_dot_command(".help")
         out = _output(tiny)
         assert "--threshold" in out and "--cmap" in out
         assert "--symmetric" in out
@@ -662,8 +662,8 @@ class TestViewLastResult:
     def test_shows_the_last_result(self, tiny, view_calls):
         import tempfile
 
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(".view")
         assert len(view_calls) == 1
         assert view_calls[0]["title"] == "Last result"
         out = _output(tiny)
@@ -677,10 +677,10 @@ class TestViewLastResult:
         Path(out.split("viewer to: ")[1].split()[0]).unlink()
 
     def test_takes_the_save_and_view_options(self, tiny, view_calls):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans(i, j, k, n) :- reports(s, i, j, k), study(s), (n == 2.5)"
         )
-        tiny._handle_dot_command(".view --value n --threshold 1 --cmap hot")
+        tiny.handle_dot_command(".view --value n --threshold 1 --cmap hot")
         kwargs = view_calls[-1]
         assert kwargs["threshold"] == 1.0 and kwargs["cmap"] == "hot"
         out = _output(tiny)
@@ -690,20 +690,20 @@ class TestViewLastResult:
         Path(out.split("viewer to: ")[1].split()[0]).unlink()
 
     def test_without_a_result(self, tiny, view_calls):
-        tiny._handle_dot_command(".view")
+        tiny.handle_dot_command(".view")
         assert view_calls == []
         assert "run a query" in _output(tiny)
 
     def test_result_without_voxels(self, tiny, view_calls):
-        tiny._execute_and_display("ans(s) :- study(s)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(s) :- study(s)")
+        tiny.handle_dot_command(".view")
         assert view_calls == []
         assert "voxel" in _output(tiny)
 
     def test_save_options_need_the_last_result(
         self, tiny, tiny_image, view_calls
     ):
-        tiny._handle_dot_command(f".view {tiny_image} --value n")
+        tiny.handle_dot_command(f".view {tiny_image} --value n")
         assert view_calls == []
         out = _output(tiny)
         assert "--value" in out and "File not found" not in out
@@ -735,8 +735,8 @@ class TestViewColumns:
     QUERY = "ans(i, j, k, a, b) :- voxel(i, j, k), (a == i + 1.5), (b == j - 0.5)"
 
     def test_one_overlay_per_value_column(self, tiny, view_layers):
-        tiny._execute_and_display(self.QUERY)
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display(self.QUERY)
+        tiny.handle_dot_command(".view")
         layers, kwargs = view_layers[-1]
         assert [name for name, _ in layers] == ["a", "b"]
         a, b = (img.get_fdata() for _, img in layers)
@@ -749,8 +749,8 @@ class TestViewColumns:
         _remove_view_files(out)
 
     def test_missing_values_take_the_fill(self, tiny, view_layers):
-        tiny._execute_and_display(self.QUERY)
-        tiny._handle_dot_command(".view --fill 1")
+        tiny.execute_and_display(self.QUERY)
+        tiny.handle_dot_command(".view --fill 1")
         layers, _ = view_layers[-1]
         a, b = (img.get_fdata() for _, img in layers)
         assert a[3, 3, 3] == 1 and b[3, 3, 3] == 1
@@ -758,21 +758,21 @@ class TestViewColumns:
         _remove_view_files(_output(tiny))
 
     def test_value_picks_one_column(self, tiny, view_layers):
-        tiny._execute_and_display(self.QUERY)
-        tiny._handle_dot_command(".view --value b")
+        tiny.execute_and_display(self.QUERY)
+        tiny.handle_dot_command(".view --value b")
         img, _ = view_layers[-1]
         assert isinstance(img, nib.Nifti1Image)
         assert img.get_fdata()[1, 2, 3] == 1.5
         _remove_view_files(_output(tiny))
 
     def test_bad_fill(self, tiny, view_layers):
-        tiny._execute_and_display(self.QUERY)
-        tiny._handle_dot_command(".view --fill abc")
+        tiny.execute_and_display(self.QUERY)
+        tiny.handle_dot_command(".view --fill abc")
         assert view_layers == []
         assert "--fill" in _output(tiny)
 
     def test_help_tells_the_overlays_and_the_fill(self, tiny):
-        tiny._handle_dot_command(".help view")
+        tiny.handle_dot_command(".help view")
         out = _output(tiny)
         assert "--fill" in out and "overlay" in out
 
@@ -796,7 +796,7 @@ def test_view_keeps_nilearn_warnings_quiet(tiny, tiny_image):
     pytest.importorskip("nilearn.plotting")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        tiny._handle_dot_command(f".view {tiny_image}")
+        tiny.handle_dot_command(f".view {tiny_image}")
     out = _output(tiny)
     assert "Saved the viewer to" in out
     Path(out.split("viewer to: ")[1].split()[0]).unlink()
@@ -820,22 +820,22 @@ class TestPathsWithSpaces:
         assert np.asanyarray(img.dataobj)[1, 2, 3] == 0.75
 
     def test_save_unquoted_table_path(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
         path = tmp_path / "my sub dir" / "a b.csv"
-        tiny._handle_dot_command(f".save {path}")
+        tiny.handle_dot_command(f".save {path}")
         saved = pd.read_csv(path)
         assert len(saved) == 2
 
     def test_save_quoted_path(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(f".save '{tmp_path / 'a  b.csv'}'")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(f".save '{tmp_path / 'a  b.csv'}'")
         assert (tmp_path / "a  b.csv").exists()
 
     def test_save_needs_a_path(self, tiny, tmp_path):
-        tiny._execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
-        tiny._handle_dot_command(".save --value i")
+        tiny.execute_and_display("ans(i, j, k) :- voxel(i, j, k)")
+        tiny.handle_dot_command(".save --value i")
         assert "Usage: .save PATH" in _output(tiny)
-        tiny._handle_dot_command(".save")
+        tiny.handle_dot_command(".save")
         assert _output(tiny).count("Usage: .save PATH") == 2
 
     @pytest.mark.parametrize("arg, path", [
@@ -851,7 +851,7 @@ class TestPathsWithSpaces:
             tiny, tmp_path, "ans(i, j, k) :- voxel(i, j, k)",
             name="my image.nii",
         )
-        tiny._handle_dot_command(
+        tiny.handle_dot_command(
             f".view {tmp_path / 'my image.nii'} --cmap hot"
         )
         out = _output(tiny)
@@ -917,7 +917,7 @@ class TestProvenance:
         assert _data(img)[1, 2, 3] == 1 and _data(img)[0, 0, 0] == 1
 
     def test_through_a_rule_defined_before(self, tiny, tmp_path):
-        tiny._execute_and_display("near(x, y, z) :- voxel(x, y, z)")
+        tiny.execute_and_display("near(x, y, z) :- voxel(x, y, z)")
         img = _saved(tiny, tmp_path, "ans(a, b, c) :- near(a, b, c)")
         assert _data(img)[1, 2, 3] == 1 and _data(img)[0, 0, 0] == 1
 
@@ -931,7 +931,7 @@ class TestProvenance:
         assert "3×5×2 schaefer grid" in _output(tiny)
 
     def test_atlas_grid_outside(self, tiny, tmp_path):
-        tiny._nl.add_tuple_set([("c", 3, 4, 3)], name="labels")
+        tiny.nl.add_tuple_set([("c", 3, 4, 3)], name="labels")
         _saved(tiny, tmp_path, "ans(l, i, j, k) :- labels(l, i, j, k)")
         assert "outside the schaefer grid" in _output(tiny)
 
@@ -960,30 +960,30 @@ class TestProvenance:
         assert img.shape == (3, 5, 2)
 
     def test_blocks_have_their_own_grid(self, tiny, tmp_path):
-        tiny._execute_and_display(
+        tiny.execute_and_display(
             "ans[first](i, j, k) :- atlas_voxel(i, j, k)\n"
             "ans[second](i, j, k) :- voxel(i, j, k)"
         )
-        tiny._handle_dot_command(f".save {tmp_path / 'out.nii'}")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.nii'}")
         assert nib.load(tmp_path / "out_first.nii").shape == (3, 5, 2)
         assert nib.load(tmp_path / "out_second.nii").shape == (4, 4, 4)
 
     def test_unknown_provenance_falls_back_on_names(self, tiny, tmp_path):
-        tiny._nl.add_tuple_set([(-1.0, -1.0, -1.0)], name="spots")
+        tiny.nl.add_tuple_set([(-1.0, -1.0, -1.0)], name="spots")
         img = _saved(tiny, tmp_path, "ans(x, y, z) :- spots(x, y, z)")
         assert img.shape == (4, 4, 4)
         assert _data(img)[1, 2, 3] == 1
 
     def test_engine_without_the_grid(self, tiny, tmp_path):
-        tiny._nl.grids = {}
-        tiny._execute_and_display("ans(l, i, j, k) :- labels(l, i, j, k)")
-        tiny._handle_dot_command(f".save {tmp_path / 'out.nii'}")
+        tiny.nl.grids = {}
+        tiny.execute_and_display("ans(l, i, j, k) :- labels(l, i, j, k)")
+        tiny.handle_dot_command(f".save {tmp_path / 'out.nii'}")
         assert not (tmp_path / "out.nii").exists()
         assert "no grid 'schaefer'" in _output(tiny)
 
     def test_view_on_the_atlas_grid(self, tiny, view_calls):
-        tiny._execute_and_display("ans(l, i, j, k) :- labels(l, i, j, k)")
-        tiny._handle_dot_command(".view")
+        tiny.execute_and_display("ans(l, i, j, k) :- labels(l, i, j, k)")
+        tiny.handle_dot_command(".view")
         out = _output(tiny)
         image = Path(out.split("image to: ")[1].split()[0])
         assert nib.load(image).shape == (3, 5, 2)
@@ -1010,7 +1010,7 @@ class TestProvenanceUnits:
         )
 
         sorts = column_sorts(
-            tiny._nl, "tiny", "ans(s, x, y, z) :- reports(s, x, y, z)",
+            tiny.nl, "tiny", "ans(s, x, y, z) :- reports(s, x, y, z)",
         )
         assert list(sorts.values()) == [(
             ColumnSort("study", 0), ColumnSort("voxel", 0),
@@ -1024,7 +1024,7 @@ class TestProvenanceUnits:
         )
 
         sorts = column_sorts(
-            tiny._nl, "tiny",
+            tiny.nl, "tiny",
             "measure(x, y, z, p) :- reports(s, x, y, z) & (p == 1)\n"
             "rep(b, x, y, z, p) :- "
             "RESAMPLE[boot](measure(x, y, z, p)) = b\n"
@@ -1050,7 +1050,7 @@ class TestProvenanceUnits:
         )
 
         sorts = column_sorts(
-            tiny._nl, "tiny",
+            tiny.nl, "tiny",
             f"stat(x, y, z, v) :- {statistic}\n"
             "ans(x, y, z, v) :- stat(x, y, z, v)",
         )
@@ -1067,7 +1067,7 @@ class TestProvenanceUnits:
         )
 
         sorts = column_sorts(
-            tiny._nl, "tiny", "ans(a, n) :- far(a), (n == 2)",
+            tiny.nl, "tiny", "ans(a, n) :- far(a), (n == 2)",
         )
         assert list(sorts.values()) == [(None, ColumnSort(COMPUTED, 0))]
 
@@ -1075,7 +1075,7 @@ class TestProvenanceUnits:
         from neurolang_apps.utils.tui.provenance import column_sorts
 
         sorts = column_sorts(
-            tiny._nl, "tiny",
+            tiny.nl, "tiny",
             "ans(i, j, k, study_id) :- weight(i, j, k, w) & "
             "(study_id == w * 2)",
         )
@@ -1123,7 +1123,7 @@ def _streamline(s):
 def tracts(tiny):
     """Give the tiny engine streamlines, ``uncinate(s, side)`` of them
     and the ``tract(s)`` of the sort streamline; record the ids asked."""
-    nl = tiny._nl
+    nl = tiny.nl
     nl.add_tuple_set(
         [(1, "left"), (2, "left"), (3, "right")], name="uncinate"
     )
@@ -1146,8 +1146,8 @@ class TestViewThresholdedQuery:
     """
 
     def _threshold(self, app, query, calls):
-        app._execute_and_display(query)
-        app._handle_dot_command(".view")
+        app.execute_and_display(query)
+        app.handle_dot_command(".view")
         out = _output(app)
         if "viewer to: " in out:
             Path(out.split("viewer to: ")[-1].split()[0]).unlink()
@@ -1173,11 +1173,11 @@ class TestViewThresholdedQuery:
         from neurolang_apps.utils.tui.provenance import thresholded_columns
 
         assert thresholded_columns(
-            tiny._nl,
+            tiny.nl,
             "ans(i, j, k, w) :- weight(i, j, k, w), (w > 0.3), (k > 0)",
         ) == {"": {2, 3}}
         assert thresholded_columns(
-            tiny._nl, "ans(i, j, k, w) :- weight(i, j, k, w)"
+            tiny.nl, "ans(i, j, k, w) :- weight(i, j, k, w)"
         ) == {"": set()}
 
 
@@ -1194,8 +1194,8 @@ class TestViewStreamlines:
     """Check .view draws a result of streamline ids as streamlines."""
 
     def _view(self, app, query, calls):
-        app._execute_and_display(query)
-        app._handle_dot_command(".view")
+        app.execute_and_display(query)
+        app.handle_dot_command(".view")
         out = _output(app)
         for prefix in ("image to: ", "viewer to: "):
             if prefix in out:
@@ -1203,14 +1203,14 @@ class TestViewStreamlines:
         return (calls[-1] if calls else None), out
 
     def test_ids_of_a_rule_are_streamlines(self, tracts, view_calls):
-        tracts._execute_and_display(
+        tracts.execute_and_display(
             'left_uncinate(s) :- uncinate(s, "left")'
         )
         kwargs, out = self._view(
             tracts, "ans(x) :- left_uncinate(x)", view_calls
         )
         assert tracts.results[-1].sorts in (None, (None,))
-        assert tracts._nl.asked == [[1, 2]]
+        assert tracts.nl.asked == [[1, 2]]
         state = kwargs["streamlines"]
         assert state["shown"] == 2 and state["total"] == 2
         assert kwargs["threshold"] == 0.0
@@ -1220,31 +1220,31 @@ class TestViewStreamlines:
     def test_a_column_of_the_sort_streamline(self, tracts, view_calls):
         kwargs, _ = self._view(tracts, "ans(s) :- tract(s)", view_calls)
         assert tracts.results[-1].sorts[0].sort == nifti.STREAMLINE_SORT
-        assert tracts._nl.asked == [[1, 3]]
+        assert tracts.nl.asked == [[1, 3]]
         assert kwargs["streamlines"]["total"] == 2
 
     def test_a_column_documented_of_the_sort_streamline(
         self, tracts, view_calls
     ):
-        tracts._nl.document_predicate(
+        tracts.nl.document_predicate(
             "uncinate", "The uncinate fasciculus.",
             [("x", "streamline"), ("h", "hemisphere")],
         )
         self._view(tracts, 'ans(x) :- uncinate(x, "left")', view_calls)
         assert tracts.results[-1].sorts[0].sort == nifti.STREAMLINE_SORT
-        assert tracts._nl.asked == [[1, 2]]
+        assert tracts.nl.asked == [[1, 2]]
 
     def test_a_rule_documented_of_the_sort_streamline(
         self, tracts, view_calls
     ):
-        tracts._execute_and_display(
+        tracts.execute_and_display(
             "%% unc(s: streamline, side)\n"
             "%% Renamed.\n"
             "unc(s, side) :- uncinate(s, side)"
         )
         self._view(tracts, "ans(a, b) :- unc(a, b)", view_calls)
         assert tracts.results[-1].sorts[0].sort == nifti.STREAMLINE_SORT
-        assert tracts._nl.asked == [[1, 2, 3]]
+        assert tracts.nl.asked == [[1, 2, 3]]
 
     @pytest.mark.parametrize("query", [
         "ans(x, y, z) :- mni(x, y, z)",
@@ -1252,14 +1252,14 @@ class TestViewStreamlines:
     ])
     def test_voxels_stay_voxels(self, tracts, view_calls, query):
         kwargs, _ = self._view(tracts, query, view_calls)
-        assert "streamlines" not in kwargs and tracts._nl.asked == []
+        assert "streamlines" not in kwargs and tracts.nl.asked == []
         assert kwargs["threshold"] == "95%"
 
     def test_pairs_of_points_stay_a_network(self, tracts):
-        tracts._execute_and_display(
+        tracts.execute_and_display(
             "ans(x, y, z, x2, y2, z2) :- mni(x, y, z), mni(x2, y2, z2)"
         )
-        assert nifti._result_kind(
+        assert nifti.result_kind(
             tracts, tracts.results[-1], nifti.SaveRequest(Path("x.nii"))
         ) == "network"
 
@@ -1280,9 +1280,9 @@ class TestViewStreamlines:
         assert "Streamlines of the column 's': 2 of 2 shown" in out
 
     def test_several_integer_columns_are_not_streamlines(self, tracts):
-        tracts._nl.add_tuple_set([(1, 7), (2, 8)], name="pairs")
-        tracts._execute_and_display("ans(a, b) :- pairs(a, b)")
-        assert nifti._result_kind(
+        tracts.nl.add_tuple_set([(1, 7), (2, 8)], name="pairs")
+        tracts.execute_and_display("ans(a, b) :- pairs(a, b)")
+        assert nifti.result_kind(
             tracts, tracts.results[-1], nifti.SaveRequest(Path("x.nii"))
         ) == "voxels"
 
@@ -1309,7 +1309,7 @@ class TestViewStreamlines:
         kwargs, out = self._view(
             tracts, "ans(x) :- uncinate(x, s)", view_calls
         )
-        assert tracts._nl.asked == [[1, 3]]
+        assert tracts.nl.asked == [[1, 3]]
         assert kwargs["streamlines"]["shown"] == 2
         assert kwargs["streamlines"]["total"] == 3
         assert "2 of 3 shown, evenly subsampled to 2 at most" in out
@@ -1355,7 +1355,7 @@ class TestViewStreamlines:
             or "",
         )
         _, out = self._view(tracts, "ans(s) :- tract(s)", [])
-        assert calls[0][0] is tracts._nl.template
+        assert calls[0][0] is tracts.nl.template
         # their space, not MNI's: the cursor's mm are named so
         assert calls[0][1]["space"] == "RAS"
         assert "MNI152" not in out
@@ -1368,7 +1368,7 @@ class TestViewStreamlines:
             lambda img, background, **kw: calls.append((background, kw))
             or "",
         )
-        del tracts._nl.streamline_background
+        del tracts.nl.streamline_background
         _, out = self._view(tracts, "ans(s) :- tract(s)", [])
         assert calls[0][0].shape == (197, 233, 189)
         assert calls[0][1].get("space", "MNI") == "MNI"
@@ -1388,14 +1388,14 @@ class TestViewStreamlines:
             lambda img, background, **kw: calls.append((background, kw))
             or "",
         )
-        tracts._nl.streamline_background = lambda: None
+        tracts.nl.streamline_background = lambda: None
         _, out = self._view(tracts, "ans(s) :- tract(s)", [])
         assert calls[0][0].shape == (197, 233, 189)
         assert calls[0][1].get("space", "MNI") == "MNI"
         assert "drawn on the MNI152 T1" not in out
 
     def test_a_sort_streamline_without_the_hook(self, tracts, view_calls):
-        del tracts._nl.streamline_points
+        del tracts.nl.streamline_points
         kwargs, out = self._view(tracts, "ans(s) :- tract(s)", view_calls)
         assert kwargs is None
         assert "engine has no streamlines" in out
@@ -1404,14 +1404,14 @@ class TestViewStreamlines:
     def test_integers_without_the_hook_are_not_streamlines(
         self, tracts, view_calls
     ):
-        del tracts._nl.streamline_points
+        del tracts.nl.streamline_points
         kwargs, out = self._view(
             tracts, 'ans(x) :- uncinate(x, "left")', view_calls
         )
         assert kwargs is None and "no voxel columns" in out
 
     def test_help_tells_the_hook(self, tiny):
-        tiny._handle_dot_command(".help view")
+        tiny.handle_dot_command(".help view")
         out = _output(tiny)
         assert "streamline_points" in out
         assert "streamline_background" in out
@@ -1439,8 +1439,8 @@ class TestViewSeveralQueries:
         return calls
 
     def _view(self, app, program):
-        app._execute_and_display(program)
-        app._handle_dot_command(".view")
+        app.execute_and_display(program)
+        app.handle_dot_command(".view")
         out = _output(app)
         rest = out
         for prefix in ("image to: ", "viewer to: "):
@@ -1450,7 +1450,7 @@ class TestViewSeveralQueries:
         return out
 
     def test_a_result_block_per_query(self, tiny):
-        tiny._execute_and_display(SEVERAL_QUERIES)
+        tiny.execute_and_display(SEVERAL_QUERIES)
         assert [block.title for block in tiny.results] == [
             "seen", "weighted"
         ]
@@ -1496,7 +1496,7 @@ class TestViewSeveralQueries:
         monkeypatch.setattr(nifti.webbrowser, "open", lambda *a, **k: None)
         fine = TINY_AFFINE.copy()
         fine[:3, :3] /= 2
-        tracts._nl.streamline_background = lambda: nib.Nifti1Image(
+        tracts.nl.streamline_background = lambda: nib.Nifti1Image(
             np.ones((8, 8, 8), dtype=np.uint8), fine
         )
         out = " ".join(self._view(tracts, (
@@ -1565,11 +1565,11 @@ class TestImage:
         return path
 
     def test_loads_the_voxels_and_their_values(self, tiny, zmap):
-        tiny._handle_dot_command(f".image {zmap} --name image")
+        tiny.handle_dot_command(f".image {zmap} --name image")
         out = " ".join(_output(tiny).split())
         assert "loaded image(i, j, k, value): 3 voxels" in out
         assert "a map of values" in out
-        assert {tuple(row) for row in tiny._nl.symbols["image"].value} == {
+        assert {tuple(row) for row in tiny.nl.symbols["image"].value} == {
             (1, 2, 3, 5.0), (0, 0, 0, 3.0), (3, 3, 3, -2.0)
         }
 
@@ -1586,45 +1586,45 @@ class TestImage:
 
         def line():
             schema = EngineContext(
-                tiny._nl, "tiny", tiny.loaded_relations
+                tiny.nl, "tiny", tiny.loaded_relations
             ).schema_summary()
             return next(row for row in schema.splitlines()
                         if row.startswith("- image(i, j, k, value)"))
 
-        tiny._handle_dot_command(f".image {zmap} --name image")
+        tiny.handle_dot_command(f".image {zmap} --name image")
         first = line()
         assert "brain image" in first and "z.nii.gz" in first
         assert "a map of values of 3 voxels, from -2 to 5" in first
         assert "examples decoding an image" in first
         assert "--zscore" in first  # how its probabilities are had
-        tiny._handle_dot_command(
+        tiny.handle_dot_command(
             f".image {self._mask(tmp_path, [(1, 2, 3), (0, 0, 0)])} "
             "--name image"
         )
         second = line()
         assert "mask.nii" in second and "a binary mask of 2 voxels" in second
         assert "z.nii.gz" not in second and second.count("brain image") == 1
-        context = EngineContext(tiny._nl, "tiny", tiny.loaded_relations)
+        context = EngineContext(tiny.nl, "tiny", tiny.loaded_relations)
         assert "a binary mask of 2 voxels" in context.describe("image")
 
     def test_the_name(self, tiny, zmap):
-        tiny._handle_dot_command(f".image {zmap} --name z")
+        tiny.handle_dot_command(f".image {zmap} --name z")
         assert "loaded z(i, j, k, value)" in _output(tiny)
 
     def test_loading_again_replaces_it_when_named(self, tiny, zmap):
         """The image is named after its file, z.nii.gz z, as .load names a
         table; loaded again, it replaces the relation of that name only
         when given."""
-        tiny._handle_dot_command(f".image {zmap}")
-        tiny._handle_dot_command(f".image {zmap}")
+        tiny.handle_dot_command(f".image {zmap}")
+        tiny.handle_dot_command(f".image {zmap}")
         assert "already loaded" in " ".join(_output(tiny).split())
-        tiny._handle_dot_command(f".image {zmap} --name z")
+        tiny.handle_dot_command(f".image {zmap} --name z")
         assert _output(tiny).count("loaded z(i, j, k, value)") == 2
 
     def test_errors(self, tiny, zmap, tmp_path):
-        tiny._handle_dot_command(f".image {tmp_path / 'none.nii'}")
-        tiny._handle_dot_command(".image")
-        tiny._handle_dot_command(
+        tiny.handle_dot_command(f".image {tmp_path / 'none.nii'}")
+        tiny.handle_dot_command(".image")
+        tiny.handle_dot_command(
             f".image {self._mask(tmp_path, [])} --name image"
         )
         out = " ".join(_output(tiny).split())
@@ -1636,7 +1636,7 @@ class TestImage:
         self, tiny, zmap, monkeypatch
     ):
         monkeypatch.setitem(nifti.IMAGE_DEFAULTS, "max_mb", 0)
-        tiny._handle_dot_command(f".image {zmap} --name image")
+        tiny.handle_dot_command(f".image {zmap} --name image")
         assert "more than 0 MB uncompressed" in _output(tiny)
         assert "image" not in tiny.loaded_relations
 
@@ -1649,9 +1649,9 @@ class TestImage:
         affine[:3, :3] *= 0.5
         path = tmp_path / "fine.nii.gz"
         nib.save(nib.Nifti1Image(data, affine), path)
-        tiny._handle_dot_command(f".image {path} --name image")
+        tiny.handle_dot_command(f".image {path} --name image")
         assert "a mask" in _output(tiny)
-        values = {row[-1] for row in tiny._nl.symbols["image"].value}
+        values = {row[-1] for row in tiny.nl.symbols["image"].value}
         assert values == {4.0}
 
     def test_an_uploaded_image_on_a_server(
@@ -1663,9 +1663,9 @@ class TestImage:
 
         monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
         tiny.uploads["my z.nii.gz"] = zmap.read_bytes()
-        tiny._handle_dot_command(f".image {zmap} --name image")
+        tiny.handle_dot_command(f".image {zmap} --name image")
         assert "No image" in _output(tiny) and "was uploaded" in _output(tiny)
-        tiny._handle_dot_command(".image 'my z.nii.gz'")
+        tiny.handle_dot_command(".image 'my z.nii.gz'")
         assert "loaded my_z(i, j, k, value): 3 voxels from my z.nii.gz" in \
             " ".join(_output(tiny).split())
         assert tiny.uploads.listing()[0]["loaded"] == ["my_z"]
@@ -1692,7 +1692,7 @@ class TestImage:
             engine_registry, "get_engine_config",
             lambda name, *a: {**config(name, *a), **decoding},
         )
-        nl = tiny._nl
+        nl = tiny.nl
         nl.add_tuple_set(
             [(1, 2, 3, 10), (1, 2, 3, 11), (0, 0, 0, 12)], name="activated"
         )
@@ -1719,7 +1719,7 @@ class TestImage:
         assert not missing
         rules = [rule for rule in query.splitlines()
                  if not rule.startswith("ans(")]
-        app._execute_and_display("\n".join(rules) + "\n" + (
+        app.execute_and_display("\n".join(rules) + "\n" + (
             f"ans(term, lift) :- p_{name}_given_term(term, a), p_{name}(b), "
             "(lift == a / b)"
         ))
@@ -1729,7 +1729,7 @@ class TestImage:
 
     def _probabilities(self, app, name="image_probability"):
         return {tuple(row[:3]): row[3]
-                for row in app._nl.symbols[name].value}
+                for row in app.nl.symbols[name].value}
 
     def test_each_line_of_the_query_is_explained(self, decoding):
         """The decoding query, which the page offers to put in the box, has
@@ -1748,7 +1748,7 @@ class TestImage:
     def test_the_query_decodes_a_mask(self, decoding, tmp_path):
         """A mask's voxels are active for sure: its probabilities are 1."""
         mask = self._mask(tmp_path, [(1, 2, 3)])
-        decoding._handle_dot_command(f".image {mask} --name image")
+        decoding.handle_dot_command(f".image {mask} --name image")
         out = " ".join(_output(decoding).split())
         assert "loaded image_probability(i, j, k, p): 1 voxels" in out
         assert "Decode it with this query: % " in out
@@ -1764,7 +1764,7 @@ class TestImage:
         3) and (0, 0, 0), only (1, 2, 3), that the studies of pain activate,
         is decoded; in the brain, each study activates a voxel of it."""
         mask = self._mask(tmp_path, [(1, 2, 3), (0, 0, 0)])
-        decoding._handle_dot_command(f".image {mask} --cortex --name image")
+        decoding.handle_dot_command(f".image {mask} --cortex --name image")
         out = " ".join(_output(decoding).split())
         assert "image_hit(s) :- selected_voxel(i, j, k), " \
             "cortical_mask(i, j, k), image_active(i, j, k)" in out
@@ -1805,14 +1805,14 @@ class TestImage:
             [(-0.5, -1, -1), (2, 2, 2), (-1, -1, -1.2)],
             [(-1.2, -1, -1), (20, 20, 20)],
         ], name)
-        decoding._handle_dot_command(f".image {path} --radius 1")
+        decoding.handle_dot_command(f".image {path} --radius 1")
         out = " ".join(_output(decoding).split())
         assert "loaded tracts(i, j, k, value): 1 voxels from" in out
         assert "within 1 mm of the ends of its 2 streamlines" in out
         assert "1 for each voxel within 1 mm of an end" in out
         assert "Decode it with this query: % " in out
         assert "Only " not in out  # 3 ends of 4 are in the brain
-        assert {tuple(row) for row in decoding._nl.symbols["tracts"].value} \
+        assert {tuple(row) for row in decoding.nl.symbols["tracts"].value} \
             == {(1, 2, 3, 3)}
         assert self._probabilities(decoding, "tracts_probability") == {
             (1, 2, 3): 1.0}
@@ -1823,7 +1823,7 @@ class TestImage:
         those of the tiny grid whose centre is, measured here."""
         ends = np.array([(-0.5, -1, -1), (1.4, 2.6, -6.1)])
         path = self._tractogram(tmp_path, [ends])
-        tiny._handle_dot_command(f".image {path}")
+        tiny.handle_dot_command(f".image {path}")
         voxels = np.argwhere(np.ones((4, 4, 4)))
         centres = nib.affines.apply_affine(TINY_AFFINE, voxels)
         distances = np.linalg.norm(centres[:, None] - ends[None], axis=2)
@@ -1831,7 +1831,7 @@ class TestImage:
         expected = {(*map(int, v), int(n))
                     for v, n in zip(voxels, near) if n}
         assert nifti.IMAGE_DEFAULTS["endpoint_radius"] == 3
-        assert {tuple(row) for row in tiny._nl.symbols["tracts"].value} \
+        assert {tuple(row) for row in tiny.nl.symbols["tracts"].value} \
             == expected
         assert len(expected) > 2 and max(n for *_, n in expected) == 1
 
@@ -1852,7 +1852,7 @@ class TestImage:
             [(-1, -1, -1), (-3, -5, -7)], [(-1, -1, -1), (1, -1, -1)],
             [(-3, -5, -7), (-3, -3, -7)],
         ])
-        tiny._handle_dot_command(f".image {path}")
+        tiny.handle_dot_command(f".image {path}")
         (kwargs,) = calls
         assert kwargs["space"] == "MNI"
         assert kwargs["streamlines"]["shown"] == 2
@@ -1901,18 +1901,18 @@ class TestImage:
         assert status == {"indexed": "", "index": (
             '.load_tractogram("mine_2", "mine.tck", space="MNI152")\n'
             '.index_tracts("mine_2", "fs", replace=1)')}
-        app._execute_and_display(status["index"])
+        app.execute_and_display(status["index"])
         out = " ".join(_output(app).split())
         assert "'mine_2' replaces 'mine': one tractogram is indexed at a " \
             "time" in out
-        app._execute_and_display("ans(t) :- tractogram(t)")
+        app.execute_and_display("ans(t) :- tractogram(t)")
         assert list(app.results[-1].frame.iloc[:, 0]) == ["mine_2"]
-        app._execute_and_display(
+        app.execute_and_display(
             'ans(s) :- streamline(x, t, s), streamline_label("fs", x, l)')
         assert set(app.results[-1].frame.iloc[:, 0]) == {0, 1}
         assert nifti.tractogram_index(app, "mine.tck") == {
             "index": "", "indexed": "mine_2"}
-        app._execute_and_display(
+        app.execute_and_display(
             nifti.tractogram_index(app, "other.tck")["index"])
         assert "'other' replaces 'mine_2'" in " ".join(_output(app).split())
         # replaced, it stays loaded: indexed again by .index_tracts alone
@@ -1923,7 +1923,7 @@ class TestImage:
         engine = nifti.tractogram_index(app, "", "mine")
         assert engine == {"indexed": "",
                           "index": '.index_tracts("mine", "fs", replace=1)'}
-        app._execute_and_display(engine["index"])
+        app.execute_and_display(engine["index"])
         assert "'mine' replaces 'other'" in " ".join(_output(app).split())
         assert nifti.tractogram_index(app, "", "mine") == {
             "index": "", "indexed": "mine"}
@@ -1933,8 +1933,8 @@ class TestImage:
 
         none = {"index": "", "indexed": ""}
         assert nifti.tractogram_index(tiny, "t.tck") == none
-        subject = SimpleNamespace(_nl=SimpleNamespace(
-            program_ir=SimpleNamespace(_tracts=SimpleNamespace(
+        subject = SimpleNamespace(nl=SimpleNamespace(
+            program_ir=SimpleNamespace(tracts_state=SimpleNamespace(
                 atlases={"fs": SimpleNamespace(space="subject")},
                 tractograms={}, in_store=set()))))
         assert nifti.tractogram_index(subject, "t.tck") == none
@@ -1944,22 +1944,22 @@ class TestImage:
         (5.5 mm is 2.5 from the centre of voxel 3); none near, an error."""
         near = self._tractogram(tmp_path, [[(5.5, -1, -1), (5.5, -1, 30)]],
                                 "near.tck")
-        tiny._handle_dot_command(f".image {near}")
+        tiny.handle_dot_command(f".image {near}")
         out = " ".join(_output(tiny).split())
         assert "Only 0% of the ends of the streamlines of" in out
         assert "loaded near(i, j, k, value)" in out
         far = self._tractogram(tmp_path, [[(50, 50, 50), (60, 60, 60)]],
                                "far.tck")
-        tiny._handle_dot_command(f".image {far}")
+        tiny.handle_dot_command(f".image {far}")
         assert "No end of the streamlines of" in " ".join(
             _output(tiny).split())
         assert "far" not in tiny.loaded_relations
 
     def test_the_options_of_a_tractogram(self, tiny, zmap, tmp_path):
         path = self._tractogram(tmp_path, [[(-1, -1, -1), (-3, -5, -7)]])
-        tiny._handle_dot_command(f".image {path} --zscore")
-        tiny._handle_dot_command(f".image {path} --radius 0")
-        tiny._handle_dot_command(f".image {zmap} --radius 2")
+        tiny.handle_dot_command(f".image {path} --zscore")
+        tiny.handle_dot_command(f".image {path} --radius 0")
+        tiny.handle_dot_command(f".image {zmap} --radius 2")
         out = " ".join(_output(tiny).split())
         assert "is a tractogram: it has no z-scores" in out
         assert "--radius is a distance in mm, more than 0, not 0" in out
@@ -1977,7 +1977,7 @@ class TestImage:
         data[1, 2, 3], data[0, 0, 0] = 8.0, -1.0
         path = tmp_path / "zscores.nii.gz"
         nib.save(nib.Nifti1Image(data, TINY_AFFINE), path)
-        decoding._handle_dot_command(f".image {path} --zscore --name image")
+        decoding.handle_dot_command(f".image {path} --zscore --name image")
         out = " ".join(_output(decoding).split())
         assert "loaded image_probability(i, j, k, p)" in out
         assert "1 - its local false discovery rate" in out
@@ -1985,7 +1985,7 @@ class TestImage:
         assert probabilities[(1, 2, 3)] > 0.99
         assert (0, 0, 0) not in probabilities  # deactivated: never active
         assert self._lifts(decoding) == {"pain": 1.5}
-        decoding._nl.add_tuple_set(
+        decoding.nl.add_tuple_set(
             [(1, 2, 3, 0.4), (0, 0, 0, 0.8)], name="mine_probability"
         )
         # P(hit) = (0.4/1.2 + 0.4/1.2 + 0.8/1.2) / 3 = 4/9
@@ -1999,16 +1999,16 @@ class TestImage:
     ):
         """A map of values but no mask: decoded once said of z-scores
         (--zscore) or taken as a mask (--mask)."""
-        decoding._handle_dot_command(f".image {zmap} --name image")
+        decoding.handle_dot_command(f".image {zmap} --name image")
         out = " ".join(_output(decoding).split())
         assert "--zscore" in out and "--mask" in out
         assert "Decode it" not in out
-        assert "image_probability" not in decoding._nl.symbols
+        assert "image_probability" not in decoding.nl.symbols
 
     def test_a_map_taken_as_a_mask_from_its_threshold(self, decoding, zmap):
         """--mask: the voxels of a map from image.threshold, equally; the
         map of 5, 3 and -2 keeps the voxel of 5."""
-        decoding._handle_dot_command(f".image {zmap} --mask --name image")
+        decoding.handle_dot_command(f".image {zmap} --mask --name image")
         out = " ".join(_output(decoding).split())
         threshold = nifti.IMAGE_DEFAULTS["threshold"]
         assert f"a map taken as a mask from {threshold}" in out
@@ -2020,10 +2020,10 @@ class TestImage:
     ):
         """--mask and --zscore exclude each other, and a binary mask has
         no z-scores."""
-        decoding._handle_dot_command(
+        decoding.handle_dot_command(
             f".image {zmap} --mask --zscore --name image"
         )
-        decoding._handle_dot_command(
+        decoding.handle_dot_command(
             f".image {self._mask(tmp_path, [(1, 2, 3)])} --zscore "
             "--name image")
         out = " ".join(_output(decoding).split())
@@ -2034,9 +2034,9 @@ class TestImage:
     def test_another_image_is_decoded_in_its_place(self, decoding, tmp_path):
         first = self._mask(tmp_path, [(1, 2, 3)], "first.nii")
         second = self._mask(tmp_path, [(0, 0, 0)], "second.nii")
-        decoding._handle_dot_command(f".image {first} --name image")
+        decoding.handle_dot_command(f".image {first} --name image")
         assert self._lifts(decoding) == {"pain": 1.5}
-        decoding._handle_dot_command(f".image {second} --name image")
+        decoding.handle_dot_command(f".image {second} --name image")
         assert self._lifts(decoding) == {"vision": 3.0}
 
     def test_two_images_are_decoded_each_by_its_name(
@@ -2047,8 +2047,8 @@ class TestImage:
         as they are."""
         first = self._mask(tmp_path, [(1, 2, 3)], "first.nii")
         second = self._mask(tmp_path, [(0, 0, 0)], "second.nii")
-        decoding._handle_dot_command(f".image {first}")
-        decoding._handle_dot_command(f".image {second}")
+        decoding.handle_dot_command(f".image {first}")
+        decoding.handle_dot_command(f".image {second}")
         out = " ".join(_output(decoding).split())
         assert "loaded first(i, j, k, value)" in out
         assert "loaded second_probability(i, j, k, p)" in out
@@ -2064,7 +2064,7 @@ class TestImage:
         replaces its relation, another of the same name has another."""
         assert nifti.image_relation_name(decoding, "motor map.nii.gz") == \
             "motor_map"
-        decoding._nl.add_tuple_set([(1, 2, 3, 1.0)], name="motor_map")
+        decoding.nl.add_tuple_set([(1, 2, 3, 1.0)], name="motor_map")
         assert nifti.image_relation_name(decoding, "motor map.nii.gz") == \
             "motor_map_2"
         assert nifti.image_relation_name(
@@ -2076,17 +2076,17 @@ class TestImage:
     ):
         """Without probabilities of its own, an image loaded in place of
         another leaves none of the other's, which would decode it."""
-        decoding._handle_dot_command(
+        decoding.handle_dot_command(
             f".image {self._mask(tmp_path, [(1, 2, 3)])} --name image")
-        decoding._handle_dot_command(f".image {zmap} --name image")
-        assert "image_probability" not in decoding._nl.symbols
+        decoding.handle_dot_command(f".image {zmap} --name image")
+        assert "image_probability" not in decoding.nl.symbols
 
     def test_an_engine_without_peaks_does_not_decode(
         self, decoding, tmp_path
     ):
-        del decoding._nl.program_ir.symbol_table[
+        del decoding.nl.program_ir.symbol_table[
             nifti.Symbol("activated")]
-        decoding._handle_dot_command(
+        decoding.handle_dot_command(
             f".image {self._mask(tmp_path, [(1, 2, 3)])} --name image"
         )
         out = " ".join(_output(decoding).split())
@@ -2097,7 +2097,7 @@ class TestImage:
         help_text = " ".join(nifti.IMAGE_HELP.split())
         assert "--zscore" in help_text and "--mask" in help_text
         assert f"{nifti.IMAGE_DEFAULTS['min_probability']}" in help_text
-        tiny._handle_dot_command(".help image")
+        tiny.handle_dot_command(".help image")
         assert "--name" in _output(tiny)
 
 
@@ -2117,7 +2117,7 @@ def test_the_probability_of_activation_of_z_scores():
 def test_an_unknown_option_of_image_lists_its_options(tiny, tmp_path):
     """An unknown option of .image tells the options there are (a
     KeyError on --name, which had no form, before)."""
-    tiny._handle_dot_command(f".image {tmp_path / 'z.nii.gz'} --zoom 2")
+    tiny.handle_dot_command(f".image {tmp_path / 'z.nii.gz'} --zoom 2")
     out = _output(tiny)
     assert "Unknown option --zoom" in out and "--name NAME" in out
 

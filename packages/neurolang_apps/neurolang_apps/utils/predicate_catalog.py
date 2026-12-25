@@ -18,7 +18,7 @@ from nl_core.datalog.wrapped_collections import (
     OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
 )
 from nl_core.probabilistic.expressions import ProbabilisticQuery
-from neurolang_apps.utils.cli import _is_generated_column
+from neurolang_apps.utils.cli import is_generated_column
 
 from neurolang_apps.utils.engine_registry import Argument
 
@@ -148,7 +148,7 @@ def _rule_columns(union) -> Optional[tuple]:
     args = union.formulas[0].consequent.args
     names = tuple(getattr(arg, "name", None) for arg in args)
     if all(
-        isinstance(name, str) and not _is_generated_column(name)
+        isinstance(name, str) and not is_generated_column(name)
         for name in names
     ):
         return names
@@ -336,7 +336,7 @@ def collect_catalog(builder, symbol_table) -> dict:
     catalog = {}
     for depth, scope in enumerate(scopes):
         session = depth == 0 and len(scopes) > 1
-        for symbol, value in scope._symbols.items():
+        for symbol, value in scope.own_symbols.items():
             if getattr(symbol, "name", None) in catalog:
                 continue
             info = builder.info(symbol, value, session)

@@ -67,7 +67,7 @@ def load_examples(engine_name: str) -> list:
     the ``neurosynth`` and ``neurostore`` engines share the bank of
     ``coordinate_meta_analysis``.
     """
-    engines = engine_registry._load_yaml_config()["engines"]
+    engines = engine_registry.load_yaml_config()["engines"]
     if engine_name not in engines:
         return []
     bank = engine_registry.resolve_engine_config(engines, engine_name).get(

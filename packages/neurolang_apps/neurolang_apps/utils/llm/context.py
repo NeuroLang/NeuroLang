@@ -340,16 +340,16 @@ class EngineContext:
             return text
         if info.kind == "live":
             return (
-                f"{text}\n{self._bound_usage(name)} Call search_values with "
+                f"{text}\n{self.bound_usage(name)} Call search_values with "
                 f"{name} to ask its endpoint for an exact value"
                 f"{self._live_inputs(name)}."
             )
         try:
             return f"{text}\n{self.sample_rows(name, rows)}"
         except UnboundVariablesError:
-            return f"{text}\n{self._bound_usage(name)}"
+            return f"{text}\n{self.bound_usage(name)}"
 
-    def _bound_usage(self, name: str) -> str:
+    def bound_usage(self, name: str) -> str:
         """
         Tell that the rows of the rule or live relation *name* are only
         computed for some arguments given, with an example query using it

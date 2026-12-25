@@ -134,8 +134,8 @@ if TYPE_CHECKING:
 
     from neurolang.frontend import NeurolangPDL
 
-_ENGINES_DIR = Path(__file__).parent / "engines"
-ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
+ENGINES_DIR = Path(__file__).parent / "engines"
+ENGINES_YAML = ENGINES_DIR / "engines.yaml"
 
 
 def _builtin_startswith(prefix: str, s: str) -> bool:
@@ -478,7 +478,7 @@ def _composed_config(path: Path) -> DictConfig:
     ))
 
 
-def _load_yaml_config(yaml_path: Optional[Path] = None) -> dict:
+def load_yaml_config(yaml_path: Optional[Path] = None) -> dict:
     """Load engine YAML from *yaml_path* or the built-in engines files."""
     if yaml_path is not None:
         with open(yaml_path) as f:
@@ -522,7 +522,7 @@ def _resolve_relation_file(
         result = _fetch_files(dl_dir, [(name, raw, opts)], verbose=0)
         return Path(result[0])
     else:
-        resolved = (base_dir or _ENGINES_DIR) / raw
+        resolved = (base_dir or ENGINES_DIR) / raw
         if extract_member:
             dl_dir = str(resolved.parent)
             name = resolved.name
@@ -710,7 +710,7 @@ def list_engine_names(yaml_path: Optional[Path] = None) -> List[str]:
         ``engines/engines.yaml``.
 
     """
-    engines = _load_yaml_config(yaml_path).get("engines", {})
+    engines = load_yaml_config(yaml_path).get("engines", {})
     return sorted(n for n in engines if not _is_abstract(engines, n))
 
 
@@ -736,7 +736,7 @@ def get_engine_config(
         If *name* is not a registered, non-abstract engine.
 
     """
-    engines = _load_yaml_config(yaml_path).get("engines", {})
+    engines = load_yaml_config(yaml_path).get("engines", {})
     if name in engines and _is_abstract(engines, name):
         raise ValueError(
             f"Engine {name!r} is abstract and can only be extended"
@@ -755,7 +755,7 @@ def embeddings_owner(
     basic non-abstract engine of its ``extends`` chain, itself included,
     whose resolved entry is the same.
     """
-    engines = _load_yaml_config(yaml_path).get("engines", {})
+    engines = load_yaml_config(yaml_path).get("engines", {})
 
     def resolved(engine):
         config = resolve_engine_config(engines, engine)
@@ -779,7 +779,7 @@ def show_engines(yaml_path: Optional[Path] = None) -> None:
         ``engines/engines.yaml``.
 
     """
-    engines = _load_yaml_config(yaml_path).get("engines", {})
+    engines = load_yaml_config(yaml_path).get("engines", {})
     print("Available engines:\n")
     for name in list_engine_names(yaml_path):
         cfg = resolve_engine_config(engines, name)
@@ -2333,7 +2333,7 @@ def _ontology_file(source: str, engine_name, data_dir, base_dir) -> str:
             onto_dir, [(Path(source).name, source, {})], verbose=1
         )
         return result[0]
-    return str((base_dir or _ENGINES_DIR) / Path(source).expanduser())
+    return str((base_dir or ENGINES_DIR) / Path(source).expanduser())
 
 
 def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):

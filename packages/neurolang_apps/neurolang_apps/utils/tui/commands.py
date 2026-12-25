@@ -15,7 +15,7 @@ from rich.markup import escape
 from rich.panel import Panel
 
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.cli import _parse_sort_spec, sort_dataframe
+from neurolang_apps.utils.cli import parse_sort_spec, sort_dataframe
 
 from .results import ResultBlock, print_all
 
@@ -71,7 +71,7 @@ def run_command(app, line: str) -> None:
     name, _, arg = line.strip().partition(" ")
     cmd = COMMANDS.get(name.lower())
     if cmd is None and _ENGINE_COMMAND.match(line.strip()):
-        app._execute_and_display(line.strip())
+        app.execute_and_display(line.strip())
         return
     if cmd is None:
         app.failed = True
@@ -271,7 +271,7 @@ def cmd_sort(app, arg: str) -> None:
         app.settings.sort_by = []
         app.console.print("Sort: none")
         return
-    app.settings.sort_by = _parse_sort_spec(specs)
+    app.settings.sort_by = parse_sort_spec(specs)
     app.results = [
         ResultBlock(sort_dataframe(block.frame, app.settings.sort_by),
                     block.title)
@@ -343,7 +343,7 @@ def cmd_format(app, arg: str) -> None:
         )
 
 
-def _switch(app, arg: str, attribute: str, label: str) -> None:
+def switch(app, arg: str, attribute: str, label: str) -> None:
     """Show, or set with ``on``/``off``, the boolean setting *attribute*."""
     value = arg.strip().lower()
     if value in ("on", "off"):

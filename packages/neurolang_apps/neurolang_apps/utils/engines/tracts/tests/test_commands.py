@@ -107,12 +107,12 @@ def test_an_uploaded_tractogram_is_loaded_by_its_name(files, monkeypatch):
     nl = tracts_engine()
     read = []
     uploads = {"my tracts.tck": (files / "a.tck").read_bytes()}
-    nl.program_ir._tracts.read_upload = \
+    nl.program_ir.tracts_state.read_upload = \
         lambda name, ident: read.append((name, ident)) or uploads.get(name)
     nl.execute_datalog_program(
         '.load_tractogram("t1", "my tracts.tck", space="s")\n')
     assert read == [("my tracts.tck", "t1")]
-    loaded = nl.program_ir._tracts.tractograms["t1"]
+    loaded = nl.program_ir.tracts_state.tractograms["t1"]
     expected = Tractogram.from_file("t1", files / "a.tck", "s")
     assert np.array_equal(loaded.points, expected.points)
     assert np.array_equal(loaded.offsets, expected.offsets)
@@ -141,7 +141,7 @@ def test_replace_indexes_one_tractogram_at_a_time(files):
         'ans(s, l) :- streamline_label("fs", x, l), streamline(x, "t2", s)'))
     traverses, _ = expected(files, "t2", "b")
     assert labelled == set(zip(traverses["s"], traverses["l"]))
-    state = nl.program_ir._tracts
+    state = nl.program_ir.tracts_state
     assert "t1" in state.tractograms and state.in_store == {"t2"}
     # t1, still loaded, is indexed again in place of t2, with new ids
     with pytest.warns(UserWarning, match="'t1' replaces 't2'"):
@@ -507,7 +507,7 @@ def test_the_atlas_indexed_is_the_one_loaded_then(files):
     nl.execute_datalog_program(
         atlas_command(files) + '.index_tracts("t2", "fs")\n')
     assert nl.atlases["fs"] is not first
-    assert nl.program_ir._tracts.atlases["fs"] is first
+    assert nl.program_ir.tracts_state.atlases["fs"] is first
 
 
 # --- an atlas of nilearn, by the name of its fetcher -----------------------

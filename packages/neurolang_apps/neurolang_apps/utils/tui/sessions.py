@@ -515,8 +515,8 @@ class Session:
         self._conn = None
         self._sending = threading.Lock()
         self._starting = threading.Lock()
-        self._lock = threading.Lock()  # a process attaches, or it ends
-        self._forked = threading.Event()
+        self.lock = threading.Lock()  # a process attaches, or it ends
+        self.forked = threading.Event()
         self._failure: Optional[str] = None
         self._failure_type = RuntimeError
         self._replies = {}
@@ -557,7 +557,7 @@ class Session:
             "message": f"The server is preparing the engine {engine}…",
         }))
         while not preparing.wait(engine, 5):
-            if self.sessions.dead or not self.sessions._owns(self):
+            if self.sessions.dead or not self.sessions.owns(self):
                 self.end("ended while it waited for its engine")
 
     # The requests of the page.
@@ -568,27 +568,27 @@ class Session:
         with self._starting:
             self.end("restarted")
             self.engine = engine
-            self._forked.clear()
+            self.forked.clear()
             self._failure = None
             self.busy += 1
             try:
                 self._wait_for_preparation(engine)
-                self.sessions._fork(self, engine)
+                self.sessions.fork(self, engine)
                 # The build may take minutes; the session may end meanwhile.
-                while not self._forked.wait(5):
-                    if self.sessions.dead or not self.sessions._owns(self):
+                while not self.forked.wait(5):
+                    if self.sessions.dead or not self.sessions.owns(self):
                         self.end("ended while it started")
                 if self._failure:
                     raise self._failure_type(self._failure)
                 identity = self.sessions.identity(self.key[0])
                 if identity != self.identity:  # changed while it was forked
-                    self._call("use_identity", env=identity[0],
-                               groups=identity[1])
+                    self.call("use_identity", env=identity[0],
+                              groups=identity[1])
                     self.identity = identity
-                ready = self._call(
+                ready = self.call(
                     "start", engine=engine, **({"text": True} if text else {})
                 )
-                self.sessions._log(self, "start", text=engine)
+                self.sessions.log(self, "start", text=engine)
                 if self.sessions.activity is not None:
                     from neurolang_apps.utils.tui.activity import LOG_NOTE
 
@@ -616,7 +616,7 @@ class Session:
         finally:
             self._log_submit(text, reply, time.monotonic() - began, before)
 
-    def _sample(self) -> Optional[dict]:
+    def sample(self) -> Optional[dict]:
         """Take the usage of the session's process now, if it runs."""
         pid = self.pid
         usage = process_usage(pid) if pid is not None else None
@@ -632,13 +632,13 @@ class Session:
         from neurolang_apps.utils.tui.activity import response_text
 
         # Its process's, after: as it ended (end), if it did.
-        after = self._sample() or self.usage
+        after = self.sample() or self.usage
         cpu = memory = None
         if before and after and before["pid"] == after["pid"]:
             cpu = round(after["cpu"] - before["cpu"], 2)
             memory = after["private"]
         tokens = reply.get("tokens") or {}
-        self.sessions._log(
+        self.sessions.log(
             self, "submit", text=text,
             response=response_text(reply),
             failed=bool(reply.get("failed")), seconds=round(seconds, 3),
@@ -650,13 +650,13 @@ class Session:
         )
 
     def set_llm(self, **options) -> None:
-        return self._call("set_llm", **options)
+        return self.call("set_llm", **options)
 
     def page_key(self) -> bool:
-        return self._call("page_key")
+        return self.call("page_key")
 
     def rate(self, **options) -> dict:
-        return self._call("rate", **options)
+        return self.call("rate", **options)
 
     def download(self, **options):
         return self._run("download", **options)
@@ -675,25 +675,25 @@ class Session:
         conn = self._conn
         self.busy += 1  # waiting, it is at work: no idle end
         try:
-            waited = not sessions._slots.acquire(blocking=False)
+            waited = not sessions.slots.acquire(blocking=False)
             if waited:
                 self._say(f"Waiting: {sessions.running} queries run on "
                           "this server")
-                while not sessions._slots.acquire(timeout=1):
+                while not sessions.slots.acquire(timeout=1):
                     if self._conn is not conn:
                         raise SessionEnded("This session ended while its "
                                            "query waited: restart it")
             # Not in the process of a restart meanwhile (a stop, then a
             # start), which is not the one it was asked of.
             if self._conn is not conn:
-                sessions._slots.release()
+                sessions.slots.release()
                 raise SessionEnded("This session ended while its query "
                                    "waited: restart it")
             if waited:
                 self._say("Running")
             try:
-                return self._call(method, timeout=sessions.query_seconds,
-                                  **arguments)
+                return self.call(method, timeout=sessions.query_seconds,
+                                 **arguments)
             except TimeoutError:
                 self.end("ran too long")
                 raise RuntimeError(
@@ -703,7 +703,7 @@ class Session:
                     "next input"
                 ) from None
             finally:
-                sessions._slots.release()
+                sessions.slots.release()
         finally:
             self.busy -= 1
 
@@ -712,7 +712,7 @@ class Session:
         self.emit_text(json.dumps({"type": "status", "message": text + "…"}))
 
     def upload(self, **options) -> dict:
-        return self._call("upload", **options)
+        return self.call("upload", **options)
 
     def stop(self) -> bool:
         """End the session's process, which stops what it does: the page
@@ -724,29 +724,29 @@ class Session:
     def end(self, reason: str = "ended") -> None:
         """Kill the session's process, if any, logging why, *reason*; what
         waits on it fails."""
-        with self._lock:
-            self._sample()  # its last usage, which the log of a query takes
+        with self.lock:
+            self.sample()  # its last usage, which the log of a query takes
             pid, conn, self.pid, self._conn = self.pid, self._conn, None, None
             if pid is not None:
                 _kill(pid)
-            self.sessions._remove_uploads(self.starts)
+            self.sessions.remove_uploads(self.starts)
             if conn is not None:
                 conn.close()
                 self._fail_replies(conn)
-            if not self._forked.is_set():  # a start waiting for its process
+            if not self.forked.is_set():  # a start waiting for its process
                 # by a stop or a restart, as the page asks before a start:
                 # the page that waited is gone, or starts it again
-                self._failed("The session ended", SessionEnded)
+                self.fail("The session ended", SessionEnded)
         if pid is not None:
             usage = self.usage if self.usage and self.usage["pid"] == pid \
                 else {}
-            self.sessions._log(self, "end", text=reason,
-                               cpu=usage.get("cpu"), memory=self.peak or None)
+            self.sessions.log(self, "end", text=reason,
+                              cpu=usage.get("cpu"), memory=self.peak or None)
 
     # Its process.
 
-    def _call(self, method: str, *, timeout: Optional[float] = None,
-              **arguments):
+    def call(self, method: str, *, timeout: Optional[float] = None,
+             **arguments):
         """Return what the session's process answers to *method* with
         *arguments*; raise TimeoutError past *timeout* seconds, if given."""
         conn = self._conn
@@ -775,9 +775,9 @@ class Session:
             raise RuntimeError(value)
         return value
 
-    def _attach(self, conn, pid: int) -> None:
+    def attach(self, conn, pid: int) -> None:
         self._conn, self.pid = conn, pid
-        self._forked.set()
+        self.forked.set()
         threading.Thread(target=self._read, args=(conn,), daemon=True).start()
 
     def _read(self, conn) -> None:
@@ -804,9 +804,9 @@ class Session:
             if of is conn:
                 done.set()
 
-    def _failed(self, message: str, error=RuntimeError) -> None:
+    def fail(self, message: str, error=RuntimeError) -> None:
         self._failure, self._failure_type = message, error
-        self._forked.set()
+        self.forked.set()
 
 
 class Sessions:
@@ -877,7 +877,7 @@ class Sessions:
         self.most = most
         self.idle = idle
         self.running = running or os.cpu_count() or 1
-        self._slots = threading.BoundedSemaphore(self.running)
+        self.slots = threading.BoundedSemaphore(self.running)
         self.query_seconds = query_seconds or None
         self._sessions = {}
         self._lock = threading.Lock()
@@ -941,7 +941,7 @@ class Sessions:
                 _kill(pid)
         self._listener.close()
 
-    def _owns(self, session: Session) -> bool:
+    def owns(self, session: Session) -> bool:
         """Return whether *session* is still that of its key."""
         with self._lock:
             return self._sessions.get(session.key) is session
@@ -965,7 +965,7 @@ class Sessions:
         min(idle, key=lambda s: s.used).end(
             f"made room for a session of {starting.key[0]}")
 
-    def _fork(self, session: Session, engine: str) -> None:
+    def fork(self, session: Session, engine: str) -> None:
         """Number a start of *session* and ask the builder of *engine*, by
         the coordinator, for its process."""
         if self.dead:
@@ -1052,8 +1052,8 @@ class Sessions:
         if identity == session.identity:
             return
         try:
-            session._call("use_identity", timeout=self.REFRESH_SECONDS,
-                          env=identity[0], groups=identity[1])
+            session.call("use_identity", timeout=self.REFRESH_SECONDS,
+                         env=identity[0], groups=identity[1])
             session.identity = identity
         except Exception:  # an ended session takes it at its start
             pass
@@ -1086,12 +1086,12 @@ class Sessions:
                 conn.close()  # of a start given up, or an ended session
                 _kill(pid)
                 continue
-            with session._lock:  # not after it ended
-                if session._forked.is_set():
+            with session.lock:  # not after it ended
+                if session.forked.is_set():
                     conn.close()
                     _kill(pid)
                 else:
-                    session._attach(conn, pid)
+                    session.attach(conn, pid)
 
     def _read_builder(self) -> None:
         while True:
@@ -1129,7 +1129,7 @@ class Sessions:
                     {"type": "status", "message": value + "…"}
                 ))
             elif kind == "failed":
-                session._failed(value)
+                session.fail(value)
             elif kind == "forked":  # its process says hello at once
                 timer = threading.Timer(self.HELLO_SECONDS, self._late,
                                         args=(session, start, value))
@@ -1146,8 +1146,8 @@ class Sessions:
         with self._lock:
             sessions = list(self._sessions.values())
         for session in sessions:
-            if not session._forked.is_set():
-                session._failed(self.dead)
+            if not session.forked.is_set():
+                session.fail(self.dead)
 
     #: Whether the server's process ends (status 1) when the builder ends
     #: on its own (killed for memory): a service manager then starts it
@@ -1171,10 +1171,10 @@ class Sessions:
 
     @staticmethod
     def _late(session: Session, start: int, pid: int) -> None:
-        with session._lock:
-            if session.starts == start and not session._forked.is_set():
+        with session.lock:
+            if session.starts == start and not session.forked.is_set():
                 _kill(pid)
-                session._failed(f"The process of the session ({pid}) did "
+                session.fail(f"The process of the session ({pid}) did "
                                 "not start: see the server's log")
 
     #: How often the usage of the processes is taken, in seconds.
@@ -1201,7 +1201,7 @@ class Sessions:
                 sessions = [s for s in self._sessions.values()
                             if s.pid is not None]
             for session in sessions:
-                session._sample()
+                session.sample()
             time.sleep(self.USAGE_SECONDS)
 
     def _measure_builders(self) -> None:
@@ -1215,7 +1215,7 @@ class Sessions:
             **{name: round(sum(usage[name] for usage in usages), 2)
                for name in ("cpu", "rss", "pss", "private")}} or None
 
-    def _log(self, session: Session, kind: str, **fields) -> None:
+    def log(self, session: Session, kind: str, **fields) -> None:
         """Log the event *kind* of *session*, if the activity is logged;
         a failure to is told in the server's log only."""
         if self.activity is None:
@@ -1241,7 +1241,7 @@ class Sessions:
                 session.end("idle")
             self._sweep_uploads()
 
-    def _remove_uploads(self, start) -> None:
+    def remove_uploads(self, start) -> None:
         """Remove the folder of the uploads of the session started
         *start*, if any."""
         directory = self.uploads.get("directory")

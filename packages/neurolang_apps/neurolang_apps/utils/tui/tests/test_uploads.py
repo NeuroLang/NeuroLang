@@ -84,11 +84,11 @@ def test_the_session_lists_its_uploads(tmp_path):
     console = Console(file=io.StringIO(), width=200)
     app = InteractiveTuiApp(NeurolangPDL(), TuiSettings(), console=console,
                             err_console=console)
-    app._handle_dot_command(".uploads")
+    app.handle_dot_command(".uploads")
     assert "No file was uploaded in this session" in console.file.getvalue()
     store_upload(app, "my scores.csv", b"study,score\ns1,0.5\n")
-    app._handle_dot_command(".load 'my scores.csv' scores")
-    app._handle_dot_command(".uploads")
+    app.handle_dot_command(".load 'my scores.csv' scores")
+    app.handle_dot_command(".uploads")
     out = " ".join(console.file.getvalue().split())
     assert "my scores.csv" in out and "table" in out and "scores" in out
     assert "of 200 MB" in out
@@ -123,17 +123,17 @@ def test_the_user_removes_an_uploaded_file(tmp_path):
                             err_console=console)
     app.uploads = Uploads(directory=tmp_path / "s")
     store_upload(app, "my scores.csv", b"study,score\ns1,0.5\n")
-    app._handle_dot_command(".load 'my scores.csv' scores")
-    app._handle_dot_command(".uploads remove 'my scores.csv'")
+    app.handle_dot_command(".load 'my scores.csv' scores")
+    app.handle_dot_command(".uploads remove 'my scores.csv'")
     out = " ".join(console.file.getvalue().split())
     assert "removed my scores.csv" in out
     assert "scores, loaded from it, stays" in out and ".drop scores" in out
     assert app.uploads.listing() == []
     assert not (tmp_path / "s" / "my scores.csv").exists()
     assert "scores" in app.loaded_relations
-    app._handle_dot_command(".uploads remove other.csv")
+    app.handle_dot_command(".uploads remove other.csv")
     assert "No file other.csv was uploaded" in console.file.getvalue()
-    app._handle_dot_command(".uploads drop x")
+    app.handle_dot_command(".uploads drop x")
     assert "Usage: .uploads [remove NAME | restore NAME]" in \
         console.file.getvalue()
 
@@ -174,10 +174,10 @@ def test_the_user_restores_a_removed_file(tmp_path):
     app = InteractiveTuiApp(NeurolangPDL(), TuiSettings(), console=console,
                             err_console=console)
     store_upload(app, "s.csv", b"study,score\ns1,0.5\n")
-    app._handle_dot_command(".load s.csv scores")
-    app._handle_dot_command(".uploads remove s.csv")
-    app._handle_dot_command(".uploads restore s.csv")
+    app.handle_dot_command(".load s.csv scores")
+    app.handle_dot_command(".uploads remove s.csv")
+    app.handle_dot_command(".uploads restore s.csv")
     assert "restored s.csv" in console.file.getvalue()
     assert app.uploads.listing()[0]["loaded"] == ["scores"]
-    app._handle_dot_command(".uploads restore s.csv")
+    app.handle_dot_command(".uploads restore s.csv")
     assert "s.csv cannot be restored" in console.file.getvalue()

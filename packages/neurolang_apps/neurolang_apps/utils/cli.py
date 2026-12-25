@@ -82,7 +82,7 @@ from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
 
 
-def _parse_sort_spec(specs: list[str]) -> list[tuple[str, bool]]:
+def parse_sort_spec(specs: list[str]) -> list[tuple[str, bool]]:
     """Parse --sort flag values into (column, ascending) pairs.
 
     Parameters
@@ -134,7 +134,7 @@ def _read_query(args) -> str:
 _GENERATED_COLUMN = re.compile(r"c\d+|fresh_\w+|\d+")
 
 
-def _is_generated_column(column) -> bool:
+def is_generated_column(column) -> bool:
     """
     Return whether *column* is an auto-generated column name.
 
@@ -170,7 +170,7 @@ def sort_dataframe(df, sort_by):
     return df.sort_values(by=list(cols), ascending=list(asc))
 
 
-def _declared_columns(engine_name: str) -> dict:
+def declared_columns(engine_name: str) -> dict:
     """Return the columns the engine *engine_name* declares, by relation."""
     if not engine_name:
         return {}
@@ -188,7 +188,7 @@ def parse_to_look(parse, program: str):
         return parse(program)
 
 
-def _body_atoms(formula):
+def body_atoms(formula):
     """
     Yield the predicates of *formula*, in order, but negated ones.
 
@@ -197,11 +197,11 @@ def _body_atoms(formula):
     functor = getattr(formula, "functor", None)
     if isinstance(functor, Symbol):
         yield formula
-    for sub in _subformulas(formula):
-        yield from _body_atoms(sub)
+    for sub in subformulas(formula):
+        yield from body_atoms(sub)
 
 
-def _subformulas(formula) -> tuple:
+def subformulas(formula) -> tuple:
     """
     Return the formulas of a conjunction, existential or condition, the
     atom of a ``RESAMPLE[boot](atom) = b``, or the events of a ``PROB``,
@@ -221,7 +221,7 @@ def _subformulas(formula) -> tuple:
     return tuple(getattr(formula, "formulas", ()))
 
 
-def _emit(df, fmt, sort_by=None):
+def emit(df, fmt, sort_by=None):
     """Format a DataFrame in *fmt* mode (table, csv, or json)."""
     if df.empty:
         return "(empty)"
@@ -279,7 +279,7 @@ def _format_result(
         return "true" if result else "false"
     try:
         df = result_to_dataframe(result)
-        return _emit(df, fmt, sort_by=sort_by)
+        return emit(df, fmt, sort_by=sort_by)
     except Exception as exc:
         print(f"Warning: result formatting failed: {exc}", file=sys.stderr)
         return str(result)
@@ -559,7 +559,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _execute_program(
+def execute_program(
     nl: NeurolangPDL, program_text: str, show_rewritten: bool = False,
     show_ra=False, dry_run: bool = False,
 ):
@@ -693,7 +693,7 @@ def _ra_sets(nl: NeurolangPDL, column_names: dict) -> list:
     return sets_found
 
 
-def _list_sets(nl: NeurolangPDL, column_names: Optional[dict] = None) -> None:
+def list_sets(nl: NeurolangPDL, column_names: Optional[dict] = None) -> None:
     """
     Print the actual Relational Algebra sets registered in the engine.
 
@@ -733,7 +733,7 @@ def _list_sets(nl: NeurolangPDL, column_names: Optional[dict] = None) -> None:
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
 
-def _known_symbol_names(nl: Optional[NeurolangPDL]) -> list:
+def known_symbol_names(nl: Optional[NeurolangPDL]) -> list:
     """Return the identifier-like symbol names defined in *nl*."""
     if nl is None:
         return []
@@ -818,7 +818,7 @@ def report_error(
         )
     print_formatted_error(
         exc, program,
-        known_symbols=_known_symbol_names(nl),
+        known_symbols=known_symbol_names(nl),
         file=stream,
     )
     for note in sort_notes(exc, program, engine_name):
@@ -903,7 +903,7 @@ def _dry_run_with_engine(args, **flags) -> None:
         use_cache=not args.no_engine_cache,
     )
     _run_reporting_errors(
-        lambda: _execute_program(nl, program, dry_run=True, **flags),
+        lambda: execute_program(nl, program, dry_run=True, **flags),
         program, args, nl,
     )
 
@@ -1018,7 +1018,7 @@ def _export_session(args, nl, result, program):
     from neurolang_apps.utils.tui.results import ResultBlock
 
     sorts = column_sorts(nl, args.engine, program)
-    sort_by = _parse_sort_spec(args.sort)
+    sort_by = parse_sort_spec(args.sort)
     keyed = result if isinstance(result, dict) else {"": result}
     blocks = []
     for key, value in keyed.items():
@@ -1034,7 +1034,7 @@ def _export_session(args, nl, result, program):
             block_sorts = None
         blocks.append(ResultBlock(df, key, sorts=block_sorts))
     return SimpleNamespace(
-        settings=SimpleNamespace(engine_name=args.engine), _nl=nl,
+        settings=SimpleNamespace(engine_name=args.engine), nl=nl,
         results=blocks, failed=False,
         results_query=(program,),
         console=Console(stderr=True), err_console=Console(stderr=True),
@@ -1095,15 +1095,15 @@ def _run_query(args) -> None:
     )
 
     if args.list_sets:
-        _list_sets(nl)
+        list_sets(nl)
         return
 
     program = _read_query_or_exit(args)
 
     t0 = time.perf_counter()
-    sort_by = _parse_sort_spec(args.sort)
+    sort_by = parse_sort_spec(args.sort)
     result = _run_reporting_errors(
-        lambda: _execute_program(nl, program), program, args, nl
+        lambda: execute_program(nl, program), program, args, nl
     )
     _print_result(result, args, sort_by)
     _save_and_view(result, args, nl, program)
@@ -1139,7 +1139,7 @@ def _tui_settings(args, tui, argv=()):
     return tui.TuiSettings(
         engine_name=args.engine,
         output_format=args.format,
-        sort_by=_parse_sort_spec(args.sort),
+        sort_by=parse_sort_spec(args.sort),
         show_ra=args.show_ra,
         ra_options=_show_ra_options(args),
         show_rewritten=args.show_rewritten,
@@ -1492,9 +1492,9 @@ def _run_ask(args) -> None:
         )
     if args.run or args.save or args.view:
         output = _run_reporting_errors(
-            lambda: _execute_program(nl, result.query), result.query, args, nl
+            lambda: execute_program(nl, result.query), result.query, args, nl
         )
-        sort_by = _parse_sort_spec(args.sort)
+        sort_by = parse_sort_spec(args.sort)
         _print_result(output, args, sort_by)
         _save_and_view(output, args, nl, result.query)
 

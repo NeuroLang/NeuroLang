@@ -130,10 +130,10 @@ def _app(engine, console):
 def test_predicates_lists_kinds_and_columns(engine):
     console = Console(file=io.StringIO(), width=200)
     app = _app(engine, console)
-    app._execute_and_display("active(who) :- person(who)")
+    app.execute_and_display("active(who) :- person(who)")
     console.file.truncate(0)
     console.file.seek(0)
-    app._handle_dot_command(".predicates")
+    app.handle_dot_command(".predicates")
     lines = [
         " ".join(line.split())
         for line in console.file.getvalue().splitlines()
@@ -156,7 +156,7 @@ def test_predicates_lists_kinds_and_columns(engine):
 
 def test_predicates_is_a_table_on_a_terminal(engine):
     console = Console(file=io.StringIO(), width=200, force_terminal=True)
-    _app(engine, console)._handle_dot_command(".predicates")
+    _app(engine, console).handle_dot_command(".predicates")
     out = console.file.getvalue()
     assert "╭" in out and "Predicate" in out
     assert "peak_reported(voxel(i, j, k), study(study_id))" in out
@@ -165,12 +165,12 @@ def test_predicates_is_a_table_on_a_terminal(engine):
 def test_predicates_shows_the_entities_of_a_rule(engine):
     console = Console(file=io.StringIO(), width=200)
     app = _app(engine, console)
-    app._execute_and_display(
+    app.execute_and_display(
         "reports(s, i, j, k) :- peak_reported(i, j, k, s)"
     )
     console.file.truncate(0)
     console.file.seek(0)
-    app._handle_dot_command(".predicates")
+    app.handle_dot_command(".predicates")
     lines = [
         " ".join(line.split())
         for line in console.file.getvalue().splitlines()
@@ -231,10 +231,10 @@ def test_catalog_documentation_without_sorts_names_the_columns(session):
 def test_predicates_shows_the_documentation(engine):
     console = Console(file=io.StringIO(), width=200)
     app = _app(engine, console)
-    app._execute_and_display(DOCUMENTED)
+    app.execute_and_display(DOCUMENTED)
     console.file.truncate(0)
     console.file.seek(0)
-    app._handle_dot_command(".predicates")
+    app.handle_dot_command(".predicates")
     lines = [
         " ".join(line.split())
         for line in console.file.getvalue().splitlines()
@@ -248,8 +248,8 @@ def test_predicates_shows_the_documentation(engine):
 def test_predicates_table_has_a_description_column(engine):
     console = Console(file=io.StringIO(), width=200, force_terminal=True)
     app = _app(engine, console)
-    app._execute_and_display(DOCUMENTED)
-    app._handle_dot_command(".predicates")
+    app.execute_and_display(DOCUMENTED)
+    app.handle_dot_command(".predicates")
     out = console.file.getvalue()
     assert "Description" in out and "The people who are active." in out
 
@@ -257,10 +257,10 @@ def test_predicates_table_has_a_description_column(engine):
 def test_datalog_of_a_predicate_shows_its_documentation(engine):
     console = Console(file=io.StringIO(), width=200)
     app = _app(engine, console)
-    app._execute_and_display(DOCUMENTED)
+    app.execute_and_display(DOCUMENTED)
     console.file.truncate(0)
     console.file.seek(0)
-    app._handle_dot_command(".datalog active")
+    app.handle_dot_command(".datalog active")
     assert console.file.getvalue().startswith(
         "%% active(who: person)\n%% The people who are active.\n\nactive(who)"
     )
@@ -269,7 +269,7 @@ def test_datalog_of_a_predicate_shows_its_documentation(engine):
 def test_clear_removes_the_documentation(engine):
     console = Console(file=io.StringIO(), width=200)
     app = _app(engine, console)
-    app._execute_and_display(DOCUMENTED)
+    app.execute_and_display(DOCUMENTED)
     assert "active" in engine.predicate_documentation()
-    app._handle_dot_command(".clear")
+    app.handle_dot_command(".clear")
     assert engine.predicate_documentation() == {}

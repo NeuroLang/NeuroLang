@@ -123,7 +123,7 @@ def test_a_page_of_another_worker_is_left_alone(repl, monkeypatch, tmp_path):
 
     def page(*args, **kwargs):
         # another worker saves its page while this one is captured
-        other.append(nifti._html_file("<html>of another worker</html>"))
+        other.append(nifti.html_file("<html>of another worker</html>"))
         return "<html>page</html>"
 
     monkeypatch.setattr(nifti, "viewer_page", page)
@@ -213,7 +213,7 @@ class TestDownloads:
 
     @pytest.fixture
     def web(self, tiny):
-        return WebRepl(tiny._nl, engine_name="tiny")
+        return WebRepl(tiny.nl, engine_name="tiny")
 
     def test_a_table_tells_the_columns_of_its_image(self, web):
         [table] = web.submit("ans(i, j, k, w) :- weight(i, j, k, w)").tables
@@ -225,7 +225,7 @@ class TestDownloads:
         assert table["nifti"] == [None]
 
     def test_a_result_without_voxels_has_no_image_and_says_why(self, web):
-        web.app._nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
+        web.app.nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
         [table] = web.submit("ans(s, a, b, c) :- seen(s, a, b, c)").tables
         assert table["nifti"] is None
         assert "no voxel columns" in table["nifti_reason"]
@@ -234,14 +234,14 @@ class TestDownloads:
         """The page opens such a result in the brain viewer by itself."""
         [voxels] = web.submit("ans(i, j, k, w) :- weight(i, j, k, w)").tables
         [mask] = web.submit("ans(i, j, k) :- voxel(i, j, k)").tables
-        web.app._nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
+        web.app.nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
         [other] = web.submit("ans(s, a, b, c) :- seen(s, a, b, c)").tables
         assert voxels["viewable"] and mask["viewable"]
         assert not other["viewable"]
 
     def test_a_result_of_streamlines_is_viewable(self, tracts):
         """.view draws it, though no image holds it."""
-        web = WebRepl(tracts._nl, engine_name="tiny")
+        web = WebRepl(tracts.nl, engine_name="tiny")
         [table] = web.submit('ans(x) :- uncinate(x, "left")').tables
         assert table["nifti"] is None and table["viewable"]
 
@@ -252,7 +252,7 @@ class TestDownloads:
         image = nifti.read_nifti(_written(data, tmp_path / name))
         assert image.shape == (4, 4, 4)
         assert np.asanyarray(image.dataobj)[1, 2, 3] == pytest.approx(0.75)
-        web.app._handle_dot_command(f".save {tmp_path / 'saved.nii.gz'} --value w")
+        web.app.handle_dot_command(f".save {tmp_path / 'saved.nii.gz'} --value w")
         saved = nifti.read_nifti(tmp_path / "saved.nii.gz")
         assert np.array_equal(
             np.asanyarray(image.dataobj), np.asanyarray(saved.dataobj)
@@ -278,7 +278,7 @@ class TestDownloads:
         )
 
     def test_text_has_every_row_though_the_table_keeps_fewer(self, tiny):
-        web = WebRepl(tiny._nl, engine_name="tiny", max_rows=1)
+        web = WebRepl(tiny.nl, engine_name="tiny", max_rows=1)
         [table] = web.submit("ans(i, j, k, w) :- weight(i, j, k, w)").tables
         assert table["truncated"] and len(table["rows"]) == 1
         assert len(web.download(0, "csv").data.decode().splitlines()) == 4
@@ -292,7 +292,7 @@ class TestDownloads:
         assert web.download(1, "csv").name == "second.csv"
 
     def test_what_cannot_be_downloaded_is_told(self, web):
-        web.app._nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
+        web.app.nl.add_tuple_set([(10, 1, 2, 3)], name="seen")
         web.submit("ans(s, a, b, c) :- seen(s, a, b, c)")
         with pytest.raises(nifti.SaveError, match="no voxel columns"):
             web.download(0, "nifti")
@@ -434,9 +434,9 @@ def test_react_gives_the_result_in_the_reply_and_enter_does_not_run_it_again(
     assert sorted(row[0] for row in table["rows"]) == ["alice", "bob"]
     assert reply.prompt.splitlines()[-1] == query
     runs = []
-    execute = repl.app._nl.execute_datalog_program
+    execute = repl.app.nl.execute_datalog_program
     monkeypatch.setattr(
-        repl.app._nl, "execute_datalog_program",
+        repl.app.nl, "execute_datalog_program",
         lambda *args, **kwargs: runs.append(args) or execute(*args, **kwargs),
     )
     again = repl.submit(reply.prompt)
@@ -558,7 +558,7 @@ def test_the_predicates_the_engine_leaves_out_are_named(repl):
     """The browser engine (here: one defining none of them) lacks the
     analyses that need gigabytes and what is defined from them."""
     left_out = repl.app.left_out_predicates
-    assert repl.app._nl.left_out_predicates == left_out
+    assert repl.app.nl.left_out_predicates == left_out
     assert {"activated", "uniformity", "uniformity_llm", "lift"} <= left_out
     assert not {"mentions", "destrieux_activated", "person"} & left_out
     full = NeurolangPDL()
@@ -832,7 +832,7 @@ def test_the_predicates_of_rules_come_with_their_rules(repl):
 
 
 def test_the_iris_of_an_ontology_are_not_listed(repl):
-    nl = repl.app._nl
+    nl = repl.app.nl
     nl.add_tuple_set([("a", "b")], name="rdfs:label")
     nl.add_tuple_set(
         [("a",)], name="http://www.cognitiveatlas.org/ontology/cogat.owl#CAO_00137"
@@ -961,7 +961,7 @@ def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
 def test_the_guide_groups_the_predicates_of_an_engine_ontology(repl):
     """The predicates an engine's ontologies define carry their source, as
     those of an ontology loaded in the session do."""
-    repl.app._nl.engine_ontologies = {"cogat.owl": ["person"]}
+    repl.app.nl.engine_ontologies = {"cogat.owl": ["person"]}
     named = {p["name"]: p for p in repl.predicates()}
     assert named["person"]["ontology"] == "cogat.owl"
     repl.app.loaded_ontologies["mine.owl"] = ["person"]
@@ -1047,7 +1047,7 @@ def test_each_uploaded_image_is_a_relation_of_its_own(repl):
         relations.append(answer["relation"])
         assert answer["statement"].endswith(f"--name {answer['relation']}")
         repl.app.uploads.loaded(name, answer["relation"])
-        repl.app._nl.add_tuple_set([(1, 1, 1, 1.0)], name=answer["relation"])
+        repl.app.nl.add_tuple_set([(1, 1, 1, 1.0)], name=answer["relation"])
     assert relations == ["first", "second", "first"]
 
 
@@ -1090,7 +1090,7 @@ def test_a_server_loads_shows_and_tells_an_uploaded_image(
     monkeypatch.setattr(
         nifti, "viewer_page", lambda *args, **kwargs: "<html>page</html>"
     )
-    repl.app._nl.template = nib.Nifti1Image(
+    repl.app.nl.template = nib.Nifti1Image(
         np.ones((4, 4, 4), dtype=np.uint8), np.eye(4)
     )
     data = np.zeros((4, 4, 4), dtype=np.uint8)

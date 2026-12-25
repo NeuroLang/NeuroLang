@@ -403,7 +403,7 @@ class Toolbox:
         except (QueryTimeout, QueryTooLarge):
             return (
                 f"Computing the rows of {name} takes too long, they are "
-                f"not listed.\n{self.context._bound_usage(name)}"
+                f"not listed.\n{self.context.bound_usage(name)}"
             ), None
 
     def tool_search_values(self, pattern: str, predicate=None, column=None):
@@ -612,7 +612,7 @@ class Agent:
                 break
         return reply
 
-    def _step(self, result: AgentResult, step: AgentStep) -> None:
+    def record_step(self, result: AgentResult, step: AgentStep) -> None:
         """Record *step* in *result* and report it."""
         result.steps.append(step)
         self.on_step(step)
@@ -681,7 +681,7 @@ class Agent:
         )
         if majority or fallback is None or spent:
             return chosen
-        self._step(chosen, AgentStep(
+        self.record_step(chosen, AgentStep(
             "", "fallback", {
                 "provider": fallback.name,
                 "voted": chosen.query if chosen.valid else "",
@@ -772,12 +772,12 @@ class Agent:
                 question, result.query,
             )
         except (LLMError, ValueError) as exc:
-            self._step(result, AgentStep(
+            self.record_step(result, AgentStep(
                 "", "comment_rules", {}, f"No comments: {exc}"
             ))
             return
         result.commented = commented_query(rules, notes)
-        self._step(result, AgentStep(
+        self.record_step(result, AgentStep(
             "", "comment_rules", {}, result.commented
         ))
 
@@ -801,13 +801,15 @@ class IclAgent(Agent):
                 result.error = (
                     reply.text.strip() or "The model wrote no query."
                 )
-                self._step(result, AgentStep(reply.text.strip(), "answer"))
+                self.record_step(
+                    result, AgentStep(reply.text.strip(), "answer")
+                )
                 return result
             check = check_query(
                 self.nl, query, self.language, "",
                 self.config.label_predicates,
             )
-            self._step(result, AgentStep(
+            self.record_step(result, AgentStep(
                 "", "query", {"query": query},
                 "valid" if check.ok else check.message,
             ))
@@ -886,7 +888,7 @@ class ReactAgent(Agent):
             final = turn(result, messages, toolbox, temperature)
             if final is None:
                 continue
-            rejection = self._accept(
+            rejection = self.accept(
                 result, question, final, toolbox, rejections
             )
             if rejection is None:
@@ -897,7 +899,7 @@ class ReactAgent(Agent):
             )
         return self._out_of_steps(result)
 
-    def _accept(self, result, question, final, toolbox, rejections):
+    def accept(self, result, question, final, toolbox, rejections):
         """
         Verify the *final* answer (query, explanation) of *toolbox*, after
         *rejections* rejected ones. Return None, with the answer in
@@ -989,7 +991,7 @@ class ReactAgent(Agent):
                 ), client=client,
             ).text)
         except LLMError as exc:
-            self._step(result, AgentStep(
+            self.record_step(result, AgentStep(
                 "", "verify", {"query": query},
                 f"The verification failed: {exc}",
             ))
@@ -1000,7 +1002,7 @@ class ReactAgent(Agent):
         result.verified = verdict
         result.verification = reason
         answers = {True: "yes", False: "no", None: "unclear"}[verdict]
-        self._step(result, AgentStep(
+        self.record_step(result, AgentStep(
             "", "verify", {"query": query},
             f"Reads back as: {english}\nAnswers the question: {answers}"
             + (f" — {reason}" if reason else ""),
@@ -1019,7 +1021,9 @@ class ReactAgent(Agent):
             arguments = {**arguments, "query": toolbox.last_run_query}
         observation, final = toolbox.call(name, arguments)
         observation = truncate(observation)
-        self._step(result, AgentStep(thought, name, arguments, observation))
+        self.record_step(
+            result, AgentStep(thought, name, arguments, observation)
+        )
         return observation, final
 
     def _native_turn(self, result, messages, toolbox, temperature):
@@ -1041,7 +1045,7 @@ class ReactAgent(Agent):
                 "role": "user",
                 "content": "Call a tool, or final_answer with your query.",
             })
-            self._step(result, AgentStep(reply.text.strip(), "answer"))
+            self.record_step(result, AgentStep(reply.text.strip(), "answer"))
             return None
         messages.append({
             "role": "assistant", "content": reply.text,
@@ -1074,7 +1078,7 @@ class ReactAgent(Agent):
                      f"tokens: write a shorter one. {error}")
         messages.append({"role": "assistant", "content": content.strip()})
         if error:
-            self._step(result, AgentStep(action.thought, "", {}, error))
+            self.record_step(result, AgentStep(action.thought, "", {}, error))
             messages.append(
                 {"role": "user", "content": prompts.observation(error)}
             )

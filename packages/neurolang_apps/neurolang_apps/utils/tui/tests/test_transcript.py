@@ -77,7 +77,7 @@ def session(scores):
 def _write(app, tmp_path, arg, name="t.md"):
     """Run ``.transcript`` to *name* with *arg*; return the file text."""
     path = tmp_path / name
-    app._run_line(f".transcript {path} {arg}")
+    app.run_line(f".transcript {path} {arg}")
     return path.read_text(encoding="utf-8")
 
 
@@ -115,8 +115,8 @@ def test_entries_keep_status_and_session_status(session):
 def test_output_has_no_ansi_codes(scores):
     console = Console(file=io.StringIO(), width=100, force_terminal=True)
     app = InteractiveTuiApp(_engine(), console=console, err_console=console)
-    app._run_line("ans(x) :- P(x")
-    app._run_line("ans(x) :- P(x)")
+    app.run_line("ans(x) :- P(x")
+    app.run_line("ans(x) :- P(x)")
     assert "\x1b[" in _output(app)
     outputs = [entry.output for entry in app.transcript.entries]
     assert all("\x1b" not in output for output in outputs)
@@ -127,9 +127,9 @@ def test_stderr_and_plain_prints_are_captured(capsys):
     app = InteractiveTuiApp(
         _engine(), console=Console(file=io.StringIO(), width=100)
     )
-    app._run_line("ans(x) :- P(x")
-    app._run_line(".sort x:sideways")
-    app._run_line(".engines")
+    app.run_line("ans(x) :- P(x")
+    app.run_line(".sort x:sideways")
+    app.run_line(".engines")
     error, sort, engines = (e.output for e in app.transcript.entries)
     assert "Datalog parse error" in error and "^" in error
     assert "invalid sort direction 'sideways'" in sort
@@ -142,8 +142,8 @@ def test_stderr_and_plain_prints_are_captured(capsys):
 def test_long_output_is_cut(tmp_path):
     app = _app()
     app.transcript.max_lines = 10
-    app._run_line("ans(x) :- R(x)")
-    app._run_line(".all")
+    app.run_line("ans(x) :- R(x)")
+    app.run_line(".all")
     output = app.transcript.entries[-1].output
     lines = output.splitlines()
     assert len(lines) == 11
@@ -153,7 +153,7 @@ def test_long_output_is_cut(tmp_path):
 
 def test_transcript_is_not_recorded(tmp_path):
     app = _app()
-    app._run_line("ans(x) :- P(x)")
+    app.run_line("ans(x) :- P(x)")
     _write(app, tmp_path, "")
     text = _write(app, tmp_path, "--force")
     assert ".transcript" not in text
@@ -229,26 +229,26 @@ def test_refuses_to_overwrite(tmp_path):
     app = _app()
     path = tmp_path / "t.md"
     path.write_text("keep")
-    app._run_line(f".transcript {path}")
+    app.run_line(f".transcript {path}")
     assert f"{path} already exists; add --force to overwrite it." in (
         _output(app)
     )
     assert path.read_text() == "keep"
     assert app.failed
-    app._run_line(f".transcript --force {path}")
+    app.run_line(f".transcript --force {path}")
     assert path.read_text().startswith("# NeuroLang session transcript")
 
 
 def test_missing_directory(tmp_path):
     app = _app()
-    app._run_line(f".transcript {tmp_path / 'nope' / 't.md'}")
+    app.run_line(f".transcript {tmp_path / 'nope' / 't.md'}")
     assert f"No such directory: {tmp_path / 'nope'}" in _output(app)
     assert not (tmp_path / "nope").exists()
 
 
 def test_cannot_write(tmp_path):
     app = _app()
-    app._run_line(f".transcript {tmp_path} --force")
+    app.run_line(f".transcript {tmp_path} --force")
     assert f"Cannot write {tmp_path}: " in _output(app)
     assert app.failed
 
@@ -256,7 +256,7 @@ def test_cannot_write(tmp_path):
 def test_home_is_expanded(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     app = _app()
-    app._run_line(".transcript ~/t.md")
+    app.run_line(".transcript ~/t.md")
     assert (tmp_path / "t.md").exists()
     assert f"written to {tmp_path / 't.md'}" in _output(app)
 
@@ -266,29 +266,29 @@ def test_home_is_expanded(tmp_path, monkeypatch):
 )
 def test_usage(arg):
     app = _app()
-    app._run_line(f".transcript {arg}")
+    app.run_line(f".transcript {arg}")
     assert "Usage: .transcript PATH [--inputs] [--force]" in _output(app)
     assert app.failed
 
 
 def test_help_lists_transcript():
     app = _app()
-    app._run_line(".help")
+    app.run_line(".help")
     assert ".transcript PATH [--inputs] [--force]" in _output(app)
 
 
 def test_fence_is_longer_than_backticks_in_output(tmp_path):
     assert _fence("a ``` b") == "````"
     app = _app()
-    app._run_line(".mode ```")
+    app.run_line(".mode ```")
     text = _write(app, tmp_path, "")
     assert "````text\nUnknown mode '```'" in text
 
 
 def test_entry_without_output_and_blank_lines(tmp_path):
     app = _app()
-    app._run_line("   ")
-    app._run_line(".head 5")
+    app.run_line("   ")
+    app.run_line(".head 5")
     assert [entry.text for entry in app.transcript.entries] == [".head 5"]
     text = _write(app, tmp_path, "")
     assert text.endswith("```text\n.head 5\n```\n")

@@ -55,7 +55,7 @@ from nl_expr.logic.expression_processing import (
     ExtractConjunctAtoms, extract_conjuncts,
 )
 from neurolang_apps.utils.cli import (
-    _known_symbol_names,
+    known_symbol_names,
     left_out_symbol,
     not_available,
     parse_to_look,
@@ -308,7 +308,7 @@ def error_message(nl, exc: BaseException, text: str, language: str) -> str:
         return not_available(missing)
     return format_error(
         exc, text, language=LANGUAGE_NAMES[language],
-        known_symbols=_known_symbol_names(nl), color=False,
+        known_symbols=known_symbol_names(nl), color=False,
     ).strip()
 
 
@@ -390,7 +390,7 @@ def check_query(
             problems=[problem(message.partition("\n")[0], exc)],
         )
     problems = _undefined_predicates(
-        caught, _known_symbol_names(nl), text, nl
+        caught, known_symbol_names(nl), text, nl
     )
     problems += arity_errors(nl, text)
     problems += aggregation_errors(text)
@@ -692,7 +692,7 @@ def _preview(
             result = _execute(nl, text.strip(), language, dry_run=False)
     except Exception as exc:
         return Preview(False, error_message(nl, exc, text, language))
-    known = _known_symbol_names(nl)
+    known = known_symbol_names(nl)
     messages = [
         str(w.message) for w in caught if issubclass(w.category, UserWarning)
     ]

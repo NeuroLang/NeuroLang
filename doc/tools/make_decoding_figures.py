@@ -142,10 +142,10 @@ def main() -> None:
          False),
     ):
         zscore = "" if mask else " --zscore"  # nilearn's map: z-scores
-        app._handle_dot_command(f".image {path} --name image{zscore}")
+        app.handle_dot_command(f".image {path} --name image{zscore}")
         query, _ = nifti.decoding_query(app, "image")
         start = time.perf_counter()
-        app._execute_and_display(query)
+        app.execute_and_display(query)
         seconds = time.perf_counter() - start
         frame = app.results[-1].frame.sort_values("lift", ascending=False)
         for theme in THEMES:
@@ -159,7 +159,7 @@ def main() -> None:
         start = time.perf_counter()
         rules = [rule for rule in query.splitlines()
                  if not rule.startswith("ans(")]
-        app._execute_and_display(
+        app.execute_and_display(
             "\n".join(rules) + "\n" + INTERVAL.replace("TERM", top)
         )
         seconds = time.perf_counter() - start

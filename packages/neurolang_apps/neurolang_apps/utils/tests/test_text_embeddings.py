@@ -297,12 +297,12 @@ def test_queries_are_embedded_with_numpy_when_its_weights_are_there(
                         lambda self, text: queries.append(text))
     encoder = te.Specter2Encoder(model_dir=tmp_path)
     _local_copies(encoder, tmp_path)
-    encoder._fork_safe()
+    encoder.fork_safe()
     assert loads and not queries
     loads.clear()
     encoder = te.Specter2Encoder(model_dir=tmp_path)
     encoder.numpy_path.touch()
-    encoder._fork_safe()
+    encoder.fork_safe()
     encoder.encode_query("reading")
     assert not loads and len(queries) == 2
 

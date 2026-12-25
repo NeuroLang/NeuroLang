@@ -1852,7 +1852,7 @@ def test_the_kernel_radius_is_written_in_the_atlases_and_the_guidance():
     """
     from neurolang_apps.utils import engine_registry
 
-    engines = engine_registry._load_yaml_config()["engines"]
+    engines = engine_registry.load_yaml_config()["engines"]
     engines["wide"] = {"extends": "neurosynth", "kernel_radius_mm": 10}
     for name, radius in (("neurosynth", 6), ("wide", 10)):
         cfg = engine_registry.resolve_engine_config(engines, name)

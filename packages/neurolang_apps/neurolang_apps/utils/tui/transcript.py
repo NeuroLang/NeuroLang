@@ -28,7 +28,7 @@ import neurolang
 from neurolang.confine import ConfinedError, check_write
 
 from .commands import command, sort_spec_text
-from .session import _plural
+from .session import plural
 
 MAX_OUTPUT_LINES = 200
 
@@ -97,7 +97,7 @@ class _Capture:
         more = len(lines) + self.dropped - self.max_lines
         if more > 0:
             lines = lines[:self.max_lines]
-            lines.append(f"… ({_plural(more, 'more line')})")
+            lines.append(f"… ({plural(more, 'more line')})")
         return "\n".join(lines)
 
 

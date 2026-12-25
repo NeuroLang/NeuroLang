@@ -38,7 +38,7 @@ from rich.terminal_theme import TerminalTheme
 from rich.text import Text
 
 from neurolang_apps.utils import engine_registry
-from neurolang_apps.utils.cli import _declared_columns
+from neurolang_apps.utils.cli import declared_columns
 from neurolang_apps.utils.predicate_catalog import listed, predicate_catalog
 
 from . import nifti, query_graph, session
@@ -97,7 +97,7 @@ def lightweight_engines_yaml(directory) -> Path:
 
     from neurolang_apps.utils import engine_registry
 
-    config = engine_registry._load_yaml_config()
+    config = engine_registry.load_yaml_config()
     for engine in config["engines"].values():
         heavy = left_out(engine.get("datalog_init") or "")
         if "datalog_init" in engine:
@@ -113,7 +113,7 @@ def lightweight_engines_yaml(directory) -> Path:
                     relation.get("file", "")).startswith(("http://",
                                                          "https://")):
                 relation["file"] = str(
-                    engine_registry._ENGINES_DIR / relation["file"])
+                    engine_registry.ENGINES_DIR / relation["file"])
     path = Path(directory) / "engines.yaml"
     path.write_text(yaml.safe_dump(config))
     return path
@@ -503,7 +503,7 @@ class WebRepl:
         from neurolang_apps.utils.llm.browser import browser_config
 
         state = self.app.assistant
-        state._config = browser_config(
+        state.loaded_config = browser_config(
             provider, api_key, model, base_url, price, effort, timeout,
             max_calls)
         state.provider = provider
@@ -596,7 +596,7 @@ class WebRepl:
             f"$ {self.command_line}", style="dim", markup=False,
             highlight=False,
         )
-        self.app._print_banner()
+        self.app.print_banner()
         left_out = sorted(self.app.left_out_predicates)
         if left_out:
             self.console.print(
@@ -622,7 +622,7 @@ class WebRepl:
         returned = _viewers_returned() if self.html else nullcontext([])
         with returned as viewers:
             try:
-                self.app._run_line(text)
+                self.app.run_line(text)
             except QuitRepl:
                 self.console.print(
                     "[dim]The session cannot end in a page: reload it to "
@@ -823,14 +823,14 @@ class WebRepl:
         described = engine_registry.get_predicates(engine) if engine else {}
         infos = [
             info for info in listed(predicate_catalog(
-                self.app._nl, _declared_columns(engine),
+                self.app.nl, declared_columns(engine),
                 self.app.loaded_relations, signatures,
             ))
             if info.kind == "session" or info.name in described
             or not _from_an_ontology(info.name)
         ]
         owners = {name: source for source, names in {
-            **getattr(self.app._nl, "engine_ontologies", {}),
+            **getattr(self.app.nl, "engine_ontologies", {}),
             **self.app.loaded_ontologies,
         }.items() for name in names}
         return [
@@ -883,7 +883,7 @@ class WebRepl:
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
             try:
-                kind = nifti._result_kind(
+                kind = nifti.result_kind(
                     self.app, block, nifti.SaveRequest(Path())
                 )
             except Exception:  # nor may the classification
@@ -992,7 +992,7 @@ def _viewers_returned():
 
     pages: list = []
     saved: list = []
-    with mock.patch.object(nifti, "_open_in_browser", shown):
+    with mock.patch.object(nifti, "open_in_browser", shown):
         try:
             yield pages
         finally:

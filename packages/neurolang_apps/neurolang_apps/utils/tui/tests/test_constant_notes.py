@@ -94,7 +94,7 @@ def test_the_repl_prints_the_notes(terms):
         terms, TuiSettings(engine_name="neurosynth"), console=console,
         err_console=console,
     )
-    app._execute_and_display("ans(s) :- mentions(s, pain)")
+    app.execute_and_display("ans(s) :- mentions(s, pain)")
     assert (
         "note: pain in mentions(...) is a variable, matching every term"
         in console.file.getvalue()

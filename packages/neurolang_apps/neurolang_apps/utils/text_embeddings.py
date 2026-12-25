@@ -276,7 +276,7 @@ class Specter2Encoder:
 
     The base model and both adapters are loaded on the first call to
     :meth:`encode_documents` or :meth:`encode_query` (which embeds with
-    numpy instead when its weights are there, see :meth:`_uses_numpy`).  With a *model_dir*
+    numpy instead when its weights are there, see :meth:`uses_numpy`).  With a *model_dir*
     they are downloaded once into it (see :meth:`download`) and then
     loaded from there without network; otherwise they come from the
     Hugging Face hub and its cache.  A document is encoded as
@@ -397,17 +397,17 @@ class Specter2Encoder:
             for repo in repos
         )
 
-    def _fork_safe(self):
+    def fork_safe(self):
         """
         Load the model, on the CPU, ahead of a fork: the numpy query
-        encoder if it embeds the queries (see :meth:`_uses_numpy`).
+        encoder if it embeds the queries (see :meth:`uses_numpy`).
 
         On macOS a forked child, as the query assistant checks queries in,
         is aborted when it loads a model with transformers or uses MPS
         (nor can one use CUDA anywhere); it can run a model its parent
         loaded on the CPU.
         """
-        if self._uses_numpy():
+        if self.uses_numpy():
             if self._numpy is None:
                 self._numpy_query("brain")  # loads its weights
             return
@@ -433,7 +433,7 @@ class Specter2Encoder:
         docs = [t + sep + (a or "") for t, a in zip(titles, texts)]
         return self._encode(docs, "document")
 
-    def _uses_numpy(self):
+    def uses_numpy(self):
         """Whether queries are embedded with numpy: when its weights are
         at :attr:`numpy_path` (it loads faster and takes less memory than
         torch, and starts no thread), or torch is not installed."""
@@ -444,9 +444,9 @@ class Specter2Encoder:
     def encode_query(self, text):
         """
         Embed a free-text query as a vector, with numpy if
-        :meth:`_uses_numpy`, otherwise with torch.
+        :meth:`uses_numpy`, otherwise with torch.
         """
-        if self._uses_numpy():
+        if self.uses_numpy():
             return self._numpy_query(text)
         self._load()
         return self._encode([text], "query")[0]
@@ -511,7 +511,7 @@ def prepare_for_fork():
     Make the encoders usable in a child process forked next.
 
     On macOS a forked child cannot load a model nor use MPS: load them,
-    on the CPU, beforehand (see ``Specter2Encoder._fork_safe``). Called
+    on the CPU, beforehand (see ``Specter2Encoder.fork_safe``). Called
     by the query assistant before it forks to check a query; elsewhere
     the child loads the model itself.
     """
@@ -519,7 +519,7 @@ def prepare_for_fork():
         return
     for encoder in list(_ENCODERS):
         try:
-            encoder._fork_safe()
+            encoder.fork_safe()
         except Exception:  # noqa: BLE001 -- a fork must not fail for it
             LOG.debug("Encoder not prepared for fork", exc_info=True)
 
@@ -535,9 +535,9 @@ def preload(nl):
     for name, index in getattr(nl, "text_embedding_indexes", {}).items():
         try:
             index.build()
-            if not index.encoder._uses_numpy():
-                index.encoder.download()  # the copies _fork_safe loads
-            index.encoder._fork_safe()
+            if not index.encoder.uses_numpy():
+                index.encoder.download()  # the copies fork_safe loads
+            index.encoder.fork_safe()
         except Exception as error:  # noqa: BLE001 -- loaded on first use
             LOG.warning("The text embeddings %s are not preloaded: %s: %s",
                         name, type(error).__name__, error)

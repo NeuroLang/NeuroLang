@@ -69,13 +69,13 @@ class _Index:
             raise ImportError("no torch")
         self.loads += 1
 
-    def _uses_numpy(self):
+    def uses_numpy(self):
         return False
 
     def download(self):
         pass
 
-    def _fork_safe(self):
+    def fork_safe(self):
         pass
 
 
@@ -698,7 +698,7 @@ def test_a_process_late_to_connect_is_killed(sessions):
     try:
         ann = sessions.session("ann", "1")
         ann.starts = 99
-        ann._forked.clear()
+        ann.forked.clear()
         Sessions._late(ann, 99, child.pid)
         assert child.wait(10) == -signal.SIGKILL
         assert "did not start" in ann._failure
