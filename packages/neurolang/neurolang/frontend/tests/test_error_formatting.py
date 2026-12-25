@@ -84,6 +84,14 @@ def test_the_slashes_of_an_iri_are_not_a_condition():
     assert "A comparison after" not in out
 
 
+def test_a_tuple_is_reported_with_the_parenthesis_of_the_program():
+    out = _format_parse_error(
+        "ans(x) :- t(x), (a(y), b(y)) == x", "Datalog"
+    )
+    assert "Found: '('" in out
+    assert "\N{LEFT WHITE PARENTHESIS}" not in out
+
+
 def test_hints_only_match_the_error_line():
     code = "A(x) :- R(x) % not where\nans(x) <- A(x)"
     out = _format_parse_error(code, "Datalog")
