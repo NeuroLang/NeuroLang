@@ -216,6 +216,9 @@ Unreleased
   *Rules which differ by a constant*).
 - A tuple on the left of ``==`` or ``!=`` may start with a variable, as in
   ``((y, 'b') == x)``, which the parser rejected.
+- In ``.ra`` (``--show-ra``), a step whose rows an endpoint gave for a part of
+  the plan that was pushed down to it reads ``from ENDPOINT (relations)``,
+  instead of ``Table(columns=[...])``.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.
