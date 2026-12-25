@@ -700,6 +700,25 @@ def test_the_terms_of_two_comparisons(comparison, known_comparison):
             )
 
 
+@pytest.mark.parametrize("comparison, groups", [
+    ("< 1", {"g1", "g2", "g3"}), ("== 1", {"g1", "g2", "g3"}),
+    ("< 3", {"g1", "g2", "g3", "g4"}), ("!= 2", {"g1", "g2", "g3"}),
+    ("== 0 // seen(g, x) // COUNT(x) >= 1", set()),
+])
+def test_a_comparison_of_probability_0_has_no_row(comparison, groups):
+    """The two values of ``g4`` are certain: its count is 2."""
+    found = _by_group(
+        f"ans(g, p) :- PROB[COUNT(x) {comparison} // seen(g, x)] = p"
+    )
+    assert {group for (group,) in found} == groups
+
+
+def test_a_count_without_a_group_of_probability_0_has_no_row():
+    assert _rows(
+        "ans(p) :- PROB[COUNT(x) < 1 // seen('g4', x)] = p"
+    ) == []
+
+
 def test_the_tutorial_block():
     """The facts and the three queries of the tutorial, as written."""
     answers = NeurolangPDL().execute_datalog_program("""
