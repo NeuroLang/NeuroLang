@@ -1,6 +1,6 @@
 """Run one arm on the questions, one run per question, resumably.
 
-    python run.py N|S --scored --tag TAG [--max-usd X] [--budget-dir D]
+    python run.py N|S --scored --tag TAG [--max-usd X]
     python run.py N|S --smoke --tag TAG          # unscored harness check
 
 ``--scored``: the 544 scored questions (``questions.json``). Refuses to start
@@ -12,17 +12,18 @@ among the 546 (``data/smoke_items.json``, from ``make_smoke.py``), qwen only
 (refuses PQ_PROVIDER=anthropic); records go to
 ``results/smoke-unscored/<TAG>/<ARM>.jsonl``. Not evidence of anything.
 
-The run stops when the cost of the records in ``--budget-dir`` (default the
-TAG folder: both arms of a model) reaches ``--max-usd``, priced by
-``cost.py``; and after 5 LLM errors in a row. Keys come from the
-environment only.
+The scored questions are taken in one fixed random order (seed 26), the
+same for both arms, so that a run stopped by its budget leaves a random
+sample of questions. The run stops when the cost of the arm's records
+reaches ``--max-usd`` (0: no budget), priced by ``cost.py``; and after 5
+LLM errors in a row. Keys come from the environment only.
 """
 
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+import random
 
 from cost import usd
 from ex_score import score
@@ -48,7 +49,9 @@ def questions(smoke):
         return json.load(open(DATA / "smoke_items.json"))[:5]
     scored = {q["id"] for q in json.load(open(HERE / "questions.json"))
               if q["scored"]}
-    return [q for q in load_questions() if q["uuid"] in scored]
+    out = [q for q in load_questions() if q["uuid"] in scored]
+    random.Random(26).shuffle(out)
+    return out
 
 
 def records(path):
@@ -63,7 +66,6 @@ def main():
     mode.add_argument("--smoke", action="store_true")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--max-usd", type=float, default=0.0)
-    ap.add_argument("--budget-dir", default="")
     args = ap.parse_args()
     if args.scored:
         assert (HERE / "PROTOCOL.at").exists(), \
@@ -79,7 +81,6 @@ def main():
         folder = RESULTS / "smoke-unscored" / args.tag
     folder.mkdir(parents=True, exist_ok=True)
     out_path = folder / f"{args.arm}.jsonl"
-    budget = Path(args.budget_dir) if args.budget_dir else folder
     todo_all = questions(args.smoke)
     seen = {r["id"] for r in records(out_path)}
     todo = [q for q in todo_all if q["uuid"] not in seen]
@@ -95,8 +96,7 @@ def main():
     failures = 0
     with open(out_path, "a") as out:
         for q in todo:
-            spent = sum(usd(r["usage"]) for f in budget.glob("*.jsonl")
-                        for r in records(f))
+            spent = sum(usd(r["usage"]) for r in records(out_path))
             if args.max_usd and spent >= args.max_usd:
                 print(f"budget {args.max_usd} USD reached ({spent:.2f})")
                 break

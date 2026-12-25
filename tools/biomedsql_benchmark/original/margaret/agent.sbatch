@@ -4,9 +4,9 @@
 # stdin, then sbatch --export=ALL); never on a command line or in a file.
 #   MODE=smoke  MODEL=qwen   sbatch --export=ALL agent.sbatch   (5 dev items, unscored)
 #   MODE=scored MODEL=qwen   sbatch --export=ALL agent.sbatch   (needs PROTOCOL.at)
-#   MODE=scored MODEL=sonnet sbatch --export=ALL agent.sbatch   (needs PROTOCOL.at; 28 USD budget, both arms)
+#   MODE=scored MODEL=sonnet sbatch --export=ALL agent.sbatch   (needs PROTOCOL.at; 14 USD per arm)
 #SBATCH --job-name=nlbo_agent
-#SBATCH --partition=normal
+#SBATCH --partition=parietal
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=72:00:00
@@ -20,7 +20,7 @@ case "$MODEL" in
         TAG=qwen38-27b-ilaas; CAP=0;;
   sonnet) export PQ_PROVIDER=anthropic PQ_MODEL=claude-sonnet-5-5 PQ_BASE_URL=https://api.anthropic.com/v1/ PQ_API_KEY_ENV=ANTHROPIC_API_INRIA_KEY
         [ -n "$ANTHROPIC_API_INRIA_KEY" ] || { echo "no key in the environment"; exit 1; }
-        TAG=sonnet55-anthropic; CAP=28;;
+        TAG=sonnet55-anthropic; CAP=14;;
   *) echo "MODEL is qwen or sonnet"; exit 1;;
 esac
 [ "$MODE" = smoke ] || [ "$MODE" = scored ] || { echo "MODE is smoke or scored"; exit 1; }

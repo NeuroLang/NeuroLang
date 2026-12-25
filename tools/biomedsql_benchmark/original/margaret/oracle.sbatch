@@ -3,7 +3,7 @@
 # Datalog in NeuroLang on the 546 questions; then the prompts of both arms
 # and the sha256 of the five tables. sbatch oracle.sbatch
 #SBATCH --job-name=nlbo_oracle
-#SBATCH --partition=normal
+#SBATCH --partition=parietal
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=96G
 #SBATCH --time=24:00:00
