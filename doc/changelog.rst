@@ -69,6 +69,8 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A power of a negative number or of a negated variable, as ``(-2) ** x``,
+  lost its parentheses and was computed as ``-(2 ** x)``.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
