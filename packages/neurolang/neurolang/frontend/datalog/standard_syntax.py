@@ -516,6 +516,18 @@ class DatalogTransformer(Transformer):
             )
             return self._ans_main_rule_as_query(head, result)
 
+        if PROB in (
+            extract_logic_free_variables(head)
+            - extract_logic_free_variables(body_or_cond)
+        ):
+            # `_expand_implicit_prob` leaves it when not alone in an argument
+            raise ParserError(
+                "PROB in the head of a rule is an argument by itself, once, "
+                "as in ans(x, PROB): a value computed from it needs its own "
+                "variable, as in ans(v) :- PROB[p(x)] = u, (v == u * 2)",
+                line=ast[1].line, column=ast[1].column,
+            )
+
         if isinstance(body_or_cond, Conjunction) and any(
             isinstance(f, EventStatistic) for f in body_or_cond.formulas
         ):
