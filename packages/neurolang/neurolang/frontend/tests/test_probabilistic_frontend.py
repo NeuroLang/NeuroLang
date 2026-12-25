@@ -1,5 +1,6 @@
 import itertools
 import math
+import re
 import subprocess
 import sys
 import textwrap
@@ -1594,7 +1595,7 @@ def test_query_self_join_matrix_query_ds():
             (0.2, "alice", 1),
             (0.8, "bob", 1),
             (0.4, "sam", 2),
-            (0.3, "alice", 1)
+            (0.3, "carol", 1)
         ],
         name="names",
     )
@@ -3384,6 +3385,72 @@ def test_probability_below_zero_by_rounding():
     )
 
 
+@pytest.mark.parametrize("program, repeated", [
+    ("0.9 :: p('a').\n0.8 :: p('a').\nans(PROB) :- p('a').", ("a",)),
+    ("0.9 :: p('a', 1).\n0.8 :: p('a', 1).\n0.8 :: p('a', 2).\n"
+     "ans(PROB) :- p('a', 1).", ("a", 1)),
+    ("0.9 :: p.\n0.8 :: p.\nans(PROB) :- p().", ()),
+    ("0.4 ^ p('a').\n0.6 ^ p('a').\nans(PROB) :- p('a').", ("a",)),
+    ("b('v', 1.0).\nb('v', 2.0).\np(x) :: exp(-d) :- b(x, d).\n"
+     "ans(PROB) :- p('v').", ("v",)),
+    ("b('v', 0.4).\nb('v', 0.6).\np(x) ^ w :- b(x, w).\n"
+     "ans(PROB) :- p('v').", ("v",)),
+])
+def test_tuple_of_several_probabilities(program, repeated):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape(f"`p` has the tuple {repeated} ")
+    ):
+        nl.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("add", [
+    "add_probabilistic_facts_from_tuples",
+    "add_probabilistic_choice_from_tuples",
+])
+def test_added_tuple_of_several_probabilities(add):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple ('a',) ")
+    ):
+        getattr(nl, add)([(.4, "a"), (.6, "a")], name="p")
+
+
+def test_added_tuple_of_several_probabilities_and_a_missing_value():
+    """A NaN is not equal to itself, but the tuple is the same."""
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple (1.0, nan) ")
+    ):
+        NeurolangPDL().add_probabilistic_facts_from_tuples(
+            [(.4, 1., np.nan), (.5, 1., np.nan)], name="p"
+        )
+
+
+def test_no_check_of_the_tuples_of_a_choice_rule():
+    nl = NeurolangPDL(check_qbased_pfact_tuple_unicity=False)
+    res = nl.execute_datalog_program(
+        "b('a', 0.3).\nb('a', 0.7).\np(x) ^ w :- b(x, w).\n"
+        "ans(PROB) :- p('a')."
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
+def test_fact_repeated_in_another_submission():
+    """The same fact again is the same tuple; with another probability it is
+    refused, and the program is as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("0.9 :: p('a').")
+    nl.execute_datalog_program("0.9 :: p('a').")
+    with pytest.raises(RepeatedTuplesInProbabilisticRelationError):
+        nl.execute_datalog_program("0.8 :: p('a').")
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", .9)}
+    )
+
+
 def _indications():
     """`succeeds(d, m)` probabilistic and `indication(k, d, m)`
     deterministic: m3 has no indication, m4 no probability, and the
@@ -3851,8 +3918,10 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     rng = np.random.default_rng(0)
     facts = {
         "r": [(rng.uniform(), i) for i in range(10)],
-        "s": [(rng.uniform(), i, int(rng.integers(10))) for i in range(10)]
-        + [(rng.uniform(), int(rng.integers(10)), i) for i in range(10)],
+        "s": [(rng.uniform(), i, j) for i, j in sorted(
+            {(i, int(rng.integers(10))) for i in range(10)}
+            | {(int(rng.integers(10)), i) for i in range(10)}
+        )],
         "t": [(rng.uniform(), i) for i in range(10)],
     }
     created = []

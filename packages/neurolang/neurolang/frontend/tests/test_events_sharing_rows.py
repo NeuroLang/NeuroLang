@@ -518,7 +518,6 @@ def test_partly_merged_program_within_the_bound():
     facts = _facts(
         0, sc=(GENES[:2],), rt=(GENES[:2],), te=(DATASETS, DATASETS)
     )
-    facts["te"].append((.5, "d1", "d1"))
     result = _solve(
         facts,
         "v('a') :- sc('a'), tg(h), te(h, h).\n"

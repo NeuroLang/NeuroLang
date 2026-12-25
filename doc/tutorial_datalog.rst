@@ -1401,6 +1401,9 @@ probability) also exist:
 
     p(x) :: exp(-d / 5.0) :- a(x, d), (d < 0.8).
 
+A tuple has one probability: if ``a`` has several ``d`` for an ``x``, the rule
+is an error. Aggregate them, as with ``p(x) :: max(exp(-d / 5.0)) :- ...``.
+
 
 10.6 Probabilistic Choices
 ---------------------------

@@ -322,7 +322,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             dalvi_suciu_lift.solve_marg_query,
             wmc_solve_marg_query,
         ),
-        check_qbased_pfact_tuple_unicity=False,
+        check_qbased_pfact_tuple_unicity=True,
         solver_class: Optional[Type] = None,
     ) -> "NeurolangPDL":
         """
@@ -341,6 +341,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         probabilistic_marg_solvers : Tuple[Callable], optional
             used to compute probabilistic solutions,
             by default (lifted_solve_marg_query, wmc_solve_marg_query)
+
+        check_qbased_pfact_tuple_unicity : bool, optional
+            whether a rule that gives several probabilities to a tuple is an
+            error, by default True. For facts and added tuples it always is.
 
         solver_class : Type, optional
             Custom solver class to use instead of RegionFrontendCPLogicSolver.

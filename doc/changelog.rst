@@ -32,6 +32,14 @@ Unreleased
   merge. A program that reads the result must list it in the head. An aggregate
   in a head no longer also groups by the result. With the Python builder,
   a result read by another event is now grouped on.
+- A tuple of a probabilistic relation with several probabilities, as
+  ``0.9::p('a')`` and ``0.8::p('a')``, a repeated outcome of a choice, or a
+  rule as ``h(x) :: w :- b(x, w)`` where ``b`` has several ``w`` for an ``x``,
+  raises a *RepeatedTuplesInProbabilisticRelationError* naming the tuple; the
+  probabilities were added up, as 1.7. Write ``h(x) :: max(w)`` or a mean of
+  the repeated rows. The default of ``check_qbased_pfact_tuple_unicity`` of
+  ``NeurolangPDL``, which checks the rules, is now ``True``; ``False`` turns
+  the check off for rules only.
 - A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
   ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
   parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which

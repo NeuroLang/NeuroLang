@@ -66,7 +66,6 @@ from ..relational_algebra_provenance import (
     ProvenanceAlgebraSet
 )
 from .cplogic.program import CPLogicProgram
-from .exceptions import RepeatedTuplesInProbabilisticRelationError
 from .expression_processing import (
     build_probabilistic_fact_set,
     check_probabilities,
@@ -504,30 +503,12 @@ def _add_to_probabilistic_program(
             ).value
         elif impl.antecedent.functor in det_edb:
             ra_set = det_edb[impl.antecedent.functor].value
-            if check_qbased_pfact_tuple_unicity:
-                _check_tuple_prob_unicity(ra_set)
         else:
             ra_set = WrappedRelationalAlgebraFrozenSet.dum()
     add_fun(pred_symb, ra_set.unwrap())
     if isinstance(expr, Union):
-        check_probabilities(pred_symb, ra_set)
-
-
-def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
-    length = len(ra_set)
-    proj_cols = list(ra_set.columns)[1:]
-    length_without_probs = len(ra_set.projection(*proj_cols))
-    if length_without_probs != length:
-        n_repeated_tuples = length - length_without_probs
-        raise RepeatedTuplesInProbabilisticRelationError(
-            n_repeated_tuples,
-            length,
-            "Some tuples have multiple probability labels. "
-            f"Found {n_repeated_tuples} tuple repetitions, out of "
-            f"{length} total tuples. If your query-based probabilistic fact "
-            "leads to multiple probabilities for the same tuple, you might "
-            "want to consider aggregating these probabilities by taking their "
-            "maximum or average.",
+        check_probabilities(
+            pred_symb, ra_set, unique=check_qbased_pfact_tuple_unicity
         )
 
 
