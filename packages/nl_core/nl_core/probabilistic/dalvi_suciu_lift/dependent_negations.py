@@ -7,7 +7,7 @@ from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expression_walker import (
     PatternWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -588,7 +588,7 @@ def _extremum_conjunct(variable, variables, conjuncts, symbol_table):
     renaming = {variable: w, **{y: Symbol.fresh() for y in others}}
     return Negation(add_existentials_except(
         Conjunction(
-            ReplaceExpressionWalker(renaming).walk(group).formulas +
+            ReplaceVariables(renaming).walk(group).formulas +
             (sides.pop()(w, variable),)
         ),
         extract_logic_free_variables(group) - others
@@ -653,7 +653,7 @@ def _excluded(other, atom, inequality):
     """`R(ū[v/w])` and `v`, for `R(ū)` and `w ≠ v`, `w` being *other*."""
     variable, = set(inequality.args) - {other}
     return OrderedSet([
-        (ReplaceExpressionWalker({other: variable}).walk(atom), variable)
+        (ReplaceVariables({other: variable}).walk(atom), variable)
     ])
 
 
@@ -745,7 +745,7 @@ def free_variable_shattering_plan(
         if not _is_separator_variable(t, psi_t, symbol_table):
             continue
         for x in sorted(remainder_variables, key=lambda v: v.name):
-            psi_x = ReplaceExpressionWalker({t: x}).walk(psi_t)
+            psi_x = ReplaceVariables({t: x}).walk(psi_t)
             if not _are_different_tuples_when_different(
                 psi_t, t, Conjunction(remainder.formulas + (psi_x,)), {x},
                 symbol_table
