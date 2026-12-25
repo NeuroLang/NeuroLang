@@ -269,7 +269,7 @@ def probability_of_at_least_sharing_rows(rows, columns, k):
     for (_, p_shared), events in by_value.items():
         given_rows = satisfied.copy()
         for i, p in events:
-            fails, holds = numpy.moveaxis(given_rows, i, 0)
+            fails, holds = given_rows.swapaxes(0, i)
             holds += p * fails
             fails *= 1 - p
         satisfied = (1 - p_shared) * satisfied + p_shared * given_rows
