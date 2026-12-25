@@ -415,15 +415,18 @@ reused between queries.
 The default SDDs number the choice facts first, in the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
-which is how the SDD manager of ProbLog 2 (``problog/sdd_formula.py``) adds
-each variable after the last, a right-linear layout. That layout is cheap for
-the long chains of facts of a recursion, as the diagram of a derivation along
-a chain follows the order of the chain. It makes a long choice quadratic, as
-the formula of its :math:`k`-th option is the negation of all the options
-before it, and it can crash the SDD library on a choice followed by a long
-chain of facts: a choice keeps a nearly balanced region (the facts added
-after the last extend the right spine, so the last leaves of the region are
-not balanced).
+a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
+manager with all its variables at once (``sdd_formula.build_sdd`` sets
+``init_varcount`` to the number of atoms, ``SDDManager.__init__`` calls
+``SddManager(var_count=...)``), under the balanced vtree of the SDD library,
+and does not call ``add_var_after_last`` on its default path. The
+right-linear layout is cheap for the long chains of facts of a recursion, as
+the diagram of a derivation along a chain follows the order of the chain. It
+makes a long choice quadratic, as the formula of its :math:`k`-th option is
+the negation of all the options before it, and it can crash the SDD library
+on a choice followed by a long chain of facts: a choice keeps a nearly
+balanced region (the facts added after the last extend the right spine, so
+the last leaves of the region are not balanced).
 
 A function application or an aggregation in the head of a recursive
 predicate is declined. A negation of a lower stratum is supported, in a
