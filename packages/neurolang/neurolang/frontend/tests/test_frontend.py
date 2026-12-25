@@ -1869,7 +1869,7 @@ def test_aggregate_refuses_a_computed_result(result):
         exceptions.NeuroLangFrontendException, match="variable or a constant"
     ):
         nl.execute_datalog_program(
-            f"ans(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
+            f"ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
         )
 
 
