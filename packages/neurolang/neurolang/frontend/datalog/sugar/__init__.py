@@ -539,20 +539,16 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     The rules of *implication* whose body has conjuncts of *node_class*
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
-    aggregations included, in the atoms of the body and as the result of
-    a statistic), and the rule with the atom ``rules_of`` gives in its
-    place; walked by *walker*.
+    aggregations included, free in a conjunct of the body that is not a
+    statistic, and as the result of one), and the rule with the atom
+    ``rules_of`` gives in its place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
     others = tuple(f for f in formulas if not isinstance(f, node_class))
-    outside = set(extract_logic_free_variables(head)) | {
-        arg
-        for atom in others
-        if isinstance(atom, FunctionApplication)
-        for arg in atom.args
-        if isinstance(arg, Symbol)
-    } | {
+    outside = set(extract_logic_free_variables(Conjunction((head,) + tuple(
+        f for f in others if not isinstance(f, EventStatistic)
+    )))) | {
         f.result
         for f in formulas
         if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)

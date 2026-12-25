@@ -59,6 +59,10 @@ Unreleased
 - The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
   ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
   it wrote their internal representation.
+- A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
+  expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
+  now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
