@@ -29,12 +29,9 @@ from neurolang.frontend.error_formatting import format_error
 from nl_core.datalog import Union
 from nl_core.datalog.expression_processing import (
     extract_logic_atoms, extract_logic_free_variables,
-    is_aggregation_predicate,
     order_conjunction_by_shared_variables,
 )
-from nl_core.datalog.expressions import (
-    AggregationApplication, Fact, Implication,
-)
+from nl_core.datalog.expressions import Fact, Implication
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expression_processing import (
     is_builtin, is_probabilistic_predicate_symbol,
@@ -1052,20 +1049,22 @@ class _Derivation(PatternWalker):
             if isinstance(head, ProbabilisticPredicate) or any(
                 isinstance(a, FunctionApplication) and a.functor == PROB
                 for a in head.args
-            ) or any(
-                isinstance(f, EventStatistic) for f in extract_conjuncts(body)
             ):
                 return self.line(said, note=PROBABILISTIC)
-            if is_aggregation_predicate(head):
+            if len(keep) < len(head.args):
                 aggregation, value = next(
                     (a, v) for a, v in zip(head.args, atom.args)
-                    if isinstance(a, AggregationApplication)
+                    if isinstance(a, FunctionApplication)
                 )
                 told = " = ".join(map(self.printer.walk, (aggregation, value)))
                 return self.line(
                     told if atom.functor.is_fresh else f"{said}: {told}",
                     AGGREGATE,
                 )
+            if any(
+                isinstance(f, EventStatistic) for f in extract_conjuncts(body)
+            ):
+                return self.line(said, note=PROBABILISTIC)
             if isinstance(rule, Fact):
                 return self.line(said, FACT)
             if self.level >= self.depth:
