@@ -43,7 +43,6 @@ from nl_expr.expressions import (
 )
 from nl_expr.logic import (
     FALSE,
-    TRUE,
     Conjunction,
     Disjunction,
     ExistentialPredicate,
@@ -1169,8 +1168,6 @@ def prepare_and_translate_query(
 
         if flat_query == FALSE:
             ra_query = _build_empty_result_set(variables_to_project)
-        elif flat_query == TRUE:
-            ra_query = TranslateToNamedRA().walk(TRUE)
         else:
             flat_query = _project_disjuncts(flat_query, variables_to_project)
             with log_performance(LOG, "Translation and lifted optimisation"):

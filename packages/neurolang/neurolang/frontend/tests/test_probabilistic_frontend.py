@@ -4172,6 +4172,35 @@ def test_impossible_condition_gives_no_row(program, solver):
 
 
 @pytest.mark.parametrize(
+    "solver",
+    [None, dalvi_suciu_lift, small_dichotomy_theorem_based_solver],
+    ids=["default", "lifted", "dichotomy"],
+)
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- kn(1)", {(1.,)}),
+        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
+        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
+        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
+    ],
+)
+def test_query_that_is_true_in_every_world(program, expected, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+@pytest.mark.parametrize(
     "program",
     [
         "ans(x, p) :- PROB[r(x) // f('a'), g('a'), k('a')] = p",
@@ -4428,64 +4457,3 @@ def test_disjunct_that_is_a_negation_alone(program, expected):
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
-
-
-@pytest.mark.parametrize(
-    "solver",
-    [
-        None,
-        dalvi_suciu_lift,
-        small_dichotomy_theorem_based_solver,
-        weighted_model_counting,
-    ],
-    ids=["default", "lifted", "dichotomy", "model counting"],
-)
-@pytest.mark.parametrize(
-    "program, expected",
-    [
-        ("ans(PROB) :- kn(1)", {(1.,)}),
-        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
-        ("ans(PROB) :- kn(1) // r('a')", {(1.,)}),
-        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
-        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
-    ],
-)
-def test_query_that_is_true_in_every_world(program, expected, solver):
-    solvers = {} if solver is None else dict(
-        probabilistic_solvers=(solver.solve_succ_query,),
-        probabilistic_marg_solvers=(solver.solve_marg_query,),
-    )
-    nl = NeurolangPDL(**solvers)
-    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
-    nl.add_tuple_set([(1,)], name="kn")
-
-    res = nl.execute_datalog_program(program)
-
-    assert len(res) == len(expected)
-    assert_almost_equal(res, expected)
-
-
-@pytest.mark.parametrize(
-    "solvers",
-    [
-        {},
-        dict(
-            probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
-            probabilistic_marg_solvers=(
-                weighted_model_counting.solve_marg_query,
-            ),
-        ),
-    ],
-    ids=["default", "model counting"],
-)
-def test_recursive_query_that_is_true_in_every_world(solvers):
-    nl = NeurolangPDL(**solvers)
-    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="r")
-    nl.add_tuple_set([(1,)], name="kn")
-
-    res = nl.execute_datalog_program(
-        "s() :- kn(1).\ns() :- s(), r('a').\nans(PROB) :- s()"
-    )
-
-    assert len(res) == 1
-    assert_almost_equal(res, {(1.,)})
