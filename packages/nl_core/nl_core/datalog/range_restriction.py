@@ -112,7 +112,8 @@ def unsafe_negation_error(body, symbol_table=None, exempt=()):
         if isinstance(literal, Negation) and not (
             extract_logic_free_variables(literal) <= bound
         ):
-            return NegativeFormulaNotSafeRangeException(datalog_renderer()(literal))
+            render = datalog_renderer()
+            return NegativeFormulaNotSafeRangeException(render(literal))
     return None
 
 
