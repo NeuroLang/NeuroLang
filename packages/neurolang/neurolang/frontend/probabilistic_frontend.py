@@ -2784,9 +2784,10 @@ def _solved_as_query_rule(head, symbol_entry) -> bool:
 
 def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
-    such as the aggregate ``count(s)``."""
+    such as the aggregate ``count(s)``, or has a constant."""
     return isinstance(head, tuple) and any(
-        isinstance(h.expression, ir.FunctionApplication)
+        isinstance(h.expression, ir.Constant)
+        or isinstance(h.expression, ir.FunctionApplication)
         and h.expression.functor != PROB
         for h in head
     )

@@ -91,8 +91,7 @@ expressions : (expression)+
             | probabilistic_choice_rule
             | probabilistic_choice_fact
             | prob_head_rule
-            | marg_head_rule
-            | succ_head_rule
+            | refused_head_rule
             | statement
             | statement_function
             | command
@@ -110,9 +109,9 @@ probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (c
 rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
-// PROB[pred] :- body  —  declare a probabilistic rule
+// PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
+// the body, PROB[pred] :- body // cond
 prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
-               | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -210,12 +209,10 @@ SUCC_INNER : /[a-zA-Z_*+.,()&@\\/ \t-]+/
 // Separator of the conditional form, in a rule body and inside PROB/MARG
 PROB_SEP : "//"
 
-// MARG head rule  —  declare a marginal probability rule
-marg_head_rule : "MARG" "[" bracketed_conjunction "]" IMPLICATION (condition | body)
-               | "MARG" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
-
-// SUCC head rule  —  success probability rule (skipped in execution)
-succ_head_rule : "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
+// MARG and SUCC head rules  —  refused: the error says what to write
+refused_head_rule : "MARG" "[" bracketed_conjunction (PROB_SEP bracketed_conjunction)? "]" IMPLICATION (condition | body)
+                  | "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
+                  | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 id_application : int_ext_identifier "(" [ arguments ] ")"
 
@@ -453,27 +450,14 @@ class DatalogTransformer(Transformer):
         )
 
     def prob_head_rule(self, ast):
-        # PROB[pred] :- body              → [pred, IMPLICATION_token, body]
-        # PROB[pred // cond] :- body      → [pred, SEP_token, cond, IMPLICATION_token, body]
-        if len(ast) >= 4:
-            # Conditional form: PROB[pred // cond] :- body
-            pred = ast[0]
-            cond_body = ast[2]
-            body = ast[4] if len(ast) > 4 else ast[3]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(pred)
-            )
-            prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-            return Implication(prob_head, Condition(pred, cond_body))
-        else:
-            # Simple form: PROB[pred] :- body
-            pred = ast[0]
-            body = ast[2]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(pred)
-            )
-            prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-            return Implication(prob_head, body)
+        # PROB[pred] :- body → [pred, IMPLICATION_token, body]
+        pred = ast[0]
+        body = ast[2]
+        prob_vars = tuple(
+            v for v in extract_logic_free_variables(pred)
+        )
+        prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
+        return Implication(prob_head, body)
 
     @staticmethod
     def _add_prob_arg_to_predicate(pred, prob_vars):
@@ -482,57 +466,15 @@ class DatalogTransformer(Transformer):
             return pred.functor(*pred.args, FunctionApplication(PROB, prob_vars))
         return pred
 
-    def marg_head_rule(self, ast):
-        # MARG[pred] :- body         → [conjunction, IMPLICATION_token, body]
-        # MARG[pred // cond] :- body → [conjunction, SEP_token, cond, IMPLICATION_token, body]
-        if len(ast) >= 4:
-            conjunction = ast[0]
-            cond_body = ast[2]
-            body = ast[4] if len(ast) > 4 else ast[3]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(conjunction)
-            )
-            prob_head = self._add_prob_arg_to_conjunction(
-                conjunction, prob_vars, unwrap=True
-            )
-            return Implication(prob_head, Condition(conjunction, cond_body))
-        else:
-            conjunction = ast[0]
-            body = ast[2]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(conjunction)
-            )
-            prob_head = self._add_prob_arg_to_conjunction(
-                conjunction, prob_vars, unwrap=False
-            )
-            return Implication(prob_head, body)
-
-    @staticmethod
-    def _add_prob_arg_to_conjunction(conjunction, prob_vars, unwrap=True):
-        """Add PROB(prob_vars) as an extra argument to each atom in a conjunction.
-
-        When *unwrap* is True and the conjunction has a single atom, return
-        the augmented atom directly (not wrapped in Conjunction). Otherwise
-        return Conjunction with PROB appended to each atom.
-        """
-        prob_arg = FunctionApplication(PROB, prob_vars)
-        if isinstance(conjunction, Conjunction):
-            augmented = tuple(
-                a.functor(*a.args, prob_arg)
-                if isinstance(a, FunctionApplication) and hasattr(a, 'args')
-                else a
-                for a in conjunction.formulas
-            )
-            if unwrap and len(augmented) == 1:
-                return augmented[0]
-            return Conjunction(augmented)
-        elif isinstance(conjunction, FunctionApplication) and hasattr(conjunction, 'args'):
-            return conjunction.functor(*conjunction.args, prob_arg)
-        return conjunction
-
-    def succ_head_rule(self, ast):
-        # SUCC[...] :- body → skipped (no-op)
-        return Constant(True)
+    def refused_head_rule(self, ast):
+        raise ParserError(
+            "MARG[...], SUCC[...] and PROB[... // ...] cannot be the head of "
+            "a rule: write PROB[h(x)] :- p(x) and, for a conditional "
+            "probability, PROB[h(x)] :- p(x) // q(x), which is "
+            "h(x, PROB(x)) :- p(x) // q(x); write one rule for each atom of "
+            "the head, and put several atoms on a side of // in parentheses",
+            line=ast[1].line, column=ast[1].column,
+        )
 
     def agg_assign_vars(self, ast):
         # "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument
@@ -654,9 +596,19 @@ class DatalogTransformer(Transformer):
                     "AGGREGATE: aggregate the values of a rule that holds it"
                 )
 
+        if not isinstance(result_var, (Symbol, Constant)):
+            raise NeuroLangFrontendException(
+                "the result of AGGREGATE is a variable or a constant: "
+                "name it, m(g, c) :- AGGREGATE[g](body @ f(x)) = c, and "
+                "compute with c in another rule: "
+                "ans(g, n) :- m(g, c), (n == c + 1)"
+            )
+
         head_args = list(head.args) if hasattr(head, 'args') and head.args else []
 
-        if group_vars:
+        if group_vars and result_var not in group_vars and (
+            extract_logic_free_variables(head) == {*group_vars, result_var}
+        ):
             aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
             new_args = []
             for arg in head_args:
@@ -670,22 +622,12 @@ class DatalogTransformer(Transformer):
             new_head = head.functor(*new_args)
             return Implication(new_head, conjunction)
         else:
-            fresh_head = fresh_pred_sym(agg_fn_call)
+            fresh_head = fresh_pred_sym(*group_vars, agg_fn_call)
             fresh_rules.append(Implication(fresh_head, conjunction))
 
-            main_args = []
-            for arg in head_args:
-                if (isinstance(arg, Symbol)
-                        and result_var is not None
-                        and isinstance(result_var, Symbol)
-                        and arg.name == result_var.name):
-                    continue
-                main_args.append(arg)
-
-            fresh_query_atom = fresh_pred_sym(result_var)
+            fresh_query_atom = fresh_pred_sym(*group_vars, result_var)
             main_body = Conjunction((fresh_query_atom,))
-            main_head = head.functor(*main_args, result_var)
-            main_rule = Implication(main_head, main_body)
+            main_rule = Implication(head, main_body)
 
             return Union(tuple(fresh_rules + [main_rule]))
 
@@ -1214,13 +1156,15 @@ class DatalogTransformer(Transformer):
 
 
 _IRI = re.compile(r'<[a-zA-Z][a-zA-Z0-9+.-]*:[^<>"{}|^`\\\s]*>')
+_QUOTED_NAME = re.compile(r"`[^`\n]*`")
 
 
 def strip_comment(line):
     """
     Return *line* without its ``%`` comment, if any.
 
-    A ``%`` within a string or an IRI does not start a comment.
+    A ``%`` within a string, an IRI or a name in backticks does not start
+    a comment.
     """
     in_single = False
     in_double = False
@@ -1231,10 +1175,10 @@ def strip_comment(line):
             in_single = not in_single
         elif c == '"' and not in_single:
             in_double = not in_double
-        elif c == '<' and not in_single and not in_double:
-            iri = _IRI.match(line, i)
-            if iri:
-                i = iri.end()
+        elif c in '<`' and not in_single and not in_double:
+            name = _IRI.match(line, i) or _QUOTED_NAME.match(line, i)
+            if name:
+                i = name.end()
                 continue
         elif c == '%' and not in_single and not in_double:
             return line[:i]
@@ -1435,7 +1379,8 @@ def _transform(tree, docs):
 
 # Strings and quoted names are read whole, their brackets are not of the code
 _BRACKETS = re.compile(
-    r"""'[^'\n]*'|"[^"\n]*"|`[^`\n]*`|[(\[,\])]|""" + _IRI.pattern
+    r"""'[^'\n]*'|"[^"\n]*"|[(\[,\])]|"""
+    + _QUOTED_NAME.pattern + "|" + _IRI.pattern
 )
 _EQUALITY = re.compile(r"\s*[=!]=")
 # What precedes the "(" of the arguments of a call rather than of a tuple
