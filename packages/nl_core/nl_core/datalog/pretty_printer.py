@@ -19,6 +19,7 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
+from .aggregation import BuiltinAggregationMixin
 from .expressions import Implication
 from .magic_sets import AdornedSymbol
 from nl_expr.logic import (
@@ -29,7 +30,14 @@ from nl_expr.logic import (
     ExistentialPredicate,
     UniversalPredicate,
 )
-from ..probabilistic.expressions import Condition, Expectation
+from ..probabilistic.expressions import (
+    Condition,
+    Expectation,
+    Probability,
+    ProbabilityOfCount,
+    RelativeRisk,
+)
+from ..relational_algebra.relational_algebra import OPERATOR_STRING
 
 # Binary operators that should be printed infix.
 # Maps operator function → display symbol.
@@ -106,6 +114,12 @@ class DatalogPrettyPrinter(PatternWalker):
             return self._format_arg(v)
         return repr(v)
 
+    @add_match(
+        FunctionApplication(BuiltinAggregationMixin.constant_count, ...)
+    )
+    def format_count(self, expr: FunctionApplication) -> str:
+        return f"COUNT({', '.join(self._format_arg(a) for a in expr.args)})"
+
     @add_match(FunctionApplication)
     def format_fa(self, expr: FunctionApplication) -> str:
         if (
@@ -178,15 +192,41 @@ class DatalogPrettyPrinter(PatternWalker):
             for f in (expr.conditioned, expr.conditioning)
         )
 
+    def _format_event(self, event, known) -> str:
+        # What is between the brackets of an event, where a disjunction
+        # is written in parentheses.
+        formatted = self._walk_operand(event)
+        if known != TRUE:
+            formatted += f" // {self._walk_operand(known)}"
+        return formatted
+
     @add_match(Expectation)
     def format_expectation(self, expr: Expectation) -> str:
-        event = self._walk_operand(expr.event)
-        if expr.known != TRUE:
-            event += f" // {self._walk_operand(expr.known)}"
         return "EXPECT{}[{} // {}] = {}".format(
             "_NORM" if expr.normalised.value else "", self.walk(expr.function),
-            event, self.walk(expr.result),
+            self._format_event(expr.event, expr.known),
+            self.walk(expr.result),
         )
+
+    @add_match(Probability)
+    def format_probability(self, expr: Probability) -> str:
+        event = self._format_event(expr.event, expr.known)
+        return f"PROB[{event}] = {self.walk(expr.result)}"
+
+    @add_match(ProbabilityOfCount)
+    def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
+        count, threshold = expr.count.args
+        return "PROB[{} {} {} // {}] = {}".format(
+            self.walk(count), OPERATOR_STRING[expr.count.functor.value],
+            self.walk(threshold),
+            self._format_event(expr.event, expr.known),
+            self.walk(expr.result),
+        )
+
+    @add_match(RelativeRisk)
+    def format_relative_risk(self, expr: RelativeRisk) -> str:
+        event = self._format_event(expr.event, expr.given)
+        return f"REL_RISK[{event}] = {self.walk(expr.result)}"
 
     @add_match(ExpressionBlock)
     def format_block(self, expr: ExpressionBlock) -> str:

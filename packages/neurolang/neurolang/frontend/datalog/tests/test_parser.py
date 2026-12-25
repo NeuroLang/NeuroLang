@@ -1229,6 +1229,26 @@ def test_disjunction_in_a_condition_needs_parentheses():
         parser('C(x) :- A(x) | B(x) // D(x)')
 
 
+@pytest.mark.parametrize("body", [
+    "PROB[a(x)] = p",
+    "MARG[a(x), b(x) // c(x)] = p",
+    "PROB[(a(x) | b(x)) // (c(y) | d(y))] = p",
+    "PROB[event] = p",
+    *(
+        f"PROB[COUNT(x) {comparison} 2 // (a(x) | b(x)) // c(y)] = p"
+        for comparison in ("==", "!=", "<", "<=", ">", ">=")
+    ),
+    "REL_RISK[(a(x) | b(x)) // c(y), d(y)] = p",
+    "EXPECT[COUNT(x) // a(x)] = p",
+])
+def test_events_pretty_printer_round_trip(body):
+    program = parser(f"q(p) :- {body}")
+
+    printed = DatalogPrettyPrinter().walk(program.formulas[0])
+
+    assert parser(printed) == program
+
+
 def test_disjunction_pretty_printer_round_trip():
     program = parser(
         'C(x) :- A(x), (B(x, "a") | ~D(x) | (D(x), E(x, 1)))\n'
