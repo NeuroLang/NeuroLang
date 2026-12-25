@@ -275,7 +275,11 @@ constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | e
 
 ?literal : number | text | iri | tuple_literal | logical_constant
 
-tuple_literal : "(" argument ("," argument)+ ")"
+// After "((y" the parser reads a parenthesised formula and cannot turn back at
+// a "==" following the ")": `_mark_left_tuples` writes TUPLE_LPAR for the "("
+// of a tuple on the left of "==" or "!=".
+tuple_literal : ("(" | TUPLE_LPAR) argument ("," argument)+ ")"
+TUPLE_LPAR : "\u2985"
 
 ext_identifier : "@" identifier
 identifier : cmd_identifier | identifier_regexp
@@ -1426,6 +1430,40 @@ def _transform(tree, docs):
     return transformer.expressions(formulas)
 
 
+# Strings and quoted names are read whole, their brackets are not of the code
+_BRACKETS = re.compile(
+    r"""'[^'\n]*'|"[^"\n]*"|`[^`\n]*`|[(\[,\])]|""" + _IRI.pattern
+)
+_EQUALITY = re.compile(r"\s*[=!]=")
+# What precedes the "(" of the arguments of a call rather than of a tuple
+# "st", the "such that" of an existential, is not the name of a call
+_CALLED = re.compile(r"(?:(?!\bst\b)\b\w+|[`>)\]])\s*$")
+
+
+def _mark_left_tuples(code):
+    """
+    Return *code* with the ``TUPLE_LPAR`` terminal of the grammar in place of
+    the ``(`` of each tuple on the left of ``==`` or ``!=``.
+    """
+    mark = compiled_grammar().get_terminal("TUPLE_LPAR").pattern.value
+    marked = list(code)
+    opened = []  # the position of each open bracket and whether it has a ","
+    for token in _BRACKETS.finditer(code):
+        if token[0] in ("(", "["):
+            opened.append([token.start(), False])
+        elif token[0] == "," and opened:
+            opened[-1][1] = True
+        elif token[0] in (")", "]") and opened:
+            start, comma = opened.pop()
+            if (
+                comma
+                and _EQUALITY.match(code, token.end())
+                and not _CALLED.search(code, 0, start)
+            ):
+                marked[start] = mark
+    return "".join(marked)
+
+
 def parser(code, locals=None, globals=None, interactive=False):
     """
     Return the expressions of the Datalog program *code*.
@@ -1437,11 +1475,11 @@ def parser(code, locals=None, globals=None, interactive=False):
     with lark_errors_as_neurolang():
         if (interactive):
             completer = LarkCompleter(compiled_grammar())
-            res = completer.complete(code.strip())
+            res = completer.complete(_mark_left_tuples(code.strip()))
             return res.token_options
         else:
             docs = _doc_blocks(code)
-            code = _preprocess(code)
+            code = _mark_left_tuples(_preprocess(code))
             # Keep leading blank lines so error positions match the input.
             jp = compiled_grammar().parse(code.rstrip())
             return _transform(jp, docs)
