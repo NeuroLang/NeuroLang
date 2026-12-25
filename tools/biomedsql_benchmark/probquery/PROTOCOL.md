@@ -1627,3 +1627,71 @@ the Sonnet cells need a separate approval and have no lane in the runner.
 
 `amend23/FROZEN.sha256` (questions, reference answers, descriptions, harness, scripts), `amend23/TABLES.sha256` (the
 tables the agents see), `amend23/ENGINE` (NeuroLang version and lock file). The frozen arms are those of commit 56457d8e5.
+
+## Amendment 24, before any model call of it (2026-12-25): the 64 region questions again, on NeuroLang's master
+
+Asked for by the user after the result of Amendment 23, with the model (Sonnet 5.5), the key and the rule that stops the
+runs. This is a **rerun on questions already used**: they were scored in Amendment 23 and their NeuroLang answers were
+read. Its results stand beside those of Amendment 23 and replace none of them.
+
+### Question
+
+To state the event to an engine should cost the agent no accuracy against SQL that computes the probability, and should
+give fewer silent wrong answers. Amendment 23 found the opposite for qwen-3.8-27b. Its engine is commit 9b261aecd, 22
+commits before the master of the same evening, whose changes are to the language itself: one separator, clearer error
+messages, and refusals. This amendment asks whether the result holds on that master, and what makes NeuroLang fail.
+
+### What is run
+
+* **Engine:** NeuroLang master, commit 05f4a6d09 (`amend24/ENGINE`), the two lifted solvers, as before.
+* **Arm QG-master:** the guided NeuroLang arm of Amendment 23. One change, forced by the engine: the benchmark's guidance
+  writes `EXPECT[f // event]` where it wrote `EXPECT[f | event]`, which master refuses (`a24_run.py`). The syntax reference
+  and the error messages the agent reads are those of master, as they are part of the language under test.
+* **Questions, answers, tolerance, limits:** those of Amendment 23, unchanged.
+* **Order:** (1) qwen-3.8-27b, the 16 development questions, to find failures of our own files; (2) qwen-3.8-27b, run 1 on
+  the 64 scored questions; (3) the reading below. Only if NeuroLang does not fail: (4) qwen runs 2 and 3; (5) Sonnet 5.5
+  on NeuroLang, one run, read in the same way; (6) Sonnet 5.5 on SQL with its rules written by hand, one run, and on
+  ProvSQL if the check below passes.
+* **SQL with qwen-3.8-27b** is not run again: its engine and its prompt have not changed, and the three runs of Amendment
+  23 are its result.
+* **ProvSQL**, master c05680a60, is an arm only if queries that keep the random choice of the study and the condition, with
+  no arithmetic on probabilities, return the reference on all 80 questions (`n3/provsql_n3.py`, no model). Otherwise it
+  is left out and the reason reported.
+
+### The rule that stops the runs
+
+**NeuroLang fails** if its share right minus that of SQL is below 0 with its whole 95 % interval, over 10,000 draws of
+questions within types; for qwen-3.8-27b, run 1 against the mean of the three SQL runs of Amendment 23. Then nothing else is
+run, paid or not, and every wrong answer of the run is examined. The working hypothesis, stated by the user, is that a
+failure is a fault of the language. It is checked case by case, on the stored record, into one of three causes:
+
+* **engine:** a program of the record states the question's event and its condition, and the engine refuses it, crashes
+  on it, or returns a number other than the reference. The reference is enumeration on a small table and the closed
+  form at full size;
+* **language:** the program says something else than the question, and the record or the instructions show what led to it:
+  the syntax accepts it without a word where a reader would expect a refusal or another meaning, an error message points
+  away from the right program, or the guidance omits or contradicts what the program needs. The text that led to it is quoted;
+* **agent:** the program says something else, the language behaves as documented, and nothing it showed led there.
+
+A case that fits two causes is counted under the first that applies and marked. Each cause is reported with the smallest
+program that shows it. An engine fault is corrected in its own pull request, with a test against enumeration. A later run on
+a corrected language needs its own amendment and new questions.
+
+### Readings
+
+* Primary: share right, NeuroLang minus SQL. Whole interval above 0: higher; below: lower; lower end above -0.05: as
+  accurate; otherwise not settled.
+* Silent wrong answers: the share of questions answered with a wrong number, same difference and interval.
+* Secondary: QG-master against the QG of Amendment 23, the same questions; causes of the wrong answers, by type.
+* Post hoc, no model: the stored programs of Amendment 23 run again on both engines (`amend23_replay.py`).
+
+### Cost
+
+`results/amend24_plan.txt`: qwen billed 0 USD; one Sonnet run at most 24 USD over all paid calls, at list price, the amount
+the user has seen. The key is read from its environment variable only.
+
+### Limits said now
+
+The questions are no longer new to us, and the changes of master were not made for them, though both were written in the
+same days by the same group. A single run of a cell. Assigning a cause is a reading by us, so each case is listed with
+its record. If the stop rule applies, nothing is learnt about Sonnet 5.5.

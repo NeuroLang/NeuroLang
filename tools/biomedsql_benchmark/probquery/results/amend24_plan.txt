@@ -1,0 +1,8 @@
+# Amendment 24 plan (amend24_runs.py plan; no model call)
+64 scored questions, one run on Sonnet 5.5
+price = mean list price per question of the same model and arm in an earlier amendment
+  sonnet qg  0.1936 USD x 64 = 12.39 USD   (sonnet55-anthropic-a19-qg/S2.jsonl)
+  sonnet s1e 0.0910 USD x 64 =  5.82 USD   (sonnet55-anthropic-a19-s1e/S1.jsonl)
+  sonnet s3  0.0611 USD x 64 =  3.91 USD   (sonnet55-anthropic-a18-s3/S3.jsonl)
+  total 22.12 USD; cap 24 USD over all paid calls
+  qwen: billed 0 USD (ILAAS)
