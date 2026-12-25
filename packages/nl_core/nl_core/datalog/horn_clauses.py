@@ -389,9 +389,12 @@ def _is_restriction(atom, symbol_table):
 
 
 def _atom_variables(atom):
-    """The variables *atom* restricts: of `x == f(y)`, only `x`."""
+    """The variables *atom* restricts: of `x == f(y)` and `r(x, f(y))`, only
+    `x`."""
     if atom.functor == operator.eq and isinstance(atom.args[0], Symbol):
         atom = atom.args[0]
+    elif isinstance(atom.functor, Symbol):
+        return {arg for arg in atom.args if isinstance(arg, Symbol)}
     return extract_logic_free_variables(atom)
 
 
