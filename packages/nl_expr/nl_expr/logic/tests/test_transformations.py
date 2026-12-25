@@ -1,3 +1,5 @@
+import pytest
+
 from ...expressions import Symbol
 from .. import (
     FALSE,
@@ -398,6 +400,14 @@ def test_simplify_truth_values():
     ) == FALSE
     assert stv.walk(Conjunction((TRUE, TRUE))) == TRUE
     assert stv.walk(Conjunction((P(X), Q(Y)))) == Conjunction((P(X), Q(Y)))
+
+
+@pytest.mark.parametrize(
+    "quantifier", [ExistentialPredicate, UniversalPredicate]
+)
+def test_quantifier_of_a_variable_simplified_away(quantifier):
+    exp = quantifier(Y, Disjunction((P(X), Conjunction((Q(Y), FALSE)))))
+    assert SimplifyTruthValues().walk(exp) == Disjunction((P(X),))
 
 
 # A formula of this many conjuncts used to exceed the recursion limit
