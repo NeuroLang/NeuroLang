@@ -296,13 +296,15 @@ def test_next_prompt_is_prefilled(app, monkeypatch):
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
+    from neurolang_apps.utils.tui import app as app_module
+
     script(app, "```datalog\nans(s) :- mentions(s, 'pain')\n```")
     app.run_batch([".ask Which studies mention pain?"])
     with create_pipe_input() as pipe:
         pipe.send_text("\r")
         pipe.close()  # the REPL ends at the end of the input
         monkeypatch.setattr(
-            "neurolang_apps.utils.tui.app.PromptSession",
+            app_module, "PromptSession",
             partial(PromptSession, input=pipe, output=DummyOutput()),
         )
         app.run()
@@ -329,6 +331,7 @@ def shared(app, monkeypatch):
     """The app sharing its answers with a mocked feedback server."""
     import httpx
 
+    from neurolang_apps.utils.llm import feedback
     from neurolang_apps.utils.llm.feedback import FeedbackClient
 
     posts = []
@@ -341,8 +344,7 @@ def shared(app, monkeypatch):
         httpx.MockTransport(handle),
     )
     monkeypatch.setattr(
-        "neurolang_apps.utils.llm.feedback.feedback_client",
-        lambda *args, **kwargs: client,
+        feedback, "feedback_client", lambda *args, **kwargs: client,
     )
     return posts
 
@@ -381,6 +383,7 @@ def test_failures_are_shared(app, shared):
 def test_rate_and_refine_on_grist(app, monkeypatch):
     import httpx
 
+    from neurolang_apps.utils.llm import feedback
     from neurolang_apps.utils.llm.feedback import GristFeedbackClient
 
     monkeypatch.setenv("GRIST_API_KEY", "k")
@@ -394,8 +397,7 @@ def test_rate_and_refine_on_grist(app, monkeypatch):
         transport=httpx.MockTransport(handle),
     )
     monkeypatch.setattr(
-        "neurolang_apps.utils.llm.feedback.feedback_client",
-        lambda *args, **kwargs: client,
+        feedback, "feedback_client", lambda *args, **kwargs: client,
     )
     script(app, ASKED)
     app.run_batch([".ask Which studies mention pain?"])
