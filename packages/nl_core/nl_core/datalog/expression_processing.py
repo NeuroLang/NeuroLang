@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
@@ -26,8 +27,7 @@ from nl_expr.expression_pattern_matching import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
-    ReplaceSymbolWalker,
+    ReplaceVariables,
 )
 from nl_expr.expressions import (
     Constant,
@@ -59,6 +59,7 @@ from nl_expr.logic.transformations import (
 from nl_expr.logic.unification import most_general_unifier
 from nl_expr.type_system import is_leq_informative
 from nl_expr.utils.orderedset import OrderedSet
+from .range_restriction import datalog_renderer
 from .exceptions import AggregatedVariableReplacedByConstantError
 from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
 from .expressions import AggregationApplication, TranslateToLogic
@@ -619,6 +620,8 @@ def dependency_matrix(datalog, rules=None, instance=None):
                 and (functor not in datalog.symbol_table or functor in idb)
                 and (constraints is None or functor not in constraints.bodies)
             ):
+                if functor.is_fresh:
+                    raise LostPredicateError(datalog_renderer()(rule))
                 raise SymbolNotFoundError(f"Symbol not found {functor.name}")
 
     return idb_symbols, dependency_matrix
@@ -922,7 +925,7 @@ class FreshenFreeVariables(PatternWalker):
         replacements = {
             var: Symbol.fresh() for var in rule_variables(implication)
         }
-        return ReplaceExpressionWalker(replacements).walk(implication)
+        return ReplaceVariables(replacements).walk(implication)
 
 
 def flatten_query(query, program, opaque=frozenset()):
@@ -1063,7 +1066,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         # if we cannot unify, this is always a false statement
         if mgu is None:
             return FALSE
-        antecedent = ReplaceExpressionWalker(mgu[0]).walk(cq.antecedent)
+        antecedent = ReplaceVariables(mgu[0]).walk(cq.antecedent)
         if isinstance(
             antecedent, Conjunction
         ) and not self._check_compatibility_symb_to_const_eqs(antecedent):
@@ -1290,7 +1293,7 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
-        replacer = ReplaceSymbolWalker(substitutions)
+        replacer = ReplaceVariables(substitutions)
         # An equality of variables holds by the substitution, one to a
         # constant becomes a comparison of constants.
         formulas = tuple(
@@ -1412,7 +1415,7 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
             variables.append(body.head)
             body = body.body
         equality, variable, term = _existential_variable_equality(existential)
-        replacer = ReplaceExpressionWalker({variable: term})
+        replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
             replacer.walk(formula) for formula in body.formulas
             if formula is not equality
