@@ -1,5 +1,7 @@
+import operator
 import weakref
 from collections import OrderedDict
+from functools import partial
 from operator import itemgetter
 from typing import Iterable, Callable, Dict, Union
 from uuid import uuid1
@@ -7,7 +9,10 @@ from uuid import uuid1
 import numpy as np
 import pandas as pd
 from nl_expr.config import config
-from nl_expr.exceptions import IncompatibleJoinColumnsError
+from nl_expr.exceptions import (
+    IncompatibleJoinColumnsError,
+    IncompatibleUnionColumnsError
+)
 
 from . import abstract as abc
 from .abstract import count_distinct, row_type
@@ -218,13 +223,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     def __contains__(self, element):
         element = self._normalise_element(element)
-        if self.is_empty() or self.is_dee() or len(element) != self.arity:
+        if self.is_dee():
+            res = len(element) == 0
+        elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
-            col = True
-            for e, c in zip(element, self._container.items()):
-                col = col & (c[1] == e)
-            res = col.any()
+            # a callable element is a value here, not a predicate
+            res = self._selection_dict({
+                col: partial(operator.eq, value) if callable(value) else value
+                for col, value in zip(self._container, element)
+            }).any()
         return res
 
     @staticmethod
@@ -375,7 +383,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
 
         if isinstance(select_criteria, abc.ColumnwiseFunction):
             ix = select_criteria.of_columns(self._container)
@@ -400,19 +408,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         Performs element-wise logical AND on the selection vector returned
         for each item in the select_criteria
         """
-        it = iter(select_criteria.items())
-        col, value = next(it)
-        if callable(value):
-            selector = self._container[col].apply(value)
-        else:
-            selector = self._container[col] == value
-        ix = selector
-        for col, value in it:
+        ix = True
+        for col, value in select_criteria.items():
+            if isinstance(value, tuple):
+                # == would compare its elements with the rows
+                value = partial(operator.eq, value)
             if callable(value):
                 selector = self._container[col].apply(value)
             else:
                 selector = self._container[col] == value
-            ix &= selector
+            ix = ix & selector
         return ix
 
     def selection_columns(self, select_criteria: Dict[int, int]):
@@ -442,7 +447,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             A RelationalAlgebraFrozenSet with elements matching the criteria.
         """
         if self.is_empty():
-            return self._empty_set_same_structure()
+            return type(self).create_view_from(self)
         it = iter(select_criteria.items())
         col1, col2 = next(it)
         ix = self._container[col1] == self._container[col2]
@@ -505,10 +510,10 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         )
         return output
 
-    def _check_joinable(self, other, on):
+    def _check_joinable(self, other, on, error=IncompatibleJoinColumnsError):
         """
-        Raise if a column of *on* is text in one set, numbers in the other:
-        pandas' merge does not compare the types when a set is empty.
+        Raise *error* if a column of *on* is text in one set, numbers in the
+        other: pandas' merge does not compare the types when a set is empty.
         """
         if self.is_empty() or other.is_empty():
             return
@@ -519,7 +524,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 _is_text(s_dtype) and pd.api.types.is_numeric_dtype(o_dtype)
                 or _is_text(o_dtype) and pd.api.types.is_numeric_dtype(s_dtype)
             ):
-                raise IncompatibleJoinColumnsError(col, s_dtype, o_dtype)
+                raise error(col, s_dtype, o_dtype)
 
     def _extract_unified_column_types(self, other):
         col_types = dict()
@@ -533,9 +538,76 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                     col_types[col] = o_dtype
         return col_types
 
+    def _null_column_types(self, other):
+        """
+        The types to cast the columns to compare the rows of both sets,
+        where a numpy float column of nulls only in one faces a column of
+        text in the other: pandas holds the nulls as floats whatever they
+        stand for, and does not merge them with text. The column of nulls
+        takes the type of the column of text. Skipped when a set is empty.
+        """
+        col_types = dict()
+        for left, right in ((self, other), (other, self)):
+            if len(left._container) == 0 or len(right._container) == 0:
+                continue
+            for col in left._container.columns.intersection(
+                right._container.columns
+            ):
+                l_dtype = left._container[col].dtype
+                r_dtype = right._container[col].dtype
+                if (
+                    isinstance(l_dtype, np.dtype)
+                    and l_dtype.kind == "f"
+                    and pd.api.types.is_string_dtype(r_dtype)
+                    and left._container[col].isna().all()
+                ):
+                    col_types[col] = r_dtype
+        return col_types
+
+    def _union_container(self, other):
+        """
+        Return the rows of this set and of *other* in one container,
+        duplicates not dropped, each column of the type of both sets: the
+        numbers of two types in the type that holds both, the nullable
+        type of the other if only one is nullable.
+        """
+        if self.is_empty() or other.is_empty():
+            return _copy((other if self.is_empty() else self)._container)
+        null_types = self._null_column_types(other)
+        columns = self._container.columns
+        self._check_joinable(
+            other,
+            columns.intersection(other._container.columns).difference(
+                null_types
+            ),
+            IncompatibleUnionColumnsError,
+        )
+        col_types = self._extract_unified_column_types(other)
+        col_types.update(null_types)
+        # Integers and floats in a column are floats, not integers, which
+        # would truncate the floats.
+        numbers = {
+            col: pd.core.dtypes.cast.find_common_type(
+                [self._container[col].dtype, other._container[col].dtype]
+            )
+            for col in self._container.columns
+            if self._container[col].dtype.kind in "iuf" and
+            other._container[col].dtype.kind in "iuf" and
+            self._container[col].dtype != other._container[col].dtype
+        }
+        col_types.update(numbers)
+
+        return pd.concat(
+            [
+                self._container.astype(col_types),
+                other._container.astype(col_types),
+            ],
+            ignore_index=True,
+        )
+
     def copy(self):
         output = self._empty_set_same_structure()
-        if len(self) > 0:
+        if self._container is not None:
             output._container = _copy(self._container)
         return output
 
@@ -561,14 +633,27 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 return self.dee()
             if other.is_dee():
                 return self.copy()
-            if len(self._container) > _ANTI_JOIN_MIN_ROWS:
+            # The element-wise test never matches a null with a null: with
+            # one, a recursive chase would not converge.
+            if (
+                len(self._container) > _ANTI_JOIN_MIN_ROWS
+                or self._container.isna().any(axis=None)
+            ):
                 try:
                     return self._anti_join(other)
                 except (TypeError, ValueError):
                     # e.g. unhashable values: fall back to element-wise
                     # membership tests
                     pass
-        return super().__sub__(other)
+        difference = super().__sub__(other)
+        if (
+            difference is not NotImplemented
+            and self.arity > 0
+            and difference.is_empty()
+        ):
+            # the generic difference is built from an empty iterable
+            difference._container = self._container.iloc[:0]
+        return difference
 
     def _anti_join(self, other):
         """
@@ -578,7 +663,15 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         row with ``__contains__``, which scans ``other`` every time.
         """
         self._drop_duplicates_if_needed()
-        col_types = self._extract_unified_column_types(other)
+        # Columns of two types are compared as objects: pandas does not
+        # merge, say, floats with objects, and nulls match as objects.
+        col_types = {
+            col: object
+            for col in self._container.columns.intersection(
+                other._container.columns
+            )
+            if self._container[col].dtype != other._container[col].dtype
+        }
         new_container = self._container.astype(col_types).merge(
             other._container.astype(col_types),
             indicator="_merge_indicator_", how="left",
@@ -602,14 +695,8 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             res = self._dee_dum_sum(other)
             if res is not None:
                 return res
-            ocont = other._container
-            new_container = pd.merge(
-                left=self._container,
-                right=ocont,
-                how="outer",
-            )
             output = self._empty_set_same_structure()
-            output._container = new_container
+            output._container = self._union_container(other)
             return output
         else:
             return super().__or__(other)
@@ -621,9 +708,10 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             res = self._dee_dum_product(other)
             if res is not None:
                 return res
+            col_types = self._null_column_types(other)
             new_container = pd.merge(
-                left=self._container,
-                right=other._container,
+                left=self._container.astype(col_types),
+                right=other._container.astype(col_types),
                 how="inner",
             )
             output = self._empty_set_same_structure()
@@ -646,8 +734,9 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             elif self.arity == 0 and other.arity == 0:
                 res = self.is_dee() and other.is_dee()
             elif scont is not None and ocont is not None:
-                intersection_dups = scont.merge(
-                    ocont, how="outer", indicator=True
+                col_types = self._null_column_types(other)
+                intersection_dups = scont.astype(col_types).merge(
+                    ocont.astype(col_types), how="outer", indicator=True
                 ).iloc[:, -1]
                 res = (intersection_dups == "both").all()
             else:
@@ -1188,8 +1277,9 @@ class NamedRelationalAlgebraFrozenSet(
         elif len(scont.columns) == 0 and len(ocont.columns) == 0:
             res = len(scont) > 0 and len(ocont) > 0
         else:
-            intersection_dups = scont.merge(
-                ocont, how="outer", indicator=True
+            col_types = self._null_column_types(other)
+            intersection_dups = scont.astype(col_types).merge(
+                ocont.astype(col_types), how="outer", indicator=True
             ).iloc[:, -1]
             res = (intersection_dups == "both").all()
         return res
@@ -1312,6 +1402,11 @@ class NamedRelationalAlgebraFrozenSet(
         if fun in fun_dict:
             res = getattr(groups, fun_dict[fun])()
             res = res.iloc[:, 0]
+        elif isinstance(fun, abc.GroupsFunction):
+            res = pd.Series(
+                fun.of_groups(groups.obj, groups.ngroup().to_numpy()),
+                index=groups.size().index
+            )
         else:
             res = groups.apply(fun)
         return res
@@ -1530,34 +1625,9 @@ class NamedRelationalAlgebraFrozenSet(
                 "Union defined only for sets with the same columns"
             )
 
-        col_types = self._extract_unified_column_types(other)
-        # Integers and floats in a column are floats, not integers, which
-        # would truncate the floats.
-        numbers = {
-            col: pd.core.dtypes.cast.find_common_type(
-                [self._container[col].dtype, other._container[col].dtype]
-            )
-            for col in self._container.columns
-            if self._container[col].dtype.kind in "iuf" and
-            other._container[col].dtype.kind in "iuf" and
-            self._container[col].dtype != other._container[col].dtype
-        }
-        col_types.update(numbers)
-
-        new_container = pd.concat(
-            [
-                self._container.astype(col_types),
-                other._container.astype(col_types),
-            ],
-            ignore_index=True,
+        return self._light_init_same_structure(
+            self._union_container(other), might_have_duplicates=True
         )
-
-        self._keep_column_types(new_container, skip=numbers)
-        output = self._light_init_same_structure(
-            new_container,
-            might_have_duplicates=True,
-        )
-        return output
 
     def __and__(self, other):
         res = self._dee_dum_product(other)
@@ -1572,6 +1642,7 @@ class NamedRelationalAlgebraFrozenSet(
         self._drop_duplicates_if_needed()
         other._drop_duplicates_if_needed()
         col_types = self._extract_unified_column_types(other)
+        col_types.update(self._null_column_types(other))
         new_container = pd.merge(
             left=self._container.astype(col_types),
             right=other._container.astype(col_types),
@@ -1620,7 +1691,7 @@ class RelationalAlgebraSet(
                 for e, c in zip(value, self._container.items()):
                     col = col & (c[1] == e)
                 ix = self._container.index[col]
-                self._container.drop(index=ix, inplace=True)
+                self._container = self._container.drop(index=ix)
             except KeyError:
                 pass
 
@@ -1636,9 +1707,10 @@ class RelationalAlgebraSet(
                 raise ValueError(
                     "Operation only valid for sets with the same arity"
                 )
+            col_types = self._null_column_types(other)
             new_container = pd.merge(
-                left=self._container,
-                right=other._container,
+                left=self._container.astype(col_types),
+                right=other._container.astype(col_types),
                 how="outer",
             )
             self._might_have_duplicates = True
@@ -1659,9 +1731,10 @@ class RelationalAlgebraSet(
                     "Operation only valid for sets with the same arity"
                 )
             else:
+                col_types = self._null_column_types(other)
                 new_container = pd.merge(
-                    left=self._container,
-                    right=other._container,
+                    left=self._container.astype(col_types),
+                    right=other._container.astype(col_types),
                     how="left",
                     indicator=True,
                 )

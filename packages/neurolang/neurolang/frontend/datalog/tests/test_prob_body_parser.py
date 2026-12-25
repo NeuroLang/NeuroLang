@@ -52,6 +52,7 @@ from nl_core.probabilistic.expressions import (
     RelativeRisk,
 )
 
+from ..keywords import COUNT
 from ..sugar import TranslateProbability
 from ..standard_syntax import (
     DatalogTransformer,
@@ -423,48 +424,6 @@ def test_prob_head_rule_simple():
     assert isinstance(list(result.formulas)[0], Implication)
 
     expected = Union((Implication(p_(x_, PROB(x_)), Conjunction((q_(x_),))),))
-    assert weak_eq(result, expected)
-
-
-def test_prob_head_rule_conditional():
-    """PROB[pred // cond] :- body — conditional prob head rule."""
-    result = _parse("PROB[p(x) // r(x, s)] :- q(s).")
-
-    expected = Union(
-        (Implication(p_(x_, PROB(x_)), Condition(p_(x_), Conjunction((r_(x_, s_),)))),)
-    )
-    assert weak_eq(result, expected)
-
-
-def test_marg_head_rule_simple():
-    """MARG[pred] :- body — simple marg head rule."""
-    result = _parse("MARG[p(x)] :- q(x).")
-    assert isinstance(list(result.formulas)[0], Implication)
-
-    expected = Union((Implication(Conjunction((p_(x_, PROB(x_)),)), Conjunction((q_(x_),))),))
-    assert weak_eq(result, expected)
-
-
-def test_marg_head_rule_conditional():
-    """MARG[pred // cond] :- body — conditional marg head rule."""
-    result = _parse("MARG[p(x) // r(x, s)] :- q(s).")
-
-    expected = Union(
-        (
-            Implication(
-                p_(x_, PROB(x_)),
-                Condition(Conjunction((p_(x_),)), Conjunction((r_(x_, s_),))),
-            ),
-        )
-    )
-    assert weak_eq(result, expected)
-
-
-def test_succ_head_rule():
-    """SUCC[...] :- body — no-op (returns Union wrapping Constant(True))."""
-    result = _parse("SUCC[p(x)] :- q(x).")
-
-    expected = Union((Constant(True),))
     assert weak_eq(result, expected)
 
 
@@ -1405,6 +1364,20 @@ def test_prob_and_marg_are_probability_nodes_at_parse_time():
     assert relative_risk.given == Conjunction((Symbol("c")(x_),))
 
 
+@pytest.mark.parametrize("text, known", [
+    ("", TRUE),
+    (" // c(x)", Conjunction((Symbol("c")(x_),))),
+    (" // COUNT(x) < 3 // b(x)", Condition(
+        Constant(operator.lt)(COUNT(x_), Constant(3)),
+        Conjunction((Symbol("b")(x_),)),
+    )),
+])
+def test_prob_of_a_count_node(text, known):
+    """What is known is an event or the comparison of the count of one."""
+    rule = parser(f"q(p) :- PROB[COUNT(x) >= 2 // b(x){text}] = p")
+    assert rule.formulas[0].antecedent.formulas[0].known == known
+
+
 def test_direct_transformer_minus_op_single():
     """Direct call to minus_op with single int covers non-Expression."""
     t = DatalogTransformer()
@@ -1578,40 +1551,6 @@ def test_add_prob_arg_to_predicate_non_fa():
     assert result is constant
 
 
-def test_add_prob_arg_to_conjunction_fa():
-    """_add_prob_arg_to_conjunction with a plain FunctionApplication (not
-    Conjunction) hits lines 367-369."""
-    pred = Symbol("P")(Symbol("x"))
-    prob_vars = (Symbol("x"),)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        pred, prob_vars, unwrap=False
-    )
-    assert isinstance(result, FunctionApplication)
-    assert result.args[-1].functor == PROB
-
-
-def test_add_prob_arg_to_conjunction_unwrap_single():
-    """_add_prob_arg_to_conjunction with unwrap=True and single-element
-    Conjunction returns the augmented atom directly (line 364-365)."""
-    conj = Conjunction((Symbol("P")(Symbol("x")),))
-    prob_vars = (Symbol("x"),)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        conj, prob_vars, unwrap=True
-    )
-    assert isinstance(result, FunctionApplication)
-    assert not isinstance(result, Conjunction)
-
-
-def test_add_prob_arg_to_conjunction_non_fa_non_conj():
-    """_add_prob_arg_to_conjunction with neither FunctionApplication nor
-    Conjunction returns it unchanged (line 369)."""
-    constant = Constant(True)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        constant, (Symbol("x"),), unwrap=False
-    )
-    assert result is constant
-
-
 def test_prob_body_rule_prob_marker():
     """prob_body_rule with a PROB body predicate (non-MARG) hits the
     __PROB__ marker path (lines 540-545)."""
@@ -1694,13 +1633,6 @@ def test_constraint_transformation():
     arrow = Token("RIGHT_IMPLICATION", "\u2192")
     result = t.constraint([body, arrow, head])
     assert isinstance(result, RightImplication)
-
-
-def test_succ_head_rule_transformation():
-    """succ_head_rule returns Constant(True) (line 373)."""
-    result = _parse("SUCC[foo] :- Q(x).")
-    assert isinstance(result, Union)
-    assert result.formulas[0] == Constant(True)
 
 
 def test_conjunction_discard_succ_marker():

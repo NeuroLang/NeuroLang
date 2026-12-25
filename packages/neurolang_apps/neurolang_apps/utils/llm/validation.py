@@ -58,6 +58,7 @@ from neurolang_apps.utils.cli import (
     _known_symbol_names,
     left_out_symbol,
     not_available,
+    parse_to_look,
     result_to_dataframe,
     warning_note,
 )
@@ -114,7 +115,7 @@ def problem(message: str, exc: Optional[BaseException] = None) -> dict:
 def _parse(text: str, language: str):
     """Parse *text* in *language*, returning the parsed program."""
     from neurolang.frontend.datalog.standard_syntax import parser
-    parsed = parser(text)
+    parsed = parse_to_look(parser, text)
     if not _DATALOG_QUERY.search(text):
         raise QueryCheckError(
             "The program has no query: add a rule whose head is ans(...)."
@@ -324,7 +325,7 @@ def live_reads(nl, text: str) -> str:
     )
 
     try:
-        parsed = nl.datalog_parser(text)
+        parsed = parse_to_look(nl.datalog_parser, text)
     except NeuroLangException:
         return ""
     table = nl.program_ir.symbol_table
@@ -943,7 +944,7 @@ def inspect_query(
     *timeout* seconds in a child process, at most *probes* in all and
     within *budget* seconds: the first that fails or is stopped ends them.
     """
-    program = nl.datalog_parser(text)
+    program = parse_to_look(nl.datalog_parser, text)
     counts = _RuleCounts(
         tuple(f for f in program.formulas if not isinstance(f, Query)),
         _Probes(nl, language, timeout, memory_mb, probes, budget),
@@ -1120,7 +1121,7 @@ def explain_row(
     ``unexplored``, with why. The rules of the engine's session are
     ``rule of the engine``; those of the text are numbered.
     """
-    formulas = nl.datalog_parser(text).formulas
+    formulas = parse_to_look(nl.datalog_parser, text).formulas
     head = next(f.head for f in formulas if isinstance(f, Query))
     if len(row) != len(head.args):
         return (

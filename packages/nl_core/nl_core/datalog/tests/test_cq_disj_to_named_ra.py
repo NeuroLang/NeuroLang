@@ -1,4 +1,4 @@
-from operator import add, contains, eq, gt, mul, not_
+from operator import add, contains, eq, gt, mul, ne, not_
 from typing import AbstractSet, Callable, Tuple
 
 import numpy
@@ -8,7 +8,7 @@ from nl_expr import exceptions
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic import FALSE, TRUE, Disjunction, ExistentialPredicate
 from ...relational_algebra import (
     ColumnInt,
     ColumnStr,
@@ -485,6 +485,34 @@ def test_second_equality_on_computed_join_column_is_selection():
             v_trans,
         ),
         C_(eq)(cs_i, C_(mul)(cs_di, C_(2))),
+    )
+
+
+def test_column_computed_from_two_relations_joins_them():
+    """`p(a), q(b), x == a + 1, x == b * 2` joins on `x`, computed in each,
+    instead of comparing the two values in the product of p and q."""
+    a, b, x = S_("a"), S_("b"), S_("x")
+    cs_a, cs_b, cs_x = (C_(ColumnStr(name)) for name in "abx")
+
+    res = TranslateToNamedRA().walk(Conjunction((
+        S_("p")(a), S_("q")(b),
+        C_(eq)(x, C_(add)(a, C_(1))), C_(eq)(x, C_(mul)(b, C_(2))),
+    )))
+
+    def extended(symbol, column, expression):
+        return ExtendedProjection(
+            NameColumns(
+                Projection(S_(symbol), (C_(ColumnInt(0)),)), (column,)
+            ),
+            (
+                FunctionApplicationListMember(expression, cs_x),
+                FunctionApplicationListMember(column, column),
+            ),
+        )
+
+    assert res == NaturalJoin(
+        extended("q", cs_b, C_(mul)(cs_b, C_(2))),
+        extended("p", cs_a, C_(add)(cs_a, C_(1))),
     )
 
 
@@ -1306,3 +1334,13 @@ def test_conjunction_of_atoms_sharing_nothing_with_the_last_is_a_flat_join(
             TranslateToNamedRA().walk(Conjunction(atoms))
         )
     )
+
+
+def test_comparisons_of_constants_in_a_conjunction():
+    atom = S_("R")(S_("x"))
+    for comparison, truth in (
+        (C_(ne)(C_("a"), C_("b")), TRUE),
+        (C_(ne)(C_("a"), C_("a")), FALSE),
+    ):
+        result = TranslateToNamedRA().walk(Conjunction((atom, comparison)))
+        assert result == TranslateToNamedRA().walk(Conjunction((atom, truth)))

@@ -126,6 +126,24 @@ class IncompatibleJoinColumnsError(RelationalAlgebraError):
         )
 
 
+class IncompatibleUnionColumnsError(RelationalAlgebraError):
+    """
+    A column of a union holds text in one set and numbers in the other,
+    as where the rules of a predicate give an argument values of both
+    kinds.
+    """
+
+    def __init__(self, column, type_a, type_b):
+        super().__init__(
+            f"Cannot unite the column '{column}': one relation holds text "
+            f"and the other numbers (types {type_a} and {type_b}), and a "
+            "column of a union holds only one of the two. Check that the "
+            "rules of a predicate give each argument values of one kind, "
+            "the constants of their heads and the types of their data "
+            "included (the identifier '1' is not the number 1)."
+        )
+
+
 class RelationalAlgebraNotImplementedError(
     RelationalAlgebraError, NotImplementedError
 ):
@@ -161,6 +179,25 @@ class SymbolNotFoundError(NeuroLangException):
     )
 
 
+class LostPredicateError(SymbolNotFoundError):
+    """
+    A rewriting of the engine left *rule* with a predicate of the engine's
+    own that has no definition: an error of NeuroLang, not of the program.
+    """
+
+    suggestion = (
+        "This is an error of NeuroLang, not of the program: please report "
+        "it, with the program."
+    )
+
+    def __init__(self, rule):
+        self.rule = rule
+        super().__init__(
+            "NeuroLang rewrote the program and lost the definition of a "
+            f"predicate of its own, in the rule: {rule}"
+        )
+
+
 class RuleNotFoundError(NeuroLangException):
     pass
 
@@ -181,6 +218,10 @@ class UnsupportedQueryError(NeuroLangException):
 
 class UnsupportedSolverError(NeuroLangException):
     pass
+
+
+class RecursiveProgramError(UnsupportedProgramError, UnsupportedSolverError):
+    """A query depends on a recursive predicate, which cannot be flattened."""
 
 
 class ProtectedKeywordError(NeuroLangException):
