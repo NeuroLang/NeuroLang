@@ -66,6 +66,8 @@ Unreleased
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
+- A constraint with an expression inside an atom, as ``n(x, x + 1)``, raised
+  ``KeyError``: it is now refused with a message.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
 - An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave

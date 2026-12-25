@@ -402,6 +402,14 @@ def test_tuple_pattern_in_a_constraint_is_refused():
             nl.add_constraint(e.t((e.x, "b")), e.g(e.x))
 
 
+def test_expression_in_an_atom_of_a_constraint_is_refused():
+    nl = engine_with_tuples()
+
+    with pytest.raises(ForbiddenExpressionError, match="constraint"):
+        with nl.environment as e:
+            nl.add_constraint(e.c(e.x, e.x + "b"), e.g(e.x))
+
+
 def test_tuple_pattern_in_a_query_through_a_rule():
     """With a constraint, a conjunction is queried through a fresh rule."""
     nl = engine_with_tuples()
