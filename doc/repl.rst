@@ -341,10 +341,21 @@ Results
 In the browser the graph, the plans and the code are linked: a node of the
 graph (or the plan of its rule) selects its rule in the query box, and the
 caret in a rule of the box selects its node and plans.
-Under an answer of the assistant, the *Summary* lists the rules of the query
-in words (the comment line above each, else how the graph says the rule
+Under an answer of the assistant, *In plain words* lists the rules of the
+query in words (the comment line above each, else how the graph says the rule
 combines its atoms); selecting one selects its rule in the box and its node in
-the graph.
+the graph, and selecting those marks it.
+The *Describe* button (``.describe``) does the same for any query, one the
+assistant did not write: it asks the assistant for the query in English and
+for a comment line on each rule, which it puts in the query box. Its summary
+is the query in English, which is why it has no *Reads back as* line.
+*Describe* describes what is in the query box, without running it
+(``.describe QUERY``), keeps the comment lines you wrote, and writes them
+only for the other rules; each sentence of the summary is a button that
+selects the rules it talks about in the box, the list and the graph.
+*In plain words* says it is written by the assistant, and can be wrong; if
+``.describe`` fails, the previous result stays where it was. In a script,
+``.describe`` takes the lines under it, up to the next dot-command, as its query.
 
 In the browser, the result is a table to sort, filter and download (CSV,
 TSV, or NIfTI for voxels), with tabs for the brain viewer and the graph.
@@ -385,7 +396,8 @@ The query assistant
 -------------------
 
 ``.ask QUESTION`` writes a query answering a question in English with a
-large language model, and ``.explain`` reads the last query in English; see
+large language model, ``.explain`` reads the last query in English, and
+``.describe`` also writes a comment line on each of its rules; see
 :doc:`query_assistant`. In a terminal, ``.ask`` needs the ``llm`` extra and
 the key of a provider, which :ref:`install-llm` sets up and ``.llm`` checks.
 In the browser, the box above the code takes the
@@ -479,7 +491,7 @@ Every command
      - the program as rewritten for the solver, and its relational algebra
        plans (see :ref:`appendix-b-datalog`)
      - both
-   * - ``.ask``, ``.explain``, ``.llm``, ``.rate``, ``.refine``
+   * - ``.ask``, ``.explain``, ``.describe``, ``.llm``, ``.rate``, ``.refine``
      - the query assistant (see :doc:`query_assistant`)
      - both
    * - ``.transcript PATH``

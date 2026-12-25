@@ -72,6 +72,10 @@ test("the notes of the rules the graph sends are taken from a frame of the page 
   assert.equal(sent(frame.contentWindow, { type: "other", notes }), null);
 });
 
+test("a message selects the node of one predicate, or those of several", () => {
+  assert.deepEqual(selectMessage(["a", "b"]), { type: "neurolang-select", ids: ["a", "b"] });
+});
+
 test("a plan asks the page to be scrolled to where it starts", async () => {
   const { shownPlace } = await import("../../../../../../../doc/_static/repl/frames.js");
   const frame = { contentWindow: {} };
