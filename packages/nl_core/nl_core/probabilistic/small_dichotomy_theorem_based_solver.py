@@ -38,6 +38,7 @@ from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     Implication,
@@ -69,6 +70,7 @@ from .query_resolution import (
     generate_provenance_query_solver,
     lift_solve_marg_query,
     compute_projections_needed_to_reintroduce_head_terms,
+    certain_succ_answer,
     empty_succ_answer
 )
 from .shattering import shatter_constants
@@ -173,6 +175,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
     ):
         return empty_succ_answer(query)
+    if flat_query_body == TRUE:
+        return certain_succ_answer()
 
     if isinstance(flat_query_body, Conjunction):
         flat_query_body = remove_conjunction_duplicates(flat_query_body)
