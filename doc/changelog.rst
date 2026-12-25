@@ -43,6 +43,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
 - The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
   ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
   it wrote their internal representation.
