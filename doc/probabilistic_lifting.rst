@@ -387,8 +387,11 @@ reused between queries.
 The default SDDs number the choice facts first, in the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
-which is how the SDD manager of ProbLog 2 (``problog/sdd_formula.py``) adds
-each variable after the last, a right-linear layout. That layout is cheap for
+a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
+manager with all its variables at once (``sdd_formula.build_sdd`` sets
+``init_varcount`` to the number of atoms, ``SDDManager.__init__`` calls
+``SddManager(var_count=...)``), under the balanced vtree of the SDD library,
+and does not call ``add_var_after_last``. That layout is cheap for
 the long chains of facts of a recursion, as the diagram of a derivation along
 a chain follows the order of the chain. It makes a long choice quadratic, as
 the formula of its :math:`k`-th option is the negation of all the options
