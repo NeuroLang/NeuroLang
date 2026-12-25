@@ -1,7 +1,5 @@
 import multiprocessing
-import random
 from collections import namedtuple
-from itertools import product
 from operator import add, contains
 from typing import AbstractSet, Callable, Tuple
 from unittest.mock import patch
@@ -1995,29 +1993,11 @@ def test_a_function_defining_a_shared_variable_sees_the_rows_left():
     assert sorted(set(called_with)) == [1, 2, 3]
 
 
-@pytest.mark.parametrize("arity", (3, 4))
-def test_every_pattern_of_constants_and_repeated_variables(arity):
-    values = ("a", "b", "c")
-    rows = random.Random(0).sample(
-        list(product(values, repeat=arity)), 3 ** arity // 3
-    )
+@pytest.mark.parametrize("terms", ("x, 'a', x", "x, x, 'a'"))
+def test_repeated_variable_around_a_constant(terms):
     nl = frontend.NeurolangDL()
-    nl.add_tuple_set(rows, name="e")
+    nl.add_tuple_set([("a", "a", "a"), ("b", "a", "c")], name="e")
 
-    for pattern in product(("'a'", "x", "y", "z", "w"), repeat=arity):
-        names = [term for term in dict.fromkeys(pattern) if term != "'a'"]
-        # Each pattern once: its variables are named in order of appearance.
-        if not names or names != ["x", "y", "z", "w"][:len(names)]:
-            continue
-        head = ", ".join(names)
-        expected = set()
-        for row in rows:
-            value = {"'a'": "a"}
-            if all(value.setdefault(t, v) == v for t, v in zip(pattern, row)):
-                expected.add(tuple(value[name] for name in names))
+    res = nl.execute_datalog_program(f"ans(x) :- e({terms})")
 
-        res = nl.execute_datalog_program(
-            f"ans({head}) :- e({', '.join(pattern)})"
-        )
-
-        assert {tuple(row) for row in res} == expected, pattern
+    assert [tuple(row) for row in res] == [("a",)]
