@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import warnings
 
 import pytest
 
@@ -1380,3 +1381,21 @@ def test_an_allowed_folder_is_read_confined(monkeypatch, tmp_path):
     ))
     text = _said(session.repl(f".load {tmp_path / 'outside.csv'} x"))
     assert text.startswith("FAILED") and "--allow-dir" in text
+
+
+def test_a_variable_projected_in_several_brackets_is_noted_once(tmp_path):
+    def engine():
+        nl = _engine()
+        for name in ("seen", "found"):
+            nl.add_probabilistic_facts_from_tuples([(0.5, 1)], name=name)
+        return nl
+
+    session = McpSession("", engine, results_dir=tmp_path)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        text = _said(session.call(
+            "run_query",
+            query="ans(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v",
+        ))
+    assert [w for w in caught if "each its own" in str(w.message)] == []
+    assert text.count("project x, each its own") == 1
