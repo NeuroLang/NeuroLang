@@ -1,0 +1,9 @@
+# Amendment 24, written by amend24_causes.py: 35 wrong or missing NeuroLang answers, causes read by hand, post hoc
+ 23  language: the choice of one study is missing, no warning
+     one-0, one-1, one-2, one-4, one-5, one-6, one-7, any-0, any-3, any-5, any-6, both-0, both-1, both-3, both-5, both-6, onlyfirst-0, onlyfirst-2, onlyfirst-5, given-0, given-4, reverse-0, reverse-6
+  6  language: the population is in the event and not after //, no warning
+     any-1, onlyfirst-6, twoplus-1, expected-0, expected-3, expected-6
+  5  engine: a right program was refused, and the agent changed it
+     twoplus-3, twoplus-5, expected-1, expected-4, expected-7
+  1  documented: the variables of EXPECT without a group
+     expected-5
