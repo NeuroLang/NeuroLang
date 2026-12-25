@@ -25,7 +25,6 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import extract_logic_atoms
 from nl_expr.logic.transformations import (
-    convert_to_pnf_with_dnf_matrix,
     standardise_apart,
 )
 from nl_expr.utils.various import log_performance
@@ -67,6 +66,7 @@ from ..transforms import (
     add_existentials_except,
     check_lifting_budget,
     convert_rule_to_ucq,
+    convert_to_bounded_pnf_with_dnf_matrix,
     convert_to_dnf_existential_ucq,
     verify_the_expansion_is_bounded,
 )
@@ -451,7 +451,7 @@ def dalvi_suciu_lift(rule, symbol_table):
             connected_components, rap.Union, symbol_table
         )
 
-    rule_pdnf = convert_to_pnf_with_dnf_matrix(rule_dnf)
+    rule_pdnf = convert_to_bounded_pnf_with_dnf_matrix(rule_dnf)
     has_svs, plan = has_separator_variables(rule_pdnf, symbol_table)
     # Otherwise the rules below are tried on the query as it is.
     if has_svs and _package.is_pure_lifted_plan(plan):

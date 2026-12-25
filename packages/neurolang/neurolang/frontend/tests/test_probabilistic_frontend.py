@@ -16,6 +16,7 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
@@ -4486,3 +4487,74 @@ def test_disjunct_that_is_a_negation_alone(program, expected):
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
+
+
+def test_negation_of_a_union_of_many_conjunctions_is_answered():
+    """The negation of a union of n conjunctions of two atoms has a
+    disjunctive normal form of 2 ** n disjuncts, on which the lifted solver
+    did not finish."""
+    n = 12
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, "x", i) for i in range(n)], name="a"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "x", i) for i in range(n)], name="b"
+    )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(n))
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+    assert len(res) == 1
+
+
+def test_negation_of_a_union_of_many_projections_is_lifted():
+    """The checks of the query need no disjunctive normal form, of 2 ** 8
+    conjunctions here: the query is lifted, not declined."""
+    n = 8
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name, p in (("a", 0.3), ("b", 0.4)):
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, "x", "y", i) for i in range(n)], name=name
+        )
+    program = "\n".join(
+        f"h(x) :- a(x, y, {i}), b(x, y, {i})." for i in range(n)
+    )
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+
+
+def test_negation_of_a_union_is_declined_by_the_small_dichotomy_solver():
+    """It declines on the size of the normal form, without building it: a
+    union of 8 conjunctions of 2 atoms negates into 256 disjuncts."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            small_dichotomy_theorem_based_solver.solve_succ_query,
+        ),
+        probabilistic_marg_solvers=(
+            small_dichotomy_theorem_based_solver.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name in ("a", "b"):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.3, "x", i) for i in range(8)], name=name
+        )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(8))
+
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        nl.execute_datalog_program(
+            program + "\nans(x, PROB) :- t(x), ~h(x)"
+        )

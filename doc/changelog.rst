@@ -83,6 +83,9 @@ Unreleased
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
