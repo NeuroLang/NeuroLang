@@ -251,9 +251,9 @@ def _check_tuple_prob_unicity(pred_symb, ra_set):
             length,
             f"`{pred_symb.name}` has the tuple {repeated} with several "
             f"probabilities ({n_repeated_tuples} tuple repetitions, out of "
-            f"{length} total tuples). If a rule gives several probabilities "
-            "to the same tuple, you might want to consider aggregating them "
-            "by taking their maximum or average, or, in a choice, their sum.",
+            f"{length} total tuples). If a rule gives them, aggregate them "
+            "in its head: max(w) or mean(w) for a probability w, sum(w) in "
+            "a choice.",
         )
 
 
