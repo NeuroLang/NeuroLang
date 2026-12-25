@@ -226,7 +226,7 @@ and queried:
 text syntax; ``with nl.scope as e:`` writes rules that are forgotten at the
 end of the block.
 
-``nl.expect(f, event, result)`` is the ``EXPECT[f | event] = result`` of the
+``nl.expect(f, event, result)`` is the ``EXPECT[f // event] = result`` of the
 text syntax (:doc:`tutorial_datalog`, 5.5), a conjunct of a rule's body, with
 ``known=`` for ``//`` and ``normalised=True`` for ``EXPECT_NORM``. The head
 of the rule is the one you write:
@@ -243,7 +243,7 @@ of the rule is the one you write:
 
 In the same way ``nl.prob(event, result)`` is ``PROB[event] = result``
 (``known=`` for ``//``), ``nl.prob_count(x, ">=", k, event, result)`` is
-``PROB[COUNT(x) >= k | event] = result`` and ``nl.rel_risk(event, given,
+``PROB[COUNT(x) >= k // event] = result`` and ``nl.rel_risk(event, given,
 result)`` is ``REL_RISK[event // given] = result``; they build the nodes
 the parser builds from the text:
 

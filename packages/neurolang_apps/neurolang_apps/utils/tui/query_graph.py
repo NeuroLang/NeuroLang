@@ -611,10 +611,15 @@ def _probability_text(rule) -> str:
     """Return ``PROB[body // condition]`` of a rule asking a probability."""
     body = rule.antecedent
     if isinstance(body, Condition):
-        return (
-            f"PROB[{_text(body.conditioned)} // {_text(body.conditioning)}]"
-        )
-    return f"PROB[{_text(body)}]"
+        return f"PROB[{_event(body.conditioned)} // " \
+            f"{_event(body.conditioning)}]"
+    return f"PROB[{_event(body)}]"
+
+
+def _event(formula) -> str:
+    """Return the text of *formula* in the brackets of a ``PROB``, where a
+    disjunction is in parentheses, as in a conjunction."""
+    return _text(Conjunction(_conjuncts(formula)))
 
 
 def _probabilistic(nodes: dict, edges: list) -> dict:

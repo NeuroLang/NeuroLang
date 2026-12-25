@@ -18,12 +18,13 @@ def test_the_defaults_are_those_of_the_documentation():
             "max_normal_form_clauses",
             "max_answer_variables_at_a_position", "max_copy_variables",
             "max_ranked_variables", "max_count_conjuncts", "max_unlifted_count",
+            "max_events_merged_by_pairs",
         )
     } == {
         "max_normal_form_clauses": 32,
         "max_answer_variables_at_a_position": 4, "max_copy_variables": 4,
         "max_ranked_variables": 2, "max_count_conjuncts": 200,
-        "max_unlifted_count": 4,
+        "max_unlifted_count": 4, "max_events_merged_by_pairs": 6,
     }
 
 
