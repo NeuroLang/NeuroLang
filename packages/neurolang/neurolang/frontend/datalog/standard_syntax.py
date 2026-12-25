@@ -165,18 +165,17 @@ predicate.2 : id_application
 // PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
 // least k values of x (any comparison)
 // "//" is the one separator of the probabilistic predicates, "|" being a
-// disjunction: a "|" after COUNT(x) >= k, or after f in EXPECT, is read to be
-// refused.
+// disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument (PROB_SEP | OR_SYMBOL) bracketed_conjunction "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument (PROB_SEP | OR_SYMBOL) bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
 
 // EXPECT[f // event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
 // EXPECT_NORM divides by the sum of their probabilities.
-expect_body_predicate : "EXPECT" "[" expect_function (PROB_SEP | OR_SYMBOL) bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function (PROB_SEP | OR_SYMBOL) bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_body_predicate : "EXPECT" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 
 // COUNT(x), the number of distinct values of x: the constant COUNT applied
 ?expect_function : argument | count_function
@@ -732,19 +731,10 @@ class DatalogTransformer(Transformer):
             )
         return COUNT(*ast[0])
 
-    def _refuse_bar(self, separator, example):
-        if separator.type == "OR_SYMBOL":
-            raise ParserError(
-                '"|" is a disjunction: the separator inside PROB and EXPECT '
-                f"is //, as in {example}",
-                line=separator.line, column=separator.column,
-            )
-
     def count_body_predicate(self, ast):
         # PROB[COUNT(x) θ k // event // known] = p
         #   → [COUNT(x), θ, k, SEP, event, SEP, known, p], SEP and known
         #   absent without the second "//"
-        self._refuse_bar(ast[3], "PROB[COUNT(x) >= 2 // a(x)] = p")
         return ProbabilityOfCount(
             Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4],
             ast[6] if len(ast) == 8 else TRUE, ast[-1]
@@ -759,8 +749,7 @@ class DatalogTransformer(Transformer):
         # EXPECT[f // event // known] = e → [f, SEP, event, SEP, known, e],
         # SEP and known None without "//". The anonymous variables of the
         # event are projected, as in a negation, and summed in none.
-        f, separator, event, _, known, result = ast
-        self._refuse_bar(separator, "EXPECT[x // a(x)] = e")
+        f, _, event, _, known, result = ast
         if extract_logic_free_variables(f) & self.anonymous:
             raise NeuroLangFrontendException(
                 "EXPECT[f // event]: an _ in f is a variable that the event "
