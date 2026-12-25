@@ -31,6 +31,7 @@ from .basic_representation import (
 from .expression_processing import extract_logic_free_variables
 from .range_restriction import (
     check_range_restriction,
+    is_negated_disjunction,
     unbound_head_variables_error,
 )
 
@@ -189,7 +190,7 @@ def is_conjunctive_negation(expression):
             ]
         elif isinstance(exp, Conjunction):
             stack += exp.formulas
-        elif isinstance(exp, Negation):
+        elif isinstance(exp, Negation) and not is_negated_disjunction(exp):
             stack.append(exp.formula)
         else:
             return False

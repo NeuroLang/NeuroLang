@@ -1,5 +1,7 @@
+import operator
 import weakref
 from collections import OrderedDict
+from functools import partial
 from operator import itemgetter
 from typing import Iterable, Callable, Dict, Union
 from uuid import uuid1
@@ -226,10 +228,11 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
-            col = True
-            for e, c in zip(element, self._container.items()):
-                col = col & (c[1] == e)
-            res = col.any()
+            # a callable element is a value here, not a predicate
+            res = self._selection_dict({
+                col: partial(operator.eq, value) if callable(value) else value
+                for col, value in zip(self._container, element)
+            }).any()
         return res
 
     @staticmethod
@@ -405,19 +408,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         Performs element-wise logical AND on the selection vector returned
         for each item in the select_criteria
         """
-        it = iter(select_criteria.items())
-        col, value = next(it)
-        if callable(value):
-            selector = self._container[col].apply(value)
-        else:
-            selector = self._container[col] == value
-        ix = selector
-        for col, value in it:
+        ix = True
+        for col, value in select_criteria.items():
+            if isinstance(value, tuple):
+                # == would compare its elements with the rows
+                value = partial(operator.eq, value)
             if callable(value):
                 selector = self._container[col].apply(value)
             else:
                 selector = self._container[col] == value
-            ix &= selector
+            ix = ix & selector
         return ix
 
     def selection_columns(self, select_criteria: Dict[int, int]):
