@@ -1953,6 +1953,51 @@ def test_aggregate_a_variable_of_a_region_point(frontend_class):
     assert set(res.to_unnamed()) == {("A", 1), ("B", 2)}
 
 
+@pytest.mark.parametrize(
+    "frontend_class", [frontend.NeurolangDL, frontend.NeurolangPDL]
+)
+@pytest.mark.parametrize("body, expected", [
+    ("n(x, x + 1)", {1, 2}),
+    ("n(x + 1, x + 1), p(x)", {3}),
+    ("p(x), ~n(x, x + 1)", {3}),
+    ("p(x), (n(x, x + 2) | n(x + 1, x + 1))", {3}),
+    ("p(x), exists(y; n(y, x * y), (y > 1))", {1}),
+    ("p(x), odd(x + 1)", {2}),
+])
+def test_expression_inside_an_atom(frontend_class, body, expected):
+    nl = frontend_class()
+    nl.add_tuple_set([(1, 2), (2, 3), (4, 4)], name="n")
+    nl.add_tuple_set([(1,), (2,), (3,)], name="p")
+    nl.add_symbol(
+        lambda x: x % 2 == 1, name="odd", type_=Callable[[int], bool]
+    )
+
+    res = nl.execute_datalog_program(f"ans(x) :- {body}")
+
+    assert set(res.to_unnamed()) == {(x,) for x in expected}
+
+
+def test_expression_inside_an_atom_does_not_bind_its_variables():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, 2), (2, 3)], name="n")
+
+    with pytest.raises(NeuroLangException, match="x"):
+        nl.execute_datalog_program("ans(x) :- n(y, x + 1)")
+
+
+def test_probabilistic_query_of_a_function_of_a_constant():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 2)], name="n")
+    nl.add_symbol(lambda x: x + 1, name="f", type_=Callable[[int], int])
+
+    res = nl.execute_datalog_program("""
+    h(x, y) :- n(x, y).
+    ans(x) :- h(x, f(1))
+    """)
+
+    assert set(res.to_unnamed()) == {(1,), (3,)}
+
+
 @pytest.mark.parametrize("program, expected", [
     ("ans(z) :- r(x, y), (z == y + 'c')", {("ac",), ("bc",)}),
     ("ans(x) :- r(x, y), (y + 'c' == 'ac')", {(1,)}),
@@ -1991,3 +2036,13 @@ def test_a_function_defining_a_shared_variable_sees_the_rows_left():
 
     assert {tuple(row) for row in res} == {(2, 3)}
     assert sorted(set(called_with)) == [1, 2, 3]
+
+
+@pytest.mark.parametrize("terms", ("x, 'a', x", "x, x, 'a'"))
+def test_repeated_variable_around_a_constant(terms):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([("a", "a", "a"), ("b", "a", "c")], name="e")
+
+    res = nl.execute_datalog_program(f"ans(x) :- e({terms})")
+
+    assert [tuple(row) for row in res] == [("a",)]
