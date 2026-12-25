@@ -91,8 +91,7 @@ expressions : (expression)+
             | probabilistic_choice_rule
             | probabilistic_choice_fact
             | prob_head_rule
-            | marg_head_rule
-            | succ_head_rule
+            | refused_head_rule
             | statement
             | statement_function
             | command
@@ -113,7 +112,6 @@ IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 // PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
 // the body, PROB[pred] :- body // cond
 prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
-               | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body) -> refused_head_rule
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -212,9 +210,9 @@ SUCC_INNER : /[a-zA-Z_*+.,()&@\\/ \t-]+/
 PROB_SEP : "//"
 
 // MARG and SUCC head rules  —  refused: the error says what to write
-marg_head_rule : "MARG" "[" bracketed_conjunction "]" IMPLICATION (condition | body) -> refused_head_rule
-               | "MARG" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body) -> refused_head_rule
-succ_head_rule : "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body) -> refused_head_rule
+refused_head_rule : "MARG" "[" bracketed_conjunction (PROB_SEP bracketed_conjunction)? "]" IMPLICATION (condition | body)
+                  | "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
+                  | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 id_application : int_ext_identifier "(" [ arguments ] ")"
 
@@ -473,8 +471,8 @@ class DatalogTransformer(Transformer):
             "MARG[...], SUCC[...] and PROB[... // ...] cannot be the head of "
             "a rule: write PROB[h(x)] :- p(x) and, for a conditional "
             "probability, PROB[h(x)] :- p(x) // q(x), which is "
-            "h(x, PROB(x)) :- p(x) // q(x); several atoms on a side of // go "
-            "in parentheses",
+            "h(x, PROB(x)) :- p(x) // q(x); write one rule for each atom of "
+            "the head, and put several atoms on a side of // in parentheses",
             line=ast[1].line, column=ast[1].column,
         )
 
