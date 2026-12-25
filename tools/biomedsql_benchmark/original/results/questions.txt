@@ -1,0 +1,51 @@
+# The authors' test sample (fetch_questions.py)
+source: https://huggingface.co/datasets/NIH-CARD/BiomedSQL/resolve/a017d4efce2a24f1296fba730524e86115872780/benchmark_data/dev_sample.csv
+revision: a017d4efce2a24f1296fba730524e86115872780
+sha256: ac1221d2e1cb7bce0aeb158c790ec24edb040f8bf9c51a3104b1baf13320a6d3
+questions: 546; templates: 38
+in B/items.json (removed): 2 Q16.716 (dev), Q23.1324 (dev)
+scored: 544 questions, 38 templates
+scored with an empty gold result: 104
+scored, by LIMIT: gold cut by its LIMIT (rows = LIMIT > 1): 32, LIMIT 1: 49
+scored, by table: ad_gwas: 32, ad_gwas+pd_gwas: 48, drug: 221, drug_indication: 66, pd_gwas: 64, smr: 113
+templates of B/items.json (all 40 of BiomedSQL) absent from the sample: Q26, Q71
+
+template  in sample  scored
+Q1               12      12
+Q2               16      16
+Q3               16      16
+Q4               12      12
+Q5               12      12
+Q6               16      16
+Q7                5       5
+Q9               16      16
+Q10              16      16
+Q11              16      16
+Q12              16      16
+Q14              16      16
+Q15              16      16
+Q16              14      13
+Q17              16      16
+Q19               1       1
+Q22               6       6
+Q23              16      15
+Q25              16      16
+Q34              16      16
+Q35              16      16
+Q36              16      16
+Q38              16      16
+Q40              16      16
+Q42              16      16
+Q45              16      16
+Q49              16      16
+Q50              16      16
+Q52              16      16
+Q55              16      16
+Q58              16      16
+Q59              16      16
+Q61              16      16
+Q63              16      16
+Q65              16      16
+Q67              16      16
+Q69              16      16
+Q80               4       4
