@@ -261,8 +261,9 @@ both strings and numbers (see Part 8 for more comparisons).
 2.6 Comments and Documentation
 -------------------------------
 
-A ``%`` starts a comment, to the end of the line, unless it is in a string
-or an IRI.  A block of lines starting with ``%%`` right before a rule or a
+A ``%`` starts a comment, to the end of the line, unless it is in a string,
+an IRI or a name in backticks.
+A block of lines starting with ``%%`` right before a rule or a
 fact documents its predicate.  Its first line may give the signature of the
 predicate, the names of its arguments and, after a ``:``, their sorts; the
 other lines are its description:
@@ -717,9 +718,8 @@ the variables it binds are projected, the others are those of the answer.
 5.4 SUCC — Success Probability
 -------------------------------
 
-The parser accepts ``SUCC[...] = p`` (and ``SUCC[...] :- body``) for
-compatibility, but these atoms are currently discarded before execution.
-Use ``PROB`` instead.
+The parser accepts ``SUCC[...] = p`` in a rule body for compatibility, but
+these atoms are currently discarded before execution. Use ``PROB`` instead.
 
 
 5.5 EXPECT — Expected Values

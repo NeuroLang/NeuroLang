@@ -46,6 +46,10 @@ Unreleased
   Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
   is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
   ``-(x + 1)``.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
 **Bug fixes:**
 
@@ -105,6 +109,12 @@ Unreleased
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
+- ``AGGREGATE[g](body @ f(x)) = n`` groups by ``g`` also when the head does
+  not have it, and a constant result, as ``= 3``, selects the groups; both
+  were ignored. A variable of the brackets that the body does not bind is
+  refused, as is one of the head that is neither in the brackets nor the
+  result, which was added to the groups, and a computed result, as
+  ``= n + 1``.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A tuple of constants was compared element by element with the rows of a
@@ -137,9 +147,15 @@ Unreleased
 
 - A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
   text with a new line failed.
+- A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
+  a comment, and the program did not parse.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
+  failed with an ``AttributeError``: the answer has a column with it.
+- A constant beside ``PROB`` in the head of a rule or a query, as
+  ``ans('a', PROB) :- p('a')``, was refused.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
