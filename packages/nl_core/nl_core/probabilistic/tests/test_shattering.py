@@ -1,13 +1,18 @@
 import operator
 from typing import AbstractSet
 
-from pytest import fixture
+from pytest import fixture, mark
 
 from ...datalog.expression_processing import extract_logic_atoms
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
 from ...datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction, ExistentialPredicate, Negation
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Negation,
+)
 from ...relational_algebra import Projection, Selection, int2columnint_constant
 from ...relational_algebra.optimisers import (
     PushUnnamedSelectionsUp,
@@ -17,6 +22,7 @@ from ...relational_algebra.relational_algebra import RelationalAlgebraSolver
 from ..shattering import (
     MAX_NESTED_CONDITIONS,
     RelationalAlgebraSelectionConjunction,
+    conditions_per_symbol,
     sets_per_symbol,
     shatter_constants
 )
@@ -338,3 +344,29 @@ def test_selection_conjunction_of_many_conditions_is_not_as_deep():
         else:
             leaves.append(e)
     assert leaves == list(conditions)
+
+
+@mark.parametrize("negated", (False, True))
+def test_inequalities_of_nested_disjunctions(negated):
+    """A comparison is of the atoms conjoined with it, as in the disjunctive
+    normal form, and not of those of the other disjuncts."""
+    x, y = Symbol("x"), Symbol("y")
+    P, Q, R, S = (Symbol(name) for name in "PQRS")
+    ne = Constant(operator.ne)
+    a, b = Constant("a"), Constant("b")
+    query = Conjunction((
+        P(x),
+        Disjunction((
+            Conjunction((ne(x, a), Q(x))),
+            Conjunction((R(y), Disjunction((ne(y, b), S(y))))),
+        )),
+    ))
+    if negated:
+        query = Negation(Negation(query))
+    conditions, _ = conditions_per_symbol(query)
+    zero = int2columnint_constant(0)
+    assert {k: v for k, v in conditions.items() if v} == {
+        P: {ne(zero, a)},
+        Q: {ne(zero, a)},
+        R: {ne(zero, b)},
+    }

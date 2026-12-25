@@ -16,6 +16,7 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
@@ -2997,6 +2998,97 @@ def test_negated_atom_with_an_existential_variable(solver, head, answers):
     assert got == pytest.approx(expected)
 
 
+def _some_s(world, x):
+    return any((s, x) not in world["n"] for (s,) in world["k"])
+
+
+@pytest.mark.parametrize("certain", ["k", "k t tc", ""])
+@pytest.mark.parametrize("program, answers", [
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s)",
+     lambda w: {(x,) for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(PROB) :- t(x), k(s), ~n(s, x)",
+     lambda w: {() for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~exists(s; k(s), ~n(s, x))",
+     lambda w: {(x,) for (x,) in w["t"] if not _some_s(w, x)}),
+    ("ans(x, PROB) :- tc(x, 1), ~n(s, x), k(s)",
+     lambda w: {(x,) for x, c in w["tc"] if c == 1 and _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s), (x != 'b')",
+     lambda w: {(x,) for (x,) in w["t"] if x != "b" and _some_s(w, x)}),
+    ("ans(x, y, PROB) :- e(x, x, y), k(s), ~n(s, y)",
+     lambda w: {(x, y) for x, z, y in w["e"] if x == z and _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, y), ~exists(s; k(s), ~n(s, y))",
+     lambda w: {(x,) for x, z, y in w["e"] if x == z and not _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, x), k(s), ~n(s, x)",
+     lambda w: {(x,) for x, y, z in w["e"] if x == y == z and _some_s(w, x)}),
+    ("ans(u, PROB) :- e('b', 'b', u), k(s), ~n(s, u)",
+     lambda w: {(z,) for x, y, z in w["e"]
+                if x == y == "b" and _some_s(w, z)}),
+    ("ans(x, p) :- PROB[COUNT(s) >= 2 | t(x), k(s), ~n(s, x)] = p",
+     lambda w: {(x,) for (x,) in w["t"]
+                if sum((s, x) not in w["n"] for (s,) in w["k"]) >= 2}),
+])
+def test_negated_variable_bound_outside_the_negation(
+    program, answers, certain
+):
+    """Only an atom outside of the negation, or of its conjunction, has a
+    variable of the negation."""
+    relations = {
+        "t": [(.5, "a"), (.3, "b"), (.9, "c")],
+        "tc": [(.5, "a", 1), (.3, "b", 1), (.9, "c", 2)],
+        "e": [(.5, "a", "a", "b"), (.4, "a", "b", "b"), (.7, "b", "b", "c"),
+              (.6, "c", "c", "c")],
+        "n": [(.5, 2, "b"), (.4, 3, "b"), (.2, 2, "c"), (.7, 2, "d")],
+        "k": [(.6, 2), (.3, 3), (.8, 4)],
+    }
+    facts, sets = {}, {}
+    for name, rows in relations.items():
+        if f"{name}(" in program:
+            if name in certain.split():
+                sets[name] = {tuple(t) for _, *t in rows}
+            else:
+                facts[name] = rows
+    expected = {}
+    for world, probability in _possible_worlds(facts):
+        for answer in answers({**world, **sets}):
+            expected[answer] = expected.get(answer, 0) + probability
+
+    # Not liftable when all the relations are uncertain.
+    declined = not certain and (
+        program.startswith("ans(PROB)") or "e(x, x, y), ~exists" in program
+    )
+    for solver in ("default", "lift"):
+        nl = NeurolangPDL(**_solvers_by_name()[solver])
+        for name, rows in facts.items():
+            nl.add_probabilistic_facts_from_tuples(rows, name=name)
+        for name, rows in sets.items():
+            nl.add_tuple_set(rows, name=name)
+        if solver == "lift" and declined:
+            with pytest.raises(NonLiftableException):
+                nl.execute_datalog_program(program)
+            continue
+        res = nl.execute_datalog_program(program)
+        assert {
+            row[:-1]: row[-1] for row in map(tuple, res) if row[-1] > 0
+        } == pytest.approx(expected)
+
+
+def test_separator_projection_declines_unbound_negation():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.6, "c", "a"), (.3, "b", "a"), (.2, "d", "a")], name="ea"
+    )
+    nl.add_tuple_set([("c", 1)], name="kss")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- r(x), "
+        "~exists(y; ea(y, 'a'), ~kss(y, x), (y != 'b'))"
+    )
+
+    assert_almost_equal(res, {(1, .5 * .8), (2, .4 * .4 * .8)})
+    assert len(res) == 2
+
+
 def test_atom_with_more_arguments_than_columns_in_probabilistic_rule():
     """
     A probabilistic relation used with more arguments than its columns
@@ -4113,6 +4205,20 @@ def test_quantified_variables_of_a_false_disjunct(solver):
     assert_almost_equal(res, {(1, .5), (2, .4)})
 
 
+def test_quantifier_left_without_its_variable():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+
+    res = nl.execute_datalog_program(
+        "h1() :- exists(n1; t(n1), (u != n1)), t(u).\n"
+        "h1() :- t(u), ~t(u).\n"
+        "ans(PROB) :- ~h1()."
+    )
+
+    assert_almost_equal(res, {(1 - .5 * .4,)})
+    assert len(res) == 1
+
+
 @pytest.mark.parametrize("probabilistic", [False, True])
 def test_constant_before_a_repeated_variable(probabilistic):
     """The probabilistic query goes to model counting: the lifted solvers
@@ -4136,6 +4242,21 @@ def test_constant_before_a_repeated_variable(probabilistic):
     res = nl.execute_datalog_program(program)
 
     assert [tuple(row) for row in res] == expected
+
+
+def test_expression_inside_a_probabilistic_atom_is_lifted():
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 1, 2), (0.4, 2, 4), (0.3, 3, 4)], name="r"
+    )
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- r(x, x + 1)")
+
+    assert_almost_equal(res, {(1, 0.5), (3, 0.3)})
+    assert len(res) == 2
 
 
 @pytest.mark.parametrize(
@@ -4169,6 +4290,35 @@ def test_impossible_condition_gives_no_row(program, solver):
     res = nl.execute_datalog_program(program)
 
     assert len(res) == 0
+
+
+@pytest.mark.parametrize(
+    "solver",
+    [None, dalvi_suciu_lift, small_dichotomy_theorem_based_solver],
+    ids=["default", "lifted", "dichotomy"],
+)
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- kn(1)", {(1.,)}),
+        ("ans(PROB) :- kn(1) | r('a')", {(1.,)}),
+        ("ans(x, PROB) :- r(x) // kn(1)", {("a", .5), ("b", .4)}),
+        ("ans(x, p) :- PROB[r(x) // kn(1)] = p", {("a", .5), ("b", .4)}),
+    ],
+)
+def test_query_that_is_true_in_every_world(program, expected, solver):
+    solvers = {} if solver is None else dict(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+    nl.add_tuple_set([(1,)], name="kn")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
 
 
 @pytest.mark.parametrize(
@@ -4428,3 +4578,74 @@ def test_disjunct_that_is_a_negation_alone(program, expected):
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
+
+
+def test_negation_of_a_union_of_many_conjunctions_is_answered():
+    """The negation of a union of n conjunctions of two atoms has a
+    disjunctive normal form of 2 ** n disjuncts, on which the lifted solver
+    did not finish."""
+    n = 12
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.3, "x", i) for i in range(n)], name="a"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.4, "x", i) for i in range(n)], name="b"
+    )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(n))
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+    assert len(res) == 1
+
+
+def test_negation_of_a_union_of_many_projections_is_lifted():
+    """The checks of the query need no disjunctive normal form, of 2 ** 8
+    conjunctions here: the query is lifted, not declined."""
+    n = 8
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name, p in (("a", 0.3), ("b", 0.4)):
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, "x", "y", i) for i in range(n)], name=name
+        )
+    program = "\n".join(
+        f"h(x) :- a(x, y, {i}), b(x, y, {i})." for i in range(n)
+    )
+
+    res = nl.execute_datalog_program(
+        program + "\nans(x, PROB) :- t(x), ~h(x)"
+    )
+
+    assert_almost_equal(res, {("x", 0.5 * (1 - 0.3 * 0.4) ** n)})
+
+
+def test_negation_of_a_union_is_declined_by_the_small_dichotomy_solver():
+    """It declines on the size of the normal form, without building it: a
+    union of 8 conjunctions of 2 atoms negates into 256 disjuncts."""
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            small_dichotomy_theorem_based_solver.solve_succ_query,
+        ),
+        probabilistic_marg_solvers=(
+            small_dichotomy_theorem_based_solver.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, "x")], name="t")
+    for name in ("a", "b"):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.3, "x", i) for i in range(8)], name=name
+        )
+    program = "\n".join(f"h(x) :- a(x, {i}), b(x, {i})" for i in range(8))
+
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        nl.execute_datalog_program(
+            program + "\nans(x, PROB) :- t(x), ~h(x)"
+        )
