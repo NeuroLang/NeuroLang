@@ -2419,8 +2419,8 @@ class NeurolangPDL(QueryBuilderDatalog):
 
         The variables of *event* that occur elsewhere in the rule, in its
         head or in another atom, are grouped, one expectation per group;
-        the others are summed. Unlike the text form, the head is the one
-        written: *result* does not join it.
+        the others are summed. *result* is a column only if the head
+        lists it.
 
         Parameters
         ----------

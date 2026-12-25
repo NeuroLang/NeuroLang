@@ -17,8 +17,22 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Breaking changes:**
+
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+
 **Bug fixes:**
 
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A probabilistic query over a rule with a disjunct that is always false,
@@ -43,6 +57,10 @@ Unreleased
   was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -57,6 +75,12 @@ Unreleased
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
+- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
+
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.
@@ -977,6 +1001,17 @@ Unreleased
   ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
   show-ra shows the solver of each query.
 
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
+
 - XRewrite tests a new rewriting for containment (#1642) only against the
   queries found whose predicates all occur in it, looked up by predicate:
   the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
@@ -1227,6 +1262,17 @@ Unreleased
   the probabilistic predicates builds no constant.
 
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other, as where the rules of a
+  predicate give an argument ``'A'`` and ``1``, raises an
+  ``IncompatibleUnionColumnsError``, as their join raises an
+  ``IncompatibleJoinColumnsError``: the union of named sets turned the
+  numbers into text and that of unnamed sets raised a ``ValueError``.
 
 - The REPL no longer runs in the browser, on Pyodide: the Python of a server
   answers the page, as ``neurolang-repl-serve --local`` did, and the public

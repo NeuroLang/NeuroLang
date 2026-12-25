@@ -15,6 +15,7 @@ from nl_core.datalog.expression_processing import (
     conjunction_needs_reordering,
     extract_logic_atoms,
     extract_logic_free_variables,
+    is_finite_set,
     order_conjunction_by_shared_variables,
 )
 from nl_core.datalog.expressions import (
@@ -45,8 +46,10 @@ from nl_expr.logic import (
 from nl_expr.logic.transformations import ExtractBoundVariables
 from ..keywords import COUNT
 from nl_core.probabilistic.expressions import (
+    CONDITION_ADORNMENT,
     PROB,
     Condition,
+    EventStatistic,
     Expectation,
     ProbabilisticFact,
     ProbabilisticChoice,
@@ -527,8 +530,9 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     The rules of *implication* whose body has conjuncts of *node_class*
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
-    aggregations included, and in the atoms of the body), and the rule
-    with the atom ``rules_of`` gives in its place; walked by *walker*.
+    aggregations included, in the atoms of the body and as the result of
+    a statistic), and the rule with the atom ``rules_of`` gives in its
+    place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
@@ -539,6 +543,10 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         if isinstance(atom, FunctionApplication)
         for arg in atom.args
         if isinstance(arg, Symbol)
+    } | {
+        f.result
+        for f in formulas
+        if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
     }
     rules, atoms = [], []
     for node in formulas:
@@ -593,7 +601,8 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
 
     def probability(j):
         if j > max_unlifted and any(
-            isinstance(f, Disjunction) for f in extract_conjuncts(event)
+            isinstance(f, Disjunction) and not is_finite_set(f)
+            for f in extract_conjuncts(event)
         ):
             raise NeuroLangFrontendException(
                 f"COUNT up to {j} values of a disjunction: the lifted "
@@ -607,6 +616,11 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
                 f"conjuncts, more than the {max_conjuncts} that "
                 "the lifting handles"
             )
+        if j == 0:
+            certain = Symbol.fresh()
+            if known is None:
+                return certain, Implication(certain(Constant(1.0)), TRUE)
+            return probability_rule(group, known, known)
         copies, xs = [event], [x]
         for _ in range(j - 1):
             renames = {v: Symbol.fresh() for v in {x} | projected}
@@ -620,19 +634,19 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
             group, body, TRUE if known is None else known
         )
 
-    probabilities = {
-        j: probability(j) for j in {j for _, j in terms} | {1}
-        if j >= 1 and (j > 1 or any(j == 0 for _, j in terms) or
-                       len(terms) > 1 or terms[0][1] == 1)
-    }
+    # the groups are those with a row of the event; without a group, the
+    # worlds without a row count too
+    first = 1 if group else 0
+    probabilities = {j: probability(j) for j in {
+        max(j, first) for _, j in terms
+    }}
     if len(terms) == 1 and terms[0][1] >= 1:
         pa, rule = probabilities[terms[0][1]]
         return [rule], pa(*group, result_var)
-    anchor = probabilities[1][0]
     weight = Symbol.fresh()
     sources = []
     for sign, j in terms:
-        source = probabilities[j][0] if j >= 1 else anchor
+        source = probabilities[max(j, first)][0]
         sources.append((
             (source(*group, weight),),
             Constant(mul)(Constant(float(sign)), weight) if j >= 1
@@ -1101,7 +1115,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         new_denum_prob_arg = ProbabilisticQuery(PROB, tuple(new_denum_args))
         new_denum_args.add(new_denum_prob_arg)
         denum_head = AdornedSymbol(
-            impl.consequent.functor, "cond_den", None
+            impl.consequent.functor, CONDITION_ADORNMENT, None
         )(*new_denum_args)
         new_denum = self.walk(
             Implication(denum_head, right)
