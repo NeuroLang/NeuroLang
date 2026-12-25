@@ -111,8 +111,8 @@ rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule
-prob_head_rule : "PROB" "[" predicate "]" IMPLICATION (condition | body)
-               | "PROB" "[" predicate PROB_SEP body "]" IMPLICATION (condition | body)
+prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
+               | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -162,19 +162,20 @@ predicate.2 : id_application
           | succ_body_predicate
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
-// PROB[COUNT(x) >= k | event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison); "|" is also a disjunction in the event
+// PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
+// least k values of x (any comparison)
+// "//" is the one separator of the probabilistic predicates, "|" being a
+// disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
 
-// EXPECT[f | event] = e  —  the expected value of f summed over the answers
-// of the event, EXPECT[f | event // knowing] = e conditioned as PROB is;
-// EXPECT_NORM divides by the sum of their probabilities. The "|" after f is
-// that of a disjunction in the event.
-expect_body_predicate : "EXPECT" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+// EXPECT[f // event] = e  —  the expected value of f summed over the answers
+// of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
+// EXPECT_NORM divides by the sum of their probabilities.
+expect_body_predicate : "EXPECT" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 
 // COUNT(x), the number of distinct values of x: the constant COUNT applied
 ?expect_function : argument | count_function
@@ -183,10 +184,13 @@ count_function : "COUNT" "(" arguments ")"
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
 rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
+                        | "REL_RISK" "[" bare_disjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
-// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p
-?bracketed_conjunction : disjunction
+// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p. A
+// disjunction must be, PROB[(a(x) | b(x))] = p: "|" also reads as "given"
+?bracketed_conjunction : conjunction | bare_disjunction
+bare_disjunction : conjunction (OR_SYMBOL conjunction)+
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
 // RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
@@ -635,7 +639,7 @@ class DatalogTransformer(Transformer):
             if any(isinstance(f, Expectation) for f in regular):
                 raise NeuroLangFrontendException(
                     "EXPECT cannot be inside an AGGREGATE: compute it in a "
-                    "rule of its own, m(g, e) :- EXPECT[x | a(g, x)] = e, "
+                    "rule of its own, m(g, e) :- EXPECT[x // a(g, x)] = e, "
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
@@ -689,9 +693,18 @@ class DatalogTransformer(Transformer):
             raise NeuroLangFrontendException(
                 "EXPECT cannot be inside PROB or MARG, which take a "
                 "probabilistic event: compute the expectation in a rule of "
-                "its own, m(e) :- EXPECT[x | a(x)] = e, and use m in the "
+                "its own, m(e) :- EXPECT[x // a(x)] = e, and use m in the "
                 "rule."
             )
+
+    def bare_disjunction(self, ast):
+        raise ParserError(
+            "a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK "
+            "goes in parentheses in a rule body, as in "
+            "PROB[(a(x) | b(x))] = p, and is not supported in a rule head; a "
+            "condition is written with //, as in PROB[a(x) // b(x)] = p",
+            line=ast[1].line, column=ast[1].column,
+        )
 
     def prob_body_predicate(self, ast):
         # PROB[pred] = var              → ast = [predicate, argument] (2 elements)
@@ -719,8 +732,9 @@ class DatalogTransformer(Transformer):
         return COUNT(*ast[0])
 
     def count_body_predicate(self, ast):
-        # PROB[COUNT(x) θ k | event] = p            → [COUNT(x), θ, k, OR, event, p]
-        # PROB[COUNT(x) θ k | event // known] = p   → [COUNT(x), θ, k, OR, event, SEP, known, p]
+        # PROB[COUNT(x) θ k // event // known] = p
+        #   → [COUNT(x), θ, k, SEP, event, SEP, known, p], SEP and known
+        #   absent without the second "//"
         return ProbabilityOfCount(
             Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4],
             ast[6] if len(ast) == 8 else TRUE, ast[-1]
@@ -732,15 +746,15 @@ class DatalogTransformer(Transformer):
         return RelativeRisk(ast[0], ast[2], ast[3])
 
     def expect_body_predicate(self, ast, normalised=False):
-        # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
+        # EXPECT[f // event // known] = e → [f, SEP, event, SEP, known, e],
         # SEP and known None without "//". The anonymous variables of the
         # event are projected, as in a negation, and summed in none.
         f, _, event, _, known, result = ast
         if extract_logic_free_variables(f) & self.anonymous:
             raise NeuroLangFrontendException(
-                "EXPECT[f | event]: an _ in f is a variable that the event "
+                "EXPECT[f // event]: an _ in f is a variable that the event "
                 "cannot bind; name it in the event and in f, as in "
-                "EXPECT[v | a(x, v)]"
+                "EXPECT[v // a(x, v)]"
             )
         return expectation(
             f, self._hide_anonymous(event), result, known,

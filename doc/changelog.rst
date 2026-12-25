@@ -32,10 +32,24 @@ Unreleased
   merge. A program that reads the result must list it in the head. An aggregate
   in a head no longer also groups by the result. With the Python builder,
   a result read by another event is now grouped on.
+- A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
+  ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
+  parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
+  could be read as a condition, is refused; a condition is written
+  ``PROB[a(x) // b(x)]``.
+- ``//`` is the only separator inside the brackets of the probabilistic
+  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
+  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
+  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
+  ``COUNT(x) >= k`` is refused.
 
 **Bug fixes:**
 
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
+- ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
@@ -43,7 +57,7 @@ Unreleased
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.
-- ``PROB[COUNT(y) >= k | ...]`` over a disjunction guarded by an atom with
+- ``PROB[COUNT(y) >= k // ...]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
@@ -129,7 +143,7 @@ Unreleased
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
-- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+- ``PROB[COUNT(x) >= k // ...]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
@@ -543,7 +557,7 @@ Unreleased
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
-  (``_exclusive_disjuncts_plan``): ``PROB[c('F') | c('T')]`` and the marginal
+  (``_exclusive_disjuncts_plan``): ``PROB[(c('F') | c('T'))]`` and the marginal
   of a node of a Bayesian network written with one choice per row of each
   probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
   \mathrm{node}]`, were declined. On the 900 questions of the BLInD
@@ -1046,7 +1060,7 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
   genes. All of the events are still planned by inclusion–exclusion where it
   lifts them (at most 6 events), which is faster on many answers. For at most

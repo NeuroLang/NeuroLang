@@ -115,7 +115,7 @@ def test_at_least_k_of_the_events(k, seed):
     ))
     result = _solve(
         facts,
-        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} | chosen(g), ev(g)] = p.",
+        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} // chosen(g), ev(g)] = p.",
         CHOSEN
     )
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
@@ -128,7 +128,7 @@ def test_at_least_k_of_the_events(k, seed):
         lambda world, t: _tagged(world, "a", t) and _tagged(world, "b", t)
     ),
     (
-        "COUNT(g) >= 2 | chosen(g), ev(g, t)",
+        "COUNT(g) >= 2 // chosen(g), ev(g, t)",
         lambda world, t: sum(_tagged(world, g, t) for g in GENES[:2]) >= 2
     ),
 ])
@@ -192,13 +192,13 @@ def test_events_of_different_relations_with_other_variables(
 @pytest.mark.parametrize("program", [
     # another conjunct shares the rows
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g), dr(e)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g), dr(e)] = p.",
     # no variable is in every uncertain atom
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
     # nothing bounds the number of events
     "ev(g) :- te(d, g), dr(d).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // ev(g)] = p.",
 ])
 def test_declined(program):
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
@@ -235,7 +235,7 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     result = _solve(
         facts,
         f"ev(g) :- {body}.\n"
-        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
         {
             "chosen": [("a",), ("b",)], "kk": [("2",)],
             "bl": [("d1", "a")], "topic": [("t",), ("u",)],
@@ -297,13 +297,13 @@ def test_declined_above_the_configured_number_of_events(monkeypatch):
     with pytest.raises(NonLiftableException):
         _solve(
             facts, EVIDENCE +
-            "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.", CHOSEN
+            "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.", CHOSEN
         )
 
 
 @pytest.mark.parametrize("event", [
     ", ".join(f"ev('g{i}')" for i in range(12)),
-    "COUNT(g) >= 12 | chosen(g), ev(g)"
+    "COUNT(g) >= 12 // chosen(g), ev(g)"
 ])
 def test_many_events(event):
     """Twelve events in two datasets: P[all] is the sum on the sets of
@@ -327,7 +327,7 @@ def _rule_per_value(values, comparison, k):
     rules = "".join(
         f"v({c}) :- te(d{i}, {c}), dr(d{i}).\n" for i, c in enumerate(values)
     )
-    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p."
 
 
 def _rule_per_equality(values, comparison, k):
@@ -335,13 +335,13 @@ def _rule_per_equality(values, comparison, k):
         f"v(g{i}) :- te(d, g{i}), dr(d), (g{i} == {c}).\n"
         for i, c in enumerate(values)
     )
-    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p."
 
 
 def _disjunction_of_values(values, comparison, k):
     event = " | ".join(f"g == {c}" for c in values)
     return (
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | "
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // "
         f"te(d, g), dr(d), ({event})] = p."
     )
 
@@ -418,7 +418,7 @@ def test_count_of_listed_values_given_an_event():
         facts,
         "".join(
             f"v(h, '{g}') :- te(h, '{g}'), dr(h).\n" for g in GENES
-        ) + "ans(h, p) :- PROB[COUNT(g) >= 2 | v(h, g) // tg(h)] = p."
+        ) + "ans(h, p) :- PROB[COUNT(g) >= 2 // v(h, g) // tg(h)] = p."
     )
     assert result == pytest.approx({
         (d,): joint.get((d,), 0) / p for p, d in facts["tg"]
@@ -437,14 +437,14 @@ def test_rules_which_differ_in_more_than_a_constant():
         facts,
         "v('a') :- te('d1', 'a').\nv('b') :- rt('d3').\n"
         "v('b') :- te(d, 'a'), dr(d).\n"
-        "ans(p) :- PROB[COUNT(g) >= 2 | v(g)] = p."
+        "ans(p) :- PROB[COUNT(g) >= 2 // v(g)] = p."
     )
     assert result[()] == pytest.approx(expected[()])
 
 
 @pytest.mark.parametrize("event, holds", [
     ("v(g), tg(g)", lambda count: count >= 1),
-    ("COUNT(g) >= 2 | v(g), tg(g)", lambda count: count >= 2),
+    ("COUNT(g) >= 2 // v(g), tg(g)", lambda count: count >= 2),
 ])
 def test_values_lifted_only_apart(event, holds):
     """With one rule for both values these are refused: the rules as
@@ -480,7 +480,7 @@ def test_count_of_rules_with_a_negated_certain_relation(
         facts,
         "v('A') :- e(d, 'A'), r(d), ~b(d, 'A').\n"
         "v('B') :- e(d, 'B'), r(d), ~b(d, 'B').\n"
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p.",
         {"b": certain}, solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
@@ -503,7 +503,7 @@ def test_count_when_only_some_rules_merge(comparison, k, seed):
         facts,
         "v('a') :- te(d, 'a'), dr(d).\nv('b') :- te(d, 'b'), dr(d).\n"
         "v('d') :- sc('d').\n"
-        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g)] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
@@ -544,7 +544,7 @@ def test_partly_merged_program_above_the_bound():
             "v('a') :- sc('a'), rt('a').\n"
             "v('c') :- sc('c'), rt('c').\n"
             "v('b') :- te('b', 'b').\n"
-            "ans(p) :- PROB[COUNT(g) >= 3 | v(g)] = p."
+            "ans(p) :- PROB[COUNT(g) >= 3 // v(g)] = p."
         )
 
 
@@ -558,7 +558,7 @@ def test_partly_merged_program_too_large_to_shatter():
     result = _solve(
         facts,
         "".join(f"v('{g}') :- r(h), e(d, '{g}').\n" for g in genes)
-        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 | v(g)] = p.",
+        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 // v(g)] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * (sum(
@@ -578,7 +578,7 @@ def test_count_of_rules_with_two_constants_in_the_head(comparison, k):
         "".join(
             f"v('{g}', '{h}') :- te(d, '{g}'), dr(d).\n"
             for g, h in product(GENES[:2], "ab")
-        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g, 'a')] = p.",
+        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} // v(g, 'a')] = p.",
         solvers={}
     )
     expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](

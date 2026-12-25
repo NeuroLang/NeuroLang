@@ -525,3 +525,10 @@ def test_the_page_draws_ontologies_apart_and_explains_them():
     # With no ontology in the query, its kind is not in the legend.
     plain = graph_page(query_graph(_engine(), "ans(s) :- tfidf(s, t, v)"), "q")
     assert "swatch ontology" not in plain
+
+
+def test_a_disjunctive_event_is_shown_in_parentheses(nl):
+    graph = query_graph(
+        nl, "ans(r, p) :- PROB[(reliable(r) | activated(r, 1))] = p"
+    )
+    assert "PROB[(reliable(r) ∨ activated(r, 1))]" in _prob(graph).detail

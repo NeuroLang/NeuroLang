@@ -17,7 +17,11 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
-from nl_expr.exceptions import NeuroLangException, UnexpectedTokenError
+from nl_expr.exceptions import (
+    NeuroLangException,
+    ParserError,
+    UnexpectedTokenError,
+)
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -1052,16 +1056,59 @@ def test_marg_body_conditional_with_filter():
 
 @pytest.mark.parametrize("operator", ["PROB", "MARG"])
 def test_body_pipe_is_a_disjunction_not_a_condition(operator):
-    """PROB[pred(x) | cond(x)] = p is the probability of the disjunction
+    """PROB[(pred(x) | cond(x))] = p is the probability of the disjunction
     pred(x) | cond(x); a condition is written PROB[pred(x) // cond(x)]."""
     pred = Symbol("pred")
     cond = Symbol("cond")
     x = Symbol("x")
-    res = parser(f"ans(x, p):-{operator}[pred(x) | cond(x)]=p")
+    res = parser(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
 
     fml = res.formulas[0]
     assert isinstance(fml, Implication)
     assert fml.antecedent == Disjunction((pred(x), cond(x)))
+
+
+@pytest.mark.parametrize("program", [
+    "ans(p) :- PROB[a(x) {bar} b(x)] = p",
+    "ans(p) :- PROB[a(x), b(x) {bar} (b(x), c(x))] = p",
+    "ans(p) :- PROB[a(x) // b(x) {bar} c(x)] = p",
+    "ans(p) :- PROB[COUNT(x) >= 2 // a(x) {bar} b(x)] = p",
+    "ans(p) :- PROB[COUNT(x) >= 2 // a(x) // b(x) {bar} c(x)] = p",
+    "ans(p) :- MARG[a(x) {bar} b(x)] = p",
+    "ans(e) :- EXPECT[x // a(x) {bar} b(x)] = e",
+    "ans(e) :- EXPECT_NORM[x // a(x) // b(x) {bar} c(x)] = e",
+    "ans(r) :- REL_RISK[a(1) {bar} b(1) // c(1)] = r",
+    "PROB[a(x) // b(x) {bar} c(x)] :- d(x)",
+    "MARG[a(x) {bar} b(x)] :- d(x)",
+    "PROB[a(x) {bar} b(x)] :- d(x)",
+    "PROB[a(x) {bar} b(x) // c(x)] :- d(x)",
+    "ans(r) :- REL_RISK[a(x) {bar} b(x)] = r",
+])
+@pytest.mark.parametrize("bar", ["|", "\N{LOGICAL OR}"])
+def test_a_disjunction_in_brackets_needs_parentheses(program, bar):
+    """A bare | in PROB[...] could be read as 'given', which is //."""
+    code = program.format(bar=bar)
+    with pytest.raises(ParserError, match=r"PROB\[\(a\(x\) \| b") as error:
+        parser(code)
+    assert (error.value.line, error.value.column) == (1, code.rindex(bar) + 1)
+
+
+@pytest.mark.parametrize("program", [
+    "ans(e) :- EXPECT[x {bar} a(x)] = e",
+    "ans(e) :- EXPECT_NORM[x {bar} a(x) // b(x)] = e",
+    "ans(e) :- EXPECT[COUNT(x) {bar} a(x, y)] = e",
+    "ans(p) :- PROB[COUNT(x) >= 2 {bar} a(x)] = p",
+    "ans(p) :- PROB[COUNT(x) < 2 {bar} a(x) // b(x)] = p",
+])
+@pytest.mark.parametrize("bar", ["|", "\N{LOGICAL OR}"])
+def test_the_separator_of_a_value_or_a_count_is_not_a_bar(program, bar):
+    """//, as in PROB[a(x) // b(x)]: | is only a disjunction."""
+    code = program.format(bar=bar)
+    with pytest.raises(UnexpectedTokenError) as error:
+        parser(code)
+    cause = error.value.__cause__
+    assert (cause.line, cause.column) == (1, code.index(bar) + 1)
+    assert "PROB_SEP" in cause.expected
 
 
 def test_disjunction():
