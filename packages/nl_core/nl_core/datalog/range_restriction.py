@@ -14,8 +14,10 @@ break the condition and builds an
 
 import inspect
 from operator import contains, eq
+from typing import AbstractSet, Tuple
 
 from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
     NeuroLangException,
     UnboundVariablesError,
     PredicateArityError,
@@ -29,11 +31,15 @@ from nl_expr.expression_walker import (
 from nl_expr.expressions import Constant, FunctionApplication, Lambda, Symbol
 from nl_expr.logic import (
     Conjunction,
+    Disjunction,
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
+    UniversalPredicate,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.transformations import MoveNegationsToAtoms
 
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
 
@@ -68,6 +74,8 @@ def check_range_restriction(rule, symbol_table=None, query=False):
     ------
     UnboundVariablesError
         If a variable of the body is not bound.
+    NegativeFormulaNotSafeRangeException
+        If a variable of a negated literal is not bound.
     WrongArgumentsInPredicateError
         If a function of the body is applied to arguments its signature
         does not take.
@@ -79,13 +87,33 @@ def check_range_restriction(rule, symbol_table=None, query=False):
     functor = rule.consequent.functor
     if functor.is_fresh and not query:
         return
+    exempt = () if query else extract_logic_free_variables(rule.consequent)
     error = unbound_variables_error(
         rule.antecedent, symbol_table,
-        rule=None if query else functor.name, query=query,
-        exempt=() if query else extract_logic_free_variables(rule.consequent),
+        rule=None if query else functor.name, query=query, exempt=exempt,
+    )
+    error = error or unsafe_negation_error(
+        rule.antecedent, symbol_table, exempt
     )
     if error is not None:
         raise error
+
+
+def unsafe_negation_error(body, symbol_table=None, exempt=()):
+    """
+    Return the error of a negated literal of *body* with a variable that
+    the positive literals do not bind, or None if there is none; see
+    :func:`unbound_variables_error` for the parameters.
+    """
+    symbol_table = {} if symbol_table is None else symbol_table
+    literals = _classified_literals(body, symbol_table)
+    bound = _bound_variables(literals, symbol_table, exempt)
+    for literal, _ in literals:
+        if isinstance(literal, Negation) and not (
+            extract_logic_free_variables(literal) <= bound
+        ):
+            return NegativeFormulaNotSafeRangeException(datalog_renderer()(literal))
+    return None
 
 
 def unbound_head_variables_error(rule, query=False):
@@ -129,8 +157,8 @@ def unbound_variables_error(
     """
     Return the error describing the unbound variables of *body*.
 
-    Variables that only occur in negated formulas are left to the
-    checks of negation, see
+    Variables that only occur in negated formulas are not reported here
+    but by :func:`check_range_restriction`, see
     :class:`~neurolang.exceptions.NegativeFormulaNotSafeRangeException`.
 
     Parameters
@@ -152,10 +180,7 @@ def unbound_variables_error(
         None if all variables of *body* are bound.
     """
     symbol_table = {} if symbol_table is None else symbol_table
-    literals = tuple(
-        (literal, _classify(literal, symbol_table))
-        for literal in _literals(body)
-    )
+    literals = _classified_literals(body, symbol_table)
     bound = _bound_variables(literals, symbol_table, exempt)
     bound |= _negated_only_variables(literals)
     unbound = [
@@ -164,6 +189,15 @@ def unbound_variables_error(
     if not unbound:
         return None
     return _error(literals, unbound, rule, query)
+
+
+def bound_variables(body, symbol_table):
+    """The variables that *body* binds, see :func:`unbound_variables_error`."""
+    literals = tuple(
+        (literal, _classify(literal, symbol_table))
+        for literal in _literals(body)
+    )
+    return _bound_variables(literals, symbol_table, ())
 
 
 def _negated_only_variables(literals):
@@ -196,6 +230,29 @@ def _error(literals, unbound, rule, query):
     )
 
 
+def is_negated_disjunction(formula):
+    """Whether *formula* negates a conjunction that does not bind its
+    variables: it is computed as a disjunction, by De Morgan."""
+    if not (
+        isinstance(formula, Negation)
+        and isinstance(formula.formula, Conjunction)
+    ):
+        return False
+    literals = _classified_literals(formula.formula, {})
+    return not (
+        extract_logic_free_variables(formula.formula)
+        <= _bound_variables(literals, {}, ())
+    )
+
+
+def _classified_literals(body, symbol_table):
+    """The literals of *body*, each with its kind."""
+    return tuple(
+        (literal, _classify(literal, symbol_table))
+        for literal in _literals(body)
+    )
+
+
 def _literals(formula):
     """Yield the literals of the conjunctions and existentials of *formula*."""
     if isinstance(formula, Conjunction):
@@ -203,6 +260,12 @@ def _literals(formula):
             yield from _literals(subformula)
     elif isinstance(formula, ExistentialPredicate):
         yield from _literals(formula.body)
+    elif is_negated_disjunction(formula) or (
+        isinstance(formula, Negation) and isinstance(
+            formula.formula, (Negation, Disjunction, UniversalPredicate)
+        )
+    ):
+        yield from _literals(MoveNegationsToAtoms().walk(formula))
     else:
         yield formula
 
@@ -346,7 +409,13 @@ def _bound_variables(literals, symbol_table, exempt):
     bound = set(exempt)
     for literal, kind in literals:
         variables = extract_logic_free_variables(literal)
-        bound |= {v for v in variables if v in symbol_table}
+        bound |= {
+            v for v in variables if v in symbol_table
+            # a variable can have the name of a function or a predicate
+            and resolve_function(v, symbol_table) is None and not isinstance(
+                symbol_table[v], (Union, Constant[AbstractSet[Tuple]])
+            )
+        }
         if kind == _ATOM:
             bound |= set(variables)
     definitions = [literal for literal, kind in literals if kind == _DEFINITION]
