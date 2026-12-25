@@ -256,8 +256,9 @@ rule body must be enclosed in parentheses.
 2.6 Comments and Documentation
 -------------------------------
 
-A ``%`` starts a comment, to the end of the line, unless it is in a string
-or an IRI.  A block of lines starting with ``%%`` right before a rule or a
+A ``%`` starts a comment, to the end of the line, unless it is in a string,
+an IRI or a name in backticks.
+A block of lines starting with ``%%`` right before a rule or a
 fact documents its predicate.  Its first line may give the signature of the
 predicate, the names of its arguments and, after a ``:``, their sorts; the
 other lines are its description:

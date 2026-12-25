@@ -1195,13 +1195,15 @@ class DatalogTransformer(Transformer):
 
 
 _IRI = re.compile(r'<[a-zA-Z][a-zA-Z0-9+.-]*:[^<>"{}|^`\\\s]*>')
+_QUOTED_NAME = re.compile(r"`[^`]*`")
 
 
 def strip_comment(line):
     """
     Return *line* without its ``%`` comment, if any.
 
-    A ``%`` within a string or an IRI does not start a comment.
+    A ``%`` within a string, an IRI or a name in backticks does not start
+    a comment.
     """
     in_single = False
     in_double = False
@@ -1212,10 +1214,10 @@ def strip_comment(line):
             in_single = not in_single
         elif c == '"' and not in_single:
             in_double = not in_double
-        elif c == '<' and not in_single and not in_double:
-            iri = _IRI.match(line, i)
-            if iri:
-                i = iri.end()
+        elif c in '<`' and not in_single and not in_double:
+            name = _IRI.match(line, i) or _QUOTED_NAME.match(line, i)
+            if name:
+                i = name.end()
                 continue
         elif c == '%' and not in_single and not in_double:
             return line[:i]
