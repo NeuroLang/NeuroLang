@@ -34,6 +34,9 @@ Unreleased
 
 **Bug fixes:**
 
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k | ...]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
+  it wrote their internal representation.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
