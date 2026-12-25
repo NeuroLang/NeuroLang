@@ -1,0 +1,361 @@
+diff --git a/doc/changelog.rst b/doc/changelog.rst
+index 67c12b223..8f8f71c5f 100644
+--- a/doc/changelog.rst
++++ b/doc/changelog.rst
+@@ -287,6 +287,9 @@ Unreleased
+   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+ 
++- Query assistant: the syntax reference says how to ask about the element a
++  probabilistic choice picks: name it with the choice, and write what is known
++  of it after ``//``, not in the event.
+ - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+   examples, a map controlling the false discovery rate (the default) and one
+   corrected for the family-wise error (Bonferroni, when asked), by the exact
+diff --git a/doc/tutorial_datalog.rst b/doc/tutorial_datalog.rst
+index ae21601f5..ddfb79c5c 100644
+--- a/doc/tutorial_datalog.rst
++++ b/doc/tutorial_datalog.rst
+@@ -460,6 +460,12 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
+ ``PROB[(a(x, s), (x < y)) // (b(s), c(s))] = p`` is
+ ``PROB[a(x, s), (x < y) // b(s), c(s)] = p``.
+ 
++A condition without any probabilistic atom holds in every possible world and
++changes no probability: ``PROB[a(s) // c(s)]``, with ``c`` a plain relation, is
++``PROB[a(s), c(s)]``, that *some* ``s`` with ``c`` has ``a``. The engine warns
++of it. For a randomly chosen ``s``, write its probabilistic choice after
++``//``: ``PROB[a(s) // chosen(s), c(s)]``.
++
+ 5.2.1 PROB[COUNT] — Probability of a Count
+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 
+@@ -882,6 +888,7 @@ same random outcome without tying the values, name the variables of
+ study ``s`` of the answers is the chosen study and ``close('fear', t)`` says that the chosen study is close to fear, so the
+ expectation is the expected number of regions that the chosen study
+ activates, knowing it is close to fear.
++The engine warns of a variable that is summed and that ``c`` has too.
+ 
+ **Normalised expectation.** ``EXPECT_NORM[f // a] = e`` is the average of
+ ``f`` under the distribution of :math:`x` that ``a`` defines,
+diff --git a/packages/neurolang/neurolang/frontend/datalog/sugar/__init__.py b/packages/neurolang/neurolang/frontend/datalog/sugar/__init__.py
+index 07c630d63..3f9d9f701 100644
+--- a/packages/neurolang/neurolang/frontend/datalog/sugar/__init__.py
++++ b/packages/neurolang/neurolang/frontend/datalog/sugar/__init__.py
+@@ -509,7 +509,9 @@ def count_groups(x, event, known, outside):
+         raise NeuroLangFrontendException(
+             "the variables of what is known are those of the groups: "
+             f"{sorted(v.name for v in known_free & ({x} | projected))}"
+-            " are projected or counted by the event"
++            " are projected or counted by the event. Give those of what is "
++            "known another name, as in PROB[COUNT(x) >= 2 // chosen(s), "
++            "a(s, x) // chosen(t), c(t)]"
+         )
+     return group, projected
+ 
+@@ -1033,6 +1035,18 @@ class TranslateExpectationMixin(ew.PatternWalker):
+             )
+         variables = tuple(sorted(variables, key=lambda v: v.name))
+         group = tuple(v for v in variables if v in outside)
++        tied = ", ".join(sorted(v.name for v in (
++            extract_logic_free_variables(event)
++            & extract_logic_free_variables(known)
++        ) - outside))
++        if tied:
++            warnings.warn(
++                f"{tied} is summed by EXPECT and is also in what is known: "
++                "each term is conditioned on its own value, and their sum is "
++                "not the expected value knowing that one of them holds. For "
++                "that, name what is known apart, as in "
++                "EXPECT[f // chosen(x), a(x) // chosen(y), c(y)]."
++            )
+         pa, rule = probability_rule(variables, event, known)
+         ex, p, v = (Symbol.fresh() for _ in range(3))
+         rules = [rule]
+diff --git a/packages/neurolang/neurolang/frontend/tests/test_certain_condition.py b/packages/neurolang/neurolang/frontend/tests/test_certain_condition.py
+new file mode 100644
+index 000000000..8391e5f4c
+--- /dev/null
++++ b/packages/neurolang/neurolang/frontend/tests/test_certain_condition.py
+@@ -0,0 +1,133 @@
++"""
++A condition that cannot change a probability, and one that ``EXPECT`` ties
++to each of its terms, are warned of: the answer is that of another question
++than the one they look like, as the enumeration of the worlds shows.
++"""
++import warnings
++from itertools import product
++
++import pytest
++
++from nl_expr.exceptions import NeuroLangFrontendException
++from ...frontend import NeurolangPDL
++
++CHOSEN = ("s1", "s2", "s3")
++WITH_C = ("s1", "s2")
++FACTS = {
++    ("s1", 1): 0.7, ("s1", 2): 0.4, ("s2", 1): 0.2, ("s2", 2): 0.9,
++    ("s3", 1): 0.6,
++}
++
++
++def solve(program):
++    """The answers of *program* and the messages of its warnings."""
++    nl = NeurolangPDL()
++    nl.add_uniform_probabilistic_choice_over_set(
++        [(s,) for s in CHOSEN], name="chosen"
++    )
++    nl.add_probabilistic_facts_from_tuples(
++        [(p, *t) for t, p in FACTS.items()], name="a"
++    )
++    nl.add_tuple_set([(s,) for s in WITH_C], name="c")
++    with warnings.catch_warnings(record=True) as caught:
++        warnings.simplefilter("always")
++        rows = [tuple(r) for r in nl.execute_datalog_program(program)]
++    return rows, [
++        str(w.message) for w in caught if issubclass(w.category, UserWarning)
++    ]
++
++
++def enumerate_worlds(event, known):
++    """E[event | known], both functions of the chosen s and of the facts."""
++    total = given = 0.0
++    for s, world in product(CHOSEN, product((0, 1), repeat=len(FACTS))):
++        p, true = 1 / len(CHOSEN), set()
++        for (t, q), holds in zip(FACTS.items(), world):
++            p *= q if holds else 1 - q
++            true |= {t} if holds else set()
++        if known(s, true):
++            given += p
++            total += p * event(s, true)
++    return total / given
++
++
++def some_with_c(s, true):
++    return any(t[0] in WITH_C for t in true)
++
++
++def about_c(s, true):
++    return s in WITH_C
++
++
++@pytest.mark.parametrize("program", [
++    "ans(p) :- PROB[a(s, x) // c(s)] = p",
++    "ans(p) :- PROB[a(s, x) // exists(s; c(s))] = p",
++    "d(s) :- c(s)\nans(p) :- PROB[a(s, x) // d(s)] = p",
++    "ans(x, p) :- PROB[a(s, x) // c(s)] = p",
++    "ans(p) :- PROB[COUNT(x) == 1 // a(s, x) // c(t)] = p",
++])
++def test_a_certain_condition_is_warned_of(program):
++    # COUNT == 1 is two queries, with the same message
++    (message,) = set(solve(program)[1])
++    assert "holds in every possible world" in message
++    assert "PROB[a(x) // chosen(x), c(x)]" in message
++
++
++def test_the_certain_condition_is_part_of_the_event():
++    """What the warning says: s is any s with c, not the chosen one."""
++    ((some,),), _ = solve("ans(p) :- PROB[a(s, x) // c(s)] = p")
++    ((of_chosen,),), messages = solve(
++        "ans(p) :- PROB[a(s, x) // chosen(s), c(s)] = p"
++    )
++    assert messages == []
++    assert some == pytest.approx(
++        enumerate_worlds(some_with_c, lambda s, true: True)
++    )
++    assert of_chosen == pytest.approx(enumerate_worlds(
++        lambda s, true: any(t[0] == s for t in true), about_c
++    ))
++
++
++@pytest.mark.parametrize("program", [
++    # an uncertain condition, directly or through a rule
++    "ans(p) :- PROB[a(s, x) // chosen(s), c(s)] = p",
++    "ans(p) :- PROB[c(s) // a(s, x)] = p",
++    "d(s) :- a(s, 1)\nans(p) :- PROB[a(s, x) // d(s)] = p",
++    # its variables are those of the answer: it selects the rows
++    "ans(s, p) :- PROB[a(s, x) // c(s)] = p",
++    "ans(p) :- PROB[a(s, x) // c('s1')] = p",
++    # no condition
++    "ans(p) :- PROB[a(s, x), c(s)] = p",
++])
++def test_other_conditions_are_not_warned_of(program):
++    assert solve(program)[1] == []
++
++
++def test_expect_tied_to_its_condition_is_warned_of():
++    ((tied,),), messages = solve(
++        "ans(n) :- EXPECT[1 // a(s, x) // chosen(s), c(s)] = n"
++    )
++    assert len(messages) == 1
++    assert "s is summed" in messages[0]
++    assert "EXPECT[f // chosen(x), a(x) // chosen(y), c(y)]" in messages[0]
++    apart = "EXPECT[1 // chosen(s), a(s, x) // chosen(t), c(t)]"
++    ((expected,),), messages = solve(f"ans(n) :- {apart} = n")
++    assert messages == []
++    assert expected == pytest.approx(enumerate_worlds(
++        lambda s, true: sum(t[0] == s for t in true), about_c
++    ))
++    # what the warning says: a sum of probabilities, each knowing its own s
++    assert tied == pytest.approx(sum(
++        p for (s, _), p in FACTS.items() if s in WITH_C
++    ))
++
++
++def test_expect_grouped_by_the_shared_variable_is_not_warned_of():
++    assert solve(
++        "ans(s, n) :- EXPECT[1 // a(s, x) // chosen(s)] = n"
++    )[1] == []
++
++
++def test_a_counted_event_sharing_its_condition_says_what_to_write():
++    with pytest.raises(NeuroLangFrontendException, match="another name"):
++        solve("ans(p) :- PROB[COUNT(x) >= 1 // a(s, x) // chosen(s)] = p")
+diff --git a/packages/neurolang_apps/neurolang_apps/utils/llm/prompts.py b/packages/neurolang_apps/neurolang_apps/utils/llm/prompts.py
+index 4682dde05..299d98551 100644
+--- a/packages/neurolang_apps/neurolang_apps/utils/llm/prompts.py
++++ b/packages/neurolang_apps/neurolang_apps/utils/llm/prompts.py
+@@ -71,6 +71,16 @@ per line; the query is the rule whose head is `ans(...)`.
+   and `b` what is known, optional except in REL_RISK. Never write `|` as
+   "given": it is only a disjunction, in parentheses,
+   `EXPECT[1 // (a(x) | b(x))]`.
++- A probabilistic choice, one tuple of which holds, is the random element
++  the question speaks of ("an s", "a random s"). A variable s without the
++  choice means "some s", over all of them at once: `PROB[a(s, x) // c(s)]`
++  is not about a random s. What the question takes as given of that element
++  ("an s with c", "among the s with c") goes after `//` together with the
++  choice: `PROB[a(s, x) // chosen(s), c(s)]`. In the event only, it gives
++  the probability of both. A count or an expected number repeats the choice
++  after the last `//`, with another variable:
++  `PROB[COUNT(x) >= 2 // chosen(s), c(s), a(s, x) // chosen(t), c(t)]` and
++  `EXPECT[COUNT(x) // chosen(s), c(s), a(s, x) // chosen(t), c(t)]`.
+ - An expected number or value over a probabilistic relation:
+   `ans(n) :- EXPECT[1 // term_association(s, t)] = n` sums the value
+   before `//` over the answers of the event, each weighted by its
+diff --git a/packages/neurolang_apps/neurolang_apps/utils/llm/tests/test_reference_choice.py b/packages/neurolang_apps/neurolang_apps/utils/llm/tests/test_reference_choice.py
+new file mode 100644
+index 000000000..e848363f1
+--- /dev/null
++++ b/packages/neurolang_apps/neurolang_apps/utils/llm/tests/test_reference_choice.py
+@@ -0,0 +1,58 @@
++"""
++The programs that the syntax reference gives for a question on the element
++a probabilistic choice picks: each is in the reference as it is run here,
++and its answer is that of the enumeration of the possible worlds.
++"""
++from itertools import product
++
++import pytest
++
++from ..prompts import datalog_reference
++
++CHOSEN = ("s1", "s2", "s3")
++WITH_C = {"s1", "s2"}
++FACTS = {
++    ("s1", 1): 0.7, ("s1", 2): 0.4, ("s2", 1): 0.2, ("s2", 2): 0.9,
++    ("s2", 3): 0.5, ("s3", 1): 0.6, ("s3", 3): 0.8,
++}
++# the text between the brackets, and its value in a world for the chosen s
++PROGRAMS = {
++    "PROB[a(s, x) // chosen(s), c(s)]": lambda n: n > 0,
++    "PROB[COUNT(x) >= 2 // chosen(s), c(s), a(s, x) // chosen(t), c(t)]":
++        lambda n: n >= 2,
++    "EXPECT[COUNT(x) // chosen(s), c(s), a(s, x) // chosen(t), c(t)]":
++        lambda n: n,
++}
++
++
++def _given_c(value):
++    """The mean of *value* of the number of a(s, x) of the chosen s, over
++    the worlds where s has c."""
++    total = known = 0.0
++    for s, world in product(CHOSEN, product((0, 1), repeat=len(FACTS))):
++        if s not in WITH_C:
++            continue
++        p, n = 1 / len(CHOSEN), 0
++        for ((study, _), q), holds in zip(FACTS.items(), world):
++            p *= q if holds else 1 - q
++            n += holds and study == s
++        known += p
++        total += p * value(n)
++    return total / known
++
++
++@pytest.mark.parametrize("program", PROGRAMS)
++def test_the_reference_conditions_on_the_chosen_element(program):
++    from neurolang.frontend import NeurolangPDL
++
++    assert program in " ".join(datalog_reference().split())
++    nl = NeurolangPDL()
++    nl.add_uniform_probabilistic_choice_over_set(
++        [(s,) for s in CHOSEN], name="chosen"
++    )
++    nl.add_probabilistic_facts_from_tuples(
++        [(p, *t) for t, p in FACTS.items()], name="a"
++    )
++    nl.add_tuple_set([(s,) for s in WITH_C], name="c")
++    ((answer,),) = nl.execute_datalog_program(f"ans(v) :- {program} = v")
++    assert answer == pytest.approx(_given_c(PROGRAMS[program]))
+diff --git a/packages/nl_core/nl_core/probabilistic/query_resolution.py b/packages/nl_core/nl_core/probabilistic/query_resolution.py
+index 9e65cd653..3af6c4341 100644
+--- a/packages/nl_core/nl_core/probabilistic/query_resolution.py
++++ b/packages/nl_core/nl_core/probabilistic/query_resolution.py
+@@ -1,6 +1,7 @@
+ import logging
+ import operator
+ import typing
++import warnings
+ from functools import partial
+ from typing import AbstractSet, Tuple
+ 
+@@ -72,6 +73,7 @@ from .expression_processing import (
+     construct_within_language_succ_result,
+     is_query_based_probpredicate,
+     is_within_language_prob_query,
++    random_predicate_symbols,
+     within_language_succ_query_to_intensional_rule
+ )
+ from .expressions import (
+@@ -373,6 +375,35 @@ def solve_with_first_solver(solvers, solve):
+     return solve(solvers[-1])
+ 
+ 
++def warn_of_certain_condition(rule, cpl):
++    """
++    Warn when *rule* is the condition of a conditional query, none of its
++    atoms is random and it projects a variable. Its probability is then 1,
++    and ``PROB[a(x) // c(x)]`` is ``PROB[a(x), c(x)]``, over every x at once.
++    """
++    if getattr(
++        rule.consequent.functor, "adornment", None
++    ) != CONDITION_ADORNMENT:
++        return
++    atoms = extract_logic_atoms(rule.antecedent)
++    projected = {
++        arg for atom in atoms for arg in atom.args if isinstance(arg, Symbol)
++    } - set(rule.consequent.args)
++    functors = {atom.functor for atom in atoms}
++    if projected and not functors & random_predicate_symbols(cpl):
++        names = ", ".join(sorted({
++            functor.name for functor in functors
++            if isinstance(functor, Symbol) and not functor.is_fresh
++        }))
++        warnings.warn(
++            f"What is known after // ({names}) holds in every possible world: "
++            "it is not probabilistic, so it changes no probability and is "
++            "read as part of the event, over all its values at once. For a "
++            "randomly chosen element, add its probabilistic choice after //, "
++            "as chosen in PROB[a(x) // chosen(x), c(x)]."
++        )
++
++
+ def compute_probabilistic_solution(
+     det_edb,
+     pfact_db,
+@@ -395,6 +426,7 @@ def compute_probabilistic_solution(
+     )
+     for rule in prob_idb.formulas:
+         if is_within_language_prob_query(rule):
++            warn_of_certain_condition(rule, cpl)
+             relation = solve_with_first_solver(
+                 solvers,
+                 lambda pair: solve_within_language_prob_query(

@@ -1,0 +1,160 @@
+### SQL
+You answer questions about a database by querying it with SQL (DuckDB dialect) through the tool run_sql. You have no other tool: no Python and no calculator; compute with SQL. Explore the tables as you need, then give your final answer in a reply without a tool call.
+
+# Database
+The database has five tables (columns in order):
+- region_active(study, region, prob): the brain region (parcel number, 1 to 400) is active in the study, with probability prob; one row per study and region with positive probability; 718,076 rows.
+    e.g. ('229KDDKfVUpu', 97, 0.027131782945736434)
+    e.g. ('229KDDKfVUpu', 146, 0.003703703703703704)
+- selected_study(study): the 14,281 studies; one of them is chosen uniformly at random.
+    e.g. ('229KDDKfVUpu',)
+    e.g. ('22EyWKnQbhap',)
+- concept_of(study, concept): the Cognitive Atlas concepts a study is about, by name (a study can have several).
+    e.g. ('229KDDKfVUpu', 'cognitive control')
+    e.g. ('229KDDKfVUpu', 'working memory')
+- region_label(region, name): the named brain area of a parcel (an area has several parcels; some parcels have no named area).
+    e.g. (1, 'left visual cortex')
+    e.g. (2, 'left visual cortex')
+- region_network(region, network): the network of each parcel (Schaefer 17 networks such as DefaultA, ContB).
+    e.g. (1, 'VisCent')
+    e.g. (2, 'VisCent')
+
+
+# Uncertainty
+One table is uncertain: each row of region_active(study, region, prob) is an independent random event that holds with the probability in its column prob (the region is active in the study), and a row that is not in the table never holds. The table selected_study(study) is a uniform random choice: exactly one of its studies is chosen, each with the same probability; a question about "a study" or "a study picked at random" is about that chosen study, so conditions on the study (its concepts, its active regions) are evaluated in the chosen study. The other tables are certain: concept_of(study, concept), the study is about the concept; region_label(region, name) and region_network(region, network) name the area and the network of the 400 regions (parcels, numbered 1 to 400): an area has several parcels. Concepts and areas are named in a question as in concept_of and region_label.
+A question about "an s" or "a random s" is about the one s that the random choice picks, not about some s among all of them. What the question takes as given of that s ("an s with c", "among the s with c") restricts the choice: the answer is the probability that the chosen s has what is given and satisfies the event, divided by the probability that it has what is given. Without the division, the number is the probability of both. An expected number is divided in the same way.
+
+# Final query
+The final SQL query must compute the answer from the tables by itself, so that it can be checked against the question. Every probability combination (products, complements, inclusion-exclusion, sums of expectations, conditioning ratios) must be written in that query. The answer must not be computed outside SQL or in earlier steps, and no probability or intermediate result may be typed in as a number. Earlier queries are only for exploring the data.
+
+Answer with a single number: end your final reply with a line 'ANSWER: <number>' (a decimal number, no percent sign).
+### DATALOG REFERENCE
+NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
+per line; the query is the rule whose head is `ans(...)`.
+- The variables of `ans` name the columns of the answer: name them after
+  what they hold, `ans(region, probability)`, not `ans(l, p)`. A
+  column computed in a head (an aggregation, a percentile) has no name:
+  compute it in a rule of its own, which `ans` reads with named
+  variables.
+- Several answers are named queries, `ans[name](...)`, one per kind of
+  rows: `ans[parcels](parcel) :- ...` and
+  `ans[concepts](concept, probability) :- ...`.
+- Variables are lower-case identifiers; numbers are written as is.
+- In a rule, a variable cannot have the name of one of its predicates:
+  `ans(s) :- study(s)`, not `ans(study) :- study(study)`.
+- {strings}.
+- The body is a conjunction separated by `,`: `ans(s) :-
+  study(s), mentions(s, 'pain')`. Disjunction with `|`, looser than
+  `,`: `ans(s) :- (mentions(s, 'pain') | mentions(s, 'ache')),
+  study(s)`. Inside `PROB[...]`, `EXPECT[...]` or `REL_RISK[...]` it
+  goes in parentheses: `PROB[(a(x) | b(x))] = p`.
+- Negation: `~mentions(s, 'pain')`; its variables must be bound by a
+  positive atom of the body.
+- Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
+  `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
+- Functions are called as predicates: `startswith('lh', n)`.
+- `.import('dir/module.dl')`, a line of its own, adds the rules of a
+  Datalog module; `'package:module.dl'` is one of a Python package.
+- A yes/no question is a query without variables: `ans() :- body`.
+- When the question names the kind of its answers (a country, a book),
+  restrict them with their class:
+  `ans(country) :- located(x, country), Country(country)`.
+- The largest (or smallest) by a value: compare with the max (min),
+  `top(m) :- AGGREGATE[](value(x, v) @ max(v)) = m` and
+  `ans(item) :- value(item, m), top(m)`.
+- Only for the k largest with k > 1, rank by counting the larger values
+  among the candidates of the question (never a whole large relation):
+  `larger(x, y) :- value(x, v), value(y, w), (w > v)`,
+  `rank(x, r) :- AGGREGATE[x](larger(x, y) @ count(y)) = r`, keep
+  `(r < k)`, and add the largest, which no value beats.
+- Aggregation, in a rule of its own that the query then reads, over a
+  single atom (define a conjunction in a rule first), grouped by the
+  variables other than the aggregated one:
+  `term_count(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n` and
+  `ans(term, studies) :- term_count(term, studies)`; without group
+  `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
+- Probabilities over probabilistic relations (e.g. a probabilistic
+  choice). A probabilistic relation cannot be queried as plain data: to
+  see its rows, query them with their probabilities,
+  `ans(term, probability) :-
+  PROB[mentioned_term(term)] = probability`, conditional
+  `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
+  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
+- PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK are written alike, with
+  `//` as their only separator: `PROB[a // b]`, `MARG[a // b]`,
+  `PROB[COUNT(x) >= k // a // b]`, `EXPECT[f // a // b]`,
+  `EXPECT_NORM[f // a // b]`, `REL_RISK[a // b]`, where `a` is the event
+  and `b` what is known, optional except in REL_RISK. Never write `|` as
+  "given": it is only a disjunction, in parentheses,
+  `EXPECT[1 // (a(x) | b(x))]`.
+- A probabilistic choice, one tuple of which holds, is the random element
+  the question speaks of ("an s", "a random s"). A variable s without the
+  choice means "some s", over all of them at once: `PROB[a(s, x) // c(s)]`
+  is not about a random s. What the question takes as given of that element
+  ("an s with c", "among the s with c") goes after `//` together with the
+  choice: `PROB[a(s, x) // chosen(s), c(s)]`. In the event only, it gives
+  the probability of both. A count or an expected number repeats the choice
+  after the last `//`, with another variable:
+  `PROB[COUNT(x) >= 2 // chosen(s), c(s), a(s, x) // chosen(t), c(t)]` and
+  `EXPECT[COUNT(x) // chosen(s), c(s), a(s, x) // chosen(t), c(t)]`.
+- An expected number or value over a probabilistic relation:
+  `ans(n) :- EXPECT[1 // term_association(s, t)] = n` sums the value
+  before `//` over the answers of the event, each weighted by its
+  probability: the sum is over ALL the named variables of the event that
+  are not in the answer, so project the ones that must not be summed with
+  `exists(d; ...)` or write them `_` (`EXPECT[1 // a(x, _)]` counts x).
+  To count the distinct values of x (the expected
+  number of x), write `EXPECT[COUNT(x) // a(x, y)] = n`: the other
+  variables are projected, as `EXPECT[1 // exists(y; a(x, y))]`, whereas
+  `EXPECT[1 // a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
+  only variables the event binds: write `EXPECT[v // a(x), score(x, v)]`,
+  never `EXPECT[score(x) // a(x)]`. A conditional is
+  `EXPECT[f(x) // a(x) // b(y)] = e`, and
+  `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
+  sum of the probabilities). Over a plain relation every tuple has
+  probability 1, so it is the plain sum; it replaces a sum over a PROB
+  rule.
+  It must be a plain conjunct of a rule body: not under `~`, `|` or
+  `exists`, not inside PROB, MARG, AGGREGATE or another EXPECT; put it
+  in a rule of its own and use that rule's result.
+- The probability of a count of uncertain tuples (probabilistic facts,
+  not the choice of a study, whose count you take before the
+  probability): `ans(label, p) :- PROB[COUNT(s) >= 3 //
+  schaefer400_covered(label, s)] = p` is the probability that at least 3
+  studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
+  the number an integer (at most about 19), and the counted variable
+  occurs nowhere else in the rule.
+- How much more likely a is given b than given not b:
+  `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
+  per `r`; use it instead of dividing two PROB results or writing
+  `PROB[a // ~b]`. The events share no variable that is projected: write
+  `exists(x; ...)` with different names for each.
+- What these constructs compute, in probabilities only: `PROB[a // b] = p`
+  is P(a and b) / P(b), `MARG[a] = p` is the same probability, written
+  with a conjunction in the brackets; `EXPECT[f // a(x)]` is
+  sum_x f(x) P[a(x)], the variables that occur elsewhere being groups and
+  `_` projected; `EXPECT_NORM` is sum_x f(x) P[a(x)] / sum_x P[a(x)];
+  `EXPECT[COUNT(x) // a(x, y)]` is sum_x P[exists y a(x, y)];
+  `PROB[COUNT(x) θ k // a(x)]` is the probability that the number of
+  distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
+  P[exists x a(x)]), and after `//` can come a count of the same event,
+  `PROB[COUNT(x) >= 3 // a(x) // COUNT(x) >= 1 // a(x)]`;
+  `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
+  P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
+  construct, never this arithmetic over PROB results: the engine lifts the
+  construct exactly.
+- Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
+  within 6 of a point; between the points of two relations it is fast
+  only when both are stored relations, not rules.
+- A Bayes factor of a term T for a region R, over the choice of a study,
+  is `REL_RISK[T(s) // R(s2)] = bf`, each event with its own study
+  variable: P(T | R) / P(T | not R).
+
+### GUIDANCE
+In the language: ans is the one answer of a program, so a union is written through a helper predicate that ans then reads; lcase(x) == 'c' cannot be compared directly, bind it first (v == lcase(x)), then compare v.
+One relation is probabilistic: each fact region_active(study, region) is an independent random event that holds with its own probability (not a column; the region is active in the study), and a fact that is not in the relation never holds. The relation selected_study(study) is a uniform random choice: exactly one of its studies is chosen, each with the same probability; a question about "a study" or "a study picked at random" is about that chosen study, so conditions on the study (its concepts, its active regions) are evaluated in the chosen study. The other relations are certain: concept_of(study, concept), the study is about the concept; region_label(region, name) and region_network(region, network) name the area and the network of the 400 regions (parcels, numbered 1 to 400): an area has several parcels. Concepts and areas are named in a question as in concept_of and region_label.
+Answer with a single number: the final query's answer is one row whose last column is that number.
+Write the whole question as one PROB[...] query: put every condition, join and quantifier of the question in the rules under it, and let the engine combine the probabilities. For 'given' or 'conditional on', use the conditional form PROB[event // condition]. Never combine probabilities by arithmetic or aggregation, and never write a probability, or an entity you found by looking at the data, as a constant: if a query is refused, rewrite the rules, not the arithmetic. For an expected value, write EXPECT[f // event] = e, the expected value of f summed over the answers of the event; EXPECT[1 // event] = n is the expected number of answers.
+EXPECT sums over every variable of its event, unlike PROB, which marginalises them: a variable the question does not count goes under exists(...). EXPECT[1 // exists(y; a(x, y))] = n is the expected number of x; EXPECT[1 // a(x, y)] = n is the expected number of pairs (x, y).
+A probabilistic relation cannot be queried as plain data: to see its rows, query them with their probabilities, ans(x, p) :- PROB[a(x)] = p.
