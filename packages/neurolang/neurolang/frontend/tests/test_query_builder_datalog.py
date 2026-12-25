@@ -236,6 +236,22 @@ def test_constant_in_the_head_of_a_probabilistic_query(program, expected):
     assert set(answer) == expected
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans('a', PROB) :- p('a')", {("a", 0.5)}),
+    ("ans('t', x, PROB(x), 1) :- p(x)",
+     {("t", "a", 0.5, 1), ("t", "b", 0.25, 1)}),
+    ("k(1)\nans('a', PROB) :- k(x)", {("a", 1.0)}),
+    ("k('a')\nans('t', x, PROB) :- p(x) // k(x)", {("t", "a", 0.5)}),
+    ("ans('t', PROB) :- p('a') | p('b')", {("t", 0.625)}),
+    ("r('found', PROB) :- p('a')\nans(x, w) :- r(x, w)", {("found", 0.5)}),
+])
+def test_constant_beside_a_probability_in_a_head(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + program
+    )
+    assert set(answer) == expected
+
+
 @pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
 def test_constant_in_the_head_of_named_queries(frontend):
     answers = frontend().execute_datalog_program(
