@@ -261,8 +261,9 @@ both strings and numbers (see Part 8 for more comparisons).
 2.6 Comments and Documentation
 -------------------------------
 
-A ``%`` starts a comment, to the end of the line, unless it is in a string
-or an IRI.  A block of lines starting with ``%%`` right before a rule or a
+A ``%`` starts a comment, to the end of the line, unless it is in a string,
+an IRI or a name in backticks.
+A block of lines starting with ``%%`` right before a rule or a
 fact documents its predicate.  Its first line may give the signature of the
 predicate, the names of its arguments and, after a ``:``, their sorts; the
 other lines are its description:
@@ -464,7 +465,8 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 
 ``PROB[COUNT(x) >= k // a(g, x)] = p`` is the probability that ``a(g, x)``
 holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
-``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; ``//``
+``>``, ``==``, ``!=``, ``<``, ``<=``, with the count on either side
+(``2 <= COUNT(x)``); ``k`` is an integer; ``//``
 separates the count from the event ``a`` (a disjunction goes in parentheses:
 ``PROB[COUNT(x) >= 2 // (a(x) | b(x))]`` counts the values of ``a`` or
 ``b``), and a second ``//`` conditions as in ``PROB``. In a
@@ -717,9 +719,8 @@ the variables it binds are projected, the others are those of the answer.
 5.4 SUCC — Success Probability
 -------------------------------
 
-The parser accepts ``SUCC[...] = p`` (and ``SUCC[...] :- body``) for
-compatibility, but these atoms are currently discarded before execution.
-Use ``PROB`` instead.
+The parser accepts ``SUCC[...] = p`` in a rule body for compatibility, but
+these atoms are currently discarded before execution. Use ``PROB`` instead.
 
 
 5.5 EXPECT — Expected Values
@@ -735,10 +736,11 @@ rewritten to, see below).
 construct; a disjunction goes in parentheses (``EXPECT[f // (a | b)]`` is the
 expectation over ``a`` or ``b``).
 
-The variables of ``a`` that occur elsewhere in the rule (in its head or as
-an argument of another positive atom of its body) are its *grouping
-variables* :math:`g`; the others, :math:`x`, can be several variables and
-are the ones summed:
+The variables of ``a`` that occur elsewhere in the rule (in its head or free
+in another conjunct of its body: an atom, a comparison, a negation, a
+disjunction or an ``exists``, but not the brackets of another statistic) are its
+*grouping variables* :math:`g`; the others, :math:`x`, can be several
+variables and are the ones summed:
 
 .. math::
 
@@ -747,7 +749,9 @@ are the ones summed:
 
 with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
-rule: ``EXPECT`` sums them. A variable that is not to be summed is
+rule: ``EXPECT`` sums them. A variable that several ``EXPECT`` or ``PROB`` of
+different events share, and nothing else in the rule, is each one's own: the
+engine warns of it. A variable that is not to be summed is
 written under an ``exists`` (``EXPECT[w // exists(y; a(x, y)), score(x, w)]``
 sums over the :math:`x` alone), or written ``_``, which is projected as in a
 negation: ``EXPECT[1 // a(x, _)]`` is ``EXPECT[1 // exists(y; a(x, y))]``, the

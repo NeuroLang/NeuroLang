@@ -4735,6 +4735,18 @@ def test_recursive_prob_over_an_equality_or_a_comparison():
     assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
 
 
+def test_probability_falling_with_the_square_of_a_distance():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("v", 1.)], name="a")
+
+    res = nl.execute_datalog_program(
+        "h(x) :: exp(-d ** 2 / 2) :- a(x, d).\nans(x, PROB) :- h(x)."
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {("v", np.exp(-.5))})
+
+
 def test_count_over_a_disjunction_guarded_by_another_variable():
     """The rule of the disjunction has a variable, ``u``, that its head
     does not have, renamed apart in each copy that COUNT makes."""

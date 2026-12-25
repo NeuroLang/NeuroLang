@@ -1810,6 +1810,25 @@ def _count(x) -> int:
             "ans(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n",
             {("pain", 2), ("emotion", 1)},
         ),
+        # the brackets group, whatever the head has
+        (
+            "ans(n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n",
+            {(2,), (1,)},
+        ),
+        (
+            "q(n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n\n"
+            "ans(n) :- q(n)",
+            {(2,), (1,)},
+        ),
+        # a result that is known selects the groups
+        (
+            "ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = 1",
+            {("emotion",)},
+        ),
+        (
+            "ans(s) :- AGGREGATE[s](mentions(s, t) @ count(t)) = s",
+            set(),
+        ),
     ],
 )
 def test_aggregate_in_ans_query(frontend_class, query, expected):
@@ -1823,6 +1842,36 @@ def test_aggregate_in_ans_query(frontend_class, query, expected):
     res = nl.execute_datalog_program(query)
     assert res is not None
     assert set(map(tuple, res.as_pandas_dataframe().values)) == expected
+
+
+@pytest.mark.parametrize("query, variable", [
+    ("ans(n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, s, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n", "s"),
+])
+def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
+    """A variable of the brackets is one of the body, and one of the head
+    is in the brackets or is the result."""
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
+    with pytest.raises(
+        exceptions.UnboundVariablesError, match=f"variable {variable} "
+    ):
+        nl.execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("result", ["n + 1", "1 + 2"])
+def test_aggregate_refuses_a_computed_result(result):
+    """The result is a variable or a constant: an expression is refused
+    with the way to write it."""
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
+    with pytest.raises(
+        exceptions.NeuroLangFrontendException, match="variable or a constant"
+    ):
+        nl.execute_datalog_program(
+            f"ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
+        )
 
 
 @pytest.mark.parametrize("frontend_class", [
@@ -2013,6 +2062,31 @@ def test_operations_pandas_does_not_evaluate(program, expected):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(y) :- n(x), (y == (-2) ** x)", {(4,), (-8,)}),
+    ("ans(y) :- n(x), (y == (-0.5) ** x)", {(.25,), (-.125,)}),
+    ("ans(x) :- n(x), ((-2) ** x > 0)", {(2,)}),
+])
+def test_power_of_a_negative_number(program, expected):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+def test_power_of_a_negated_variable():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    with nl.scope as e:
+        e.q[e.y] = e.n[e.x] & (e.y == (-e.x) ** 2)
+        res = nl.query((e.y,), e.q(e.y))
+
+    assert {tuple(row) for row in res} == {(4,), (9,)}
 
 
 def test_a_function_defining_a_shared_variable_sees_the_rows_left():
