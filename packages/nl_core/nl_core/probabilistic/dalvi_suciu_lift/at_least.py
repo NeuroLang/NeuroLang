@@ -17,6 +17,7 @@ from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
 )
+from nl_expr.logic.transformations import existential_variables_and_body
 from ...relational_algebra import int2columnint_constant
 from ..deterministic_subqueries import materialised_relation
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
@@ -26,7 +27,6 @@ from ..probabilistic_ra_utils import (
 )
 
 from .choices import _tuples_of
-from .helpers import _existential_variables_and_body
 
 
 def _at_least_shape(formula):
@@ -52,7 +52,7 @@ def _at_least_shape(formula):
 def _at_least_copies(formula):
     """The variables `x_1, …, x_k`, the copies and the atoms outside
     them of `formula` if it is the query of `_at_least_plan`, or None."""
-    variables, body = _existential_variables_and_body(formula, True)
+    variables, body = existential_variables_and_body(formula, True)
     conjuncts = extract_conjuncts(body)
     comparisons = [
         f for f in conjuncts if is_comparison(f) and set(f.args) <= variables
@@ -194,7 +194,7 @@ class AtLeastOutsideAFilter(ExpressionWalker):
         """`Q_k[R'/R]`, or None if `Q_k` is removed, or `Q_k` itself if
         the rewrite does not apply."""
         shape = _at_least_shape(at_least)
-        variables, body = _existential_variables_and_body(filtered, True)
+        variables, body = existential_variables_and_body(filtered, True)
         if shape is None or len(variables) != 1:
             return at_least
         atom, x, xs = shape

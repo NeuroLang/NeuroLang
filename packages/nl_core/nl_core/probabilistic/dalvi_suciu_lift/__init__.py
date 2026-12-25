@@ -1,22 +1,7 @@
 from nl_expr.exceptions import NonLiftableException  # noqa: F401
 from ..containment import is_contained  # noqa: F401
 from ..probabilistic_ra_utils import NonLiftable  # noqa: F401
-from .helpers import (  # noqa: F401
-    AACN,
-    GC,
-    MNTA,
-    MQU,
-    PQD,
-    RTO,
-    RUP,
-    _deterministic_symbols,
-    _existential_variables_and_body,
-    _functors,
-    have_the_same_free_variables,
-    _is_existential_conjunct,
-    _is_negation,
-    _union_has_the_same_columns,
-)
+from .helpers import AACN, GC, MNTA, MQU, PQD, RTO, RUP  # noqa: F401
 from .ra_solver import (  # noqa: F401
     ExtendedRAPToRAWalker,
     IsPureLiftedPlan,
@@ -84,7 +69,7 @@ from .query_checks import (  # noqa: F401
 from .dependent_negations import (  # noqa: F401
     ExcludingNegations,
     ORDER_SIDES,
-    _are_different_tuples_when_different,
+    are_different_tuples_when_different,
     _at_least_plan,
     _comparisons_as_relations,
     _disjoint_projection_plan,

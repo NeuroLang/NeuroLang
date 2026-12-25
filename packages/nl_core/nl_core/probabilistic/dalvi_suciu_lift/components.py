@@ -14,10 +14,12 @@ from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
     extract_logic_atoms,
     extract_logic_free_variables,
+    union_has_the_same_columns,
 )
 from nl_expr.logic.transformations import (
     MakeExistentialsImplicit,
     convert_to_pnf_with_dnf_matrix,
+    existential_variables_and_body,
 )
 from ...relational_algebra import (
     ColumnStr,
@@ -41,14 +43,10 @@ from ..transforms import add_existentials_except
 from .. import dalvi_suciu_lift as _package
 from .connected_components import connected_components
 from .dependent_negations import (
-    _are_different_tuples_when_different,
+    are_different_tuples_when_different,
     bind_negations,
 )
-from .helpers import (
-    RTO,
-    _existential_variables_and_body,
-    _union_has_the_same_columns,
-)
+from .helpers import RTO
 from .separators import _is_separator_variable
 
 
@@ -71,7 +69,7 @@ def different_free_variables_plan(rule, symbol_table):
     of `y` have different tuples, see `_partition_plan`.
     """
     free_variables = extract_logic_free_variables(rule)
-    quantified, body = _existential_variables_and_body(rule)
+    quantified, body = existential_variables_and_body(rule)
     atoms = [
         atom for atom in ExtractRelationalAtoms().walk(rule)
         if not (
@@ -142,7 +140,7 @@ def _partition_plan(query, functor, i, blocks, bound, symbol_table):
         v: block[0] for block in blocks for v in block[1:]
     }).walk(query)
     if any(
-        y not in representatives and not _are_different_tuples_when_different(
+        y not in representatives and not are_different_tuples_when_different(
             query.antecedent, y, same.antecedent, set(representatives),
             symbol_table
         )
@@ -156,7 +154,7 @@ def _partition_plan(query, functor, i, blocks, bound, symbol_table):
     renaming = {}
     for x in representatives[1:]:
         renamed = [atom for atom in relation if atom.args[i] == x]
-        if not _are_different_tuples_when_different(
+        if not are_different_tuples_when_different(
             Conjunction(tuple(renamed)), x,
             Conjunction(tuple(a for a in relation if a not in renamed)),
             set(representatives) - {x}, symbol_table
@@ -212,7 +210,7 @@ def symbol_or_deterministic_plan(rule, symbol_table):
             is_atom_a_deterministic_relation(atom, symbol_table)
             for atom in extract_logic_atoms(rule)
         )
-        and _union_has_the_same_columns(
+        and union_has_the_same_columns(
             matrix := MakeExistentialsImplicit().walk(
                 convert_to_pnf_with_dnf_matrix(rule)
             )
@@ -285,7 +283,7 @@ def components_sharing_free_variables(components):
     The others are independent for each value of the free variables."""
     free_variables = [extract_logic_free_variables(c) for c in components]
     needs_others = [
-        not all(map(_union_has_the_same_columns, c.formulas))
+        not all(map(union_has_the_same_columns, c.formulas))
         for c in components
     ]
     adjacency = np.array([

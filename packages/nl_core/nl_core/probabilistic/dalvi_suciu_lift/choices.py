@@ -23,8 +23,12 @@ from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
+    union_has_the_same_columns,
 )
-from nl_expr.logic.transformations import CollapseConjunctions
+from nl_expr.logic.transformations import (
+    CollapseConjunctions,
+    existential_variables_and_body,
+)
 from ...relational_algebra import (
     ExtendedProjection,
     FunctionApplicationListMember,
@@ -47,11 +51,7 @@ from ..expression_processing import are_exclusive
 
 from .. import dalvi_suciu_lift as _package
 from .connected_components import connected_components
-from .helpers import (
-    RTO,
-    _existential_variables_and_body,
-    _union_has_the_same_columns,
-)
+from .helpers import RTO
 
 
 def _exclusive_disjuncts_plan(disjunction, symbol_table):
@@ -79,7 +79,7 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
     atoms = [
         [
             atom for atom in ExtractConjunctAtoms().walk(
-                _existential_variables_and_body(disjunct)[1]
+                existential_variables_and_body(disjunct)[1]
             )
             if is_atom_a_probabilistic_choice_relation(
                 atom, symbol_table
@@ -91,7 +91,7 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         [not are_exclusive(first, second) for second in atoms]
         for first in atoms
     ]))
-    if len(groups) < 2 or not _union_has_the_same_columns(disjunction):
+    if len(groups) < 2 or not union_has_the_same_columns(disjunction):
         return None
     attributes = tuple(
         str2columnstr_constant(v.name)

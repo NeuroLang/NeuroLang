@@ -10,6 +10,7 @@ from ..expression_walker import (
     add_match
 )
 from ..logic.expression_processing import (
+    ExtractExistentialPrefix,
     ExtractFreeVariablesWalker,
     WalkLogicProgramAggregatingSets,
     extract_logic_free_variables
@@ -1318,3 +1319,24 @@ class RemoveExistentialPredicates(LogicExpressionWalker):
     @add_match(ExistentialPredicate)
     def existential_predicate(self, existential_predicate):
         return self.walk(existential_predicate.body)
+
+
+def existential_variables_and_body(formula, nested=False):
+    """The variables quantified by `formula`, or by its conjuncts
+    (`FactorConjunctQuantifiers`), and the conjunction of their bodies,
+    or, if `nested`, those of the conjuncts of the bodies too."""
+    variables, body = ExtractExistentialPrefix().walk(
+        FactorConjunctQuantifiers().walk(
+            RemoveTrivialOperations().walk(formula)
+        )
+    )
+    variables, body = set(variables), CollapseConjunctions().walk(body)
+    if nested and variables:
+        inner_variables, body = existential_variables_and_body(body, True)
+        variables |= inner_variables
+    return variables, body
+
+
+def is_negation(formula):
+    """Whether *formula* is a negation, but for trivial operations."""
+    return isinstance(RemoveTrivialOperations().walk(formula), Negation)

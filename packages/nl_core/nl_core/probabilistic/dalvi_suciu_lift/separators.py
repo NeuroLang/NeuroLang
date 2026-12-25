@@ -15,6 +15,7 @@ from nl_expr.logic import (
 from nl_expr.logic.expression_processing import (
     ExtractConjunctAtoms,
     ExtractExistentialPrefix,
+    extract_functors,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -37,7 +38,7 @@ from ..probabilistic_ra_utils import (
 from ..transforms import unify_existential_variables
 
 from .. import dalvi_suciu_lift as _package
-from .helpers import PQD, _functors
+from .helpers import PQD
 
 
 def _separates(variable, formula, symbol_table):
@@ -212,7 +213,7 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
             (
                 _determined_variables(atom.args, [
                     clause for clause in clauses
-                    if atom.functor in _functors(clause)
+                    if atom.functor in extract_functors(clause)
                 ], symbol_table)
                 if is_atom_a_probabilistic_fact_relation(atom, symbol_table)
                 else set(atom.args)
