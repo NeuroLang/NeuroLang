@@ -112,7 +112,9 @@ per line; the query is the rule whose head is `ans(...)`.
   `EXPECT[COUNT(x) // a(x, y)]` is sum_x P[exists y a(x, y)];
   `PROB[COUNT(x) θ k // a(x)]` is the probability that the number of
   distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
-  P[exists x a(x)]); `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
+  P[exists x a(x)]), and after `//` can come a count of the same event,
+  `PROB[COUNT(x) >= 3 // a(x) // COUNT(x) >= 1 // a(x)]`;
+  `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the
   construct exactly.

@@ -1240,6 +1240,7 @@ def test_disjunction_in_a_condition_needs_parentheses():
         f"PROB[COUNT(x) {comparison} 2 // (a(x) | b(x)) // c(y)] = p"
         for comparison in ("==", "!=", "<", "<=", ">", ">=")
     ),
+    "PROB[COUNT(x) >= 2 // a(x) // COUNT(x) == 1 // a(x)] = p",
     "REL_RISK[(a(x) | b(x)) // c(y), d(y)] = p",
     "EXPECT[COUNT(x) // a(x)] = p",
 ])

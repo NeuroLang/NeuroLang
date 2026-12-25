@@ -141,6 +141,8 @@ Unreleased
 
 **New features:**
 
+- ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
+  of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
   They are still needed after ``~`` and on a side of the ``//`` of a rule.
 - Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give

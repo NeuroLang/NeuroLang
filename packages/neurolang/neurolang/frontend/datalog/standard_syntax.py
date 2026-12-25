@@ -163,13 +163,15 @@ predicate.2 : id_application
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison)
+// least k values of x (any comparison); "// COUNT(x) >= j // event" may follow, what is
+// known of the same count
 // "//" is the one separator of the probabilistic predicates, "|" being a
 // disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
+                    | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
+counted_event : count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction
 
 // EXPECT[f // event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
@@ -722,6 +724,14 @@ class DatalogTransformer(Transformer):
             pred, TRUE if cond_body is None else cond_body, result_var
         )
 
+    def count_after_event(self, ast):
+        raise NeuroLangFrontendException(
+            "a count after // needs a count of the same event before it, as "
+            "in PROB[COUNT(x) >= 2 // a(x) // COUNT(x) >= 1 // a(x)] = p; that "
+            "a(x) holds for some x is known with exists, as in "
+            "PROB[b(y) // exists(x; a(x))] = p"
+        )
+
     def count_function(self, ast):
         # COUNT(x) → [[x]]
         if len(ast[0]) != 1:
@@ -731,13 +741,17 @@ class DatalogTransformer(Transformer):
             )
         return COUNT(*ast[0])
 
+    def counted_event(self, ast):
+        # COUNT(x) θ k // event → [COUNT(x), θ, k, SEP, event]
+        count, comparison, k, _, event = ast
+        return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
+
     def count_body_predicate(self, ast):
-        # PROB[COUNT(x) θ k // event // known] = p
-        #   → [COUNT(x), θ, k, SEP, event, SEP, known, p], SEP and known
-        #   absent without the second "//"
+        # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
+        # known None without the second "//"
+        counted, _, known, result = ast
         return ProbabilityOfCount(
-            Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4],
-            ast[6] if len(ast) == 8 else TRUE, ast[-1]
+            *counted.unapply(), TRUE if known is None else known, result
         )
 
     def rel_risk_body_predicate(self, ast):

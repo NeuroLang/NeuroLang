@@ -210,6 +210,17 @@ class DatalogPrettyPrinter(PatternWalker):
             f" ({self.walk(expr.body)})"
         )
 
+    @add_match(Condition(FunctionApplication(
+        Constant,
+        (FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...)
+    ), ...))
+    def format_counted_event(self, expr: Condition) -> str:
+        count, threshold = expr.conditioned.args
+        return "{} {} {} // {}".format(
+            self.walk(count), OPERATOR_STRING[expr.conditioned.functor.value],
+            self.walk(threshold), self._walk_operand(expr.conditioning),
+        )
+
     @add_match(Condition)
     def format_condition(self, expr: Condition) -> str:
         return " // ".join(
@@ -241,13 +252,10 @@ class DatalogPrettyPrinter(PatternWalker):
 
     @add_match(ProbabilityOfCount)
     def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
-        count, threshold = expr.count.args
-        return "PROB[{} {} {} // {}] = {}".format(
-            self.walk(count), OPERATOR_STRING[expr.count.functor.value],
-            self.walk(threshold),
-            self._format_event(expr.event, expr.known),
-            self.walk(expr.result),
+        event = self._format_event(
+            Condition(expr.count, expr.event), expr.known
         )
+        return f"PROB[{event}] = {self.walk(expr.result)}"
 
     @add_match(RelativeRisk)
     def format_relative_risk(self, expr: RelativeRisk) -> str:

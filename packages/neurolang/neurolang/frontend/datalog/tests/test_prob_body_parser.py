@@ -52,6 +52,7 @@ from nl_core.probabilistic.expressions import (
     RelativeRisk,
 )
 
+from ..keywords import COUNT
 from ..sugar import TranslateProbability
 from ..standard_syntax import (
     DatalogTransformer,
@@ -1403,6 +1404,20 @@ def test_prob_and_marg_are_probability_nodes_at_parse_time():
     relative_risk = rule.formulas[0].antecedent.formulas[1]
     assert isinstance(relative_risk, RelativeRisk)
     assert relative_risk.given == Conjunction((Symbol("c")(x_),))
+
+
+@pytest.mark.parametrize("text, known", [
+    ("", TRUE),
+    (" // c(x)", Conjunction((Symbol("c")(x_),))),
+    (" // COUNT(x) < 3 // b(x)", Condition(
+        Constant(operator.lt)(COUNT(x_), Constant(3)),
+        Conjunction((Symbol("b")(x_),)),
+    )),
+])
+def test_prob_of_a_count_node(text, known):
+    """What is known is an event or the comparison of the count of one."""
+    rule = parser(f"q(p) :- PROB[COUNT(x) >= 2 // b(x){text}] = p")
+    assert rule.formulas[0].antecedent.formulas[0].known == known
 
 
 def test_direct_transformer_minus_op_single():

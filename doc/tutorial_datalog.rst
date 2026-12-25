@@ -511,6 +511,21 @@ complement (``<``, ``<=``, ``==``, ``!=``) may have the probability 0,
 or a value off by the rounding of floating-point numbers, where ``PROB``
 leaves out the rows of probability 0.
 
+**Knowing a count.** What is known can be any comparison of the count of the
+same event. With the facts above, :math:`P[N_g \ge 2 \mid N_g \ge 1]` is
+
+.. nl-repl::
+
+    ans[two_given_one](g, p) :- PROB[COUNT(x) >= 2 // seen(g, x) // COUNT(x) >= 1 // seen(g, x)] = p
+
+which gives :math:`0.666 / 0.972 = 0.685` for ``u`` and
+:math:`0.25 / 0.75 = 0.333` for ``v``. The names of the variables and the
+order of the conjuncts of the two events may differ; an event not found to be
+equivalent is refused. Another event is known with ``exists``, as in
+``PROB[COUNT(x) >= 2 // a(x) // exists(y; b(y))] = p``. A condition of
+probability at most ``min_condition_probability`` (``config.ini``), even if
+possible, gives no row.
+
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,
 the probability that at least :math:`j` of the first :math:`i` hold,

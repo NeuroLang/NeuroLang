@@ -16,7 +16,9 @@ import pytest
 from nl_core.probabilistic import dalvi_suciu_lift
 from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangException
+from nl_expr.expressions import Constant, Symbol
 from ...frontend import NeurolangPDL
+from ..datalog.sugar import both_counts_terms, count_terms
 
 OPERATORS = {
     ">=": operator.ge, ">": operator.gt, "==": operator.eq,
@@ -542,6 +544,141 @@ def test_a_count_of_at_least_none_needs_no_plan():
     ) == [(1.0,)]
 
 
+def _knowing(distribution, comparison, k):
+    """The distributions knowing N θ k, of the groups where it is possible."""
+    result = {}
+    for group, counts in distribution.items():
+        known = {
+            n: p for n, p in counts.items() if OPERATORS[comparison](n, k)
+        }
+        total = sum(known.values())
+        if total > 0:
+            result[group] = {n: p / total for n, p in known.items()}
+    return result
+
+
+@pytest.mark.parametrize("comparison", list(OPERATORS))
+@pytest.mark.parametrize("known_comparison", list(OPERATORS))
+def test_a_count_knowing_a_count(comparison, known_comparison):
+    for head, event, distribution in (
+        ("p", "solo(x)", _distribution(
+            lambda c, w: {(): len(w)}, ["solo"]
+        )),
+        ("g, p", "seen(g, x)", _distribution(_seen_counts, ["seen"])),
+    ):
+        found = _by_group(
+            f"ans({head}) :- PROB[COUNT(x) {comparison} 2 // {event} // "
+            f"COUNT(x) {known_comparison} 1 // {event}] = p"
+        )
+        _assert_close(found, _expected(
+            _knowing(distribution, known_comparison, 1), comparison, 2
+        ))
+
+
+@pytest.mark.parametrize("event, known, names, choices, values", [
+    pytest.param(
+        "link(x, y), other(y)", "COUNT(x) >= 1 // link(x, y), other(y)",
+        ["link", "other"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "link" and ("other", t[1:]) in w
+        }, id="values sharing rows"
+    ),
+    pytest.param(
+        "(seen('g1', x) | seen('g2', x))",
+        "COUNT(x) >= 1 // (seen('g1', x) | seen('g2', x))",
+        ["seen"], [],
+        lambda c, w: {t[1] for (n, t) in w if t[0] in ("g1", "g2")},
+        id="disjunction"
+    ),
+    pytest.param(
+        "sel(s), inside(s, x)", "COUNT(y) >= 1 // sel(t), inside(t, y)",
+        ["inside"], ["sel"],
+        lambda c, w: {t[1] for (n, t) in w if t[0] == c["sel"]}, id="choice"
+    ),
+    pytest.param(
+        "link(x, y)", "COUNT(z) >= 1 // exists(w; link(z, w))",
+        ["link"], [], lambda c, w: {t[0] for (n, t) in w}, id="projected"
+    ),
+    pytest.param(
+        "link(x, _)", "COUNT(x) >= 1 // link(x, _)",
+        ["link"], [], lambda c, w: {t[0] for (n, t) in w}, id="anonymous"
+    ),
+    pytest.param(
+        "solo(x), link(x, y)", "COUNT(z) >= 1 // link(z, u), solo(z)",
+        ["solo", "link"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "link" and ("solo", t[:1]) in w
+        }, id="other names and order"
+    ),
+    pytest.param(
+        "solo(x), ~exists(y; link(x, y))",
+        "COUNT(x) >= 1 // solo(x), ~exists(y; link(x, y))",
+        ["solo", "link"], [], lambda c, w: {
+            t[0] for (n, t) in w if n == "solo"
+        } - {t[0] for (n, t) in w if n == "link"},
+        id="same text with a negation"
+    ),
+])
+def test_the_same_event_knowing_its_count(
+    event, known, names, choices, values
+):
+    distribution = _distribution(
+        lambda c, w: {(): len(values(c, w))}, names, choices
+    )
+    [(found,)] = _rows(
+        f"ans(p) :- PROB[COUNT(x) >= 2 // {event} // {known}] = p",
+        lifted_only=False
+    )
+    assert found == pytest.approx(
+        _expected(_knowing(distribution, ">=", 1), ">=", 2)[()]
+    )
+
+
+@pytest.mark.parametrize("head, query, known, writing", [
+    ("p", "COUNT(x) >= 2 // solo(x)", "COUNT(y) >= 1 // other(y)",
+     "exists(y; other(y))"),
+    ("t, p", "COUNT(x) >= 2 // link(x, t)", "COUNT(x) >= 1 // link(x, u)",
+     "exists(x, u; link(x, u))"),
+    ("p", "COUNT(x) >= 2 // link(x, t), solo(x)",
+     "COUNT(y) >= 1 // link(y, z), solo(x)", None),
+    ("p", "COUNT(x) >= 2 // link(x, t)", "COUNT(t) >= 1 // link(x, t)", None),
+    ("p", "solo(1)", "COUNT(x) >= 1 // solo(x)", "exists(x; solo(x))"),
+])
+def test_a_known_count_of_another_event_is_refused(
+    head, query, known, writing
+):
+    program = f"ans({head}) :- PROB[{query} // {{}}] = p"
+    with pytest.raises(NeuroLangException, match="of the (same )?event"):
+        _rows(program.format(known))
+    if writing is not None:
+        assert _rows(program.format(writing), lifted_only=False)
+
+
+@pytest.mark.parametrize("event, known", [
+    ("seen('g9', x)", ">= 1"), ("sel(x)", "== 0"), ("solo(x), ~solo(x)", ">= 1"),
+], ids=["no possible row", "a choice", "a negation"])
+def test_an_impossible_count_gives_no_row(event, known):
+    assert _rows(
+        f"ans(p) :- PROB[COUNT(x) >= 1 // {event} // COUNT(x) {known} // "
+        f"{event}] = p", lifted_only=False
+    ) == []
+
+
+@pytest.mark.parametrize("comparison", list(OPERATORS))
+@pytest.mark.parametrize("known_comparison", list(OPERATORS))
+def test_the_terms_of_two_comparisons(comparison, known_comparison):
+    """Their sum at a count n, the term (c, j) being c when n >= j, is 1
+    when both comparisons hold of n and 0 otherwise."""
+    holds, known_holds = OPERATORS[comparison], OPERATORS[known_comparison]
+    for k, known_k in itertools.product(range(-2, 5), repeat=2):
+        terms = both_counts_terms(*(
+            count_terms(Constant(f)(Symbol("x"), Constant(j)))
+            for f, j in ((holds, k), (known_holds, known_k))
+        ))
+        for n in range(8):
+            assert sum(c for c, j in terms if n >= j) == (
+                holds(n, k) and known_holds(n, known_k)
+            )
+
+
 def test_the_tutorial_block():
     """The facts and the three queries of the tutorial, as written."""
     answers = NeurolangPDL().execute_datalog_program("""
@@ -553,14 +690,19 @@ def test_the_tutorial_block():
         ans[two_or_more](g, p) :- PROB[COUNT(x) >= 2 // seen(g, x)] = p
         ans[exactly_one](g, p) :- PROB[COUNT(x) == 1 // seen(g, x)] = p
         ans[fewer_than_two](g, p) :- PROB[COUNT(x) < 2 // seen(g, x)] = p
+        ans[two_given_one](g, p) :-
+            PROB[COUNT(x) >= 2 // seen(g, x) // COUNT(x) >= 1 // seen(g, x)] = p
     """)
     assert {
         name: {g: round(p, 3) for g, p in map(tuple, answers[name])}
-        for name in ("two_or_more", "exactly_one", "fewer_than_two")
+        for name in (
+            "two_or_more", "exactly_one", "fewer_than_two", "two_given_one"
+        )
     } == {
         "two_or_more": {"u": 0.666, "v": 0.25},
         "exactly_one": {"u": 0.306, "v": 0.5},
         "fewer_than_two": {"u": 0.334, "v": 0.75},
+        "two_given_one": {"u": 0.685, "v": 0.333},
     }
 
 
