@@ -23,6 +23,9 @@ from neurolang_apps.utils.tui.query_graph import (  # noqa: E402
     _BAND, _height, _relation_svg, _subtitle, _width,
     PLAN_MESSAGE, PLAN_OFFER, graph_page, last_query_page, query_graph
 )
+from neurolang_apps.utils.tui.statements import (  # noqa: E402
+    DATALOG_CONTINUATIONS,
+)
 from neurolang_apps.utils.tui.web import WebRepl  # noqa: E402
 
 CO_ACTIVATION = (
@@ -374,11 +377,11 @@ def test_the_graph_is_read_at_a_size_its_text_can_be_read_at_and_pans(nl):
     page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
     script = page.split("<script>")[-1]
     style = page.split("<style>")[1].split("</style>")[0]
-    # Fitted when that shows it at 90% or more, else at its size, from its
-    # left (the data) and the middle of its height; not the middle of its
-    # width, where zooming around the centre leaves it.
-    assert "zoomTo(fitted() >= 0.9 ? null : 1, 0, graphBox.clientHeight / 2)" \
-        in script
+    # Fitted when that shows it at 90% or more, else at its size, on its
+    # right (the answer) once it has a width; not the middle of its width,
+    # where zooming around the centre leaves it.
+    assert "zoomTo(fitted() >= 0.9 ? null : 1);" in script
+    assert "graphBox.scrollLeft = graphBox.scrollWidth;" in script
     # The box is as high as a frame can show, so that its scrollbars are
     # within it; it is a region a keyboard can reach and scroll.
     assert ".graph { overflow: auto; max-height: 34rem;" in style
@@ -546,11 +549,40 @@ def test_the_graph_of_the_last_query_offers_the_plan_to_the_repl():
     assert PLAN_OFFER not in last_query_page(repl.app, extra="")
 
 
+def test_the_graph_page_tells_the_notes_of_its_rules(nl):
+    """Framed by the REPL, it sends how each rule combines its atoms, which
+    the REPL words where a rule has no description of its own."""
+    graph = query_graph(nl, "ans(s) :- mentions(s, t), selected_study(s)")
+    page = graph_page(graph, "query")
+    nodes = json.loads(
+        re.search(r'id="nodes">(.*?)</script>', page, re.S).group(1)
+    )
+    noted = {node.id: "; ".join(node.notes) for node in graph.nodes}
+    assert any(noted.values())
+    assert {id: node["notes"] for id, node in nodes.items()} == noted
+
+
 def test_the_message_of_the_plan_button_is_the_one_the_repl_listens_for():
     frames = (
         Path(__file__).parents[6] / "doc" / "_static" / "repl" / "frames.js"
     ).read_text()
     assert f'type === "{PLAN_MESSAGE}"' in frames
+
+
+def test_the_messages_of_the_graph_are_those_the_repl_sends_and_listens_for():
+    repl = Path(__file__).parents[6] / "doc" / "_static" / "repl"
+    frames = (repl / "frames.js").read_text()
+    graph = (Path(__file__).parents[1] / "query_graph.py").read_text()
+    for message in ("neurolang-select", "neurolang-locate"):
+        assert f'"{message}"' in frames and f'"{message}"' in graph
+
+
+def test_the_continuations_of_rules_js_are_those_of_the_statements():
+    rules = (
+        Path(__file__).parents[6] / "doc" / "_static" / "repl" / "rules.js"
+    ).read_text()
+    listed = json.loads(re.search(r"CONTINUATIONS = (\[.*?\]);", rules).group(1))
+    assert sorted(listed) == sorted(DATALOG_CONTINUATIONS)
 
 
 def test_a_disjunctive_event_is_shown_in_parentheses(nl):

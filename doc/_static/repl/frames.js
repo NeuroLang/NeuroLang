@@ -38,6 +38,25 @@ export function asksPlan(event, frames) {
   return event.data?.type === "neurolang-plan" && frames.some((frame) => frame.contentWindow === event.source);
 }
 
+// The predicate a message *event* of one of the *frames* (the graph of a query) asks to find in the code
+// box, one the page selected, or "" when it selected none; null for any other message.
+export function locateRequest(event, frames) {
+  const data = event.data;
+  const asked = data?.type === "neurolang-locate" && typeof data.predicate === "string";
+  return asked && frames.some((frame) => frame.contentWindow === event.source) ? data.predicate : null;
+}
+
+// What the page of the graph says of its rules, a message *event* of one of the *frames*:
+// { predicate: note }, the notes it makes of how each rule combines its atoms; null for any other message.
+export function rulesNoted(event, frames) {
+  const notes = event.data?.type === "neurolang-notes" ? event.data.notes : null;
+  const fromFrame = frames.some((frame) => frame.contentWindow === event.source);
+  return fromFrame && notes && typeof notes === "object" ? notes : null;
+}
+
+// What a frame is sent to select the node of the predicate *name*, the one the caret of the code box is in.
+export const selectMessage = (name) => ({ type: "neurolang-select", id: name });
+
 // The frame of *frames* a message *event* of its page asks to be scrolled to,
 // and how far down the page that is; null for any other message.
 export function shownPlace(event, frames) {
