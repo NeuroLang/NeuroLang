@@ -1791,6 +1791,25 @@ Clauses of the conjunctive normal form
    as a clause is not a disjunction, and is the difference of a
    conjunction.
 
+   A clause whose disjuncts are all negations is rewritten first
+   (``FactorNegationsOfDisjunctions``), by the equivalence :math:`\lnot A
+   \lor \lnot B \equiv \lnot (A \land B)`, into a negation alone. A
+   deterministic atom inside a negation gives such clauses: in
+   :math:`C(s) \land \exists r\, A(s, r) \land \lnot (C(s) \land \exists
+   t\, B(s, t))`, the clause :math:`\lnot C(s) \lor \lnot \exists t\, B(s,
+   t)`, judged as a disjunction, is not safe range, and the normal form was
+   not used.
+
+   *Correctness.* The rewrite is De Morgan's law, so it holds in every
+   possible world for each value of the free variables, and the probability
+   of the query is unchanged. The variables that :math:`\exists` binds in
+   :math:`A` and :math:`B` stay bound in them, so none is captured. The
+   negation is lifted by *Independent negation*, whose hypotheses are
+   checked as for any other: it shares no probabilistic relation with the
+   positive components, and its free variables are among theirs or are bound
+   first (``bind_negations``). Otherwise the query is left to the other
+   rules.
+
 Answer variables as constants
    Dalvi and Suciu lift a query for each answer, its free variables being
    constants [Dalvi2012]_. Two atoms of a tuple-independent relation with
@@ -2589,7 +2608,7 @@ Independent negation
 Variables bound outside of a negation
    A part :math:`Q \land \lnot N` of a query :math:`A \land Q \land \lnot N`
    planned apart from the conjunction :math:`A`, by a separator projection
-   or within a negated component, can have a variable :math:`x` of
+   or as a component, negated or not, can have a variable :math:`x` of
    :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
    (K(u) \land \lnot N(x, u))`. Let :math:`D` have the values of :math:`x`
    in the tuples of the relation of an atom of :math:`A`, or of the atoms of
