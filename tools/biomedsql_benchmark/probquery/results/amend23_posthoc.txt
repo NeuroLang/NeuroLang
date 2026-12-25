@@ -1,0 +1,11 @@
+# Amendment 23, post hoc: the wrong answers by cause (amend23_posthoc.py)
+NeuroLang, guided: 192 answers
+  right              79   reverse 18, any 16, given 16, both 10, onlyfirst 9, one 4, twoplus 4, expected 2
+  no study chosen    56   one 20, both 9, any 7, given 6, expected 5, reverse 5, onlyfirst 3, twoplus 1
+  joint              43   twoplus 18, expected 13, onlyfirst 7, both 4, any 1
+  other              12   onlyfirst 5, expected 4, given 2, both 1
+  no answer           2   reverse 1, twoplus 1
+SQL, rules by hand: 192 answers
+  right             144   expected 24, one 20, reverse 20, any 18, onlyfirst 18, both 17, twoplus 14, given 13
+  other              41   given 11, twoplus 10, both 6, any 4, onlyfirst 4, reverse 4, one 2
+  joint               7   one 2, onlyfirst 2, any 2, both 1

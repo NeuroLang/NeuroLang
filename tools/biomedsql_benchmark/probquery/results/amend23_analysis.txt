@@ -1,0 +1,67 @@
+# Amendment 23, written by amend23.py
+## Part A, schaefer400: 14281 training and 1510 held-out studies, 111 concepts
+  one     half       base_rate 0.009 [0.008, 0.009]  gap 1.152 [1.079, 1.231]  rece 0.203 [0.141, 0.274]  ece5 0.001 [0.001, 0.002]  skill 0.001 [0.000, 0.002]
+                     rece minus the count's -0.043 [-0.064, -0.022]: as well calibrated as the count
+  one     integrated base_rate 0.015 [0.014, 0.016]  gap 1.171 [1.106, 1.242]  rece 0.202 [0.146, 0.268]  ece5 0.003 [0.002, 0.003]  skill 0.001 [0.001, 0.002]
+                     rece minus the count's -0.044 [-0.061, -0.029]: as well calibrated as the count
+  one     count      base_rate 0.036 [0.034, 0.039]  gap 1.172 [1.107, 1.243]  rece 0.246 [0.195, 0.307]  ece5 0.006 [0.004, 0.008]  skill 0.001 [-0.001, 0.003]
+  any     half       base_rate 0.055 [0.052, 0.059]  gap 1.154 [1.089, 1.226]  rece 0.159 [0.098, 0.230]  ece5 0.009 [0.005, 0.012]  skill 0.004 [0.002, 0.006]
+                     rece minus the count's +0.013 [-0.017, +0.043]: as well calibrated as the count
+  any     integrated base_rate 0.087 [0.083, 0.092]  gap 1.167 [1.110, 1.228]  rece 0.169 [0.115, 0.229]  ece5 0.015 [0.010, 0.019]  skill 0.005 [0.002, 0.007]
+                     rece minus the count's +0.023 [+0.002, +0.043]: as well calibrated as the count
+  any     count      base_rate 0.180 [0.172, 0.188]  gap 1.140 [1.090, 1.195]  rece 0.146 [0.104, 0.197]  ece5 0.025 [0.019, 0.033]  skill 0.009 [0.005, 0.013]
+  both    half       base_rate 0.006 [0.005, 0.007]  gap 1.209 [1.058, 1.387]  rece 0.222 [0.087, 0.397]  ece5 0.001 [0.000, 0.002]  skill 0.001 [-0.001, 0.002]
+                     rece minus the count's -0.050 [-0.131, +0.050]: not settled
+  both    integrated base_rate 0.014 [0.012, 0.015]  gap 1.266 [1.139, 1.419]  rece 0.273 [0.150, 0.423]  ece5 0.004 [0.002, 0.005]  skill 0.001 [-0.001, 0.002]
+                     rece minus the count's +0.001 [-0.053, +0.056]: not settled
+  both    count      base_rate 0.050 [0.046, 0.055]  gap 1.246 [1.138, 1.360]  rece 0.272 [0.177, 0.382]  ece5 0.012 [0.008, 0.017]  skill 0.001 [-0.003, 0.004]
+  reverse half       base_rate 0.014 [0.014, 0.015]  gap 1.003 [0.966, 1.040]  rece 0.093 [0.053, 0.143]  ece5 0.000 [0.000, 0.001]  skill 0.002 [0.001, 0.003]
+                     rece minus the count's -0.007 [-0.022, +0.011]: as well calibrated as the count
+  reverse integrated base_rate 0.014 [0.014, 0.015]  gap 1.002 [0.967, 1.037]  rece 0.093 [0.055, 0.140]  ece5 0.000 [0.000, 0.001]  skill 0.001 [0.000, 0.002]
+                     rece minus the count's -0.008 [-0.018, +0.004]: as well calibrated as the count
+  reverse count      base_rate 0.014 [0.014, 0.015]  gap 1.000 [0.966, 1.034]  rece 0.101 [0.063, 0.144]  ece5 0.000 [0.000, 0.001]  skill 0.001 [0.001, 0.002]
+  half minus count, both scored on the count's outcome: brier +0.0008 [+0.0006, +0.0011]; brier_skill -0.0234 [-0.0287, -0.0186]; auc -0.0251 [-0.0281, -0.0218]; ece_paper +0.0187 [+0.0147, +0.0239]
+
+## Part A, destrieux: 14264 training and 1508 held-out studies, 111 concepts
+  one     half       base_rate 0.008 [0.008, 0.009]  gap 1.170 [1.096, 1.251]  rece 0.204 [0.139, 0.277]  ece5 0.001 [0.001, 0.002]  skill 0.001 [0.000, 0.001]
+                     rece minus the count's +0.015 [-0.016, +0.045]: as well calibrated as the count
+  one     integrated base_rate 0.016 [0.015, 0.017]  gap 1.174 [1.107, 1.247]  rece 0.194 [0.134, 0.262]  ece5 0.003 [0.002, 0.004]  skill 0.001 [0.001, 0.002]
+                     rece minus the count's +0.004 [-0.017, +0.027]: as well calibrated as the count
+  one     count      base_rate 0.067 [0.063, 0.070]  gap 1.163 [1.102, 1.228]  rece 0.190 [0.139, 0.249]  ece5 0.011 [0.007, 0.014]  skill 0.004 [0.001, 0.006]
+  both    half       base_rate 0.000 [0.000, 0.000]  gap 1.182 [0.985, 1.430]  rece 0.311 [0.174, 0.537]  ece5 0.000 [0.000, 0.000]  skill -0.000 [-0.000, -0.000]
+                     rece minus the count's -0.110 [-0.211, +0.017]: as well calibrated as the count
+  both    integrated base_rate 0.001 [0.000, 0.001]  gap 1.241 [1.076, 1.434]  rece 0.294 [0.155, 0.479]  ece5 0.000 [0.000, 0.000]  skill -0.000 [-0.000, 0.000]
+                     rece minus the count's -0.126 [-0.195, -0.053]: as well calibrated as the count
+  both    count      base_rate 0.008 [0.007, 0.010]  gap 1.239 [1.099, 1.408]  rece 0.420 [0.310, 0.574]  ece5 0.002 [0.001, 0.003]  skill -0.003 [-0.005, -0.002]
+  reverse half       base_rate 0.014 [0.013, 0.015]  gap 1.009 [0.970, 1.049]  rece 0.097 [0.059, 0.149]  ece5 0.000 [0.000, 0.001]  skill 0.002 [0.001, 0.003]
+                     rece minus the count's -0.001 [-0.015, +0.022]: as well calibrated as the count
+  reverse integrated base_rate 0.014 [0.013, 0.014]  gap 1.008 [0.971, 1.046]  rece 0.101 [0.060, 0.145]  ece5 0.000 [0.000, 0.001]  skill 0.002 [0.001, 0.003]
+                     rece minus the count's +0.003 [-0.012, +0.016]: as well calibrated as the count
+  reverse count      base_rate 0.014 [0.013, 0.014]  gap 1.009 [0.975, 1.045]  rece 0.098 [0.064, 0.140]  ece5 0.000 [0.000, 0.001]  skill 0.001 [0.000, 0.002]
+  half minus count, both scored on the count's outcome: brier +0.0054 [+0.0047, +0.0061]; brier_skill -0.0867 [-0.0942, -0.0783]; auc -0.1130 [-0.1191, -0.1076]; ece_paper +0.0453 [+0.0381, +0.0522]
+
+## Part B: 64 questions, qwen-3.8-27b
+  LLM alone: right 0.021 [0.000, 0.047]; by run 1, 1, 2 of 64; right in all three runs 0
+    by type: one 0.00, any 0.00, both 0.08, onlyfirst 0.00, twoplus 0.00, expected 0.00, given 0.00, reverse 0.08
+    by wording: W0 0.01, W1 0.03
+    answers: a number x184; none: no 'ANSWER: <number>' in the reply x8
+    per question: 31 s, 1.0 replies, 0.044 USD at list price, billed 0.00 USD in all
+    distance of its answers to the held-out studies' value, probabilities only: median 0.0218, mean 0.0619 (161 answers)
+  SQL, probability rules by hand: right 0.750 [0.688, 0.812]; by run 47, 52, 45 of 64; right in all three runs 31
+    by type: one 0.83, any 0.75, both 0.71, onlyfirst 0.75, twoplus 0.58, expected 1.00, given 0.54, reverse 0.83
+    by wording: W0 0.70, W1 0.80
+    answers: a number x192
+    per question: 15 s, 5.3 replies, 0.044 USD at list price, billed 0.00 USD in all
+    distance of its answers to the held-out studies' value, probabilities only: median 0.0079, mean 0.0457 (168 answers)
+    final programs that write a probability rule by hand: 174 of 192
+  NeuroLang, guided: right 0.411 [0.344, 0.479]; by run 25, 28, 26 of 64; right in all three runs 12
+    by type: one 0.17, any 0.67, both 0.42, onlyfirst 0.38, twoplus 0.17, expected 0.08, given 0.67, reverse 0.75
+    by wording: W0 0.35, W1 0.47
+    answers: a number x190; none: step limit x1; none: 532 rows, not one x1
+    per question: 39 s, 6.5 replies, 0.103 USD at list price, billed 0.00 USD in all
+    distance of its answers to the held-out studies' value, probabilities only: median 0.0227, mean 0.3002 (166 answers)
+    final programs that write a probability rule by hand: 1 of 190
+  the reference answers against the held-out studies' value, probabilities only: median 0.0059, mean 0.0114
+  NeuroLang, guided minus SQL, probability rules by hand (primary): -0.339 [-0.422, -0.255]: lower; questions better 8, worse 40
+  NeuroLang, guided minus LLM alone (secondary): +0.391 [+0.323, +0.458]: higher; questions better 41, worse 0
+  SQL, probability rules by hand minus LLM alone (secondary): +0.729 [+0.661, +0.792]: higher; questions better 60, worse 0
