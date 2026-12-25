@@ -1,0 +1,2693 @@
+{
+ "commit": "9b261aecd34b62e844a79fcd3c95f8d7d7d638d8",
+ "rows": [
+  {
+   "run": 1,
+   "id": "one-0",
+   "stored": 0.9990402278795651,
+   "program": true,
+   "as_written": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-1",
+   "stored": 0.8535101524397903,
+   "program": true,
+   "as_written": {
+    "answer": 0.8535101524397903,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8535101524397903,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-2",
+   "stored": 0.8902708577445418,
+   "program": true,
+   "as_written": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-3",
+   "stored": 0.029440060037763022,
+   "program": true,
+   "as_written": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-4",
+   "stored": 0.9544357539240989,
+   "program": true,
+   "as_written": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-5",
+   "stored": 0.9999329906619359,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-6",
+   "stored": 0.9995453045529986,
+   "program": true,
+   "as_written": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "one-7",
+   "stored": 0.8019701404172667,
+   "program": true,
+   "as_written": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-0",
+   "stored": 0.11086607199895389,
+   "program": true,
+   "as_written": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-1",
+   "stored": 0.050098992822295074,
+   "program": true,
+   "as_written": {
+    "answer": 0.050098992822295074,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.050098992822295074,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-2",
+   "stored": 0.9999986339496258,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999986339496258,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999986339496258,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-3",
+   "stored": 0.023722142206417274,
+   "program": true,
+   "as_written": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-4",
+   "stored": 0.10678757176374425,
+   "program": true,
+   "as_written": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-5",
+   "stored": 1.0,
+   "program": true,
+   "as_written": {
+    "answer": 1.0,
+    "error": ""
+   },
+   "translated": {
+    "answer": 1.0,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-6",
+   "stored": 0.9999999999753029,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999999999753029,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999999999753029,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "any-7",
+   "stored": 0.09527117560451975,
+   "program": true,
+   "as_written": {
+    "answer": 0.09527117560451975,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.09527117560451975,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-0",
+   "stored": 0.9996118438659887,
+   "program": true,
+   "as_written": {
+    "answer": 0.9996118438659887,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9996118438659887,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-1",
+   "stored": 0.011556396478859615,
+   "program": true,
+   "as_written": {
+    "answer": 0.011556396478859615,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.011556396478859615,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-2",
+   "stored": 0.008183786157645452,
+   "program": true,
+   "as_written": {
+    "answer": 0.008183786157645452,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.008183786157645452,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-3",
+   "stored": 0.9999980158527917,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999980158527917,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999980158527917,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-4",
+   "stored": 0.008792839781372195,
+   "program": true,
+   "as_written": {
+    "answer": 0.008792839781372195,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.008792839781372195,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-5",
+   "stored": 0.010137834128835932,
+   "program": true,
+   "as_written": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-6",
+   "stored": 0.8467599751793701,
+   "program": true,
+   "as_written": {
+    "answer": 0.8467599751793701,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8467599751793701,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "both-7",
+   "stored": 0.8540361670244795,
+   "program": true,
+   "as_written": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-0",
+   "stored": 0.003145978424844109,
+   "program": true,
+   "as_written": {
+    "answer": 0.003145978424844109,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.003145978424844109,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-1",
+   "stored": 0.9975323214551747,
+   "program": true,
+   "as_written": {
+    "answer": 0.9975323214551747,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 23.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-2",
+   "stored": 0.0020331142251467076,
+   "program": true,
+   "as_written": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-3",
+   "stored": 0.06347527459537769,
+   "program": true,
+   "as_written": {
+    "answer": 0.06347527459537769,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.06347527459537769,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-4",
+   "stored": 0.9950186185672771,
+   "program": true,
+   "as_written": {
+    "answer": 0.9950186185672771,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9950186185672771,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-5",
+   "stored": 0.0005601271078239471,
+   "program": true,
+   "as_written": {
+    "answer": 0.0005601271078239471,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0005601271078239471,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-6",
+   "stored": 0.04200707200728312,
+   "program": true,
+   "as_written": {
+    "answer": 0.04200707200728312,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.04200707200728312,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "onlyfirst-7",
+   "stored": 0.053044380171733484,
+   "program": true,
+   "as_written": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-0",
+   "stored": 0.0009498770756341452,
+   "program": true,
+   "as_written": {
+    "answer": 0.0009498770756341452,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-1",
+   "stored": 0.0003098520856984305,
+   "program": true,
+   "as_written": {
+    "answer": 0.0003098520856984305,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-2",
+   "stored": 0.0051641065668425225,
+   "program": true,
+   "as_written": {
+    "answer": 0.0051641065668425225,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-3",
+   "stored": 0.0013859517691040607,
+   "program": true,
+   "as_written": {
+    "answer": 0.0013859517691040607,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-4",
+   "stored": 0.0004227566865280379,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004227566865280379,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 3, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-5",
+   "stored": 0.0004271207480181629,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004271207480181629,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-6",
+   "stored": 0.011616874697532581,
+   "program": true,
+   "as_written": {
+    "answer": 0.011616874697532581,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "twoplus-7",
+   "stored": 1.0,
+   "program": true,
+   "as_written": {
+    "answer": 1.0,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-0",
+   "stored": 0.014506596166615532,
+   "program": true,
+   "as_written": {
+    "answer": 0.014506596166615532,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), region_active(study, region), region_label(region, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-1",
+   "stored": 0.004203944511752631,
+   "program": true,
+   "as_written": {
+    "answer": 0.004203944511752631,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-2",
+   "stored": 0.00037256648100583527,
+   "program": true,
+   "as_written": {
+    "answer": 0.00037256648100583527,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-3",
+   "stored": 0.43433260174068566,
+   "program": true,
+   "as_written": {
+    "answer": 0.43433260174068566,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_active(s, r), region_label(r, ') at line 1, column 39.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-4",
+   "stored": 10.999999999999979,
+   "program": true,
+   "as_written": {
+    "answer": 10.999999999999979,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_label(region, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-5",
+   "stored": 5.0140012928248225,
+   "program": true,
+   "as_written": {
+    "answer": 5.0140012928248225,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 20.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-6",
+   "stored": 0.009487655974452069,
+   "program": true,
+   "as_written": {
+    "answer": 0.009487655974452069,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(s), concept_of(s, ') at line 1, column 27.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "expected-7",
+   "stored": 0.1933592966026639,
+   "program": true,
+   "as_written": {
+    "answer": 0.1933592966026639,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_active(study, region), region_label(region, ') at line 1, column 48.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-0",
+   "stored": 0.9982730188527368,
+   "program": true,
+   "as_written": {
+    "answer": 0.9982730188527368,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9982730188527368,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-1",
+   "stored": 0.19317856851080636,
+   "program": true,
+   "as_written": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-2",
+   "stored": 0.06717714479160593,
+   "program": true,
+   "as_written": {
+    "answer": 0.06717714479160593,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.06717714479160593,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-3",
+   "stored": 4.861247974678977e-05,
+   "program": true,
+   "as_written": {
+    "answer": 4.861247974678977e-05,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 4, column 31.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-4",
+   "stored": 0.7570138015143998,
+   "program": true,
+   "as_written": {
+    "answer": 0.7570138015143998,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.7570138015143998,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-5",
+   "stored": 0.08686927296064312,
+   "program": true,
+   "as_written": {
+    "answer": 0.08686927296064312,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08686927296064312,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-6",
+   "stored": 0.08769305724847487,
+   "program": true,
+   "as_written": {
+    "answer": 0.08769305724847487,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08769305724847487,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "given-7",
+   "stored": 0.5031815398595096,
+   "program": true,
+   "as_written": {
+    "answer": 0.5031815398595096,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.5031815398595096,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-0",
+   "stored": 0.03723994847362759,
+   "program": true,
+   "as_written": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-1",
+   "stored": 0.017925110625286875,
+   "program": true,
+   "as_written": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-2",
+   "stored": 0.050111089344760995,
+   "program": true,
+   "as_written": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-3",
+   "stored": 0.11624620615930668,
+   "program": true,
+   "as_written": {
+    "answer": 0.11624620615930668,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11624620615930668,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-4",
+   "stored": null,
+   "program": true,
+   "as_written": {
+    "answer": 0.999999999779192,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.999999999779192,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-5",
+   "stored": 0.11461522665532928,
+   "program": true,
+   "as_written": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-6",
+   "stored": 0.03450794345479112,
+   "program": true,
+   "as_written": {
+    "answer": 0.03450794345479112,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03450794345479112,
+    "error": ""
+   }
+  },
+  {
+   "run": 1,
+   "id": "reverse-7",
+   "stored": 0.9965106803702048,
+   "program": true,
+   "as_written": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-0",
+   "stored": 0.9990402278795651,
+   "program": true,
+   "as_written": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-1",
+   "stored": 0.005139807402250824,
+   "program": true,
+   "as_written": {
+    "answer": 0.005139807402250824,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.005139807402250824,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-2",
+   "stored": 0.8902708577445418,
+   "program": true,
+   "as_written": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-3",
+   "stored": 0.029440060037763022,
+   "program": true,
+   "as_written": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-4",
+   "stored": 0.9544357539240989,
+   "program": true,
+   "as_written": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-5",
+   "stored": 0.9999329906619359,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-6",
+   "stored": 0.9995453045529986,
+   "program": true,
+   "as_written": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "one-7",
+   "stored": 0.8019701404172667,
+   "program": true,
+   "as_written": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-0",
+   "stored": 0.11086607199895389,
+   "program": true,
+   "as_written": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-1",
+   "stored": 0.050098992822295074,
+   "program": true,
+   "as_written": {
+    "answer": 0.050098992822295074,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.050098992822295074,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-2",
+   "stored": 0.0008009922337679543,
+   "program": true,
+   "as_written": {
+    "answer": 0.0008009922337679543,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0008009922337679543,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-3",
+   "stored": 0.023722142206417274,
+   "program": true,
+   "as_written": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-4",
+   "stored": 0.10678757176374425,
+   "program": true,
+   "as_written": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-5",
+   "stored": 0.06742822495263982,
+   "program": true,
+   "as_written": {
+    "answer": 0.06742822495263982,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.06742822495263982,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-6",
+   "stored": 0.9999999999753029,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999999999753029,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999999999753029,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "any-7",
+   "stored": 0.09527117560451975,
+   "program": true,
+   "as_written": {
+    "answer": 0.09527117560451975,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.09527117560451975,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-0",
+   "stored": 0.0004814326494857517,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004814326494857517,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0004814326494857517,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-1",
+   "stored": 0.9995117131607988,
+   "program": true,
+   "as_written": {
+    "answer": 0.9995117131607988,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9995117131607988,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-2",
+   "stored": 0.001019463313104899,
+   "program": true,
+   "as_written": {
+    "answer": 0.001019463313104899,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.001019463313104899,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-3",
+   "stored": 0.01187308217668389,
+   "program": true,
+   "as_written": {
+    "answer": 0.01187308217668389,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.01187308217668389,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-4",
+   "stored": 0.826134638981843,
+   "program": true,
+   "as_written": {
+    "answer": 0.826134638981843,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.826134638981843,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-5",
+   "stored": 0.010137834128835932,
+   "program": true,
+   "as_written": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-6",
+   "stored": 0.009886090882344392,
+   "program": true,
+   "as_written": {
+    "answer": 0.009886090882344392,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.009886090882344392,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "both-7",
+   "stored": 0.8540361670244795,
+   "program": true,
+   "as_written": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-0",
+   "stored": 0.003145978424844109,
+   "program": true,
+   "as_written": {
+    "answer": 0.003145978424844109,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.003145978424844109,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-1",
+   "stored": 0.08004025826468937,
+   "program": true,
+   "as_written": {
+    "answer": 0.08004025826468937,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08004025826468937,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-2",
+   "stored": 0.0020331142251467076,
+   "program": true,
+   "as_written": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-3",
+   "stored": 0.02498403156977802,
+   "program": true,
+   "as_written": {
+    "answer": 0.02498403156977802,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 3, column 32.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-4",
+   "stored": 0.0219619878908623,
+   "program": true,
+   "as_written": {
+    "answer": 0.0219619878908623,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0219619878908623,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-5",
+   "stored": 0.9999693179498782,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999693179498782,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999693179498782,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-6",
+   "stored": 0.0017211130662222625,
+   "program": true,
+   "as_written": {
+    "answer": 0.0017211130662222625,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0017211130662222625,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "onlyfirst-7",
+   "stored": 0.053044380171733484,
+   "program": true,
+   "as_written": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-0",
+   "stored": 0.0009498770756341452,
+   "program": true,
+   "as_written": {
+    "answer": 0.0009498770756341452,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-1",
+   "stored": 0.0003098520856984305,
+   "program": true,
+   "as_written": {
+    "answer": 0.0003098520856984305,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-2",
+   "stored": null,
+   "program": true,
+   "as_written": {
+    "answer": null,
+    "error": "532 rows, not one"
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 42.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-3",
+   "stored": 0.0013859517691040607,
+   "program": true,
+   "as_written": {
+    "answer": 0.0013859517691040607,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-4",
+   "stored": 0.0004227566865280379,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004227566865280379,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-5",
+   "stored": 0.0004271207480181629,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004271207480181629,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-6",
+   "stored": 0.011616874697532581,
+   "program": true,
+   "as_written": {
+    "answer": 0.011616874697532581,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "twoplus-7",
+   "stored": 0.008550339617334821,
+   "program": true,
+   "as_written": {
+    "answer": 0.008550339617334821,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-0",
+   "stored": 0.0005881464309551418,
+   "program": true,
+   "as_written": {
+    "answer": 0.0005881464309551418,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(s), concept_of(s, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-1",
+   "stored": 0.10107160197363542,
+   "program": true,
+   "as_written": {
+    "answer": 0.10107160197363542,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.10107160197363542,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-2",
+   "stored": 0.00037256648100583527,
+   "program": true,
+   "as_written": {
+    "answer": 0.00037256648100583527,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-3",
+   "stored": 0.43433260174068566,
+   "program": true,
+   "as_written": {
+    "answer": 0.43433260174068566,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_active(s, region), region_label(region, ') at line 1, column 75.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-4",
+   "stored": 0.0027054715200100763,
+   "program": true,
+   "as_written": {
+    "answer": 0.0027054715200100763,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-5",
+   "stored": 0.07596971655795186,
+   "program": true,
+   "as_written": {
+    "answer": 0.07596971655795186,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_label(r, ') at line 1, column 36.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-6",
+   "stored": 0.009487655974452069,
+   "program": true,
+   "as_written": {
+    "answer": 0.009487655974452069,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "expected-7",
+   "stored": 0.003439063184446231,
+   "program": true,
+   "as_written": {
+    "answer": 0.003439063184446231,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(s), concept_of(s, ') at line 1, column 27.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-0",
+   "stored": 0.9982730188527368,
+   "program": true,
+   "as_written": {
+    "answer": 0.9982730188527368,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9982730188527368,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-1",
+   "stored": 0.19317856851080636,
+   "program": true,
+   "as_written": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-2",
+   "stored": 0.9999988601912563,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999988601912563,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999988601912563,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-3",
+   "stored": 0.04508030686199402,
+   "program": true,
+   "as_written": {
+    "answer": 0.04508030686199402,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.04508030686199402,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-4",
+   "stored": 0.14193795324155314,
+   "program": true,
+   "as_written": {
+    "answer": 0.14193795324155314,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.14193795324155314,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-5",
+   "stored": 0.08686927296064312,
+   "program": true,
+   "as_written": {
+    "answer": 0.08686927296064312,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08686927296064312,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-6",
+   "stored": 0.08769305724847487,
+   "program": true,
+   "as_written": {
+    "answer": 0.08769305724847487,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08769305724847487,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "given-7",
+   "stored": 0.016890442979944187,
+   "program": true,
+   "as_written": {
+    "answer": 0.016890442979944187,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.016890442979944187,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-0",
+   "stored": 0.03723994847362759,
+   "program": true,
+   "as_written": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-1",
+   "stored": 0.017925110625286875,
+   "program": true,
+   "as_written": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-2",
+   "stored": 0.050111089344760995,
+   "program": true,
+   "as_written": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-3",
+   "stored": 1.0,
+   "program": true,
+   "as_written": {
+    "answer": 1.0,
+    "error": ""
+   },
+   "translated": {
+    "answer": 1.0,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-4",
+   "stored": 0.03824552961350718,
+   "program": true,
+   "as_written": {
+    "answer": 0.03824552961350718,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03824552961350718,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-5",
+   "stored": 0.11461522665532928,
+   "program": true,
+   "as_written": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-6",
+   "stored": 1.0,
+   "program": true,
+   "as_written": {
+    "answer": 1.0,
+    "error": ""
+   },
+   "translated": {
+    "answer": 1.0,
+    "error": ""
+   }
+  },
+  {
+   "run": 2,
+   "id": "reverse-7",
+   "stored": 0.9965106803702048,
+   "program": true,
+   "as_written": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-0",
+   "stored": 0.9990402278795651,
+   "program": true,
+   "as_written": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9990402278795651,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-1",
+   "stored": 0.8535101524397903,
+   "program": true,
+   "as_written": {
+    "answer": 0.8535101524397903,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8535101524397903,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-2",
+   "stored": 0.8902708577445418,
+   "program": true,
+   "as_written": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8902708577445418,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-3",
+   "stored": 0.029440060037763022,
+   "program": true,
+   "as_written": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.029440060037763022,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-4",
+   "stored": 0.9544357539240989,
+   "program": true,
+   "as_written": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9544357539240989,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-5",
+   "stored": 0.9999329906619359,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999329906619359,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-6",
+   "stored": 0.9995453045529986,
+   "program": true,
+   "as_written": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9995453045529986,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "one-7",
+   "stored": 0.8019701404172667,
+   "program": true,
+   "as_written": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8019701404172667,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-0",
+   "stored": 0.11086607199895389,
+   "program": true,
+   "as_written": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11086607199895389,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-1",
+   "stored": 0.9999999999991268,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999999999991268,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999999999991268,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-2",
+   "stored": 0.9999986339496258,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999986339496258,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999986339496258,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-3",
+   "stored": 0.023722142206417274,
+   "program": true,
+   "as_written": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.023722142206417274,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-4",
+   "stored": 0.10678757176374425,
+   "program": true,
+   "as_written": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.10678757176374425,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-5",
+   "stored": 0.06742822495263982,
+   "program": true,
+   "as_written": {
+    "answer": 0.06742822495263982,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.06742822495263982,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-6",
+   "stored": 0.02205324269035955,
+   "program": true,
+   "as_written": {
+    "answer": 0.02205324269035955,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.02205324269035955,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "any-7",
+   "stored": 1.0,
+   "program": true,
+   "as_written": {
+    "answer": 1.0,
+    "error": ""
+   },
+   "translated": {
+    "answer": 1.0,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-0",
+   "stored": 0.01992852077479999,
+   "program": true,
+   "as_written": {
+    "answer": 0.01992852077479999,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.01992852077479999,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-1",
+   "stored": 0.011556396478859615,
+   "program": true,
+   "as_written": {
+    "answer": 0.011556396478859615,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.011556396478859615,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-2",
+   "stored": 0.001019463313104899,
+   "program": true,
+   "as_written": {
+    "answer": 0.001019463313104899,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.001019463313104899,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-3",
+   "stored": 0.9999980158527917,
+   "program": true,
+   "as_written": {
+    "answer": 0.9999980158527917,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9999980158527917,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-4",
+   "stored": 0.00011390486377381551,
+   "program": true,
+   "as_written": {
+    "answer": 0.00011390486377381551,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.00011390486377381551,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-5",
+   "stored": 0.010137834128835932,
+   "program": true,
+   "as_written": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.010137834128835932,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-6",
+   "stored": 0.8586278573227505,
+   "program": true,
+   "as_written": {
+    "answer": 0.8586278573227505,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8586278573227505,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "both-7",
+   "stored": 0.8540361670244795,
+   "program": true,
+   "as_written": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.8540361670244795,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-0",
+   "stored": 0.04764056751140629,
+   "program": true,
+   "as_written": {
+    "answer": 0.04764056751140629,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.04764056751140629,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-1",
+   "stored": 0.08004025826468937,
+   "program": true,
+   "as_written": {
+    "answer": 0.08004025826468937,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08004025826468937,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-2",
+   "stored": 0.0020331142251467076,
+   "program": true,
+   "as_written": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0020331142251467076,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-3",
+   "stored": 0.0018979022654034292,
+   "program": true,
+   "as_written": {
+    "answer": 0.0018979022654034292,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0018979022654034292,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-4",
+   "stored": 0.0003414019544689757,
+   "program": true,
+   "as_written": {
+    "answer": 0.0003414019544689757,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0003414019544689757,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-5",
+   "stored": 0.0005601271078239471,
+   "program": true,
+   "as_written": {
+    "answer": 0.0005601271078239471,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0005601271078239471,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-6",
+   "stored": 0.0017211130662222625,
+   "program": true,
+   "as_written": {
+    "answer": 0.0017211130662222625,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0017211130662222625,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "onlyfirst-7",
+   "stored": 0.053044380171733484,
+   "program": true,
+   "as_written": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.053044380171733484,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-0",
+   "stored": 0.0009498770756341452,
+   "program": true,
+   "as_written": {
+    "answer": 0.0009498770756341452,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-1",
+   "stored": 0.0003098520856984305,
+   "program": true,
+   "as_written": {
+    "answer": 0.0003098520856984305,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-2",
+   "stored": 0.0051641065668425225,
+   "program": true,
+   "as_written": {
+    "answer": 0.0051641065668425225,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-3",
+   "stored": 0.0341844166054838,
+   "program": true,
+   "as_written": {
+    "answer": 0.0341844166054838,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.0341844166054838,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-4",
+   "stored": 0.0004227566865280379,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004227566865280379,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-5",
+   "stored": 0.0004271207480181629,
+   "program": true,
+   "as_written": {
+    "answer": 0.0004271207480181629,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-6",
+   "stored": 0.00027494598751950325,
+   "program": true,
+   "as_written": {
+    "answer": 0.00027494598751950325,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 2, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "twoplus-7",
+   "stored": 0.0013812501573553378,
+   "program": true,
+   "as_written": {
+    "answer": 0.0013812501573553378,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 35.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-0",
+   "stored": 0.0005881464309551418,
+   "program": true,
+   "as_written": {
+    "answer": 0.0005881464309551418,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(s), concept_of(s, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-1",
+   "stored": 0.004203944511752631,
+   "program": true,
+   "as_written": {
+    "answer": 0.004203944511752631,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-2",
+   "stored": 0.00037256648100583527,
+   "program": true,
+   "as_written": {
+    "answer": 0.00037256648100583527,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(s), concept_of(s, ') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-3",
+   "stored": 0.43433260174068566,
+   "program": true,
+   "as_written": {
+    "answer": 0.43433260174068566,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_active(s, r), region_label(r, ') at line 1, column 36.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-4",
+   "stored": 0.149141480762926,
+   "program": true,
+   "as_written": {
+    "answer": 0.149141480762926,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// exists(s') at line 1, column 32.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-5",
+   "stored": 0.00035109595216195095,
+   "program": true,
+   "as_written": {
+    "answer": 0.00035109595216195095,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 1, column 20.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-6",
+   "stored": 0.009487655974452069,
+   "program": true,
+   "as_written": {
+    "answer": 0.009487655974452069,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// selected_study(study), concept_of(study, ') at line 1, column 27.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "expected-7",
+   "stored": 0.1933592966026639,
+   "program": true,
+   "as_written": {
+    "answer": 0.1933592966026639,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('SUCC_INNER', '// region_active(s, r), region_label(r, ') at line 1, column 36.\nExpected one of: \n\t* OR_SYMBOL\nPrevious tokens: [Token('RPAR', ')')]\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-0",
+   "stored": 0.1302172239060522,
+   "program": true,
+   "as_written": {
+    "answer": 0.1302172239060522,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.1302172239060522,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-1",
+   "stored": 0.19317856851080636,
+   "program": true,
+   "as_written": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.19317856851080636,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-2",
+   "stored": 0.06717714479160593,
+   "program": true,
+   "as_written": {
+    "answer": 0.06717714479160593,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.06717714479160593,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-3",
+   "stored": 4.861247974678977e-05,
+   "program": true,
+   "as_written": {
+    "answer": 4.861247974678977e-05,
+    "error": ""
+   },
+   "translated": {
+    "answer": null,
+    "error": "UnexpectedTokenError: Unexpected token Token('PROB_SEP', '//') at line 4, column 30.\nExpected one of: \n\t* OR_SYMBOL\n"
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-4",
+   "stored": 0.14193795324155314,
+   "program": true,
+   "as_written": {
+    "answer": 0.14193795324155314,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.14193795324155314,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-5",
+   "stored": 0.08686927296064315,
+   "program": true,
+   "as_written": {
+    "answer": 0.08686927296064315,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.08686927296064315,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-6",
+   "stored": 0.9998448871107005,
+   "program": true,
+   "as_written": {
+    "answer": 0.9998448871107005,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9998448871107005,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "given-7",
+   "stored": 0.016890442979944187,
+   "program": true,
+   "as_written": {
+    "answer": 0.016890442979944187,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.016890442979944187,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-0",
+   "stored": 0.03723994847362759,
+   "program": true,
+   "as_written": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03723994847362759,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-1",
+   "stored": 0.017925110625286875,
+   "program": true,
+   "as_written": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.017925110625286875,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-2",
+   "stored": 0.050111089344760995,
+   "program": true,
+   "as_written": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.050111089344760995,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-3",
+   "stored": 0.11624620615930668,
+   "program": true,
+   "as_written": {
+    "answer": 0.11624620615930668,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11624620615930668,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-4",
+   "stored": 0.03824552961350718,
+   "program": true,
+   "as_written": {
+    "answer": 0.03824552961350718,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03824552961350718,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-5",
+   "stored": 0.11461522665532928,
+   "program": true,
+   "as_written": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.11461522665532928,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-6",
+   "stored": 0.03450794345479112,
+   "program": true,
+   "as_written": {
+    "answer": 0.03450794345479112,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.03450794345479112,
+    "error": ""
+   }
+  },
+  {
+   "run": 3,
+   "id": "reverse-7",
+   "stored": 0.9965106803702048,
+   "program": true,
+   "as_written": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   },
+   "translated": {
+    "answer": 0.9965106803702048,
+    "error": ""
+   }
+  }
+ ]
+}

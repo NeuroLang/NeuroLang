@@ -1,0 +1,10 @@
+# Amendment 23, POST HOC: stored final NeuroLang programs run again (amend23_replay.py; no model call)
+## frozen, commit 9b261aecd34b62e844a79fcd3c95f8d7d7d638d8: 192 runs of questions, 192 with a program; right when scored 79, not right 113
+  as_written: right 79; answers changed 1: wrong to right 0, right to wrong 0, of which now refused 0
+    changed: reverse-4 run 1: None -> 0.999999999779192, reference 0.0382455
+## master, commit 05f4a6d0980acc99aa3b6112d75ba0c90ad78a8d: 192 runs of questions, 192 with a program; right when scored 79, not right 113
+  as_written: right 75; answers changed 51: wrong to right 0, right to wrong 4, of which now refused 50
+    49 x "UnexpectedTokenError: Unexpected token Token('OR_SYMBOL', '|')"
+    1 x 'ParserError: a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK goes in parentheses in a rule bo'
+  translated: right 79; answers changed 1: wrong to right 0, right to wrong 0, of which now refused 0
+    changed: reverse-4 run 1: None -> 0.999999999779192, reference 0.0382455

@@ -95,16 +95,16 @@ def report():
         was = sum(ok(r["id"], r["stored"]) for r in rows)
         out.append(f"## {label}, commit {d['commit']}: {len(rows)} runs of questions, {sum(r['program'] for r in rows)} with a program; "
                    f"right when scored {was}, not right {len(rows) - was}")
-        for way in ("as_written", "translated"):
+        for way in ("as_written", "translated")[:1 if label == "frozen" else 2]:   # the frozen engine reads the | separator
             v = [(r, (r[way] or {}).get("answer")) for r in rows]
             ch = [(r, a) for r, a in v if not same(r["stored"], a)]
-            err = Counter((r[way] or {}).get("error", "")[:110] for r, a in ch if a is None)
+            err = Counter((r[way] or {}).get("error", "").split(" at line")[0][:110] for r, a in ch if a is None)
             out.append(f"  {way}: right {sum(ok(r['id'], a) for r, a in v)}; answers changed {len(ch)}: "
                        f"wrong to right {sum(not ok(r['id'], r['stored']) and ok(r['id'], a) for r, a in ch)}, "
                        f"right to wrong {sum(ok(r['id'], r['stored']) and not ok(r['id'], a) for r, a in ch)}, "
                        f"of which now refused {sum(a is None for _, a in ch)}")
             out += [f"    {n} x {e!r}" for e, n in err.most_common()]
-            if way == "translated":
+            if way == "translated" or label == "frozen":
                 out += [f"    changed: {r['id']} run {r['run']}: {r['stored']} -> {a}, reference {gold[r['id']]:.6g}" for r, a in ch]
     (RES / "amend23_replay.txt").write_text("\n".join(out) + "\n")
     print("\n".join(out))
