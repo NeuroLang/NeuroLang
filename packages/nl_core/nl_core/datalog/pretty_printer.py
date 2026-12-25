@@ -135,16 +135,23 @@ class DatalogPrettyPrinter(PatternWalker):
     @add_match(FunctionApplication(Constant, ...), _is_infix)
     def format_infix(self, expr: FunctionApplication) -> str:
         symbol, binding = _INFIX_OPS[expr.functor.value]
-        left, right = expr.args
-        # Operators group to the left and comparisons do not chain.
-        left = self._walk_term(left, max(binding, 1))
-        right = self._walk_term(right, binding + 1)
+        # Operators group to the left, "**" to the right, and comparisons
+        # do not chain.
+        bindings = max(binding, 1), binding + 1
+        if expr.functor.value is _operator.pow:
+            bindings = bindings[::-1]
+        left, right = map(self._walk_term, expr.args, bindings)
         return f"{left} {symbol} {right}"
 
     def _walk_term(self, expr, binding) -> str:
-        # An operand binding more loosely than *binding* is parenthesised.
+        # An operand binding more loosely than *binding* is parenthesised,
+        # and so is the negative base of a power: (-2) ** x.
         formatted = self.walk(expr)
-        if _is_infix(expr) and _INFIX_OPS[expr.functor.value][1] < binding:
+        if (
+            _INFIX_OPS[expr.functor.value][1] < binding if _is_infix(expr)
+            else formatted.startswith("-")
+            and binding > _INFIX_OPS[_operator.pow][1]
+        ):
             return f"({formatted})"
         return formatted
 

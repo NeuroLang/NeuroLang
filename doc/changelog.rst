@@ -42,6 +42,10 @@ Unreleased
   ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
   ``|`` that 0.1a25 and earlier wrote after ``f`` and after
   ``COUNT(x) >= k`` is refused.
+- ``**`` binds tighter than a minus before it and groups to the right, as in
+  Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
+  is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
+  ``-(x + 1)``.
 - ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
   ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
   ``AttributeError``, the second was ignored and the last ignored its body.
