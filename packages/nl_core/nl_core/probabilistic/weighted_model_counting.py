@@ -384,6 +384,38 @@ def literal_weights(positive_weights):
     return np.r_[1 - pos_weights[::-1], pos_weights]
 
 
+class TagCertainRelations(ExpressionWalker):
+    """
+    Give the relations written in a plan the provenance *one*, as they are
+    true in every world: the values of an equality, or the tuple of a
+    conjunction without positive formulas, as that of ``~R(1)``.
+    """
+
+    def __init__(self, one):
+        self.one = one
+
+    @add_match(ProvenanceAlgebraSet)
+    def tagged(self, provenance_set):
+        return provenance_set
+
+    @add_match(
+        Constant[AbstractSet],
+        lambda e: isinstance(e.value, NamedRelationalAlgebraFrozenSet)
+    )
+    def certain(self, relation):
+        column = str2columnstr_constant(Symbol.fresh().name)
+        columns = tuple(
+            FunctionApplicationListMember(c, c)
+            for c in map(str2columnstr_constant, relation.value.columns)
+        )
+        return ProvenanceAlgebraSet(
+            ExtendedProjection(relation, columns + (
+                FunctionApplicationListMember(Constant(self.one)(), column),
+            )),
+            column
+        )
+
+
 class SDDWMCSemiRingSolver(
     EliminateSuperfluousProjectionMixin,
     RenameOptimizations,
@@ -432,17 +464,8 @@ class SDDWMCSemiRingSolver(
             ),
         )
 
-    @add_match(Constant[AbstractSet], lambda e: e.value.is_dee())
-    def dee(self, relation):
-        """The relation of a conjunction without positive formulas, as
-        that of ``~R(1)``: its tuple is true in every world."""
-        column = Symbol.fresh().name
-        return ProvenanceAlgebraSet(
-            Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-                (column,), [(self.one(),)]
-            )),
-            str2columnstr_constant(column)
-        )
+    def solve(self, plan):
+        return self.walk(TagCertainRelations(self.one).walk(plan))
 
     def one(self):
         return self.manager.true()
@@ -835,14 +858,14 @@ def solve_succ_query_sdd_direct(
         if circuit:
             solver = CircuitSolver(symbol_table)
             ground_recursive_atoms(solver, cpl_program, steps)
-            result = solver.walk(ra_query)
+            result = solver.solve(ra_query)
             semiring = (semiring or SDDSemiring)(solver.choice_count)
             prob_set_result = evaluate_circuit(
                 result, Union(tuple(solver.rules)), semiring
             )
         else:
             solver = SDDWMCSemiRingSolver(symbol_table)
-            prob_set_result = solver.walk(ra_query)
+            prob_set_result = solver.solve(ra_query)
 
     df = prob_set_result.relation.value.as_pandas_dataframe()
     values = df[prob_set_result.provenance_column.value]
@@ -1099,7 +1122,7 @@ def ground_recursive_atoms(solver, cpl_program, steps):
         (predicate, formula, tuple(terms))
         for predicate, (ra_step, columns) in steps.items()
         for formula, *terms in numbered(
-            solver.walk(ra_step), columns
+            solver.solve(ra_step), columns
         ).relation.value.itervalues()
     ]
     for predicate, formula, terms in rows:
