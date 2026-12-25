@@ -102,7 +102,8 @@ Unreleased
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
   *Rules which differ by a constant*).
-
+- A tuple on the left of ``==`` or ``!=`` may start with a variable, as in
+  ``((y, 'b') == x)``, which the parser rejected.
 - The documentation has a :doc:`benchmarks` page with the history of the
   timings of ``master``, which now include probabilistic queries solved by
   lifted inference and by weighted model counting.
