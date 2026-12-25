@@ -17,8 +17,10 @@ from operator import contains, eq
 from typing import AbstractSet, Tuple
 
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    SymbolNotFoundError,
     UnboundVariablesError,
     PredicateArityError,
     WrongArgumentsInPredicateError,
@@ -382,6 +384,43 @@ def _check_function_arguments(application, symbol_table):
             f"`{name}` is used with {len(application.args)} arguments but "
             f"is the function {name}{signature}{purpose}"
         ) from None
+
+
+def check_functions(rules, symbol_table):
+    """
+    Raise an error if the body of one of the *rules* computes a value with
+    what is not a function of *symbol_table*, as ``g`` in ``x == g(y)``:
+    with a symbol it does not define or a constant, a `SymbolNotFoundError`.
+
+    Unlike :func:`check_range_restriction`, it is for the rules to solve: a
+    rule can be added before the functions it uses.
+    """
+    for rule in rules:
+        for _, outer in expression_iterator(rule.antecedent):
+            if not isinstance(outer, FunctionApplication):
+                continue
+            for value in outer.args:
+                if (
+                    isinstance(value, FunctionApplication)
+                    and resolve_function(value.functor, symbol_table) is None
+                ):
+                    raise _not_a_function_error(value, symbol_table)
+
+
+def _not_a_function_error(application, symbol_table):
+    """The error of *application*, of what is not a function."""
+    name = datalog_renderer()(application.functor)
+    if application.functor in symbol_table:
+        return ForbiddenExpressionError(
+            f"Symbol {name} is not a function: a relation holds values, it "
+            "cannot be called inside an expression. Join it in the body and "
+            "use the variable of its value, e.g. score(x, v), (v > 2) "
+            "instead of (score(x) > 2)"
+        )
+    return SymbolNotFoundError(
+        f"Symbol {name} is not a function defined in the session, and "
+        f"{datalog_renderer()(application)} uses it as one"
+    )
 
 
 def _classify(literal, symbol_table):
