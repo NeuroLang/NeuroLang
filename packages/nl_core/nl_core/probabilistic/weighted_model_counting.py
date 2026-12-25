@@ -1256,7 +1256,6 @@ def sdd_solver_global_model(solver, set_probabilities):
             new_rows = []
             node_sizes = 0
             nodes_processed = 0
-            solver.manager.minimize()
             for i in range(0, len(rows) - 1, 2):
                 node_sizes += rows[i].size() + rows[i + 1].size()
                 nodes_processed += 2
@@ -1267,9 +1266,6 @@ def sdd_solver_global_model(solver, set_probabilities):
             new_rows += rows[i + 2:]
             rows = new_rows
         model = rows[0].conjoin(exclusive_clause)
-    with log_performance(LOG, "Minimize manager"):
-        model.ref()
-        solver.manager.minimize()
 
     with log_performance(LOG, "Model count"):
         probabilities = model_count_and_per_row_probability(
