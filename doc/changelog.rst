@@ -41,11 +41,6 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
-- Lifted inference could give wrong probabilities for a negation with a
-  variable bound outside of it, as ``t(x), ks(s), ~rs(s, x)``: such a
-  variable is now bound in the negation's plan, or the plan declined, also
-  when the relation that binds it has repeated variables or constants, and a
-  separator projection is declined instead of raising an error.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
@@ -72,6 +67,8 @@ Unreleased
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
 - ``PROB`` of a rule with ``contains`` failed.
+- Lifted inference could give wrong probabilities for a negation with a
+  variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved, and also with ``PROB``, that gave an answer.
