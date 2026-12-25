@@ -510,8 +510,7 @@ def count_groups(x, event, known, outside):
             "the variables of what is known are those of the groups: "
             f"{sorted(v.name for v in known_free & ({x} | projected))}"
             " are projected or counted by the event. Give those of what is "
-            "known another name, as in PROB[COUNT(x) >= 2 // chosen(s), "
-            "a(s, x) // chosen(t), c(t)]"
+            "known another name."
         )
     return group, projected
 
@@ -1044,8 +1043,8 @@ class TranslateExpectationMixin(ew.PatternWalker):
                 f"{tied} is summed by EXPECT and is also in what is known: "
                 "each term is conditioned on its own value, and their sum is "
                 "not the expected value knowing that one of them holds. For "
-                "that, name what is known apart, as in "
-                "EXPECT[f // chosen(x), a(x) // chosen(y), c(y)]."
+                "that, give the variables of what is known other names, and "
+                "write its probabilistic choice in the event too."
             )
         pa, rule = probability_rule(variables, event, known)
         ex, p, v = (Symbol.fresh() for _ in range(3))

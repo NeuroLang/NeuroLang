@@ -70,7 +70,7 @@ def test_a_certain_condition_is_warned_of(program):
     # COUNT == 1 is two queries, with the same message
     (message,) = set(solve(program)[1])
     assert "holds in every possible world" in message
-    assert "PROB[a(x) // chosen(x), c(x)]" in message
+    assert "PROB[a(x) // chosen(x)]" in message
 
 
 def test_the_certain_condition_is_part_of_the_event():
@@ -109,7 +109,7 @@ def test_expect_tied_to_its_condition_is_warned_of():
     )
     assert len(messages) == 1
     assert "s is summed" in messages[0]
-    assert "EXPECT[f // chosen(x), a(x) // chosen(y), c(y)]" in messages[0]
+    assert "write its probabilistic choice in the event too" in messages[0]
     apart = "EXPECT[1 // chosen(s), a(s, x) // chosen(t), c(t)]"
     ((expected,),), messages = solve(f"ans(n) :- {apart} = n")
     assert messages == []

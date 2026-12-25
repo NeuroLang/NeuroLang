@@ -400,7 +400,7 @@ def warn_of_certain_condition(rule, cpl):
             "it is not probabilistic, so it changes no probability and is "
             "read as part of the event, over all its values at once. For a "
             "randomly chosen element, add its probabilistic choice after //, "
-            "as chosen in PROB[a(x) // chosen(x), c(x)]."
+            "as chosen in PROB[a(x) // chosen(x)]."
         )
 
 
