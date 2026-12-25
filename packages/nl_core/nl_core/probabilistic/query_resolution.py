@@ -1,6 +1,7 @@
 import logging
 import operator
 import typing
+import warnings
 from functools import partial
 from typing import AbstractSet, Tuple
 
@@ -72,6 +73,7 @@ from .expression_processing import (
     construct_within_language_succ_result,
     is_query_based_probpredicate,
     is_within_language_prob_query,
+    random_predicate_symbols,
     within_language_succ_query_to_intensional_rule
 )
 from .expressions import (
@@ -373,6 +375,35 @@ def solve_with_first_solver(solvers, solve):
     return solve(solvers[-1])
 
 
+def warn_of_certain_condition(rule, cpl):
+    """
+    Warn when *rule* is the condition of a conditional query, none of its
+    atoms is random and it projects a variable. Its probability is then 1,
+    and ``PROB[a(x) // c(x)]`` is ``PROB[a(x), c(x)]``, over every x at once.
+    """
+    if getattr(
+        rule.consequent.functor, "adornment", None
+    ) != CONDITION_ADORNMENT:
+        return
+    atoms = extract_logic_atoms(rule.antecedent)
+    projected = {
+        arg for atom in atoms for arg in atom.args if isinstance(arg, Symbol)
+    } - set(rule.consequent.args)
+    functors = {atom.functor for atom in atoms}
+    if projected and not functors & random_predicate_symbols(cpl):
+        names = ", ".join(sorted({
+            functor.name for functor in functors
+            if isinstance(functor, Symbol) and not functor.is_fresh
+        }))
+        warnings.warn(
+            f"What is known after // ({names}) holds in every possible world: "
+            "it is not probabilistic, so it changes no probability and is "
+            "read as part of the event, over all its values at once. For a "
+            "randomly chosen element, add its probabilistic choice after //, "
+            "as chosen in PROB[a(x) // chosen(x), c(x)]."
+        )
+
+
 def compute_probabilistic_solution(
     det_edb,
     pfact_db,
@@ -395,6 +426,7 @@ def compute_probabilistic_solution(
     )
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
+            warn_of_certain_condition(rule, cpl)
             relation = solve_with_first_solver(
                 solvers,
                 lambda pair: solve_within_language_prob_query(

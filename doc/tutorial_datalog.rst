@@ -460,6 +460,12 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 ``PROB[(a(x, s), (x < y)) // (b(s), c(s))] = p`` is
 ``PROB[a(x, s), (x < y) // b(s), c(s)] = p``.
 
+A condition without any probabilistic atom holds in every possible world and
+changes no probability: ``PROB[a(s) // c(s)]``, with ``c`` a plain relation, is
+``PROB[a(s), c(s)]``, that *some* ``s`` with ``c`` has ``a``. The engine warns
+of it. For a randomly chosen ``s``, write its probabilistic choice after
+``//``: ``PROB[a(s) // chosen(s), c(s)]``.
+
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -882,6 +888,7 @@ same random outcome without tying the values, name the variables of
 study ``s`` of the answers is the chosen study and ``close('fear', t)`` says that the chosen study is close to fear, so the
 expectation is the expected number of regions that the chosen study
 activates, knowing it is close to fear.
+The engine warns of a variable that is summed and that ``c`` has too.
 
 **Normalised expectation.** ``EXPECT_NORM[f // a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,
