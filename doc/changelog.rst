@@ -81,6 +81,8 @@ Unreleased
   now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- Weighted model counting failed with a ``ZeroDivisionError`` on a choice
+  whose last options have a probability of 0, or a very small one.
 - ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
