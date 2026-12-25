@@ -3169,6 +3169,38 @@ def test_probabilistic_facts_submitted_one_at_a_time(facts):
         )
 
 
+@pytest.mark.parametrize("facts, expected", [
+    ("1::p('a')", {("a", 1.)}),
+    ("1::p('a')\n1::p('b')", {("a", 1.), ("b", 1.)}),
+    ("0::p('a')\n1::p('b')", {("b", 1.)}),
+    ("1/3::p('a')", {("a", 1 / 3)}),
+    ("1/3::p('a')\n1 - 0.5 * 0.5::p('b')", {("a", 1 / 3), ("b", .75)}),
+    ("1.0 ^ p('a')", {("a", 1.)}),
+    ("1 ^ p('a')", {("a", 1.)}),
+    ("1/4 ^ p('a')\n3/4 ^ p('b')", {("a", .25), ("b", .75)}),
+    ("b('a')\np(x)::1 :- b(x)", {("a", 1.)}),
+])
+def test_probabilities_written_as_integers_or_arithmetic(facts, expected):
+    nl = NeurolangPDL()
+
+    res = nl.execute_datalog_program(facts + "\nans(x, PROB) :- p(x)")
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+def test_certain_facts_joined_with_uncertain_ones():
+    nl = NeurolangPDL()
+
+    res = nl.execute_datalog_program(
+        "1::p('a')\n1::p('b')\n0.5::q('a')\n1/4::q('b')\n"
+        "ans(PROB) :- p(x), q(x)"
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {(1 - .5 * .75,)})
+
+
 @pytest.mark.parametrize("solver", ["default", "wmc"])
 @pytest.mark.parametrize("empty", [[], pd.DataFrame(columns=["a"])])
 def test_empty_deterministic_relation(solver, empty):
@@ -3334,6 +3366,10 @@ def test_choice_facts_must_sum_to_one():
     ("b('a', 0.5).\nb('b', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
     ("1.5 ^ p('a').\n-0.5 ^ p('b').", "1.5"),
     ("b('a', 1.5).\nb('b', -0.5).\np(x) ^ w :- b(x, w).", "1.5"),
+    ("2 :: p('a').", "2.0"),
+    ("-1 :: p('a').", "-1.0"),
+    ("3/2 :: p('a').", "1.5"),
+    ("2 :: p('a').\n1 :: p('b').", "2.0"),
 ])
 def test_probability_out_of_range(program, value):
     nl = NeurolangPDL()
@@ -3344,6 +3380,7 @@ def test_probability_out_of_range(program, value):
 
 
 @pytest.mark.parametrize("add, tuples", [
+    ("add_probabilistic_facts_from_tuples", [(2, "a")]),
     ("add_probabilistic_facts_from_tuples", [(.5, "a"), (1.001, "b")]),
     ("add_probabilistic_facts_from_tuples", [(.5, "a"), (np.nan, "b")]),
     ("add_probabilistic_facts_from_tuples",
