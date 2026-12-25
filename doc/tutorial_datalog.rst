@@ -735,10 +735,11 @@ rewritten to, see below).
 construct; a disjunction goes in parentheses (``EXPECT[f // (a | b)]`` is the
 expectation over ``a`` or ``b``).
 
-The variables of ``a`` that occur elsewhere in the rule (in its head or as
-an argument of another positive atom of its body) are its *grouping
-variables* :math:`g`; the others, :math:`x`, can be several variables and
-are the ones summed:
+The variables of ``a`` that occur elsewhere in the rule (in its head or free
+in another conjunct of its body: an atom, a comparison, a negation, a
+disjunction or an ``exists``, but not another ``EXPECT`` or ``PROB``) are its
+*grouping variables* :math:`g`; the others, :math:`x`, can be several
+variables and are the ones summed:
 
 .. math::
 
