@@ -3,14 +3,15 @@ Tuples written in a rule, as sugar for the function building them and for
 the ones taking them apart.
 
 The front-ends write ``(y, 'b')`` as `tuple_literal` ``(y, 'b')``, which
-`DesugarTuples` replaces before the program sees the rule. A tuple whose
-variables are bound is built, ``x == as_tuple(y, 'b')``; if one is not, the
-tuple is a pattern, and the term it is equal to is taken apart:
-``has_length(x, 2), y == element(x, 0), 'b' == element(x, 1)``. A tuple in
+`DesugarTuples` replaces before the program sees the rule. A tuple equal to
+a term with a value is a pattern, and the term is taken apart, to work on its
+elements: ``has_length(x, 2), y == element(x, 0), 'b' == element(x, 1)``. Only
+if ``x`` has no other value is it built, ``x == as_tuple(y, 'b')``. A tuple in
 an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
 ``t(w), w == (y, 'b')``.
 """
 from collections.abc import Hashable, Set
+from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
@@ -47,17 +48,39 @@ def tuple_literal(*elements):
     return elements
 
 
+def columnwise(function):
+    """
+    *function* of one value and an argument, also taking a column of the
+    values, which the relational algebra then gives all at once.
+    """
+    @wraps(function)
+    def on_values(value, argument):
+        # a column: a value can be a tuple, so it has dimensions too, and
+        # have a "map" that is not a method
+        if callable(getattr(value, "map", None)):
+            return value.map(lambda one: function(one, argument))
+        return function(value, argument)
+
+    on_values.columnwise = True
+    return on_values
+
+
+@columnwise
 def has_length(value, length):
     """Whether *value* is a tuple of *length* elements."""
+    # first, as this is asked of each value of a column
+    if isinstance(value, tuple):
+        return len(value) == length
     if not isinstance(value, Hashable):
         # the values of a relation are hashable: it did not keep the tuple
         raise UnsupportedProgramError(
             "The relational algebra backend in use does not store tuples: "
             "they cannot be taken apart"
         )
-    return isinstance(value, tuple) and len(value) == length
+    return False
 
 
+@columnwise
 def element(value, index):
     """
     The element at *index* of the tuple *value*, or None: it can be
@@ -166,13 +189,12 @@ class DesugarTuples(ExpressionWalker):
             symbol: value for symbol, value in self.symbol_table.items()
             if is_value(value)
         }
-        patterns = True
-        while patterns:
-            bound = bound_variables(Conjunction(formulas), symbols)
-            patterns = tuple(f for f in formulas if is_pattern(f, bound))
+        while pattern := next(
+            (f for f in formulas if is_pattern(f, formulas, symbols)), None
+        ):
             # first, to drop the other values before they are used
-            formulas = sum(map(taken_apart, patterns), ()) + tuple(
-                f for f in formulas if f not in patterns
+            formulas = taken_apart(pattern) + tuple(
+                f for f in formulas if f is not pattern
             )
         return Conjunction(self.walk(formulas))
 
@@ -230,14 +252,21 @@ def sides(formula):
     return (term, literal) if is_literal(literal) else None
 
 
-def is_pattern(formula, bound):
-    """Whether *formula* relates a term of the *bound* variables to a tuple
-    with others, which it gives a value."""
+def is_pattern(formula, formulas, symbol_table):
+    """Whether *formula* relates a tuple to a term that the others of
+    *formulas* bind: the term is taken apart, to compare its elements, and
+    no tuple is built. A set is, if this binds a variable."""
     related = sides(formula)
     if related is None:
         return False
+    bound = bound_variables(
+        Conjunction(tuple(f for f in formulas if f is not formula)),
+        symbol_table,
+    )
     term, literal = map(extract_logic_free_variables, related)
-    return term <= bound and not literal <= bound
+    return term <= bound and (
+        formula.functor == EQ or not literal <= bound
+    )
 
 
 def taken_apart(formula):
@@ -248,13 +277,15 @@ def taken_apart(formula):
         name = Symbol.fresh()
         formulas += (CONTAINS(term, name),)
         term = name
-    return formulas + (
-        Constant(has_length)(term, Constant(len(literal.args))),
-        *(
-            EQ(item, Constant(element)(term, Constant(index)))
-            for index, item in enumerate(literal.args)
-        ),
-    )
+    formulas += (Constant(has_length)(term, Constant(len(literal.args))),)
+    for index, item in enumerate(literal.args):
+        if isinstance(item, FunctionApplication) and not is_literal(item):
+            # a value to join on, computed apart
+            name = Symbol.fresh()
+            formulas += (EQ(name, item),)
+            item = name
+        formulas += (EQ(item, Constant(element)(term, Constant(index))),)
+    return formulas
 
 
 class DesugarTuplesMixin(PatternWalker):
