@@ -1,0 +1,16 @@
+The engine has five relations (columns in order):
+- region_active(study, region): probabilistic facts: the brain region (parcel number, 1 to 400) is active in the study; one fact per study and region with positive probability; 718,076 facts.
+    e.g. ('229KDDKfVUpu', 97)
+    e.g. ('229KDDKfVUpu', 146)
+- selected_study(study): the 14,281 studies; one of them is chosen uniformly at random.
+    e.g. ('229KDDKfVUpu',)
+    e.g. ('22EyWKnQbhap',)
+- concept_of(study, concept): the Cognitive Atlas concepts a study is about, by name (a study can have several).
+    e.g. ('229KDDKfVUpu', 'cognitive control')
+    e.g. ('229KDDKfVUpu', 'working memory')
+- region_label(region, name): the named brain area of a parcel (an area has several parcels; some parcels have no named area).
+    e.g. (1, 'left visual cortex')
+    e.g. (2, 'left visual cortex')
+- region_network(region, network): the network of each parcel (Schaefer 17 networks such as DefaultA, ContB).
+    e.g. (1, 'VisCent')
+    e.g. (2, 'VisCent')

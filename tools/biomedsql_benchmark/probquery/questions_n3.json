@@ -1,0 +1,562 @@
+[
+ {
+  "id": "one-0",
+  "level": "one",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about episodic memory activates parcel 121?"
+ },
+ {
+  "id": "one-1",
+  "level": "one",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about executive function is picked at random. How likely is it that parcel 298 is active in it?"
+ },
+ {
+  "id": "one-2",
+  "level": "one",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about language processing activates parcel 376?"
+ },
+ {
+  "id": "one-3",
+  "level": "one",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about empathy is picked at random. How likely is it that parcel 312 is active in it?"
+ },
+ {
+  "id": "one-4",
+  "level": "one",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about memory activates parcel 306?"
+ },
+ {
+  "id": "one-5",
+  "level": "one",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about decision making is picked at random. How likely is it that parcel 200 is active in it?"
+ },
+ {
+  "id": "one-6",
+  "level": "one",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about empathy activates parcel 180?"
+ },
+ {
+  "id": "one-7",
+  "level": "one",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about executive control is picked at random. How likely is it that parcel 139 is active in it?"
+ },
+ {
+  "id": "one-8",
+  "level": "one",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the probability that a study about theory of mind activates parcel 331?"
+ },
+ {
+  "id": "one-9",
+  "level": "one",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about speech production is picked at random. How likely is it that parcel 183 is active in it?"
+ },
+ {
+  "id": "any-0",
+  "level": "any",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about cognitive control activates the left precuneus and posterior cingulate cortex, that is, at least one of its parcels?"
+ },
+ {
+  "id": "any-1",
+  "level": "any",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about memory retrieval is picked at random. How likely is it that at least one parcel of the left parahippocampal cortex is active in it?"
+ },
+ {
+  "id": "any-2",
+  "level": "any",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about memory activates the right lateral temporal cortex, that is, at least one of its parcels?"
+ },
+ {
+  "id": "any-3",
+  "level": "any",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about social cognition is picked at random. How likely is it that at least one parcel of the right frontal eye field is active in it?"
+ },
+ {
+  "id": "any-4",
+  "level": "any",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about episodic memory activates the left dorsal prefrontal cortex, that is, at least one of its parcels?"
+ },
+ {
+  "id": "any-5",
+  "level": "any",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about working memory is picked at random. How likely is it that at least one parcel of the right somatomotor cortex is active in it?"
+ },
+ {
+  "id": "any-6",
+  "level": "any",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about decision making activates the right auditory cortex, that is, at least one of its parcels?"
+ },
+ {
+  "id": "any-7",
+  "level": "any",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about response inhibition is picked at random. How likely is it that at least one parcel of the left precuneus and posterior cingulate cortex is active in it?"
+ },
+ {
+  "id": "any-8",
+  "level": "any",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the probability that a study about speech production activates the left insula, that is, at least one of its parcels?"
+ },
+ {
+  "id": "any-9",
+  "level": "any",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about theory of mind is picked at random. How likely is it that at least one parcel of the right parieto-occipital cortex is active in it?"
+ },
+ {
+  "id": "both-0",
+  "level": "both",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about language processing activates both the right medial prefrontal cortex and the left superior parietal lobule, each through at least one of its parcels?"
+ },
+ {
+  "id": "both-1",
+  "level": "both",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about response inhibition is picked at random. How likely is it that at least one parcel of the left dorsal prefrontal cortex and at least one parcel of the left inferior parietal lobule are active in that same study?"
+ },
+ {
+  "id": "both-2",
+  "level": "both",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about cognitive control activates both the left insula and the left frontal operculum, each through at least one of its parcels?"
+ },
+ {
+  "id": "both-3",
+  "level": "both",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about decision making is picked at random. How likely is it that at least one parcel of the right medial prefrontal cortex and at least one parcel of the left frontal eye field are active in that same study?"
+ },
+ {
+  "id": "both-4",
+  "level": "both",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about executive control activates both the left frontal eye field and the left intraparietal sulcus, each through at least one of its parcels?"
+ },
+ {
+  "id": "both-5",
+  "level": "both",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about response inhibition is picked at random. How likely is it that at least one parcel of the right lateral prefrontal cortex and at least one parcel of the left frontal operculum are active in that same study?"
+ },
+ {
+  "id": "both-6",
+  "level": "both",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about executive control activates both the right parieto-occipital cortex and the right medial prefrontal cortex, each through at least one of its parcels?"
+ },
+ {
+  "id": "both-7",
+  "level": "both",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about executive control is picked at random. How likely is it that at least one parcel of the right precuneus and posterior cingulate cortex and at least one parcel of the left parietal operculum are active in that same study?"
+ },
+ {
+  "id": "both-8",
+  "level": "both",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the probability that a study about theory of mind activates both the left lateral temporal cortex and the right auditory cortex, each through at least one of its parcels?"
+ },
+ {
+  "id": "both-9",
+  "level": "both",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about speech production is picked at random. How likely is it that at least one parcel of the right postcentral cortex and at least one parcel of the left intraparietal sulcus are active in that same study?"
+ },
+ {
+  "id": "onlyfirst-0",
+  "level": "onlyfirst",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about visual perception activates the right somatomotor cortex (at least one of its parcels) but no parcel of the right lateral prefrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-1",
+  "level": "onlyfirst",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about working memory is picked at random. How likely is it that some parcel of the right precuneus and posterior cingulate cortex is active in it while the right inferior parietal lobule stays entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-2",
+  "level": "onlyfirst",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about memory activates the right medial prefrontal cortex (at least one of its parcels) but no parcel of the left auditory cortex?"
+ },
+ {
+  "id": "onlyfirst-3",
+  "level": "onlyfirst",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about emotion recognition is picked at random. How likely is it that some parcel of the left precuneus and posterior cingulate cortex is active in it while the right superior parietal lobule stays entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-4",
+  "level": "onlyfirst",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about cognitive load activates the left frontal operculum (at least one of its parcels) but no parcel of the left lateral temporal cortex?"
+ },
+ {
+  "id": "onlyfirst-5",
+  "level": "onlyfirst",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about cognitive load is picked at random. How likely is it that some parcel of the left auditory cortex is active in it while the right retrosplenial cortex stays entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-6",
+  "level": "onlyfirst",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about emotion recognition activates the right inferior parietal lobule (at least one of its parcels) but no parcel of the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-7",
+  "level": "onlyfirst",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about cognitive control is picked at random. How likely is it that some parcel of the right somatomotor cortex is active in it while the left inferior parietal lobule stays entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-8",
+  "level": "onlyfirst",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the probability that a study about theory of mind activates the left frontal operculum (at least one of its parcels) but no parcel of the right orbitofrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-9",
+  "level": "onlyfirst",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about multisensory integration is picked at random. How likely is it that some parcel of the left auditory cortex is active in it while the left inferior parietal lobule stays entirely inactive?"
+ },
+ {
+  "id": "twoplus-0",
+  "level": "twoplus",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about cognitive control activates at least two different parcels of the left intraparietal sulcus?"
+ },
+ {
+  "id": "twoplus-1",
+  "level": "twoplus",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about motor control is picked at random. How likely is it that two or more parcels of the right frontal operculum are active in it?"
+ },
+ {
+  "id": "twoplus-2",
+  "level": "twoplus",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about semantic processing activates at least two different parcels of the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "twoplus-3",
+  "level": "twoplus",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about motor control is picked at random. How likely is it that two or more parcels of the right somatomotor cortex are active in it?"
+ },
+ {
+  "id": "twoplus-4",
+  "level": "twoplus",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about executive control activates at least two different parcels of the left precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "twoplus-5",
+  "level": "twoplus",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about motor control is picked at random. How likely is it that two or more parcels of the left precuneus and posterior cingulate cortex are active in it?"
+ },
+ {
+  "id": "twoplus-6",
+  "level": "twoplus",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the probability that a study about executive function activates at least two different parcels of the left precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "twoplus-7",
+  "level": "twoplus",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about attention is picked at random. How likely is it that two or more parcels of the left dorsal prefrontal cortex are active in it?"
+ },
+ {
+  "id": "twoplus-8",
+  "level": "twoplus",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the probability that a study about theory of mind activates at least two different parcels of the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "twoplus-9",
+  "level": "twoplus",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about multisensory integration is picked at random. How likely is it that two or more parcels of the right medial prefrontal cortex are active in it?"
+ },
+ {
+  "id": "expected-0",
+  "level": "expected",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the expected number of parcels of the left parahippocampal cortex that a study about motor control activates?"
+ },
+ {
+  "id": "expected-1",
+  "level": "expected",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about response inhibition is picked at random. How many parcels of the left superior parietal lobule are active in it on average?"
+ },
+ {
+  "id": "expected-2",
+  "level": "expected",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the expected number of parcels of the left parahippocampal cortex that a study about executive function activates?"
+ },
+ {
+  "id": "expected-3",
+  "level": "expected",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about episodic memory is picked at random. How many parcels of the left precuneus and posterior cingulate cortex are active in it on average?"
+ },
+ {
+  "id": "expected-4",
+  "level": "expected",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the expected number of parcels of the left medial prefrontal cortex that a study about cognitive load activates?"
+ },
+ {
+  "id": "expected-5",
+  "level": "expected",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about language processing is picked at random. How many parcels of the left parieto-occipital cortex are active in it on average?"
+ },
+ {
+  "id": "expected-6",
+  "level": "expected",
+  "template": "W0",
+  "split": "scored",
+  "question": "What is the expected number of parcels of the left frontal eye field that a study about working memory activates?"
+ },
+ {
+  "id": "expected-7",
+  "level": "expected",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about episodic memory is picked at random. How many parcels of the right superior parietal lobule are active in it on average?"
+ },
+ {
+  "id": "expected-8",
+  "level": "expected",
+  "template": "W0",
+  "split": "dev",
+  "question": "What is the expected number of parcels of the right orbitofrontal cortex that a study about multisensory integration activates?"
+ },
+ {
+  "id": "expected-9",
+  "level": "expected",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about autobiographical memory is picked at random. How many parcels of the right superior parietal lobule are active in it on average?"
+ },
+ {
+  "id": "given-0",
+  "level": "given",
+  "template": "W0",
+  "split": "scored",
+  "question": "Among studies about emotion recognition, if a study activates the right insula (at least one of its parcels), what is the probability that it also activates the right frontal operculum (at least one of its parcels)?"
+ },
+ {
+  "id": "given-1",
+  "level": "given",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about empathy is picked at random and at least one parcel of the left retrosplenial cortex turns out to be active in it. How likely is it that at least one parcel of the right medial prefrontal cortex is active in it too?"
+ },
+ {
+  "id": "given-2",
+  "level": "given",
+  "template": "W0",
+  "split": "scored",
+  "question": "Among studies about working memory, if a study activates the right precuneus and posterior cingulate cortex (at least one of its parcels), what is the probability that it also activates the right frontal operculum (at least one of its parcels)?"
+ },
+ {
+  "id": "given-3",
+  "level": "given",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about episodic memory is picked at random and at least one parcel of the right frontal eye field turns out to be active in it. How likely is it that at least one parcel of the right parietal operculum is active in it too?"
+ },
+ {
+  "id": "given-4",
+  "level": "given",
+  "template": "W0",
+  "split": "scored",
+  "question": "Among studies about empathy, if a study activates the right temporal pole (at least one of its parcels), what is the probability that it also activates the left lateral temporal cortex (at least one of its parcels)?"
+ },
+ {
+  "id": "given-5",
+  "level": "given",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about memory retrieval is picked at random and at least one parcel of the right dorsal prefrontal cortex turns out to be active in it. How likely is it that at least one parcel of the left retrosplenial cortex is active in it too?"
+ },
+ {
+  "id": "given-6",
+  "level": "given",
+  "template": "W0",
+  "split": "scored",
+  "question": "Among studies about empathy, if a study activates the left lateral prefrontal cortex (at least one of its parcels), what is the probability that it also activates the left frontal operculum (at least one of its parcels)?"
+ },
+ {
+  "id": "given-7",
+  "level": "given",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study about response inhibition is picked at random and at least one parcel of the left somatomotor cortex turns out to be active in it. How likely is it that at least one parcel of the right temporal pole is active in it too?"
+ },
+ {
+  "id": "given-8",
+  "level": "given",
+  "template": "W0",
+  "split": "dev",
+  "question": "Among studies about autobiographical memory, if a study activates the left parahippocampal cortex (at least one of its parcels), what is the probability that it also activates the right insula (at least one of its parcels)?"
+ },
+ {
+  "id": "given-9",
+  "level": "given",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study about multisensory integration is picked at random and at least one parcel of the left temporo-occipital cortex turns out to be active in it. How likely is it that at least one parcel of the left parahippocampal cortex is active in it too?"
+ },
+ {
+  "id": "reverse-0",
+  "level": "reverse",
+  "template": "W0",
+  "split": "scored",
+  "question": "If a study activates the left postcentral cortex (at least one of its parcels), what is the probability that the study is about response inhibition?"
+ },
+ {
+  "id": "reverse-1",
+  "level": "reverse",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study is picked at random among all studies and at least one parcel of the left precuneus and posterior cingulate cortex turns out to be active in it. How likely is it that the study is about executive control?"
+ },
+ {
+  "id": "reverse-2",
+  "level": "reverse",
+  "template": "W0",
+  "split": "scored",
+  "question": "If a study activates the left inferior parietal lobule (at least one of its parcels), what is the probability that the study is about memory retrieval?"
+ },
+ {
+  "id": "reverse-3",
+  "level": "reverse",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study is picked at random among all studies and at least one parcel of the left retrosplenial cortex turns out to be active in it. How likely is it that the study is about working memory?"
+ },
+ {
+  "id": "reverse-4",
+  "level": "reverse",
+  "template": "W0",
+  "split": "scored",
+  "question": "If a study activates the right temporo-occipital cortex (at least one of its parcels), what is the probability that the study is about emotion recognition?"
+ },
+ {
+  "id": "reverse-5",
+  "level": "reverse",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study is picked at random among all studies and at least one parcel of the right retrosplenial cortex turns out to be active in it. How likely is it that the study is about working memory?"
+ },
+ {
+  "id": "reverse-6",
+  "level": "reverse",
+  "template": "W0",
+  "split": "scored",
+  "question": "If a study activates the right superior parietal lobule (at least one of its parcels), what is the probability that the study is about motor control?"
+ },
+ {
+  "id": "reverse-7",
+  "level": "reverse",
+  "template": "W1",
+  "split": "scored",
+  "question": "A study is picked at random among all studies and at least one parcel of the left frontal operculum turns out to be active in it. How likely is it that the study is about executive control?"
+ },
+ {
+  "id": "reverse-8",
+  "level": "reverse",
+  "template": "W0",
+  "split": "dev",
+  "question": "If a study activates the right somatomotor cortex (at least one of its parcels), what is the probability that the study is about autobiographical memory?"
+ },
+ {
+  "id": "reverse-9",
+  "level": "reverse",
+  "template": "W1",
+  "split": "dev",
+  "question": "A study is picked at random among all studies and at least one parcel of the left frontal eye field turns out to be active in it. How likely is it that the study is about autobiographical memory?"
+ }
+]

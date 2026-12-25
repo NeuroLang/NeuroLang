@@ -1518,3 +1518,112 @@ The first dev launch of `amend19_runs.py` showed two runner faults, both outside
 Amendment 19, note of 2026-12-14 (before the scored runs; user's go "run it on lucha"): the runner passes `--max-usd` for the Sonnet cells at list price (QG 60, S1E 15 USD; `run.py`'s default of 40 would stop QG below its planned cost); Sonnet S3 on Margaret `CAP=15`. S3 dev results are in `results/amend19_dev.txt`: qwen S3 gate OK (10 of 10 dev records), Sonnet S3 gate OK on the records so far.
 
 Amendment 19, note of 2026-12-16 (during the scored runs): (1) The engine copy `/private/tmp/nl-a16-engine` lost files twice at midnight (2026-12-14 and 2026-12-15), which crashed the first QG and Q0 starts before any record; it was restored from commit `e3ff28833` plus the biomedsql overlay of the probe branch (the recipe of Amendment 18) and its file dates are refreshed every 4 hours; no record of a crashed start exists, so no scored result is affected. (2) The runner gained `steps50` (the 50-step sensitivity on the questions whose 25-step QG or Q0 record ended at the cap); it ran with the same 900 s watchdog, so 50 steps rarely fit; results in the `-steps50` folders. (3) S3 jobs were resubmitted once (held by the scheduler before starting, no record lost): 1058716 (qwen) and 1058717 (Sonnet); they resume at their first question without a record after the 24 h limit. Readings: `amend19.py` writes `results/amend19_analysis.txt` and `results/amend19_macros.tex`; `amend19_partial.py` is the interim readout.
+
+## Amendment 23, before any held-out score and any model call (2026-12-25): regions active with a probability, NeuroStore studies, qwen-3.8-27b
+
+The Qwen runs (ILAAS, billed 0 USD) and the scoring of held-out studies are approved by the user. The Sonnet cells are
+costed below and are NOT approved. Amendments 20 to 22 are drafts, not used here. Every count comes from the file named
+beside it.
+
+### Question
+
+To say that a study activates a brain region, the count of App. N1 asks whether a reported focus falls on it. A focus is
+an estimate of a location, so the region should be active with a probability. This amendment asks two things.
+
+* **Part A, no language model.** When regions are active with a probability, does the support measured on earlier studies
+  stay as well calibrated on later ones as the count does, for one region and for two together?
+* **Part B, qwen-3.8-27b.** Does an agent state these questions correctly in NeuroLang, and in SQL where it must write
+  the probability rules by hand?
+
+What is not claimed: the regions are independent given the study and dependent through the choice of the study, so a
+SQL query with hand-written rules reaches every reference answer, and one was written for each question
+(`n3/check_gold_n3.py`, `results/amend23_gold_checks.txt`). The claim under test is that the program states the event
+and the engine applies the rules.
+
+### The model
+
+The unit of evidence is the study: one training study is chosen uniformly. Region r is active in study s with probability
+p(s, r), the share of the volume of r that a Gaussian centred on the foci of s covers, independently over regions given s.
+The Gaussian has a width at half maximum of 10 mm, the empirical average over experiments of Eickhoff et al. (2009),
+doi 10.1002/hbm.20718. Foci of one study combine by their maximum at each voxel, so close foci are not counted twice.
+Three definitions of "covers", fixed before any score:
+
+* `half` (main): the share of the voxels of r within 5 mm, half the width, of a focus;
+* `integrated` (secondary, declared in advance): the mean over the voxels of r of the height of the nearest focus'
+  Gaussian, 1 at the focus, cut at 3 standard deviations;
+* `count` (comparison): 1 if a focus falls on a voxel of r, else 0, as in App. N1.
+
+Atlases: Schaefer 400 (main) and Destrieux (secondary). Studies and concepts come from NeuroStore as in App. N1:
+Cognitive Atlas concepts with at least 30 training studies, studies published from 2022 on held out. Counts and hashes:
+`results/amend23_build_schaefer400.json`, `results/amend23_build_destrieux.json`.
+
+### What already exists, said before the runs
+
+1. The tables are built and checked voxel by voxel on a sample (`n3/test_n3.py`). The reference program of each of the
+   eight question types equals the enumeration of possible worlds on small random tables and the closed form at full size
+   (`results/amend23_engine_checks.txt`).
+2. **A look at held-out values.** While the questions were listed, the 80 questions' values on the held-out studies were
+   printed beside the training ones, before this text was committed. The three definitions, the width, the combination
+   rule and the roles main and secondary were already fixed then. The margin of Part A was written in the code but not
+   yet recorded elsewhere. No score of Part A has been computed on the held-out studies.
+3. The scoring code of Part A was run on a random split of the training studies alone, to test it. On that split `half`
+   met the reading below for one region and was not settled for two areas. No held-out study was read.
+4. The analysis script of Part B was run on made-up records. No model has seen a question.
+
+### Part A: held-out calibration (`n3/score_heldout.py`)
+
+The support of an event is its probability for a training study about concept c. Each held-out study about c gives the
+outcome, the probability of the same event in that study under the same definition. **This outcome is itself modelled:**
+the test asks whether the support transfers to new studies, not whether the region was truly active.
+
+Events: `one` (a region is active), `both` (two areas are active in the same study; pairs of regions for Destrieux),
+`any` (at least one parcel of an area is active), `reverse` (the study is about c given that the area is active). Scores:
+the ratio of mean support to mean outcome; the relative calibration error, the sum over ten equal-count bins of the
+absolute difference between support and outcome, divided by the mean outcome (rare events make the absolute error small
+whatever the quality); the paper's five-bin error; the Brier skill against the same event with no concept. Intervals are
+95 %, from 2,000 draws of held-out studies, the same draws for every definition.
+
+* **Primary, Schaefer 400:** relative error of `half` minus that of `count`, for `one` and for `both`. Below 0.05 at the
+  upper end of the interval: as well calibrated as the count. Above 0.05 at the lower end: worse. Otherwise: not settled.
+  The two events are read separately and both are reported.
+* **Secondary:** the same for `integrated`, for `any` and `reverse`, and for Destrieux; the skill, whose interval must
+  exclude 0 for the concept to carry information; `half` and `count` both scored on the count's outcome, where `half` is
+  at a disadvantage by construction.
+
+### Part B: the agents (`amend23_runs.py`, `amend23.py`)
+
+* **Questions:** `questions_n3.json`, 80 questions in English, eight types with 8 scored and 2 development questions each,
+  drawn with seed 23 by `n3/make_n3.py`; development and scored concepts are disjoint. The types: one parcel, any parcel
+  of an area, two areas, one area without another, at least two parcels, expected number of parcels, one area given
+  another, the concept given an area. Definition `half`, Schaefer 400, training studies only. Reference answers: closed
+  form (`gold_n3.json`).
+* **Arms, frozen:** S0, the model alone; S1E, SQL with every probability rule written in the query; QG, NeuroLang with
+  the guidance of Amendment 17. Prompts, tools, guidance and the limit of 25 replies are unchanged. `n3_harness.py`
+  replaces only the tables, their description, the paragraph on uncertainty and the relations loaded. NeuroLang runs with
+  the two lifted solvers of the earlier amendments, at the version of `amend23/ENGINE`.
+* **Not run:** ProvSQL and unguided NeuroLang. Nothing is therefore said about ProvSQL on these questions.
+* **Runs:** the development questions once, then the 64 scored questions three times. Watchdog of Amendment 19.
+* **Development gate:** the scored runs start when every arm has returned its records with no failure of the tables, the
+  engine or the server. An error in our files may then be corrected, with a dated note here; the arms may not.
+* **Right:** |answer - reference| <= min(max(5 % of the reference, 0.0001), 0.01). No answer is wrong.
+* **Primary:** share right, NeuroLang minus SQL, mean of the three runs, 95 % interval over 10,000 draws of questions
+  within types. Excluding 0: higher or lower; otherwise not settled. Since SQL reaches every answer, no advantage of
+  NeuroLang is predicted.
+* **Secondary:** each tool against the model alone; share right by type and wording; reasons for no answer; share of
+  final programs that write a probability rule by hand (`measures_code.py`, M5); distance of the answers to the value on
+  the held-out studies, for each arm and for the reference answers; time and tokens.
+
+### Limits said now
+
+One model and one atlas in Part B; questions from templates, two wordings per type; one width; independence between the
+regions of a study is an assumption, and close regions share foci.
+
+### Cost
+
+`results/amend23_plan.txt`, from the mean price per question of the same arms in earlier amendments: qwen billed 0 USD;
+the Sonnet cells need a separate approval and have no lane in the runner.
+
+### Frozen files
+
+`amend23/FROZEN.sha256` (questions, reference answers, descriptions, harness, scripts), `amend23/TABLES.sha256` (the
+tables the agents see), `amend23/ENGINE` (NeuroLang version and lock file). The frozen arms are those of commit 56457d8e5.

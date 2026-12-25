@@ -1,0 +1,22 @@
+{
+ "atlas": "destrieux",
+ "fwhm_mm": 10.0,
+ "cutoff_year": 2022,
+ "n_studies": 15772,
+ "n_train": 14264,
+ "n_heldout": 1508,
+ "n_concepts": 111,
+ "n_regions": 148,
+ "facts_train": {
+  "half": 413827,
+  "integrated": 866255,
+  "count": 163445
+ },
+ "seconds": 496.2,
+ "sha256": {
+  "concept_of.parquet": "41d9b9ffa64bce5c7670e8c825d351fc3fdbb60d12855c564f9c0d9677fab0c6",
+  "regions.parquet": "0361dd24a95db5c31579a5e6d04188165107d0359bcdcba412218a720bbb0432",
+  "studies.parquet": "a1f1d8a13aa3fcdfb5f9055618785c6dd7af4df00b15f4d4c1ccd5c207ef77c1",
+  "tuples.parquet": "783b7ebd95ea4bda9d4226a14546545ea4b43f7971ec98941293e58580a3958e"
+ }
+}

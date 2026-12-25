@@ -1,0 +1,22 @@
+{
+ "atlas": "schaefer400",
+ "fwhm_mm": 10.0,
+ "cutoff_year": 2022,
+ "n_studies": 15791,
+ "n_train": 14281,
+ "n_heldout": 1510,
+ "n_concepts": 111,
+ "n_regions": 400,
+ "facts_train": {
+  "half": 718076,
+  "integrated": 1759671,
+  "count": 242296
+ },
+ "seconds": 516.1,
+ "sha256": {
+  "concept_of.parquet": "fcfa1d725e74431510b9263da57e67a404fd950b148345fde0303bd78d155edf",
+  "regions.parquet": "3d4303b4a930f1c503160122ea41ff500bb0bb8afc058a5cd82e0732d540397c",
+  "studies.parquet": "ba0a67ee8a9348f89f1c6da12570e1e3a8c2fdcca3db2879627858293e1f042e",
+  "tuples.parquet": "5d4c1f9b3944b6a619189bbbb5eb84b74e6d381986dfbf361b3967d457b28a24"
+ }
+}

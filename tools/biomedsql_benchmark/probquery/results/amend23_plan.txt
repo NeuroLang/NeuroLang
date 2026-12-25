@@ -1,0 +1,12 @@
+# Amendment 23 plan (amend23_runs.py plan; no model call)
+questions: 64 scored, 16 development
+calls priced: 64 x 3 runs + 16 development
+price = mean list price per question of the same model and arm in an earlier amendment
+  qwen   s0  0.0309 USD x 208 =   6.42 USD;    36 s per question,  2.1 h with one client   (qwen38-27b-ilaas-s0-original/S0.jsonl)
+  qwen   s1e 0.2628 USD x 208 =  54.66 USD;    70 s per question,  4.1 h with one client   (qwen38-27b-ilaas-a19-s1e/S1.jsonl)
+  qwen   qg  0.3288 USD x 208 =  68.40 USD;   271 s per question, 15.7 h with one client   (qwen38-27b-ilaas-a19-qg/S2.jsonl)
+  sonnet s0  0.0152 USD x 208 =   3.16 USD;     6 s per question,  0.4 h with one client   (S0.jsonl)
+  sonnet s1e 0.0910 USD x 208 =  18.92 USD;    28 s per question,  1.6 h with one client   (sonnet55-anthropic-a19-s1e/S1.jsonl)
+  sonnet qg  0.1936 USD x 208 =  40.27 USD;   189 s per question, 10.9 h with one client   (sonnet55-anthropic-a19-qg/S2.jsonl)
+  qwen total 129.49 USD at list price; billed 0 USD (ILAAS)
+  sonnet total 62.35 USD, one run: 23.98 USD. NOT RUN: it needs its own approval

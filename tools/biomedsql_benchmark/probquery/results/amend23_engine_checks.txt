@@ -1,0 +1,21 @@
+small tables: 200/200 answers equal enumeration (engine and closed form, 1e-9)
+full half
+engine: 718076 facts, 14281 studies, built in 3.5 s
+one           1.1 s  difference from closed form 1.2e-16
+any           0.4 s  difference from closed form 6.9e-16
+both          1.5 s  difference from closed form 1.2e-16
+onlyfirst     1.5 s  difference from closed form 5.1e-16
+twoplus       0.6 s  difference from closed form 1.2e-16
+expected      0.4 s  difference from closed form 7.8e-16
+given         1.8 s  difference from closed form 1.7e-16
+reverse       0.6 s  difference from closed form 4.2e-17
+full integrated
+engine: 1759671 facts, 14281 studies, built in 6.2 s
+one           1.1 s  difference from closed form 2.1e-16
+any           0.6 s  difference from closed form 1.0e-15
+both          2.5 s  difference from closed form 3.3e-16
+onlyfirst     2.6 s  difference from closed form 6.9e-16
+twoplus       0.6 s  difference from closed form 2.6e-16
+expected      0.5 s  difference from closed form 1.3e-15
+given         2.9 s  difference from closed form 1.7e-16
+reverse       0.9 s  difference from closed form 5.6e-17
