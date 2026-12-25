@@ -1,6 +1,7 @@
 import logging
 import operator
 import typing
+from functools import partial
 from typing import AbstractSet, Tuple
 
 from ..datalog.aggregation import is_builtin_aggregation_functor
@@ -68,6 +69,7 @@ from .cplogic.program import CPLogicProgram
 from .exceptions import RepeatedTuplesInProbabilisticRelationError
 from .expression_processing import (
     build_probabilistic_fact_set,
+    check_probabilities,
     construct_within_language_succ_result,
     is_query_based_probpredicate,
     is_within_language_prob_query,
@@ -507,6 +509,8 @@ def _add_to_probabilistic_program(
         else:
             ra_set = WrappedRelationalAlgebraFrozenSet.dum()
     add_fun(pred_symb, ra_set.unwrap())
+    if isinstance(expr, Union):
+        check_probabilities(pred_symb, ra_set)
 
 
 def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
@@ -543,8 +547,13 @@ def build_probabilistic_program(
         cpl.symbol_table[symbol] = function
     db_to_add_fun = [
         (det_edb, cpl.add_extensional_predicate_from_tuples),
-        (pfact_db, cpl.add_probabilistic_facts_from_tuples),
-        (pchoice_edb, cpl.add_probabilistic_choice_from_tuples),
+        # checked when added to the engine's program, not at each query
+        (pfact_db, partial(
+            cpl.add_probabilistic_facts_from_tuples, check=False
+        )),
+        (pchoice_edb, partial(
+            cpl.add_probabilistic_choice_from_tuples, check=False
+        )),
     ]
     for database, add_fun in db_to_add_fun:
         for pred_symb, expr in database.items():

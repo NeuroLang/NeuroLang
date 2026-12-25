@@ -35,6 +35,7 @@ from nl_core.probabilistic import (
 from nl_core.probabilistic.exceptions import (
     DistributionDoesNotSumToOneError,
     ForbiddenConditionalQueryNonConjunctive,
+    MalformedProbabilisticTupleError,
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
@@ -3321,6 +3322,66 @@ def test_choice_facts_must_sum_to_one():
         nl.execute_datalog_program(
             "0.3 ^ choice('a').\n0.3 ^ choice('b')."
         )
+
+
+@pytest.mark.parametrize("program, value", [
+    ("1.5 :: p('a').", "1.5"),
+    ("-0.5 :: p('a').", "-0.5"),
+    ("0.5 :: p('a').\n1.5 :: p('b').", "1.5"),
+    ("b('a', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
+    ("b('a', -0.5).\np(x) :: w :- b(x, w).", "-0.5"),
+    ("b('a', 0.5).\nb('b', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
+    ("1.5 ^ p('a').\n-0.5 ^ p('b').", "1.5"),
+    ("b('a', 1.5).\nb('b', -0.5).\np(x) ^ w :- b(x, w).", "1.5"),
+])
+def test_probability_out_of_range(program, value):
+    nl = NeurolangPDL()
+    with pytest.raises(
+        MalformedProbabilisticTupleError, match=f"`p` .* {value}"
+    ):
+        nl.execute_datalog_program(program + "\nans(x, PROB) :- p(x).")
+
+
+@pytest.mark.parametrize("add, tuples", [
+    ("add_probabilistic_facts_from_tuples", [(.5, "a"), (1.001, "b")]),
+    ("add_probabilistic_facts_from_tuples", [(.5, "a"), (np.nan, "b")]),
+    ("add_probabilistic_facts_from_tuples",
+     pd.DataFrame({"w": [.5, 1.001], "x": ["a", "b"]})),
+    ("add_probabilistic_choice_from_tuples", [(1.5, "a"), (-.5, "b")]),
+])
+def test_probability_out_of_range_of_added_tuples(add, tuples):
+    """The relation is not added; the program can still be queried."""
+    nl = NeurolangPDL()
+    with pytest.raises(MalformedProbabilisticTupleError, match="`p` "):
+        getattr(nl, add)(tuples, name="p")
+    assert_almost_equal(
+        nl.execute_datalog_program("0.5 :: q('a').\nans(x, PROB) :- q(x)."),
+        {("a", .5)}
+    )
+
+
+def test_probability_out_of_range_of_a_fact_is_not_kept():
+    """A probability is in [0, 1] up to rounding, as the sum of those of a
+    choice, and a refused fact leaves the program as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program(f"{1 + 1e-9} :: p('a').")
+    for facts in ("1.5 :: p('b').", "1.5 :: r('a').\n0.5 :: r('b')."):
+        with pytest.raises(MalformedProbabilisticTupleError):
+            nl.execute_datalog_program(facts)
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", 1.)}
+    )
+
+
+def test_probability_below_zero_by_rounding():
+    """1 - 1 of single-precision numbers is a 0, as 1 + 1e-9 is a 1."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(-float(np.finfo(np.float32).eps), "a"), (.5, "b")], name="p"
+    )
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("b", .5)}
+    )
 
 
 def _indications():

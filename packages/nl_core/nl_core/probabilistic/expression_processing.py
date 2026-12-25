@@ -58,7 +58,10 @@ from nl_expr.logic.transformations import (
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
-from .exceptions import DistributionDoesNotSumToOneError
+from .exceptions import (
+    DistributionDoesNotSumToOneError,
+    MalformedProbabilisticTupleError,
+)
 from .expressions import (
     PROB,
     ProbabilisticChoice,
@@ -200,6 +203,29 @@ def check_probabilistic_choice_set_probabilities_sum_to_one(ra_set):
         raise DistributionDoesNotSumToOneError(
             "Probability labels of a probabilistic choice should sum to 1. "
             f"Got {probs_sum} instead."
+        )
+
+
+def check_probabilities(pred_symb, ra_set):
+    """
+    Check that the first column of the set of tuples `ra_set` of `pred_symb`
+    holds probabilities: values in [0, 1], up to rounding, and no NaN.
+
+    Raises
+    ------
+    MalformedProbabilisticTupleError
+        If one is not.
+
+    """
+    values = numpy.asarray(ra_set.unique_values(0), dtype=float)
+    # 1 + p, as the tolerance is relative and none is left around p = 0
+    invalid = values[
+        ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))
+    ]
+    if len(invalid) > 0:
+        raise MalformedProbabilisticTupleError(
+            f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "
+            "a probability is between 0 and 1."
         )
 
 
