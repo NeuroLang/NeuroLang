@@ -3,11 +3,12 @@ import functools
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
+from ...datalog.range_restriction import binds_its_variables, bound_variables
 from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expression_walker import (
     PatternWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -22,15 +23,24 @@ from nl_expr.logic.expression_processing import (
     ExtractConjunctAtoms,
     ExtractExistentialPrefix,
     extract_conjuncts,
+    extract_functors,
     extract_logic_atoms,
     extract_logic_free_variables,
+    have_the_same_free_variables,
+    is_existential_conjunct,
+    union_has_the_same_columns,
 )
 from ...relational_algebra import str2columnstr_constant
 from ...relational_algebra.optimisers import join_in_chunks
 from nl_expr.utils.orderedset import OrderedSet
+from nl_expr.logic.transformations import (
+    existential_variables_and_body,
+    is_negation,
+)
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
 from ..probabilistic_ra_utils import (
     NonLiftable,
+    extract_deterministic_symbols,
     is_atom_a_probabilistic_choice_relation,
 )
 from ..non_repeating_lift import select_comparisons
@@ -45,18 +55,7 @@ from .connected_components import (
     connected_components,
     symbol_connected_components,
 )
-from .helpers import (
-    MNTA,
-    MQU,
-    PQD,
-    RTO,
-    _deterministic_symbols,
-    _existential_variables_and_body,
-    _functors,
-    _is_existential_conjunct,
-    _is_negation,
-    _union_has_the_same_columns,
-)
+from .helpers import MNTA, MQU, PQD, RTO
 from .query_checks import (
     _verify_that_the_query_has_one_quantifier,
     _verify_that_the_query_is_unate,
@@ -276,13 +275,13 @@ def _independent_disjunction_plan(rule, symbol_table):
     antecedent = RTO.walk(rule.antecedent)
     if not (
         isinstance(antecedent, Disjunction) and
-        _union_has_the_same_columns(antecedent)
+        union_has_the_same_columns(antecedent)
     ):
         return None
     components = symbol_connected_components(
-        antecedent, _deterministic_symbols(antecedent, symbol_table)
+        antecedent, extract_deterministic_symbols(antecedent, symbol_table)
     )
-    if len(components) < 2 or any(map(_is_negation, components)):
+    if len(components) < 2 or any(map(is_negation, components)):
         return None
     plans = _lift_pure(tuple(
         Implication(rule.consequent, component) for component in components
@@ -403,7 +402,9 @@ def _separator_projection_plan(
     if split is None:
         return None
     separator, other_variables, inside, outside = split
-    inside_formula = Conjunction(inside)
+    inside_formula = bind_negations(
+        Conjunction(inside), Conjunction(outside), symbol_table
+    )
     plan = _projected_plan(
         add_existentials_except(
             inside_formula,
@@ -427,6 +428,38 @@ def _separator_projection_plan(
     if outside_plans is None:
         return None
     return rap.NaturalJoin(outside_plans[0], plan)
+
+
+def bind_negations(formula, asserted, symbol_table):
+    """`formula`, lifted apart from the conjunction `asserted` with it,
+    conjoined, for the variables of its negations that it does not bind,
+    with the deterministic relation `D` of their values in an atom, or a
+    disjunction of atoms, `A` of `asserted`: `A ∧ ¬N ≡ A ∧ D ∧ ¬N`."""
+    conjuncts = extract_conjuncts(existential_variables_and_body(formula)[1])
+    free_variables = extract_logic_free_variables(formula)
+    unbound = free_variables - bound_variables(Conjunction(conjuncts), {})
+    domains = ()
+    for binder in extract_conjuncts(
+        existential_variables_and_body(asserted, True)[1]
+    ):
+        atoms = getattr(binder, "formulas", (binder,))
+        variables = unbound & extract_logic_free_variables(binder)
+        if variables and all(
+            isinstance(getattr(atom, "functor", None), Symbol)
+            for atom in atoms
+        ) and have_the_same_free_variables(atoms):
+            domain = _materialised_atom(
+                add_existentials_except(binder, variables),
+                tuple(sorted(variables, key=lambda v: v.name)), symbol_table
+            )
+            if domain is not None:
+                domains += (domain,)
+                unbound = unbound - variables
+    if not domains:
+        return formula
+    return add_existentials_except(
+        Conjunction(domains + conjuncts), free_variables
+    )
 
 
 def _projected_plan(
@@ -460,7 +493,7 @@ def _split_choice_projection(antecedent, symbol_table):
     a conjunct with variables of `X` and which occurs nowhere else, or
     None.
     """
-    variables, body = _existential_variables_and_body(antecedent, True)
+    variables, body = existential_variables_and_body(antecedent, True)
     functors = [atom.functor for atom in extract_logic_atoms(body)]
     for atom in ExtractConjunctAtoms().walk(body):
         projected = variables & set(atom.args)
@@ -478,7 +511,7 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
     conjuncts, sharing no probabilistic relation with `ψ`, or None. Only
     the `separators`, if given, are tried.
     """
-    variables, body = _existential_variables_and_body(antecedent)
+    variables, body = existential_variables_and_body(antecedent)
     if len(variables) == 0:
         return None
     conjuncts = extract_conjuncts(body)
@@ -487,10 +520,14 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
         if not extract_logic_free_variables(f).isdisjoint(variables)
     )
     outside = tuple(f for f in conjuncts if f not in inside)
-    deterministic_symbols = _deterministic_symbols(body, symbol_table)
+    # The conjuncts outside are planned apart from those inside.
+    if not binds_its_variables(Conjunction(outside)):
+        return None
+    deterministic_symbols = extract_deterministic_symbols(body, symbol_table)
     if (
         outside and
-        (_functors(Conjunction(inside)) & _functors(Conjunction(outside)))
+        (extract_functors(Conjunction(inside)) &
+         extract_functors(Conjunction(outside)))
         - deterministic_symbols
     ):
         return None
@@ -512,12 +549,12 @@ def _split_exclusive_projection(antecedent, symbol_table):
     conjuncts of `φ`, if `φ` has the conjuncts `R(ū)`, whose only
     variable of `X` is `v`, and `¬∃w (R(ū[w/v]) ∧ w ≠ v)`, or None.
     """
-    variables, body = _existential_variables_and_body(antecedent)
+    variables, body = existential_variables_and_body(antecedent)
     conjuncts = extract_conjuncts(body)
     for atom, variable in ExcludingNegations().walk(body):
         if atom in conjuncts and variables & set(atom.args) == {variable}:
             return {variable}, variables - {variable}, conjuncts
-    variables, body = _existential_variables_and_body(antecedent, True)
+    variables, body = existential_variables_and_body(antecedent, True)
     conjuncts = extract_conjuncts(body)
     for variable in sorted(variables, key=lambda v: v.name):
         extremum = _extremum_conjunct(
@@ -588,7 +625,7 @@ def _extremum_conjunct(variable, variables, conjuncts, symbol_table):
     renaming = {variable: w, **{y: Symbol.fresh() for y in others}}
     return Negation(add_existentials_except(
         Conjunction(
-            ReplaceExpressionWalker(renaming).walk(group).formulas +
+            ReplaceVariables(renaming).walk(group).formulas +
             (sides.pop()(w, variable),)
         ),
         extract_logic_free_variables(group) - others
@@ -653,7 +690,7 @@ def _excluded(other, atom, inequality):
     """`R(ū[v/w])` and `v`, for `R(ū)` and `w ≠ v`, `w` being *other*."""
     variable, = set(inequality.args) - {other}
     return OrderedSet([
-        (ReplaceExpressionWalker({other: variable}).walk(atom), variable)
+        (ReplaceVariables({other: variable}).walk(atom), variable)
     ])
 
 
@@ -745,8 +782,8 @@ def free_variable_shattering_plan(
         if not _is_separator_variable(t, psi_t, symbol_table):
             continue
         for x in sorted(remainder_variables, key=lambda v: v.name):
-            psi_x = ReplaceExpressionWalker({t: x}).walk(psi_t)
-            if not _are_different_tuples_when_different(
+            psi_x = ReplaceVariables({t: x}).walk(psi_t)
+            if not are_different_tuples_when_different(
                 psi_t, t, Conjunction(remainder.formulas + (psi_x,)), {x},
                 symbol_table
             ):
@@ -826,7 +863,7 @@ def comparison_conjunct_plan(consequent, remainder, conjunct, symbol_table):
         psi_t = add_existentials_except(psi_body, free_variables | {t})
         if not (
             _is_separator_variable(t, psi_t, symbol_table) and
-            _are_different_tuples_when_different(
+            are_different_tuples_when_different(
                 psi_t, t, remainder,
                 _terms_different_from(t, comparisons), symbol_table
             )
@@ -875,7 +912,7 @@ def _separated_existential_plan(
     )
 
 
-def _are_different_tuples_when_different(
+def are_different_tuples_when_different(
     formula, t, other_formula, different_terms, symbol_table
 ):
     """Whether, when `t` is different from `different_terms`, every
@@ -883,7 +920,9 @@ def _are_different_tuples_when_different(
     the same relation in `other_formula`, because it has `t` in a
     position where they have one of `different_terms`.
     """
-    deterministic_symbols = _deterministic_symbols(formula, symbol_table)
+    deterministic_symbols = extract_deterministic_symbols(
+        formula, symbol_table
+    )
     other_atoms = extract_logic_atoms(other_formula)
     return all(
         any(
@@ -946,7 +985,7 @@ def _split_comparison_conjunct(antecedent):
             extract_logic_free_variables(remainder)
         )
         if (
-            _is_existential_conjunct(formula) and
+            is_existential_conjunct(formula) and
             any(is_comparison(a) for a in atoms) and
             (not extra or (
                 isinstance(formula, ExistentialPredicate) and
@@ -972,7 +1011,9 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
     """
     if not isinstance(antecedent, Conjunction):
         return None
-    deterministic_symbols = _deterministic_symbols(antecedent, symbol_table)
+    deterministic_symbols = extract_deterministic_symbols(
+        antecedent, symbol_table
+    )
     for i, formula in enumerate(antecedent.formulas):
         if not isinstance(formula, conjunct_class):
             continue
@@ -982,7 +1023,7 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
         if (
             extract_logic_free_variables(formula) <=
             extract_logic_free_variables(remainder) and
-            (_functors(formula) & _functors(remainder)) -
+            (extract_functors(formula) & extract_functors(remainder)) -
             deterministic_symbols
         ):
             return remainder, formula
@@ -993,5 +1034,5 @@ def _shares_a_choice_relation(formula, other_formula, symbol_table):
     return any(
         is_atom_a_probabilistic_choice_relation(atom, symbol_table)
         for atom in extract_logic_atoms(formula)
-        if atom.functor in _functors(other_formula)
+        if atom.functor in extract_functors(other_formula)
     )

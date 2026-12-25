@@ -31,6 +31,7 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.type_system import is_leq_informative, Unknown
 from nl_core.utils.relational_algebra_set import RelationalAlgebraFrozenSet
+from .datalog.sugar.tuples import tuple_term
 
 
 class Expression(object):
@@ -116,22 +117,15 @@ class Expression(object):
                 new_args.append(ir.Symbol.fresh())
             elif isinstance(a, Expression):
                 new_args.append(a.expression)
+            elif isinstance(a, ir.Expression):
+                # an element of a constant tuple
+                new_args.append(a)
             elif isinstance(a, tuple):
-                new_tuple = self._translate_tuple(a)
-                new_tuple_constant = self._build_tuple_constant(new_tuple)
-                new_args.append(new_tuple_constant)
+                new_args.append(tuple_term(self._translate_tuple(a)))
             else:
                 new_args.append(ir.Constant(a))
         new_args = tuple(new_args)
         return new_args
-
-    def _build_tuple_constant(self, new_tuple):
-        types = tuple(a.type for a in new_tuple)
-        new_tuple = ir.Constant[Tuple[types]](new_tuple, verify_type=False)
-        for v in new_tuple.value:
-            if isinstance(v, ir.Symbol):
-                new_tuple._symbols.add(v)
-        return new_tuple
 
     def __setitem__(
         self,

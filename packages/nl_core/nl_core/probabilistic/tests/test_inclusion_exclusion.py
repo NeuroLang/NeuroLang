@@ -6,6 +6,7 @@ from fractions import Fraction
 from random import Random
 
 import pytest
+from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, Disjunction, Implication, Negation
@@ -143,7 +144,11 @@ def test_weights_with_any_sound_containment_test(monkeypatch, clauses):
 def test_inclusion_exclusion_of_three_clauses(monkeypatch):
     """∃y (S(x, y) ∧ Q(y)) ∧ ∃t (S(x, t) ∧ T(t)) ∧ ∃u (S(x, u) ∧ U(u)) has
     no separator variable: it is lifted by inclusion-exclusion on its
-    three clauses, with seven terms."""
+    three clauses, with seven terms, when the rows of S they share are not
+    tried first."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_sharing_rows", "1"
+    )
     lifted = []
     inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
 

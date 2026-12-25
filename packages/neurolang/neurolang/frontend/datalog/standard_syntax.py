@@ -25,7 +25,10 @@ from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
-from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.expression_processing import (
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -40,11 +43,12 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
-from nl_expr.type_system import Unknown
+from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
 from .sugar import TranslateProbability
+from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
 
@@ -91,8 +95,7 @@ expressions : (expression)+
             | probabilistic_choice_rule
             | probabilistic_choice_fact
             | prob_head_rule
-            | marg_head_rule
-            | succ_head_rule
+            | refused_head_rule
             | statement
             | statement_function
             | command
@@ -110,9 +113,9 @@ probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (c
 rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
-// PROB[pred] :- body  —  declare a probabilistic rule
-prob_head_rule : "PROB" "[" predicate "]" IMPLICATION (condition | body)
-               | "PROB" "[" predicate PROB_SEP body "]" IMPLICATION (condition | body)
+// PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
+// the body, PROB[pred] :- body // cond
+prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -124,7 +127,7 @@ constraint : body RIGHT_IMPLICATION head
 RIGHT_IMPLICATION : "-:" | "\N{RIGHTWARDS ARROW}"
 
 existential_predicate : exists "(" existential_body ")"
-?existential_body : arguments (";" | SUCH_THAT_WORD) predicate ( "," predicate )*
+?existential_body : arguments (";" | SUCH_THAT_WORD) body_literal ("," body_literal)*
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
@@ -135,14 +138,10 @@ head_predicate : (identifier | iri_identifier) "(" [ arguments ] ")"
 ?body : disjunction
 ?disjunction : conjunction (OR_SYMBOL conjunction)*
 OR_SYMBOL : "|" | "\N{LOGICAL OR}"
-//conjunction : predicate ("," predicate)*
-conjunction : predicate (("," | "&" | AND_SYMBOL) predicate)*
+// A comparison is a formula of its own: a(x), x > 1
+conjunction : body_literal (("," | "&" | AND_SYMBOL) body_literal)*
+?body_literal : predicate | comparison
 AND_SYMBOL : "\N{LOGICAL AND}"
-
-// In parentheses a comparison is a formula of its own, a disjunct or a
-// conjunct: (t == 'a' | t == 'b'), (x < 3, y > 2).
-?parenthesised_disjunction : parenthesised_conjunction (OR_SYMBOL parenthesised_conjunction)* -> disjunction
-parenthesised_conjunction : (predicate | comparison) (("," | "&" | AND_SYMBOL) (predicate | comparison))* -> conjunction
 
 negated_predicate : ("~" | NEG_UNICODE ) predicate
 NEG_UNICODE : "\u00AC"
@@ -155,7 +154,7 @@ predicate.2 : id_application
           | iri_identifier "(" [ arguments ] ")" -> id_application
           | negated_predicate
           | existential_predicate
-          | "(" parenthesised_disjunction ")"
+          | "(" disjunction ")"
           | logical_constant
           | prob_body_predicate
           | expect_body_predicate
@@ -166,19 +165,23 @@ predicate.2 : id_application
           | succ_body_predicate
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
-// PROB[COUNT(x) >= k | event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison); "|" is also a disjunction in the event
+// PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
+// least k values of x (any comparison); "// COUNT(x) >= j // event" may follow, what is
+// known of the same count
+// "//" is the one separator of the probabilistic predicates, "|" being a
+// disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" count_function COMPARISON_OPERATOR argument OR_SYMBOL bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument -> count_body_predicate
+                    | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
+                    | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
+counted_event : count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction
+              | argument COMPARISON_OPERATOR count_function PROB_SEP bracketed_conjunction -> swapped_counted_event
 
-// EXPECT[f | event] = e  —  the expected value of f summed over the answers
-// of the event, EXPECT[f | event // knowing] = e conditioned as PROB is;
-// EXPECT_NORM divides by the sum of their probabilities. The "|" after f is
-// that of a disjunction in the event.
-expect_body_predicate : "EXPECT" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function OR_SYMBOL bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+// EXPECT[f // event] = e  —  the expected value of f summed over the answers
+// of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
+// EXPECT_NORM divides by the sum of their probabilities.
+expect_body_predicate : "EXPECT" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
+expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
 
 // COUNT(x), the number of distinct values of x: the constant COUNT applied
 ?expect_function : argument | count_function
@@ -187,14 +190,18 @@ count_function : "COUNT" "(" arguments ")"
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
 rel_risk_body_predicate : "REL_RISK" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
+                        | "REL_RISK" "[" bare_disjunction "]" "=" argument
 
 // Inside PROB[...] and MARG[...], a formula may be in parentheses, as in
-// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p
-?bracketed_conjunction : disjunction
+// a rule's condition: PROB[(a(x), (x < y)) // (b(x), c(x))] = p. A
+// disjunction must be, PROB[(a(x) | b(x))] = p: "|" also reads as "given"
+?bracketed_conjunction : conjunction | bare_disjunction
+bare_disjunction : conjunction (OR_SYMBOL conjunction)+
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
 // RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
-resample_body_predicate : "RESAMPLE" "[" cmd_identifier ("," integer)? "]" "(" id_application ")" "=" argument
+resample_body_predicate : "RESAMPLE" "[" cmd_identifier ("," resample_size)? "]" "(" id_application ")" "=" argument
+?resample_size : integer | "-" integer -> neg_factor
 
 // MARG[pred] = var  —  marginal probability query inside a rule body
 // MARG[pred1, pred2] = var  —  conjunction inside MARG (same semantics as PROB)
@@ -208,12 +215,10 @@ SUCC_INNER : /[a-zA-Z_*+.,()&@\\/ \t-]+/
 // Separator of the conditional form, in a rule body and inside PROB/MARG
 PROB_SEP : "//"
 
-// MARG head rule  —  declare a marginal probability rule
-marg_head_rule : "MARG" "[" bracketed_conjunction "]" IMPLICATION (condition | body)
-               | "MARG" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
-
-// SUCC head rule  —  success probability rule (skipped in execution)
-succ_head_rule : "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
+// MARG and SUCC head rules  —  refused: the error says what to write
+refused_head_rule : "MARG" "[" bracketed_conjunction (PROB_SEP bracketed_conjunction)? "]" IMPLICATION (condition | body)
+                  | "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
+                  | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 id_application : int_ext_identifier "(" [ arguments ] ")"
 
@@ -242,8 +247,6 @@ pos_item : arithmetic_operation
 ?function_application : "(" lambda_expression ")" "(" [ arguments ] ")" -> lambda_application
                      | id_application
 
-signed_int_ext_identifier : int_ext_identifier     -> signed_int_ext_identifier
-                          | "-" int_ext_identifier -> minus_signed_id
 ?int_ext_identifier : identifier
                     | ext_identifier
                     | lambda_expression
@@ -257,22 +260,33 @@ DOTS : "..."
 arithmetic_operation : term                          -> sing_op
                      | arithmetic_operation "+" term -> plus_op
                      | arithmetic_operation "-" term -> minus_op
+                     // "x - y > 1" in a body: after "x" a formula may end
+                     | (id_application | int_ext_identifier) "-" term -> minus_op
 term : factor          -> sing_term
      | term "*" factor -> mul_term
      | term "/" factor -> div_term
-factor : exponent             -> sing_factor
-       | factor POW exponent -> pow_factor
+// "**" binds tighter than a "-" before it and groups to the right: as in
+// Python, -x ** 2 is -(x ** 2) and 2 ** 3 ** 2 is 2 ** (3 ** 2)
+factor : power      -> sing_factor
+       | "-" factor -> neg_factor
+?power : exponent
+       | exponent POW factor -> pow_factor
 POW : "**"
-?exponent : literal | function_application | signed_int_ext_identifier | "(" argument ")"
+?exponent : literal | function_application | int_ext_identifier | "(" argument ")"
 
 fact : head_predicate
-constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | ext_identifier))* ")"
+constant_predicate : identifier "(" constant_argument ("," constant_argument)* ")"
                    | identifier "(" ")"
                    | identifier
 
+?constant_argument : literal | ext_identifier | "-" number -> neg_factor
 ?literal : number | text | iri | tuple_literal | logical_constant
 
-tuple_literal : "(" argument ("," argument)+ ")"
+// After "((y" the parser reads a parenthesised formula and cannot turn back at
+// a "==" following the ")": `_mark_left_tuples` writes TUPLE_LPAR for the "("
+// of a tuple on the left of "==" or "!=".
+tuple_literal : ("(" | TUPLE_LPAR) argument ("," argument)+ ")"
+TUPLE_LPAR : "\u2985"
 
 ext_identifier : "@" identifier
 identifier : cmd_identifier | identifier_regexp
@@ -299,9 +313,7 @@ SINGLE_QUOTE : "'"
 
 ?number : integer | float
 ?integer : INT     -> pos_int
-         | "-" INT -> neg_int
 ?float : FLOAT     -> pos_float
-       | "-" FLOAT -> neg_float
 
 logical_constant : FALSE | TRUE
 TRUE             : "True" | "\u22A4"
@@ -445,27 +457,14 @@ class DatalogTransformer(Transformer):
         )
 
     def prob_head_rule(self, ast):
-        # PROB[pred] :- body              → [pred, IMPLICATION_token, body]
-        # PROB[pred // cond] :- body      → [pred, SEP_token, cond, IMPLICATION_token, body]
-        if len(ast) >= 4:
-            # Conditional form: PROB[pred // cond] :- body
-            pred = ast[0]
-            cond_body = ast[2]
-            body = ast[4] if len(ast) > 4 else ast[3]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(pred)
-            )
-            prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-            return Implication(prob_head, Condition(pred, cond_body))
-        else:
-            # Simple form: PROB[pred] :- body
-            pred = ast[0]
-            body = ast[2]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(pred)
-            )
-            prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-            return Implication(prob_head, body)
+        # PROB[pred] :- body → [pred, IMPLICATION_token, body]
+        pred = ast[0]
+        body = ast[2]
+        prob_vars = tuple(
+            v for v in extract_logic_free_variables(pred)
+        )
+        prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
+        return Implication(prob_head, body)
 
     @staticmethod
     def _add_prob_arg_to_predicate(pred, prob_vars):
@@ -474,57 +473,15 @@ class DatalogTransformer(Transformer):
             return pred.functor(*pred.args, FunctionApplication(PROB, prob_vars))
         return pred
 
-    def marg_head_rule(self, ast):
-        # MARG[pred] :- body         → [conjunction, IMPLICATION_token, body]
-        # MARG[pred // cond] :- body → [conjunction, SEP_token, cond, IMPLICATION_token, body]
-        if len(ast) >= 4:
-            conjunction = ast[0]
-            cond_body = ast[2]
-            body = ast[4] if len(ast) > 4 else ast[3]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(conjunction)
-            )
-            prob_head = self._add_prob_arg_to_conjunction(
-                conjunction, prob_vars, unwrap=True
-            )
-            return Implication(prob_head, Condition(conjunction, cond_body))
-        else:
-            conjunction = ast[0]
-            body = ast[2]
-            prob_vars = tuple(
-                v for v in extract_logic_free_variables(conjunction)
-            )
-            prob_head = self._add_prob_arg_to_conjunction(
-                conjunction, prob_vars, unwrap=False
-            )
-            return Implication(prob_head, body)
-
-    @staticmethod
-    def _add_prob_arg_to_conjunction(conjunction, prob_vars, unwrap=True):
-        """Add PROB(prob_vars) as an extra argument to each atom in a conjunction.
-
-        When *unwrap* is True and the conjunction has a single atom, return
-        the augmented atom directly (not wrapped in Conjunction). Otherwise
-        return Conjunction with PROB appended to each atom.
-        """
-        prob_arg = FunctionApplication(PROB, prob_vars)
-        if isinstance(conjunction, Conjunction):
-            augmented = tuple(
-                a.functor(*a.args, prob_arg)
-                if isinstance(a, FunctionApplication) and hasattr(a, 'args')
-                else a
-                for a in conjunction.formulas
-            )
-            if unwrap and len(augmented) == 1:
-                return augmented[0]
-            return Conjunction(augmented)
-        elif isinstance(conjunction, FunctionApplication) and hasattr(conjunction, 'args'):
-            return conjunction.functor(*conjunction.args, prob_arg)
-        return conjunction
-
-    def succ_head_rule(self, ast):
-        # SUCC[...] :- body → skipped (no-op)
-        return Constant(True)
+    def refused_head_rule(self, ast):
+        raise ParserError(
+            "MARG[...], SUCC[...] and PROB[... // ...] cannot be the head of "
+            "a rule: write PROB[h(x)] :- p(x) and, for a conditional "
+            "probability, PROB[h(x)] :- p(x) // q(x), which is "
+            "h(x, PROB(x)) :- p(x) // q(x); write one rule for each atom of "
+            "the head, and put several atoms on a side of // in parentheses",
+            line=ast[1].line, column=ast[1].column,
+        )
 
     def agg_assign_vars(self, ast):
         # "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument
@@ -633,7 +590,7 @@ class DatalogTransformer(Transformer):
             if any(isinstance(f, Expectation) for f in regular):
                 raise NeuroLangFrontendException(
                     "EXPECT cannot be inside an AGGREGATE: compute it in a "
-                    "rule of its own, m(g, e) :- EXPECT[x | a(g, x)] = e, "
+                    "rule of its own, m(g, e) :- EXPECT[x // a(g, x)] = e, "
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
@@ -646,9 +603,19 @@ class DatalogTransformer(Transformer):
                     "AGGREGATE: aggregate the values of a rule that holds it"
                 )
 
+        if not isinstance(result_var, (Symbol, Constant)):
+            raise NeuroLangFrontendException(
+                "the result of AGGREGATE is a variable or a constant: "
+                "name it, m(g, c) :- AGGREGATE[g](body @ f(x)) = c, and "
+                "compute with c in another rule: "
+                "ans(g, n) :- m(g, c), (n == c + 1)"
+            )
+
         head_args = list(head.args) if hasattr(head, 'args') and head.args else []
 
-        if group_vars:
+        if group_vars and result_var not in group_vars and (
+            extract_logic_free_variables(head) == {*group_vars, result_var}
+        ):
             aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
             new_args = []
             for arg in head_args:
@@ -662,22 +629,12 @@ class DatalogTransformer(Transformer):
             new_head = head.functor(*new_args)
             return Implication(new_head, conjunction)
         else:
-            fresh_head = fresh_pred_sym(agg_fn_call)
+            fresh_head = fresh_pred_sym(*group_vars, agg_fn_call)
             fresh_rules.append(Implication(fresh_head, conjunction))
 
-            main_args = []
-            for arg in head_args:
-                if (isinstance(arg, Symbol)
-                        and result_var is not None
-                        and isinstance(result_var, Symbol)
-                        and arg.name == result_var.name):
-                    continue
-                main_args.append(arg)
-
-            fresh_query_atom = fresh_pred_sym(result_var)
+            fresh_query_atom = fresh_pred_sym(*group_vars, result_var)
             main_body = Conjunction((fresh_query_atom,))
-            main_head = head.functor(*main_args, result_var)
-            main_rule = Implication(main_head, main_body)
+            main_rule = Implication(head, main_body)
 
             return Union(tuple(fresh_rules + [main_rule]))
 
@@ -687,9 +644,33 @@ class DatalogTransformer(Transformer):
             raise NeuroLangFrontendException(
                 "EXPECT cannot be inside PROB or MARG, which take a "
                 "probabilistic event: compute the expectation in a rule of "
-                "its own, m(e) :- EXPECT[x | a(x)] = e, and use m in the "
+                "its own, m(e) :- EXPECT[x // a(x)] = e, and use m in the "
                 "rule."
             )
+
+    @staticmethod
+    def _refuse_aggregate_count_in_prob(*events):
+        if any(
+            isinstance(arg, FunctionApplication)
+            and arg.functor == Symbol("count")
+            for event in events if event is not None
+            for atom in extract_logic_atoms(event)
+            for arg in atom.args
+        ):
+            raise NeuroLangFrontendException(
+                "count is the aggregate of a rule head: for the number of "
+                "values of x for which an event holds, write COUNT(x), as "
+                "in PROB[COUNT(x) >= 2 // a(x)] = p"
+            )
+
+    def bare_disjunction(self, ast):
+        raise ParserError(
+            "a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK "
+            "goes in parentheses in a rule body, as in "
+            "PROB[(a(x) | b(x))] = p, and is not supported in a rule head; a "
+            "condition is written with //, as in PROB[a(x) // b(x)] = p",
+            line=ast[1].line, column=ast[1].column,
+        )
 
     def prob_body_predicate(self, ast):
         # PROB[pred] = var              → ast = [predicate, argument] (2 elements)
@@ -703,8 +684,17 @@ class DatalogTransformer(Transformer):
             cond_body = None
             result_var = ast[1]
         self._refuse_expectation_in_prob(pred, cond_body)
+        self._refuse_aggregate_count_in_prob(pred, cond_body)
         return Probability(
             pred, TRUE if cond_body is None else cond_body, result_var
+        )
+
+    def count_after_event(self, ast):
+        raise NeuroLangFrontendException(
+            "a count after // needs a count of the same event before it, as "
+            "in PROB[COUNT(x) >= 2 // a(x) // COUNT(x) >= 1 // a(x)] = p; that "
+            "a(x) holds for some x is known with exists, as in "
+            "PROB[b(y) // exists(x; a(x))] = p"
         )
 
     def count_function(self, ast):
@@ -716,12 +706,26 @@ class DatalogTransformer(Transformer):
             )
         return COUNT(*ast[0])
 
+    def counted_event(self, ast):
+        # COUNT(x) θ k // event → [COUNT(x), θ, k, SEP, event]
+        count, comparison, k, _, event = ast
+        return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
+
+    def swapped_counted_event(self, ast):
+        # k θ COUNT(x) // event → [k, θ, COUNT(x), SEP, event]
+        k, comparison, count, _, event = ast
+        comparison = Constant(OPERATOR[comparison.value])
+        return Condition(
+            SWAPPED.get(comparison, comparison)(count, k), event
+        )
+
     def count_body_predicate(self, ast):
-        # PROB[COUNT(x) θ k | event] = p            → [COUNT(x), θ, k, OR, event, p]
-        # PROB[COUNT(x) θ k | event // known] = p   → [COUNT(x), θ, k, OR, event, SEP, known, p]
+        # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
+        # known None without the second "//"
+        counted, _, known, result = ast
+        self._refuse_aggregate_count_in_prob(counted.conditioning, known)
         return ProbabilityOfCount(
-            Constant(OPERATOR[ast[1].value])(ast[0], ast[2]), ast[4],
-            ast[6] if len(ast) == 8 else TRUE, ast[-1]
+            *counted.unapply(), TRUE if known is None else known, result
         )
 
     def rel_risk_body_predicate(self, ast):
@@ -730,15 +734,15 @@ class DatalogTransformer(Transformer):
         return RelativeRisk(ast[0], ast[2], ast[3])
 
     def expect_body_predicate(self, ast, normalised=False):
-        # EXPECT[f | event // known] = e → [f, OR, event, SEP, known, e],
+        # EXPECT[f // event // known] = e → [f, SEP, event, SEP, known, e],
         # SEP and known None without "//". The anonymous variables of the
         # event are projected, as in a negation, and summed in none.
         f, _, event, _, known, result = ast
         if extract_logic_free_variables(f) & self.anonymous:
             raise NeuroLangFrontendException(
-                "EXPECT[f | event]: an _ in f is a variable that the event "
+                "EXPECT[f // event]: an _ in f is a variable that the event "
                 "cannot bind; name it in the event and in f, as in "
-                "EXPECT[v | a(x, v)]"
+                "EXPECT[v // a(x, v)]"
             )
         return expectation(
             f, self._hide_anonymous(event), result, known,
@@ -806,13 +810,6 @@ class DatalogTransformer(Transformer):
         return Conjunction(conj)
 
     def disjunction(self, ast):
-        disjuncts = [c for c in ast if isinstance(c, Expression)]
-        if len(disjuncts) == 1:
-            # A formula in parentheses, (x < 3) or (a(x), b(x)): itself
-            formula = disjuncts[0]
-            if isinstance(formula, Conjunction) and len(formula.formulas) == 1:
-                formula = formula.formulas[0]
-            return formula
         return Disjunction(tuple(
             self._hide_anonymous(
                 c.formulas[0]
@@ -1003,12 +1000,6 @@ class DatalogTransformer(Transformer):
 
         return FunctionApplication(f, args=ast[1] if len(ast) > 1 else None)
 
-    def minus_signed_id(self, ast):
-        return Constant(mul)(Constant(-1), ast[0])
-
-    def signed_int_ext_identifier(self, ast):
-        return ast[0]
-
     def lambda_expression(self, ast):
         return Lambda(ast[0], ast[1])
 
@@ -1105,6 +1096,11 @@ class DatalogTransformer(Transformer):
         else:
             return 0
 
+    def neg_factor(self, ast):
+        if isinstance(ast[0], Constant):
+            return Constant(0 - ast[0].value)
+        return Constant(mul)(Constant(-1), ast[0])
+
     def pow_factor(self, ast):
         if len(ast) == 1:
             if isinstance(ast[0], Expression):
@@ -1127,7 +1123,8 @@ class DatalogTransformer(Transformer):
         args = ast[0].args
         if not all(isinstance(a, (Constant, ExternalSymbol)) for a in args):
             written = ", ".join(
-                a.name if isinstance(a, Symbol) else repr(a.value)
+                a.name if isinstance(a, Symbol)
+                else repr(getattr(a, "value", a))
                 for a in args
             )
             raise NeuroLangFrontendException(
@@ -1171,42 +1168,28 @@ class DatalogTransformer(Transformer):
         # Filter out Lark terminal tokens (commas, parens) which are str/Token
         # instances. Actual values are already transformed to Constant/Symbol
         # by other grammar rules, so no string value slips through here.
-        values = tuple(a for a in ast if not isinstance(a, str))
-        # Explicitly mark each element's type as Unknown since at parse time
-        # we cannot determine the concrete types of tuple elements.
-        value_types = tuple(Unknown for _ in values)
-        result = Constant[Tuple[value_types]](
-            values, auto_infer_type=False, verify_type=False
-        )
-        for v in values:
-            if isinstance(v, Symbol):
-                result._symbols.add(v)
-        return result
+        return tuple_term([a for a in ast if not isinstance(a, str)])
 
     def pos_int(self, ast):
         return Constant(int((ast[0]).value))
 
-    def neg_int(self, ast):
-        return Constant(0 - int((ast[0]).value))
-
     def pos_float(self, ast):
         return Constant(float((ast[0]).value))
-
-    def neg_float(self, ast):
-        return Constant(0 - float((ast[0]).value))
 
     def _default(self, ast):
         return ast
 
 
 _IRI = re.compile(r'<[a-zA-Z][a-zA-Z0-9+.-]*:[^<>"{}|^`\\\s]*>')
+_QUOTED_NAME = re.compile(r"`[^`\n]*`")
 
 
 def strip_comment(line):
     """
     Return *line* without its ``%`` comment, if any.
 
-    A ``%`` within a string or an IRI does not start a comment.
+    A ``%`` within a string, an IRI or a name in backticks does not start
+    a comment.
     """
     in_single = False
     in_double = False
@@ -1217,10 +1200,10 @@ def strip_comment(line):
             in_single = not in_single
         elif c == '"' and not in_single:
             in_double = not in_double
-        elif c == '<' and not in_single and not in_double:
-            iri = _IRI.match(line, i)
-            if iri:
-                i = iri.end()
+        elif c in '<`' and not in_single and not in_double:
+            name = _IRI.match(line, i) or _QUOTED_NAME.match(line, i)
+            if name:
+                i = name.end()
                 continue
         elif c == '%' and not in_single and not in_double:
             return line[:i]
@@ -1419,6 +1402,41 @@ def _transform(tree, docs):
     return transformer.expressions(formulas)
 
 
+# Strings and quoted names are read whole, their brackets are not of the code
+_BRACKETS = re.compile(
+    r"""'[^'\n]*'|"[^"\n]*"|[(\[,\])]|"""
+    + _QUOTED_NAME.pattern + "|" + _IRI.pattern
+)
+_EQUALITY = re.compile(r"\s*[=!]=")
+# What precedes the "(" of the arguments of a call rather than of a tuple
+# "st", the "such that" of an existential, is not the name of a call
+_CALLED = re.compile(r"(?:(?!\bst\b)\b\w+|[`>)\]])\s*$")
+
+
+def _mark_left_tuples(code):
+    """
+    Return *code* with the ``TUPLE_LPAR`` terminal of the grammar in place of
+    the ``(`` of each tuple on the left of ``==`` or ``!=``.
+    """
+    mark = compiled_grammar().get_terminal("TUPLE_LPAR").pattern.value
+    marked = list(code)
+    opened = []  # the position of each open bracket and whether it has a ","
+    for token in _BRACKETS.finditer(code):
+        if token[0] in ("(", "["):
+            opened.append([token.start(), False])
+        elif token[0] == "," and opened:
+            opened[-1][1] = True
+        elif token[0] in (")", "]") and opened:
+            start, comma = opened.pop()
+            if (
+                comma
+                and _EQUALITY.match(code, token.end())
+                and not _CALLED.search(code, 0, start)
+            ):
+                marked[start] = mark
+    return "".join(marked)
+
+
 def parser(code, locals=None, globals=None, interactive=False):
     """
     Return the expressions of the Datalog program *code*.
@@ -1430,11 +1448,11 @@ def parser(code, locals=None, globals=None, interactive=False):
     with lark_errors_as_neurolang():
         if (interactive):
             completer = LarkCompleter(compiled_grammar())
-            res = completer.complete(code.strip())
+            res = completer.complete(_mark_left_tuples(code.strip()))
             return res.token_options
         else:
             docs = _doc_blocks(code)
-            code = _preprocess(code)
+            code = _mark_left_tuples(_preprocess(code))
             # Keep leading blank lines so error positions match the input.
             jp = compiled_grammar().parse(code.rstrip())
             return _transform(jp, docs)
