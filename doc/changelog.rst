@@ -47,6 +47,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
