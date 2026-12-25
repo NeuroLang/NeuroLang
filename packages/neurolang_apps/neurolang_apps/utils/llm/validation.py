@@ -500,7 +500,19 @@ def _memory_mb(pid: int) -> float:
         return 0.0
 
 
-def in_child(function, timeout, memory_mb):
+def can_fork() -> bool:
+    """Return whether :func:`in_child` runs a function in a forked child,
+    not in a thread, which cannot be bounded in memory nor killed."""
+    if sys.platform == "emscripten" or not hasattr(os, "fork"):
+        return False
+    import neurolang_apps
+
+    # numpy loaded before neurolang_apps could keep Accelerate to one
+    # thread: a matrix product would crash the child.
+    return neurolang_apps.BLAS_FORK_SAFE or not _accelerate()
+
+
+def in_child(function, timeout, memory_mb, thread=True):
     """
     Return ``function()``, run in a forked child process.
 
@@ -510,15 +522,12 @@ def in_child(function, timeout, memory_mb):
     (QueryTooLarge), so that a runaway query cannot bring the parent
     down. Without fork, or when the system refuses it (a parent too
     large to copy where the memory is not overcommitted), *function* runs
-    in a thread with *timeout* only.
+    in a thread with *timeout* only, unless *thread* is False: a function
+    that must not outlive its bounds raises instead.
     """
-    if sys.platform == "emscripten" or not hasattr(os, "fork"):
-        return _with_timeout(function, timeout)
-    import neurolang_apps
-
-    if not neurolang_apps.BLAS_FORK_SAFE and _accelerate():
-        # numpy loaded before neurolang_apps could keep Accelerate to one
-        # thread: a matrix product would crash the child.
+    if not can_fork():
+        if not thread:
+            raise RuntimeError("cannot fork")
         return _with_timeout(function, timeout)
     embeddings = sys.modules.get("neurolang_apps.utils.text_embeddings")
     if embeddings is not None:
@@ -537,6 +546,8 @@ def in_child(function, timeout, memory_mb):
     except OSError:
         os.close(read)
         os.close(write)
+        if not thread:
+            raise
         return _with_timeout(function, timeout)
     if pid == 0:  # the child
         os.close(read)
