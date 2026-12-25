@@ -40,6 +40,7 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import MoveNegationsToAtoms
+from nl_expr.utils.various import TUPLE_BUILDERS
 
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
 
@@ -112,7 +113,8 @@ def unsafe_negation_error(body, symbol_table=None, exempt=()):
         if isinstance(literal, Negation) and not (
             extract_logic_free_variables(literal) <= bound
         ):
-            return NegativeFormulaNotSafeRangeException(_renderer()(literal))
+            render = datalog_renderer()
+            return NegativeFormulaNotSafeRangeException(render(literal))
     return None
 
 
@@ -142,9 +144,10 @@ def unbound_head_variables_error(rule, query=False):
     ]
     if not unbound:
         return None
-    render = _renderer()
+    render = datalog_renderer()
+    functor = rule.consequent.functor
     return UnboundVariablesError(
-        None if query else rule.consequent.functor.name,
+        None if query or functor.is_fresh else functor.name,
         tuple(map(render, unbound)), (),
         ", ".join(map(render, body)) or None, query,
     )
@@ -199,6 +202,11 @@ def bound_variables(body, symbol_table):
     return _bound_variables(literals, symbol_table, ())
 
 
+def binds_its_variables(body):
+    """Whether *body* binds all its variables, see `bound_variables`."""
+    return extract_logic_free_variables(body) <= bound_variables(body, {})
+
+
 def _negated_only_variables(literals):
     """Return the variables only occurring in negated *literals*."""
     negated, other = set(), set()
@@ -222,7 +230,7 @@ def _error(literals, unbound, rule, query):
     ]
     atoms = [literal for literal, kind in literals if kind == _ATOM]
     example = _example(occurrences[:1], unbound, atoms)
-    render = _renderer()
+    render = datalog_renderer()
     return UnboundVariablesError(
         rule, tuple(map(render, unbound)), tuple(map(render, occurrences)),
         None if example is None else render(example), query,
@@ -237,11 +245,7 @@ def is_negated_disjunction(formula):
         and isinstance(formula.formula, Conjunction)
     ):
         return False
-    literals = _classified_literals(formula.formula, {})
-    return not (
-        extract_logic_free_variables(formula.formula)
-        <= _bound_variables(literals, {}, ())
-    )
+    return not binds_its_variables(formula.formula)
 
 
 def _classified_literals(body, symbol_table):
@@ -279,7 +283,7 @@ def _resolve(functor, symbol_table):
     return functor
 
 
-def _function(functor, symbol_table):
+def resolve_function(functor, symbol_table):
     """
     Return the callable *functor* stands for, None for a predicate.
     """
@@ -359,7 +363,7 @@ def _check_function_arguments(application, symbol_table):
     Raise `WrongArgumentsInPredicateError` if *application* applies a
     Python function to arguments its signature does not take.
     """
-    function = _function(application.functor, symbol_table)
+    function = resolve_function(application.functor, symbol_table)
     try:
         signature = inspect.signature(function)
     except (TypeError, ValueError):
@@ -391,7 +395,7 @@ def _classify(literal, symbol_table):
         return _FILTER
     if not isinstance(literal, FunctionApplication):
         return _ATOM
-    function = _function(literal.functor, symbol_table)
+    function = resolve_function(literal.functor, symbol_table)
     if function is None:
         return _ATOM
     if function in (eq, contains) and len(literal.args) == 2:
@@ -411,7 +415,7 @@ def _bound_variables(literals, symbol_table, exempt):
         bound |= {
             v for v in variables if v in symbol_table
             # a variable can have the name of a function or a predicate
-            and _function(v, symbol_table) is None and not isinstance(
+            and resolve_function(v, symbol_table) is None and not isinstance(
                 symbol_table[v], (Union, Constant[AbstractSet[Tuple]])
             )
         }
@@ -440,7 +444,7 @@ def _defined_variables(definition, bound, symbol_table):
     binds once the variables in *bound* are bound.
     """
     left, right = definition.args
-    if _function(definition.functor, symbol_table) is contains:
+    if resolve_function(definition.functor, symbol_table) is contains:
         sides = ((left, right),)
     else:
         sides = ((right, left), (left, right))
@@ -496,7 +500,7 @@ def _has_arguments(atom, variables):
     )
 
 
-def _renderer():
+def datalog_renderer():
     """
     Return a function printing expressions as Datalog text, with the
     same names for the fresh variables of all of them.
@@ -517,6 +521,7 @@ def _is_named_function(application):
     function = application.functor.value
     return (
         callable(function)
+        and function not in TUPLE_BUILDERS
         and hasattr(function, "__name__")
         and getattr(function, "__module__", None) not in (
             "operator", "_operator"

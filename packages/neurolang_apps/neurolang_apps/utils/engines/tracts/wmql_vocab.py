@@ -71,14 +71,15 @@ DIRECTIONS = (
     "medial_of", "lateral_of",
 )
 #: Names a predicate cannot have: those of the vocabulary, of the stored
-#: relations and functions of the engine (DESIGN.md, 3.1), and ``ans``. A
-#: query named so is prefixed ``wmql_``.
+#: relations and functions of the engine (DESIGN.md, 3.1), ``ans``, and
+#: the variables of the rules, to which ``finish`` adds those of the ends.
+#: A query named so is prefixed ``wmql_``.
 RESERVED = frozenset(_vocabulary_predicates()) | {
     "tractogram", "streamline", "atlas", "label", "label_term",
     "opposite_hemisphere", "streamline_label", "endpoint_label",
     "streamline_extent", "endpoint_coord", "endpoint_point",
     "label_extent", "streamline_length", "streamline_id", "subject_of",
-    "index_of", "ans",
+    "index_of", "ans", "x", "h", "o", "e",
 }
 _WIDTH = 79
 _HEMISPHERE = "%hemisphere"  # the term of '*.left': in_hemisphere
@@ -378,6 +379,7 @@ class _Translator:
         self.skipped: Dict[str, str] = {}
         self.groups: Dict[str, List[_Group]] = {}
         self.definitions: List[_Definition] = []
+        self.end_variables = set()  # "e", "e2"... of endpoints_in
 
     # statements
     def statement(self, node):
@@ -665,6 +667,7 @@ class _Translator:
             return _or([_Atom("ends_in", ("x",) + a.args[2:]) for a in atoms])
         self.n_ends += 1
         e = "e" if self.n_ends == 1 else f"e{self.n_ends}"
+        self.end_variables.add(e)
         return _Exists(e, _replace(f, "§e", e))
 
     def ends(self, node):
@@ -695,11 +698,12 @@ class _Translator:
 
     # the names of the predicates, and the text
     def finish(self, title, qry_file=None) -> Translation:
-        taken = set(RESERVED)
+        reserved = RESERVED | self.end_variables
+        taken = set(reserved)
         for base, groups in self.groups.items():
             for k, group in enumerate(groups, 1):
                 name = base if k == len(groups) else f"{base}_{k}"
-                if name in RESERVED or not name[:1].isalpha():
+                if name in reserved or not name[:1].isalpha():
                     name = f"wmql_{name}"
                 while name in taken:
                     name += "_"

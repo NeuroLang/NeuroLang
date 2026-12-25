@@ -69,7 +69,7 @@ plans`_, its proof.
 
 .. note::
 
-   ``EXPECT[f | a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
+   ``EXPECT[f // a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
    add no strategy and change no plan: the engine rewrites them, as it
    rewrites a conditional query, into one
    ``PROB`` rule over the event ``a``, ``p(g, x, PROB(g, x)) :- a``, which
@@ -81,17 +81,17 @@ plans`_, its proof.
    Every variable of ``a`` is an answer variable of the rule, so it can be
    planned where ``PROB[a] = p``, which marginalises the :math:`x`, is
    not: with ``r``, ``s`` and ``t`` probabilistic facts,
-   ``EXPECT[1 | r(x), s(x, y), t(y)] = e`` is solved by the lifted
+   ``EXPECT[1 // r(x), s(x, y), t(y)] = e`` is solved by the lifted
    solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused. An
    anonymous variable ``_`` of ``a`` is projected by the parser, as in a
-   negation or a disjunct: ``EXPECT[f | a(x, _)]`` is ``EXPECT[f | exists(y;
+   negation or a disjunct: ``EXPECT[f // a(x, _)]`` is ``EXPECT[f // exists(y;
    a(x, y))]``, whose event has the answers :math:`x`, an :math:`x` once
    however many :math:`y` (:math:`\mathbf 1_x = \max_y \mathbf 1_{x,y}`),
    and the rewrite is that of this event as written, so it adds no strategy
    either.
 
-   ``EXPECT[COUNT(x) | a(g, x, Y)] = n`` is the same rewrite after one
-   more: it is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``, ``Y`` the
+   ``EXPECT[COUNT(x) // a(g, x, Y)] = n`` is the same rewrite after one
+   more: it is ``EXPECT[1 // exists(Y; a(g, x, Y))] = n``, ``Y`` the
    variables of the event other than ``g`` and ``x``. Let
    :math:`\mathbf 1_{g,x}(W)` be the indicator that
    :math:`\exists Y\, a(g, x, Y)` holds in the world :math:`W`; the number
@@ -99,13 +99,13 @@ plans`_, its proof.
    :math:`\mathbb E[N_g] = \sum_x P[\exists Y\, a(g, x, Y)]` by the
    linearity of the expectation. The probabilities are those of ``PROB``
    rules over the event with :math:`Y` projected, planned as any other.
-   ``EXPECT_NORM[COUNT(x) | a]`` would divide :math:`\mathbb E[N_g]` by
+   ``EXPECT_NORM[COUNT(x) // a]`` would divide :math:`\mathbb E[N_g]` by
    itself, so it is refused.
 
 .. note::
 
    ``PROB[a // c] = p`` and ``MARG[a // c] = p`` in a rule body, and
-   ``PROB[COUNT(x) θ k | a // c] = p``, add no strategy and change no plan
+   ``PROB[COUNT(x) θ k // a // c] = p``, add no strategy and change no plan
    either, as ``REL_RISK``. They are nodes of the intermediate representation
    (``Probability`` and ``ProbabilityOfCount``, beside ``Expectation``),
    which the engine rewrites (``TranslateProbabilityMixin``) into a rule
@@ -130,6 +130,23 @@ plans`_, its proof.
    :math:`\sum_x f(g, x)\,P[a(g, x)]`, while :math:`P[N_g \geq k]` is not a
    sum over the answers (two independent facts of probability
    :math:`1/2`: :math:`\mathbb E[N] = 1`, :math:`P[N \geq 2] = 1/4`).
+
+   ``PROB[COUNT(x) θ k // a // COUNT(x) θ' k' // a'] = p`` makes no other
+   query. The events must be contained in each other, their variables but
+   :math:`x` and the groups projected, so :math:`N_g` is the same number in
+   every world. Each comparison is a sum of indicators,
+   :math:`[N_g \,\theta\, k] = \sum_i c_i\,[N_g \ge i]` and
+   :math:`[N_g \,\theta'\, k'] = \sum_j d_j\,[N_g \ge j]`, and
+   :math:`[N_g \ge i]\,[N_g \ge j] = [N_g \ge \max(i, j)]`, so
+
+   .. math::
+
+       P[N_g \,\theta\, k \mid N_g \,\theta'\, k'] =
+       \frac{\sum_{i, j} c_i d_j\, q(\max(i, j))}{\sum_j d_j\, q(j)},
+       \qquad q(j) = P[N_g \ge j],
+
+   where the denominator is more than ``min_condition_probability``: the sum
+   is 0 only up to rounding when what is known is impossible.
 
 Solvers and their order
 -----------------------
@@ -248,6 +265,17 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   conjunction their sum (dually for the disjunctive normal form). A formula
   that the conversion does not multiply, as a conjunction of 250 atoms, is
   never declined;
+* the shattering of constants and the checks of the ranking, of unateness
+  and of quantifiers only move the negations to the atoms and the quantifiers
+  to the front (:func:`~neurolang.logic.transformations.convert_to_pnf`):
+  they do not multiply the formula, and decline none for its size;
+* the conversions to disjunctive normal form of the ranking of the atoms and
+  of the rule being planned are bounded in the same way as the expansions,
+  counted once the negations are moved to the atoms, as the conversion moves
+  them
+  (:func:`~neurolang.probabilistic.transforms.convert_to_bounded_pnf_with_dnf_matrix`):
+  the negation of a union of :math:`k` conjunctions of two atoms has
+  :math:`2^k` conjunctions;
 * inclusion–exclusion is not applied to a conjunction of :math:`n` clauses
   with :math:`2^n - 1` terms more than the bound, :math:`n \geq 7` with 64,
   and the rules after it are tried;
@@ -408,15 +436,12 @@ monotone in the atoms of the component. Only an atom negated in the formula
 of an atom of its own recursive component, as in ``p(x) :- f(x), ~p(x)`` or
 a mutual recursion through a negation, is declined (see above).
 
-The probabilistic tuples of a relation are repeated only through the Python
-API, as the frontend rejects them. On the recursive path the copies of a tuple
-are combined by a noisy-or: the edges ``(.5, a, b)`` and ``(.6, a, b)`` give
-``path(a, b) = .8``, while a query that is not recursive returns the two
-rows, as before. A ``None`` in a column that also holds strings is solved and
-comes back as ``nan``, as in the non-recursive path; a NaN, as a float NaN or
-a ``None`` stored as one in a column of numbers, is declined with
-``UnsupportedSolverError``, since it is not equal to itself and so not in the
-support.
+A tuple of a probabilistic relation has one probability: the edges ``(.5, a,
+b)`` and ``(.6, a, b)`` are an error. A ``None`` in a column that also holds
+strings is solved and comes back as ``nan``, as in the non-recursive path; a
+NaN, as a float NaN or a ``None`` stored as one in a column of numbers, is
+declined with ``UnsupportedSolverError``, since it is not equal to itself and
+so not in the support.
 
 Operations of the lifted plans
 ------------------------------
@@ -802,7 +827,9 @@ Inclusion–exclusion
    declined unless another rule lifts it. The rule is applied only when
    all the conjuncts have the same free variables
    (``_have_the_same_free_variables``), and when its :math:`2^n - 1` terms
-   are at most ``max_expansion_terms`` (see `Bound of the expansions`_).
+   are at most ``max_expansion_terms`` (see `Bound of the expansions`_),
+   and only after ``conjunction_sharing_rows_plan`` declines (see
+   :ref:`events sharing rows <shared-rows>`).
    :ref:`inclusion-exclusion` proves that the plan is exact although the
    containment test is not complete.
 
@@ -1459,7 +1486,12 @@ Independent negation
       P[Q_1 \land \lnot Q_2] = P[Q_1]\,(1 - P[Q_2]),
 
    computed with ``Difference``: the query is liftable when its positive
-   and negated parts are (see `Correctness of the plans`_). Fink and
+   and negated parts are (see `Correctness of the plans`_). ``Difference``
+   keeping the columns of its left side, a variable of :math:`Q_2` that
+   :math:`Q_1` does not have, and that another atom :math:`A(x)` of the
+   query has, is first bound by the deterministic relation
+   :math:`D = \{x : A(x)\}` (``bind_negations``); the plan is declined
+   when no atom has it. Fink and
    Olteanu study the converse, for queries with negation without repeated
    relations [Fink2014]_ [Fink2016]_.
 
@@ -1672,7 +1704,7 @@ Answer variables as constants
    The rule applies when, in every branch, every renamed atom is a
    different tuple from the other atoms of :math:`R`, having its
    representative where they have another
-   (``_are_different_tuples_when_different``). A variable at that position
+   (``are_different_tuples_when_different``). A variable at that position
    in an atom of :math:`R` that is not free, as :math:`z` in :math:`A(x, s)
    \land A(y, s) \land A(z, s)`, prevents it. The number of branches is the
    Bell number of :math:`k`, 2, 5, 15 and 52 for 2, 3, 4 and 5
@@ -1699,7 +1731,7 @@ Answer variables as constants
    variable of the branch :math:`\{x\}, \{y\}` once renamed
    (``_is_separator_variable``), and every atom of :math:`Q` has :math:`y`
    at a position where the atoms of the branch :math:`\{x, y\}`, of the
-   same relation, have :math:`x` (``_are_different_tuples_when_different``).
+   same relation, have :math:`x` (``are_different_tuples_when_different``).
    The chain :math:`\exists y, z\, R(x, y) \land R(y, z)` fails the
    latter, :math:`R(x, y)` and :math:`R(x, z)` possibly being the same
    tuple.
@@ -2060,7 +2092,7 @@ Projection on a variable
    pair, as in :math:`x_1 \neq x_2 \land x_2 \neq x_3`, satisfied by
    :math:`x_1 = x_3`, or with comparisons no order satisfies, as in
    :math:`x_1 < x_2 < x_3 < x_1`. The query language writes it
-   ``PROB[COUNT(x) >= k | a(x)] = p`` (:doc:`tutorial_datalog`, 5.2.1),
+   ``PROB[COUNT(x) >= k // a(x)] = p`` (:doc:`tutorial_datalog`, 5.2.1),
    and the other comparisons of the count as the complements :math:`1 -
    P[Q_k]`, :math:`P[Q_k] - P[Q_{k+1}]`, of at least :math:`k` and
    :math:`k + 1`.
@@ -2161,15 +2193,31 @@ Projection on a variable
    a time, so in :math:`O(2^n)` time for each of the at most :math:`nm`
    rows of the plans, for each value of the free variables. Every term is
    nonnegative: unlike those of inclusion–exclusion, none cancels another.
+   Let :math:`F_A` be the same distribution for the values of a part
+   :math:`A` of those of :math:`z`. As :math:`z` separates the events, those
+   that hold thanks to disjoint parts :math:`A` and :math:`B` are
+   independent, and an event holds if it does thanks to one of them:
+
+   .. math::
+
+      F_{A \cup B}(T) = \sum_{U \cup V = T} F_A(U)\, F_B(V),
+
+   whose terms are nonnegative too. Taking an event at a time, :math:`3^n`
+   products give all the :math:`F_{A \cup B}(T)`: either neither part makes
+   the event hold, or :math:`A` does, whatever :math:`B`, or :math:`B`
+   only. When :math:`n`, counting the events of all the answers, is at most
+   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, and the answers
+   have :math:`3^n` rows of :math:`C` or more in all, those of every answer
+   are so merged by pairs, in :math:`\lceil\log_2 m\rceil` rounds of
+   operations on arrays.
    Two rules use it:
 
-   * ``conjunction_sharing_rows_plan``, tried after inclusion–exclusion,
-     when that is not applied (:ref:`bound-of-the-expansions`), declines a
-     term or has a plan that is not lifted, for a conjunction of :math:`n` clauses with the same
-     free variables, each a conjunction of atoms: :math:`k = n`. :math:`C`
-     is the atoms that all the clauses have once their variables are
-     unified. It has :math:`n + 1` subqueries to lift, inclusion–exclusion
-     :math:`2^n - 1`, but inclusion–exclusion is faster on many answers;
+   * ``conjunction_sharing_rows_plan``, for a conjunction of :math:`n`
+     clauses with the same free variables, each a conjunction of atoms:
+     :math:`k = n`. :math:`C` is the atoms that all the clauses have once
+     their variables are unified. It has :math:`n + 1` subqueries to lift,
+     inclusion–exclusion :math:`2^n - 1`: it is tried first, and
+     inclusion–exclusion when it declines;
    * ``at_least_sharing_rows_plan``, tried after ``_at_least_plan``, for the
      same query :math:`Q_k` of the copies :math:`\psi(x_i, Y_i)`, without
      other conjuncts, when a variable :math:`z` of :math:`Y` separates
@@ -2182,7 +2230,7 @@ Projection on a variable
      .. code-block:: prolog
 
         ev(g) :- te(d, g), dr(d).
-        ans(p) :- PROB[COUNT(g) >= 8 | chosen(g), ev(g)] = p.
+        ans(p) :- PROB[COUNT(g) >= 8 // chosen(g), ev(g)] = p.
 
    The cost is exponential in the number :math:`n` of events, which the
    first rule reads in the query, and which the second bounds by the number
@@ -2253,7 +2301,7 @@ The probabilistic model
    variables but the rule "answer variables as constants" of `Extensions
    of the Dalvi–Suciu algorithm`_, for two variables: the rules whose
    proofs reason on the term at a position of an atom
-   (``_are_different_tuples_when_different``, ``_separates``,
+   (``are_different_tuples_when_different``, ``_separates``,
    ``find_separator_variables``) require the same variable at that
    position in the atoms they compare, and do not take two different free
    variables to be different values.
@@ -2409,11 +2457,29 @@ Independent negation
    relation with :math:`A` and its free variables are among those of
    :math:`A`, which the range restriction of the rules, checked when they
    are declared (:func:`~neurolang.datalog.range_restriction.check_range_restriction`),
-   ensures, Lemma 1 gives, for every :math:`\theta`,
+   ensures for a rule but not for the parts of it planned apart, Lemma 1
+   gives, for every :math:`\theta`,
    :math:`P[(A \land \lnot N)\theta] = P[A\theta]\,(1 - P[N\theta])`, which
    ``Difference`` computes, a tuple of :math:`A` absent from the plan of
    :math:`N` having :math:`P[N\theta] = 0`. The query is thus liftable when
    :math:`A` and :math:`N` are.
+
+Variables bound outside of a negation
+   A part :math:`Q \land \lnot N` of a query :math:`A \land Q \land \lnot N`
+   planned apart from the conjunction :math:`A`, by a separator projection
+   or within a negated component, can have a variable :math:`x` of
+   :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
+   (K(u) \land \lnot N(x, u))`. Let :math:`D` have the values of :math:`x`
+   in the tuples of the relation of an atom of :math:`A`, or of the atoms of
+   a disjunction of :math:`A`, a relation whose constants were shattered
+   being replaced by the relation they select rows of. In every possible
+   world :math:`A` implies :math:`D(x)`, :math:`D` being the same in all of
+   them, so that :math:`A \land \lnot N \equiv A \land D \land \lnot N`,
+   and :math:`D \land Q` binds :math:`x`: the subtraction is then that of
+   *Independent negation* or *Negation by subtraction*. :math:`D` being
+   deterministic, it shares no probabilistic relation with the other parts
+   and does not change their independence. A part with a variable that no such atom has is declined
+   (``components_plan``), ``Difference`` having no column for it.
 
 Negation by subtraction
    :math:`A\theta` is the disjoint union of :math:`(A \land N)\theta` and
@@ -2453,7 +2519,7 @@ Free-variable shattering
    * for :math:`t \neq x`, each probabilistic atom of :math:`\psi(t)` has
      :math:`t` at a position where each atom of the same relation in
      :math:`A` and :math:`\psi(x)` has :math:`x`
-     (``_are_different_tuples_when_different``): the tuples of
+     (``are_different_tuples_when_different``): the tuples of
      :math:`E\theta`, those of :math:`\psi(a)\theta` for the values
      :math:`a \neq x\theta`, the comparison :math:`t \neq x` excluding
      :math:`a = x\theta`, are not tuples of :math:`L\theta`, and by Lemma 1
@@ -3021,7 +3087,7 @@ Answer variables as constants
    :math:`R(\bar u)` renamed for :math:`r_j` has :math:`a_j` at a position
    :math:`i` where every other atom :math:`R(\bar v)` of :math:`Q[\Pi]`,
    renamed for another representative or not, has another :math:`a_l`
-   (``_are_different_tuples_when_different``, given the other
+   (``are_different_tuples_when_different``, given the other
    representatives), so their tuples differ, for all values of the
    quantified variables. An alias naming the relation :math:`R`,
    :math:`Q[\Pi][\rho] \equiv Q[\Pi]`; the atoms of different aliases,

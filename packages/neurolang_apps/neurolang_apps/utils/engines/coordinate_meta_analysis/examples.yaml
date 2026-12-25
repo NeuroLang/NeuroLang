@@ -14,7 +14,7 @@ examples:
   datalog:
     - "ans(study, year, title) :- mentions(study, 'pain'), study_year(study, year), study_title(study, title)"
     - "ans(study, tfidf) :- weighted_mention(study, 'pain', tfidf), (tfidf > 0.1)"
-    - "ans(i, j, k, uniformity) :- uniformity('pain', i, j, k, uniformity)"
+    - "ans(i, j, k, uniformity_ratio) :- uniformity('pain', i, j, k, uniformity_ratio)"
     - "ans(i, j, k, uniformity) :- uniformity_llm('cortical response to noxious heat applied to the skin', i, j, k, uniformity)"
     - "ans(concept) :- cogat_term(c, 'attention'), cogat_subclass_of(x, c), cogat_term(x, concept)"
     - "ans(study) :- cogat_term(c, 'attention'), cogat_subclass_of(x, c), cogat_term(x, t), mentions(study, t)"
@@ -94,7 +94,7 @@ assistant_examples:
 
   - question: Which studies do not mention pain?
     datalog: |-
-      ans(study) :- study(study), ~mentions(study, 'pain')
+      ans(study_id) :- study(study_id), ~mentions(study_id, 'pain')
 
   - question: Which terms co-occur with fear in a study?
     datalog: |-
@@ -175,7 +175,7 @@ assistant_examples:
   - question: Decode the left middle temporal gyrus, which terms have a Bayes factor above 3.16 for its activation?
     datalog: |-
       bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (destrieux_activated(l, s2) & selected_study(s2))] = bf
-      ans(term, bayes_factor) :- bayes_factor('L G temporal middle', term, bayes_factor), (bayes_factor > 3.16)
+      ans(term, bf) :- bayes_factor('L G temporal middle', term, bf), (bf > 3.16)
 
   # The same decoding for a parcel of the Schaefer atlas (17Networks LH
   # DefaultA pCunPCC 1): precuneus, posterior cingulate, autobiographical.
@@ -183,14 +183,14 @@ assistant_examples:
     topic: "Decoding: from the brain to terms"
     datalog: |-
       bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (schaefer400_activated(l, s2) & selected_study(s2))] = bf
-      ans(term, bayes_factor) :- bayes_factor('17Networks LH DefaultA pCunPCC 1', term, bayes_factor), (bayes_factor > 3.16)
+      ans(term, bf) :- bayes_factor('17Networks LH DefaultA pCunPCC 1', term, bf), (bf > 3.16)
 
   # And for a region of the Tian atlas (pPUT lh): putamen, basal ganglia.
   - question: Decode the left posterior putamen of the Tian atlas, which terms have a Bayes factor above 3.16 for its activation?
     topic: "Decoding: from the brain to terms"
     datalog: |-
       bayes_factor(l, t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // (tian_activated(l, s2) & selected_study(s2))] = bf
-      ans(term, bayes_factor) :- bayes_factor('pPUT lh', term, bayes_factor), (bayes_factor > 3.16)
+      ans(term, bf) :- bayes_factor('pPUT lh', term, bf), (bf > 3.16)
 
   - question: What is the Bayes factor of fear for the activation of the left amygdala?
     datalog: |-
@@ -199,7 +199,7 @@ assistant_examples:
       active_roi(s) :- amygdala(s), selected_study(s)
       close(q, s) :- similar_study(q, s), selected_study(s)
       bayes_factor(q, bf) :- REL_RISK[close(q, s) // active_roi(s2)] = bf
-      ans(bayes_factor) :- cogat_definition('fear', d), bayes_factor(d, bayes_factor)
+      ans(bf) :- cogat_definition('fear', d), bayes_factor(d, bf)
 
   - question: What is the Bayes factor of fear for the activation of the left amygdala, with its 95% confidence interval?
     datalog: |-
@@ -238,7 +238,7 @@ assistant_examples:
       near(s) :- peak_mni(x, y, z, s), (euclidean(x, y, z, 40.0, -60.0, 10.0) <= {kernel_radius_mm})
       active_roi(s) :- near(s), selected_study(s)
       bayes_factor(t, bf) :- REL_RISK[(mentions(s, t) & selected_study(s)) // active_roi(s2)] = bf
-      ans(term, bayes_factor) :- bayes_factor(term, bayes_factor), (bayes_factor > 3.16)
+      ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)
 
   # Co-activation: regions or points activated by the same study. A pair
   # of regions, l1 < l2 to give each pair once, is a network (.view draws
@@ -591,7 +591,7 @@ assistant_examples:
 
   - question: "Which studies do not mention learning?"
     datalog: |-
-      ans(study) :- study(study), ~mentions(study, 'learning')
+      ans(study_id) :- study(study_id), ~mentions(study_id, 'learning')
 
   - question: "What is the title of study 21932266?"
     datalog: |-
@@ -599,7 +599,7 @@ assistant_examples:
 
   - question: "Which studies do not mention feedback?"
     datalog: |-
-      ans(study) :- study(study), ~mentions(study, 'feedback')
+      ans(study_id) :- study(study_id), ~mentions(study_id, 'feedback')
 
   - question: "Which parcels of the limbic network are activated by studies about naming?"
     datalog: |-
@@ -986,7 +986,7 @@ assistant_examples:
       ans(term, lift, studies) :- p_image_given_term(term, a), p_image(b), term_studies(term, studies), (studies >= 30), cogat_term(concept, term), (lift == a / b)
 
   # An expected number or an expected value over the choice of a study:
-  # EXPECT[f | event] = e sums f over the answers of the event, each
+  # EXPECT[f // event] = e sums f over the answers of the event, each
   # weighted by its probability (the probability of PROB); the variables
   # of the event that are not in the answer are those summed, as the
   # study s and the term t here. A count of the answers of a choice is
@@ -995,7 +995,7 @@ assistant_examples:
   - question: How many terms does a study mention on average?
     datalog: |-
       term_association(s, t) :- mentions(s, t), selected_study(s)
-      ans(expected_terms) :- EXPECT[1 | term_association(s, t)] = expected_terms
+      ans(expected_terms) :- EXPECT[1 // term_association(s, t)] = expected_terms
 
   # The event conditioned, // knowing: the variables of what is known are
   # named apart (t, not s) so that the study of the event is the study
@@ -1004,4 +1004,4 @@ assistant_examples:
     datalog: |-
       active(l, s) :- destrieux_activated(l, s), selected_study(s)
       close(q, s) :- similar_study(q, s), selected_study(s)
-      ans(expected_regions) :- EXPECT[1 | active(l, s) // close('fear', t)] = expected_regions
+      ans(expected_regions) :- EXPECT[1 // active(l, s) // close('fear', t)] = expected_regions

@@ -295,12 +295,6 @@ _NAN = float("nan")
      "act(v, s) & pf(s)", "v", {(0,): .3}),
     ([(0, 0), (1, "a")], [(.5, 0), (.5, "a")], [(.3, 0)],
      "act(v, s) & sel(s)", "v", {(0,): .5, (1,): .5}),
-    # a tuple of two probabilities: two facts, two outcomes of the choice
-    ([(0, 0), (0, 1), (1, 1), (2, 0)], [(.5, 0), (.5, 1)],
-     [(.3, 0), (.5, 0), (.6, 1)],
-     "pf(v) & act(v, s)", "s", {(0,): 1 - .7 * .5, (1,): 1 - .7 * .5 * .4}),
-    ([(0, 0), (1, 1), (2, 0)], [(.2, 0), (.3, 0), (.5, 1)], [(.3, 0)],
-     "act(v, s) & sel(s)", "v", {(0,): .5, (1,): .5, (2,): .5}),
     # missing values, which relational algebra joins with each other
     ([(0, 0.), (1, _NAN), (2, 1.)], [(.5, 0.), (.5, _NAN)], [(.3, 0.)],
      "act(v, s) & sel(s)", "v", {(0,): .5, (1,): .5}),
@@ -310,9 +304,8 @@ _NAN = float("nan")
 def test_relations_the_translator_declines(
     act, sel, pf, body, head, expected, dense_cells
 ):
-    """Values without an order, tuples of two probabilities and missing
-    values in a joined column are left to relational algebra, whose
-    answers they keep."""
+    """Values without an order and missing values in a joined column are
+    left to relational algebra, whose answers they keep."""
     previous = config.get("PROBABILISTIC_SOLVER", "dense_cells")
     config.set("PROBABILISTIC_SOLVER", "dense_cells", str(dense_cells))
     nl = NeurolangPDL()
