@@ -51,9 +51,11 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.transformations import (
     ExtractBoundVariables,
+    ReplaceFreeSymbolWalker,
     standardise_apart,
 )
 from ..keywords import COUNT
+from .tuples import session_values
 from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
@@ -575,10 +577,23 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     knowing the variables that occur outside of it (in the head, its
     aggregations included, free in a conjunct of the body that is not a
     statistic, and as the result of one), and the rule with the atom
-    ``rules_of`` gives in its place; walked by *walker*.
+    ``rules_of`` gives in its place; walked by *walker*. The constants of
+    the session, which are no variables, are first put in the statistics;
+    one ``c`` that the head names is there by ``c == value``.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
+    constants = session_values(Conjunction(tuple(
+        f for f in formulas if isinstance(f, EventStatistic)
+    )), walker.symbol_table)
+    put_in = ReplaceFreeSymbolWalker(constants)
+    formulas = tuple(
+        put_in.walk(f) if isinstance(f, EventStatistic) else f
+        for f in formulas
+    ) + tuple(
+        EQ(symbol, constants[symbol])
+        for symbol in extract_logic_free_variables(head) & constants.keys()
+    )
     others = tuple(f for f in formulas if not isinstance(f, node_class))
     outside = set(extract_logic_free_variables(Conjunction((head,) + tuple(
         f for f in others if not isinstance(f, EventStatistic)
@@ -965,9 +980,11 @@ class TranslateProbabilityMixin(ew.PatternWalker):
 
 
 class TranslateProbability(TranslateProbabilityMixin, ew.ExpressionWalker):
-    """`TranslateProbabilityMixin` on rules out of a program: the parser
-    translates with it the rule of a query, ``ans(x, p) :- PROB[...] = p``,
-    which a query cannot hold."""
+    """`TranslateProbabilityMixin` on rules out of a program, with the
+    constants of *symbol_table*."""
+
+    def __init__(self, symbol_table):
+        self.symbol_table = symbol_table
 
 
 class TranslateExpectationMixin(ew.PatternWalker):

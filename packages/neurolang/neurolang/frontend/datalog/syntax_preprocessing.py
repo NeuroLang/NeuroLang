@@ -4,8 +4,13 @@ from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
-from nl_expr.expressions import ExpressionBlock, NeuroLangException, Symbol
-from nl_expr.logic import Conjunction, Implication, ExistentialPredicate
+from nl_expr.expressions import (
+    ExpressionBlock, NeuroLangException, Query, Symbol,
+)
+from nl_expr.logic import (
+    Conjunction, ExistentialPredicate, Implication, Union,
+)
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_core.datalog.horn_clauses import (
     Fol2DatalogTranslationException,
     fol_query_to_datalog_program,
@@ -17,6 +22,9 @@ from nl_core.probabilistic.expressions import (
     contains_expectation,
     contains_probability,
 )
+
+from .sugar import TranslateProbability
+from .sugar.tuples import session_values
 
 
 class ProbFol2DatalogMixin(PatternWalker):
@@ -52,7 +60,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         ),
     )
     def decompose_non_conjunctive_condition(self, imp):
-        condition = imp.antecedent
+        condition = self._with_session_values(imp)
         results = []
         new_args = []
         head = extract_logic_free_variables(imp.consequent)
@@ -127,11 +135,23 @@ class ProbFol2DatalogMixin(PatternWalker):
     def translate_implication(self, imp):
         try:
             program = fol_query_to_datalog_program(
-                imp.consequent, imp.antecedent, self.symbol_table
+                imp.consequent,
+                self._with_session_values(imp),
+                self.symbol_table,
             )
         except NeuroLangException as e:
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
+
+    def _with_session_values(self, imp):
+        """The body of *imp*, its constants of the session, which are no
+        variables to quantify, by their values; one of the head stays."""
+        head = extract_logic_free_variables(imp.consequent)
+        values = session_values(imp.antecedent, self.symbol_table)
+        return ReplaceFreeSymbolWalker({
+            symbol: value for symbol, value in values.items()
+            if symbol not in head
+        }).walk(imp.antecedent)
 
 
 class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
@@ -141,18 +161,40 @@ class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
         self.symbol_table = symbol_table
 
 
-def rule_to_datalog(rule, symbol_table):
+def rule_to_datalog(rule, symbol_table, translation=TranslateRuleToDatalog):
     """
     Translate *rule*, ``head :- body`` of first order logic, to Datalog, as
     a program translates its rules: return the rule of its head and the
     rules it needs.  ``exists(...)`` and ``~exists(...)`` become rules, a
-    Datalog rule is left as it is.
+    Datalog rule is left as it is.  With the walker `TranslateProbability`
+    as *translation*, ``PROB[...]`` become rules instead.
     """
     def rules(expression):
         if isinstance(expression, ExpressionBlock):
-            return [r for e in expression.expressions for r in rules(e)]
+            expression = expression.expressions
+        if isinstance(expression, tuple):
+            return [r for e in expression for r in rules(e)]
         return [expression]
 
-    translated = rules(TranslateRuleToDatalog(symbol_table).walk(rule))
+    translated = rules(translation(symbol_table).walk(rule))
     head = next(r for r in translated if r.consequent == rule.consequent)
     return head, [r for r in translated if r is not head]
+
+
+def probabilities_as_rules(program, symbol_table):
+    """
+    The *program* with each ``PROB[...]`` of its queries, which a query
+    cannot hold, a rule of its own before it, where the constants of
+    *symbol_table* are values.
+    """
+    formulas = []
+    for formula in program.formulas:
+        if isinstance(formula, Query):
+            rule, probabilities = rule_to_datalog(
+                Implication(formula.head, formula.body), symbol_table,
+                TranslateProbability,
+            )
+            formulas += probabilities
+            formula = Query(rule.consequent, rule.antecedent)
+        formulas.append(formula)
+    return Union(tuple(formulas))

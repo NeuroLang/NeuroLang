@@ -69,6 +69,13 @@ Unreleased
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
+- A constant of the session, as ``nl.add_symbol(1, name="one")``, is its value
+  inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
+  under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
+  query of one atom of ``NeurolangPDL``. ``ans(u, one) :- PROB[p(one)] = u`` listed every row of
+  ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
+  ``PROB[COUNT(x) >= one // p(x)]`` and
+  ``d(x), ~exists(y; e(x, y), (y > one))`` were refused.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.

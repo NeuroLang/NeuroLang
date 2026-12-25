@@ -75,7 +75,9 @@ from nl_core.datalog.wrapped_collections import (
 )
 from . import query_resolution_expressions as fe
 from .datalog.sugar.tuples import DesugarTuples
-from .datalog.syntax_preprocessing import rule_to_datalog
+from .datalog.syntax_preprocessing import (
+    probabilities_as_rules, rule_to_datalog,
+)
 from .show_ra import (
     generated_query_symbol,
     print_deterministic_ra_plan,
@@ -410,6 +412,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         intermediate_representation = (
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
+        )
+        intermediate_representation = probabilities_as_rules(
+            intermediate_representation, self.symbol_table
         )
         self._check_variable_names(intermediate_representation.formulas)
         queries = [

@@ -53,6 +53,12 @@ class DatalogConstraintsMixin(PatternWalker):
 
     @add_match(RightImplication)
     def add_logic_constraint(self, expression):
+        expression = RightImplication(
+            self.resolve_session_symbols(
+                expression.consequent, expression.antecedent
+            ),
+            expression.consequent,
+        )
         sym_constraints = Symbol("__constraints__")
         if (
             isinstance(expression, RightImplication)
