@@ -168,7 +168,7 @@ def disjoint_separator(query, symbol_table):
         RTO.walk(Disjunction(tuple(disjuncts))), kept
     )
     plan = _package.dalvi_suciu_lift(body, symbol_table)
-    tuples = {atom.functor: _tuples_of(atom, symbol_table)
+    tuples = {atom.functor: _tuples_of(atom.functor, symbol_table)
               for atom in choice_atoms}
     if not _package.is_pure_lifted_plan(plan) and not any(
         atom.functor in tuples for atom in remainder_atoms

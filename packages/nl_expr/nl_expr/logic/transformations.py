@@ -10,6 +10,7 @@ from ..expression_walker import (
     add_match
 )
 from ..logic.expression_processing import (
+    ExtractExistentialPrefix,
     ExtractFreeVariablesWalker,
     WalkLogicProgramAggregatingSets,
     extract_logic_free_variables
@@ -121,10 +122,30 @@ class NegationOfTruthValueMixin(PatternWalker):
         return Constant[bool](not negation.formula.value)
 
 
-class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
+class RemoveVacuousQuantifiersMixin(PatternWalker):
+    """∃x ψ ≡ ∀x ψ ≡ ψ when x is not free in ψ."""
+
+    @add_match(Quantifier)
+    def quantifier(self, quantifier):
+        """Walk the body and drop the quantifier if its variable is gone,
+        as when the only disjunct with x is simplified away: such a
+        quantifier is not built by `LogicExpressionWalker`, which rebuilds
+        that of a simplified body, so that the body is simplified here."""
+        body = self.walk(quantifier.body)
+        if body is quantifier.body:
+            return quantifier
+        if quantifier.head not in extract_logic_free_variables(body):
+            return body
+        return self.walk(quantifier.apply(quantifier.head, body))
+
+
+class SimplifyTruthValuesMixin(
+    RemoveVacuousQuantifiersMixin, NegationOfTruthValueMixin
+):
     """
     Simplify the truth values of a formula by the equivalences
-    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and ∃x ⊥ ≡ ⊥.
+    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥, ∃x ⊥ ≡ ⊥ and
+    ∀x ⊥ ≡ ⊥.
     """
 
     @add_match(Conjunction, lambda conjunction: FALSE in conjunction.formulas)
@@ -148,21 +169,6 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     @add_match(Disjunction, lambda disjunction: TRUE in disjunction.formulas)
     def true_disjunct(self, disjunction):
         return TRUE
-
-    @add_match(ExistentialPredicate)
-    def existential(self, existential):
-        """∃x ⊥ ≡ ⊥, and ∃x ψ ≡ ψ when x is not free in ψ, as when the
-        only disjunct with x is simplified to ⊥: such a quantifier is not
-        built by `LogicExpressionWalker`, which rebuilds that of a
-        simplified body, so that the body is simplified here."""
-        body = self.walk(existential.body)
-        if body == FALSE:
-            return FALSE
-        if body is existential.body:
-            return existential
-        if existential.head not in extract_logic_free_variables(body):
-            return body
-        return self.walk(existential.apply(existential.head, body))
 
 
 def nary_op_has_duplicated_formulas(nary_op: NaryLogicOperator) -> bool:
@@ -864,6 +870,7 @@ class RemoveContradictingDisjunctsMixin(PatternWalker):
 
 
 class AbsorbAssertedConjuncts(
+    RemoveVacuousQuantifiersMixin,
     RemoveContradictingDisjunctsMixin,
     CollapseConjunctionsMixin,
     AbsorbAssertedConjunctsInNegations,
@@ -916,32 +923,37 @@ def standardise_apart(formula):
     return StandardiseApart().walk(formula)
 
 
-def convert_to_pnf_with_cnf_matrix(expression):
+def convert_to_pnf(expression):
+    """Prenex normal form with the negations at the atoms, the matrix not
+    being distributed: its size is that of `expression`."""
     walker = ChainedWalker(
         EliminateImplications,
         MoveNegationsToAtoms,
         DesambiguateQuantifiedVariables,
         MoveQuantifiersUp,
         RemoveTrivialOperations,
+        CollapseDisjunctions,
+        CollapseConjunctions,
+    )
+    return walker.walk(expression)
+
+
+def convert_to_pnf_with_cnf_matrix(expression):
+    walker = ChainedWalker(
         DistributeDisjunctions,
         CollapseDisjunctions,
         CollapseConjunctions,
     )
-    return walker.walk(expression)
+    return walker.walk(convert_to_pnf(expression))
 
 
 def convert_to_pnf_with_dnf_matrix(expression):
     walker = ChainedWalker(
-        EliminateImplications,
-        MoveNegationsToAtoms,
-        DesambiguateQuantifiedVariables,
-        MoveQuantifiersUp,
-        RemoveTrivialOperations,
         DistributeConjunctions,
         CollapseDisjunctions,
         CollapseConjunctions,
     )
-    return walker.walk(expression)
+    return walker.walk(convert_to_pnf(expression))
 
 
 class ExtractFOLFreeVariables(ExtractFreeVariablesWalker):
@@ -1316,3 +1328,24 @@ class RemoveExistentialPredicates(LogicExpressionWalker):
     @add_match(ExistentialPredicate)
     def existential_predicate(self, existential_predicate):
         return self.walk(existential_predicate.body)
+
+
+def existential_variables_and_body(formula, nested=False):
+    """The variables quantified by `formula`, or by its conjuncts
+    (`FactorConjunctQuantifiers`), and the conjunction of their bodies,
+    or, if `nested`, those of the conjuncts of the bodies too."""
+    variables, body = ExtractExistentialPrefix().walk(
+        FactorConjunctQuantifiers().walk(
+            RemoveTrivialOperations().walk(formula)
+        )
+    )
+    variables, body = set(variables), CollapseConjunctions().walk(body)
+    if nested and variables:
+        inner_variables, body = existential_variables_and_body(body, True)
+        variables |= inner_variables
+    return variables, body
+
+
+def is_negation(formula):
+    """Whether *formula* is a negation, but for trivial operations."""
+    return isinstance(RemoveTrivialOperations().walk(formula), Negation)
