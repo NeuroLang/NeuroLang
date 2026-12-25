@@ -18,6 +18,7 @@ from nl_expr.logic import (
     NaryLogicOperator, Negation, Union
 )
 from nl_expr.logic.expression_processing import (
+    ExtractConjunctAtoms,
     ExtractFreeVariablesWalker,
     extract_conjuncts,
     extract_logic_free_variables,
@@ -58,8 +59,9 @@ warnings.filterwarnings(
 def constraints_that_can_hold(constraints, holds):
     """
     Return the ``constraints``, indexed by the name of their consequent's
-    predicate as ``get_constraints`` does, whose antecedent can hold: each
-    of its predicates is in ``holds`` or is the consequent of such a
+    predicate as ``get_constraints`` does, whose antecedent can hold: the
+    predicate of each of its atoms, not those it negates or has in a
+    disjunction, is in ``holds`` or is the consequent of such a
     constraint. A rewriting step with another constraint gives a rule
     whose body never holds.
     """
@@ -70,7 +72,7 @@ def constraints_that_can_hold(constraints, holds):
                 sigma for sigma in sigmas
                 if all(
                     atom.functor in holding
-                    for atom in extract_logic_atoms(sigma.antecedent)
+                    for atom in ExtractConjunctAtoms().walk(sigma.antecedent)
                 )
             }
             for name, sigmas in constraints.items()
@@ -950,6 +952,8 @@ class OntologyRewriter:
             for app in sigma.formulas:
                 new_arg, renamed = self._replace(app, index, renamed)
                 new_args = {**new_args, **new_arg}
+        elif isinstance(sigma, Negation):
+            return self._replace(sigma.formula, index, renamed)
         else:
             for arg in sigma.args:
                 if arg not in renamed and isinstance(arg, Symbol):

@@ -147,6 +147,11 @@ Unreleased
   each ``x`` once.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A constraint with a comparison, as ``(d(x), (x > 1)) -: c(x)``, or with an
+  empty predicate negated or in a disjunction, was ignored: its head had no
+  rows. With a negation and an existential variable, it raised an
+  ``AttributeError``, as did a query on a probabilistic predicate outside
+  ``PROB`` when a rule or constraint it uses has a comparison.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
