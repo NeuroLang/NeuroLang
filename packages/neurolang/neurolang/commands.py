@@ -14,8 +14,11 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
 )
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker
-from nl_expr.expressions import Command, Constant, Query, Symbol
+from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
+from nl_expr.expressions import (
+    Command, Constant, Lambda, Query, Statement, Symbol,
+)
+from nl_expr.logic import Union
 from .atlases import FETCHERS, Atlas
 from .regions import ExplicitVBR
 from .confine import ConfinedError, check_read
@@ -57,6 +60,60 @@ class DatalogModuleError(InvalidCommandExpression):
 
 class CommandsMixin(PatternWalker):
     protected_keywords = {IMPORTED_MODULES.name}
+
+    @add_match(
+        Union,
+        lambda union: any(isinstance(f, Statement) for f in union.formulas),
+    )
+    def union_with_statements(self, union):
+        """Define the names ``w := 0.3`` of a program, in their order,
+        before its facts and rules, wherever they are written; its commands
+        are run first, as a module they import may name values too."""
+        self.walk(Union(tuple(
+            f for f in union.formulas if isinstance(f, Command)
+        )))
+        statements = [f for f in union.formulas if isinstance(f, Statement)]
+        names = [statement.lhs for statement in statements]
+        for name, statement in zip(names, statements):
+            if names.count(name) > 1:
+                raise UnsupportedProgramError(
+                    f"{name.name} := ... is given twice: a name has one "
+                    "value in a program."
+                )
+            self.walk(statement)
+        self.walk(Union(tuple(
+            f for f in union.formulas
+            if not isinstance(f, (Statement, Command))
+        )))
+        return union
+
+    @add_match(Statement(Symbol, ...))
+    def statement(self, statement):
+        """Give the name of ``w := 0.3`` its value in the session, as
+        ``add_symbol`` does, or that of ``f(x) := x + 1`` its function."""
+        name = statement.lhs
+        value = statement.rhs
+        if isinstance(value, Lambda):
+            # its arguments are not the session's nor a rule's variables
+            value = ReplaceExpressionWalker({
+                arg: Symbol[arg.type].fresh() for arg in value.args
+            }).walk(value)
+        value = self.walk(value)
+        if not isinstance(value, (Constant, Lambda)) or value._symbols:
+            raise UnsupportedProgramError(
+                f"{name.name} := ... has no value: its expression uses a "
+                "name that is neither a constant nor a function defined "
+                "before it."
+            )
+        if isinstance(
+            self.symbol_table.get(name), (Union, Constant[AbstractSet])
+        ):
+            raise UnsupportedProgramError(
+                f"{name.name} is a relation: {name.name} := ... cannot "
+                "give it a value. Use another name."
+            )
+        self.symbol_table[name.cast(value.type)] = value
+        return statement
 
     @add_match(Command(Symbol("load_csv"), ..., ...))
     def load_csv(self, command):

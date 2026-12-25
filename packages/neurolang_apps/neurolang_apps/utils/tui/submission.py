@@ -14,7 +14,7 @@ it imported defined (``.import``).
 
 from nl_core.datalog import Fact, Union as DatalogUnion
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
-from nl_expr.expressions import Constant, Query
+from nl_expr.expressions import Constant, Lambda, Query
 from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
 
 from neurolang_apps.utils.cli import parse_to_look
@@ -249,7 +249,7 @@ class Submission:
 
     def definitions(self) -> list:
         """
-        Return a line per predicate the committed submission defined.
+        Return a line per predicate or name the committed submission defined.
 
         See :func:`definition_line`; the symbols NeuroLang generates are
         left out (see :func:`is_user_symbol`).
@@ -261,6 +261,9 @@ class Submission:
                 previous = predicate_extent(self.previous.get(symbol))
                 lines.append(definition_line(symbol.name, extent, previous))
                 defined.add(symbol.name)
+            elif isinstance(value, (Constant, Lambda)) and \
+                    is_user_symbol(symbol):  # w := 3
+                lines.append(f"defined {symbol.name}")
         # A description given to a predicate (.document), which the query
         # assistant reads, without defining it.
         documented = _documentation(self.scope)

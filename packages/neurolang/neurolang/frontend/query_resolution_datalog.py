@@ -413,6 +413,19 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
         )
+        definitions = [
+            formula for formula in intermediate_representation.formulas
+            if isinstance(formula, (ir.Statement, ir.Command))
+        ]
+        if definitions:
+            # the names a program, or a module it imports, gives a value
+            # hold in all of it, and in its queries, translated before its
+            # rules are added
+            self._walk_program(definitions)
+            intermediate_representation = logic.Union(tuple(
+                formula for formula in intermediate_representation.formulas
+                if not isinstance(formula, (ir.Statement, ir.Command))
+            ))
         intermediate_representation = probabilities_as_rules(
             intermediate_representation, self.symbol_table
         )

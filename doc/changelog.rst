@@ -76,6 +76,11 @@ Unreleased
   ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
   ``PROB[COUNT(x) >= one // p(x)]`` and
   ``d(x), ~exists(y; e(x, y), (y > one))`` were refused.
+- ``w := 0.3`` gives ``w`` its value, as ``add_symbol`` does, in the whole
+  program and the later ones, and ``f(x) := x + 1`` its function: they were
+  read and ignored, so that ``w := 3`` with ``ans(x) :- d(x), (x == w)`` listed
+  all of ``d``. A constant of the session can be the probability of a fact or a
+  choice, ``w::p('a')``.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
