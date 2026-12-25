@@ -196,7 +196,8 @@ bare_disjunction : conjunction (OR_SYMBOL conjunction)+
 
 // RESAMPLE[boot](pred(x)) = b  —  pred(x) on each replicate b of the resampling boot
 // RESAMPLE[boot, 20](pred(x)) = b  —  on the replicates of a subsample of 20 outcomes
-resample_body_predicate : "RESAMPLE" "[" cmd_identifier ("," integer)? "]" "(" id_application ")" "=" argument
+resample_body_predicate : "RESAMPLE" "[" cmd_identifier ("," resample_size)? "]" "(" id_application ")" "=" argument
+?resample_size : integer | "-" integer -> neg_factor
 
 // MARG[pred] = var  —  marginal probability query inside a rule body
 // MARG[pred1, pred2] = var  —  conjunction inside MARG (same semantics as PROB)
