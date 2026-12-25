@@ -514,6 +514,7 @@ def test_a_parse_error_in_a_module_names_its_file_and_line(tmp_path):
     with pytest.raises(InvalidCommandExpression) as error:
         nl.execute_datalog_program(f'.import("{module}")')
     assert f"{module}, line 3" in str(error.value)
+    assert str(error.value).count("line 3") == 1
     assert getattr(error.value, "line", None) is None
 
 
