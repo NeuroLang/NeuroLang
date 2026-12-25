@@ -4,6 +4,9 @@ marginals: an *exclusive* predicate, at most one of whose tuples is true in
 every world, whose probabilistic relations no other atom of the query
 uses, is independent of the rest of the query, and its tuples are
 distributed as those of a probabilistic choice with the same marginals.
+
+`program_with_merged_rules` is the other rewriting of the program of a
+query: one rule for the rules which only differ by a constant.
 """
 import typing
 
@@ -13,8 +16,10 @@ from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.logic import TRUE, Implication, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
 
-from .expression_processing import are_exclusive
+from .expression_processing import MergeRulesOfConstants, are_exclusive
+from ..datalog.basic_representation import UnionOfConjunctiveQueries
 from ..datalog.expression_processing import (
+    defining_rules,
     extract_logic_atoms,
     extract_logic_predicates,
     is_ground_predicate,
@@ -42,6 +47,33 @@ def _program_with(program, relations, choices=(), fixed=()):
             typing.AbstractSet
         ](copy.pchoice_pred_symbs - set(fixed))
     return copy
+
+
+def program_with_merged_rules(query, program):
+    """`program` where the rules reached from `query` which only differ by
+    a constant are one rule (`MergeRulesOfConstants`), with whether each
+    predicate so rewritten is left with a single rule, or None if there are
+    no such rules."""
+    idb = program.intensional_database()
+    reached = reachable_code(defining_rules(
+        [atom.functor for atom in extract_logic_atoms(query.antecedent)],
+        program
+    ), program)
+    merger = MergeRulesOfConstants()
+    merged = {}
+    for symbol in {rule.consequent.functor for rule in reached.formulas}:
+        union = merger.walk(idb[symbol])
+        if union is not idb[symbol]:
+            merged[symbol] = union
+    if not merged:
+        return None
+    copy = _program_with(program, {
+        relation: _relation(program, [(c.value,) for c in constants])
+        for constants, relation in merger.relations.items()
+    })
+    for symbol, union in merged.items():
+        copy.symbol_table[symbol.cast(UnionOfConjunctiveQueries)] = union
+    return copy, all(len(union.formulas) == 1 for union in merged.values())
 
 
 def program_with_exclusive_views(query, program, solve):

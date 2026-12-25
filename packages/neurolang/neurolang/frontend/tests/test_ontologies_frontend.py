@@ -2456,9 +2456,10 @@ def test_a_cut_rewriting_warns_at_every_query(cut_nl):
     for _ in range(2):
         with pytest.warns(CutRewritingWarning, match="was cut"):
             answers.append(cut_nl.execute_datalog_program("ans(x) :- C2(x)"))
-    assert answers[0].as_pandas_dataframe().equals(
-        answers[1].as_pandas_dataframe()
+    first, second = (
+        set(answer.as_pandas_dataframe().iloc[:, 0]) for answer in answers
     )
+    assert first == second
 
 
 def test_the_limit_of_a_cut_rewriting_can_be_raised(cut_nl, monkeypatch):

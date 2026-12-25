@@ -1058,13 +1058,40 @@ def test_variable_defined_from_head_variable_bound_by_query_constant(
     assert res.to_unnamed() == {("s1",)}
 
 
-def test_variables_only_in_negations_left_to_negation_check():
+@pytest.mark.parametrize(
+    "program",
+    [
+        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+        "ans(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)",
+    ],
+)
+def test_variables_only_in_negations_refused_when_written(program):
     nl = _voxel_engine(frontend.NeurolangDL)
-    nl.execute_datalog_program(
-        "p(i) :- voxel(i, j, k) & ~peak_reported(i, j, k, s)"
-    )
     with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
-        nl.execute_datalog_program("ans(i) :- p(i)")
+        nl.execute_datalog_program(program)
+
+
+def test_variable_under_a_double_negation_is_bound():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    res = nl.execute_datalog_program(
+        "ans(s) :- ~(~peak_reported(i, j, k, s))"
+    )
+    assert res.to_unnamed() == {("s1",), ("s2",)}
+
+
+def test_query_expression_of_a_negated_disjunction():
+    nl = frontend.NeurolangDL()
+    p = nl.add_tuple_set([(0,), (1,)], name="p")
+    q = nl.add_tuple_set([(0,)], name="q")
+    x = nl.new_symbol(name="x")
+    assert nl.query((x,), ~(~p[x] | q[x])).to_unnamed() == {(1,)}
+
+
+def test_head_variable_only_in_negation_refused_when_solved():
+    nl = _voxel_engine(frontend.NeurolangDL)
+    nl.execute_datalog_program("p(i, j, k) :- ~voxel(i, j, k)")
+    with pytest.raises(exceptions.NegativeFormulaNotSafeRangeException):
+        nl.execute_datalog_program("ans(i) :- p(i, j, k)")
 
 
 @ENGINES
@@ -1960,3 +1987,43 @@ def test_probabilistic_query_of_a_function_of_a_constant():
     """)
 
     assert set(res.to_unnamed()) == {(1,), (3,)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(z) :- r(x, y), (z == y + 'c')", {("ac",), ("bc",)}),
+    ("ans(x) :- r(x, y), (y + 'c' == 'ac')", {(1,)}),
+    ("ans(x) :- r(x, y), (y + 'c' == 'ac'), (same(x) > 0)", {(1,)}),
+    ("ans(x) :- r(x, y), (x ** -1 < 0.5), (same(x) > 0)", {(4,)}),
+])
+def test_operations_pandas_does_not_evaluate(program, expected):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(1, "a"), (4, "b")], name="r")
+    nl.add_symbol(lambda x: x, name="same")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+def test_a_function_defining_a_shared_variable_sees_the_rows_left():
+    """It is not computed for the rows that another atom on its argument
+    drops, nor are the relations it relates multiplied."""
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(i,) for i in range(1000)], name="a")
+    nl.add_tuple_set([(1,), (2,)], name="few")
+    nl.add_tuple_set([(1,), (3,)], name="b")
+    called_with = []
+
+    def inverse(x):
+        called_with.append(x)
+        return 6 // x
+
+    nl.add_symbol(inverse, name="inverse")
+
+    res = nl.execute_datalog_program(
+        "ans(x, z) :- a(x), few(x), b(z), "
+        "(w == inverse(x)), (w == inverse(z) + 1)"
+    )
+
+    assert {tuple(row) for row in res} == {(2, 3)}
+    assert sorted(set(called_with)) == [1, 2, 3]
