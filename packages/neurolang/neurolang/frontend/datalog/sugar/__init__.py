@@ -23,7 +23,6 @@ from nl_core.datalog.expressions import (
     AggregationApplication,
 )
 from nl_core.probabilistic.expression_processing import (
-    get_within_language_prob_query_prob_term,
     is_within_language_prob_query,
 )
 from nl_expr.exceptions import (
@@ -1097,19 +1096,20 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
             F(x, PROB(x)) :- Q(x)
             P('a', x, p) :- F(x, p)
         """
-        group = tuple(
-            arg
-            for arg in get_within_language_prob_query_prob_term(
-                implication
-            ).args
-            if not isinstance(arg, Constant)
-        )
-        probability, rule = probability_rule(group, implication.antecedent)
+        head = implication.consequent
+        variables = Symbol.fresh()(*(
+            ProbabilisticQuery(PROB, tuple(
+                v for v in arg.args if not isinstance(v, Constant)
+            )) if isinstance(arg, ProbabilisticQuery) else arg
+            for arg in head.args if not isinstance(arg, Constant)
+        ))
         p = Symbol.fresh()
-        head = self._replace_prob_query_arg_by_var(implication.consequent, p)
         return (
-            self.walk(rule),
-            self.walk(Implication(head, probability(*group, p))),
+            self.walk(Implication(variables, implication.antecedent)),
+            self.walk(Implication(
+                self._replace_prob_query_arg_by_var(head, p),
+                self._replace_prob_query_arg_by_var(variables, p),
+            )),
         )
 
     @ew.add_match(
