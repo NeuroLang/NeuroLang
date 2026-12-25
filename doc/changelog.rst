@@ -19,6 +19,10 @@ Unreleased
 
 **Breaking changes:**
 
+- A rule or query cannot use one name for both a predicate and a variable, as
+  ``b`` in ``exists(b; b(b))``: a Datalog program with such a rule is refused,
+  naming the variable to rename. Such a program could fail with *Symbol not
+  found*, or return no rows or wrong ones.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
@@ -46,9 +50,6 @@ Unreleased
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
-- A variable with the name of a predicate, as ``b`` in ``exists(b; b(b))``,
-  is renamed without renaming the predicate: such a program failed with
-  *Symbol not found* or returned no rows.
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.

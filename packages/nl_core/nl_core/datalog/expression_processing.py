@@ -27,7 +27,8 @@ from nl_expr.expression_pattern_matching import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceVariables,
+    ReplaceExpressionWalker,
+    ReplaceSymbolWalker,
 )
 from nl_expr.expressions import (
     Constant,
@@ -925,7 +926,7 @@ class FreshenFreeVariables(PatternWalker):
         replacements = {
             var: Symbol.fresh() for var in rule_variables(implication)
         }
-        return ReplaceVariables(replacements).walk(implication)
+        return ReplaceExpressionWalker(replacements).walk(implication)
 
 
 def flatten_query(query, program, opaque=frozenset()):
@@ -1066,7 +1067,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         # if we cannot unify, this is always a false statement
         if mgu is None:
             return FALSE
-        antecedent = ReplaceVariables(mgu[0]).walk(cq.antecedent)
+        antecedent = ReplaceExpressionWalker(mgu[0]).walk(cq.antecedent)
         if isinstance(
             antecedent, Conjunction
         ) and not self._check_compatibility_symb_to_const_eqs(antecedent):
@@ -1293,7 +1294,7 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
-        replacer = ReplaceVariables(substitutions)
+        replacer = ReplaceSymbolWalker(substitutions)
         # An equality of variables holds by the substitution, one to a
         # constant becomes a comparison of constants.
         formulas = tuple(
@@ -1415,7 +1416,7 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
             variables.append(body.head)
             body = body.body
         equality, variable, term = _existential_variable_equality(existential)
-        replacer = ReplaceVariables({variable: term})
+        replacer = ReplaceExpressionWalker({variable: term})
         body = Conjunction(tuple(
             replacer.walk(formula) for formula in body.formulas
             if formula is not equality
