@@ -38,6 +38,7 @@ __all__ = [
     "WalkExpressionsOnceMixin",
     "WalkSharedExpressionsOnceMixin",
     "ReplaceSymbolWalker",
+    "ReplaceVariables",
     "ReplaceSymbolsByConstants",
     "ReplaceExpressionsByValues",
     "TypedSymbolTableEvaluator",
@@ -366,6 +367,18 @@ class ReplaceExpressionWalker(ExpressionWalker):
             return replacement
         else:
             return self.replace_expression(expression)
+
+
+class ReplaceVariables(ReplaceExpressionWalker):
+    """
+    φ[y/x], the variables of a formula replaced. The predicate of an atom
+    is not a variable, so it keeps its name: ``b(b)[y/b]`` is ``b(y)``, and
+    ∃b b(b) ≡ ∃y b(y).
+    """
+    @add_match(FunctionApplication(Symbol, ...))
+    def atom(self, atom):
+        args, changed = self.process_iterable_argument(atom.args)
+        return atom.apply(atom.functor, args) if changed else atom
 
 
 class ReplaceSymbolsByConstants(ExpressionWalker):

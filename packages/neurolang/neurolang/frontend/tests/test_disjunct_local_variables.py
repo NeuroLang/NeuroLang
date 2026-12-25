@@ -1,0 +1,211 @@
+"""
+A variable local to one disjunct, not in the head, is existentially
+quantified in it: ``c(x) :- a(x), (b(x, y) | d(x))``. The expected answers
+are computed by enumerating the values and the possible worlds.
+"""
+import itertools
+
+import pytest
+
+from nl_expr.exceptions import NeuroLangException
+from ...frontend import NeurolangDL, NeurolangPDL
+
+E = {("d1", "A"), ("d2", "B"), ("d1", "B"), ("d3", "C"), ("d2", "A")}
+R = {"d1", "d2"}
+GROUPS = "ABCD"
+STUDIES = ("d1", "d2", "d3")
+VALUES = STUDIES + tuple(GROUPS)
+PR = {"d1": 0.5, "d2": 0.4, "d3": 0.3}
+Q = {"d1": 0.6, "d3": 0.7}
+
+
+def _engine(engine=NeurolangPDL):
+    nl = engine()
+    nl.add_tuple_set(sorted(E), name="e")
+    nl.add_tuple_set(sorted((x,) for x in R), name="r")
+    nl.add_tuple_set([(g,) for g in GROUPS], name="gr")
+    nl.add_symbol("C", name="k")
+    if engine is NeurolangPDL:
+        for name, facts in (("pr", PR), ("q", Q)):
+            nl.add_probabilistic_facts_from_tuples(
+                [(p, d) for d, p in facts.items()], name=name
+            )
+    return nl
+
+
+def _solve(program, engine=NeurolangPDL):
+    return {
+        tuple(row)
+        for row in _engine(engine).execute_datalog_program(program)
+    }
+
+
+def _probability(event, knowing=lambda pr, q: True):
+    """P(event | knowing) over the worlds of the facts of pr and q."""
+    joint = total = 0.0
+    for chosen in itertools.product((False, True), repeat=len(PR) + len(Q)):
+        weight = 1.0
+        for p, present in zip((*PR.values(), *Q.values()), chosen):
+            weight *= p if present else 1 - p
+        pr = {d for d, c in zip(PR, chosen) if c}
+        q = {d for d, c in zip(Q, chosen[len(PR):]) if c}
+        if knowing(pr, q):
+            total += weight
+            joint += weight * event(pr, q)
+    return joint / total
+
+
+def _holds(group, pr):
+    return any((d, group) in E for d in pr)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, holds", [
+    ("ans(x) :- r(x) | e(x, y).",
+     lambda x: x in R or any((x, y) in E for y in VALUES)),
+    ("ans(x) :- r(x), (e(x, y) | gr(y)).", lambda x: x in R),
+    ("ans(x) :- r(x), (e(x, y) | e(y, x)).", lambda x: x in R),
+    ("ans(x) :- r(x), (e(x, k) | e(x, 'D')).",
+     lambda x: x in R and (x, "C") in E),
+    ("ans(x) :- (e(x, k) | e(x, 'D')).", lambda x: (x, "C") in E),
+    ("c(x) :- r(x) | (e(x, y), y == 'C').\nans(x) :- c(x).",
+     lambda x: x in R or (x, "C") in E),
+    ("ans(x) :- r(x), exists(y; e(x, y), (y == 'B')), (e(x, y) | gr(x)).",
+     lambda x: (x, "B") in E and x in R),
+])
+def test_deterministic_disjunct_local_variable(engine, program, holds):
+    assert _solve(program, engine) == {(x,) for x in VALUES if holds(x)}
+
+
+@pytest.mark.parametrize("program, event, knowing", [
+    ("ans(p) :- PROB[((pr(x), r(x)) | q(y))] = p.",
+     lambda pr, q: bool(pr & R) or bool(q), None),
+    ("ans(p) :- PROB[(pr(x) | (q(y), e(y, z)))] = p.",
+     lambda pr, q: bool(pr) or bool(q), None),
+    ("ans(PROB) :- pr(x) | q(y).",
+     lambda pr, q: bool(pr) or bool(q), None),
+    ("ans(p) :- PROB[COUNT(g) >= 2 // ((g == 'A', e(d1, g), pr(d1)) | "
+     "(g == 'B', e(d2, g), pr(d2)) | (g == 'C', e(d3, g), pr(d3)))] = p.",
+     lambda pr, q: sum(_holds(g, pr) for g in GROUPS) >= 2, None),
+    ("ans(p) :- PROB[(pr(x) | q(y)) // q('d1')] = p.",
+     lambda pr, q: bool(pr) or bool(q), lambda pr, q: "d1" in q),
+    ("ans(p) :- PROB[pr('d1') // (pr(x) | q(y))] = p.",
+     lambda pr, q: "d1" in pr, lambda pr, q: bool(pr) or bool(q)),
+])
+def test_probability_of_disjuncts_with_local_variables(
+    program, event, knowing
+):
+    result = _solve(program)
+
+    expected = _probability(event, knowing or (lambda pr, q: True))
+    assert len(result) == 1
+    assert next(iter(result))[0] == pytest.approx(expected)
+
+
+def test_local_variables_beside_a_grouped_probability():
+    program = (
+        "ans(g, p) :- gr(g), PROB[((e(x, g), pr(x)) | (e(y, g), q(y)))] = p."
+    )
+    expected = {
+        g: _probability(lambda pr, q: _holds(g, pr) or _holds(g, q))
+        for g in GROUPS
+    }
+
+    result = dict(_solve(program))
+
+    assert result == pytest.approx({g: p for g, p in expected.items() if p})
+
+
+@pytest.mark.parametrize("program", [
+    # in the head
+    "ans(x, y) :- (r(x) | e(x, y)).",
+    "ans(x, p) :- PROB[(pr(x) | q(y))] = p.",
+    "ans(x, p) :- r(x), PROB[(pr(x) | q(y))] = p.",
+    # read elsewhere in the rule, where one disjunct does not bind it
+    "ans(x) :- r(x), (e(x, y) | gr(x)), (y > 'B').",
+    # bound only by a negation
+    "ans(x) :- r(x), (gr(x) | ~e(x, y)).",
+    "ans(x) :- r(x), ~e(x, y), (gr(x) | gr(y)).",
+    "ans(p) :- PROB[(pr(x) | ~q(y))] = p.",
+    # counted, and in one disjunct only
+    "ans(p) :- PROB[COUNT(x) >= 2 // (pr(x) | q(y))] = p.",
+])
+def test_refused_unbound_variables(program):
+    with pytest.raises(NeuroLangException):
+        _solve(program)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, expected", [
+    # an aggregate reads a value once per binding of the body
+    ("ans(sum(x)) :- s(x, y) | t(x, y).", {(9,)}),
+    ("ans(sum(x)) :- s(x, y) | s(x, y), u(x).", {(5,)}),
+    ("ans(sum(x)) :- exists(y; s(x, y)) | exists(y; t(x, y)).", {(6,)}),
+])
+def test_aggregate_over_disjuncts_sharing_variables(
+    engine, program, expected
+):
+    nl = engine()
+    nl.add_tuple_set([(1, "u"), (1, "v"), (3, "u")], name="s")
+    nl.add_tuple_set([(1, "u"), (2, "u"), (2, "v")], name="t")
+    nl.add_tuple_set([(1,), (2,)], name="u")
+
+    result = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in result} == expected
+
+
+@pytest.mark.parametrize("program", [
+    "ans(count(x)) :- r(x) | e(x, y).",
+    "ans(x, count(y)) :- r(x) | e(x, y).",
+])
+def test_aggregate_refuses_a_variable_missing_from_a_disjunct(program):
+    with pytest.raises(NeuroLangException):
+        _solve(program)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(PROB) :- p('b') // d('a').", {(0.6,)}),
+    ("ans(PROB) :- p('b') // exists(z; d(z)).", {(0.6,)}),
+    ("ans(PROB) :- p('b') // (d(w), exists(z; d(z), e(w, z))).", {(0.6,)}),
+    ("ans(p) :- PROB[d('a')] = p.", {(1.0,)}),
+    ("ans(PROB) :- p('b') // d('c').", set()),
+    ("ans(x, PROB) :- p(x) // exists(z; d(z)).", {("a", 0.3), ("b", 0.6)}),
+])
+def test_a_condition_that_always_holds(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="d")
+    nl.add_tuple_set([("a", "b"), ("b", "a")], name="e")
+    nl.add_probabilistic_facts_from_tuples([(0.3, "a"), (0.6, "b")], name="p")
+
+    res = nl.execute_datalog_program(program)
+
+    assert set(res) == expected
+
+
+@pytest.mark.parametrize("program, variable", [
+    ("ans(p) :- PROB[(pr(x) | (y != 'd1'))] = p.", "y"),
+    ("ans(p) :- PROB[(pr(x) | (y == 'd1'))] = p.", "y"),
+    ("ans(x) :- e(x, y), (r(w) | (y > v)).", "v"),
+    ("ans(x) :- r(x), (e(x, y) | (z > 'A')).", "z"),
+    ("ans(x) :- r(x) | (y != 'd1').", "y"),
+    ("c(x) :- e(x, y), (r(w) | (y > v)).\nans(x) :- c(x).", "v"),
+])
+def test_the_error_names_an_unbound_variable_of_a_disjunct(
+    program, variable
+):
+    with pytest.raises(
+        NeuroLangException,
+        match=f"not safe range: the variable {variable} of a disjunct",
+    ):
+        _solve(program)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- r(x), (e(x, y) | (z == 'A')).",
+    "ans(x) :- r(x), ((y == 'A') | (y == 'B')).",
+    "ans(x) :- e(x, y), (r(x) | (w == y, w != 'C')).",
+])
+def test_an_equality_binds_the_variable_of_a_disjunct(engine, program):
+    assert _solve(program, engine) == {(x,) for x in R}

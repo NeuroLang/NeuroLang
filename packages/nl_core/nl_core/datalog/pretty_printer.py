@@ -19,6 +19,8 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
+from nl_expr.utils.various import TUPLE_BUILDERS
+from .aggregation import BuiltinAggregationMixin
 from .expressions import Implication
 from .magic_sets import AdornedSymbol
 from nl_expr.logic import (
@@ -29,22 +31,40 @@ from nl_expr.logic import (
     ExistentialPredicate,
     UniversalPredicate,
 )
-from ..probabilistic.expressions import Condition, Expectation
+from ..probabilistic.expressions import (
+    Condition,
+    Expectation,
+    Probability,
+    ProbabilityOfCount,
+    RelativeRisk,
+)
+from ..relational_algebra.relational_algebra import OPERATOR_STRING
 
 # Binary operators that should be printed infix.
-# Maps operator function → display symbol.
+# Maps operator function → display symbol and how tightly it binds.
 _INFIX_OPS = {
-    _operator.eq: "=",
-    _operator.ne: "\u2260",
-    _operator.lt: "<",
-    _operator.le: "\u2264",
-    _operator.gt: ">",
-    _operator.ge: "\u2265",
-    _operator.add: "+",
-    _operator.sub: "\u2212",
-    _operator.mul: "\u00d7",
-    _operator.truediv: "\u00f7",
+    _operator.eq: ("=", 0),
+    _operator.ne: ("\u2260", 0),
+    _operator.lt: ("<", 0),
+    _operator.le: ("\u2264", 0),
+    _operator.gt: (">", 0),
+    _operator.ge: ("\u2265", 0),
+    _operator.add: ("+", 1),
+    _operator.sub: ("\u2212", 1),
+    _operator.mul: ("\u00d7", 2),
+    _operator.truediv: ("\u00f7", 2),
+    _operator.pow: ("**", 3),
 }
+
+
+def _is_infix(expr) -> bool:
+    return (
+        isinstance(expr, FunctionApplication)
+        and isinstance(expr.functor, Constant)
+        and callable(expr.functor.value)
+        and expr.functor.value in _INFIX_OPS
+        and len(expr.args) == 2
+    )
 
 
 class DatalogPrettyPrinter(PatternWalker):
@@ -106,17 +126,44 @@ class DatalogPrettyPrinter(PatternWalker):
             return self._format_arg(v)
         return repr(v)
 
+    @add_match(
+        FunctionApplication(BuiltinAggregationMixin.constant_count, ...)
+    )
+    def format_count(self, expr: FunctionApplication) -> str:
+        return f"COUNT({', '.join(self._format_arg(a) for a in expr.args)})"
+
+    @add_match(FunctionApplication(Constant, ...), _is_infix)
+    def format_infix(self, expr: FunctionApplication) -> str:
+        symbol, binding = _INFIX_OPS[expr.functor.value]
+        # Operators group to the left, "**" to the right, and comparisons
+        # do not chain.
+        bindings = max(binding, 1), binding + 1
+        if expr.functor.value is _operator.pow:
+            bindings = bindings[::-1]
+        left, right = map(self._walk_term, expr.args, bindings)
+        return f"{left} {symbol} {right}"
+
+    def _walk_term(self, expr, binding) -> str:
+        # An operand binding more loosely than *binding* is parenthesised,
+        # and so is the negative base of a power: (-2) ** x.
+        formatted = self.walk(expr)
+        if (
+            _INFIX_OPS[expr.functor.value][1] < binding if _is_infix(expr)
+            else formatted.startswith("-")
+            and binding > _INFIX_OPS[_operator.pow][1]
+        ):
+            return f"({formatted})"
+        return formatted
+
+    @add_match(
+        FunctionApplication(Constant, ...),
+        lambda expr: expr.functor.value in TUPLE_BUILDERS,
+    )
+    def format_tuple(self, expr: FunctionApplication) -> str:
+        return self._format_arg(expr.args)
+
     @add_match(FunctionApplication)
     def format_fa(self, expr: FunctionApplication) -> str:
-        if (
-            isinstance(expr.functor, Constant)
-            and callable(expr.functor.value)
-            and expr.functor.value in _INFIX_OPS
-            and len(expr.args) == 2
-        ):
-            left = self.walk(expr.args[0])
-            right = self.walk(expr.args[1])
-            return f"{left} {_INFIX_OPS[expr.functor.value]} {right}"
         args = ", ".join(self._format_arg(a) for a in expr.args)
         return f"{self.walk(expr.functor)}({args})"
 
@@ -170,6 +217,17 @@ class DatalogPrettyPrinter(PatternWalker):
             f" ({self.walk(expr.body)})"
         )
 
+    @add_match(Condition(FunctionApplication(
+        Constant,
+        (FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...)
+    ), ...))
+    def format_counted_event(self, expr: Condition) -> str:
+        count, threshold = expr.conditioned.args
+        return "{} {} {} // {}".format(
+            self.walk(count), OPERATOR_STRING[expr.conditioned.functor.value],
+            self.walk(threshold), self._walk_operand(expr.conditioning),
+        )
+
     @add_match(Condition)
     def format_condition(self, expr: Condition) -> str:
         return " // ".join(
@@ -178,15 +236,38 @@ class DatalogPrettyPrinter(PatternWalker):
             for f in (expr.conditioned, expr.conditioning)
         )
 
+    def _format_event(self, event, known) -> str:
+        # What is between the brackets of an event, where a disjunction
+        # is written in parentheses.
+        formatted = self._walk_operand(event)
+        if known != TRUE:
+            formatted += f" // {self._walk_operand(known)}"
+        return formatted
+
     @add_match(Expectation)
     def format_expectation(self, expr: Expectation) -> str:
-        event = self.walk(expr.event)
-        if expr.known != TRUE:
-            event += f" // {self.walk(expr.known)}"
-        return "EXPECT{}[{} | {}] = {}".format(
+        return "EXPECT{}[{} // {}] = {}".format(
             "_NORM" if expr.normalised.value else "", self.walk(expr.function),
-            event, self.walk(expr.result),
+            self._format_event(expr.event, expr.known),
+            self.walk(expr.result),
         )
+
+    @add_match(Probability)
+    def format_probability(self, expr: Probability) -> str:
+        event = self._format_event(expr.event, expr.known)
+        return f"PROB[{event}] = {self.walk(expr.result)}"
+
+    @add_match(ProbabilityOfCount)
+    def format_probability_of_count(self, expr: ProbabilityOfCount) -> str:
+        event = self._format_event(
+            Condition(expr.count, expr.event), expr.known
+        )
+        return f"PROB[{event}] = {self.walk(expr.result)}"
+
+    @add_match(RelativeRisk)
+    def format_relative_risk(self, expr: RelativeRisk) -> str:
+        event = self._format_event(expr.event, expr.given)
+        return f"REL_RISK[{event}] = {self.walk(expr.result)}"
 
     @add_match(ExpressionBlock)
     def format_block(self, expr: ExpressionBlock) -> str:

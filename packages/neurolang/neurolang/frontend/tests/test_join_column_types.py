@@ -6,7 +6,10 @@ variable. Numbers of different types are still joined.
 """
 import pytest
 
-from nl_expr.exceptions import IncompatibleJoinColumnsError
+from nl_expr.exceptions import (
+    IncompatibleJoinColumnsError,
+    IncompatibleUnionColumnsError
+)
 
 from ...frontend import NeurolangDL, NeurolangPDL
 
@@ -75,3 +78,18 @@ def test_the_probability_of_a_term_known_by_a_number():
             "a(t, s) :- mentions(s, t), selected_study(s)\n"
             "ans(t, p) :- PROB[a(t, s), u0(t)] = p"
         )
+
+
+@pytest.mark.parametrize("frontend, query", [
+    (NeurolangDL, "ans(x) :- v(x)"),
+    (NeurolangPDL, "ans(x) :- v(x)"),
+    (NeurolangPDL, "ans(x, p) :- PROB[v(x)] = p"),
+])
+def test_rules_of_text_and_of_numbers_are_not_united(frontend, query):
+    nl = _engine(frontend)
+    with pytest.raises(IncompatibleUnionColumnsError, match="Cannot unite"):
+        nl.execute_datalog_program(f"""
+        v("A") :- u(n).
+        v(1) :- u(n).
+        {query}
+        """)

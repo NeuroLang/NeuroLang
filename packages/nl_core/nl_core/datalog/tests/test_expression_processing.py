@@ -6,7 +6,10 @@ import typing
 
 import numpy as np
 
-from nl_expr.exceptions import SymbolNotFoundError
+from nl_expr.exceptions import LostPredicateError, SymbolNotFoundError
+from nl_expr.expression_pattern_matching import (
+    NeuroLangPatternMatchingNoMatch,
+)
 from nl_expr.expression_walker import (
     ExpressionBasicEvaluator,
     ExpressionWalker,
@@ -19,6 +22,9 @@ from nl_expr.logic import (
     Conjunction,
     TRUE,
     Union,
+)
+from nl_expr.logic.expression_processing import (
+    extract_logic_free_variables as logic_free_variables,
 )
 from .. import DatalogProgram, Fact
 from ..constraints_representation import (
@@ -152,6 +158,32 @@ def test_extract_free_variables():
     assert extract_logic_free_variables(Q(x) | R(y)) == {x, y}
     assert extract_logic_free_variables(~(R(y))) == {y}
     assert extract_logic_free_variables(B_([Q(x), R(y)])) == {x, y}
+
+
+def test_extract_free_variables_returns_a_copy():
+    Q = S_('Q')  # noqa: N806
+    R = S_('R')  # noqa: N806
+    x = S_('x')
+    y = S_('y')
+    rule = Imp_(Q(x), R(x, y))
+
+    first = extract_logic_free_variables(rule)
+    first.add(S_('z'))
+    assert extract_logic_free_variables(rule) == {y}
+
+
+def test_logic_and_datalog_free_variables_are_kept_apart():
+    Q = S_('Q')  # noqa: N806
+    R = S_('R')  # noqa: N806
+    x = S_('x')
+    y = S_('y')
+    # only the Datalog function reads a block of expressions
+    block = B_([Q(x), R(y)])
+
+    assert extract_logic_free_variables(block) == {x, y}
+    with raises(NeuroLangPatternMatchingNoMatch):
+        logic_free_variables(block)
+    assert extract_logic_free_variables(block) == {x, y}
 
 
 def test_extract_datalog_predicates():
@@ -516,6 +548,24 @@ def test_dependency_matrix():
 
     with raises(SymbolNotFoundError):
         dependency_matrix(datalog)
+
+
+def test_dependency_matrix_reports_a_lost_predicate():
+    x = S_("x")
+    P = S_("P")  # noqa: N806
+    R = S_("R")  # noqa: N806
+    lost = Symbol.fresh()
+    datalog = Datalog()
+    datalog.walk(DT.walk(B_([
+        Fact(P(C_("a"))), Imp_(R(x), Conjunction((P(x), lost(x)))),
+    ])))
+
+    with raises(LostPredicateError) as error:
+        dependency_matrix(datalog)
+
+    message = str(error.value)
+    assert "R(x) :-\n    P(x),\n    " in message
+    assert lost.name not in message
 
 
 def test_dependency_matrix_with_instance_update():
