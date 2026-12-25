@@ -61,6 +61,7 @@ from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import (
     DistributionDoesNotSumToOneError,
     MalformedProbabilisticTupleError,
+    RepeatedTuplesInProbabilisticRelationError,
 )
 from .expressions import (
     PROB,
@@ -206,15 +207,18 @@ def check_probabilistic_choice_set_probabilities_sum_to_one(ra_set):
         )
 
 
-def check_probabilities(pred_symb, ra_set):
+def check_probabilities(pred_symb, ra_set, unique=True):
     """
     Check that the first column of the set of tuples `ra_set` of `pred_symb`
-    holds probabilities: values in [0, 1], up to rounding, and no NaN.
+    holds probabilities: values in [0, 1], up to rounding, and no NaN; and,
+    if `unique`, a single one for each tuple of the other columns.
 
     Raises
     ------
     MalformedProbabilisticTupleError
         If one is not.
+    RepeatedTuplesInProbabilisticRelationError
+        If a tuple has several.
 
     """
     values = numpy.asarray(ra_set.unique_values(0), dtype=float)
@@ -223,6 +227,33 @@ def check_probabilities(pred_symb, ra_set):
         raise MalformedProbabilisticTupleError(
             f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "
             "a probability is between 0 and 1."
+        )
+    if unique:
+        _check_tuple_prob_unicity(pred_symb, ra_set)
+
+
+def _check_tuple_prob_unicity(pred_symb, ra_set):
+    length = len(ra_set)
+    proj_cols = list(ra_set.columns)[1:]
+    # without columns, there is a single tuple, ()
+    length_without_probs = (
+        len(ra_set.projection(*proj_cols)) if proj_cols else min(length, 1)
+    )
+    if length_without_probs != length:
+        n_repeated_tuples = length - length_without_probs
+        seen = set()
+        repeated = next(
+            row[1:] for row in ra_set.itervalues()
+            if row[1:] in seen or seen.add(row[1:])
+        )
+        raise RepeatedTuplesInProbabilisticRelationError(
+            n_repeated_tuples,
+            length,
+            f"`{pred_symb.name}` has the tuple {repeated} with several "
+            f"probabilities ({n_repeated_tuples} tuple repetitions, out of "
+            f"{length} total tuples). If a rule gives several probabilities "
+            "to the same tuple, you might want to consider aggregating them "
+            "by taking their maximum or average, or, in a choice, their sum.",
         )
 
 

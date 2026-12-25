@@ -28,6 +28,7 @@ from ..expression_processing import (
     get_within_language_prob_query_prob_term,
     group_probabilistic_facts_by_pred_symb,
     is_probabilistic_choice_fact,
+    is_probabilistic_fact,
     is_within_language_prob_query,
     probabilistic_fact_tuples,
     union_contains_probabilistic_choice_facts,
@@ -256,9 +257,15 @@ class CPLogicMixin(PatternWalker):
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
         if isinstance(expression.consequent.probability, Constant[float]):
+            defined = self.symbol_table.get(pred_symb)
+            facts = [
+                fact for fact in getattr(defined, "formulas", ())
+                if is_probabilistic_fact(fact)
+            ]
             check_probabilities(
-                pred_symb,
-                build_probabilistic_fact_set(pred_symb, [expression]).value
+                pred_symb, build_probabilistic_fact_set(
+                    pred_symb, facts + [expression]
+                ).value
             )
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb

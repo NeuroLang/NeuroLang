@@ -405,15 +405,12 @@ monotone in the atoms of the component. Only an atom negated in the formula
 of an atom of its own recursive component, as in ``p(x) :- f(x), ~p(x)`` or
 a mutual recursion through a negation, is declined (see above).
 
-The probabilistic tuples of a relation are repeated only through the Python
-API, as the frontend rejects them. On the recursive path the copies of a tuple
-are combined by a noisy-or: the edges ``(.5, a, b)`` and ``(.6, a, b)`` give
-``path(a, b) = .8``, while a query that is not recursive returns the two
-rows, as before. A ``None`` in a column that also holds strings is solved and
-comes back as ``nan``, as in the non-recursive path; a NaN, as a float NaN or
-a ``None`` stored as one in a column of numbers, is declined with
-``UnsupportedSolverError``, since it is not equal to itself and so not in the
-support.
+A tuple of a probabilistic relation has one probability: the edges ``(.5, a,
+b)`` and ``(.6, a, b)`` are an error. A ``None`` in a column that also holds
+strings is solved and comes back as ``nan``, as in the non-recursive path; a
+NaN, as a float NaN or a ``None`` stored as one in a column of numbers, is
+declined with ``UnsupportedSolverError``, since it is not equal to itself and
+so not in the support.
 
 Operations of the lifted plans
 ------------------------------

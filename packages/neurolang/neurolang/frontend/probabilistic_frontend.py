@@ -323,7 +323,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             dalvi_suciu_lift.solve_marg_query,
             wmc_solve_marg_query,
         ),
-        check_qbased_pfact_tuple_unicity=False,
+        check_qbased_pfact_tuple_unicity=True,
         solver_class: Optional[Type] = None,
     ) -> "NeurolangPDL":
         """
