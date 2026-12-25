@@ -1,4 +1,4 @@
-from operator import add, eq, lt, mul, pow, sub, truediv
+from operator import add, eq, gt, lt, mul, pow, sub, truediv
 
 import pytest
 
@@ -1256,7 +1256,8 @@ def test_events_pretty_printer_round_trip(body):
     ("x * (x - 1)", "x \u00d7 (x \u2212 1)"),
     ("x - (x - 1) - 1", "x \u2212 (x \u2212 1) \u2212 1"),
     ("(x + 1) / x + x ** 2", "(x + 1) \u00f7 x + x ** 2"),
-    ("(x ** 2) ** (x ** 2)", "x ** 2 ** (x ** 2)"),
+    ("(x ** 2) ** (x ** 2)", "(x ** 2) ** x ** 2"),
+    ("(-2) ** x", "(-2) ** x"),
     ("(x, x - 1)", "(x, x \u2212 1)"),
 ])
 def test_terms_are_printed_as_they_are_read(term, printed):
@@ -1264,6 +1265,78 @@ def test_terms_are_printed_as_they_are_read(term, printed):
 
     assert DatalogPrettyPrinter().walk(rule).endswith(f"y = {printed}")
     assert datalog_renderer()(rule).endswith(f"y = {printed}")
+
+
+def _minus(expression):
+    return Constant(mul)(Constant(-1), expression)
+
+
+@pytest.mark.parametrize("term, expected", [
+    ("-x ** 2", _minus(Constant(pow)(Symbol("x"), Constant(2)))),
+    ("-2 ** x", _minus(Constant(pow)(Constant(2), Symbol("x")))),
+    ("x ** 3 ** 2", Constant(pow)(
+        Symbol("x"), Constant(pow)(Constant(3), Constant(2))
+    )),
+    ("2 ** -x ** 2", Constant(pow)(
+        Constant(2), _minus(Constant(pow)(Symbol("x"), Constant(2)))
+    )),
+    ("-(x + 1)", _minus(Constant(add)(Symbol("x"), Constant(1)))),
+])
+def test_powers_and_minus_group_as_in_python(term, expected):
+    rule = parser(f"q(x) :- t({term})").formulas[0]
+
+    assert rule.antecedent == Conjunction((Symbol("t")(expected),))
+
+
+@pytest.mark.parametrize("term", [
+    "-x ** 2", "(-x) ** 2", "(-2) ** x", "x ** 3 ** 2", "(x ** 3) ** 2",
+    "2 ** -1", "-(x + 1)",
+])
+def test_powers_pretty_printer_round_trip(term):
+    program = parser(f"q(y) :- t(x), y == {term}")
+
+    printed = DatalogPrettyPrinter().walk(program.formulas[0])
+
+    # the printer writes its operators for reading
+    typed = printed.translate(str.maketrans({
+        "=": "==", "\u00d7": "*", "\u2212": "-"
+    }))
+    assert parser(typed) == program
+
+
+def _clause(head, *body):
+    return Union((Implication(head, Conjunction(body)),))
+
+
+_p, _q, _t, _x = Symbol("p"), Symbol("q"), Symbol("t"), Symbol("x")
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("p(-1).", Union((Fact(_p(Constant(-1))),))),
+    ("q(x) :- t(x, -1).", _clause(_q(_x), _t(_x, Constant(-1)))),
+    ("q(x) :- t(x), x > -1.", _clause(
+        _q(_x), _t(_x), Constant(gt)(_x, Constant(-1))
+    )),
+    ("q(x) :- t(x), x > -1.5.", _clause(
+        _q(_x), _t(_x), Constant(gt)(_x, Constant(-1.5))
+    )),
+    ("q((-1, 2)).", Union((
+        Fact(_q(Constant((Constant(-1), Constant(2))))),
+    ))),
+    ("0.5::p(-1, -2.5).", Union((Implication(
+        ProbabilisticFact(Constant(0.5), _p(Constant(-1), Constant(-2.5))),
+        Constant(True),
+    ),))),
+    ("0.5 ^ p(-1, -2.5).", Union((Implication(
+        ProbabilisticChoice(Constant(0.5), _p(Constant(-1), Constant(-2.5))),
+        Constant(True),
+    ),))),
+    ("p(x, -1) ^ 0.5 :- t(x).", _clause(
+        ProbabilisticChoice(Constant(0.5), _p(_x, Constant(-1))), _t(_x)
+    )),
+])
+def test_negative_number_is_a_constant(program, expected):
+    assert parser(program) == expected
 
 
 def test_built_tuple_is_printed_as_a_tuple():
