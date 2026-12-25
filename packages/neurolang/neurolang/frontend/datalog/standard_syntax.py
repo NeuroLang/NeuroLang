@@ -1195,7 +1195,7 @@ class DatalogTransformer(Transformer):
 
 
 _IRI = re.compile(r'<[a-zA-Z][a-zA-Z0-9+.-]*:[^<>"{}|^`\\\s]*>')
-_QUOTED_NAME = re.compile(r"`[^`]*`")
+_QUOTED_NAME = re.compile(r"`[^`\n]*`")
 
 
 def strip_comment(line):
@@ -1418,7 +1418,8 @@ def _transform(tree, docs):
 
 # Strings and quoted names are read whole, their brackets are not of the code
 _BRACKETS = re.compile(
-    r"""'[^'\n]*'|"[^"\n]*"|`[^`\n]*`|[(\[,\])]|""" + _IRI.pattern
+    r"""'[^'\n]*'|"[^"\n]*"|[(\[,\])]|"""
+    + _QUOTED_NAME.pattern + "|" + _IRI.pattern
 )
 _EQUALITY = re.compile(r"\s*[=!]=")
 # What precedes the "(" of the arguments of a call rather than of a tuple
