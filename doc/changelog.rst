@@ -33,54 +33,147 @@ Unreleased
 
 **Breaking changes:**
 
+- A rule or query cannot use one name for both a predicate and a variable, as
+  ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
+  a Datalog program with such a rule is refused, naming the variable to rename.
+  Such a program could fail with *Symbol not found*, or return no rows or wrong
+  ones.
+  The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
+  its rules, ``wmql_x``...
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
   merge. A program that reads the result must list it in the head. An aggregate
   in a head no longer also groups by the result. With the Python builder,
   a result read by another event is now grouped on.
+- A tuple of a probabilistic relation with several probabilities, as
+  ``0.9::p('a')`` and ``0.8::p('a')``, a repeated outcome of a choice, or a
+  rule as ``h(x) :: w :- b(x, w)`` where ``b`` has several ``w`` for an ``x``,
+  raises a *RepeatedTuplesInProbabilisticRelationError* naming the tuple; the
+  probabilities were added up, as 1.7. Write ``h(x) :: max(w)`` or a mean of
+  the repeated rows. The default of ``check_qbased_pfact_tuple_unicity`` of
+  ``NeurolangPDL``, which checks the rules, is now ``True``; ``False`` turns
+  the check off for rules only.
+- A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
+  ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
+  parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
+  could be read as a condition, is refused; a condition is written
+  ``PROB[a(x) // b(x)]``.
+- ``//`` is the only separator inside the brackets of the probabilistic
+  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
+  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
+  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
+  ``COUNT(x) >= k`` is refused.
+- ``**`` binds tighter than a minus before it and groups to the right, as in
+  Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
+  is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
+  ``-(x + 1)``.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
 **Bug fixes:**
 
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
+- Rules printed back as Datalog keep the parentheses of their arithmetic
+  (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
+  tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
+  it wrote their internal representation.
+- A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
+  expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
+  now groups; it was projected, which gave a wrong value or an error.
+- ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+  any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
+  aggregate ``count`` in its place, which failed with a ``TypeError``, is
+  refused with an error that says to write ``COUNT``.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.
-- ``PROB[COUNT(y) >= k | ...]`` over a disjunction guarded by an atom with
+- ``PROB[COUNT(y) >= k // ...]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A power of a negative number or of a negated variable, as ``(-2) ** x``,
+  lost its parentheses and was computed as ``-(2 ** x)``.
+- A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
+  ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
+- Error messages name what was written: an unknown aggregate by its name, an
+  unsafe formula as Datalog text, and a predicate lost by a rewriting of the
+  engine is reported as an internal error (``LostPredicateError``), not as an
+  undefined symbol of the program.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
+- A program may give a predicate both facts and rules, as
+  ``under('c1'). under(c) :- sub(c, p), under(p).``, which failed with *has
+  been previously defined as Fact*.  Facts and rules in separate programs are
+  still refused; this error and the ones of different numbers of arguments
+  now name the predicate and say what to write.
 
 - A probabilistic query on a recursive program fails at once with a
   ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
   recursive predicates, instead of after walking the rules down to the
   recursion limit.
 
+- A rule was refused as *not safe range* when a variable not in its head was
+  in one disjunct only, as ``y`` in ``r(x) | e(x, y)``; it is existentially
+  quantified in that disjunct.  A rule with an aggregate in its head is still
+  refused.
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
+- ``AGGREGATE[g](body @ f(x)) = n`` groups by ``g`` also when the head does
+  not have it, and a constant result, as ``= 3``, selects the groups; both
+  were ignored. A variable of the brackets that the body does not bind is
+  refused, as is one of the head that is neither in the brackets nor the
+  result, which was added to the groups, and a computed result, as
+  ``= n + 1``.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
+- A constraint with an expression inside an atom, as ``n(x, x + 1)``, raised
+  ``KeyError``: it is now refused with a message.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
+  wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
+- A probabilistic query with such an expression in one disjunct only, as
+  ``q(x), (r(1, x + 1) | q(1))``, was refused.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
 - ``PROB`` of a rule with ``contains`` failed.
+- Lifted inference could give wrong probabilities for a negation with a
+  variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
+- The probability of a fact or a choice may be an integer or constant
+  arithmetic: ``1::p('a')`` failed unless another fact of the predicate had a
+  decimal one, and ``1/3::p('a')`` always. So may, in tuples given from
+  Python, the integers and the floats of numpy. A choice may have a single
+  fact, ``1 ^ p('a')``.
+- A fact without a probability, as ``p(0.5, 'b')``, added to a probabilistic
+  relation or a choice given by several facts or from Python is refused; it
+  was taken as a row, ``p('b')`` of probability 0.5.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved, and also with ``PROB``, that gave an answer.
@@ -88,26 +181,49 @@ Unreleased
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A probability outside of [0, 1], or a NaN, in a probabilistic fact, rule or
+  choice, as ``1.5::p('a')`` or ``h(x) :: 2 * w :- b(x, w)`` for a ``w`` of
+  0.8, raises a *MalformedProbabilisticTupleError* naming the predicate and
+  the value; it was used as it was, or its tuple dropped.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
 - A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
   text with a new line failed.
+- A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
+  a comment, and the program did not parse.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
+  failed with an ``AttributeError``: the answer has a column with it.
+- A constant beside ``PROB`` in the head of a rule or a query, as
+  ``ans('a', PROB) :- p('a')``, was refused.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 
+- A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
+  rule project, each its own, and that the rule has nowhere else, is warned
+  of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
+  is the same. Statistics of one event, as those of a variance, are not.
+- ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
+  of a count knowing a comparison of the count of the same event.
+- A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
+  They are still needed after ``~`` and on a side of the ``//`` of a rule.
 - Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
   ``y`` and ``z`` the elements of the pairs; other values do not match. With
   its variables bound, a tuple is built, also in the head of a rule. In a
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
-- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+- ``PROB[COUNT(x) >= k // ...]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
@@ -521,7 +637,7 @@ Unreleased
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
-  (``_exclusive_disjuncts_plan``): ``PROB[c('F') | c('T')]`` and the marginal
+  (``_exclusive_disjuncts_plan``): ``PROB[(c('F') | c('T'))]`` and the marginal
   of a node of a Bayesian network written with one choice per row of each
   probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
   \mathrm{node}]`, were declined. On the 900 questions of the BLInD
@@ -1024,12 +1140,18 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
-  genes. All of the events are still planned by inclusion–exclusion where it
-  lifts them (at most 6 events), which is faster on many answers. For at most
-  ``max_events_sharing_rows`` events (16), see
+  genes. For at most ``max_events_sharing_rows`` events (16), see
   :ref:`events sharing rows <shared-rows>`.
+
+- The probability that all of ``n`` events sharing uncertain rows hold is now
+  planned by conditioning on these rows before inclusion–exclusion, whose
+  :math:`2^n - 1` terms are slower: 1.1 s rather than 42 s for 6 events and
+  100,000 answers. Many shared rows of few events, at most
+  ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
+  operations. The probabilities are the same. With the Polars backend,
+  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

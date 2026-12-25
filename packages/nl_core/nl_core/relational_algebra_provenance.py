@@ -1,10 +1,11 @@
 import functools
 import math
 import operator
-from collections import defaultdict
 
 import numpy
+import pandas
 
+from nl_expr.config import config
 from nl_expr.exceptions import RelationalAlgebraError
 from nl_expr.expression_walker import PatternWalker, add_match
 from nl_expr.expressions import (
@@ -43,6 +44,7 @@ from .relational_algebra import (
     str2columnstr_constant
 )
 from nl_expr.utils.orderedset import OrderedSet
+from .utils.relational_algebra_set import GroupsFunction
 
 ADD = Constant(operator.add)
 MUL = Constant(operator.mul)
@@ -250,31 +252,116 @@ class SharedRowsProjection(NAryRelationalAlgebraOperation):
         )
 
 
-def probability_of_at_least_sharing_rows(rows, columns, k):
-    """Probability that at least `k` of the events of the `rows` hold,
-    `columns` being those of the shared value, the probability of its
-    shared rows, the event and its probability given these rows.
-    `satisfied[t_1, ..., t_n]` is that of the values so far making exactly
-    the events with `t_i = 1` hold. With the shared rows of the next value,
-    each event holds besides with its probability, independently; without
-    them, none does. In `O(2 ** n)` time for each of the rows, `n` being
-    the number of events."""
-    index, by_value = {}, defaultdict(list)
-    for value, p_shared, event, p in zip(*(rows[c] for c in columns)):
-        by_value[value, p_shared].append(
-            (index.setdefault(event, len(index)), p)
-        )
-    satisfied = numpy.zeros((2,) * len(index))
-    satisfied[(0,) * len(index)] = 1.
-    for (_, p_shared), events in by_value.items():
-        given_rows = satisfied.copy()
-        for i, p in events:
-            fails, holds = numpy.moveaxis(given_rows, i, 0)
+def _with_shared_rows(satisfied, p_shared, p_events):
+    """`satisfied[t_1, ..., t_n]` has the probability that exactly the events
+    with `t_i = 1` hold, for each value of its last axis. Return it with
+    other shared rows, of probability `p_shared`: with them, each event holds
+    besides with its probability, independently; without them, none does."""
+    given_rows = satisfied * numpy.ones_like(p_shared)
+    for i, p in enumerate(p_events):
+        if p.any():
+            fails, holds = given_rows.swapaxes(0, i)
             holds += p * fails
             fails *= 1 - p
-        satisfied = (1 - p_shared) * satisfied + p_shared * given_rows
-    counts = numpy.indices(satisfied.shape, sparse=True)
-    return satisfied[sum(counts) >= k].sum()
+    given_rows *= p_shared
+    given_rows += (1 - p_shared) * satisfied
+    return given_rows
+
+
+def _satisfied_by_either(first, second):
+    """`satisfied`, as in `_with_shared_rows`, of two independent parts of
+    the shared rows together, by `3 ** n` products, all nonnegative: an event
+    holds by neither part, by the first, or by the second only."""
+    if first.ndim == 1:
+        return first * second
+    (fails, holds), (fails_too, holds_too) = first, second
+    return numpy.stack((
+        _satisfied_by_either(fails, fails_too),
+        _satisfied_by_either(holds, fails_too + holds_too) +
+        _satisfied_by_either(fails, holds_too)
+    ))
+
+
+def _without_shared_rows(n):
+    """`satisfied`, as in `_with_shared_rows`, of `n` events before any
+    shared row: none holds."""
+    satisfied = numpy.zeros((2,) * n + (1,))
+    satisfied[(0,) * n] = 1.
+    return satisfied
+
+
+def _at_least(satisfied, k):
+    """Probability that at least `k` events hold, for each value of the last
+    axis of `satisfied`, which is as in `_with_shared_rows`."""
+    counts = numpy.indices(satisfied.shape[:-1], sparse=True)
+    return satisfied[sum(counts) >= k].sum(axis=0)
+
+
+def _at_least_row_by_row(p_shared, p_events, k):
+    """`_at_least` of the shared rows of one group, added one at a time. Only
+    the events that these rows have take part, not those of other groups."""
+    p_events = p_events[p_events.any(axis=1)]
+    satisfied = _without_shared_rows(len(p_events))
+    for p_row, p in zip(p_shared, p_events.T):
+        satisfied = _with_shared_rows(satisfied, p_row, p)
+    return _at_least(satisfied, k)
+
+
+def _numbers_of_values(rows, *columns):
+    """For each row, the number, from 0 in order of appearance, of its values
+    of the `columns`, a null being a value."""
+    return pandas.DataFrame({c: rows[c] for c in columns}).groupby(
+        list(columns), sort=False, dropna=False
+    ).ngroup().to_numpy()
+
+
+def probability_of_at_least_sharing_rows(rows, groups, columns, k):
+    """Probability that at least `k` of the events of the `rows` hold, for
+    each of the `groups`, `groups` being the number of that of each row and
+    `columns` those of the shared value, the probability of its shared rows,
+    the event and its probability given these rows.
+
+    The shared rows are added one at a time, in `O(2 ** n)` time for each
+    event of their group, `n` being the number of these events. For few
+    events and many shared rows, those of all the groups are merged by pairs
+    instead, in `O(3 ** n)` time for each, `n` counting the events of all
+    the groups, but by operations on arrays."""
+    value, p_shared, event, p = columns
+    values = _numbers_of_values(rows, value, p_shared)
+    events = _numbers_of_values(rows, event)
+    n, size = events.max() + 1, values.max() + 1
+    lines, first, line = numpy.unique(
+        groups * size + values, return_index=True, return_inverse=True
+    )
+    groups = lines // size
+    p_shared = numpy.asarray(rows[p_shared], float)[first]
+    # A probability can round above 1, where log1p is not defined.
+    p = numpy.minimum(numpy.asarray(rows[p], float), 1)
+    with numpy.errstate(divide="ignore"):
+        p_events = -numpy.expm1(numpy.bincount(
+            events * len(lines) + line, numpy.log1p(-p), n * len(lines)
+        )).reshape(n, -1)
+    if 3 ** n > len(lines) or n > config.getint(
+        "PROBABILISTIC_SOLVER", "max_events_merged_by_pairs"
+    ):
+        starts = numpy.flatnonzero(numpy.diff(groups)) + 1
+        return numpy.concatenate([
+            _at_least_row_by_row(p_group_shared, p_group_events, k)
+            for p_group_shared, p_group_events in zip(
+                numpy.split(p_shared, starts),
+                numpy.split(p_events, starts, axis=1)
+            )
+        ])
+    satisfied = _with_shared_rows(_without_shared_rows(n), p_shared, p_events)
+    while len(groups) > groups[-1] + 1:
+        rank = numpy.arange(len(groups)) - numpy.searchsorted(groups, groups)
+        kept = rank % 2 == 0
+        left = numpy.flatnonzero(~kept) - 1
+        satisfied[..., left] = _satisfied_by_either(
+            satisfied[..., left], satisfied[..., left + 1]
+        )
+        satisfied, groups = satisfied[..., kept], groups[kept]
+    return _at_least(satisfied, k)
 
 
 class SharedRowsProjectionSolverMixin(PatternWalker):
@@ -315,11 +402,11 @@ class SharedRowsProjectionSolverMixin(PatternWalker):
                 projection.attributes,
                 [FunctionApplicationListMember(
                     FunctionApplication(
-                        Constant(functools.partial(
+                        Constant(GroupsFunction(functools.partial(
                             probability_of_at_least_sharing_rows,
                             columns=tuple(c.value for c in columns),
                             k=projection.k
-                        )),
+                        ))),
                         columns
                     ),
                     shared_prov_col,

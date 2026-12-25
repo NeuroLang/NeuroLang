@@ -1331,11 +1331,9 @@ Recommendations in bold; none changes a decision of section 2.
     files with the commands (8.2).
 26. ~~`neurolang-query --engine tracts`~~: **closed**, the engine `tracts`
     of the apps (8.2, 16.3).
-27. **Frontend bug found, not fixed**: a constant in the head of `ans`
-    (`ans("one", x) :- r(x, y)`) fails with `AttributeError: 'str' object has
-    no attribute 'expression'`, and a second `ans` rule is refused. A program
-    therefore has one answer. **Fix in `neurolang`** so that one file can
-    name several queries (`ans("uf.left", x)`).
+27. ~~A constant in the head of `ans` fails~~: **closed**, as in
+    `ans("one", x) :- r(x, y)`. A second `ans` rule is refused; one file can
+    name several queries with `ans[name]`.
 28. **Paths in the commands are read as written**, relative to where the
     program runs. A file moved from the directory it was made in loses its
     files. **Keep; write absolute paths** in the commands of a file that

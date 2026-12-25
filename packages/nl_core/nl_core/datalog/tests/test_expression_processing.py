@@ -6,7 +6,7 @@ import typing
 
 import numpy as np
 
-from nl_expr.exceptions import SymbolNotFoundError
+from nl_expr.exceptions import LostPredicateError, SymbolNotFoundError
 from nl_expr.expression_pattern_matching import (
     NeuroLangPatternMatchingNoMatch,
 )
@@ -548,6 +548,24 @@ def test_dependency_matrix():
 
     with raises(SymbolNotFoundError):
         dependency_matrix(datalog)
+
+
+def test_dependency_matrix_reports_a_lost_predicate():
+    x = S_("x")
+    P = S_("P")  # noqa: N806
+    R = S_("R")  # noqa: N806
+    lost = Symbol.fresh()
+    datalog = Datalog()
+    datalog.walk(DT.walk(B_([
+        Fact(P(C_("a"))), Imp_(R(x), Conjunction((P(x), lost(x)))),
+    ])))
+
+    with raises(LostPredicateError) as error:
+        dependency_matrix(datalog)
+
+    message = str(error.value)
+    assert "R(x) :-\n    P(x),\n    " in message
+    assert lost.name not in message
 
 
 def test_dependency_matrix_with_instance_update():

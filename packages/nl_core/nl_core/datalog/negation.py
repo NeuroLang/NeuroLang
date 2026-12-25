@@ -27,6 +27,8 @@ from .basic_representation import (
     DatalogProgram,
     UnionOfConjunctiveQueries,
     check_head_is_a_predicate,
+    facts_already_error,
+    signature_error,
 )
 from .expression_processing import extract_logic_free_variables
 from .range_restriction import (
@@ -89,7 +91,7 @@ class DatalogProgramNegationMixin(NegationOfTruthValueMixin):
 
         if consequent.functor in self.symbol_table:
             value = self.symbol_table[consequent.functor]
-            self._is_previously_defined(value, consequent.functor.name)
+            self._is_previously_defined(value, consequent)
             disj = self.symbol_table[consequent.functor].formulas
             self._is_in_idb(expression, disj)
 
@@ -115,26 +117,22 @@ class DatalogProgramNegationMixin(NegationOfTruthValueMixin):
                 f'Expression {antecedent} is not conjunctive'
             )
 
-    def _is_previously_defined(self, value, functor_name):
+    def _is_previously_defined(self, value, consequent):
         if (
             isinstance(value, Constant) and
             is_leq_informative(value.type, AbstractSet)
         ):
-            raise NeuroLangException(
-                f'{functor_name} has been previously '
-                'defined as Fact or extensional database.'
-            )
+            raise facts_already_error(consequent)
 
     def _is_in_idb(self, expression, eb):
+        # a head not an application is that of probabilistic facts
+        if not isinstance(eb[0].consequent, FunctionApplication):
+            raise facts_already_error(expression.consequent)
         if (
-            not isinstance(eb[0].consequent, FunctionApplication) or
             len(extract_logic_free_variables(eb[0].consequent.args)
                 ) != len(expression.consequent.args)
         ):
-            raise NeuroLangException(
-                f"{eb[0].consequent} is already in the IDB "
-                f"with different signature."
-            )
+            raise signature_error(eb[0].consequent, expression.consequent)
 
     @add_match(NegativeFact)
     def negative_fact(self, expression):

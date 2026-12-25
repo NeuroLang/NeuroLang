@@ -21,6 +21,7 @@ from nl_expr.logic import (
     Union,
 )
 from nl_expr.logic import expression_processing as ep
+from nl_expr.utils.various import tuple_literal
 
 __all__ = [
     "Fact", "TranslateToLogic", "Implication", "Conjunction", "Union",
@@ -155,3 +156,12 @@ class TranslateToLogic(ep.TranslateToLogic):
             new_exp = self.walk(expression)
             formulas += (new_exp,)
         return self.walk(Union(formulas))
+
+
+def is_literal(term):
+    """Whether *term* is a tuple as it is written in a rule."""
+    return (
+        isinstance(term, FunctionApplication)
+        and isinstance(term.functor, Constant)
+        and term.functor.value is tuple_literal
+    )

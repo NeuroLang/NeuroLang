@@ -19,6 +19,7 @@ from lark.exceptions import (
 )
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     NeuroLangException,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
@@ -140,10 +141,16 @@ _HINTS = {
          "    instead of 'SELECT x FROM predicate'."),
         (re.compile(r"\bwhere\b", re.IGNORECASE),
          "In Datalog, conditions go in the rule body separated by commas, "
-         "not\n    with WHERE. Example: ans(x) :- R(x), (x > 0)"),
+         "not\n    with WHERE. Example: ans(x) :- R(x), x > 0"),
         (re.compile(r"\bnot\b", re.IGNORECASE),
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
+        (re.compile(
+            r"(?:~|(?<!:)//)[^()\[\]]*(?:==|!=|<|>)"
+            r"|(?:==|!=|<|>)[^()\[\]]*(?<!:)//"
+        ),
+         "A comparison after '~', or on a side of the '//' of a rule, goes "
+         "in\n    parentheses. Correct: ans(x) :- R(x), ~(x > 0)"),
     ),
 }
 
@@ -298,6 +305,10 @@ def _format_unexpected_error(exc: BaseException, ctx: _Context) -> str:
 #: of the exception wins.
 _FORMATTERS = {
     SymbolNotFoundError: _format_symbol_not_found,
+    LostPredicateError: partial(
+        _format_neurolang_error,
+        title="Internal error — NeuroLang lost a predicate",
+    ),
     WrongArgumentsInPredicateError: partial(
         _format_neurolang_error,
         title="Arity mismatch — wrong number of arguments",
