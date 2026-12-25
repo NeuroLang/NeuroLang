@@ -1,3 +1,4 @@
+import numbers
 import typing
 
 from ...datalog import DatalogProgram
@@ -6,6 +7,7 @@ from ...datalog.basic_representation import (
     check_head_is_a_predicate,
 )
 from ...datalog.negation import DatalogProgramNegationMixin
+from ...datalog.range_restriction import check_range_restriction
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
     ForbiddenExpressionError,
@@ -13,7 +15,8 @@ from nl_expr.exceptions import (
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import ExpressionWalker, PatternWalker
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import TRUE, Implication, Union
+from nl_expr.logic import TRUE, Conjunction, Implication, Union
+from nl_expr.type_system import is_leq_informative
 from ..exceptions import (
     ForbiddenConditionalQueryNoProb,
     MalformedProbabilisticTupleError,
@@ -23,9 +26,11 @@ from ..expression_processing import (
     add_to_union,
     build_probabilistic_fact_set,
     check_probabilistic_choice_set_probabilities_sum_to_one,
+    check_probabilities,
     get_within_language_prob_query_prob_term,
     group_probabilistic_facts_by_pred_symb,
     is_probabilistic_choice_fact,
+    is_probabilistic_fact,
     is_within_language_prob_query,
     probabilistic_fact_tuples,
     union_contains_probabilistic_choice_facts,
@@ -107,7 +112,9 @@ class CPLogicMixin(PatternWalker):
             | self.pchoice_pred_symbs
         )
 
-    def add_probabilistic_facts_from_tuples(self, symbol, iterable):
+    def add_probabilistic_facts_from_tuples(
+        self, symbol, iterable, check=True
+    ):
         """
         Add probabilistic facts from tuples whose first element
         contains the probability label attached to that tuple.
@@ -125,22 +132,27 @@ class CPLogicMixin(PatternWalker):
             P(a) : 0.9  <-  T
             P(b) : 0.8  <-  T
 
-        to the program.
+        to the program. Their probabilities are checked, which reads them
+        all, unless `check` is false: they were already.
 
         """
-        self._register_prob_pred_symb_set_symb(
-            symbol, self.pfact_pred_symb_set_symb
-        )
         type_, iterable = self.infer_iterable_type(iterable)
         if not hasattr(iterable, '__len__') or len(iterable) > 0:
             self._check_iterable_prob_type(type_)
         constant = Constant[typing.AbstractSet[type_]](
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
+        if check:
+            check_probabilities(symbol, constant.value)
+        self._register_prob_pred_symb_set_symb(
+            symbol, self.pfact_pred_symb_set_symb
+        )
         symbol = symbol.cast(constant.type)
         self.symbol_table[symbol] = constant
 
-    def add_probabilistic_choice_from_tuples(self, symbol, iterable):
+    def add_probabilistic_choice_from_tuples(
+        self, symbol, iterable, check=True
+    ):
         """
         Add a probabilistic choice from a predicate symbol and a set of
         tuples where the first element is the probability label
@@ -159,12 +171,10 @@ class CPLogicMixin(PatternWalker):
 
             P(a) : 0.2  v  P(b) : 0.8  <-  T
 
-        to the program.
+        to the program. `check` is that of
+        `add_probabilistic_facts_from_tuples`.
 
         """
-        self._register_prob_pred_symb_set_symb(
-            symbol, self.pchoice_pred_symb_set_symb
-        )
         type_, iterable = self.infer_iterable_type(iterable)
         # The set of a query-based choice whose rule's body is empty, or
         # was not computed since the query does not use the choice, is
@@ -182,18 +192,34 @@ class CPLogicMixin(PatternWalker):
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
         if not is_empty:
+            if check:
+                check_probabilities(symbol, ra_set.value)
             check_probabilistic_choice_set_probabilities_sum_to_one(ra_set)
+        self._register_prob_pred_symb_set_symb(
+            symbol, self.pchoice_pred_symb_set_symb
+        )
         self.symbol_table[symbol.cast(typing.AbstractSet[ra_set.value.row_type])] = ra_set
 
     @staticmethod
     def _check_iterable_prob_type(iterable_type):
         if not (
             issubclass(iterable_type.__origin__, typing.Tuple)
-            and iterable_type.__args__[0] is float
+            and is_leq_informative(iterable_type.__args__[0], numbers.Real)
+            and iterable_type.__args__[0] is not bool
         ):
             raise MalformedProbabilisticTupleError(
                 "Expected tuples to have a probability as their first element"
             )
+
+    @staticmethod
+    def _checked_fact_set(pred_symb, pfacts):
+        constant = build_probabilistic_fact_set(pred_symb, pfacts)
+        # probabilities can be symbols, not evaluated yet
+        if is_leq_informative(
+            constant.value.row_type.__args__[0], numbers.Real
+        ):
+            check_probabilities(pred_symb, constant.value)
+        return constant
 
     @add_match(Union, union_contains_probabilistic_facts)
     def union_with_probabilistic_facts(self, code):
@@ -201,13 +227,12 @@ class CPLogicMixin(PatternWalker):
             code
         )
         for pred_symb, pfacts in pfacts.items():
-            self._register_prob_pred_symb_set_symb(
-                pred_symb, self.pfact_pred_symb_set_symb
-            )
             if len(pfacts) > 1:
-                self.symbol_table[pred_symb] = build_probabilistic_fact_set(
-                    pred_symb, pfacts
+                constant = self._checked_fact_set(pred_symb, pfacts)
+                self._register_prob_pred_symb_set_symb(
+                    pred_symb, self.pfact_pred_symb_set_symb
                 )
+                self.symbol_table[pred_symb] = constant
             else:
                 self.walk(list(pfacts)[0])
         self.walk(Union(other_expressions))
@@ -223,12 +248,9 @@ class CPLogicMixin(PatternWalker):
         for pred_symb, facts in choices.items():
             head = facts[0].consequent.body
             check_head_is_a_predicate(head, head, self.symbol_table)
-            if len(facts) > 1:
-                self.add_probabilistic_choice_from_tuples(
-                    pred_symb, probabilistic_fact_tuples(facts)
-                )
-            else:
-                self.walk(facts[0])
+            self.add_probabilistic_choice_from_tuples(
+                pred_symb, probabilistic_fact_tuples(facts)
+            )
         self.walk(Union(other_expressions))
 
     def _register_prob_pred_symb_set_symb(self, pred_symb, set_symb):
@@ -245,18 +267,22 @@ class CPLogicMixin(PatternWalker):
         head = expression.consequent.body
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
+        defined = self.symbol_table.get(pred_symb)
+        if isinstance(defined, Constant[typing.AbstractSet]):
+            raise ForbiddenDisjunctionError(
+                "Probabilistic facts cannot be defined both from sets and "
+                "from rules"
+            )
+        facts = [
+            fact for fact in getattr(defined, "formulas", ())
+            if is_probabilistic_fact(fact) and fact.consequent.body == head
+        ]
+        self._checked_fact_set(pred_symb, facts + [expression])
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb
         )
         if pred_symb not in self.symbol_table:
             self.symbol_table[pred_symb] = Union(tuple())
-        elif isinstance(
-            self.symbol_table[pred_symb], Constant[typing.AbstractSet]
-        ):
-            raise ForbiddenDisjunctionError(
-                "Probabilistic facts cannot be defined both from sets and "
-                "from rules"
-            )
         self.symbol_table[pred_symb] = add_to_union(
             self.symbol_table[pred_symb], [expression]
         )
@@ -341,6 +367,9 @@ class CPLogicMixin(PatternWalker):
     @add_match(Implication(..., Condition), is_within_language_prob_query)
     def within_language_marg_query(self, implication):
         self._validate_within_language_marg_query(implication)
+        self._check_event_range_restriction(
+            implication, *implication.antecedent.unapply()
+        )
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -373,6 +402,9 @@ class CPLogicMixin(PatternWalker):
             ),
         )
         self._validate_within_language_succ_query(implication)
+        self._check_event_range_restriction(
+            implication, implication.antecedent
+        )
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -402,6 +434,14 @@ class CPLogicMixin(PatternWalker):
             )
         self.symbol_table[pred_symb] = Union((implication,))
         return implication
+
+    def _check_event_range_restriction(self, implication, *event):
+        # the head is PROB(...): that of the rule can be a generated one,
+        # which is not checked
+        prob_term = get_within_language_prob_query_prob_term(implication)
+        check_range_restriction(
+            Implication(prob_term, Conjunction(event)), self.symbol_table
+        )
 
     @staticmethod
     def _validate_within_language_succ_query(implication):

@@ -21,6 +21,7 @@ from nl_expr.exceptions import (
 )
 from ..datalog.standard_syntax import parser as datalog_parser
 from ..error_formatting import format_error, print_formatted_error, use_color
+from ..probabilistic_frontend import NeurolangPDL
 
 PARSERS = {"Datalog": datalog_parser}
 
@@ -45,12 +46,18 @@ def _format_parse_error(code, language):
         ("Datalog", "SELECT x FROM R", "not SQL", "ans(x) :- R(x)"),
         (
             "Datalog", "ans(x) :- R(x) WHERE x > 0", "with WHERE",
-            "ans(x) :- R(x), (x > 0)",
+            "ans(x) :- R(x), x > 0",
         ),
         (
             "Datalog", "ans(x) :- R(x), not S(x)", "Use '~'",
             "ans(x) :- R(x), ~S(x)",
         ),
+        ("Datalog", "ans(x) :- R(x), ~x > 0", "parentheses",
+         "ans(x) :- R(x), ~(x > 0)"),
+        ("Datalog", "q(x) :- R(x) // x > 0", "parentheses",
+         "q(x) :- R(x) // (x > 0)"),
+        ("Datalog", "q(x) :- x > 0 // R(x)", "parentheses",
+         "q(x) :- (x > 0) // R(x)"),
     ],
 )
 def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):
@@ -70,6 +77,19 @@ def test_hint_shown_and_suggested_fix_parses(language, wrong, hint, fixed):
 def test_valid_syntax_formerly_flagged_by_hints(language, code):
     """Trailing dots are valid syntax."""
     PARSERS[language](code)
+
+
+def test_the_slashes_of_an_iri_are_not_a_condition():
+    out = _format_parse_error("ans(x) :- <http://a.org/p>(x) y", "Datalog")
+    assert "A comparison after" not in out
+
+
+def test_a_tuple_is_reported_with_the_parenthesis_of_the_program():
+    out = _format_parse_error(
+        "ans(x) :- t(x), ~(a(y), b(y)) == x", "Datalog"
+    )
+    assert "Found: '('" in out
+    assert "\N{LEFT WHITE PARENTHESIS}" not in out
 
 
 def test_hints_only_match_the_error_line():
@@ -151,6 +171,35 @@ def test_symbol_not_found_without_close_match_gives_tip():
     out = format_error(exc, "ans(x) :- xyzzy(x)", known_symbols=["item"])
     assert "Did you mean" not in out
     assert f"Tip: {SymbolNotFoundError.suggestion}" in out
+
+
+def test_lost_predicate_is_not_reported_as_an_undefined_symbol():
+    out = format_error(exceptions.LostPredicateError("ans(x) :- R(x)"))
+    assert out.startswith("Internal error")
+    assert "ans(x) :- R(x)" in out
+    assert f"Tip: {exceptions.LostPredicateError.suggestion}" in out
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(p) :- PROB[undefined(x)] = p.", "Symbol not found undefined"),
+    ("ans(x, total(y)) :- s(x, y).", "Symbol not found total\n"),
+    ("ans(x, y) :- r(x) | s(x, y).", "r(x) ∨ s(x, y)."),
+    (
+        "ans(p) :- PROB[COUNT(y) >= 2 // (r(x) | s(x, y))] = p.",
+        "In a rule body",
+    ),
+])
+def test_engine_messages_show_the_names_of_the_program(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",)], name="r")
+    nl.add_tuple_set([("a", "b")], name="s")
+
+    with pytest.raises(exceptions.NeuroLangException) as error:
+        nl.execute_datalog_program(program)
+
+    out = format_error(error.value, program) + "\n"
+    assert expected in out
+    assert not any(leak in out for leak in ("fresh_", "S{", "λ"))
 
 
 def test_arity_mismatch():

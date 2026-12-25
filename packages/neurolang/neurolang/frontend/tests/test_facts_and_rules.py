@@ -1,0 +1,119 @@
+"""
+A program may give a predicate facts and rules, as
+``u('z'). u(x) :- q(x).``. The expected probabilities are computed by
+enumerating the possible worlds.
+"""
+import itertools
+
+import pytest
+
+from nl_expr.exceptions import NeuroLangException
+from ...frontend import NeurolangDL, NeurolangPDL
+
+Q = {("a",): 0.5, ("b",): 0.4}
+LINKS = {("a", "b"): 0.5, ("b", "c"): 0.3, ("z", "c"): 0.2, ("c", "a"): 0.6}
+
+
+def _engine(engine=NeurolangPDL):
+    nl = engine()
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="r")
+    nl.add_tuple_set([("c2", "c1"), ("c3", "c2"), ("c4", "c5")], name="sub")
+    if engine is NeurolangPDL:
+        nl.add_probabilistic_facts_from_tuples(
+            [(p,) + t for t, p in Q.items()], name="q"
+        )
+        nl.add_probabilistic_facts_from_tuples(
+            [(p,) + t for t, p in LINKS.items()], name="link"
+        )
+    return nl
+
+
+def _solve(program, engine=NeurolangPDL):
+    return {
+        tuple(row)
+        for row in _engine(engine).execute_datalog_program(program)
+    }
+
+
+def _probabilities(facts, holds):
+    """The probability of each tuple of *holds*, over the worlds of *facts*."""
+    probabilities = {}
+    for chosen in itertools.product((False, True), repeat=len(facts)):
+        weight = 1.0
+        for p, present in zip(facts.values(), chosen):
+            weight *= p if present else 1 - p
+        for tuple_ in holds({f for f, c in zip(facts, chosen) if c}):
+            probabilities[tuple_] = probabilities.get(tuple_, 0) + weight
+    return probabilities
+
+
+def _assert_probabilities(program, expected):
+    result = {row[:-1]: row[-1] for row in _solve(program)}
+    assert result == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program", [
+    "under('c1').\nunder(c) :- sub(c, p), under(p).\nans(c) :- under(c).",
+    "under(c) :- sub(c, p), under(p).\nunder('c1').\nans(c) :- under(c).",
+])
+def test_facts_seed_a_recursion_in_either_order(engine, program):
+    assert _solve(program, engine) == {("c1",), ("c2",), ("c3",)}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+def test_negation_of_a_predicate_with_facts_and_rules(engine):
+    program = (
+        "u('a').\nu(x) :- sub(x, y).\nans(x) :- r(x), ~u(x)."
+    )
+
+    assert _solve(program, engine) == {("b",), ("c",)}
+
+
+def test_facts_beside_a_probabilistic_rule():
+    _assert_probabilities(
+        "u('z').\nu('a').\nu(x) :- q(x).\nans(x, PROB) :- u(x).",
+        _probabilities(Q, lambda world: {("z",), ("a",)} | world),
+    )
+
+
+def test_facts_seed_a_probabilistic_recursion():
+    def reached(world):
+        nodes = {"a"}
+        while True:
+            more = {y for x, y in world if x in nodes} - nodes
+            if not more:
+                return {(n,) for n in nodes}
+            nodes |= more
+
+    _assert_probabilities(
+        "u('a').\nu(y) :- u(x), link(x, y).\nans(x, PROB) :- u(x).",
+        _probabilities(LINKS, reached),
+    )
+
+
+@pytest.mark.parametrize("program, message", [
+    ("r(x) :- sub(x, y).", "`r` already has facts.*r_facts"),
+    ("u('a').\n0.5::u('b').\nu(x) :- r(x).", "`u` already has facts"),
+    ("0.5::u('b').\nu(x) :- r(x).", "`u` already has facts"),
+    ("0.3^u('a').\n0.7^u('b').\nu(x) :- r(x).", "`u` already has facts"),
+    ("u('a').\nu(x, y) :- sub(x, y).", "`u` is defined with different"),
+    ("u(x) :- r(x).\nu(x, y) :- sub(x, y).", "1 and 2 argument"),
+])
+def test_refused_definitions_name_the_predicate(program, message):
+    with pytest.raises(NeuroLangException, match=message):
+        _solve(program)
+
+
+@pytest.mark.parametrize("first, second, message", [
+    ("u('a').", "u(x) :- r(x).", "`u` already has facts"),
+    ("u(x) :- r(x).", "u('a').", "`u` is already defined by rules"),
+])
+def test_facts_and_rules_of_separate_programs_are_refused(
+    first, second, message
+):
+    nl = _engine()
+    nl.execute_datalog_program(first)
+
+    with pytest.raises(NeuroLangException, match=message):
+        nl.execute_datalog_program(second)

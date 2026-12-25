@@ -591,3 +591,10 @@ def test_the_continuations_of_rules_js_are_those_of_the_statements():
     ).read_text()
     listed = json.loads(re.search(r"CONTINUATIONS = (\[.*?\]);", rules).group(1))
     assert sorted(listed) == sorted(DATALOG_CONTINUATIONS)
+
+
+def test_a_disjunctive_event_is_shown_in_parentheses(nl):
+    graph = query_graph(
+        nl, "ans(r, p) :- PROB[(reliable(r) | activated(r, 1))] = p"
+    )
+    assert "PROB[(reliable(r) ∨ activated(r, 1))]" in _prob(graph).detail

@@ -133,7 +133,11 @@ def _relation_examples(engine_name: str) -> dict:
     """Return the queries obtaining the first relation the engine declares."""
     predicates = engine_registry.get_predicates(engine_name)
     for name, info in predicates.items():
-        columns = ", ".join(info.get("columns", []))
+        # A rule cannot use a name for both a predicate and a variable.
+        columns = ", ".join(
+            f"{column}_" if column in (name, "ans") else column
+            for column in info.get("columns", [])
+        )
         if columns:
             return {"datalog": [f"ans({columns}) :- {name}({columns})"]}
     return {}

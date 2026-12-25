@@ -4,7 +4,9 @@ Set of syntactic sugar processors at the intermediate level.
 
 import operator as op
 import typing
-from itertools import chain, combinations
+import warnings
+from collections import Counter, defaultdict
+from itertools import chain, combinations, product
 from operator import eq, ge, gt, le, lt, mul, ne, sub, truediv
 from typing import AbstractSet, Any, Callable, DefaultDict
 
@@ -15,11 +17,15 @@ from nl_core.datalog.expression_processing import (
     conjunction_needs_reordering,
     extract_logic_atoms,
     extract_logic_free_variables,
+    is_finite_set,
     order_conjunction_by_shared_variables,
 )
 from nl_core.datalog.expressions import (
     AdornedSymbol,
     AggregationApplication,
+)
+from nl_core.probabilistic.expression_processing import (
+    is_within_language_prob_query,
 )
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -42,9 +48,14 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from nl_expr.logic.transformations import ExtractBoundVariables
+from nl_expr.logic.transformations import (
+    ExtractBoundVariables,
+    standardise_apart,
+)
 from ..keywords import COUNT
+from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
+    CONDITION_ADORNMENT,
     PROB,
     Condition,
     EventStatistic,
@@ -58,6 +69,7 @@ from nl_core.probabilistic.expressions import (
     contains_expectation,
     contains_probability,
 )
+from nl_core.probabilistic.transforms import add_existentials_except
 from nl_expr.type_system import (
     Unknown,
     get_args,
@@ -477,8 +489,8 @@ def count_groups(x, event, known, outside):
     ``COUNT(x)`` over ``event // known`` in a rule where *outside* are the
     variables occurring outside of it: ``g`` those of the event, and of
     what is known, that occur outside, ``Y`` the other variables of the
-    event than ``g`` and ``x``. ``PROB[COUNT(x) >= k | event]`` and
-    ``EXPECT[COUNT(x) | event]`` share it.
+    event than ``g`` and ``x``. ``PROB[COUNT(x) >= k // event]`` and
+    ``EXPECT[COUNT(x) // event]`` share it.
     """
     free = extract_logic_free_variables(event)
     known_free = (
@@ -507,7 +519,7 @@ def probability_rule(group, body, known=TRUE):
     The rule ``p(g, PROB(g)) :- body // known``, the probability of *body*
     knowing *known* for each value of the variables *group*, of a fresh
     symbol ``p``: returns ``p`` and the rule. ``PROB[...]``,
-    ``PROB[COUNT(x) >= k | ...]``, ``REL_RISK`` and ``EXPECT`` share it.
+    ``PROB[COUNT(x) >= k // ...]``, ``REL_RISK`` and ``EXPECT`` share it.
     """
     p = Symbol.fresh()
     if known != TRUE:
@@ -523,29 +535,64 @@ def has_conjunct(node_class):
     )
 
 
+class AnonymousVariables(ew.ExpressionWalker):
+    """Name the anonymous variables of an expression alike."""
+
+    @ew.add_match(Symbol, lambda symbol: symbol.is_fresh)
+    def anonymous(self, symbol):
+        return Symbol("_")
+
+
+def shared_projections(formulas, outside):
+    """
+    The variables, none of *outside*, that several statistics of *formulas*
+    project or sum, each its own, but those that statistics of one event
+    share: a mean and a variance, or an event with and without a condition.
+    Events are compared with their anonymous variables made equal.
+    """
+    events = defaultdict(set)
+    for f in formulas:
+        if isinstance(f, EventStatistic):
+            for variable in extract_logic_free_variables(f) - outside:
+                events[variable].add(AnonymousVariables().walk(f.event))
+    return {v for v, shared_by in events.items() if len(shared_by) > 1}
+
+
 def translate_body_nodes(walker, implication, node_class, rules_of):
     """
     The rules of *implication* whose body has conjuncts of *node_class*
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
-    aggregations included, in the atoms of the body and as the result of
-    a statistic), and the rule with the atom ``rules_of`` gives in its
-    place; walked by *walker*.
+    aggregations included, free in a conjunct of the body that is not a
+    statistic, and as the result of one), and the rule with the atom
+    ``rules_of`` gives in its place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
     others = tuple(f for f in formulas if not isinstance(f, node_class))
-    outside = set(extract_logic_free_variables(head)) | {
-        arg
-        for atom in others
-        if isinstance(atom, FunctionApplication)
-        for arg in atom.args
-        if isinstance(arg, Symbol)
-    } | {
+    outside = set(extract_logic_free_variables(Conjunction((head,) + tuple(
+        f for f in others if not isinstance(f, EventStatistic)
+    )))) | {
         f.result
         for f in formulas
         if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
     }
+    # those left in *others* are warned of when these are translated
+    shared = ", ".join(sorted(v.name for v in (
+        shared_projections(formulas, outside)
+        - shared_projections(others, outside)
+    )))
+    if shared:
+        rule = (
+            "one rule" if head.functor.is_fresh
+            else f"the rule for {head.functor.name}"
+        )
+        warnings.warn(
+            f"Several PROB, MARG, EXPECT or REL_RISK of {rule} project "
+            f"{shared}, each its own: the rule has {shared} nowhere else. "
+            f"Rename {shared} in one of them, or use {shared} in the head "
+            "or in another atom to join them."
+        )
     rules, atoms = [], []
     for node in formulas:
         if isinstance(node, node_class):
@@ -559,8 +606,55 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     ))
 
 
-def count_rules(x, comparison, k, event, known, result_var, outside):
-    """Rules of ``PROB[COUNT(x) θ k | event // known] = result_var``.
+def count_terms(count):
+    """
+    The terms ``(c, j)`` of ``P[θ(COUNT(x), k)] = Σ c q(j)``, for *count*
+    ``θ(COUNT(x), k)`` and ``q(j)`` the probability of at least ``j`` values.
+    """
+    _, k = count.args
+    if not (isinstance(k, Constant) and isinstance(k.value, int)):
+        raise NeuroLangFrontendException(
+            f"COUNT is compared to an integer, not {k}"
+        )
+    terms = {
+        ge: ((1, k.value),), gt: ((1, k.value + 1),),
+        lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
+        eq: ((1, k.value), (-1, k.value + 1)),
+        ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
+    }[count.functor.value]
+    return tuple((sign, max(j, 0)) for sign, j in terms)
+
+
+def both_counts_terms(terms, known_terms):
+    """The `count_terms` of two comparisons of the same count that hold
+    together: ``N >= i`` and ``N >= j`` is ``N >= max(i, j)``."""
+    both = Counter()
+    for (c, i), (d, j) in product(terms, known_terms):
+        both[max(i, j)] += c * d
+    return tuple((c, j) for j, c in both.items() if c) or ((0, 0),)
+
+
+def is_same_count(x, event, known_x, known, outside):
+    """Whether ``COUNT(x) // event`` and ``COUNT(known_x) // known`` are
+    equal in each group: the events, but for the counted variable and the
+    groups projected, are contained in each other."""
+    counted, known_counted = (
+        add_existentials_except(e, {v, *count_groups(v, e, None, outside)[0]})
+        for v, e in ((x, event), (known_x, known))
+    )
+    known_counted = ReplaceExpressionWalker({known_x: x}).walk(
+        standardise_apart(known_counted)
+    )
+    # the containment test finds none under some negations
+    return (x, event) == (known_x, known) or (
+        is_contained(counted, known_counted)
+        and is_contained(known_counted, counted)
+    )
+
+
+def count_rules(x, terms, known_terms, event, known, result_var, outside):
+    """Rules of ``PROB[COUNT(x) θ k // event // known] = result_var``, for
+    the `count_terms` of the comparison.
 
     With the variables of the event that occur *outside* it as the
     grouping ones g, ``q(j)`` the probability that the event holds
@@ -575,20 +669,10 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
     ``1 - q(k) + q(k + 1)``, ``q(j) = 1`` for ``j <= 0``, summed by
     group over tagged terms, so that a missing ``q(j)`` is 0 and that
     equal terms are not merged. Returns the rules and the atom
-    ``ex(g, result_var)`` for the body.
+    ``ex(g, result_var)`` for the body. With *known_terms*, those of a known
+    comparison of the same count, the result is the ratio of the two sums.
     """
-    if not (isinstance(k, Constant) and isinstance(k.value, int)):
-        raise NeuroLangFrontendException(
-            f"COUNT is compared to an integer, not {k}"
-        )
     group, projected = count_groups(x, event, known, outside)
-    terms = {
-        ge: ((1, k.value),), gt: ((1, k.value + 1),),
-        lt: ((1, 0), (-1, k.value)), le: ((1, 0), (-1, k.value + 1)),
-        eq: ((1, k.value), (-1, k.value + 1)),
-        ne: ((1, 0), (-1, k.value), (1, k.value + 1)),
-    }[comparison.value]
-    terms = tuple((sign, max(j, 0)) for sign, j in terms)
 
     max_unlifted = config.getint(
         "PROBABILISTIC_SOLVER", "max_unlifted_count"
@@ -599,7 +683,8 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
 
     def probability(j):
         if j > max_unlifted and any(
-            isinstance(f, Disjunction) for f in extract_conjuncts(event)
+            isinstance(f, Disjunction) and not is_finite_set(f)
+            for f in extract_conjuncts(event)
         ):
             raise NeuroLangFrontendException(
                 f"COUNT up to {j} values of a disjunction: the lifted "
@@ -613,6 +698,11 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
                 f"conjuncts, more than the {max_conjuncts} that "
                 "the lifting handles"
             )
+        if j == 0:
+            certain = Symbol.fresh()
+            if known is None:
+                return certain, Implication(certain(Constant(1.0)), TRUE)
+            return probability_rule(group, known, known)
         copies, xs = [event], [x]
         for _ in range(j - 1):
             renames = {v: Symbol.fresh() for v in {x} | projected}
@@ -626,29 +716,42 @@ def count_rules(x, comparison, k, event, known, result_var, outside):
             group, body, TRUE if known is None else known
         )
 
-    probabilities = {
-        j: probability(j) for j in {j for _, j in terms} | {1}
-        if j >= 1 and (j > 1 or any(j == 0 for _, j in terms) or
-                       len(terms) > 1 or terms[0][1] == 1)
-    }
-    if len(terms) == 1 and terms[0][1] >= 1:
-        pa, rule = probabilities[terms[0][1]]
-        return [rule], pa(*group, result_var)
-    anchor = probabilities[1][0]
-    weight = Symbol.fresh()
-    sources = []
-    for sign, j in terms:
-        source = probabilities[j][0] if j >= 1 else anchor
-        sources.append((
-            (source(*group, weight),),
-            Constant(mul)(Constant(float(sign)), weight) if j >= 1
-            else Constant(float(sign))
-        ))
-    rules, total = sum_rules(group, sources)
-    return (
-        [rule for _, rule in probabilities.values()] + rules,
-        total(*group, result_var)
+    # the groups are those with a row of the event; without a group, the
+    # worlds without a row count too
+    first = 1 if group else 0
+    probabilities = {j: probability(j) for j in {
+        max(j, first) for _, j in terms + known_terms
+    }}
+    rules = [rule for _, rule in probabilities.values()]
+
+    def total(terms):
+        if len(terms) == 1 and terms[0][1] >= 1:
+            return probabilities[terms[0][1]][0]
+        weight = Symbol.fresh()
+        sources = []
+        for sign, j in terms:
+            source = probabilities[max(j, first)][0]
+            sources.append((
+                (source(*group, weight),),
+                Constant(mul)(Constant(float(sign)), weight) if j >= 1
+                else Constant(float(sign))
+            ))
+        new_rules, sum_symbol = sum_rules(group, sources)
+        rules.extend(new_rules)
+        return sum_symbol
+
+    if not known_terms:
+        return rules, total(terms)(*group, result_var)
+    ratio, n, d, r = (Symbol.fresh() for _ in range(4))
+    minimum = config.getfloat(
+        "PROBABILISTIC_SOLVER", "min_condition_probability"
     )
+    rules.append(Implication(ratio(*group, r), Conjunction((
+        total(terms)(*group, n), total(known_terms)(*group, d),
+        Constant(gt)(d, Constant(minimum)),
+        Constant(eq)(r, Constant(truediv)(n, d)),
+    ))))
+    return rules, ratio(*group, result_var)
 
 
 def sum_rules(group, terms):
@@ -689,11 +792,10 @@ def probability_rules(probability, outside):
     event, known = probability.event, probability.known
     if isinstance(event, Conjunction) and len(event.formulas) == 1:
         event = event.formulas[0]
-    if isinstance(event, FunctionApplication):
-        variables = event.args
-    elif isinstance(
-        event, (Conjunction, Disjunction, Negation, ExistentialPredicate)
-    ):
+    if isinstance(event, (
+        FunctionApplication, Conjunction, Disjunction, Negation,
+        ExistentialPredicate,
+    )):
         variables = tuple(extract_logic_free_variables(event))
     else:
         raise NeuroLangFrontendException(
@@ -714,13 +816,27 @@ def probability_rules(probability, outside):
 
 
 def count_probability_rules(probability, outside):
-    """The rules of ``PROB[COUNT(x) θ k | event // known] = p``, by
+    """The rules of ``PROB[COUNT(x) θ k // event // known] = p``, by
     `count_rules`."""
-    count = probability.count
+    event = probability.event
+    (x,) = probability.count.args[0].args
     known = None if probability.known == TRUE else probability.known
+    terms, known_terms = count_terms(probability.count), ()
+    if isinstance(known, Condition):
+        known_count, known_event = known.unapply()
+        if not is_same_count(
+            x, event, *known_count.args[0].args, known_event, outside
+        ):
+            raise NeuroLangFrontendException(
+                "the count after // must be of the event counted before it: "
+                "write the event as it is before //; that another event "
+                "holds for some y, COUNT(y) >= 1, is // exists(y; b(y)), "
+                "and for two values // exists(y, z; b(y), b(z), (y != z))"
+            )
+        known, known_terms = None, count_terms(known_count)
+        terms = both_counts_terms(terms, known_terms)
     return count_rules(
-        *count.args[0].args, count.functor, count.args[1],
-        probability.event, known, probability.result, outside
+        x, terms, known_terms, event, known, probability.result, outside
     )
 
 
@@ -792,7 +908,7 @@ def relative_risk_rules(relative_risk, outside):
 class TranslateProbabilityMixin(ew.PatternWalker):
     """
     Translate a rule with ``PROB[a // c] = p`` (or ``MARG``) or
-    ``PROB[COUNT(x) θ k | a // c] = p`` in its body.
+    ``PROB[COUNT(x) θ k // a // c] = p`` in its body.
 
     The variables ``g`` of ``a`` (and of ``c``) that occur elsewhere in the
     rule are its grouping variables, the others are projected: the rule
@@ -804,7 +920,7 @@ class TranslateProbabilityMixin(ew.PatternWalker):
         F(g, PROB(g)) :- a(g, y) // c(g)
         P(g, p) :- B(g) & F(g, p)
 
-    the definition of ``PROB`` in a head. ``PROB[COUNT(x) θ k | a] = p`` is
+    the definition of ``PROB`` in a head. ``PROB[COUNT(x) θ k // a] = p`` is
     the sum, by group, of the probabilities that ``a`` holds for at least
     ``j`` pairwise different values of ``x`` (`count_rules`), and
     ``REL_RISK[a // b] = r`` the ratio of the probabilities of ``a``, ``b``
@@ -840,7 +956,7 @@ class TranslateProbability(TranslateProbabilityMixin, ew.ExpressionWalker):
 
 class TranslateExpectationMixin(ew.PatternWalker):
     """
-    Translate a rule with ``EXPECT[f | a // c] = e`` in its body: the
+    Translate a rule with ``EXPECT[f // a // c] = e`` in its body: the
     expected value of ``f`` summed over the answers of the event ``a``.
 
     The variables of ``a`` that occur elsewhere in the rule are its grouping
@@ -848,7 +964,7 @@ class TranslateExpectationMixin(ew.PatternWalker):
     the sum over ``x`` of ``f * p``, ``p`` the probability, knowing ``c``,
     of the answer ``(g, x)``, by linearity of the expectation. The rule
 
-        P(g, e) :- B(g) & EXPECT[f(g, x) | a(g, x)] = e
+        P(g, e) :- B(g) & EXPECT[f(g, x) // a(g, x)] = e
 
     is translated to
 
@@ -859,8 +975,8 @@ class TranslateExpectationMixin(ew.PatternWalker):
     and, for ``EXPECT_NORM``, ``F2(g, sum(v), sum(p))`` is divided,
     ``e == n / d``, when ``d > 0``.
 
-    ``EXPECT[COUNT(x) | a(g, x, Y)] = e`` is
-    ``EXPECT[1 | exists(Y; a(g, x, Y))] = e``: the other variables ``Y`` of
+    ``EXPECT[COUNT(x) // a(g, x, Y)] = e`` is
+    ``EXPECT[1 // exists(Y; a(g, x, Y))] = e``: the other variables ``Y`` of
     the event than ``g`` and ``x`` are projected, and the sum over ``x`` of
     the probabilities of the indicators of ``exists Y a(g, x, Y)`` is the
     expected number of ``x``, by linearity of the expectation.
@@ -880,9 +996,9 @@ class TranslateExpectationMixin(ew.PatternWalker):
         if isinstance(f, FunctionApplication) and f.functor is COUNT:
             if expectation.normalised.value:
                 raise NeuroLangFrontendException(
-                    "EXPECT_NORM[COUNT(x) | event] is 1 whenever the event "
+                    "EXPECT_NORM[COUNT(x) // event] is 1 whenever the event "
                     "can hold: the count divided by itself. Use "
-                    "EXPECT[COUNT(x) | event] for the expected number of "
+                    "EXPECT[COUNT(x) // event] for the expected number of "
                     "values of x."
                 )
             _, projected = count_groups(*f.args, event, known, outside)
@@ -897,14 +1013,14 @@ class TranslateExpectationMixin(ew.PatternWalker):
             raise ForbiddenExpressionError(
                 "EXPECT cannot be inside the event of another EXPECT, which "
                 "must be a probabilistic query. Compute each EXPECT in a "
-                "rule of its own, m(e) :- EXPECT[x | a(x)] = e, and "
+                "rule of its own, m(e) :- EXPECT[x // a(x)] = e, and "
                 "combine their results in a rule that reads them."
             )
         if not variables:
             raise ForbiddenExpressionError(
                 "The event of EXPECT has no variable to sum over: write it "
                 "with the variable of the answers to sum, e.g. "
-                "EXPECT[1 | a(x)] = n, or use PROB[a('c')] = p for the "
+                "EXPECT[1 // a(x)] = n, or use PROB[a('c')] = p for the "
                 "probability of a closed event."
             )
         if unbound:
@@ -913,7 +1029,7 @@ class TranslateExpectationMixin(ew.PatternWalker):
                 "must bind every variable of f: f uses "
                 f"{', '.join(repr(v.name) for v in sorted(unbound, key=lambda v: v.name))}"
                 ", which the event does not bind. Add an atom that binds "
-                "it to the event, e.g. EXPECT[x + z | a(x), b(x, z)] = e."
+                "it to the event, e.g. EXPECT[x + z // a(x), b(x, z)] = e."
             )
         variables = tuple(sorted(variables, key=lambda v: v.name))
         group = tuple(v for v in variables if v in outside)
@@ -1072,6 +1188,37 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         return self.walk(Implication(consequent, implication.antecedent))
 
     @ew.add_match(
+        Implication(FunctionApplication, ...),
+        lambda implication: is_within_language_prob_query(implication)
+        and any(
+            isinstance(arg, Constant) for arg in implication.consequent.args
+        ),
+    )
+    def probability_beside_a_constant(self, implication):
+        """
+        Translate ``P('a', x, PROB(x)) :- Q(x)``, whose constant is no
+        variable of the event, to the equivalent
+
+            F(x, PROB(x)) :- Q(x)
+            P('a', x, p) :- F(x, p)
+        """
+        head = implication.consequent
+        variables = Symbol.fresh()(*(
+            ProbabilisticQuery(PROB, tuple(
+                v for v in arg.args if not isinstance(v, Constant)
+            )) if isinstance(arg, ProbabilisticQuery) else arg
+            for arg in head.args if not isinstance(arg, Constant)
+        ))
+        p = Symbol.fresh()
+        return (
+            self.walk(Implication(variables, implication.antecedent)),
+            self.walk(Implication(
+                self._replace_prob_query_arg_by_var(head, p),
+                self._replace_prob_query_arg_by_var(variables, p),
+            )),
+        )
+
+    @ew.add_match(
         Implication(..., Condition),
         lambda implication: len(
             extract_logic_free_variables(implication.consequent)
@@ -1108,7 +1255,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         new_denum_prob_arg = ProbabilisticQuery(PROB, tuple(new_denum_args))
         new_denum_args.add(new_denum_prob_arg)
         denum_head = AdornedSymbol(
-            impl.consequent.functor, "cond_den", None
+            impl.consequent.functor, CONDITION_ADORNMENT, None
         )(*new_denum_args)
         new_denum = self.walk(
             Implication(denum_head, right)

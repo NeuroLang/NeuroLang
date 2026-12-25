@@ -1,4 +1,5 @@
 import logging
+from contextlib import suppress
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
@@ -16,14 +17,19 @@ from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Symbol
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     Implication,
     Negation,
 )
-from nl_expr.logic.expression_processing import extract_logic_atoms
+from nl_expr.logic.expression_processing import (
+    extract_logic_atoms,
+    have_the_same_free_variables,
+    union_has_the_same_columns,
+)
 from nl_expr.logic.transformations import (
-    convert_to_pnf_with_dnf_matrix,
+    is_negation,
     standardise_apart,
 )
 from nl_expr.utils.various import log_performance
@@ -31,6 +37,7 @@ from ..deterministic_subqueries import replace_deterministic_negations
 from ..exclusive_views import (
     given_an_asserted_choice,
     program_with_exclusive_views,
+    program_with_merged_rules,
 )
 from ..expression_processing import (
     ChoicesGivenAsserted,
@@ -42,10 +49,12 @@ from ..probabilistic_ra_utils import (
     DeterministicFactSet,
     NonLiftable,
     classify_and_wrap_symbols,
+    extract_deterministic_symbols,
     generate_probabilistic_symbol_table_for_query,
 )
 from ..query_resolution import (
     compute_projections_needed_to_reintroduce_head_terms,
+    certain_succ_answer,
     empty_succ_answer,
     generate_provenance_query_solver,
     lift_solve_marg_query,
@@ -58,11 +67,14 @@ from ..ranking import (
 )
 from ..shattering import shatter_constants
 from ..transforms import (
+    CNF_SIZE,
     DNF_SIZE,
     add_existentials_except,
     check_lifting_budget,
     convert_rule_to_ucq,
+    convert_to_bounded_pnf_with_dnf_matrix,
     convert_to_dnf_existential_ucq,
+    verify_the_expansion_is_bounded,
 )
 
 from .. import dalvi_suciu_lift as _package
@@ -85,15 +97,7 @@ from .dependent_negations import (
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
-from .helpers import (
-    AACN,
-    PQD,
-    RTO,
-    _deterministic_symbols,
-    _have_the_same_free_variables,
-    _is_negation,
-    _union_has_the_same_columns,
-)
+from .helpers import AACN, PQD, RTO
 from .query_checks import (
     _clauses_are_range_restricted,
     _fails_the_checks,
@@ -132,7 +136,38 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         Provenance set labelled with probabilities for each tuple in the result
         set.
 
+    Notes
+    -----
+    Where rules reached from the query only differ by a constant, the query
+    is solved on the program with those rules merged and on the program as
+    written, the second being tried when the solver declines the first. The
+    merged program is first when each predicate merged is left with one
+    rule, and second when some rules of one stay apart.
+
     """
+    programs, whole = (cpl_program,), True
+    merged = program_with_merged_rules(query, cpl_program)
+    if merged is not None:
+        program, whole = merged
+        programs = (program, cpl_program) if whole else (cpl_program, program)
+    for program in programs[:-1]:
+        with suppress(UnsupportedSolverError):
+            return _solve_succ_query_on(
+                query, program, run_relational_algebra_solver
+            )
+    return _solve_succ_query_on(
+        query, programs[-1], run_relational_algebra_solver,
+        partly_merged=not whole
+    )
+
+
+def _solve_succ_query_on(
+    query, cpl_program, run_relational_algebra_solver, partly_merged=False
+):
+    """`solve_succ_query` on `cpl_program` itself, without merging its
+    rules; the queries it poses in turn go through `solve_succ_query`.
+    A `partly_merged` program is declined when the normal forms of the
+    lifting are large (:ref:`bound-of-the-expansions`)."""
     with log_performance(
         LOG,
         "Preparing query %s",
@@ -154,6 +189,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
                 *conditioned, run_relational_algebra_solver
             )
 
+    if flat_query_body == TRUE:
+        return certain_succ_answer()
     if FALSE in (
         flat_query_body,
         lift_optimization_for_choice_predicates(flat_query_body, cpl_program)
@@ -182,7 +219,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
             ra_query, symbol_table, shattered_query = non_repeating
         else:
             shattered_query, symbol_table = _prepare_and_optimise_query(
-                flat_query, cpl_program, deterministic_relations
+                flat_query, cpl_program, deterministic_relations,
+                bounded=partly_merged
             )
             if shattered_query.antecedent == FALSE:
                 return empty_succ_answer(query)
@@ -272,7 +310,7 @@ def _non_repeating_query_plan(
 
 
 def _prepare_and_optimise_query(
-    flat_query, cpl_program, deterministic_relations=None
+    flat_query, cpl_program, deterministic_relations=None, bounded=False
 ):
     flat_query_body = _normal_form(
         convert_to_dnf_existential_ucq, DNF_SIZE, flat_query.antecedent
@@ -281,6 +319,10 @@ def _prepare_and_optimise_query(
         flat_query_body, cpl_program
     ))
     flat_query = Implication(flat_query.consequent, flat_query_body)
+    if bounded:
+        # Shattering, ranking and lifting a union whose conjunctive normal
+        # form is large can take minutes, or recurse too deep, to decline.
+        verify_the_expansion_is_bounded(flat_query_body, CNF_SIZE)
     unified_query = UnifyVariableEqualities().walk(flat_query)
     symbol_table = generate_probabilistic_symbol_table_for_query(
         cpl_program, unified_query.antecedent
@@ -353,7 +395,7 @@ def dalvi_suciu_lift(rule, symbol_table):
         if plan is not None and _package.is_pure_lifted_plan(plan):
             return plan
 
-    deterministic_symbols = _deterministic_symbols(rule, symbol_table)
+    deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
     rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
@@ -369,7 +411,7 @@ def dalvi_suciu_lift(rule, symbol_table):
     if (
         cnf_is_usable
         and len(connected_components) > 1
-        and not all(map(_is_negation, connected_components))
+        and not all(map(is_negation, connected_components))
     ):
         plan = components_plan(
             connected_components, rap.NaturalJoin, symbol_table,
@@ -397,17 +439,17 @@ def dalvi_suciu_lift(rule, symbol_table):
     connected_components = symbol_connected_components(
         rule_dnf, ignore_symbols=deterministic_symbols
     )
-    if len(connected_components) > 1 and _union_has_the_same_columns(
+    if len(connected_components) > 1 and union_has_the_same_columns(
         Disjunction(tuple(connected_components))
     ):
-        if any(map(_is_negation, connected_components)):
+        if any(map(is_negation, connected_components)):
             # The union of a negation is not planned.
             return NonLiftable(rule)
         return components_plan(
             connected_components, rap.Union, symbol_table
         )
 
-    rule_pdnf = convert_to_pnf_with_dnf_matrix(rule_dnf)
+    rule_pdnf = convert_to_bounded_pnf_with_dnf_matrix(rule_dnf)
     has_svs, plan = has_separator_variables(rule_pdnf, symbol_table)
     # Otherwise the rules below are tried on the query as it is.
     if has_svs and _package.is_pure_lifted_plan(plan):
@@ -430,28 +472,18 @@ def dalvi_suciu_lift(rule, symbol_table):
 
 
 def _conjunction_plan(conjunction, symbol_table):
-    """Plan of a conjunction of clauses by inclusion-exclusion, faster on
-    many answers, or else conditioning on the rows its clauses share, or
-    None."""
-    plan = declined = None
+    """Plan of a conjunction of clauses conditioning on the rows its clauses
+    share, or else by inclusion-exclusion, which grows exponentially with
+    the clauses, or None."""
+    plan = conjunction_sharing_rows_plan(conjunction, symbol_table)
     if (
+        plan is None and
         2 ** len(conjunction.formulas) - 1 <= config.getint(
             "PROBABILISTIC_SOLVER", "max_expansion_terms"
         ) and
-        _have_the_same_free_variables(conjunction.formulas)
+        have_the_same_free_variables(conjunction.formulas)
     ):
-        try:
-            plan = _package.inclusion_exclusion_conjunction(
-                conjunction, symbol_table
-            )
-        except NonLiftableException as exception:
-            declined = exception
-        else:
-            if _package.is_pure_lifted_plan(plan):
-                return plan
-    shared_rows = conjunction_sharing_rows_plan(conjunction, symbol_table)
-    if shared_rows is not None:
-        return shared_rows
-    if declined is not None:
-        raise declined
+        plan = _package.inclusion_exclusion_conjunction(
+            conjunction, symbol_table
+        )
     return plan
