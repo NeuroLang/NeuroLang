@@ -115,12 +115,12 @@ def test_per_row_probability_without_tuples():
             SDDWMCSemiRingSolver, sdd_solver_per_individual_row
         )
         from nl_core.utils.relational_algebra_set import (
-            RelationalAlgebraFrozenSet
+            NamedRelationalAlgebraFrozenSet
         )
         from typing import AbstractSet
         solver = SDDWMCSemiRingSolver(TypedSymbolTable())
-        dee = solver.walk(Constant[AbstractSet](
-            RelationalAlgebraFrozenSet([()])
+        dee = solver.solve(Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet.dee()
         ))
         true = dee.relation.value.as_pandas_dataframe().iloc[:, 0]
         rows = pd.concat([true, pd.Series([solver.manager.false()])])

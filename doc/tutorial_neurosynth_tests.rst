@@ -73,8 +73,8 @@ The ``neurosynth`` and ``neurostore`` engines define these ratios for any
 term, so that a query is one line, with the term as a constant (the engine then
 computes the rules for it only)::
 
-    ans(i, j, k, uniformity) :- uniformity('working memory', i, j, k, uniformity)
-    ans(i, j, k, lift) :- lift('vision', i, j, k, lift)
+    ans(i, j, k, uniformity_ratio) :- uniformity('working memory', i, j, k, uniformity_ratio)
+    ans(i, j, k, lift_ratio) :- lift('vision', i, j, k, lift_ratio)
     ans(i, j, k, lift, relative_risk, uniformity) :-
         ratios('pain', i, j, k, lift, relative_risk, uniformity)
 

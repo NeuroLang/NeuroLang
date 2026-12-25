@@ -1,12 +1,16 @@
 import operator
 from typing import AbstractSet, Tuple
+import numpy
+import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
-    IncompatibleJoinColumnsError, RelationalAlgebraError,
+    IncompatibleJoinColumnsError, IncompatibleUnionColumnsError,
+    RelationalAlgebraError,
 )
 
 from ..relational_algebra_set import (
+    GroupsFunction,
     RelationalAlgebraColumnInt,
     RelationalAlgebraColumnStr,
     pandas,
@@ -118,6 +122,15 @@ def test_as_numpy_array(ra_module):
     assert ras_array.shape == (5, 3)
     assert ras_array.dtype == int
     assert set(tuple(r) for r in ras_array) == a
+
+
+def test_contains_takes_elements_as_values():
+    functions = pandas.RelationalAlgebraFrozenSet([(len,), (max,)])
+    letters = pandas.RelationalAlgebraFrozenSet([("a",), ("b",)])
+
+    assert (len,) in functions
+    assert (min,) not in functions
+    assert (("a", "b"),) not in letters
 
 
 def test_relational_algebra_ra_projection(ra_module):
@@ -380,6 +393,78 @@ def test_relational_algebra_ra_union(ra_module):
     assert first | empty | second == first | second
 
     assert first | set() == first
+
+
+def test_union_of_sets_with_a_common_row_has_it_once(ra_module):
+    first = ra_module.RelationalAlgebraFrozenSet([(7, 8), (9, 2)])
+    second = ra_module.RelationalAlgebraFrozenSet([(9, 2), (42, 0)])
+    union = first | second
+    assert len(union) == 3
+    assert sorted(union) == [(7, 8), (9, 2), (42, 0)]
+
+
+def test_union_of_numeric_columns_of_different_types(ra_module):
+    """An integer and a float in a column are floats: the union does not
+    truncate the floats."""
+    integers = ra_module.RelationalAlgebraFrozenSet([(1, "a"), (2, "b")])
+    floats = ra_module.RelationalAlgebraFrozenSet([(2.5, "c"), (2.0, "b")])
+    for union in (integers | floats, floats | integers):
+        assert sorted(union) == [(1, "a"), (2, "b"), (2.5, "c")]
+        assert len(union) == 3
+
+
+def test_union_keeps_the_nullable_type_of_a_column():
+    nullable = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: pd.array([1, 2], dtype="Int64")})
+    )
+    plain = pandas.RelationalAlgebraFrozenSet([(3,)])
+    for union in (nullable | plain, plain | nullable):
+        assert union.as_pandas_dataframe()[0].dtype == "Int64"
+        assert sorted(union) == [(1,), (2,), (3,)]
+
+
+@pytest.mark.parametrize(
+    "first, second, expected",
+    [
+        (
+            pd.array(["a"], dtype="string"), pd.array([1, "z"], dtype=object),
+            [("a",), ("z",), (1,)],
+        ),
+        (
+            pd.array(["a"], dtype="category"),
+            pd.array(["b"], dtype="string"), [("a",), ("b",)],
+        ),
+        (
+            pd.array([True], dtype=bool), pd.array(["q", 2], dtype=object),
+            [(True,), ("q",), (2,)],
+        ),
+        (
+            pd.array([1], dtype="int64"), pd.array([None, 3], dtype=object),
+            [(1,), (3,), (None,)],
+        ),
+    ],
+)
+def test_union_of_columns_of_other_types_keeps_every_value(
+    first, second, expected
+):
+    """The values and their Python types are those of the operands, not
+    those of the first."""
+    sets = [
+        pandas.RelationalAlgebraFrozenSet(pd.DataFrame({0: values}))
+        for values in (first, second)
+    ]
+    for left, right in (sets, sets[::-1]):
+        assert sorted(map(repr, left | right)) == sorted(map(repr, expected))
+
+
+def test_union_of_text_and_numbers_is_an_error():
+    text = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: pd.array(["1"], dtype="string")})
+    )
+    numbers = pandas.RelationalAlgebraFrozenSet([(1,)])
+    for first, second in ((text, numbers), (numbers, text)):
+        with pytest.raises(IncompatibleUnionColumnsError, match="unite"):
+            first | second
 
 
 def test_relational_algebra_ra_intersection(ra_module):
@@ -1150,6 +1235,34 @@ def test_aggregate(ra_module):
     )
 
     assert new_set == expected_op3
+
+
+def test_aggregate_by_a_function_of_the_groups(ra_module):
+    """The function is called once, and the numbers of the groups are in
+    the order of the result's rows, here not the sorted one."""
+    ras = ra_module.NamedRelationalAlgebraFrozenSet(
+        ("x", "y", "z"), [("c", 1, 2), ("a", 3, 4), ("c", 5, 6), ("b", 0, 9)]
+    )
+    calls = []
+
+    def dot_of_groups(rows, groups):
+        calls.append(groups)
+        return numpy.bincount(
+            numpy.broadcast_to(groups, len(rows["y"])),
+            numpy.multiply(rows["y"], rows["z"])
+        )
+
+    dot = GroupsFunction(dot_of_groups)
+    assert ras.aggregate(["x"], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(
+            ("x", "p"), [("c", 32.), ("a", 12.), ("b", 0.)]
+        )
+    )
+    assert len(calls) == 1
+    assert ras.aggregate([], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(("p",), [(44.,)])
+    )
+    assert len(calls) == 2
 
 
 def test_aggregate_with_duplicates(ra_module):

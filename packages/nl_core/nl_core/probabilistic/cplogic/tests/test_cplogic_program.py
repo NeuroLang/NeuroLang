@@ -1,6 +1,7 @@
 import operator
 import typing
 
+import numpy as np
 import pytest
 
 from ....datalog.basic_representation import DatalogProgram
@@ -178,6 +179,29 @@ def test_add_probfacts_from_tuple_no_probability():
         cpl.add_probabilistic_facts_from_tuples(
             P, {("hello", "gaston"), ("hello", "antonia")}
         )
+
+
+@pytest.mark.parametrize(
+    "probability", [1, np.int64(1), np.int32(1), np.float64(1), np.float32(1)]
+)
+def test_add_probabilistic_tuples_of_any_real_number(probability):
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(probability, "a")])
+    cpl.add_probabilistic_choice_from_tuples(Q, [(probability, "a")])
+    for pred_symb in (P, Q):
+        rows = list(cpl.symbol_table[pred_symb].value.unwrap())
+        assert rows == [(1., "a")]
+
+
+def test_add_probfacts_whose_first_probability_is_an_integer():
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(1, "a"), (0.5, "b")])
+    assert set(cpl.symbol_table[P].value.unwrap()) == {(1., "a"), (0.5, "b")}
+
+
+def test_a_boolean_is_not_a_probability():
+    with pytest.raises(MalformedProbabilisticTupleError):
+        CPLogicProgram().add_probabilistic_facts_from_tuples(P, [(True, "a")])
 
 
 def test_add_probchoice_from_tuple():

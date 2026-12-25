@@ -14,6 +14,7 @@ import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
@@ -26,8 +27,7 @@ from nl_expr.expression_pattern_matching import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
-    ReplaceSymbolWalker,
+    ReplaceVariables,
 )
 from nl_expr.expressions import (
     Constant,
@@ -42,6 +42,7 @@ from nl_expr.logic import (
     Conjunction,
     Disjunction,
     Implication,
+    NaryLogicOperator,
     Negation,
     Quantifier,
     Union,
@@ -58,6 +59,7 @@ from nl_expr.logic.transformations import (
 from nl_expr.logic.unification import most_general_unifier
 from nl_expr.type_system import is_leq_informative
 from nl_expr.utils.orderedset import OrderedSet
+from .range_restriction import datalog_renderer
 from .exceptions import AggregatedVariableReplacedByConstantError
 from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
 from .expressions import AggregationApplication, TranslateToLogic
@@ -142,18 +144,10 @@ def is_linear_rule(rule):
         True if the rule is linear
 
     """
-    predicates = extract_logic_predicates(rule.antecedent)
-    return (
-        sum(
-            int(
-                (predicate.formula.functor == rule.consequent.functor)
-                if isinstance(predicate, Negation)
-                else predicate.functor == rule.consequent.functor
-            )
-            for predicate in predicates
-        )
-        < 2
-    )
+    return sum(
+        atom.functor == rule.consequent.functor
+        for atom in extract_logic_atoms(rule.antecedent)
+    ) < 2
 
 
 def all_body_preds_in_set(implication, predicate_set):
@@ -215,8 +209,13 @@ def extract_logic_free_variables(expression):
         OrderedSet
             set of all free variables in the expression.
     """
-    translator = TranslateToDatalogSemantics()
-    datalog_code = translator.walk(expression)
+    if not isinstance(expression, Expression):  # a tuple of them
+        return _datalog_free_variables(expression)
+    return expression.computed_once(_datalog_free_variables).copy()
+
+
+def _datalog_free_variables(expression):
+    datalog_code = TranslateToDatalogSemantics().walk(expression)
     return elp.extract_logic_free_variables(datalog_code)
 
 
@@ -621,6 +620,8 @@ def dependency_matrix(datalog, rules=None, instance=None):
                 and (functor not in datalog.symbol_table or functor in idb)
                 and (constraints is None or functor not in constraints.bodies)
             ):
+                if functor.is_fresh:
+                    raise LostPredicateError(datalog_renderer()(rule))
                 raise SymbolNotFoundError(f"Symbol not found {functor.name}")
 
     return idb_symbols, dependency_matrix
@@ -803,7 +804,7 @@ def maybe_deconjunct_single_pred(expression):
     already is a single predicate.
 
     """
-    if isinstance(expression, FunctionApplication):
+    if not isinstance(expression, NaryLogicOperator):
         return expression
     if len(expression.formulas) == 1:
         return expression.formulas[0]
@@ -905,7 +906,7 @@ class HeadRepeatedVariableToBodyEquality(PatternWalker):
         return self.walk(Implication(new_consequent, new_antecedent))
 
 
-def _rule_variables(implication):
+def rule_variables(implication):
     return extract_logic_free_variables(implication) | OrderedSet(
         arg for arg in implication.consequent.args if isinstance(arg, Symbol)
     )
@@ -915,20 +916,16 @@ class FreshenFreeVariables(PatternWalker):
     """
     Rename apart the variables of a rule, those of its head included, so
     that unifying its head with a query does not mix them with the query's.
+    Fresh variables are renamed too: a rule that the frontend adds may
+    have only fresh variables, which the query already has.
     """
 
-    @add_match(
-        Implication(FunctionApplication, ...),
-        lambda implication: any(
-            not var.is_fresh for var in _rule_variables(implication)
-        ),
-    )
+    @add_match(Implication(FunctionApplication, ...))
     def implication_with_free_variables(self, implication):
         replacements = {
-            var: Symbol.fresh() for var in _rule_variables(implication)
+            var: Symbol.fresh() for var in rule_variables(implication)
         }
-        implication = ReplaceExpressionWalker(replacements).walk(implication)
-        return self.walk(implication)
+        return ReplaceVariables(replacements).walk(implication)
 
 
 def flatten_query(query, program, opaque=frozenset()):
@@ -1069,7 +1066,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         # if we cannot unify, this is always a false statement
         if mgu is None:
             return FALSE
-        antecedent = ReplaceExpressionWalker(mgu[0]).walk(cq.antecedent)
+        antecedent = ReplaceVariables(mgu[0]).walk(cq.antecedent)
         if isinstance(
             antecedent, Conjunction
         ) and not self._check_compatibility_symb_to_const_eqs(antecedent):
@@ -1197,6 +1194,15 @@ def is_symb_to_const_equality(formula):
     )
 
 
+def is_finite_set(formula):
+    """x = c₁ ∨ … ∨ x = cₙ: one variable among a set of constants."""
+    return (
+        isinstance(formula, Disjunction)
+        and all(map(is_symb_to_const_equality, formula.formulas))
+        and len(extract_logic_free_variables(formula)) == 1
+    )
+
+
 class RemoveDuplicatedAntecedentPredicates(PatternWalker):
     @add_match(
         Implication(FunctionApplication, Conjunction),
@@ -1287,7 +1293,7 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
-        replacer = ReplaceSymbolWalker(substitutions)
+        replacer = ReplaceVariables(substitutions)
         # An equality of variables holds by the substitution, one to a
         # constant becomes a comparison of constants.
         formulas = tuple(
@@ -1409,7 +1415,7 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
             variables.append(body.head)
             body = body.body
         equality, variable, term = _existential_variable_equality(existential)
-        replacer = ReplaceExpressionWalker({variable: term})
+        replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
             replacer.walk(formula) for formula in body.formulas
             if formula is not equality
@@ -1537,8 +1543,8 @@ def _is_atom(formula):
 def inlineable_equalities(implication):
     """Map ``x`` to ``c`` for each ``eq(x, c)`` body conjunct that can be
     inlined: ``x`` has no other such equality, and it occurs elsewhere
-    only in non-builtin body atoms or as a head argument, where ``c``
-    replaces it.
+    only as an argument of non-builtin body atoms or of the head, where
+    ``c`` replaces it.
     """
     formulas = implication.antecedent.formulas
     equalities = [f for f in formulas if is_inlineable_equality(f)]
@@ -1551,7 +1557,8 @@ def inlineable_equalities(implication):
         ),
         *(
             extract_logic_free_variables(arg)
-            for arg in implication.consequent.args
+            for f in (implication.consequent, *filter(_is_atom, formulas))
+            for arg in f.args
             if not isinstance(arg, Symbol)
         ),
     )

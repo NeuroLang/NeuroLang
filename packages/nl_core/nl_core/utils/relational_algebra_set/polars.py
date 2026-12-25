@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from nl_expr.exceptions import IncompatibleJoinColumnsError
+from nl_expr.expressions import Symbol
 
 from . import abstract as abc
 from .abstract import count_distinct
@@ -538,9 +539,10 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 if _has_sentinel(eager):
                     eager = _strip_sentinel(eager)
                 col_names = list(c.columns)
+                code = compile(expr_str, "<string>", "eval")
                 mask = eager.map_rows(
                     lambda row: _eval_row_with_builtins(
-                        expr_str, col_names, tuple(row)
+                        code, col_names, tuple(row)
                     )
                 ).to_series()
                 mask = mask.cast(pl.Boolean)
@@ -1474,6 +1476,11 @@ class NamedRelationalAlgebraFrozenSet(
             else:
                 eager_aggs.append((dst, src, fun))
 
+        if aggs_multi_column or eager_aggs:
+            # Computed once: the result and the rows its other columns are
+            # computed from must give the groups in the same order.
+            c = c.collect().lazy()
+
         if len(group_columns) > 0:
             result = c.group_by(group_columns, maintain_order=True).agg(agg_exprs)
         else:
@@ -1503,11 +1510,28 @@ class NamedRelationalAlgebraFrozenSet(
                         )
                 else:
                     for dst, fun in aggs_multi_column.items():
-                        groups = eager_c.group_by(group_columns, maintain_order=True)
-                        result_rows = []
-                        for keys, group_df in groups:
-                            group_dict = {col: group_df[col].to_list() for col in group_df.columns}
-                            result_rows.append(fun(_AggRowProxy(group_dict)))
+                        if isinstance(fun, abc.GroupsFunction):
+                            # Groups numbered in order of appearance, that
+                            # of the rows of the result.
+                            row = Symbol.fresh().name
+                            numbers = eager_c.with_row_index(row).select(
+                                pl.col(row).min().over(group_columns)
+                                .rank("dense").cast(pl.Int64) - 1
+                            ).to_series().to_numpy()
+                            result_rows = fun.of_groups(eager_c, numbers)
+                        else:
+                            groups = eager_c.group_by(
+                                group_columns, maintain_order=True
+                            )
+                            result_rows = []
+                            for keys, group_df in groups:
+                                group_dict = {
+                                    col: group_df[col].to_list()
+                                    for col in group_df.columns
+                                }
+                                result_rows.append(
+                                    fun(_AggRowProxy(group_dict))
+                                )
                         eager_result = eager_result.with_columns(
                             pl.Series(name=dst, values=result_rows)
                         )
@@ -1971,6 +1995,7 @@ def _string_expr_to_polars(expr_str: str) -> pl.Expr:
 def _eval_row_with_builtins(op_str, col_names, row):
     env = dict(zip(col_names, row))
     globals_dict = {
+        **vars(np),
         "__builtins__": builtins,
         "np": np,
         "numpy": np,
@@ -2001,6 +2026,9 @@ class _AggRowProxy:
         for k, v in d.items():
             self._values[k] = v
             setattr(self, k, v)
+
+    def __getitem__(self, key):
+        return self._values[key]
 
     def __repr__(self):
         return f"_AggRowProxy({self._values})"

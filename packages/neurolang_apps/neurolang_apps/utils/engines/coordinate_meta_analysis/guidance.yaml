@@ -19,7 +19,7 @@ assistant_guidance: >
   question asking for a list (which studies, list the parcels of a
   network, which terms a study mentions) gets the entities themselves,
   without PROB: ans(study) :- mentions(study, 'pain'), or
-  ans(study) :- study(study), ~mentions(study, 'pain').  The regions not activated by the studies
+  ans(study_id) :- study(study_id), ~mentions(study_id, 'pain').  The regions not activated by the studies
   about a topic get their probability of not being activated, given
   the topic: not_active(l, s) :- destrieux(l, r), selected_study(s),
   ~destrieux_activated(l, s), then PROB[not_active(l, s) // topic(s)].
@@ -46,9 +46,9 @@ assistant_guidance: >
   active), REL_RISK[topic // active] = bf, when the question asks for
   evidence or reverse inference, as the decoding examples do.  A question asking for an expected number or
   value (how many ... on average, the mean of a value over the studies) is
-  EXPECT[f | event] = e over rules of yours joining selected_study, never a
-  count: EXPECT[1 | active(l, s)] is the expected number of regions that a
-  study activates, and EXPECT_NORM[f | event] its mean knowing the event.
+  EXPECT[f // event] = e over rules of yours joining selected_study, never a
+  count: EXPECT[1 // active(l, s)] is the expected number of regions that a
+  study activates, and EXPECT_NORM[f // event] its mean knowing the event.
   EXPECT sums over all the named variables of its event that are not in the
   answer: project the others with exists(...) or write them _; it is a plain conjunct of a
   rule body, in a rule of its own when it is to be aggregated or negated.

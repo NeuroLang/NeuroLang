@@ -50,7 +50,6 @@ from . import (
 from .basic_representation import UnionOfConjunctiveQueries
 from .expression_processing import (
     extract_logic_atoms,
-    is_aggregation_predicate,
     is_aggregation_rule,
 )
 from .expressions import AggregationApplication, TranslateToLogic
@@ -351,7 +350,9 @@ class ChaseAggregationMixin:
                 isinstance(resolved_functor, Constant)
                 and callable(resolved_functor.value)
             ):
-                raise SymbolNotFoundError(f"Symbol not found {arg.functor}")
+                raise SymbolNotFoundError(
+                    f"Symbol not found {arg.functor.name}"
+                )
             fun = resolved_functor.value
             aggregation_args = arg.args[0].name
         else:
@@ -374,11 +375,3 @@ class ChaseAggregationMixin:
             ):
                 fun.__annotations__["return"] = fun_.__annotations__["return"]
         return aggregation_args, fun
-
-    def eliminate_already_computed(self, consequent, instance, substitutions):
-        if is_aggregation_predicate(consequent):
-            return substitutions
-
-        return super().eliminate_already_computed(
-            consequent, instance, substitutions
-        )
