@@ -1081,6 +1081,7 @@ def test_body_pipe_is_a_disjunction_not_a_condition(operator):
     "PROB[a(x) // b(x) {bar} c(x)] :- d(x)",
     "MARG[a(x) {bar} b(x)] :- d(x)",
     "PROB[a(x) {bar} b(x)] :- d(x)",
+    "PROB[a(x) {bar} b(x) // c(x)] :- d(x)",
     "ans(r) :- REL_RISK[a(x) {bar} b(x)] = r",
 ])
 @pytest.mark.parametrize("bar", ["|", "\N{LOGICAL OR}"])

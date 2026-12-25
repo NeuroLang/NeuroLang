@@ -112,7 +112,7 @@ IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule
 prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
-               | "PROB" "[" predicate PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
+               | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -694,8 +694,9 @@ class DatalogTransformer(Transformer):
     def bare_disjunction(self, ast):
         raise ParserError(
             "a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK "
-            "goes in parentheses, as in PROB[(a(x) | b(x))] = p; a condition "
-            "is written with //, as in PROB[a(x) // b(x)] = p",
+            "goes in parentheses in a rule body, as in "
+            "PROB[(a(x) | b(x))] = p, and is not supported in a rule head; a "
+            "condition is written with //, as in PROB[a(x) // b(x)] = p",
             line=ast[1].line, column=ast[1].column,
         )
 
