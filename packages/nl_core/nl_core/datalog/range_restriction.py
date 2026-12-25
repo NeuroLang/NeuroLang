@@ -112,7 +112,7 @@ def unsafe_negation_error(body, symbol_table=None, exempt=()):
         if isinstance(literal, Negation) and not (
             extract_logic_free_variables(literal) <= bound
         ):
-            return NegativeFormulaNotSafeRangeException(_renderer()(literal))
+            return NegativeFormulaNotSafeRangeException(datalog_renderer()(literal))
     return None
 
 
@@ -412,7 +412,7 @@ def _bound_variables(literals, symbol_table, exempt):
         bound |= {
             v for v in variables if v in symbol_table
             # a variable can have the name of a function or a predicate
-            and _function(v, symbol_table) is None and not isinstance(
+            and resolve_function(v, symbol_table) is None and not isinstance(
                 symbol_table[v], (Union, Constant[AbstractSet[Tuple]])
             )
         }
