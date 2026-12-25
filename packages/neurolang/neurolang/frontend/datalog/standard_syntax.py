@@ -125,7 +125,7 @@ constraint : body RIGHT_IMPLICATION head
 RIGHT_IMPLICATION : "-:" | "\N{RIGHTWARDS ARROW}"
 
 existential_predicate : exists "(" existential_body ")"
-?existential_body : arguments (";" | SUCH_THAT_WORD) body_literal ("," body_literal)*
+?existential_body : arguments (";" | SUCH_THAT_WORD) body
 SUCH_THAT_WORD : "st"
 
 ?head : head_predicate
@@ -810,18 +810,12 @@ class DatalogTransformer(Transformer):
         ))
 
     def existential_predicate(self, ast):
-        ast1 = ast[1].children
-        # Every predicate of the body: atoms and comparisons, but also
-        # negations and nested existentials, which are not function
-        # applications. The variables and the separator are left out.
-        exp = [i for i in ast1[1:] if isinstance(i, Expression)]
+        # exists(x, y; body) → [(x, y), body], with SUCH_THAT_WORD if written
+        variables, *_, exp = ast[1].children
+        if isinstance(exp, Conjunction) and len(exp.formulas) == 1:
+            exp = exp.formulas[0]
 
-        if len(exp) == 1:
-            exp = exp[0]
-        else:
-            exp = Conjunction(tuple(exp))
-
-        for arg in ast1[0]:
+        for arg in variables:
             exp = ExistentialPredicate(arg, exp)
 
         return exp

@@ -156,7 +156,8 @@ than ``|``, and parentheses group:
 
 stands for three rules, one per disjunct.  Each disjunct must bind the
 variables of the head, and those of its negated atoms.  ``a(x), b(x) | c(x)``
-is ``(a(x), b(x)) | c(x)``.  A comparison is a formula of its own, so that
+is ``(a(x), b(x)) | c(x)``, also in ``exists(x; a(x), b(x) | c(x))``.  A
+comparison is a formula of its own, so that
 values are alternatives of a variable::
 
     ans(i, t) :- cogat_term(i, t), (t == 'motor execution' | t == 'motor planning')

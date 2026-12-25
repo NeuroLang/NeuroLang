@@ -125,6 +125,9 @@ Unreleased
 - A query that simplifies away the variable of a quantifier in an
   inequality or a ``forall`` could fail with *Symbol should be a free
   variable on the predicate*.
+- The body of ``exists`` reads as that of a rule: a disjunction needs no
+  parentheses, ``exists(z; a(z), b(z) | c(z))``, and ``&`` is accepted; both
+  were syntax errors.
 - Error messages name what was written: an unknown aggregate by its name, an
   unsafe formula as Datalog text, and a predicate lost by a rewriting of the
   engine is reported as an internal error (``LostPredicateError``), not as an
