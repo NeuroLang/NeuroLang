@@ -2,7 +2,7 @@
 solvers give the probabilities of an enumeration of the possible worlds."""
 import operator
 from collections import Counter
-from itertools import product
+from itertools import combinations, product
 from math import prod
 from random import Random
 
@@ -11,7 +11,6 @@ import pytest
 from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 
-from neurolang import relational_algebra_provenance as rap
 from neurolang.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
@@ -32,14 +31,6 @@ LIFTED = {
         dalvi_suciu_lift.solve_marg_query,
     ),
 }
-
-
-@pytest.fixture
-def without_inclusion_exclusion(monkeypatch):
-    """Conjunctions are left to `conjunction_sharing_rows_plan`."""
-    monkeypatch.setitem(
-        config["PROBABILISTIC_SOLVER"], "max_expansion_terms", "1"
-    )
 
 
 @pytest.fixture
@@ -112,7 +103,7 @@ CHOSEN = {"chosen": [(g,) for g in GENES]}
 
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("genes", [GENES[:2], GENES])
-def test_all_of_the_events(genes, seed, without_inclusion_exclusion):
+def test_all_of_the_events(genes, seed):
     facts = _facts(seed, te=(DATASETS, GENES), dr=(DATASETS,))
     program = EVIDENCE + "ans(p) :- PROB[" + ", ".join(
         f"ev('{g}')" for g in genes
@@ -150,9 +141,7 @@ def test_at_least_k_of_the_events(k, seed):
         lambda world, t: sum(_tagged(world, g, t) for g in GENES[:2]) >= 2
     ),
 ])
-def test_events_of_each_answer(
-    event, holds, seed, without_inclusion_exclusion
-):
+def test_events_of_each_answer(event, holds, seed):
     """The events are grouped by the answer variable, which the shared rows
     have in one relation and not in the other."""
     facts = _facts(
@@ -179,9 +168,7 @@ def _tagged(world, gene, tag):
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_events_of_different_relations_with_other_variables(
-    seed, without_inclusion_exclusion
-):
+def test_events_of_different_relations_with_other_variables(seed):
     """Each event has its own relations, one with a variable projected, and
     the deterministic atom of the shared rows restricts the datasets."""
     facts = _facts(
@@ -267,25 +254,10 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     assert result == pytest.approx(expected)
 
 
-def test_small_conjunction_uses_inclusion_exclusion(
-    monkeypatch, inclusion_exclusion_sizes
-):
-    monkeypatch.delattr(rap, "SharedRowsProjection")
-    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
-    result = _solve(
-        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), ev('b')] = p."
-    )
-    expected = _enumerate(facts, lambda world: [()] * all(
-        _evidence(world, g) for g in GENES[:2]
-    ))
-    assert inclusion_exclusion_sizes == [2]
-    assert result == pytest.approx(expected)
-
-
 @pytest.mark.parametrize("seed", range(2))
 @pytest.mark.parametrize("n", range(2, 9))
 def test_all_of_n_events(n, seed, inclusion_exclusion_sizes):
-    """With the configured choice of the plan."""
+    """Without inclusion-exclusion, whatever their number."""
     genes = [f"g{i}" for i in range(n)]
     facts = _facts(seed, te=(DATASETS, genes), dr=(DATASETS,))
     result = _solve(facts, EVIDENCE + "ans(p) :- PROB[" + ", ".join(
@@ -294,56 +266,15 @@ def test_all_of_n_events(n, seed, inclusion_exclusion_sizes):
     expected = _enumerate(facts, lambda world: [()] * all(
         _evidence(world, g) for g in genes
     ))
-    assert bool(inclusion_exclusion_sizes) == (n < config.getint(
-        "PROBABILISTIC_SOLVER", "shared_rows_first_events_boolean"
-    ))
+    assert inclusion_exclusion_sizes == []
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
 
 
-@pytest.mark.parametrize("option, te, head, args", [
-    ("shared_rows_first_events_boolean", "te(d, g)", "p", ""),
-    ("shared_rows_first_events", "te(d, g, t)", "t, p", ", t"),
-])
-def test_shared_rows_are_tried_first_from_the_configured_number_of_events(
-    option, te, head, args, monkeypatch, inclusion_exclusion_sizes
-):
-    for name in (
-        "shared_rows_first_events", "shared_rows_first_events_boolean"
-    ):
-        monkeypatch.setitem(
-            config["PROBABILISTIC_SOLVER"], name,
-            "3" if name == option else "9"
-        )
-    facts = _facts(
-        0, te=(DATASETS, GENES) + (("t", "u"),) * bool(args), dr=(DATASETS,)
-    )
-    tags = [("t",), ("u",)] if args else [()]
-    for genes in (GENES[:2], GENES):
-        result = _solve(
-            facts, f"ev(g{args}) :- {te}, dr(d).\n"
-            f"ans({head}) :- PROB[" + ", ".join(
-                f"ev('{g}'{args})" for g in genes
-            ) + "] = p."
-        )
-        expected = _enumerate(facts, lambda world: [
-            tag for tag in tags
-            if all(_evidence(world, g, *tag) for g in genes)
-        ])
-        assert {t: p for t, p in result.items() if p} == pytest.approx(
-            expected
-        )
-    assert inclusion_exclusion_sizes == [2]
-
-
 def test_inclusion_exclusion_when_events_share_different_rows(
-    monkeypatch, inclusion_exclusion_sizes
+    inclusion_exclusion_sizes
 ):
     """The last two events also share `qr`, which the first does not have:
     the shared rows, tried first, decline."""
-    monkeypatch.setitem(
-        config["PROBABILISTIC_SOLVER"], "shared_rows_first_events_boolean",
-        "3"
-    )
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), qr=(DATASETS,))
     result = _solve(
         facts, EVIDENCE + "ans(p) :- PROB[ev('a'), exists(d; te(d, 'b'), "
@@ -359,13 +290,27 @@ def test_inclusion_exclusion_when_events_share_different_rows(
     assert result == pytest.approx(expected)
 
 
-def test_events_that_inclusion_exclusion_declines(monkeypatch):
-    """A normal form of a term of inclusion-exclusion, tried first on these
-    four events, is over `max_expansion_terms`."""
-    monkeypatch.setitem(
-        config["PROBABILISTIC_SOLVER"], "shared_rows_first_events_boolean",
-        "5"
+def test_inclusion_exclusion_when_planning_the_shared_rows_raises(
+    monkeypatch, inclusion_exclusion_sizes
+):
+    def decline(conjunction, symbol_table):
+        raise NonLiftableException("A part of the events is not lifted")
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift.core, "conjunction_sharing_rows_plan", decline
     )
+    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
+    result = _solve(
+        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), ev('b')] = p."
+    )
+    expected = _enumerate(facts, lambda world: [()] * all(
+        _evidence(world, g) for g in GENES[:2]
+    ))
+    assert inclusion_exclusion_sizes == [2]
+    assert result == pytest.approx(expected)
+
+
+def test_events_sharing_two_relations():
     genes = ("a", "b", "c", "e")
     facts = _facts(0, te=(DATASETS, genes), dr=(DATASETS,), rt=(DATASETS,))
     program = "ev(g) :- te(d, g), dr(d), rt(d).\n" + "ans(p) :- PROB[" + (
@@ -378,6 +323,131 @@ def test_events_that_inclusion_exclusion_declines(monkeypatch):
         ) for g in genes
     ))
     assert _solve(facts, program) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("merged", ["0", "3"])
+@pytest.mark.parametrize("event", [
+    "ev('a', t), ev('b', t), ev('c', t)", "COUNT(g) >= 2 | chosen(g), ev(g, t)"
+])
+def test_many_shared_rows(event, merged, monkeypatch):
+    """The rows of the answers, from 1 to 40 each, merged by pairs or added
+    one at a time, give the inclusion-exclusion on the sets of genes."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
+    )
+    random = Random(0)
+    dr = {d: random.uniform(.05, .2) for d in range(40)}
+    te = {
+        (d, g, t): random.uniform(.1, .9)
+        for t in (1, 2, 3, 7, 40) for d in range(t) for g in GENES
+        if d == 0 or random.random() < .8
+    }
+
+    def none_of(genes, t):
+        return prod(
+            1 - p * (1 - prod(1 - te.get((d, g, t), 0) for g in genes))
+            for d, p in dr.items()
+        )
+
+    def all_of(genes, t):
+        return sum(
+            (-1) ** r * none_of(part, t) for r in range(len(genes) + 1)
+            for part in combinations(genes, r)
+        )
+
+    def probability(t):
+        if event.startswith("ev"):
+            return all_of(GENES, t)
+        return sum(
+            all_of(pair, t) for pair in combinations(GENES, 2)
+        ) - 2 * all_of(GENES, t)
+
+    result = _solve(
+        {
+            "te": [(p,) + row for row, p in te.items()],
+            "dr": [(p, d) for d, p in dr.items()],
+        },
+        "ev(g, t) :- te(d, g, t), dr(d).\n"
+        f"ans(t, p) :- PROB[{event}] = p.", CHOSEN
+    )
+    assert result == pytest.approx(
+        {(t,): probability(t) for t in (1, 2, 3, 7, 40)}
+    )
+
+
+@pytest.mark.parametrize("merged", ["0", "4"])
+def test_answers_with_different_events(merged, monkeypatch):
+    """Each answer has its own genes among the four of all of them, one
+    answer having fewer than the two counted."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
+    )
+    random = Random(0)
+    dr = [(random.uniform(.1, .9), d) for d in DATASETS]
+    genes = [("a", "b"), ("c",), ("b", "c", "e"), ("a", "e")]
+    te = [
+        [(random.uniform(.1, .9), d, g) for g in own for d in DATASETS]
+        for own in genes
+    ]
+    # Enough answers for the 3 ** 4 rows of the plans that merging needs.
+    answers = range(44)
+    result = _solve(
+        {"te": [row + (t,) for t in answers for row in te[t % 4]], "dr": dr},
+        "ev(g, t) :- te(d, g, t), dr(d).\n"
+        "ans(t, p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g, t)] = p.",
+        {"chosen": [(g,) for g in "abce"]}
+    )
+    expected = [
+        _enumerate({"te": rows, "dr": dr}, lambda world: [()] * (
+            sum(_evidence(world, g) for g in own) >= 2
+        )).get((), 0)
+        for own, rows in zip(genes, te)
+    ]
+    assert {t: result.get((t,), 0) for t in answers} == pytest.approx(
+        {t: expected[t % 4] for t in answers}
+    )
+
+
+@pytest.mark.parametrize("merged", ["0", "2"])
+def test_repeated_facts(merged, monkeypatch):
+    """A shared row given two probabilities keeps the result it had when
+    inclusion-exclusion planned these two events, and when the rows were
+    added one at a time. Weighted model counting, which takes the row once,
+    gives 0.51576: the lifted solvers differ from it on repeated facts, with
+    or without shared rows."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
+    )
+    answers = (1, 2, 3)
+    facts = {
+        "r": [(.5, 1), (.4, 1), (.3, 2)],
+        "e": [
+            (p, d, g, t)
+            for p, d, g in ((.9, 1, "a"), (.8, 1, "b"), (.7, 2, "a"))
+            for t in answers
+        ],
+    }
+    result = _solve(
+        facts, "u(g, t) :- e(d, g, t), r(d).\n"
+        "ans(t, p) :- PROB[u('a', t), u('b', t)] = p."
+    )
+    assert result == pytest.approx({(t,): 0.5588832 for t in answers})
+
+
+@pytest.mark.parametrize("probability, gene", [
+    (1.0000000000000002, "b"), (1., None)
+])
+def test_probability_rounded_above_one_or_null_event(probability, gene):
+    facts = {
+        "te": [(probability, "d1", "a"), (.5, "d1", gene)],
+        "dr": [(.5, "d1")]
+    }
+    result = _solve(
+        facts, EVIDENCE +
+        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        {"chosen": [("a",), (gene,)]}
+    )
+    assert result == {(): pytest.approx(.25)}
 
 
 def test_declined_above_the_configured_number_of_events(monkeypatch):

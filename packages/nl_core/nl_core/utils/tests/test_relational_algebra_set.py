@@ -1,5 +1,6 @@
 import operator
 from typing import AbstractSet, Tuple
+import numpy
 import pandas as pd
 import pytest
 
@@ -9,6 +10,7 @@ from nl_expr.exceptions import (
 )
 
 from ..relational_algebra_set import (
+    GroupsFunction,
     RelationalAlgebraColumnInt,
     RelationalAlgebraColumnStr,
     pandas,
@@ -1233,6 +1235,25 @@ def test_aggregate(ra_module):
     )
 
     assert new_set == expected_op3
+
+
+def test_aggregate_by_a_function_of_the_groups(ra_module):
+    """The numbers of the groups are in the order of the result's rows."""
+    ras = ra_module.NamedRelationalAlgebraFrozenSet(
+        ("x", "y", "z"), [("b", 1, 2), ("a", 3, 4), ("b", 5, 6), ("c", 0, 9)]
+    )
+    dot = GroupsFunction(lambda rows, groups: numpy.bincount(
+        numpy.broadcast_to(groups, len(rows["y"])),
+        numpy.multiply(rows["y"], rows["z"])
+    ))
+    assert ras.aggregate(["x"], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(
+            ("x", "p"), [("a", 12.), ("b", 32.), ("c", 0.)]
+        )
+    )
+    assert ras.aggregate([], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(("p",), [(44.,)])
+    )
 
 
 def test_aggregate_with_duplicates(ra_module):

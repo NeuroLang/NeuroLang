@@ -1017,11 +1017,11 @@ Unreleased
 
 - The probability that all of ``n`` events sharing uncertain rows hold is now
   planned by conditioning on these rows before inclusion–exclusion, whose
-  :math:`2^n - 1` terms make it slower as ``n`` grows, from
-  ``[PROBABILISTIC_SOLVER] shared_rows_first_events`` events, or
-  ``shared_rows_first_events_boolean`` when they have no free variable. With
-  fewer events, inclusion–exclusion is still tried first, as it is faster on
-  many answers or shared rows. The probabilities are the same.
+  :math:`2^n - 1` terms are slower: 1.1 s rather than 42 s for 6 events and
+  100,000 answers. Many shared rows of few events, at most
+  ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
+  operations. The probabilities are the same. With the Polars backend,
+  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

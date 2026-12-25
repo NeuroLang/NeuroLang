@@ -2004,6 +2004,9 @@ class _AggRowProxy:
             self._values[k] = v
             setattr(self, k, v)
 
+    def __getitem__(self, key):
+        return self._values[key]
+
     def __repr__(self):
         return f"_AggRowProxy({self._values})"
 

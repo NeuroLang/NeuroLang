@@ -22,10 +22,7 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from nl_expr.logic.expression_processing import (
-    extract_logic_atoms,
-    extract_logic_free_variables,
-)
+from nl_expr.logic.expression_processing import extract_logic_atoms
 from nl_expr.logic.transformations import (
     convert_to_pnf_with_dnf_matrix,
     standardise_apart,
@@ -473,42 +470,21 @@ def dalvi_suciu_lift(rule, symbol_table):
 
 
 def _conjunction_plan(conjunction, symbol_table):
-    """Plan of a conjunction of clauses by inclusion-exclusion or by
-    conditioning on the rows the clauses share. Inclusion-exclusion, which
-    grows exponentially with the clauses, is tried first, or last from a
-    configured number of them; it is left out when its terms exceed
-    max_expansion_terms or the clauses have different free variables.
-    Return the first pure plan; without one, raise the last
-    `NonLiftableException`, or else return the impure plan or None."""
-    formulas = conjunction.formulas
-    planners = [
-        _package.inclusion_exclusion_conjunction, conjunction_sharing_rows_plan
-    ]
-    if not (
-        2 ** len(formulas) - 1 <= config.getint(
+    """Plan of a conjunction of clauses conditioning on the rows its clauses
+    share, or else by inclusion-exclusion, which grows exponentially with
+    the clauses, or None."""
+    try:
+        plan = conjunction_sharing_rows_plan(conjunction, symbol_table)
+    except NonLiftableException:
+        plan = None
+    if (
+        plan is None and
+        2 ** len(conjunction.formulas) - 1 <= config.getint(
             "PROBABILISTIC_SOLVER", "max_expansion_terms"
         ) and
-        _have_the_same_free_variables(formulas)
+        _have_the_same_free_variables(conjunction.formulas)
     ):
-        del planners[0]
-    elif len(formulas) >= config.getint(
-        "PROBABILISTIC_SOLVER",
-        "shared_rows_first_events"
-        if extract_logic_free_variables(conjunction)
-        else "shared_rows_first_events_boolean"
-    ):
-        planners.reverse()
-    impure = declined = None
-    for planner in planners:
-        try:
-            plan = planner(conjunction, symbol_table)
-        except NonLiftableException as exception:
-            declined = exception
-        else:
-            if plan is not None:
-                if _package.is_pure_lifted_plan(plan):
-                    return plan
-                impure = plan
-    if declined is not None:
-        raise declined
-    return impure
+        plan = _package.inclusion_exclusion_conjunction(
+            conjunction, symbol_table
+        )
+    return plan
