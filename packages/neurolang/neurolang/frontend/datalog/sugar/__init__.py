@@ -509,8 +509,7 @@ def count_groups(x, event, known, outside):
         raise NeuroLangFrontendException(
             "the variables of what is known are those of the groups: "
             f"{sorted(v.name for v in known_free & ({x} | projected))}"
-            " are projected or counted by the event. Give those of what is "
-            "known another name."
+            " are projected or counted by the event"
         )
     return group, projected
 

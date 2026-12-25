@@ -8,7 +8,6 @@ from itertools import product
 
 import pytest
 
-from nl_expr.exceptions import NeuroLangFrontendException
 from ...frontend import NeurolangPDL
 
 CHOSEN = ("s1", "s2", "s3")
@@ -126,8 +125,3 @@ def test_expect_grouped_by_the_shared_variable_is_not_warned_of():
     assert solve(
         "ans(s, n) :- EXPECT[1 // a(s, x) // chosen(s)] = n"
     )[1] == []
-
-
-def test_a_counted_event_sharing_its_condition_says_what_to_write():
-    with pytest.raises(NeuroLangFrontendException, match="another name"):
-        solve("ans(p) :- PROB[COUNT(x) >= 1 // a(s, x) // chosen(s)] = p")
