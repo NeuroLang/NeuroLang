@@ -5,8 +5,8 @@ from ..expression_walker import (
     ExpressionWalker,
     IdentityWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
     ReplaceSymbolWalker,
+    ReplaceVariables,
     add_match
 )
 from ..logic.expression_processing import (
@@ -338,9 +338,7 @@ class FactorQuantifiersMixin(PatternWalker):
         for f in expression.formulas:
             while isinstance(f, Quantifier):
                 if f.head in variables:
-                    f = ReplaceSymbolWalker(
-                        {f.head: Symbol[f.type].fresh()}
-                    ).walk(f)
+                    f = ReplaceVariables({f.head: f.head.fresh()}).walk(f)
                 variables.add(f.head)
                 quantifiers.append(f)
                 f = f.body
@@ -456,7 +454,7 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
         if head in self.free_variables:
             new_head = head.fresh()
             new_body = (
-                ReplaceExpressionWalker({expression.head: new_head})
+                ReplaceVariables({expression.head: new_head})
                 .walk(expression.body)
             )
             head = new_head
@@ -890,7 +888,7 @@ class StandardiseApart(PatternWalker):
         body = self.walk(expression.body)
         fresh = expression.head.fresh()
         return expression.apply(
-            fresh, ReplaceExpressionWalker({expression.head: fresh}).walk(body)
+            fresh, ReplaceVariables({expression.head: fresh}).walk(body)
         )
 
     @add_match(NaryLogicOperator)
