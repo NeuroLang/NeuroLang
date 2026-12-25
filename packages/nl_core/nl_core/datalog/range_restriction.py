@@ -40,6 +40,7 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import MoveNegationsToAtoms
+from nl_expr.utils.various import TUPLE_BUILDERS
 
 _ATOM, _DEFINITION, _FILTER = "atom", "definition", "filter"
 
@@ -520,6 +521,7 @@ def _is_named_function(application):
     function = application.functor.value
     return (
         callable(function)
+        and function not in TUPLE_BUILDERS
         and hasattr(function, "__name__")
         and getattr(function, "__module__", None) not in (
             "operator", "_operator"

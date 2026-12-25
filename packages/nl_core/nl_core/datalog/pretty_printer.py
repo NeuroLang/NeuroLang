@@ -19,6 +19,7 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
+from nl_expr.utils.various import TUPLE_BUILDERS
 from .aggregation import BuiltinAggregationMixin
 from .expressions import Implication
 from .magic_sets import AdornedSymbol
@@ -40,19 +41,30 @@ from ..probabilistic.expressions import (
 from ..relational_algebra.relational_algebra import OPERATOR_STRING
 
 # Binary operators that should be printed infix.
-# Maps operator function → display symbol.
+# Maps operator function → display symbol and how tightly it binds.
 _INFIX_OPS = {
-    _operator.eq: "=",
-    _operator.ne: "\u2260",
-    _operator.lt: "<",
-    _operator.le: "\u2264",
-    _operator.gt: ">",
-    _operator.ge: "\u2265",
-    _operator.add: "+",
-    _operator.sub: "\u2212",
-    _operator.mul: "\u00d7",
-    _operator.truediv: "\u00f7",
+    _operator.eq: ("=", 0),
+    _operator.ne: ("\u2260", 0),
+    _operator.lt: ("<", 0),
+    _operator.le: ("\u2264", 0),
+    _operator.gt: (">", 0),
+    _operator.ge: ("\u2265", 0),
+    _operator.add: ("+", 1),
+    _operator.sub: ("\u2212", 1),
+    _operator.mul: ("\u00d7", 2),
+    _operator.truediv: ("\u00f7", 2),
+    _operator.pow: ("**", 3),
 }
+
+
+def _is_infix(expr) -> bool:
+    return (
+        isinstance(expr, FunctionApplication)
+        and isinstance(expr.functor, Constant)
+        and callable(expr.functor.value)
+        and expr.functor.value in _INFIX_OPS
+        and len(expr.args) == 2
+    )
 
 
 class DatalogPrettyPrinter(PatternWalker):
@@ -120,17 +132,31 @@ class DatalogPrettyPrinter(PatternWalker):
     def format_count(self, expr: FunctionApplication) -> str:
         return f"COUNT({', '.join(self._format_arg(a) for a in expr.args)})"
 
+    @add_match(FunctionApplication(Constant, ...), _is_infix)
+    def format_infix(self, expr: FunctionApplication) -> str:
+        symbol, binding = _INFIX_OPS[expr.functor.value]
+        left, right = expr.args
+        # Operators group to the left and comparisons do not chain.
+        left = self._walk_term(left, max(binding, 1))
+        right = self._walk_term(right, binding + 1)
+        return f"{left} {symbol} {right}"
+
+    def _walk_term(self, expr, binding) -> str:
+        # An operand binding more loosely than *binding* is parenthesised.
+        formatted = self.walk(expr)
+        if _is_infix(expr) and _INFIX_OPS[expr.functor.value][1] < binding:
+            return f"({formatted})"
+        return formatted
+
+    @add_match(
+        FunctionApplication(Constant, ...),
+        lambda expr: expr.functor.value in TUPLE_BUILDERS,
+    )
+    def format_tuple(self, expr: FunctionApplication) -> str:
+        return self._format_arg(expr.args)
+
     @add_match(FunctionApplication)
     def format_fa(self, expr: FunctionApplication) -> str:
-        if (
-            isinstance(expr.functor, Constant)
-            and callable(expr.functor.value)
-            and expr.functor.value in _INFIX_OPS
-            and len(expr.args) == 2
-        ):
-            left = self.walk(expr.args[0])
-            right = self.walk(expr.args[1])
-            return f"{left} {_INFIX_OPS[expr.functor.value]} {right}"
         args = ", ".join(self._format_arg(a) for a in expr.args)
         return f"{self.walk(expr.functor)}({args})"
 
