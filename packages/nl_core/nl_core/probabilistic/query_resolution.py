@@ -12,6 +12,7 @@ from ..datalog.expression_processing import (
     reachable_code,
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
+from ..datalog.range_restriction import check_range_restriction
 from nl_expr.config import config
 from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
@@ -327,6 +328,8 @@ def solve_within_language_prob_query(
     if isinstance(rule.antecedent, Condition):
         provset = marg_prob_solver(query, cpl)
     else:
+        # magic sets gave the rule the values that its callers bind
+        check_range_restriction(query, cpl.symbol_table, query=True)
         provset = succ_prob_solver(query, cpl)
         adornment = getattr(rule.consequent.functor, "adornment", None)
         if adornment == CONDITION_ADORNMENT:
