@@ -3023,7 +3023,7 @@ def _some_s(world, x):
     ("ans(u, PROB) :- e('b', 'b', u), k(s), ~n(s, u)",
      lambda w: {(z,) for x, y, z in w["e"]
                 if x == y == "b" and _some_s(w, z)}),
-    ("ans(x, p) :- PROB[COUNT(s) >= 2 | t(x), k(s), ~n(s, x)] = p",
+    ("ans(x, p) :- PROB[COUNT(s) >= 2 // t(x), k(s), ~n(s, x)] = p",
      lambda w: {(x,) for (x,) in w["t"]
                 if sum((s, x) not in w["n"] for (s,) in w["k"]) >= 2}),
 ])
