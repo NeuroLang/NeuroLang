@@ -182,6 +182,20 @@ def empty_succ_answer(query):
     )
 
 
+def certain_succ_answer():
+    """The SUCC answer of a query true in every possible world: the empty
+    tuple, with probability 1."""
+    probability_column = Symbol.fresh().name
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet(
+                (probability_column,), [(1.0,)]
+            )
+        ),
+        str2columnstr_constant(probability_column),
+    )
+
+
 class QueryBasedProbFactToDetRule(PatternWalker):
     """
     Translate a query-based probabilistic fact to two rules. A deterministic

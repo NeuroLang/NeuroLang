@@ -5,13 +5,14 @@ from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
     extract_logic_predicates,
+    is_existential_conjunct,
 )
-from nl_expr.logic.transformations import convert_to_pnf_with_dnf_matrix
+from nl_expr.logic.transformations import convert_to_pnf
 from ..expression_processing import is_builtin, is_comparison
 from ..probabilistic_ra_utils import is_atom_a_deterministic_relation
 from ..transforms import convert_rule_to_ucq
 
-from .helpers import RTO, _is_existential_conjunct
+from .helpers import RTO
 
 
 def _fails_the_checks(flat_query, shattered_query, symbol_table):
@@ -39,7 +40,7 @@ def _verify_that_the_query_has_no_builtins(shattered_query, cpl_program):
     if any(
         is_builtin(atom, known_builtins=cpl_program.builtins()) and not (
             is_comparison(atom) and (
-                _is_existential_conjunct(formula) or formula == atom
+                is_existential_conjunct(formula) or formula == atom
             )
         )
         for formula in formulas
@@ -55,7 +56,7 @@ def _verify_that_the_query_is_unate(query, symbol_table):
     negative_relational_symbols = set()
 
     query = convert_rule_to_ucq(query)
-    query = convert_to_pnf_with_dnf_matrix(query)
+    query = convert_to_pnf(query)
     for predicate in extract_logic_predicates(query):
         if isinstance(predicate, Negation):
             atom = predicate.formula
@@ -79,7 +80,7 @@ def _verify_that_the_query_is_unate(query, symbol_table):
 
 def _verify_that_the_query_has_one_quantifier(query):
     query = convert_rule_to_ucq(query)
-    query = convert_to_pnf_with_dnf_matrix(query)
+    query = convert_to_pnf(query)
     if not isinstance(query, Quantifier):
         return
 

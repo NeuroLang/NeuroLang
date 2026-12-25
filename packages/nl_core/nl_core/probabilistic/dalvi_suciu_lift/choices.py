@@ -23,13 +23,18 @@ from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
+    union_has_the_same_columns,
 )
-from nl_expr.logic.transformations import CollapseConjunctions
+from nl_expr.logic.transformations import (
+    CollapseConjunctions,
+    existential_variables_and_body,
+)
 from ...relational_algebra import (
     ExtendedProjection,
     FunctionApplicationListMember,
     Materialise,
     Projection,
+    Selection,
     int2columnint_constant,
     str2columnstr_constant,
 )
@@ -46,11 +51,7 @@ from ..expression_processing import are_exclusive
 
 from .. import dalvi_suciu_lift as _package
 from .connected_components import connected_components
-from .helpers import (
-    RTO,
-    _existential_variables_and_body,
-    _union_has_the_same_columns,
-)
+from .helpers import RTO
 
 
 def _exclusive_disjuncts_plan(disjunction, symbol_table):
@@ -78,7 +79,7 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
     atoms = [
         [
             atom for atom in ExtractConjunctAtoms().walk(
-                _existential_variables_and_body(disjunct)[1]
+                existential_variables_and_body(disjunct)[1]
             )
             if is_atom_a_probabilistic_choice_relation(
                 atom, symbol_table
@@ -90,7 +91,7 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         [not are_exclusive(first, second) for second in atoms]
         for first in atoms
     ]))
-    if len(groups) < 2 or not _union_has_the_same_columns(disjunction):
+    if len(groups) < 2 or not union_has_the_same_columns(disjunction):
         return None
     attributes = tuple(
         str2columnstr_constant(v.name)
@@ -120,7 +121,7 @@ def _materialised_atom(formula, columns, symbol_table):
     of the tuples of `formula`, its relations being replaced by their
     tuples, or None if one of them is not known as a set."""
     relations = {
-        atom.functor: _tuples_of(atom, symbol_table)
+        atom.functor: _tuples_of(atom.functor, symbol_table)
         for atom in extract_logic_atoms(formula)
         if isinstance(atom.functor, Symbol)
     }
@@ -134,10 +135,18 @@ def _materialised_atom(formula, columns, symbol_table):
     return functor(*columns)
 
 
-def _tuples_of(atom, symbol_table):
-    """The set of the tuples of an atom, without their probabilities, or
+def _tuples_of(relation, symbol_table):
+    """The set of the tuples of a relation, without their probabilities, or
     None if it is not known as a set."""
-    entry = symbol_table[atom.functor]
+    entry = relation
+    if isinstance(relation, Symbol):
+        entry = symbol_table[relation]
+    if isinstance(entry, (Projection, Selection)):
+        # Shattering and ranking select rows and columns of another relation.
+        tuples = _tuples_of(entry.relation, symbol_table)
+        return None if tuples is None else entry.apply(
+            tuples, entry.unapply()[1]
+        )
     relation = entry.relation
     if isinstance(relation, Symbol):
         relation = symbol_table[relation]
@@ -151,7 +160,8 @@ def _tuples_of(atom, symbol_table):
         entry.probability_column == int2columnint_constant(0)
     ):
         return Projection(relation, tuple(
-            int2columnint_constant(i) for i in range(1, len(atom.args) + 1)
+            int2columnint_constant(i)
+            for i in range(1, relation.value.arity)
         ))
     return None
 
