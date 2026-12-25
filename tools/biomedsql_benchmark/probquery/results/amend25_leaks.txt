@@ -1,0 +1,22 @@
+# Written by amend25_leaks.py
+
+## amend25/prompts_new.txt
+1. names of the dataset in the language part: none (concepts asked about: none)
+2. SQL prompt: five words in a row of a question: none; reference answers: none
+2. language part: five words in a row of a question: none; reference answers: none
+2. dataset part: five words in a row of a question: none; reference answers: none
+3. language part: 38 constructs, with the form of a question: PROB[a(s, x) // chosen(s), c(s)]; PROB[COUNT(x) >= 2 // chosen(s), c(s), a(s, x) // chosen(t), c(t)]; EXPECT[COUNT(x) // chosen(s), c(s), a(s, x) // chosen(t), c(t)]
+3. dataset part: 7 constructs, with the form of a question: none
+
+## amend25/prompts_parts.txt
+1. names of the dataset in the language part: language (concepts asked about: none)
+2. SQL prompt: five words in a row of a question: none; reference answers: none
+2. language part: five words in a row of a question: none; reference answers: none
+2. dataset part: five words in a row of a question: none; reference answers: none
+3. language part: 42 constructs, with the form of a question: none
+3. dataset part: 0 constructs, with the form of a question: none
+
+4. sample row value 'VisCent': asked in reverse-n7
+4. sample row value 'cognitive control': asked in no question
+4. sample row value 'left visual cortex': asked in no question
+4. sample row value 'working memory': asked in no question

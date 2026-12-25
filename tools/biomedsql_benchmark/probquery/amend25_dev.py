@@ -9,7 +9,8 @@ H = Path(__file__).resolve().parent
 gold = json.load(open(H / "gold_n4.json"))
 lines = ["# Amendment 25, written by amend25_dev.py: 24 development questions, one run, not a result"]
 for arm, f, name in (("s1e", "S1", "SQL"), ("s1ep", "S1", "SQL with the advice"), ("qg", "S2", "NeuroLang, old"),
-                     ("qgp", "S2", "NeuroLang, new guidance and warnings")):
+                     ("qgp", "S2", "NeuroLang, first new version, with the three examples removed since, not scored"),
+                     ("qgt", "S2", "NeuroLang, guidance in two parts, warnings and corrections")):
     rs = [json.loads(x) for x in open(H / f"results/qwen38-27b-ilaas-a25-{arm}/dev/{f}.jsonl")]
     ok = [r["id"] for r in rs if close(r.get("answer"), gold[r["id"]]["gold"])]
     none = [r["id"] for r in rs if r.get("answer") is None]

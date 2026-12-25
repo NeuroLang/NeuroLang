@@ -1803,3 +1803,38 @@ others, on other tables, would be needed to confirm the result.
 
 Qwen is billed 0 USD. Sonnet costs about 27.32 USD, capped at 35 USD, for one run of two arms. The estimates are in `results/amend25_plan.txt`,
 written by `amend25_plan.py`.
+
+### Change of 2026-12-26, before any scored call: guidance in two parts, checked for leaks
+
+Asked for by the user after the development questions were run once and before any of the 96 scored questions. Where it differs, this section
+replaces the text above.
+
+**The issue.** To test the language, the guidance must teach the language and give away nothing of the questions. However,
+the new reference had three examples with the form of a whole question type: a probability, a count of at least two and an
+expected number, each for a chosen element of which something is known. The text above declared two of them. Hence the
+three are removed, and with them the full forms that the warnings proposed.
+
+**Two parts.** The guidance of arm QG+ is now in two parts.
+
+1. *Language and engine*: the assistant's syntax reference, now without any example from neuroscience, and the general rules on
+   `PROB` and `EXPECT` of the earlier amendments. The rule on the chosen element is said in words, with
+   `PROB[a(s, x) // chosen(s)]` as its only example.
+2. *Dataset*: the relations, what is uncertain in them, the names, and the form of the answer. It is the text of the SQL
+   arms, with their words for tables replaced by those for relations.
+
+**Leak check.** `amend25_leaks.py` reads the prompts and writes `results/amend25_leaks.txt`. It searches the language part for
+the relations, concepts, areas and networks of the dataset, every part for five words in a row of a question and for reference answers, and
+the examples for the form of a question type. It finds the three examples above in the first version. In the
+present one it finds only the word "language", which is also the name of a concept that no question names. All arms also read two sample rows of each table; the questions that name one of their values are listed there.
+
+**Engine.** Counts and expected numbers needed the last two of these examples because the engine refused the direct program. Hence the
+new engine also has two corrections, made after reading the failures of the old questions: a count can share its
+element with what is known, NeuroLang pull request 1836, and an event with the absence of another one is computed when a
+certain relation restricts the element, NeuroLang pull request 1837, commit e0e08bf17. The engine of QG is unchanged. QG+ minus QG therefore
+measures the guidance, the warnings and the two corrections together.
+
+**Runs.** The development questions are run again for QG+ alone, arm `qgt`; the first version, arm `qgp`, is kept in
+`results/` and is not scored. The scored runs, the readings and the stop rule are those above, with `qgt` as QG+.
+
+**Limit.** The rule on the chosen element was written after reading failures on questions of eight of the twelve types. The check
+finds text that gives a question away, not this choice of what to teach. Hence the four new types are read apart, as above.

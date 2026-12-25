@@ -18,7 +18,7 @@ H = Path(__file__).resolve().parent
 import engine  # noqa: E402
 engine.columns = dict    # table names count only for the constants (IS), which are not read here
 ARMS = {"s1e": ("S1", "SQL"), "s1ep": ("S1", "SQL with the advice"), "qg": ("S2", "NeuroLang, old"),
-        "qgp": ("S2", "NeuroLang, new guidance and warnings")}
+        "qgt": ("S2", "NeuroLang, new guidance, warnings and corrections")}
 NEW = ("either", "three", "giventwo", "twoconcepts")
 WARNED = ("holds in every possible world", "is summed by EXPECT", "are summed by EXPECT")
 qs = {q["id"]: q for q in json.load(open(H / "questions_n4.json")) if q["split"] == "scored"}
@@ -90,14 +90,14 @@ for a, (_, name) in ARMS.items():
     P(f"  final programs with a probability rule by hand: {sum(x['m5'] > 0 for x in m if x)} of {sum(map(bool, m))}")
     P(f"  per question: {np.mean([r.get('seconds', 900) for r in flat]):.0f} s, {np.mean([r['steps'] for r in flat]):.1f} replies; "
       f"billed {sum(r['usage'].get('cost') or 0 for r in flat):.2f} USD")
-for title, x, y in (("Primary 1, new NeuroLang minus old", "qgp", "qg"), ("Primary 2, new NeuroLang minus SQL with the advice", "qgp", "s1ep"),
+for title, x, y in (("Primary 1, new NeuroLang minus old", "qgt", "qg"), ("Primary 2, new NeuroLang minus SQL with the advice", "qgt", "s1ep"),
                     ("Secondary, SQL with the advice minus SQL", "s1ep", "s1e")):
     d = (R[x] - R[y]).mean(0)
     t = ci(d)
     P(f"{title}: right {show(t)}" + (": higher" if t[1] > 0 else ": lower" if t[2] < 0 else
-                                     ": as accurate" if t[1] > -0.05 and x == "qgp" and y == "s1ep" else ": not settled"))
+                                     ": as accurate" if t[1] > -0.05 and x == "qgt" and y == "s1ep" else ": not settled"))
     P(f"  eight known types {show(ci(d, ~new))}; four new types {show(ci(d, new))}; wrong number {show(ci((S[x] - S[y]).mean(0)))}")
-w = [r for rs in recs["qgp"] for r in rs if any(map(warned, r.get("log") or []))]
+w = [r for rs in recs["qgt"] for r in rs if any(map(warned, r.get("log") or []))]
 last = [[s for s in r["log"] if s["tool"] == "run_query"][-1] for r in w]
 P(f"Warnings, new NeuroLang: shown in {len(w)} of {3 * len(ids)} records; the last query run is no longer warned of in "
   f"{sum(not warned(s) for s in last)}, of which {sum(right(r) for r, s in zip(w, last) if not warned(s))} are right")
@@ -105,4 +105,4 @@ P(f"Warnings, new NeuroLang: shown in {len(w)} of {3 * len(ids)} records; the la
 (H / "results/amend25_wrong.txt").write_text("\n\n".join(
     f"## {a} run {k} {r['id']} ({cause(r)}): answer {r.get('answer')}, reference {gold[r['id']]['gold']:.6g}\n{qs[r['id']]['question']}\n"
     f"{(r.get('final_query') or r.get('query') or '').strip()}\n{r.get('error') or ''}".strip()
-    for a in ("qgp", "s1ep") for k, rs in enumerate(recs[a], 1) for r in rs if not right(r)) + "\n")
+    for a in ("qgt", "s1ep") for k, rs in enumerate(recs[a], 1) for r in rs if not right(r)) + "\n")
