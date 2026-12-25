@@ -46,7 +46,6 @@ Unreleased
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
-- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
