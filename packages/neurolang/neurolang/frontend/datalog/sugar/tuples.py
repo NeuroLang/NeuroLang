@@ -17,6 +17,7 @@ from operator import contains, eq, floordiv
 from typing import Any
 
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expressions import is_literal, tuple_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -45,11 +46,6 @@ from nl_expr.utils.various import as_tuple
 
 EQ = Constant(eq)
 CONTAINS = Constant(contains)
-
-
-def tuple_literal(*elements):
-    """The tuple of *elements*, as it is written in a rule."""
-    return elements
 
 
 def columnwise(function):
@@ -106,15 +102,6 @@ def tuple_term(elements):
     if all(isinstance(e, Constant) for e in elements):
         return Constant(tuple(elements))
     return Constant(tuple_literal)(*elements)
-
-
-def is_literal(term):
-    """Whether *term* is a tuple as it is written in a rule."""
-    return (
-        isinstance(term, FunctionApplication)
-        and isinstance(term.functor, Constant)
-        and term.functor.value is tuple_literal
-    )
 
 
 def holds_literals(expression):
