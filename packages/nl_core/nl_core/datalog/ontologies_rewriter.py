@@ -10,7 +10,6 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
-    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import FunctionApplication, Symbol
@@ -181,10 +180,8 @@ class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
 
 
 def _arguments(formula):
-    """The arguments of an atom, the variables of a negated one."""
-    return getattr(formula, "args", None) or extract_logic_free_variables(
-        formula
-    )
+    """The arguments of an atom, the symbols of a negated one."""
+    return getattr(formula, "args", formula._symbols)
 
 
 def _existential_variables(sigma):
@@ -521,7 +518,7 @@ class OntologyRewriter:
         return self._dead_atoms(
             [(f.functor, f.args) for f in formulas if hasattr(f, "functor")],
             [f for f in formulas if not hasattr(f, "functor")],
-            extract_logic_free_variables(q.consequent),
+            q.consequent._symbols,
         )
 
     def _dead_atoms(self, atoms, others, distinguished):
@@ -536,10 +533,7 @@ class OntologyRewriter:
                 if (
                     isinstance(term, Constant)
                     or term in distinguished
-                    or any(
-                        term in extract_logic_free_variables(f)
-                        for f in others
-                    )
+                    or any(term in f._symbols for f in others)
                 ):
                     return True
                 if any(
@@ -604,8 +598,7 @@ class OntologyRewriter:
         key = id(q)
         cached = self._occurrences_cache.get(key)
         if cached is None or cached[0] is not q:
-            occurrences = {}
-            blocked = set(extract_logic_free_variables(q.consequent))
+            occurrences, blocked = {}, set(q.consequent._symbols)
             for f in getattr(q.antecedent, "formulas", (q.antecedent,)):
                 if hasattr(f, "functor"):
                     for k, arg in enumerate(f.args):
@@ -613,7 +606,7 @@ class OntologyRewriter:
                             (f, f.functor, k)
                         )
                 else:
-                    blocked |= extract_logic_free_variables(f)
+                    blocked |= f._symbols
             cached = self._occurrences_cache[key] = (
                 q, occurrences, blocked
             )
@@ -645,9 +638,7 @@ class OntologyRewriter:
             for atom in body
         ]
         others = [f for f in formulas if not hasattr(f, "functor")]
-        return self._dead_atoms(
-            atoms, others, extract_logic_free_variables(q.consequent)
-        )
+        return self._dead_atoms(atoms, others, q.consequent._symbols)
 
     def _null_positions(self, functor):
         """The positions of the existential of every constraint deriving
@@ -789,8 +780,8 @@ class OntologyRewriter:
         unified = self._full_unification(S) if len(S) > 1 else None
         if unified is None:
             return []
-        q = ReplaceVariables({
-            arg: u
+        q = ReplaceSymbolWalker({
+            arg.name: u
             for atom in S for arg, u in zip(atom.args, unified.args)
             if isinstance(arg, Symbol) and arg != u
         }).walk(q0)
@@ -930,7 +921,7 @@ class OntologyRewriter:
         )
 
     def _is_distinguished(self, var, q):
-        return var in extract_logic_free_variables(q.consequent)
+        return var in q.consequent._symbols
 
     def _is_shared(self, a, q):
         """Whether ``a`` occurs more than once in ``q``, whose body counts as
@@ -949,7 +940,7 @@ class OntologyRewriter:
         a, renamed = self._replace(sigma.antecedent, index, renamed)
         b, renamed = self._replace(sigma.consequent, index, renamed)
         sus = {**a, **b}
-        sigma = ReplaceVariables(sus).walk(sigma)
+        sigma = ReplaceSymbolWalker(sus).walk(sigma)
 
         return sigma
 
@@ -979,8 +970,8 @@ class OntologyRewriter:
                 if value not in qS[0]:
                     break
                 value = qS[0][value]
-            substitution[symbol] = value
-        q = ReplaceVariables(substitution).walk(Implication(
+            substitution[symbol.name] = value
+        q = ReplaceSymbolWalker(substitution).walk(Implication(
             q.consequent,
             ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))

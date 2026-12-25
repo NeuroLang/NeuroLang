@@ -21,7 +21,6 @@ from nl_expr.config import config
 from nl_expr.exceptions import NotRankedException
 from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
-    ReplaceVariables,
     add_match,
     expression_iterator,
 )
@@ -210,7 +209,7 @@ def rank_query(query, symbol_table):
     for order in _weak_orders(sorted(variables, key=lambda v: v.name)):
         substitution, ranks = _order_substitution(order, canonical)
         disjunct = RankAtoms(positions, ranks, relations, symbol_table).walk(
-            ReplaceVariables(substitution).walk(matrix)
+            ReplaceExpressionWalker(substitution).walk(matrix)
         )
         if disjunct != FALSE:
             disjuncts.append(disjunct)

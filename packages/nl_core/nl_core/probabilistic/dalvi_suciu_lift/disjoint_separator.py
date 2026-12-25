@@ -1,6 +1,6 @@
 from ... import relational_algebra_provenance as rap
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
-from nl_expr.expression_walker import ReplaceExpressionWalker, ReplaceVariables
+from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
@@ -101,7 +101,7 @@ def disjoint_separator(query, symbol_table):
     if not separators:
         return False, None
     disjuncts = [
-        ReplaceVariables(substitution).walk(disjunct)
+        ReplaceExpressionWalker(substitution).walk(disjunct)
         if substitution else disjunct
         for disjunct, substitution in zip(disjuncts, substitutions)
     ]
@@ -188,10 +188,7 @@ def disjoint_separator(query, symbol_table):
             )
         plan = join_in_chunks([
             _package.dalvi_suciu_lift(
-                ReplaceExpressionWalker({
-                    atom: padding[atom.functor](*atom.args)
-                    for atom in choice_atoms
-                }).walk(body), symbol_table
+                ReplaceExpressionWalker(padding).walk(body), symbol_table
             ),
             *(TranslateToNamedRA().walk(atom) for atom in choice_atoms),
         ])
