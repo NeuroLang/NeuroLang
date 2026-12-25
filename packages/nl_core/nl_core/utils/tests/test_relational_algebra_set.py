@@ -1,13 +1,16 @@
 import operator
 from typing import AbstractSet, Tuple
+import numpy
 import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
-    IncompatibleJoinColumnsError, RelationalAlgebraError,
+    IncompatibleJoinColumnsError, IncompatibleUnionColumnsError,
+    RelationalAlgebraError,
 )
 
 from ..relational_algebra_set import (
+    GroupsFunction,
     RelationalAlgebraColumnInt,
     RelationalAlgebraColumnStr,
     pandas,
@@ -119,6 +122,15 @@ def test_as_numpy_array(ra_module):
     assert ras_array.shape == (5, 3)
     assert ras_array.dtype == int
     assert set(tuple(r) for r in ras_array) == a
+
+
+def test_contains_takes_elements_as_values():
+    functions = pandas.RelationalAlgebraFrozenSet([(len,), (max,)])
+    letters = pandas.RelationalAlgebraFrozenSet([("a",), ("b",)])
+
+    assert (len,) in functions
+    assert (min,) not in functions
+    assert (("a", "b"),) not in letters
 
 
 def test_relational_algebra_ra_projection(ra_module):
@@ -451,7 +463,7 @@ def test_union_of_text_and_numbers_is_an_error():
     )
     numbers = pandas.RelationalAlgebraFrozenSet([(1,)])
     for first, second in ((text, numbers), (numbers, text)):
-        with pytest.raises(IncompatibleJoinColumnsError):
+        with pytest.raises(IncompatibleUnionColumnsError, match="unite"):
             first | second
 
 
@@ -1223,6 +1235,34 @@ def test_aggregate(ra_module):
     )
 
     assert new_set == expected_op3
+
+
+def test_aggregate_by_a_function_of_the_groups(ra_module):
+    """The function is called once, and the numbers of the groups are in
+    the order of the result's rows, here not the sorted one."""
+    ras = ra_module.NamedRelationalAlgebraFrozenSet(
+        ("x", "y", "z"), [("c", 1, 2), ("a", 3, 4), ("c", 5, 6), ("b", 0, 9)]
+    )
+    calls = []
+
+    def dot_of_groups(rows, groups):
+        calls.append(groups)
+        return numpy.bincount(
+            numpy.broadcast_to(groups, len(rows["y"])),
+            numpy.multiply(rows["y"], rows["z"])
+        )
+
+    dot = GroupsFunction(dot_of_groups)
+    assert ras.aggregate(["x"], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(
+            ("x", "p"), [("c", 32.), ("a", 12.), ("b", 0.)]
+        )
+    )
+    assert len(calls) == 1
+    assert ras.aggregate([], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(("p",), [(44.,)])
+    )
+    assert len(calls) == 2
 
 
 def test_aggregate_with_duplicates(ra_module):

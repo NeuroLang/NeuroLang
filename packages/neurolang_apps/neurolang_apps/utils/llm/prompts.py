@@ -24,15 +24,18 @@ per line; the query is the rule whose head is `ans(...)`.
   rows: `ans[parcels](parcel) :- ...` and
   `ans[concepts](concept, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
+- In a rule, a variable cannot have the name of one of its predicates:
+  `ans(s) :- study(s)`, not `ans(study) :- study(study)`.
 - {strings}.
-- The body is a conjunction separated by `,`: `ans(study) :-
-  study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
-  than `,`: `ans(study) :- (mentions(study, 'pain') |
-  mentions(study, 'ache')), study(study)`.
+- The body is a conjunction separated by `,`: `ans(s) :-
+  study(s), mentions(s, 'pain')`. Disjunction with `|`, looser than
+  `,`: `ans(s) :- (mentions(s, 'pain') | mentions(s, 'ache')),
+  study(s)`. Inside `PROB[...]`, `EXPECT[...]` or `REL_RISK[...]` it
+  goes in parentheses: `PROB[(a(x) | b(x))] = p`.
 - Negation: `~mentions(s, 'pain')`; its variables must be bound by a
   positive atom of the body.
-- Comparisons and arithmetic in parentheses: `(w > 0.1)`, `(c != 0)`,
-  `(bf == (a / b))` binds bf.
+- Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
+  `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
 - Functions are called as predicates: `startswith('lh', n)`.
 - `.import('dir/module.dl')`, a line of its own, adds the rules of a
   Datalog module; `'package:module.dl'` is one of a Python package.
@@ -60,22 +63,28 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
-  `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
-  (bayes_factor > 3.16)`.
+  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
+- PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK are written alike, with
+  `//` as their only separator: `PROB[a // b]`, `MARG[a // b]`,
+  `PROB[COUNT(x) >= k // a // b]`, `EXPECT[f // a // b]`,
+  `EXPECT_NORM[f // a // b]`, `REL_RISK[a // b]`, where `a` is the event
+  and `b` what is known, optional except in REL_RISK. Never write `|` as
+  "given": it is only a disjunction, in parentheses,
+  `EXPECT[1 // (a(x) | b(x))]`.
 - An expected number or value over a probabilistic relation:
-  `ans(n) :- EXPECT[1 | term_association(s, t)] = n` sums the value
-  before the bar over the answers of the event, each weighted by its
+  `ans(n) :- EXPECT[1 // term_association(s, t)] = n` sums the value
+  before `//` over the answers of the event, each weighted by its
   probability: the sum is over ALL the named variables of the event that
   are not in the answer, so project the ones that must not be summed with
-  `exists(d; ...)` or write them `_` (`EXPECT[1 | a(x, _)]` counts x).
+  `exists(d; ...)` or write them `_` (`EXPECT[1 // a(x, _)]` counts x).
   To count the distinct values of x (the expected
-  number of x), write `EXPECT[COUNT(x) | a(x, y)] = n`: the other
-  variables are projected, as `EXPECT[1 | exists(y; a(x, y))]`, whereas
-  `EXPECT[1 | a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  number of x), write `EXPECT[COUNT(x) // a(x, y)] = n`: the other
+  variables are projected, as `EXPECT[1 // exists(y; a(x, y))]`, whereas
+  `EXPECT[1 // a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
   in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
-  only variables the event binds: write `EXPECT[v | a(x), score(x, v)]`,
-  never `EXPECT[score(x) | a(x)]`. A conditional is
-  `EXPECT[f(x) | a(x) // b(y)] = e`, and
+  only variables the event binds: write `EXPECT[v // a(x), score(x, v)]`,
+  never `EXPECT[score(x) // a(x)]`. A conditional is
+  `EXPECT[f(x) // a(x) // b(y)] = e`, and
   `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
   sum of the probabilities). Over a plain relation every tuple has
   probability 1, so it is the plain sum; it replaces a sum over a PROB
@@ -85,7 +94,7 @@ per line; the query is the rule whose head is `ans(...)`.
   in a rule of its own and use that rule's result.
 - The probability of a count of uncertain tuples (probabilistic facts,
   not the choice of a study, whose count you take before the
-  probability): `ans(label, p) :- PROB[COUNT(s) >= 3 |
+  probability): `ans(label, p) :- PROB[COUNT(s) >= 3 //
   schaefer400_covered(label, s)] = p` is the probability that at least 3
   studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
   the number an integer (at most about 19), and the counted variable
@@ -97,13 +106,15 @@ per line; the query is the rule whose head is `ans(...)`.
   `exists(x; ...)` with different names for each.
 - What these constructs compute, in probabilities only: `PROB[a // b] = p`
   is P(a and b) / P(b), `MARG[a] = p` is the same probability, written
-  with a conjunction in the brackets; `EXPECT[f | a(x)]` is
+  with a conjunction in the brackets; `EXPECT[f // a(x)]` is
   sum_x f(x) P[a(x)], the variables that occur elsewhere being groups and
   `_` projected; `EXPECT_NORM` is sum_x f(x) P[a(x)] / sum_x P[a(x)];
-  `EXPECT[COUNT(x) | a(x, y)]` is sum_x P[exists y a(x, y)];
-  `PROB[COUNT(x) θ k | a(x)]` is the probability that the number of
+  `EXPECT[COUNT(x) // a(x, y)]` is sum_x P[exists y a(x, y)];
+  `PROB[COUNT(x) θ k // a(x)]` is the probability that the number of
   distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
-  P[exists x a(x)]); `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
+  P[exists x a(x)]), and after `//` can come a count of the same event,
+  `PROB[COUNT(x) >= 3 // a(x) // COUNT(x) >= 1 // a(x)]`;
+  `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the
   construct exactly.
