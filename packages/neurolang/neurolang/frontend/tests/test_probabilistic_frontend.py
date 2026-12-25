@@ -4850,3 +4850,32 @@ def test_negation_of_a_union_is_declined_by_the_small_dichotomy_solver():
         nl.execute_datalog_program(
             program + "\nans(x, PROB) :- t(x), ~h(x)"
         )
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- q(x), (r(1, x + 1) | q(1))",
+     {(1, 0.5), (2, 0.4 * 0.5)}),
+    ("ans(x, PROB) :- (q(x), (r(1, x + 1) | q(1))) // q(x)",
+     {(1, 1.0), (2, 0.5)}),
+])
+def test_expression_in_a_disjunct_of_a_probabilistic_query(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="q")
+    nl.add_probabilistic_facts_from_tuples([(0.3, 1, 2)], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_tuple_pattern_beside_a_disjunction():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, (1, "b")), (2, (2, "c"))], name="t")
+    nl.add_tuple_set([(1,), (2,)], name="s")
+
+    res = nl.execute_datalog_program(
+        "ans(y) :- t(x, (y, 'b')), (s(y) | s(9))"
+    )
+
+    assert_almost_equal(res, {(1,)})

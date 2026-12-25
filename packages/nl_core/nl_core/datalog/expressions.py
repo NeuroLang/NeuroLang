@@ -155,3 +155,17 @@ class TranslateToLogic(ep.TranslateToLogic):
             new_exp = self.walk(expression)
             formulas += (new_exp,)
         return self.walk(Union(formulas))
+
+
+def tuple_literal(*elements):
+    """The tuple of *elements*, as it is written in a rule."""
+    return elements
+
+
+def is_literal(term):
+    """Whether *term* is a tuple as it is written in a rule."""
+    return (
+        isinstance(term, FunctionApplication)
+        and isinstance(term.functor, Constant)
+        and term.functor.value is tuple_literal
+    )

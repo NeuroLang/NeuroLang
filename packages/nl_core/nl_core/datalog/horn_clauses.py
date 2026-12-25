@@ -19,7 +19,7 @@ from typing import Callable
 
 from ..probabilistic.expressions import PROB
 from .expression_processing import is_finite_set
-from .expressions import Fact
+from .expressions import Fact, is_literal
 from .negation import is_conjunctive_negation
 from .range_restriction import (
     datalog_renderer,
@@ -402,10 +402,22 @@ def _is_restriction(atom, symbol_table):
 
 
 def _atom_variables(atom):
-    """The variables *atom* restricts: of `x == f(y)`, only `x`."""
+    """The variables *atom* restricts: of `x == f(y)` and `r(x, f(y))`, only
+    `x`; of `r(x, (y, z))`, a pattern, the three."""
     if atom.functor == operator.eq and isinstance(atom.args[0], Symbol):
         atom = atom.args[0]
+    elif isinstance(atom.functor, Symbol):
+        return set().union(*map(_bound_by_argument, atom.args))
     return extract_logic_free_variables(atom)
+
+
+def _bound_by_argument(term):
+    """The variables an argument of an atom binds: an expression, none."""
+    if isinstance(term, Symbol):
+        return {term}
+    if is_literal(term):
+        return set().union(*map(_bound_by_argument, term.args))
+    return set()
 
 
 class ConvertSRNFToHornClause(PatternWalker):

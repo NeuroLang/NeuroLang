@@ -142,6 +142,8 @@ Unreleased
   matched, or raised.
 - An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
   wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
+- A probabilistic query with such an expression in one disjunct only, as
+  ``q(x), (r(1, x + 1) | q(1))``, was refused.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
