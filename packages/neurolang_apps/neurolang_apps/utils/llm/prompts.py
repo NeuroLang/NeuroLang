@@ -24,11 +24,13 @@ per line; the query is the rule whose head is `ans(...)`.
   rows: `ans[parcels](parcel) :- ...` and
   `ans[concepts](concept, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
+- In a rule, a variable cannot have the name of one of its predicates:
+  `ans(s) :- study(s)`, not `ans(study) :- study(study)`.
 - {strings}.
-- The body is a conjunction separated by `,`: `ans(study) :-
-  study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
-  than `,`: `ans(study) :- (mentions(study, 'pain') |
-  mentions(study, 'ache')), study(study)`.
+- The body is a conjunction separated by `,`: `ans(s) :-
+  study(s), mentions(s, 'pain')`. Disjunction with `|`, looser than
+  `,`: `ans(s) :- (mentions(s, 'pain') | mentions(s, 'ache')),
+  study(s)`.
 - Negation: `~mentions(s, 'pain')`; its variables must be bound by a
   positive atom of the body.
 - Comparisons and arithmetic in parentheses: `(w > 0.1)`, `(c != 0)`,
@@ -60,8 +62,7 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
-  `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
-  (bayes_factor > 3.16)`.
+  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
 - An expected number or value over a probabilistic relation:
   `ans(n) :- EXPECT[1 | term_association(s, t)] = n` sums the value
   before the bar over the answers of the event, each weighted by its
