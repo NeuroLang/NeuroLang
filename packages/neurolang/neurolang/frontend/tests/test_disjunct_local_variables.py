@@ -182,3 +182,30 @@ def test_a_condition_that_always_holds(program, expected):
 
     assert set(res) == expected
 
+
+@pytest.mark.parametrize("program, variable", [
+    ("ans(p) :- PROB[(pr(x) | (y != 'd1'))] = p.", "y"),
+    ("ans(p) :- PROB[(pr(x) | (y == 'd1'))] = p.", "y"),
+    ("ans(x) :- e(x, y), (r(w) | (y > v)).", "v"),
+    ("ans(x) :- r(x), (e(x, y) | (z > 'A')).", "z"),
+    ("ans(x) :- r(x) | (y != 'd1').", "y"),
+    ("c(x) :- e(x, y), (r(w) | (y > v)).\nans(x) :- c(x).", "v"),
+])
+def test_the_error_names_an_unbound_variable_of_a_disjunct(
+    program, variable
+):
+    with pytest.raises(
+        NeuroLangException,
+        match=f"not safe range: the variable {variable} of a disjunct",
+    ):
+        _solve(program)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- r(x), (e(x, y) | (z == 'A')).",
+    "ans(x) :- r(x), ((y == 'A') | (y == 'B')).",
+    "ans(x) :- e(x, y), (r(x) | (w == y, w != 'C')).",
+])
+def test_an_equality_binds_the_variable_of_a_disjunct(engine, program):
+    assert _solve(program, engine) == {(x,) for x in R}
