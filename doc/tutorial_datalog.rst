@@ -748,7 +748,9 @@ variables and are the ones summed:
 
 with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
-rule: ``EXPECT`` sums them. A variable that is not to be summed is
+rule: ``EXPECT`` sums them. A variable that several ``EXPECT`` or ``PROB`` of
+different events share, and nothing else in the rule, is each one's own: the
+engine warns of it. A variable that is not to be summed is
 written under an ``exists`` (``EXPECT[w // exists(y; a(x, y)), score(x, w)]``
 sums over the :math:`x` alone), or written ``_``, which is projected as in a
 negation: ``EXPECT[1 // a(x, _)]`` is ``EXPECT[1 // exists(y; a(x, y))]``, the

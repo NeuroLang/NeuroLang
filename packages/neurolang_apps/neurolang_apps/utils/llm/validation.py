@@ -114,7 +114,8 @@ def problem(message: str, exc: Optional[BaseException] = None) -> dict:
 def _parse(text: str, language: str):
     """Parse *text* in *language*, returning the parsed program."""
     from neurolang.frontend.datalog.standard_syntax import parser
-    parsed = parser(text)
+    with warnings.catch_warnings(action="ignore"):  # the run tells them
+        parsed = parser(text)
     if not _DATALOG_QUERY.search(text):
         raise QueryCheckError(
             "The program has no query: add a rule whose head is ans(...)."

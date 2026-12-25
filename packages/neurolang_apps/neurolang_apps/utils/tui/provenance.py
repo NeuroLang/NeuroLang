@@ -16,6 +16,7 @@ from the rules defining the others.
 """
 
 import operator
+import warnings
 from typing import NamedTuple, Optional
 
 from nl_core.datalog import Implication
@@ -161,7 +162,8 @@ def _datalog_queries(nl, program: str) -> tuple:
     program with several queries has a result by the name of each, that
     of ``ans[name](...)``, or ``ans``.
     """
-    parsed = nl.datalog_parser(program)
+    with warnings.catch_warnings(action="ignore"):  # the run tells them
+        parsed = nl.datalog_parser(program)
     formulas = getattr(parsed, "formulas", (parsed,))
     rules = [f for f in formulas if isinstance(f, Implication)]
     found = [f for f in formulas if isinstance(f, Query)]
