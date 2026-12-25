@@ -1338,6 +1338,61 @@ def test_add_constraints_and_rewrite():
     assert list(res["p"])[0] == ("neurolang",)
 
 
+CONSTRAINT_BODIES = [
+    lambda e: e.d(e.x) & (e.x > 1),
+    lambda e: (e.x != 2) & e.d(e.x),
+    lambda e: e.d(e.x) & (e.x == 2),
+    lambda e: e.d(e.x) & e.d(e.y) & (e.x < e.y),
+    lambda e: e.d(e.y) & (e.x == e.y + 1),
+    lambda e: e.d(e.x) & ~e.empty(e.x),
+    lambda e: e.d(e.x) | e.empty(e.x),
+]
+
+
+@pytest.mark.parametrize("body, expected", list(zip(
+    CONSTRAINT_BODIES,
+    [{2, 3}, {1, 3}, {2}, {1, 2}, {2, 3, 4}, {1, 2, 3}, {1, 2, 3}],
+)))
+def test_constraint_applies_where_its_body_holds(body, expected):
+    """A comparison is no predicate to have facts, and a predicate without
+    them makes neither its negation nor a disjunction false."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    with nl.environment as e:
+        nl.add_constraint(body(e), e.c(e.x))
+        nl.add_constraint(body(e), e.has(e.x, e.z))
+
+    for query in ("ans(x) :- c(x)", "ans(x) :- has(x, y)"):
+        assert set(nl.execute_datalog_program(query)) == {
+            (x,) for x in expected
+        }
+
+
+def test_constraint_with_a_comparison_in_a_datalog_program():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    res = nl.execute_datalog_program(
+        "(d(x), (x > 1)) -: c(x)\nans(x) :- c(x)"
+    )
+
+    assert set(res) == {(2,), (3,)}
+
+
+def test_probabilistic_constraint_with_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    with nl.environment as e:
+        nl.add_constraint(e.p(e.x) & (e.x > 1), e.c(e.x))
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- c(x)")
+
+    assert_almost_equal(res, {(2, 0.4)})
+    assert len(res) == 1
+    with pytest.raises(UnsupportedQueryError, match="p is probabilistic"):
+        nl.execute_datalog_program("ans(x) :- c(x)")
+
+
 def test_solve_marg_query():
     nl = NeurolangPDL()
     nl.add_tuple_set(
