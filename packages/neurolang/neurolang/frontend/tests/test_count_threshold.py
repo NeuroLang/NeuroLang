@@ -174,6 +174,21 @@ def test_without_a_group_variable(comparison, k):
     assert found == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("comparison", list(OPERATORS))
+@pytest.mark.parametrize("k", [1, 2])
+def test_count_on_the_right_of_the_comparison(comparison, k):
+    found = _by_group(
+        f"ans(g, p) :- PROB[{k} {comparison} COUNT(x) // seen(g, x)] = p"
+    )
+    expected = {
+        group: sum(
+            p for n, p in counts.items() if OPERATORS[comparison](k, n)
+        )
+        for group, counts in _distribution(_seen_counts, ["seen"]).items()
+    }
+    _assert_close(found, expected)
+
+
 @pytest.mark.parametrize("comparison, k", [(">=", 2), ("<", 3), ("==", 1)])
 def test_a_constant_in_the_event(comparison, k):
     """The constant is shattered into a variable projected in each copy,
@@ -420,6 +435,8 @@ def _product(probabilities, on):
     ("ans(g, p) :- PROB[COUNT(z) >= 2 // seen(g, x)] = p", "z"),
     ("ans(g, x, p) :- PROB[COUNT(x) >= 2 // seen(g, x)] = p", "x"),
     ("ans(p) :- PROB[COUNT(x) >= 30 // seen('g1', x)] = p", "conjuncts"),
+    ("ans(p) :- PROB[count(x) >= 2 // seen(g, x)] = p", r"write COUNT\("),
+    ("ans(p) :- PROB[2 <= count(x) // seen(g, x)] = p", r"write COUNT\("),
     (
         "ans(n) :- AGGREGATE[](PROB[COUNT(x) >= 2 // seen('g1', x)] = m "
         "@ sum(m)) = n", "AGGREGATE"
