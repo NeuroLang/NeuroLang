@@ -264,7 +264,7 @@ class CPLogicMixin(PatternWalker):
             defined = self.symbol_table.get(pred_symb)
             facts = [
                 fact for fact in getattr(defined, "formulas", ())
-                if is_probabilistic_fact(fact)
+                if is_probabilistic_fact(fact) and fact.consequent.body == head
             ]
             check_probabilities(
                 pred_symb, build_probabilistic_fact_set(

@@ -3418,6 +3418,26 @@ def test_added_tuple_of_several_probabilities(add):
         getattr(nl, add)([(.4, "a"), (.6, "a")], name="p")
 
 
+def test_added_tuple_of_several_probabilities_and_a_missing_value():
+    """A NaN is not equal to itself, but the tuple is the same."""
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple (1.0, nan) ")
+    ):
+        NeurolangPDL().add_probabilistic_facts_from_tuples(
+            [(.4, 1., np.nan), (.5, 1., np.nan)], name="p"
+        )
+
+
+def test_no_check_of_the_tuples_of_a_choice_rule():
+    nl = NeurolangPDL(check_qbased_pfact_tuple_unicity=False)
+    res = nl.execute_datalog_program(
+        "b('a', 0.3).\nb('a', 0.7).\np(x) ^ w :- b(x, w).\n"
+        "ans(PROB) :- p('a')."
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
 def test_fact_repeated_in_another_submission():
     """The same fact again is the same tuple; with another probability it is
     refused, and the program is as it was."""

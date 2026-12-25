@@ -244,11 +244,10 @@ def _check_tuple_prob_unicity(pred_symb, ra_set):
     )
     if length_without_probs != length:
         n_repeated_tuples = length - length_without_probs
-        seen = set()
+        rows = ra_set.as_pandas_dataframe().iloc[:, 1:]
         repeated = next(
-            row[1:] for row in ra_set.itervalues()
-            if row[1:] in seen or seen.add(row[1:])
-        )
+            rows[rows.duplicated()].itertuples(index=False, name=None)
+        ) if proj_cols else ()
         raise RepeatedTuplesInProbabilisticRelationError(
             n_repeated_tuples,
             length,
