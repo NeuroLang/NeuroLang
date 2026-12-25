@@ -23,6 +23,7 @@ from nl_expr.exceptions import (
     UnexpectedExpressionError,
 )
 from nl_expr.expression_walker import (
+    ExpressionBasicEvaluator,
     PatternWalker,
     ReplaceExpressionsByValues,
     ReplaceExpressionWalker,
@@ -138,8 +139,9 @@ def const_or_symb_as_python_type(exp):
 
 
 def probabilistic_fact_tuples(pfacts):
+    evaluate = ExpressionBasicEvaluator().walk
     return [
-        (const_or_symb_as_python_type(pf.consequent.probability),)
+        (const_or_symb_as_python_type(evaluate(pf.consequent.probability)),)
         + tuple(
             const_or_symb_as_python_type(arg)
             for arg in pf.consequent.body.args

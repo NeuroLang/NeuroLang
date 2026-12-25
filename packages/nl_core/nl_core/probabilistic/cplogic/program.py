@@ -1,3 +1,4 @@
+import numbers
 import typing
 
 from ...datalog import DatalogProgram
@@ -15,6 +16,7 @@ from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import ExpressionWalker, PatternWalker
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import TRUE, Conjunction, Implication, Union
+from nl_expr.type_system import is_leq_informative
 from ..exceptions import (
     ForbiddenConditionalQueryNoProb,
     MalformedProbabilisticTupleError,
@@ -202,11 +204,22 @@ class CPLogicMixin(PatternWalker):
     def _check_iterable_prob_type(iterable_type):
         if not (
             issubclass(iterable_type.__origin__, typing.Tuple)
-            and iterable_type.__args__[0] is float
+            and is_leq_informative(iterable_type.__args__[0], numbers.Real)
+            and iterable_type.__args__[0] is not bool
         ):
             raise MalformedProbabilisticTupleError(
                 "Expected tuples to have a probability as their first element"
             )
+
+    @staticmethod
+    def _checked_fact_set(pred_symb, pfacts):
+        constant = build_probabilistic_fact_set(pred_symb, pfacts)
+        # probabilities can be symbols, not evaluated yet
+        if is_leq_informative(
+            constant.value.row_type.__args__[0], numbers.Real
+        ):
+            check_probabilities(pred_symb, constant.value)
+        return constant
 
     @add_match(Union, union_contains_probabilistic_facts)
     def union_with_probabilistic_facts(self, code):
@@ -215,10 +228,7 @@ class CPLogicMixin(PatternWalker):
         )
         for pred_symb, pfacts in pfacts.items():
             if len(pfacts) > 1:
-                constant = build_probabilistic_fact_set(pred_symb, pfacts)
-                # probabilities can be symbols, not evaluated yet
-                if constant.value.row_type.__args__[0] is float:
-                    check_probabilities(pred_symb, constant.value)
+                constant = self._checked_fact_set(pred_symb, pfacts)
                 self._register_prob_pred_symb_set_symb(
                     pred_symb, self.pfact_pred_symb_set_symb
                 )
@@ -238,12 +248,9 @@ class CPLogicMixin(PatternWalker):
         for pred_symb, facts in choices.items():
             head = facts[0].consequent.body
             check_head_is_a_predicate(head, head, self.symbol_table)
-            if len(facts) > 1:
-                self.add_probabilistic_choice_from_tuples(
-                    pred_symb, probabilistic_fact_tuples(facts)
-                )
-            else:
-                self.walk(facts[0])
+            self.add_probabilistic_choice_from_tuples(
+                pred_symb, probabilistic_fact_tuples(facts)
+            )
         self.walk(Union(other_expressions))
 
     def _register_prob_pred_symb_set_symb(self, pred_symb, set_symb):
@@ -260,29 +267,22 @@ class CPLogicMixin(PatternWalker):
         head = expression.consequent.body
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
-        if isinstance(expression.consequent.probability, Constant[float]):
-            defined = self.symbol_table.get(pred_symb)
-            facts = [
-                fact for fact in getattr(defined, "formulas", ())
-                if is_probabilistic_fact(fact) and fact.consequent.body == head
-            ]
-            check_probabilities(
-                pred_symb, build_probabilistic_fact_set(
-                    pred_symb, facts + [expression]
-                ).value
+        defined = self.symbol_table.get(pred_symb)
+        if isinstance(defined, Constant[typing.AbstractSet]):
+            raise ForbiddenDisjunctionError(
+                "Probabilistic facts cannot be defined both from sets and "
+                "from rules"
             )
+        facts = [
+            fact for fact in getattr(defined, "formulas", ())
+            if is_probabilistic_fact(fact) and fact.consequent.body == head
+        ]
+        self._checked_fact_set(pred_symb, facts + [expression])
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb
         )
         if pred_symb not in self.symbol_table:
             self.symbol_table[pred_symb] = Union(tuple())
-        elif isinstance(
-            self.symbol_table[pred_symb], Constant[typing.AbstractSet]
-        ):
-            raise ForbiddenDisjunctionError(
-                "Probabilistic facts cannot be defined both from sets and "
-                "from rules"
-            )
         self.symbol_table[pred_symb] = add_to_union(
             self.symbol_table[pred_symb], [expression]
         )

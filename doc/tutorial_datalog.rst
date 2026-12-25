@@ -1392,7 +1392,8 @@ Explicit probabilistic facts can be written inline:
 
     0.9 :: noisy_region('fusiform').
 
-This creates a probabilistic fact with probability 0.9.
+This creates a probabilistic fact with probability 0.9. The probability is a
+number, as ``0.9`` or ``1``, or constant arithmetic, as ``1/3``.
 
 Probabilistic rules (with a probability expression instead of a fixed
 probability) also exist:

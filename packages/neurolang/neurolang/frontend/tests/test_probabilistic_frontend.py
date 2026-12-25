@@ -3170,6 +3170,62 @@ def test_probabilistic_facts_submitted_one_at_a_time(facts):
 
 
 @pytest.mark.parametrize("solver", ["default", "wmc"])
+@pytest.mark.parametrize("facts, expected", [
+    ("1::p('a')", {("a", 1.)}),
+    ("1::p('a')\n1::p('b')", {("a", 1.), ("b", 1.)}),
+    ("0::p('a')\n1::p('b')", {("b", 1.)}),
+    ("1/3::p('a')", {("a", 1 / 3)}),
+    ("1/3::p('a')\n1 - 0.5 * 0.5::p('b')", {("a", 1 / 3), ("b", .75)}),
+    ("1.0 ^ p('a')", {("a", 1.)}),
+    ("1 ^ p('a')", {("a", 1.)}),
+    ("1/4 ^ p('a')\n3/4 ^ p('b')", {("a", .25), ("b", .75)}),
+    ("b('a')\np(x)::1 :- b(x)", {("a", 1.)}),
+])
+def test_probabilities_written_as_integers_or_arithmetic(
+    facts, expected, solver
+):
+    nl = NeurolangPDL(**_solvers_by_name()[solver])
+
+    res = nl.execute_datalog_program(
+        facts + "\nh(x, PROB) :- p(x)\nans(x, p) :- h(x, p), (p > 0)"
+    )
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)
+
+
+def test_certain_facts_joined_with_themselves():
+    """The default solvers count the models of this query."""
+    res = NeurolangPDL().execute_datalog_program(
+        "1::e(1, 2)\n1::e(2, 3)\nans(PROB) :- e(x, y), e(y, z)"
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
+@pytest.mark.parametrize("fact", ["p(0.5, 'c')", "0.5::p('b')"])
+def test_a_fact_added_to_a_choice_of_one_fact(fact):
+    """It is refused, and the program is as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("1 ^ p('a')")
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program(fact)
+    res = nl.execute_datalog_program("ans(x, PROB) :- p(x)")
+    assert_almost_equal(res, {("a", 1.)})
+
+
+def test_certain_facts_joined_with_uncertain_ones():
+    nl = NeurolangPDL()
+
+    res = nl.execute_datalog_program(
+        "1::p('a')\n1::p('b')\n0.5::q('a')\n1/4::q('b')\n"
+        "ans(PROB) :- p(x), q(x)"
+    )
+
+    assert len(res) == 1
+    assert_almost_equal(res, {(1 - .5 * .75,)})
+
+
+@pytest.mark.parametrize("solver", ["default", "wmc"])
 @pytest.mark.parametrize("empty", [[], pd.DataFrame(columns=["a"])])
 def test_empty_deterministic_relation(solver, empty):
     """An empty relation has the arity of its atoms: ~t(0) holds, and
@@ -3334,6 +3390,10 @@ def test_choice_facts_must_sum_to_one():
     ("b('a', 0.5).\nb('b', 1.5).\np(x) :: w :- b(x, w).", "1.5"),
     ("1.5 ^ p('a').\n-0.5 ^ p('b').", "1.5"),
     ("b('a', 1.5).\nb('b', -0.5).\np(x) ^ w :- b(x, w).", "1.5"),
+    ("2 :: p('a').", "2.0"),
+    ("-1 :: p('a').", "-1.0"),
+    ("3/2 :: p('a').", "1.5"),
+    ("2 :: p('a').\n1 :: p('b').", "2.0"),
 ])
 def test_probability_out_of_range(program, value):
     nl = NeurolangPDL()
@@ -3344,6 +3404,7 @@ def test_probability_out_of_range(program, value):
 
 
 @pytest.mark.parametrize("add, tuples", [
+    ("add_probabilistic_facts_from_tuples", [(2, "a")]),
     ("add_probabilistic_facts_from_tuples", [(.5, "a"), (1.001, "b")]),
     ("add_probabilistic_facts_from_tuples", [(.5, "a"), (np.nan, "b")]),
     ("add_probabilistic_facts_from_tuples",
