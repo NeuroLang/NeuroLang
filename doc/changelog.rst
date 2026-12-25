@@ -74,6 +74,8 @@ Unreleased
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
 - ``PROB`` of a rule with ``contains`` failed.
+- Lifted inference could give wrong probabilities for a negation with a
+  variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved, and also with ``PROB``, that gave an answer.

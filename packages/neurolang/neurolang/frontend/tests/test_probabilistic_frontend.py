@@ -2998,6 +2998,97 @@ def test_negated_atom_with_an_existential_variable(solver, head, answers):
     assert got == pytest.approx(expected)
 
 
+def _some_s(world, x):
+    return any((s, x) not in world["n"] for (s,) in world["k"])
+
+
+@pytest.mark.parametrize("certain", ["k", "k t tc", ""])
+@pytest.mark.parametrize("program, answers", [
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s)",
+     lambda w: {(x,) for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(PROB) :- t(x), k(s), ~n(s, x)",
+     lambda w: {() for (x,) in w["t"] if _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~exists(s; k(s), ~n(s, x))",
+     lambda w: {(x,) for (x,) in w["t"] if not _some_s(w, x)}),
+    ("ans(x, PROB) :- tc(x, 1), ~n(s, x), k(s)",
+     lambda w: {(x,) for x, c in w["tc"] if c == 1 and _some_s(w, x)}),
+    ("ans(x, PROB) :- t(x), ~n(s, x), k(s), (x != 'b')",
+     lambda w: {(x,) for (x,) in w["t"] if x != "b" and _some_s(w, x)}),
+    ("ans(x, y, PROB) :- e(x, x, y), k(s), ~n(s, y)",
+     lambda w: {(x, y) for x, z, y in w["e"] if x == z and _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, y), ~exists(s; k(s), ~n(s, y))",
+     lambda w: {(x,) for x, z, y in w["e"] if x == z and not _some_s(w, y)}),
+    ("ans(x, PROB) :- e(x, x, x), k(s), ~n(s, x)",
+     lambda w: {(x,) for x, y, z in w["e"] if x == y == z and _some_s(w, x)}),
+    ("ans(u, PROB) :- e('b', 'b', u), k(s), ~n(s, u)",
+     lambda w: {(z,) for x, y, z in w["e"]
+                if x == y == "b" and _some_s(w, z)}),
+    ("ans(x, p) :- PROB[COUNT(s) >= 2 | t(x), k(s), ~n(s, x)] = p",
+     lambda w: {(x,) for (x,) in w["t"]
+                if sum((s, x) not in w["n"] for (s,) in w["k"]) >= 2}),
+])
+def test_negated_variable_bound_outside_the_negation(
+    program, answers, certain
+):
+    """Only an atom outside of the negation, or of its conjunction, has a
+    variable of the negation."""
+    relations = {
+        "t": [(.5, "a"), (.3, "b"), (.9, "c")],
+        "tc": [(.5, "a", 1), (.3, "b", 1), (.9, "c", 2)],
+        "e": [(.5, "a", "a", "b"), (.4, "a", "b", "b"), (.7, "b", "b", "c"),
+              (.6, "c", "c", "c")],
+        "n": [(.5, 2, "b"), (.4, 3, "b"), (.2, 2, "c"), (.7, 2, "d")],
+        "k": [(.6, 2), (.3, 3), (.8, 4)],
+    }
+    facts, sets = {}, {}
+    for name, rows in relations.items():
+        if f"{name}(" in program:
+            if name in certain.split():
+                sets[name] = {tuple(t) for _, *t in rows}
+            else:
+                facts[name] = rows
+    expected = {}
+    for world, probability in _possible_worlds(facts):
+        for answer in answers({**world, **sets}):
+            expected[answer] = expected.get(answer, 0) + probability
+
+    # Not liftable when all the relations are uncertain.
+    declined = not certain and (
+        program.startswith("ans(PROB)") or "e(x, x, y), ~exists" in program
+    )
+    for solver in ("default", "lift"):
+        nl = NeurolangPDL(**_solvers_by_name()[solver])
+        for name, rows in facts.items():
+            nl.add_probabilistic_facts_from_tuples(rows, name=name)
+        for name, rows in sets.items():
+            nl.add_tuple_set(rows, name=name)
+        if solver == "lift" and declined:
+            with pytest.raises(NonLiftableException):
+                nl.execute_datalog_program(program)
+            continue
+        res = nl.execute_datalog_program(program)
+        assert {
+            row[:-1]: row[-1] for row in map(tuple, res) if row[-1] > 0
+        } == pytest.approx(expected)
+
+
+def test_separator_projection_declines_unbound_negation():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="r")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.6, "c", "a"), (.3, "b", "a"), (.2, "d", "a")], name="ea"
+    )
+    nl.add_tuple_set([("c", 1)], name="kss")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- r(x), "
+        "~exists(y; ea(y, 'a'), ~kss(y, x), (y != 'b'))"
+    )
+
+    assert_almost_equal(res, {(1, .5 * .8), (2, .4 * .4 * .8)})
+    assert len(res) == 2
+
+
 def test_atom_with_more_arguments_than_columns_in_probabilistic_rule():
     """
     A probabilistic relation used with more arguments than its columns
