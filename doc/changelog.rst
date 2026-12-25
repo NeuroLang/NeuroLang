@@ -84,6 +84,8 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A power of a negative number or of a negated variable, as ``(-2) ** x``,
+  lost its parentheses and was computed as ``-(2 ** x)``.
 - A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
   ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
