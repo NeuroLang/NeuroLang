@@ -175,9 +175,9 @@ const html = (markup) => Object.assign(document.createElement("div"), { innerHTM
 const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
-  // In a conversation the box keeps the focus, and a phone its keyboard: read-only, not disabled.
-  question.disabled = busy && !conversing();
+  // Once enabled the box is read-only while busy, not disabled: it keeps the focus, and a phone its keyboard.
   question.readOnly = busy;
+  if (!busy) question.disabled = false;
   showBrainControls();
   if (!busy) {
     $("stop").hidden = true;
@@ -503,7 +503,7 @@ function replyOf(turn, last) {
   if (turn.rows !== undefined) {
     const foot = saying("div", "turn-foot", "");
     foot.append(saying("p", "note", `${turn.rows} ${turn.rows === 1 ? "row" : "rows"}`));
-    if (last) {
+    if (last && !turn.replaced) {
       foot.append(Object.assign(saying("button", "quiet", "Show results"), {
         type: "button",
         onclick: () => { selectTab("table"); $("result-title").scrollIntoView({ behavior: "smooth", block: "start" }); },
@@ -904,9 +904,11 @@ const workerMessages = {
     const chatting = conversing() && /^\.(ask|llm)\b/.test(lastRun);
     if (data.tables?.length) {
       showTables(data);
-      // The rows of an answer go under its query in the conversation; those of another statement are not its.
+      // The rows of an answer go under its query in the conversation; once another
+      // statement has its table there, the way to them is gone.
       if (turns.length) {
-        turns.at(-1).rows = chatting ? data.tables[0].total : undefined;
+        if (chatting) turns.at(-1).rows = data.tables[0].total;
+        else turns.at(-1).replaced = true;
         showThread();
       }
     }
@@ -1308,7 +1310,8 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
     history.add(text);
     showHistory();
   }
-  $("ask").classList.remove("fresh");
+  // Until the next question, the last query is still that of the conversation left.
+  if (/^\.(ask|llm)\b/.test(text)) $("ask").classList.remove("fresh");
   setBusy(true);
   $("stop").hidden = false;
   $("failed").hidden = true;
