@@ -63,7 +63,7 @@ class Expectation(EventStatistic):
         )
 
     def __repr__(self):
-        return "EXPECT{}[{} | {} // {}] = {}".format(
+        return "EXPECT{}[{} // {} // {}] = {}".format(
             "_NORM" if self.normalised.value else "", self.function,
             self.event, self.known, self.result,
         )
@@ -118,7 +118,7 @@ class ProbabilityOfCount(ProbabilityNode):
         )
 
     def __repr__(self):
-        return f"PROB[{self.count} | {self.event} // {self.known}] = " \
+        return f"PROB[{self.count} // {self.event} // {self.known}] = " \
             f"{self.result}"
 
 

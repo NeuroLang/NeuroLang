@@ -1104,9 +1104,11 @@ def test_a_disjunction_in_brackets_needs_parentheses(program, bar):
 def test_the_separator_of_a_value_or_a_count_is_not_a_bar(program, bar):
     """//, as in PROB[a(x) // b(x)]: | is only a disjunction."""
     code = program.format(bar=bar)
-    with pytest.raises(ParserError, match="the separator .* is //") as error:
+    with pytest.raises(UnexpectedTokenError) as error:
         parser(code)
-    assert (error.value.line, error.value.column) == (1, code.index(bar) + 1)
+    cause = error.value.__cause__
+    assert (cause.line, cause.column) == (1, code.index(bar) + 1)
+    assert cause.expected == {"PROB_SEP"}
 
 
 def test_disjunction():

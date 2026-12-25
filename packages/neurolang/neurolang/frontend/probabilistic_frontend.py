@@ -2512,7 +2512,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The probability *result* that the number of values of *variable*
         for which *event* holds compares (``">="``, ``"<"``...) to
-        *threshold*: ``PROB[COUNT(variable) comparison threshold | event //
+        *threshold*: ``PROB[COUNT(variable) comparison threshold // event //
         known] = result`` of the Datalog syntax.
 
         Examples

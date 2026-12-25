@@ -62,3 +62,24 @@ def test_a_variable_named_like_a_predicate_of_the_query(
 
     assert expected
     assert _solve(program.format(v=variable)) == expected
+
+
+def test_rules_over_two_relations_named_like_their_variables_are_not_merged():
+    """``v('a') :- r(r)`` and ``v('b') :- s(s)`` differ by more than the
+    constant of their heads: they read two relations."""
+    facts = {"a": ("r", (0.9, 0.8)), "b": ("s", (0.1, 0.2))}
+    nl = NeurolangPDL()
+    for name, probabilities in facts.values():
+        nl.add_probabilistic_facts_from_tuples(
+            list(zip(probabilities, ("d1", "d2"))), name=name
+        )
+
+    result = nl.execute_datalog_program(
+        "v('a') :- r(r).\nv('b') :- s(s).\nans(g, p) :- PROB[v(g)] = p."
+    )
+
+    # the facts are independent: v(g) fails when both of them do
+    assert dict(result) == pytest.approx({
+        g: 1 - (1 - first) * (1 - second)
+        for g, (_, (first, second)) in facts.items()
+    })
