@@ -1,5 +1,6 @@
 """Events, all or at least k of them, sharing uncertain rows: the lifted
 solvers give the probabilities of an enumeration of the possible worlds."""
+import operator
 from collections import Counter
 from itertools import product
 from math import prod
@@ -319,3 +320,268 @@ def test_many_events(event):
     assert result == {(): pytest.approx(
         .7 * .4 * .9 ** 12 + .3 * .6 * .8 ** 12 + .7 * .6 * .98 ** 12
     )}
+
+
+def _rule_per_value(values, comparison, k):
+    """One rule per value, with other variables in each."""
+    rules = "".join(
+        f"v({c}) :- te(d{i}, {c}), dr(d{i}).\n" for i, c in enumerate(values)
+    )
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+
+
+def _rule_per_equality(values, comparison, k):
+    rules = "".join(
+        f"v(g{i}) :- te(d, g{i}), dr(d), (g{i} == {c}).\n"
+        for i, c in enumerate(values)
+    )
+    return rules + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p."
+
+
+def _disjunction_of_values(values, comparison, k):
+    event = " | ".join(f"g == {c}" for c in values)
+    return (
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | "
+        f"te(d, g), dr(d), ({event})] = p."
+    )
+
+
+# repeated values, and one of no row
+VALUES = {
+    "strings": (("'a'", "'b'", "'c'", "'a'", "'z'"), ("a", "b", "c")),
+    "numbers": (("1", "2", "3", "1", "9"), (1, 2, 3)),
+}
+COMPARISONS = {
+    ">=": operator.ge, ">": operator.gt, "==": operator.eq,
+    "!=": operator.ne, "<": operator.lt, "<=": operator.le,
+}
+
+
+def _rows_of_the_values(seed, genes):
+    """Random rows, one at least of the first value in the answer."""
+    facts = _facts(seed, te=(DATASETS, genes), dr=(DATASETS,))
+    for name, row in (("te", ("d1", genes[0])), ("dr", ("d1",))):
+        if all(fact[1:] != row for fact in facts[name]):
+            facts[name].append((.5,) + row)
+    return facts
+
+
+@pytest.mark.parametrize("writing", [
+    _rule_per_value, _rule_per_equality, _disjunction_of_values
+])
+@pytest.mark.parametrize("comparison, k", [
+    (">=", 0), (">=", 2), (">=", 4), (">", 1), ("==", 1), ("==", 3),
+    ("!=", 2), ("<", 3), ("<=", 0), ("<=", 4),
+])
+@pytest.mark.parametrize("values", ["strings", "numbers"])
+def test_count_of_the_listed_values(values, comparison, k, writing):
+    listed, genes = VALUES[values]
+    facts = _rows_of_the_values(k, genes)
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        sum(_evidence(world, g) for g in genes), k
+    ))
+    result = _solve(facts, writing(listed, comparison, k))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+@pytest.mark.parametrize("writing", [
+    _rule_per_value, _disjunction_of_values
+])
+def test_more_listed_values_than_copies_of_a_disjunction(writing):
+    """A disjunction of values is a relation: COUNT of it is not bounded
+    by `max_unlifted_count`."""
+    genes = ("a", "b", "c", "e", "f", "h")
+    k = config.getint("PROBABILISTIC_SOLVER", "max_unlifted_count") + 1
+    facts = _rows_of_the_values(0, genes)
+    expected = _enumerate(facts, lambda world: [()] * (
+        sum(_evidence(world, g) for g in genes) >= k
+    ))
+    result = _solve(
+        facts, writing([f"'{g}'" for g in genes], ">=", k)
+    )
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+def test_count_of_listed_values_given_an_event():
+    facts = _rows_of_the_values(1, GENES)
+    facts["tg"] = [(.6, "d1"), (.3, "d2")]
+
+    def two(world, d):
+        return (d,) in world["dr"] and sum(
+            (d, g) in world["te"] for g in GENES
+        ) >= 2
+
+    joint = _enumerate(facts, lambda world: [
+        (d,) for d in DATASETS if two(world, d) and (d,) in world["tg"]
+    ])
+    result = _solve(
+        facts,
+        "".join(
+            f"v(h, '{g}') :- te(h, '{g}'), dr(h).\n" for g in GENES
+        ) + "ans(h, p) :- PROB[COUNT(g) >= 2 | v(h, g) // tg(h)] = p."
+    )
+    assert result == pytest.approx({
+        (d,): joint.get((d,), 0) / p for p, d in facts["tg"]
+    })
+
+
+def test_rules_which_differ_in_more_than_a_constant():
+    facts = _rows_of_the_values(2, GENES)
+    facts["rt"] = [(.4, "d1"), (.7, "d3")]
+    expected = _enumerate(facts, lambda world: [()] * (
+        ("d1", "a") in world["te"] and (
+            ("d3",) in world["rt"] or _evidence(world, "a")
+        )
+    ))
+    result = _solve(
+        facts,
+        "v('a') :- te('d1', 'a').\nv('b') :- rt('d3').\n"
+        "v('b') :- te(d, 'a'), dr(d).\n"
+        "ans(p) :- PROB[COUNT(g) >= 2 | v(g)] = p."
+    )
+    assert result[()] == pytest.approx(expected[()])
+
+
+@pytest.mark.parametrize("event, holds", [
+    ("v(g), tg(g)", lambda count: count >= 1),
+    ("COUNT(g) >= 2 | v(g), tg(g)", lambda count: count >= 2),
+])
+def test_values_lifted_only_apart(event, holds):
+    """With one rule for both values these are refused: the rules as
+    written are lifted."""
+    genes = GENES[:2]
+    facts = _rows_of_the_values(3, genes)
+    facts["tg"] = [(.6, "a"), (.3, "b")]
+    expected = _enumerate(facts, lambda world: [()] * holds(sum(
+        _evidence(world, g) and (g,) in world["tg"] for g in genes
+    )))
+    result = _solve(
+        facts,
+        "v('a') :- te(d, 'a'), dr(d).\nv('b') :- te(d, 'b'), dr(d).\n"
+        f"ans(p) :- PROB[{event}] = p."
+    )
+    assert result[()] == pytest.approx(expected[()])
+
+
+@pytest.mark.parametrize("certain", [
+    [("d1", "A"), ("d1", "B"), ("d2", "A")], [("d1", "A")]
+])
+@pytest.mark.parametrize("comparison, k", [
+    ("<", 2), ("<=", 1), ("!=", 1), ("!=", 2), ("==", 0), (">=", 0)
+])
+def test_count_of_rules_with_a_negated_certain_relation(
+    comparison, k, certain
+):
+    facts = {
+        "e": [(.5, "d1", "A"), (.3, "d2", "A"), (.4, "d1", "B")],
+        "r": [(.5, "d1"), (.7, "d2")],
+    }
+    result = _solve(
+        facts,
+        "v('A') :- e(d, 'A'), r(d), ~b(d, 'A').\n"
+        "v('B') :- e(d, 'B'), r(d), ~b(d, 'B').\n"
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        {"b": certain}, solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        sum(any(
+            (d, g) in world["e"] and (d,) in world["r"]
+            and (d, g) not in certain for d in DATASETS
+        ) for g in "AB"), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("comparison, k", [
+    (">=", 2), ("==", 1), ("!=", 2), ("<", 3)
+])
+def test_count_when_only_some_rules_merge(comparison, k, seed):
+    facts = _facts(seed, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
+    facts["sc"].append((.3, "d"))
+    result = _solve(
+        facts,
+        "v('a') :- te(d, 'a'), dr(d).\nv('b') :- te(d, 'b'), dr(d).\n"
+        "v('d') :- sc('d').\n"
+        f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g)] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        _evidence(world, "a") + _evidence(world, "b")
+        + (("d",) in world["sc"]), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
+
+
+def test_partly_merged_program_within_the_bound():
+    """The rules as written are declined, the partly merged ones lifted."""
+    facts = _facts(
+        0, sc=(GENES[:2],), rt=(GENES[:2],), te=(DATASETS, DATASETS)
+    )
+    facts["te"].append((.5, "d1", "d1"))
+    result = _solve(
+        facts,
+        "v('a') :- sc('a'), tg(h), te(h, h).\n"
+        "v('b') :- sc('b'), tg(h), te(h, h).\n"
+        "v(d) :- sc(d).\n"
+        "ans(p) :- PROB[v(g), rt(g)] = p.",
+        {"tg": [(d,) for d in DATASETS]}
+    )
+    expected = _enumerate(facts, lambda world: [()] * any(
+        g in world["sc"] and g in world["rt"]
+        for g in ((gene,) for gene in GENES[:2])
+    ))
+    assert result[()] == pytest.approx(expected[()])
+
+
+def test_partly_merged_program_above_the_bound():
+    facts = _facts(
+        0, sc=(GENES,), rt=(GENES,), te=(GENES, GENES)
+    )
+    with pytest.raises(NonLiftableException, match="A normal form of"):
+        _solve(
+            facts,
+            "v('a') :- sc('a'), rt('a').\n"
+            "v('c') :- sc('c'), rt('c').\n"
+            "v('b') :- te('b', 'b').\n"
+            "ans(p) :- PROB[COUNT(g) >= 3 | v(g)] = p."
+        )
+
+
+def test_partly_merged_program_too_large_to_shatter():
+    """The bound is checked before shattering, which recurses too deep on
+    this program: the default engine answers it by model counting."""
+    genes = ("A", "B", "C", "D")
+    facts = _facts(
+        0, e=(DATASETS[:2], genes), r=(DATASETS[:2],), s=(DATASETS,)
+    )
+    result = _solve(
+        facts,
+        "".join(f"v('{g}') :- r(h), e(d, '{g}').\n" for g in genes)
+        + "v(d) :- s(d).\nans(p) :- PROB[COUNT(g) >= 5 | v(g)] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * (sum(
+        bool(world["r"]) and any((d, g) in world["e"] for d in DATASETS)
+        for g in genes
+    ) + len(world["s"]) >= 5))
+    assert result[()] == pytest.approx(expected[()])
+
+
+@pytest.mark.parametrize("comparison, k", [
+    (">=", 2), ("==", 1), ("!=", 2), ("<=", 0)
+])
+def test_count_of_rules_with_two_constants_in_the_head(comparison, k):
+    facts = _facts(k, te=(DATASETS, GENES[:2]), dr=(DATASETS,))
+    result = _solve(
+        facts,
+        "".join(
+            f"v('{g}', '{h}') :- te(d, '{g}'), dr(d).\n"
+            for g, h in product(GENES[:2], "ab")
+        ) + f"ans(p) :- PROB[COUNT(g) {comparison} {k} | v(g, 'a')] = p.",
+        solvers={}
+    )
+    expected = _enumerate(facts, lambda world: [()] * COMPARISONS[comparison](
+        sum(_evidence(world, g) for g in GENES[:2]), k
+    ))
+    assert result.get((), 0) == pytest.approx(expected.get((), 0))
