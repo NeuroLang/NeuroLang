@@ -1,0 +1,10 @@
+# Amendment 24, written by amend24.py: 64 questions, qwen-3.8-27b, NeuroLang master 05f4a6d09, run 1
+right: NeuroLang master 0.453, NeuroLang of amendment 23 0.411, SQL of amendment 23 0.750
+  master minus SQL -0.297 [-0.417, -0.177]
+  master minus NeuroLang of amendment 23 +0.042 [-0.078, +0.167]
+wrong number (silent): NeuroLang master 0.484, NeuroLang of amendment 23 0.578, SQL of amendment 23 0.250
+  master minus SQL +0.234 [+0.120, +0.349]
+  master minus NeuroLang of amendment 23 -0.094 [-0.214, +0.026]
+reading: NeuroLang fails: nothing else is run
+right by type: one 0.12 (SQL 0.83), any 0.38 (SQL 0.75), both 0.38 (SQL 0.71), onlyfirst 0.50 (SQL 0.75), twoplus 0.62 (SQL 0.58), expected 0.12 (SQL 1.00), given 0.75 (SQL 0.54), reverse 0.75 (SQL 0.83)
+answers by cause: right 29, no study chosen 21, joint 8, no answer 4, other 2

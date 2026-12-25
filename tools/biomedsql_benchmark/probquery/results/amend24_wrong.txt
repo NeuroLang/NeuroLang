@@ -1,0 +1,156 @@
+## one-0 (no study chosen): answer 0.9990402278795651, reference 0.010482
+What is the probability that a study about episodic memory activates parcel 121?
+ans(p) :- PROB[region_active(s, 121) // concept_of(s, 'episodic memory')] = p
+
+## one-1 (no study chosen): answer 0.8535101524397903, reference 0.00513981
+A study about executive function is picked at random. How likely is it that parcel 298 is active in it?
+ans(p) :- PROB[region_active(s, 298) // concept_of(s, 'executive function')] = p
+
+## one-2 (no study chosen): answer 0.8902708577445418, reference 0.00607777
+What is the probability that a study about language processing activates parcel 376?
+ans(p) :- PROB[region_active(s, 376) // concept_of(s, 'language processing')] = p
+
+## one-4 (no study chosen): answer 0.9544357539240989, reference 0.00901787
+What is the probability that a study about memory activates parcel 306?
+ans(p) :- PROB[region_active(s, 306) // concept_of(s, 'memory')] = p
+
+## one-5 (no study chosen): answer 0.9999329906619359, reference 0.00864269
+A study about decision making is picked at random. How likely is it that parcel 200 is active in it?
+ans(p) :- PROB[region_active(s, 200) // concept_of(s, 'decision making')] = p
+
+## one-6 (no study chosen): answer 0.9995453045529986, reference 0.0157013
+What is the probability that a study about empathy activates parcel 180?
+ans(p) :- PROB[region_active(s, 180) // concept_of(s, 'empathy')] = p
+
+## one-7 (no study chosen): answer 0.8019701404172667, reference 0.00828956
+A study about executive control is picked at random. How likely is it that parcel 139 is active in it?
+ans(p) :- PROB[region_active(s, 139) // concept_of(s, 'executive control')] = p
+
+## any-0 (no study chosen): answer 1.0, reference 0.110866
+What is the probability that a study about cognitive control activates the left precuneus and posterior cingulate cortex, that is, at least one of its parcels?
+ans(p) :- PROB[exists(r; region_active(s, r), region_label(r, 'left precuneus and posterior cingulate cortex')) // concept_of(s, 'cognitive control')] = p
+
+## any-1 (joint): answer 0.0016488009681730094, reference 0.050099
+A study about memory retrieval is picked at random. How likely is it that at least one parcel of the left parahippocampal cortex is active in it?
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'memory retrieval'), region_active(s, r), region_label(r, 'left parahippocampal cortex')] = p
+
+## any-3 (no study chosen): answer 0.9999999992537221, reference 0.0237221
+A study about social cognition is picked at random. How likely is it that at least one parcel of the right frontal eye field is active in it?
+ans(p) :- PROB[exists(r; region_active(s, r), region_label(r, 'right frontal eye field')) // concept_of(s, 'social cognition')] = p
+
+## any-5 (no study chosen): answer 1.0, reference 0.0674282
+A study about working memory is picked at random. How likely is it that at least one parcel of the right somatomotor cortex is active in it?
+ans(p) :- PROB[exists(r; region_active(study, r), region_label(r, 'right somatomotor cortex')) // concept_of(study, 'working memory')] = p
+
+## any-6 (no study chosen): answer 0.9999999999753029, reference 0.0220532
+What is the probability that a study about decision making activates the right auditory cortex, that is, at least one of its parcels?
+ans(p) :- PROB[exists(r; region_active(s, r), region_label(r, 'right auditory cortex')) // concept_of(s, 'decision making')] = p
+
+## both-0 (no study chosen): answer 0.9996118438659887, reference 0.0199285
+What is the probability that a study about language processing activates both the right medial prefrontal cortex and the left superior parietal lobule, each through at least one of its parcels?
+ans(p) :- PROB[exists(r1; region_active(s, r1), region_label(r1, 'right medial prefrontal cortex')), exists(r2; region_active(s, r2), region_label(r2, 'left superior parietal lobule')) // concept_of(s, 'language processing')] = p
+
+## both-1 (no study chosen): answer 0.9995117131607988, reference 0.0115564
+A study about response inhibition is picked at random. How likely is it that at least one parcel of the left dorsal prefrontal cortex and at least one parcel of the left inferior parietal lobule are active in that same study?
+ans(p) :- PROB[(exists(r1; region_active(s, r1), region_label(r1, 'left dorsal prefrontal cortex')), exists(r2; region_active(s, r2), region_label(r2, 'left inferior parietal lobule'))) // concept_of(s, 'response inhibition')] = p
+
+## both-3 (no study chosen): answer 0.9999980158527917, reference 0.0118731
+A study about decision making is picked at random. How likely is it that at least one parcel of the right medial prefrontal cortex and at least one parcel of the left frontal eye field are active in that same study?
+ans(p) :- PROB[ exists(r1; region_label(r1, 'right medial prefrontal cortex'), region_active(s, r1)), exists(r2; region_label(r2, 'left frontal eye field'), region_active(s, r2)) // concept_of(s, 'decision making') ] = p
+
+## both-5 (no study chosen): answer 0.9986767683045099, reference 0.0101378
+A study about response inhibition is picked at random. How likely is it that at least one parcel of the right lateral prefrontal cortex and at least one parcel of the left frontal operculum are active in that same study?
+ans(p) :- PROB[exists(r1; region_active(s, r1), region_label(r1, 'right lateral prefrontal cortex')), exists(r2; region_active(s, r2), region_label(r2, 'left frontal operculum')) // concept_of(s, 'response inhibition')] = p
+
+## both-6 (no study chosen): answer 0.8586278573227505, reference 0.00988609
+What is the probability that a study about executive control activates both the right parieto-occipital cortex and the right medial prefrontal cortex, each through at least one of its parcels?
+po_active(s) :- region_active(s, p), region_label(p, 'right parieto-occipital cortex').
+mpfc_active(s) :- region_active(s, p), region_label(p, 'right medial prefrontal cortex').
+ans(probability) :- PROB[po_active(s), mpfc_active(s) // concept_of(s, 'executive control')] = probability.
+
+## onlyfirst-0 (no answer): answer None, reference 0.0476406
+What is the probability that a study about visual perception activates the right somatomotor cortex (at least one of its parcels) but no parcel of the right lateral prefrontal cortex?
+lpf(r) :- region_label(r, 'right lateral prefrontal cortex').
+ans(p) :- PROB[~(exists(r; region_active(s, r), lpf(r))) // concept_of(s, 'visual perception')] = p.
+no final answer after 25 steps
+
+## onlyfirst-2 (no answer): answer None, reference 0.0904514
+What is the probability that a study about memory activates the right medial prefrontal cortex (at least one of its parcels) but no parcel of the left auditory cortex?
+no_left_aud(s) :- ~region_active(s, 44), ~region_active(s, 45), ~region_active(s, 49), ~region_active(s, 50)
+right_mpf_active(s) :- region_active(s, r), region_label(r, 'right medial prefrontal cortex')
+ans(p) :- PROB[right_mpf_active(s), no_left_aud(s) // concept_of(s, 'memory')] = p
+no final answer after 25 steps
+
+## onlyfirst-5 (no study chosen): answer 0.9999693179498782, reference 0.0360323
+A study about cognitive load is picked at random. How likely is it that some parcel of the left auditory cortex is active in it while the right retrosplenial cortex stays entirely inactive?
+ans(p) :- PROB[exists(r; region_active(s, r), region_label(r, 'left auditory cortex')), ~region_active(s, 387), ~region_active(s, 388) // concept_of(s, 'cognitive load')] = p
+
+## onlyfirst-6 (joint): answer 0.001256005864232894, reference 0.0420071
+What is the probability that a study about emotion recognition activates the right inferior parietal lobule (at least one of its parcels) but no parcel of the left lateral prefrontal cortex?
+emotion(s) :- selected_study(s), concept_of(s, 'emotion recognition')
+ipl_active(s) :- region_active(s, r), region_label(r, 'right inferior parietal lobule')
+lppfc_active(s) :- region_active(s, r), region_label(r, 'left lateral prefrontal cortex')
+ans(p) :- PROB[emotion(s), ipl_active(s), ~lppfc_active(s)] = p
+
+## twoplus-1 (joint): answer 0.0003098520856984305, reference 0.00764248
+A study about motor control is picked at random. How likely is it that two or more parcels of the right frontal operculum are active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'motor control'), region_active(s, r), region_label(r, 'right frontal operculum')] = p
+
+## twoplus-3 (no answer): answer None, reference 0.0341844
+A study about motor control is picked at random. How likely is it that two or more parcels of the right somatomotor cortex are active in it?
+right_somatomotor_parcel(region) :- region_label(region, 'right somatomotor cortex').
+ans[probability](study, p) :- PROB[COUNT(region) >= 2 // region_active(study, region), right_somatomotor_parcel(region) // selected_study(study), concept_of(study, 'motor control')] = p.
+ans[parcels](region) :- right_somatomotor_parcel(region).
+several named answers
+
+## twoplus-5 (joint): answer 0.0004271207480181629, reference 0.0105349
+A study about motor control is picked at random. How likely is it that two or more parcels of the left precuneus and posterior cingulate cortex are active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'motor control'), region_active(s, r), region_label(r, 'left precuneus and posterior cingulate cortex')] = p.
+
+## expected-0 (joint): answer 0.0005881464309551418, reference 0.0145066
+What is the expected number of parcels of the left parahippocampal cortex that a study about motor control activates?
+ans(n) :- EXPECT[1 // selected_study(study), concept_of(study, 'motor control'), region_active(study, region), region_label(region, 'left parahippocampal cortex')] = n
+
+## expected-1 (no answer): answer None, reference 0.101072
+A study about response inhibition is picked at random. How many parcels of the left superior parietal lobule are active in it on average?
+ans(n) :- EXPECT[COUNT(region) // selected_study(s), concept_of(s, 'response inhibition'), region_active(s, region), region_label(region, 'left superior parietal lobule')] = n
+no final answer after 25 steps
+
+## expected-3 (joint): answer 0.011070447940172928, reference 0.25582
+A study about episodic memory is picked at random. How many parcels of the left precuneus and posterior cingulate cortex are active in it on average?
+ans(n) :- EXPECT[COUNT(region) // selected_study(study), concept_of(study, 'episodic memory'), region_active(study, region), region_label(region, 'left precuneus and posterior cingulate cortex')] = n
+
+## expected-4 (joint): answer 0.0027054715200100763, reference 0.17404
+What is the expected number of parcels of the left medial prefrontal cortex that a study about cognitive load activates?
+ans(n) :- EXPECT[COUNT(r) // selected_study(s), concept_of(s, 'cognitive load'), region_active(s, r), region_label(r, 'left medial prefrontal cortex')] = n
+
+## expected-5 (other): answer 5.0140012928248225, reference 0.0145333
+A study about language processing is picked at random. How many parcels of the left parieto-occipital cortex are active in it on average?
+ans(n) :- EXPECT[1 // region_active(s, r), region_label(r, 'left parieto-occipital cortex') // selected_study(s), concept_of(s, 'language processing')] = n
+
+## expected-6 (joint): answer 0.009487655974452069, reference 0.0713874
+What is the expected number of parcels of the left frontal eye field that a study about working memory activates?
+ans(n) :- EXPECT[COUNT(region) // selected_study(s), concept_of(s, 'working memory'), region_active(s, region), region_label(region, 'left frontal eye field')] = n
+
+## expected-7 (other): answer 0.1933592966026639, reference 0.0794713
+A study about episodic memory is picked at random. How many parcels of the right superior parietal lobule are active in it on average?
+per_study(s, n) :- EXPECT[COUNT(r) // region_active(s, r), region_label(r, 'right superior parietal lobule') // selected_study(s), concept_of(s, 'episodic memory')] = n
+ans(n) :- AGGREGATE[](per_study(s, n) @ mean(n)) = n
+
+## given-0 (no study chosen): answer 0.9982730188527368, reference 0.130217
+Among studies about emotion recognition, if a study activates the right insula (at least one of its parcels), what is the probability that it also activates the right frontal operculum (at least one of its parcels)?
+active_insula(s) :- region_active(s, r), region_label(r, 'right insula').
+active_operculum(s) :- region_active(s, r), region_label(r, 'right frontal operculum').
+ans(p) :- PROB[active_operculum(s) // concept_of(s, 'emotion recognition'), active_insula(s)] = p.
+
+## given-4 (no study chosen): answer 0.7570138015143998, reference 0.141938
+Among studies about empathy, if a study activates the right temporal pole (at least one of its parcels), what is the probability that it also activates the left lateral temporal cortex (at least one of its parcels)?
+ans(p) :- PROB[region_active(s, r2), region_label(r2, 'left lateral temporal cortex') // concept_of(s, 'empathy'), region_active(s, r1), region_label(r1, 'right temporal pole')] = p
+
+## reverse-0 (no study chosen): answer 1.0, reference 0.0372399
+If a study activates the left postcentral cortex (at least one of its parcels), what is the probability that the study is about response inhibition?
+ans(p) :- PROB[concept_of(s, 'response inhibition') // exists(r; region_label(r, 'left postcentral cortex'), region_active(s, r))] = p
+
+## reverse-6 (no study chosen): answer 1.0, reference 0.0345079
+If a study activates the right superior parietal lobule (at least one of its parcels), what is the probability that the study is about motor control?
+ans(p) :- PROB[concept_of(s, 'motor control') // exists(r; region_active(s, r), region_label(r, 'right superior parietal lobule'))] = p
