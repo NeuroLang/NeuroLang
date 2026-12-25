@@ -66,8 +66,11 @@ class RewriteSelections(ew.PatternWalker):
 
     @ew.add_match(
         Selection(
-            Selection(..., FunctionApplication(eq_, (Constant[Column], ...))),
-            FunctionApplication(eq_, (Constant[Column], ...)),
+            Selection(
+                ...,
+                FunctionApplication(eq_, (Constant[Column], Constant[Column])),
+            ),
+            FunctionApplication(eq_, (Constant[Column], Constant[Column])),
         ),
         lambda s: s.formula.args[0].value > s.relation.formula.args[0].value,
     )

@@ -7,6 +7,7 @@ from ..datalog.wrapped_collections import (
 from nl_expr.expression_walker import PatternWalker, add_match
 from nl_expr.logic.expression_processing import extract_logic_atoms
 from nl_expr.expressions import Constant, Expression, Symbol
+from nl_expr.logic.expression_processing import extract_logic_atoms
 from ..relational_algebra import (
     ColumnInt,
     RelationalAlgebraOperation,
@@ -217,4 +218,12 @@ def is_atom_a_probabilistic_choice_relation(
     relation = gpsa.walk(atom.functor)
     return (
         isinstance(relation, ProbabilisticChoiceSet)
+    )
+
+
+def extract_deterministic_symbols(rule, symbol_table):
+    """The symbols of the deterministic relations of the atoms of *rule*."""
+    return frozenset(
+        atom.functor for atom in extract_logic_atoms(rule)
+        if is_atom_a_deterministic_relation(atom, symbol_table)
     )
