@@ -85,10 +85,13 @@ Unreleased
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
 - The probability of a fact or a choice may be an integer or constant
-  arithmetic, as ``1::p('a')`` or ``1/3::p('a')``, which failed unless
-  another fact of the predicate had a decimal one; so may, in tuples given
-  from Python, the integers and the floats of numpy. A choice may have a
-  single fact, ``1 ^ p('a')``.
+  arithmetic: ``1::p('a')`` failed unless another fact of the predicate had a
+  decimal one, and ``1/3::p('a')`` always. So may, in tuples given from
+  Python, the integers and the floats of numpy. A choice may have a single
+  fact, ``1 ^ p('a')``.
+- A fact without a probability, as ``p(0.5, 'b')``, added to a probabilistic
+  relation or a choice given by several facts or from Python is refused; it
+  was taken as a row, ``p('b')`` of probability 0.5.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved, and also with ``PROB``, that gave an answer.

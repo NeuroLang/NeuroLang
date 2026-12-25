@@ -175,7 +175,10 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
         self._initialize_fact_set_if_needed(fact)
         fact_set = self.symbol_table[fact.functor]
 
-        if isinstance(fact_set, Union):
+        if (
+            isinstance(fact_set, Union)
+            or fact.functor in self.not_relations()
+        ):
             raise NeuroLangException(
                 f'{fact.functor} has been previously '
                 'define as intentional predicate.'

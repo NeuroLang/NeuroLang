@@ -3169,6 +3169,7 @@ def test_probabilistic_facts_submitted_one_at_a_time(facts):
         )
 
 
+@pytest.mark.parametrize("solver", ["default", "wmc"])
 @pytest.mark.parametrize("facts, expected", [
     ("1::p('a')", {("a", 1.)}),
     ("1::p('a')\n1::p('b')", {("a", 1.), ("b", 1.)}),
@@ -3180,13 +3181,36 @@ def test_probabilistic_facts_submitted_one_at_a_time(facts):
     ("1/4 ^ p('a')\n3/4 ^ p('b')", {("a", .25), ("b", .75)}),
     ("b('a')\np(x)::1 :- b(x)", {("a", 1.)}),
 ])
-def test_probabilities_written_as_integers_or_arithmetic(facts, expected):
-    nl = NeurolangPDL()
+def test_probabilities_written_as_integers_or_arithmetic(
+    facts, expected, solver
+):
+    nl = NeurolangPDL(**_solvers_by_name()[solver])
 
-    res = nl.execute_datalog_program(facts + "\nans(x, PROB) :- p(x)")
+    res = nl.execute_datalog_program(
+        facts + "\nh(x, PROB) :- p(x)\nans(x, p) :- h(x, p), (p > 0)"
+    )
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
+
+
+def test_certain_facts_joined_with_themselves():
+    """The default solvers count the models of this query."""
+    res = NeurolangPDL().execute_datalog_program(
+        "1::e(1, 2)\n1::e(2, 3)\nans(PROB) :- e(x, y), e(y, z)"
+    )
+    assert_almost_equal(res, {(1.,)})
+
+
+@pytest.mark.parametrize("fact", ["p(0.5, 'c')", "0.5::p('b')"])
+def test_a_fact_added_to_a_choice_of_one_fact(fact):
+    """It is refused, and the program is as it was."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("1 ^ p('a')")
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program(fact)
+    res = nl.execute_datalog_program("ans(x, PROB) :- p(x)")
+    assert_almost_equal(res, {("a", 1.)})
 
 
 def test_certain_facts_joined_with_uncertain_ones():

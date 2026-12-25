@@ -268,6 +268,11 @@ class CPLogicMixin(PatternWalker):
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
         defined = self.symbol_table.get(pred_symb)
+        if isinstance(defined, Constant[typing.AbstractSet]):
+            raise ForbiddenDisjunctionError(
+                "Probabilistic facts cannot be defined both from sets and "
+                "from rules"
+            )
         facts = [
             fact for fact in getattr(defined, "formulas", ())
             if is_probabilistic_fact(fact) and fact.consequent.body == head
@@ -278,13 +283,6 @@ class CPLogicMixin(PatternWalker):
         )
         if pred_symb not in self.symbol_table:
             self.symbol_table[pred_symb] = Union(tuple())
-        elif isinstance(
-            self.symbol_table[pred_symb], Constant[typing.AbstractSet]
-        ):
-            raise ForbiddenDisjunctionError(
-                "Probabilistic facts cannot be defined both from sets and "
-                "from rules"
-            )
         self.symbol_table[pred_symb] = add_to_union(
             self.symbol_table[pred_symb], [expression]
         )
