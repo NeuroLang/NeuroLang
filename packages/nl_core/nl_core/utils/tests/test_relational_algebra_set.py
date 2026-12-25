@@ -1703,11 +1703,13 @@ def test_naturaljoin_on_a_unique_key_keeps_the_column_types(ra_module):
     assert frame["p"].dtype.kind == "f" and frame["name"].iloc[0] in "ab"
 
 
-def test_naturaljoin_on_a_unique_key_takes_little_memory():
+@pytest.mark.parametrize("value", [1e-3, "a study"])
+def test_naturaljoin_on_a_unique_key_takes_little_memory(value):
     """
     Joining a relation with one unique on the common column, e.g. pairs
     with the probabilities of a choice, is a look-up: it holds little more
-    than the column it adds, not copies of the larger relation.
+    than the column it adds, not copies of the larger relation, also when
+    that column is of pandas' strings, not of a NumPy type.
     """
     import tracemalloc
 
@@ -1722,7 +1724,7 @@ def test_naturaljoin_on_a_unique_key_takes_little_memory():
     }).drop_duplicates()
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(
-        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": 1e-3})
+        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": value})
     )
     len(left), len(right)
     tracemalloc.start()
