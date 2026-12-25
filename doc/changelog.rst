@@ -193,6 +193,11 @@ Unreleased
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
+- The assistant's preview warnings (a rewriting cut at ``max_rewritings``, no
+  row for a text constant) reach the client with a result shown "not run
+  again": ``repl.submit`` and ``final_answer`` of the MCP server, and the
+  REPL on ``.ask`` and Enter.
+
 **New features:**
 
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one

@@ -3,6 +3,7 @@
 import io
 import json
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("prompt_toolkit")
@@ -555,6 +556,47 @@ def test_react_shows_the_result_it_got_without_running_the_query_again(
     assert real_runs == []
     assert "not run again" in output(app)
     assert app.results[0].frame.values.tolist() == [[1]]
+
+
+def test_the_warnings_of_the_assistants_run_are_shown_with_its_result(app):
+    from neurolang_apps.utils.tui.app import AgentRun
+
+    program = "ans(x) :- study(x)"
+    frames = [("", pd.DataFrame({"x": [1, 2]}))]
+    app.agent_run = AgentRun(program, frames, ("note: a rewriting was cut",))
+    app.run_batch([program])
+    assert "not run again" in output(app)
+    assert "note: a rewriting was cut" in output(app)
+    assert "Warning: note" not in output(app)
+    assert app.last_notes == ["note: a rewriting was cut"]
+
+
+def test_the_warnings_of_an_ask_are_shown_when_its_result_is_shown_again(
+    monkeypatch, tmp_path
+):
+    from neurolang.config import config
+    from neurolang.frontend import NeurolangPDL
+    from neurolang_apps.utils.llm.tests.test_validation import cut_engine
+
+    monkeypatch.delenv("NEUROLANG_LLM_FEEDBACK_URL", raising=False)
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+    console = Console(file=io.StringIO(), width=100)
+    app = InteractiveTuiApp(
+        cut_engine(NeurolangPDL()), TuiSettings(),
+        console=console, err_console=console,
+    )
+    (tmp_path / "llm.yaml").write_text(json.dumps(CONFIG))
+    app.assistant.config_path = str(tmp_path / "llm.yaml")
+    script(app, (
+        'Action: final_answer\nAction Input: {"query": '
+        '"ans(x) :- C0(x)", "explanation": "c0"}'
+    ))
+    app.run_batch([".ask --react Which are C0?"])
+    assert "cut" in output(app)
+    before = len(output(app))
+    app.run_batch([app.pending_input])
+    assert "not run again" in output(app)[before:]
+    assert "cut" in output(app)[before:]
 
 
 def test_an_edited_query_is_run(app, real_runs):

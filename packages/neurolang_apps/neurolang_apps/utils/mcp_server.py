@@ -606,7 +606,9 @@ class McpSession:
                 f"{self.limits['max_cells']:,} cells: restrict it."
             )
         if preview.frames is not None and app.settings.scope_queries:
-            app.agent_run = AgentRun(part, preview.frames)
+            app.agent_run = AgentRun(
+                part, preview.frames, preview.warnings
+            )
         return repl.submit(part)
 
     def final_answer(
@@ -660,7 +662,9 @@ class McpSession:
         before = repl.max_rows, app.agent_run
         frames, orders = _by_value(tools.answer_frames)
         if frames is not None:  # shown, not run again
-            app.agent_run = AgentRun(commented, frames)
+            app.agent_run = AgentRun(
+                commented, frames, tools.answer_preview.warnings
+            )
         repl.max_rows = self.limits["answer_rows"]
         reply = repl.submit(commented)
         if reply.failed:  # app.results are those of an earlier query

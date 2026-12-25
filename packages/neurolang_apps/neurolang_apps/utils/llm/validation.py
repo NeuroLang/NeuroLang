@@ -414,7 +414,8 @@ class Preview:
 
     *frame* is the first relation of the result, and *frames* all of them,
     ``(title, frame)``, when the result is not larger than
-    :data:`MAX_KEPT_CELLS` (None for a boolean, or too large).
+    :data:`MAX_KEPT_CELLS` (None for a boolean, or too large). *warnings*
+    are the notes on the warnings of the run, also in *text*.
     """
 
     ok: bool
@@ -422,6 +423,7 @@ class Preview:
     rows: int = 0
     frame: object = None
     frames: object = None
+    warnings: tuple = ()
 
 
 def _frames(result) -> list:
@@ -700,11 +702,13 @@ def _preview(
         for m in messages
     ))
     if result is None:
-        return Preview(True, "\n".join(["(no result)", *ran]))
+        return Preview(
+            True, "\n".join(["(no result)", *ran]), warnings=tuple(ran)
+        )
     if isinstance(result, bool):
         return Preview(
             True, "\n".join(["true" if result else "false", *ran]),
-            int(result),
+            int(result), warnings=tuple(ran),
         )
     parts, total, first = [], 0, None
     frames = _frames(result)
@@ -725,7 +729,7 @@ def _preview(
     kept = frames if sum(f.size for _, f in frames) <= max_cells else None
     notes = _notes(nl, engine_name, text, label_predicates)
     shown = "\n".join(filter(None, [notes, *ran, *parts]))
-    return Preview(True, shown, total, first, kept)
+    return Preview(True, shown, total, first, kept, tuple(ran))
 
 
 def _rows(result) -> int:

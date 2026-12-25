@@ -1,6 +1,7 @@
 """Tests of the MCP server of the REPL (``neurolang-query --mcp``)."""
 
 import asyncio
+import io
 import json
 import os
 import re
@@ -549,6 +550,16 @@ def _answer(
     )
 
 
+def _cut_session(tmp_path, monkeypatch):
+    """A session whose engine cuts the rewriting of ``ans(x) :- C0(x)``."""
+    from neurolang.config import config
+    from neurolang_apps.utils.llm.tests.test_validation import cut_engine
+
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+
+    return McpSession("", lambda: cut_engine(NeurolangPDL()), results_dir=tmp_path)
+
+
 class TestFinalAnswer:
     def test_a_comment_per_rule_or_rejected_before_running(self, session):
         result = _answer(session, comments=["one"])
@@ -631,6 +642,22 @@ class TestFinalAnswer:
         repl.submit = recorded
         _answer(session)
         assert "not run again" in said[-1]
+
+    def test_the_warnings_of_an_answer_reach_the_client(
+        self, tmp_path, monkeypatch
+    ):
+        session = _cut_session(tmp_path, monkeypatch)
+        repl = session.session()
+        submit, said = repl.submit, []
+
+        def recorded(text):
+            reply = submit(text)
+            said.append(reply.html)
+            return reply
+
+        repl.submit = recorded
+        _answer(session, "ans(x) :- C0(x)", ["c0"], "which are C0?")
+        assert "not run again" in said[-1] and "cut" in said[-1]
 
     def test_the_question_is_required(self, session):
         tools, _ = _client(session)
@@ -974,6 +1001,13 @@ class TestLimits:
     def test_a_repl_query_is_shown_not_run_again(self, session):
         text = _said(session.repl("ans(n) :- person(n, a), (a > 4)"))
         assert "not run again" in text and "bob\ncarol" in text
+
+    def test_the_warnings_of_a_repl_query_reach_the_client(
+        self, tmp_path, monkeypatch
+    ):
+        session = _cut_session(tmp_path, monkeypatch)
+        text = _said(session.repl("ans(x) :- C2(x)"))
+        assert "not run again" in text and "cut" in text
 
     def test_the_rows_of_repl_are_capped(self, tmp_path):
         def build():
