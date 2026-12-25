@@ -316,9 +316,19 @@ class DesugarTuplesMixin(PatternWalker):
     def desugar_tuples(self, rule):
         return self.walk(DesugarTuples(self.symbol_table).walk(rule))
 
-    @add_match(RightImplication, holds_literals)
+    @add_match(RightImplication, is_sugared)
     def refuse_tuples_in_constraint(self, constraint):
+        if not (holds_literals(constraint) or any(
+            isinstance(arg, FunctionApplication)
+            for atom in ExtractRelationalAtoms().walk(constraint)
+            # a function, as `f(x + 1)`, computes its arguments
+            if isinstance(atom.functor, Symbol)
+            and not is_value(self.symbol_table.get(atom.functor))
+            for arg in atom.args
+        )):
+            return super().add_logic_constraint(constraint)
         raise ForbiddenExpressionError(
-            "A tuple holding variables is not supported in a constraint: "
-            "it is rewritten in rules and queries"
+            "A tuple holding variables, or an expression inside an atom, is "
+            "not supported in a constraint: it is rewritten in rules and "
+            "queries"
         )
