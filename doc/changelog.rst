@@ -38,6 +38,9 @@ Unreleased
 
 **Bug fixes:**
 
+- Rules printed back as Datalog keep the parentheses of their arithmetic
+  (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
+  tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
 - The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
   ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
   it wrote their internal representation.

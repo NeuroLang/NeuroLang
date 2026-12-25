@@ -8,6 +8,7 @@ from nl_expr.logic import Disjunction, ExistentialPredicate
 from nl_expr.logic.transformations import RemoveTrivialOperationsMixin
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
+from nl_core.datalog.range_restriction import datalog_renderer
 from nl_expr.expressions import (
     Command,
     Constant,
@@ -22,6 +23,7 @@ from nl_expr.exceptions import (
     ParserError,
     UnexpectedTokenError,
 )
+from nl_expr.utils.various import as_tuple
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -1247,6 +1249,27 @@ def test_events_pretty_printer_round_trip(body):
     printed = DatalogPrettyPrinter().walk(program.formulas[0])
 
     assert parser(printed) == program
+
+
+@pytest.mark.parametrize("term, printed", [
+    ("x * (x - 1)", "x \u00d7 (x \u2212 1)"),
+    ("x - (x - 1) - 1", "x \u2212 (x \u2212 1) \u2212 1"),
+    ("(x + 1) / x + x ** 2", "(x + 1) \u00f7 x + x ** 2"),
+    ("(x ** 2) ** (x ** 2)", "x ** 2 ** (x ** 2)"),
+    ("(x, x - 1)", "(x, x \u2212 1)"),
+])
+def test_terms_are_printed_as_they_are_read(term, printed):
+    rule = parser(f"ans(y) :- t(x), y == {term}.").formulas[0]
+
+    assert DatalogPrettyPrinter().walk(rule).endswith(f"y = {printed}")
+    assert datalog_renderer()(rule).endswith(f"y = {printed}")
+
+
+def test_built_tuple_is_printed_as_a_tuple():
+    built = Constant(as_tuple)(Symbol("x"), Symbol("y"))
+
+    assert DatalogPrettyPrinter().walk(built) == "(x, y)"
+    assert datalog_renderer()(built) == "(x, y)"
 
 
 def test_disjunction_pretty_printer_round_trip():
