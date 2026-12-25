@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
-    IncompatibleJoinColumnsError, RelationalAlgebraError,
+    IncompatibleJoinColumnsError, IncompatibleUnionColumnsError,
+    RelationalAlgebraError,
 )
 
 from ..relational_algebra_set import (
@@ -460,7 +461,7 @@ def test_union_of_text_and_numbers_is_an_error():
     )
     numbers = pandas.RelationalAlgebraFrozenSet([(1,)])
     for first, second in ((text, numbers), (numbers, text)):
-        with pytest.raises(IncompatibleJoinColumnsError):
+        with pytest.raises(IncompatibleUnionColumnsError, match="unite"):
             first | second
 
 

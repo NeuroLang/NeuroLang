@@ -122,6 +122,14 @@ def _assert_close(found, expected, support=None):
         ), group
 
 
+def _assert_probability(rows, expected):
+    """The answer without a group: a probability 0 may have no row."""
+    found = [p for (p,) in rows]
+    assert found == pytest.approx([expected]) or (
+        expected == 0 and found == []
+    )
+
+
 def _seen_counts(chosen, world, keep=None):
     counts = {}
     for g in GROUPS:
@@ -490,6 +498,48 @@ def test_count_before_the_probability_for_the_chosen():
         "ans(p) :- PROB[many(s)] = p"
     )]
     assert found == pytest.approx(0.5 + 0.2)
+
+
+@pytest.mark.parametrize("comparison", list(OPERATORS))
+@pytest.mark.parametrize("k", [0, 1, 2])
+@pytest.mark.parametrize("event, flag, lifted_only", [
+    ("seen('g9', x), solo(x)", None, True),
+    ("seen('g9', x), solo(x)", None, False),
+    ("seen('g9', x), solo(x)", "g1", False),
+    ("seen('g9', x), solo(x)", "g9", False),
+    ("a(x), seen('g9', x)", None, False),
+], ids=["lifted", "default", "possible", "impossible", "shared rows"])
+def test_a_count_without_a_possible_row(
+    event, flag, lifted_only, comparison, k
+):
+    """The count is 0 in every world, and knowing a possible condition;
+    knowing an impossible one there is no row."""
+    known = f" // flag('{flag}')" if flag else ""
+    rows = _rows(
+        "a(x) :- link(x, y), other(y).\n"
+        f"ans(p) :- PROB[COUNT(x) {comparison} {k} | {event}{known}] = p",
+        lifted_only
+    )
+    if flag and (flag,) not in FACTS["flag"]:
+        assert rows == []
+    else:
+        _assert_probability(rows, float(OPERATORS[comparison](0, k)))
+
+
+@pytest.mark.parametrize("comparison, k", [("==", 0), ("<", 2)])
+def test_a_group_without_a_row_has_no_count(comparison, k):
+    found = _by_group(
+        f"ans(g, p) :- groups(g), PROB[COUNT(x) {comparison} {k} | "
+        "seen(g, x), solo(x), (x > 2)] = p"
+    )
+    assert set(found) == {("g1",)}
+
+
+def test_a_count_of_at_least_none_needs_no_plan():
+    """It is certain, even of an event the lifted solvers decline."""
+    assert _rows(
+        "ans(p) :- PROB[COUNT(x) >= 0 | exists(y; link(x, y), other(y))] = p"
+    ) == [(1.0,)]
 
 
 def test_the_tutorial_block():

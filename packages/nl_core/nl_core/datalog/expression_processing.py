@@ -910,7 +910,7 @@ class HeadRepeatedVariableToBodyEquality(PatternWalker):
         return self.walk(Implication(new_consequent, new_antecedent))
 
 
-def _rule_variables(implication):
+def rule_variables(implication):
     return extract_logic_free_variables(implication) | OrderedSet(
         arg for arg in implication.consequent.args if isinstance(arg, Symbol)
     )
@@ -925,12 +925,12 @@ class FreshenFreeVariables(PatternWalker):
     @add_match(
         Implication(FunctionApplication, ...),
         lambda implication: any(
-            not var.is_fresh for var in _rule_variables(implication)
+            not var.is_fresh for var in rule_variables(implication)
         ),
     )
     def implication_with_free_variables(self, implication):
         replacements = {
-            var: Symbol.fresh() for var in _rule_variables(implication)
+            var: Symbol.fresh() for var in rule_variables(implication)
         }
         implication = ReplaceExpressionWalker(replacements).walk(implication)
         return self.walk(implication)
@@ -1199,6 +1199,15 @@ def is_symb_to_const_equality(formula):
         and len(formula.args) == 2
         and any(isinstance(arg, Symbol) for arg in formula.args)
         and any(isinstance(arg, Constant) for arg in formula.args)
+    )
+
+
+def is_finite_set(formula):
+    """x = c₁ ∨ … ∨ x = cₙ: one variable among a set of constants."""
+    return (
+        isinstance(formula, Disjunction)
+        and all(map(is_symb_to_const_equality, formula.formulas))
+        and len(extract_logic_free_variables(formula)) == 1
     )
 
 
