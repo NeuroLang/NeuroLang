@@ -622,6 +622,14 @@ class Destroy(UnaryRelationalAlgebraOperation):
         self.src_column = src_column
         self.dst_column = dst_column
 
+    def columns(self):
+        destination = self.dst_column.value
+        if not isinstance(destination, tuple):
+            destination = (destination,)
+        return super().columns() | OrderedSet(
+            map(str2columnstr_constant, destination)
+        )
+
     def __repr__(self):
         """Return a string representation of the set destruction."""
         return (
@@ -1452,8 +1460,11 @@ def _unify_inferred_types(left, right):
     Unify the types `left` and `right` of relations, or of their columns,
     inferred from a tuple of each (see `_infer_relation_type`): a column
     with values of types that do not unify, as `int` and `str`, is of
-    type `Unknown`.
+    type `Unknown`. The rows of an empty
+    relation can be of type `Tuple[()]`, that says nothing of the others.
     """
+    if Tuple[()] in (left, right):
+        return right if left == Tuple[()] else left
     if (
         type_system.is_leq_informative(left, right)
         or type_system.is_leq_informative(right, left)

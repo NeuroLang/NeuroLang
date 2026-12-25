@@ -11,6 +11,7 @@ it is computed as a set when the plan is evaluated.
 from itertools import chain
 
 from ..datalog.expression_processing import EQ, extract_logic_atoms
+from ..datalog.range_restriction import unbound_variables_error
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.expression_walker import ReplaceSymbolWalker, add_match
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -157,7 +158,8 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
             self._is_deterministic(negation) and
             free_variables <= extract_logic_free_variables(
                 Conjunction(guard)
-            )
+            ) and
+            unbound_variables_error(Conjunction(guard)) is None
         )
 
     def _is_deterministic(self, formula):

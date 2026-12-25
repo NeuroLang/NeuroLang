@@ -18,6 +18,7 @@ from .relational_algebra import (
     ColumnInt,
     ColumnStr,
     ConcatenateConstantColumn,
+    Destroy,
     Difference,
     ExtendedProjection,
     FunctionApplicationListMember,
@@ -799,6 +800,19 @@ class ProvenanceExtendedProjectionMixin(PatternWalker):
         ))
 
 
+class ProvenanceDestroyMixin(PatternWalker):
+    @add_match(Destroy(ProvenanceAlgebraSet, ..., ...))
+    def prov_destroy(self, destroy):
+        """Each element of a set has the provenance of the row of the set."""
+        relation = destroy.relation
+        return self.walk(ProvenanceAlgebraSet(
+            Destroy(
+                relation.relation, destroy.src_column, destroy.dst_column
+            ),
+            relation.provenance_column
+        ))
+
+
 class ProvenanceSetOperationsMixin(PatternWalker):
     @add_match(Union(ProvenanceAlgebraSet, ProvenanceAlgebraSet))
     def prov_union(self, union_op):
@@ -842,6 +856,7 @@ class RelationalAlgebraProvenanceExpressionSemringSolverMixin(
     ProvenanceSelectionMixin,
     ProvenanceExtendedProjectionMixin,
     ProvenanceColumnManipulationMixin,
+    ProvenanceDestroyMixin,
     ProvenanceSetOperationsMixin,
 ):
     @add_match(NaturalJoin(

@@ -142,18 +142,10 @@ def is_linear_rule(rule):
         True if the rule is linear
 
     """
-    predicates = extract_logic_predicates(rule.antecedent)
-    return (
-        sum(
-            int(
-                (predicate.formula.functor == rule.consequent.functor)
-                if isinstance(predicate, Negation)
-                else predicate.functor == rule.consequent.functor
-            )
-            for predicate in predicates
-        )
-        < 2
-    )
+    return sum(
+        atom.functor == rule.consequent.functor
+        for atom in extract_logic_atoms(rule.antecedent)
+    ) < 2
 
 
 def all_body_preds_in_set(implication, predicate_set):
@@ -910,7 +902,7 @@ class HeadRepeatedVariableToBodyEquality(PatternWalker):
         return self.walk(Implication(new_consequent, new_antecedent))
 
 
-def _rule_variables(implication):
+def rule_variables(implication):
     return extract_logic_free_variables(implication) | OrderedSet(
         arg for arg in implication.consequent.args if isinstance(arg, Symbol)
     )
@@ -925,12 +917,12 @@ class FreshenFreeVariables(PatternWalker):
     @add_match(
         Implication(FunctionApplication, ...),
         lambda implication: any(
-            not var.is_fresh for var in _rule_variables(implication)
+            not var.is_fresh for var in rule_variables(implication)
         ),
     )
     def implication_with_free_variables(self, implication):
         replacements = {
-            var: Symbol.fresh() for var in _rule_variables(implication)
+            var: Symbol.fresh() for var in rule_variables(implication)
         }
         implication = ReplaceExpressionWalker(replacements).walk(implication)
         return self.walk(implication)
@@ -1199,6 +1191,15 @@ def is_symb_to_const_equality(formula):
         and len(formula.args) == 2
         and any(isinstance(arg, Symbol) for arg in formula.args)
         and any(isinstance(arg, Constant) for arg in formula.args)
+    )
+
+
+def is_finite_set(formula):
+    """x = c₁ ∨ … ∨ x = cₙ: one variable among a set of constants."""
+    return (
+        isinstance(formula, Disjunction)
+        and all(map(is_symb_to_const_equality, formula.formulas))
+        and len(extract_logic_free_variables(formula)) == 1
     )
 
 
