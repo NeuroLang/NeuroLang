@@ -256,3 +256,13 @@ def test_typed_statement_does_not_change_the_value_it_reads():
     assert solver.symbol_table['b'].type is float
     assert value.type is int and solver.symbol_table['a'] is value
     del solver.symbol_table['a']
+
+
+def test_replace_variables_keeps_the_predicate_of_an_atom():
+    b, y, R = S_('b'), S_('y'), S_('R')
+    replacer = expression_walker.ReplaceVariables({b: y})
+
+    assert replacer.walk(F_(b, (b,))) == F_(b, (y,))
+    assert replacer.walk(F_(R, (F_(b, (b,)),))) == F_(R, (F_(b, (y,)),))
+    atom = F_(b, (R,))
+    assert replacer.walk(atom) is atom
