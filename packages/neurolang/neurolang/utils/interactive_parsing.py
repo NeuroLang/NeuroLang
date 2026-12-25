@@ -140,9 +140,11 @@ class LarkCompleter:
         # Get the accepted tokens given by the parser
         parser_accepted_tokens = list(interactive.accepts())
 
-        # Remove the end of line accepted token
-        if '$END' in parser_accepted_tokens:
-            parser_accepted_tokens.remove('$END')
+        # Remove the end of line accepted token, and the one the parser writes
+        # for itself in place of the "(" of a tuple
+        for hidden in ('$END', 'TUPLE_LPAR'):
+            if hidden in parser_accepted_tokens:
+                parser_accepted_tokens.remove(hidden)
 
         # Process accepted tokens
         for token in parser_accepted_tokens:

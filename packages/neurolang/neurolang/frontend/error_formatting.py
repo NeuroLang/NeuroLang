@@ -196,7 +196,12 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
     grammar = _GRAMMARS.get(ctx.language, _datalog_grammar)()
     # Quoted keywords first: they are the most readable alternatives.
     shown = sorted(
-        {_describe_terminal(grammar, n) for n in names},
+        # TUPLE_LPAR is written by the parser, never by the user
+        {
+            _describe_terminal(grammar, n)
+            for n in names
+            if n != "TUPLE_LPAR"
+        },
         key=lambda e: (not _QUOTED_WORD.fullmatch(e), e),
     )
     if len(shown) > _MAX_EXPECTED:
@@ -207,7 +212,9 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
-        return "unexpected token", repr(str(exc.token)), exc.expected
+        # TUPLE_LPAR stands for the "(" of the program
+        found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        return "unexpected token", repr(found), exc.expected
     if isinstance(exc, UnexpectedCharacters):
         return "unexpected character", repr(exc.char), exc.allowed
     return "unexpected end of input", None, getattr(exc, "expected", None)
