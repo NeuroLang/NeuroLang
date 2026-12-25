@@ -769,7 +769,7 @@ def _generalise(rule, position):
 
 def _rename(rule):
     """The rule with its variables named after their order in it."""
-    return ReplaceExpressionWalker({
+    return ReplaceVariables({
         variable: Symbol(str(i))
         for i, variable in enumerate(rule_variables(rule))
     }).walk(rule)
