@@ -68,6 +68,8 @@ Unreleased
   was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
+  wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.

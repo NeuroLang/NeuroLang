@@ -4152,6 +4152,21 @@ def test_constant_before_a_repeated_variable(probabilistic):
     assert [tuple(row) for row in res] == expected
 
 
+def test_expression_inside_a_probabilistic_atom_is_lifted():
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 1, 2), (0.4, 2, 4), (0.3, 3, 4)], name="r"
+    )
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- r(x, x + 1)")
+
+    assert_almost_equal(res, {(1, 0.5), (3, 0.3)})
+    assert len(res) == 2
+
+
 @pytest.mark.parametrize(
     "solver", [None, weighted_model_counting],
     ids=["default", "model counting"],
