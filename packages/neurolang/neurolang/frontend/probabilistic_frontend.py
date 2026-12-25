@@ -162,6 +162,11 @@ from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
+from .datalog.sugar.tuples import (
+    DesugarTuplesMixin,
+    is_literal,
+    session_values,
+)
 from .datalog.syntax_preprocessing import (
     ProbFol2DatalogMixin,
     rule_to_datalog,
@@ -272,6 +277,7 @@ class RegionFrontendCPLogicSolver(
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
     TranslateProbabilisticQueryMixin,
+    DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
     TranslateQueryBasedProbabilisticFactMixin,
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -1208,8 +1214,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         Return the rule to solve for ``query_atom`` and its head's arguments.
 
-        When the arguments of ``query_atom`` are variables and constants,
-        not all distinct variables, the rule is a fresh one,
+        When the arguments of ``query_atom`` are variables, constants
+        and tuples, not all distinct variables, the rule is a fresh one,
         ``q(v) :- query_atom`` with ``v`` the variables of ``query_atom``,
         which are returned, added to the program: magic sets then restrict
         the solved rules to the constants and repeated variables of
@@ -1218,11 +1224,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         arguments are those of ``query_atom``.
         """
         args = query_atom.args
-        variables = tuple(
-            dict.fromkeys(arg for arg in args if isinstance(arg, ir.Symbol))
-        )
-        if len(variables) == len(args) or not all(
-            isinstance(arg, (ir.Symbol, ir.Constant)) for arg in args
+        variables = tuple(extract_logic_free_variables(query_atom))
+        if variables == args or any(
+            isinstance(arg, ir.FunctionApplication) and not is_literal(arg)
+            for arg in args
         ):
             return symbol_entry.formulas[0], args
         goal = ir.Symbol.fresh()
@@ -1528,15 +1533,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         predicate`` over the free variables of ``predicate``, those in the
         query's ``head`` if given, and return it as stored in the program."""
         variables = extract_logic_free_variables(predicate.expression)
-        if head is not None:
+        if head is None:
+            variables -= set(session_values(
+                predicate.expression, self.program_ir.symbol_table
+            ))
+        else:
             variables &= set().union(*(
                 h._symbols for h in self._query_head_symbols(head)[0]
             ))
         variables = tuple(sorted(variables, key=lambda symbol: symbol.name))
         fresh = ir.Symbol.fresh()
-        self.program_ir.walk(Union((
-            Implication(fresh(*variables), predicate.expression),
-        )))
+        self.program_ir.walk(Union((Implication(
+            fresh(*variables),
+            self.translate_expression_to_datalog.walk(predicate.expression),
+        ),)))
         return self.program_ir.symbol_table[fresh].formulas[0]
 
     @staticmethod
@@ -2409,8 +2419,8 @@ class NeurolangPDL(QueryBuilderDatalog):
 
         The variables of *event* that occur elsewhere in the rule, in its
         head or in another atom, are grouped, one expectation per group;
-        the others are summed. Unlike the text form, the head is the one
-        written: *result* does not join it.
+        the others are summed. *result* is a column only if the head
+        lists it.
 
         Parameters
         ----------

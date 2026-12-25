@@ -72,6 +72,7 @@ from nl_core.datalog.wrapped_collections import (
     WrappedRelationalAlgebraFrozenSet,
 )
 from . import query_resolution_expressions as fe
+from .datalog.sugar.tuples import DesugarTuples
 from .datalog.syntax_preprocessing import rule_to_datalog
 from .show_ra import (
     generated_query_symbol,
@@ -281,7 +282,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = datalog.Implication(consequent, antecedent)
+        rule = DesugarTuples(self.symbol_table).walk(
+            datalog.Implication(consequent, antecedent)
+        )
         self.program_ir.walk(rule)
         return rule
 
