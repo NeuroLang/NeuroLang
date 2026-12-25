@@ -45,8 +45,10 @@ from nl_expr.logic import (
 from nl_expr.logic.transformations import ExtractBoundVariables
 from ..keywords import COUNT
 from nl_core.probabilistic.expressions import (
+    CONDITION_ADORNMENT,
     PROB,
     Condition,
+    EventStatistic,
     Expectation,
     ProbabilisticFact,
     ProbabilisticChoice,
@@ -527,8 +529,9 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     The rules of *implication* whose body has conjuncts of *node_class*
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
-    aggregations included, and in the atoms of the body), and the rule
-    with the atom ``rules_of`` gives in its place; walked by *walker*.
+    aggregations included, in the atoms of the body and as the result of
+    a statistic), and the rule with the atom ``rules_of`` gives in its
+    place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
@@ -539,6 +542,10 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         if isinstance(atom, FunctionApplication)
         for arg in atom.args
         if isinstance(arg, Symbol)
+    } | {
+        f.result
+        for f in formulas
+        if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
     }
     rules, atoms = [], []
     for node in formulas:
@@ -1101,7 +1108,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         new_denum_prob_arg = ProbabilisticQuery(PROB, tuple(new_denum_args))
         new_denum_args.add(new_denum_prob_arg)
         denum_head = AdornedSymbol(
-            impl.consequent.functor, "cond_den", None
+            impl.consequent.functor, CONDITION_ADORNMENT, None
         )(*new_denum_args)
         new_denum = self.walk(
             Implication(denum_head, right)

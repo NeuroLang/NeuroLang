@@ -50,7 +50,6 @@ from . import (
 from .basic_representation import UnionOfConjunctiveQueries
 from .expression_processing import (
     extract_logic_atoms,
-    is_aggregation_predicate,
     is_aggregation_rule,
 )
 from .expressions import AggregationApplication, TranslateToLogic
@@ -374,11 +373,3 @@ class ChaseAggregationMixin:
             ):
                 fun.__annotations__["return"] = fun_.__annotations__["return"]
         return aggregation_args, fun
-
-    def eliminate_already_computed(self, consequent, instance, substitutions):
-        if is_aggregation_predicate(consequent):
-            return substitutions
-
-        return super().eliminate_already_computed(
-            consequent, instance, substitutions
-        )
