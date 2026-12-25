@@ -17,7 +17,7 @@ from operator import contains, eq, floordiv
 from typing import Any
 
 from nl_core.datalog.constraints_representation import RightImplication
-from nl_core.datalog.expressions import is_literal, tuple_literal
+from nl_core.datalog.expressions import is_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
     ForbiddenExpressionError,

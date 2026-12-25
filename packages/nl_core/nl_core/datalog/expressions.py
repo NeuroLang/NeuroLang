@@ -21,6 +21,7 @@ from nl_expr.logic import (
     Union,
 )
 from nl_expr.logic import expression_processing as ep
+from nl_expr.utils.various import tuple_literal
 
 __all__ = [
     "Fact", "TranslateToLogic", "Implication", "Conjunction", "Union",
@@ -155,11 +156,6 @@ class TranslateToLogic(ep.TranslateToLogic):
             new_exp = self.walk(expression)
             formulas += (new_exp,)
         return self.walk(Union(formulas))
-
-
-def tuple_literal(*elements):
-    """The tuple of *elements*, as it is written in a rule."""
-    return elements
 
 
 def is_literal(term):
