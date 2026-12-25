@@ -41,15 +41,10 @@ from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
     extract_logic_free_variables,
 )
-from nl_expr.utils.various import as_tuple
+from nl_expr.utils.various import as_tuple, tuple_literal
 
 EQ = Constant(eq)
 CONTAINS = Constant(contains)
-
-
-def tuple_literal(*elements):
-    """The tuple of *elements*, as it is written in a rule."""
-    return elements
 
 
 def columnwise(function):
