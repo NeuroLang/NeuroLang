@@ -3411,6 +3411,17 @@ def test_probability_out_of_range_of_a_fact_is_not_kept():
     )
 
 
+def test_probability_below_zero_by_rounding():
+    """1 - 1 of single-precision numbers is a 0, as 1 + 1e-9 is a 1."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(-float(np.finfo(np.float32).eps), "a"), (.5, "b")], name="p"
+    )
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("b", .5)}
+    )
+
+
 @pytest.mark.parametrize("program, repeated", [
     ("0.9 :: p('a').\n0.8 :: p('a').\nans(PROB) :- p('a').", ("a",)),
     ("0.9 :: p('a', 1).\n0.8 :: p('a', 1).\n0.8 :: p('a', 2).\n"
@@ -3442,6 +3453,26 @@ def test_added_tuple_of_several_probabilities(add):
         match=re.escape("`p` has the tuple ('a',) ")
     ):
         getattr(nl, add)([(.4, "a"), (.6, "a")], name="p")
+
+
+def test_added_tuple_of_several_probabilities_and_a_missing_value():
+    """A NaN is not equal to itself, but the tuple is the same."""
+    with pytest.raises(
+        RepeatedTuplesInProbabilisticRelationError,
+        match=re.escape("`p` has the tuple (1.0, nan) ")
+    ):
+        NeurolangPDL().add_probabilistic_facts_from_tuples(
+            [(.4, 1., np.nan), (.5, 1., np.nan)], name="p"
+        )
+
+
+def test_no_check_of_the_tuples_of_a_choice_rule():
+    nl = NeurolangPDL(check_qbased_pfact_tuple_unicity=False)
+    res = nl.execute_datalog_program(
+        "b('a', 0.3).\nb('a', 0.7).\np(x) ^ w :- b(x, w).\n"
+        "ans(PROB) :- p('a')."
+    )
+    assert_almost_equal(res, {(1.,)})
 
 
 def test_fact_repeated_in_another_submission():

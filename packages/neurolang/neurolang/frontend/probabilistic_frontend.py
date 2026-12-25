@@ -342,6 +342,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             used to compute probabilistic solutions,
             by default (lifted_solve_marg_query, wmc_solve_marg_query)
 
+        check_qbased_pfact_tuple_unicity : bool, optional
+            whether a rule that gives several probabilities to a tuple is an
+            error, by default True. For facts and added tuples it always is.
+
         solver_class : Type, optional
             Custom solver class to use instead of RegionFrontendCPLogicSolver.
             Allows injecting custom mixins (e.g. with dimension_type_predicate_names

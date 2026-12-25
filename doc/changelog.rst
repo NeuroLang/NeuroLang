@@ -97,9 +97,9 @@ Unreleased
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A probability outside of [0, 1], or a NaN, in a probabilistic fact, rule or
-  choice, as ``1.5::p('a')`` or ``h(x) :: w :- b(x, w)``, raises a
-  *MalformedProbabilisticTupleError* naming the predicate and the value; it
-  was used as it was, or its tuple dropped.
+  choice, as ``1.5::p('a')`` or ``h(x) :: 2 * w :- b(x, w)`` for a ``w`` of
+  0.8, raises a *MalformedProbabilisticTupleError* naming the predicate and
+  the value; it was used as it was, or its tuple dropped.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
 - A probabilistic query with a negated subquery of many disjuncts could

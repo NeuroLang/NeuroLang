@@ -224,7 +224,10 @@ def check_probabilities(pred_symb, ra_set, unique=True):
 
     """
     values = numpy.asarray(ra_set.unique_values(0), dtype=float)
-    invalid = values[~numpy.isclose(values, numpy.clip(values, 0, 1))]
+    # 1 + p, as the tolerance is relative and none is left around p = 0
+    invalid = values[
+        ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))
+    ]
     if len(invalid) > 0:
         raise MalformedProbabilisticTupleError(
             f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "
@@ -243,11 +246,10 @@ def _check_tuple_prob_unicity(pred_symb, ra_set):
     )
     if length_without_probs != length:
         n_repeated_tuples = length - length_without_probs
-        seen = set()
+        rows = ra_set.as_pandas_dataframe().iloc[:, 1:]
         repeated = next(
-            row[1:] for row in ra_set.itervalues()
-            if row[1:] in seen or seen.add(row[1:])
-        )
+            rows[rows.duplicated()].itertuples(index=False, name=None)
+        ) if proj_cols else ()
         raise RepeatedTuplesInProbabilisticRelationError(
             n_repeated_tuples,
             length,
