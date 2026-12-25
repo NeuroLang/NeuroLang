@@ -3,6 +3,7 @@
 import pytest
 
 from neurolang.frontend import NeurolangDL, NeurolangPDL
+from nl_expr.exceptions import ForbiddenExpressionError
 
 
 def test_querybuilder_accepts_show_ra():
@@ -234,6 +235,31 @@ def test_constant_in_the_head_of_a_probabilistic_query(program, expected):
         PROBABILISTIC_DATA + program
     )
     assert set(answer) == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans('a', PROB) :- p('a')", {("a", 0.5)}),
+    ("ans('t', x, PROB(x), 1) :- p(x)",
+     {("t", "a", 0.5, 1), ("t", "b", 0.25, 1)}),
+    ("k(1)\nans('a', PROB) :- k(x)", {("a", 1.0)}),
+    ("k('a')\nans('t', x, PROB) :- p(x) // k(x)", {("t", "a", 0.5)}),
+    ("ans('t', PROB) :- p('a') | p('b')", {("t", 0.625)}),
+    ("r('found', PROB) :- p('a')\nans(x, w) :- r(x, w)", {("found", 0.5)}),
+])
+def test_constant_beside_a_probability_in_a_head(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + program
+    )
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("head", ["ans('t', PROB(x))", "ans('t', y, PROB(x))"])
+def test_variables_beside_a_probability_and_a_constant(head):
+    """They are those of ``PROB(...)``, as without the constant."""
+    with pytest.raises(ForbiddenExpressionError, match="the same variables"):
+        NeurolangPDL().execute_datalog_program(
+            PROBABILISTIC_DATA + DATA + head + " :- p(x), d(x, y)"
+        )
 
 
 @pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
