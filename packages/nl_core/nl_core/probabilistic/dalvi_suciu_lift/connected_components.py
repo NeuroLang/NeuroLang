@@ -5,6 +5,7 @@ from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, NaryLogicOperator, Quantifier
 from nl_expr.logic.expression_processing import (
+    extract_functors,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -23,7 +24,7 @@ from ..transforms import (
     verify_the_expansion_is_bounded,
 )
 
-from .helpers import MNTA, PQD, RUP, _functors
+from .helpers import MNTA, PQD, RUP
 
 
 def convert_ucq_to_ccq(rule, transformation='CNF'):
@@ -211,9 +212,9 @@ def symbol_co_occurence_graph(expression, ignore_symbols=frozenset()):
     """
     c_matrix = np.zeros((len(expression.formulas),) * 2)
     for i, formula in enumerate(expression.formulas):
-        atom_symbols = _functors(formula) - ignore_symbols
+        atom_symbols = extract_functors(formula) - ignore_symbols
         for j, formula_ in enumerate(expression.formulas[i + 1:]):
-            atom_symbols_ = _functors(formula_) - ignore_symbols
+            atom_symbols_ = extract_functors(formula_) - ignore_symbols
             if not atom_symbols.isdisjoint(atom_symbols_):
                 c_matrix[i, i + 1 + j] = 1
                 c_matrix[i + 1 + j, i] = 1
