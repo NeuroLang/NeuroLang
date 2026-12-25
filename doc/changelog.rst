@@ -142,6 +142,9 @@ Unreleased
   refused, as is one of the head that is neither in the brackets nor the
   result, which was added to the groups, and a computed result, as
   ``= n + 1``.
+- An aggregate over a body with an ``exists``, as
+  ``ans(sum(x)) :- exists(g; d(g, x))``, read ``x`` once per ``g``: it reads
+  each ``x`` once.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A tuple of constants was compared element by element with the rows of a

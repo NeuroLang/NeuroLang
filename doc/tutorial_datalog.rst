@@ -1256,6 +1256,9 @@ Supported functions: ``count``, ``sum``, ``max``, ``min``, ``mean``,
 ``sum(w)`` over ``weight(s, w)`` adds the weights of all the studies ``s``,
 equal or not, and ``mean(v)`` over the replicates ``rep(b, v)`` of a
 resampling averages all of them.
+The rows are the bindings of the free variables of the body, those of an
+``exists`` left out: ``sum(w)`` over ``exists(s; weight(s, w))`` adds each
+weight once.
 
 Example — count studies per region:
 
@@ -1307,6 +1310,9 @@ This is equivalent to:
 .. code-block:: neurolang
 
     has_activations(r) :- region(r), activates(s, r).
+
+but not in the body of an aggregation, which reads a value for each ``s`` of
+the second (§10.1).
 
 The ``;`` separates the existential variable from the body predicates.
 Multiple existential variables can be stacked:

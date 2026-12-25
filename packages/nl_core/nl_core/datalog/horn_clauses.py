@@ -533,7 +533,8 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
     # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
     # into the disjuncts, and y need be bound only in those that have it.
-    # An aggregate reads a value once per y, so there y is not quantified.
+    # An aggregate reads a value once per y, so there y is not quantified,
+    # and a written quantifier is projected first.
     local_variables = set()
     if not any(
         isinstance(arg, FunctionApplication) and arg.functor != PROB
@@ -545,6 +546,14 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
         )
         for variable in local_variables:
             exp = ExistentialPredicate(variable, exp)
+    elif any(
+        isinstance(node, ExistentialPredicate)
+        for _, node in expression_iterator(exp)
+    ):
+        # P(f(x)) ← ∃y φ(x, y) ≡ P(f(x)) ← B(x), B(x) ← ∃y φ(x, y)
+        body = Symbol.fresh()(*extract_logic_free_variables(exp))
+        program = fol_query_to_datalog_program(body, exp, symbol_table)
+        return ExpressionBlock((*program.expressions, Implication(head, body)))
     exp = convert_to_srnf(exp)
     _check_local_variables(exp, local_variables, symbol_table or {})
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
