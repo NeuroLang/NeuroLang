@@ -847,7 +847,7 @@ class StringArithmeticWalker(ew.PatternWalker):
     def negative_value(self, fa):
         return Constant[RelationalAlgebraStringExpression](
             RelationalAlgebraStringExpression(
-                "-({})".format(self.walk(fa.args[0]).value)
+                "(-{})".format(self.walk(fa.args[0]).value)
             ),
             auto_infer_type=False,
         )
@@ -865,15 +865,20 @@ class StringArithmeticWalker(ew.PatternWalker):
 
     @ew.add_match(Constant[int])
     def process_constant_int(self, cst):
+        # in parentheses, as the "-" of "-2 ** x" applies to the power
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(cst.value),
+            RelationalAlgebraStringExpression(
+                f"({cst.value})" if cst.value < 0 else cst.value
+            ),
             auto_infer_type=False,
         )
 
     @ew.add_match(Constant[float])
     def process_constant_float(self, cst):
         return Constant[RelationalAlgebraStringExpression](
-            RelationalAlgebraStringExpression(cst.value),
+            RelationalAlgebraStringExpression(
+                f"({cst.value})" if cst.value < 0 else cst.value
+            ),
             auto_infer_type=False,
         )
 

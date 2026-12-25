@@ -1402,6 +1402,11 @@ class NamedRelationalAlgebraFrozenSet(
         if fun in fun_dict:
             res = getattr(groups, fun_dict[fun])()
             res = res.iloc[:, 0]
+        elif isinstance(fun, abc.GroupsFunction):
+            res = pd.Series(
+                fun.of_groups(groups.obj, groups.ngroup().to_numpy()),
+                index=groups.size().index
+            )
         else:
             res = groups.apply(fun)
         return res

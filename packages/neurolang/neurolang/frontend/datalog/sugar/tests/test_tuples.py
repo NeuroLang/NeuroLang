@@ -402,6 +402,31 @@ def test_tuple_pattern_in_a_constraint_is_refused():
             nl.add_constraint(e.t((e.x, "b")), e.g(e.x))
 
 
+def test_expression_in_an_atom_of_a_constraint_is_refused():
+    nl = engine_with_tuples()
+
+    with pytest.raises(ForbiddenExpressionError, match="constraint"):
+        with nl.environment as e:
+            nl.add_constraint(e.c(e.x, e.x + "b"), e.g(e.x))
+
+
+def test_function_of_an_expression_in_a_constraint():
+    nl = engine_with_tuples()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+
+    def positive(v: int) -> bool:
+        return v > 0
+
+    nl.add_symbol(positive)
+
+    with nl.environment as e:
+        nl.add_constraint(e.d(e.x) & e.positive(e.x + 1), e.c(e.x))
+    with nl.scope as s:
+        res = nl.query((s.x,), s.c(s.x))
+
+    assert set(res) == {(1,), (2,)}
+
+
 def test_tuple_pattern_in_a_query_through_a_rule():
     """With a constraint, a conjunction is queried through a fresh rule."""
     nl = engine_with_tuples()
@@ -693,6 +718,17 @@ def test_probabilistic_tuple_on_the_left_of_a_comparison(comparison, holds):
     assert_almost_equal(
         res, {(*row, probability[row[1]]) for row in rows_where(holds)}
     )
+
+
+def test_tuple_on_the_left_of_a_comparison_after_such_that():
+    """``st (`` opens a tuple, not the arguments of a call."""
+    nl = engine_for_left_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- t(x), exists(y st (y, 'b') == x, v(y))"
+    )
+
+    assert {tuple(row) for row in res} == {(T[0],)}
 
 
 @pytest.mark.parametrize(

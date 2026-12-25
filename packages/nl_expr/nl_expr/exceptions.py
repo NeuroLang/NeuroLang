@@ -179,6 +179,25 @@ class SymbolNotFoundError(NeuroLangException):
     )
 
 
+class LostPredicateError(SymbolNotFoundError):
+    """
+    A rewriting of the engine left *rule* with a predicate of the engine's
+    own that has no definition: an error of NeuroLang, not of the program.
+    """
+
+    suggestion = (
+        "This is an error of NeuroLang, not of the program: please report "
+        "it, with the program."
+    )
+
+    def __init__(self, rule):
+        self.rule = rule
+        super().__init__(
+            "NeuroLang rewrote the program and lost the definition of a "
+            f"predicate of its own, in the rule: {rule}"
+        )
+
+
 class RuleNotFoundError(NeuroLangException):
     pass
 

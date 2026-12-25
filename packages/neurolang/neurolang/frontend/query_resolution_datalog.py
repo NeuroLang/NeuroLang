@@ -16,6 +16,7 @@ from nl_core.datalog.range_restriction import (
 )
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
+    ForbiddenExpressionError,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -34,6 +35,7 @@ from uuid import uuid1
 
 import pandas as pd
 
+from nl_expr import expression_walker as ew
 from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from nl_core import datalog
@@ -81,6 +83,35 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
+
+
+class NamesOfRules(ew.ExpressionWalker):
+    """
+    Collect the names that the rule walked uses for predicates, those of
+    its atoms, and for variables, its other symbols.
+    """
+
+    def __init__(self):
+        self.predicates = set()
+        self.variables = set()
+        self._in_term = False
+
+    @ew.add_match(ir.FunctionApplication)
+    def application(self, expression):
+        in_term, self._in_term = self._in_term, True
+        if not isinstance(expression.functor, ir.Symbol):
+            self.walk(expression.functor)
+        elif not in_term:
+            self.predicates.add(expression.functor.name)
+        for argument in expression.args:
+            self.walk(argument)
+        self._in_term = in_term
+        return expression
+
+    @ew.add_match(ir.Symbol)
+    def symbol(self, expression):
+        self.variables.add(expression.name)
+        return expression
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -380,6 +411,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
         )
+        self._check_variable_names(intermediate_representation.formulas)
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -423,6 +455,26 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 show_ra=show_ra,
             )
 
+    @staticmethod
+    def _check_variable_names(formulas):
+        """
+        Refuse a rule or query of *formulas* that uses one name for both a
+        predicate and a variable.
+        """
+        for formula in formulas:
+            if not isinstance(
+                formula, (logic.Implication, ir.Query, RightImplication)
+            ):
+                continue
+            names = NamesOfRules()
+            names.walk(formula)
+            clashes = sorted(names.variables & names.predicates)
+            if clashes:
+                raise ForbiddenExpressionError(
+                    "A rule cannot use a name for both a predicate and a "
+                    f"variable: rename the variable {', '.join(clashes)}."
+                )
+
     def _execute_named_queries(
         self, intermediate_representation, queries, show_rewritten=False,
         dry_run=False, show_ra=False,
@@ -457,7 +509,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             self.frontend_translator.walk(self._expand_resamplings(q))
             for q in queries
         ]
-        heads_and_bodies = [(q.head.arguments, q.body) for q in queries]
+        heads_and_bodies = [
+            (self._head_terms(q.head.arguments), q.body) for q in queries
+        ]
         for head, body in heads_and_bodies:
             self._check_query_head(head, body)
         if show_ra:
@@ -755,6 +809,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
+        if isinstance(head, tuple):
+            head = self._head_terms(head)
         self._check_query_head(head, predicate)
 
         solution_set, functor_orig = self._execute_query(
@@ -770,6 +826,12 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             return not (dry_run or show_ra) and len(solution_set) > 0
         else:
             return solution_set
+
+    def _head_terms(self, head):
+        """Return the terms of the *head* of a query, a tuple, as front-end
+        expressions, its constants, as ``'a'``, among them."""
+        atom = self.new_symbol()(*head)
+        return tuple(fe.Expression(self, t) for t in atom.expression.args)
 
     @staticmethod
     def _check_query_head(head, predicate) -> None:

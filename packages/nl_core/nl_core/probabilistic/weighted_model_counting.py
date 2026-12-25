@@ -379,7 +379,7 @@ class WMCSemiRingSolver(
 def literal_weights(positive_weights):
     """The weights of the literals of the variables of the SDDs, the negative
     ones first, in reverse order."""
-    pos_weights = np.array(positive_weights)
+    pos_weights = np.array(positive_weights, dtype=float)
     return np.r_[1 - pos_weights[::-1], pos_weights]
 
 

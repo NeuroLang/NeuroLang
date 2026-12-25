@@ -1,11 +1,14 @@
-from operator import add, eq, lt, mul, pow, sub, truediv
+from operator import add, eq, gt, lt, mul, pow, sub, truediv
 
 import pytest
 
 
+from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic.transformations import RemoveTrivialOperationsMixin
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
+from nl_core.datalog.range_restriction import datalog_renderer
 from nl_expr.expressions import (
     Command,
     Constant,
@@ -15,7 +18,12 @@ from nl_expr.expressions import (
     Statement,
     Symbol,
 )
-from nl_expr.exceptions import NeuroLangException, UnexpectedTokenError
+from nl_expr.exceptions import (
+    NeuroLangException,
+    ParserError,
+    UnexpectedTokenError,
+)
+from nl_expr.utils.various import as_tuple
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -1050,16 +1058,59 @@ def test_marg_body_conditional_with_filter():
 
 @pytest.mark.parametrize("operator", ["PROB", "MARG"])
 def test_body_pipe_is_a_disjunction_not_a_condition(operator):
-    """PROB[pred(x) | cond(x)] = p is the probability of the disjunction
+    """PROB[(pred(x) | cond(x))] = p is the probability of the disjunction
     pred(x) | cond(x); a condition is written PROB[pred(x) // cond(x)]."""
     pred = Symbol("pred")
     cond = Symbol("cond")
     x = Symbol("x")
-    res = parser(f"ans(x, p):-{operator}[pred(x) | cond(x)]=p")
+    res = parser(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
 
     fml = res.formulas[0]
     assert isinstance(fml, Implication)
     assert fml.antecedent == Disjunction((pred(x), cond(x)))
+
+
+@pytest.mark.parametrize("program", [
+    "ans(p) :- PROB[a(x) {bar} b(x)] = p",
+    "ans(p) :- PROB[a(x), b(x) {bar} (b(x), c(x))] = p",
+    "ans(p) :- PROB[a(x) // b(x) {bar} c(x)] = p",
+    "ans(p) :- PROB[COUNT(x) >= 2 // a(x) {bar} b(x)] = p",
+    "ans(p) :- PROB[COUNT(x) >= 2 // a(x) // b(x) {bar} c(x)] = p",
+    "ans(p) :- MARG[a(x) {bar} b(x)] = p",
+    "ans(e) :- EXPECT[x // a(x) {bar} b(x)] = e",
+    "ans(e) :- EXPECT_NORM[x // a(x) // b(x) {bar} c(x)] = e",
+    "ans(r) :- REL_RISK[a(1) {bar} b(1) // c(1)] = r",
+    "PROB[a(x) // b(x) {bar} c(x)] :- d(x)",
+    "MARG[a(x) {bar} b(x)] :- d(x)",
+    "PROB[a(x) {bar} b(x)] :- d(x)",
+    "PROB[a(x) {bar} b(x) // c(x)] :- d(x)",
+    "ans(r) :- REL_RISK[a(x) {bar} b(x)] = r",
+])
+@pytest.mark.parametrize("bar", ["|", "\N{LOGICAL OR}"])
+def test_a_disjunction_in_brackets_needs_parentheses(program, bar):
+    """A bare | in PROB[...] could be read as 'given', which is //."""
+    code = program.format(bar=bar)
+    with pytest.raises(ParserError, match=r"PROB\[\(a\(x\) \| b") as error:
+        parser(code)
+    assert (error.value.line, error.value.column) == (1, code.rindex(bar) + 1)
+
+
+@pytest.mark.parametrize("program", [
+    "ans(e) :- EXPECT[x {bar} a(x)] = e",
+    "ans(e) :- EXPECT_NORM[x {bar} a(x) // b(x)] = e",
+    "ans(e) :- EXPECT[COUNT(x) {bar} a(x, y)] = e",
+    "ans(p) :- PROB[COUNT(x) >= 2 {bar} a(x)] = p",
+    "ans(p) :- PROB[COUNT(x) < 2 {bar} a(x) // b(x)] = p",
+])
+@pytest.mark.parametrize("bar", ["|", "\N{LOGICAL OR}"])
+def test_the_separator_of_a_value_or_a_count_is_not_a_bar(program, bar):
+    """//, as in PROB[a(x) // b(x)]: | is only a disjunction."""
+    code = program.format(bar=bar)
+    with pytest.raises(UnexpectedTokenError) as error:
+        parser(code)
+    cause = error.value.__cause__
+    assert (cause.line, cause.column) == (1, code.index(bar) + 1)
+    assert "PROB_SEP" in cause.expected
 
 
 def test_disjunction():
@@ -1139,6 +1190,29 @@ def test_negation_sign():
     assert parser('C(x) :- A(x), \N{NOT SIGN}(B(x))') == expected
 
 
+class _WithoutTrivialOperations(
+    RemoveTrivialOperationsMixin, ExpressionWalker
+):
+    """(φ) is φ, also where the parser reads it as ⋀(φ)."""
+
+
+@pytest.mark.parametrize("comparison", [
+    "x > 1", "x != y", "x - y > 1", "x == y - z - 1", "x - 1 == y",
+    "x * y + z <= 0", "f(x) >= y", "x == 'a'", "'a' == x",
+])
+@pytest.mark.parametrize("body", [
+    "a(x, y, z), {}", "{}, a(x, y, z)", "a(x, y, z) & {}",
+    "a(x, y, z), exists(w; b(w), {})",
+])
+def test_comparison_without_parentheses(body, comparison):
+    bare, parenthesised = (
+        _WithoutTrivialOperations().walk(parser("c(x) :- " + body.format(c)))
+        for c in (comparison, f"({comparison})")
+    )
+
+    assert bare == parenthesised
+
+
 def test_disjunction_conditioned():
     A = Symbol('A')
     B = Symbol('B')
@@ -1155,6 +1229,136 @@ def test_disjunction_conditioned():
 def test_disjunction_in_a_condition_needs_parentheses():
     with pytest.raises(UnexpectedTokenError):
         parser('C(x) :- A(x) | B(x) // D(x)')
+
+
+@pytest.mark.parametrize("body", [
+    "PROB[a(x)] = p",
+    "MARG[a(x), b(x) // c(x)] = p",
+    "PROB[(a(x) | b(x)) // (c(y) | d(y))] = p",
+    "PROB[event] = p",
+    *(
+        f"PROB[COUNT(x) {comparison} 2 // (a(x) | b(x)) // c(y)] = p"
+        for comparison in ("==", "!=", "<", "<=", ">", ">=")
+    ),
+    "PROB[COUNT(x) >= 2 // a(x) // COUNT(x) == 1 // a(x)] = p",
+    "REL_RISK[(a(x) | b(x)) // c(y), d(y)] = p",
+    "EXPECT[COUNT(x) // a(x)] = p",
+])
+def test_events_pretty_printer_round_trip(body):
+    program = parser(f"q(p) :- {body}")
+
+    printed = DatalogPrettyPrinter().walk(program.formulas[0])
+
+    assert parser(printed) == program
+
+
+@pytest.mark.parametrize("comparison, swapped", [
+    ("<", ">"), ("<=", ">="), (">", "<"), (">=", "<="), ("==", "=="),
+    ("!=", "!="),
+])
+@pytest.mark.parametrize("body", [
+    "PROB[{} // a(x)] = p",
+    "PROB[{} // a(x), b(x) // c(y)] = p",
+    "PROB[COUNT(x) >= 2 // a(x) // {} // a(x)] = p",
+])
+def test_count_on_either_side_of_the_comparison(body, comparison, swapped):
+    assert parser("q(p) :- " + body.format(f"2 {comparison} COUNT(x)")) == (
+        parser("q(p) :- " + body.format(f"COUNT(x) {swapped} 2"))
+    )
+
+
+@pytest.mark.parametrize("term, printed", [
+    ("x * (x - 1)", "x \u00d7 (x \u2212 1)"),
+    ("x - (x - 1) - 1", "x \u2212 (x \u2212 1) \u2212 1"),
+    ("(x + 1) / x + x ** 2", "(x + 1) \u00f7 x + x ** 2"),
+    ("(x ** 2) ** (x ** 2)", "(x ** 2) ** x ** 2"),
+    ("(-2) ** x", "(-2) ** x"),
+    ("(x, x - 1)", "(x, x \u2212 1)"),
+])
+def test_terms_are_printed_as_they_are_read(term, printed):
+    rule = parser(f"ans(y) :- t(x), y == {term}.").formulas[0]
+
+    assert DatalogPrettyPrinter().walk(rule).endswith(f"y = {printed}")
+    assert datalog_renderer()(rule).endswith(f"y = {printed}")
+
+
+def _minus(expression):
+    return Constant(mul)(Constant(-1), expression)
+
+
+@pytest.mark.parametrize("term, expected", [
+    ("-x ** 2", _minus(Constant(pow)(Symbol("x"), Constant(2)))),
+    ("-2 ** x", _minus(Constant(pow)(Constant(2), Symbol("x")))),
+    ("x ** 3 ** 2", Constant(pow)(
+        Symbol("x"), Constant(pow)(Constant(3), Constant(2))
+    )),
+    ("2 ** -x ** 2", Constant(pow)(
+        Constant(2), _minus(Constant(pow)(Symbol("x"), Constant(2)))
+    )),
+    ("-(x + 1)", _minus(Constant(add)(Symbol("x"), Constant(1)))),
+])
+def test_powers_and_minus_group_as_in_python(term, expected):
+    rule = parser(f"q(x) :- t({term})").formulas[0]
+
+    assert rule.antecedent == Conjunction((Symbol("t")(expected),))
+
+
+@pytest.mark.parametrize("term", [
+    "-x ** 2", "(-x) ** 2", "(-2) ** x", "x ** 3 ** 2", "(x ** 3) ** 2",
+    "2 ** -1", "-(x + 1)",
+])
+def test_powers_pretty_printer_round_trip(term):
+    program = parser(f"q(y) :- t(x), y == {term}")
+
+    printed = DatalogPrettyPrinter().walk(program.formulas[0])
+
+    # the printer writes its operators for reading
+    typed = printed.translate(str.maketrans({
+        "=": "==", "\u00d7": "*", "\u2212": "-"
+    }))
+    assert parser(typed) == program
+
+
+def _clause(head, *body):
+    return Union((Implication(head, Conjunction(body)),))
+
+
+_p, _q, _t, _x = Symbol("p"), Symbol("q"), Symbol("t"), Symbol("x")
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("p(-1).", Union((Fact(_p(Constant(-1))),))),
+    ("q(x) :- t(x, -1).", _clause(_q(_x), _t(_x, Constant(-1)))),
+    ("q(x) :- t(x), x > -1.", _clause(
+        _q(_x), _t(_x), Constant(gt)(_x, Constant(-1))
+    )),
+    ("q(x) :- t(x), x > -1.5.", _clause(
+        _q(_x), _t(_x), Constant(gt)(_x, Constant(-1.5))
+    )),
+    ("q((-1, 2)).", Union((
+        Fact(_q(Constant((Constant(-1), Constant(2))))),
+    ))),
+    ("0.5::p(-1, -2.5).", Union((Implication(
+        ProbabilisticFact(Constant(0.5), _p(Constant(-1), Constant(-2.5))),
+        Constant(True),
+    ),))),
+    ("0.5 ^ p(-1, -2.5).", Union((Implication(
+        ProbabilisticChoice(Constant(0.5), _p(Constant(-1), Constant(-2.5))),
+        Constant(True),
+    ),))),
+    ("p(x, -1) ^ 0.5 :- t(x).", _clause(
+        ProbabilisticChoice(Constant(0.5), _p(_x, Constant(-1))), _t(_x)
+    )),
+])
+def test_negative_number_is_a_constant(program, expected):
+    assert parser(program) == expected
+
+
+def test_built_tuple_is_printed_as_a_tuple():
+    built = Constant(as_tuple)(Symbol("x"), Symbol("y"))
+
+    assert DatalogPrettyPrinter().walk(built) == "(x, y)"
+    assert datalog_renderer()(built) == "(x, y)"
 
 
 def test_disjunction_pretty_printer_round_trip():
@@ -1191,57 +1395,29 @@ def test_body_conditional_in_parentheses(operator):
         assert res.formulas[0].antecedent == bare.formulas[0].antecedent
 
 
-def test_marg_head_rule_conditional_in_parentheses():
-    """MARG[(a, b) // (c, d)] :- e is MARG[a, b // c, d] :- e."""
-    assert parser("MARG[(a(x), b(x)) // (c(x), d(x))]:-e(x)") == parser(
-        "MARG[a(x), b(x) // c(x), d(x)]:-e(x)"
-    )
+@pytest.mark.parametrize("head", [
+    "MARG[h(x)]",
+    "MARG[h(x), g(x)]",
+    "MARG[h(x) // q(x)]",
+    "MARG[(h(x), g(x)) // (q(x), r(x))]",
+    "PROB[h(x) // q(x)]",
+    "SUCC[h(x)]",
+])
+@pytest.mark.parametrize("body", ["p(x)", "p(x) // q(x)"])
+def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
+    """The error says what to write, at the // of the head or its :-."""
+    rule = f"{head} :- {body}"
+    with pytest.raises(ParserError) as error:
+        parser(f"a(x) :- b(x)\n{rule}")
+    assert "PROB[h(x)] :- p(x)" in str(error.value)
+    assert "h(x, PROB(x)) :- p(x) // q(x)" in str(error.value)
+    column = rule.index("//" if "//" in head else ":-") + 1
+    assert (error.value.line, error.value.column) == (2, column)
 
 
-# ── MARG head rule ────────────────────────────────────────────────────────────
-
-def test_marg_head_rule_simple():
-    """MARG[pred(x)] :- body(x) — MARG wraps head in Conjunction."""
-    pred = Symbol("pred")
-    body = Symbol("body")
-    x = Symbol("x")
-    res = parser("MARG[pred(x)] :- body(x)")
-    expected = Union((
-        Implication(
-            Conjunction((pred(x, FunctionApplication(PROB, (x,))),)),
-            Conjunction((body(x),)),
-        ),
-    ))
-    assert res == expected
-
-
-def test_marg_head_rule_conditional():
-    """MARG[pred(x) // cond(x)] :- body(x) — conditional marginal rule."""
-    pred = Symbol("pred")
-    cond = Symbol("cond")
-    x = Symbol("x")
-    res = parser("MARG[pred(x) // cond(x)] :- body(x)")
-    expected = Union((
-        Implication(
-            pred(x, FunctionApplication(PROB, (x,))),
-            Condition(
-                Conjunction((pred(x),)),
-                Conjunction((cond(x),)),
-            ),
-        ),
-    ))
-    assert res == expected
-
-
-# ── SUCC head rule (no-op) ────────────────────────────────────────────────────
-
-def test_succ_head_rule():
-    """SUCC[...] :- body is a no-op — returns Constant(True)."""
-    res = parser("SUCC[anything] :- body(x)")
-    expected = Union((
-        Constant(True),
-    ))
-    assert res == expected
+def test_several_atoms_in_a_head_are_refused_with_one_rule_each():
+    with pytest.raises(ParserError, match="one rule for each atom"):
+        parser("MARG[h(x), g(x)] :- p(x)")
 
 
 # ── Negation and Existential inside PROB body ─────────────────────────────────
@@ -1366,6 +1542,19 @@ def test_percent_comment_stripping():
         ),
     ))
     assert res == expected
+
+
+@pytest.mark.parametrize("comment", [
+    "", " % a comment", " % an unbalanced ` backtick", "% `c%d`(2)",
+])
+def test_percent_in_a_name_in_backticks_is_not_a_comment(comment):
+    res = parser("`a%b`(1)" + comment)
+    assert res == Union((Fact(Symbol("a%b")(Constant(1))),))
+
+
+def test_backtick_in_a_string_does_not_quote_a_percent():
+    res = parser("a('`', 1) % the ` is of no name")
+    assert res == Union((Fact(Symbol("a")(Constant("`"), Constant(1))),))
 
 
 def test_percent_comment_full_line():
