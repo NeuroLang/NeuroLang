@@ -1,3 +1,4 @@
+import math
 import operator
 from typing import AbstractSet, Tuple
 
@@ -155,6 +156,62 @@ def test_selection_by_a_columnwise_function():
     assert answers[0] == answers[1] == NamedRelationalAlgebraFrozenSet(
         ('x', 'y', 'n'), rows[:3]
     )
+
+
+def test_selection_computes_native_conditions_first():
+    """The conditions pandas computes are not given to the function of
+    another, which is called with the rows they leave only."""
+    called_with = []
+
+    def is_even(value):
+        called_with.append(value)
+        return value % 2 == 0
+
+    x, y = map(str2columnstr_constant, 'xy')
+    and_ = C_(operator.and_)
+    relation = NamedRelationalAlgebraFrozenSet(
+        ('x', 'y'), [(i, i % 3) for i in range(100)]
+    )
+    s = Selection(
+        C_[AbstractSet[Tuple[int, int]]](relation),
+        and_(
+            and_(C_(operator.lt)(x, C_(10)), C_(is_even)(x)),
+            C_(operator.eq)(y, C_(1)),
+        ),
+    )
+
+    res = RelationalAlgebraSolver().walk(s).value
+
+    assert res == NamedRelationalAlgebraFrozenSet(('x', 'y'), [(4, 1)])
+    assert set(called_with) == {1, 4, 7}
+
+
+@pytest.mark.parametrize("condition, expected", [
+    (lambda x, y: C_(operator.lt)(C_(math.log)(x, C_(2)), C_(3)), {1, 4}),
+    (lambda x, y: C_(operator.lt)(C_(max)(x, C_(3)), C_(4)), {1}),
+    (lambda x, y: C_(operator.ne)(y, C_("a\r\nb")), {4, 8}),
+    (lambda x, y: C_(operator.eq)(C_(operator.add)(y, C_("c")), C_("ac")),
+     {4}),
+])
+def test_selection_by_conditions_not_translated_as_they_are(
+    condition, expected
+):
+    """What pandas does not evaluate, as ``log(x, 2)``, is not translated,
+    and a text is, whatever its characters."""
+    x, y = map(str2columnstr_constant, 'xy')
+    rows = [(1, "a\r\nb"), (4, "a"), (8, "b")]
+    relation = C_[AbstractSet[Tuple[int, str]]](
+        NamedRelationalAlgebraFrozenSet(('x', 'y'), rows)
+    )
+    formula = condition(x, y)
+    by_function = C_(operator.gt)(C_(lambda value: value)(x), C_(0))
+
+    for selection in (
+        Selection(relation, formula),
+        Selection(relation, C_(operator.and_)(formula, by_function)),
+    ):
+        res = RelationalAlgebraSolver().walk(selection).value
+        assert {row.x for row in res} == expected
 
 
 def test_extended_projection_by_a_columnwise_function():
