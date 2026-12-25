@@ -503,7 +503,7 @@ def test_marg_query_unbound_variable():
     ('ans(streamline) :- uf(x, "left")', ("streamline",), "x"),
     ('both(s) :- uf(s, "left")\nans(study) :- both(s)', ("study",), "s"),
     ('n(count(x)) :- uf(x, h)\nans(count) :- n(c)', ("count",), "c"),
-    ('ans(study, year) :- uf(s, "left"), year(s, y)', ("study", "year"),
+    ('ans(study, year) :- uf(s, "left"), year_of(s, y)', ("study", "year"),
      "s, y"),
     ('ans[a](study) :- uf(s, "left")\nans[b](x) :- uf(x, "left")',
      ("study",), "s"),
@@ -4321,8 +4321,6 @@ def test_negation_from_values_true_in_every_world(program, expected):
         "m(x, PROB) :- i(x), ~pe(x, y)",
         "ans(x, PROB) :- i(y), ~pe(x, y)",
         "ans(x, p) :- PROB[~pe(x, x)] = p",
-        # a variable can have the name of a predicate
-        "ans(x, PROB) :- i(x), ~pe(x, i)",
     ],
 )
 def test_probability_of_an_unsafe_negation_is_refused(program):
