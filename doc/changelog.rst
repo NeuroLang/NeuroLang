@@ -234,7 +234,8 @@ Unreleased
 - A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
   text with a new line failed.
 - A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
-  a comment, and the program did not parse.
+  a comment, and the program did not parse. The terminal, the REPL page and
+  the documentation no longer colour it, nor one in an IRI, as a comment.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
