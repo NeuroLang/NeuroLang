@@ -4372,7 +4372,7 @@ def test_prob_over_an_equality_or_a_comparison(condition):
         f"ans(g, p) :- PROB[t(g), ({condition})] = p."
     )
     count = nl.execute_datalog_program(
-        f"ans(p) :- PROB[COUNT(g) >= 2 | t(g), ({condition})] = p."
+        f"ans(p) :- PROB[COUNT(g) >= 2 // t(g), ({condition})] = p."
     )
 
     assert sorted(g for g, _ in per_row) == ["A", "C"]
@@ -4405,7 +4405,7 @@ def test_count_over_a_disjunction_guarded_by_another_variable():
     )
 
     res = nl.execute_datalog_program(
-        "ans(p) :- PROB[COUNT(y) >= 2 | rs(y, u), (y == 'a' | y > 'a')] = p."
+        "ans(p) :- PROB[COUNT(y) >= 2 // rs(y, u), (y == 'a' | y > 'a')] = p."
     )
 
     assert_almost_equal(res, {(.6,)})
