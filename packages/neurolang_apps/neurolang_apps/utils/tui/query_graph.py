@@ -531,11 +531,13 @@ def _sources(name: str, nodes: dict, edges: list) -> list:
 
 
 def _head_text(head) -> str:
-    """Return the head *head* as shown: ``PROB`` without its arguments."""
+    """Return the head *head* as shown: ``PROB`` without its arguments, a
+    predicate the parser named, as for an ``AGGREGATE``, without its name."""
+    name = "…" if _is_fresh(head.functor.name) else head.functor.name
     args = ", ".join(
         "PROB" if _is_prob(arg) else _text(arg) for arg in head.args
     )
-    return f"{head.functor.name}({args})"
+    return f"{name}({args})"
 
 
 def _combination(head, body, positive: list, probability: bool) -> list:

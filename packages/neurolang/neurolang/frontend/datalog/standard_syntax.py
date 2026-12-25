@@ -21,9 +21,13 @@ from nl_expr.expressions import (
     Symbol,
 )
 from nl_expr.config import config
-from nl_expr.exceptions import NeuroLangFrontendException, ParserError
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangFrontendException,
+    ParserError,
+)
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker
+from nl_expr.expression_walker import PatternWalker, expression_iterator
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -98,9 +102,11 @@ expressions : (expression)+
             | statement_function
             | command
 
-agg_assign : "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_vars
-           | "AGGREGATE" "[" "(" ")" "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_empty
-           | "AGGREGATE" "[" "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_empty
+// AGGREGATE[g](body @ f(x)) = n  —  f of the values of x in the rows of the
+// body, for each g: a conjunct of the body of a rule, in a rule of its own
+aggregate : "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")"
+          | "AGGREGATE" "[" "(" ")" "]" "(" conjunction "@" agg_fn_call ")"
+          | "AGGREGATE" "[" "]" "(" conjunction "@" agg_fn_call ")"
 
 agg_group_vars : cmd_identifier ("," cmd_identifier)*
 
@@ -108,7 +114,7 @@ agg_fn_call : cmd_identifier "(" argument ")"
 
 probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (condition | body)
 
-rule : (head | query) IMPLICATION (condition | body | agg_assign)
+rule : (head | query) IMPLICATION (condition | body)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
@@ -166,6 +172,7 @@ bound_statistic : statistic "=" argument
            | expect_norm_body_predicate
            | rel_risk_body_predicate
            | marg_body_predicate
+           | aggregate
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
@@ -411,6 +418,24 @@ class ExternalSymbol(Symbol):
         return "@S{{{}: {}}}".format(self.name, self.__type_repr__)
 
 
+class Aggregate(EventStatistic):
+    """
+    ``AGGREGATE[g](event @ function) = result`` in the body of a rule, which
+    the parser makes the atom ``F(g, result)`` of a rule of its own; *groups*
+    is ``F(g)``, of a fresh symbol ``F``.
+    """
+
+    def __init__(self, groups, event, function, result):
+        self.groups = groups
+        self.event = event
+        self.function = function
+        self.result = result
+        self._symbols = (
+            groups._symbols | event._symbols | function._symbols
+            | result._symbols
+        )
+
+
 class DatalogTransformer(Transformer):
 
     def __init__(self, locals=None, globals=None):
@@ -455,10 +480,10 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return Implication(
+        return self._aggregates_as_rules(Implication(
             ProbabilisticFact(probability, head),
             body,
-        )
+        ), probability, head)
 
     def prob_head_rule(self, ast):
         # PROB[pred] :- body → [Conjunction((pred,)), IMPLICATION_token, body]
@@ -472,7 +497,9 @@ class DatalogTransformer(Transformer):
         prob = FunctionApplication(
             PROB, tuple(extract_logic_free_variables(pred))
         )
-        return Implication(pred.functor(*pred.args, prob), body)
+        return self._aggregates_as_rules(
+            Implication(pred.functor(*pred.args, prob), body)
+        )
 
     def refused_head_rule(self, ast):
         raise ParserError(
@@ -485,17 +512,12 @@ class DatalogTransformer(Transformer):
             line=ast[1].line, column=ast[1].column,
         )
 
-    def agg_assign_vars(self, ast):
-        # "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument
-        # Children: [group_vars, conjunction, agg_fn_call, argument]
-        group_vars, conjunction, agg_fn_call, result_var = ast
-        return (group_vars, conjunction, agg_fn_call, result_var)
-
-    def agg_assign_empty(self, ast):
-        # "AGGREGATE" "[" ("(" ")")? "]" "(" conjunction "@" agg_fn_call ")" "=" argument
-        # Children: [conjunction, agg_fn_call, argument] (no group_vars)
-        conjunction, agg_fn_call, result_var = ast
-        return ((), conjunction, agg_fn_call, result_var)
+    def aggregate(self, ast):
+        # AGGREGATE[g](body @ f(x)) → [groups, body, f(x)], without the
+        # groups if the brackets are empty
+        *groups, event, function = ast
+        groups = Symbol.fresh()(*dict.fromkeys(groups[0] if groups else ()))
+        return Aggregate(groups, event, function, Symbol.fresh())
 
     def agg_group_vars(self, ast):
         # CMD_IDENTIFIER ("," CMD_IDENTIFIER)*
@@ -513,13 +535,7 @@ class DatalogTransformer(Transformer):
     def rule(self, ast):
         head = ast[0]
         body_or_cond = ast[2]
-
-        if isinstance(body_or_cond, tuple):
-            group_vars, conjunction, agg_fn_call, result_var = body_or_cond
-            result = self._build_aggregate_rule(
-                head, group_vars, conjunction, agg_fn_call, result_var
-            )
-            return self._ans_main_rule_as_query(head, result)
+        rule = self._aggregates_as_rules(Implication(head, body_or_cond))
 
         if PROB in (
             extract_logic_free_variables(head)
@@ -536,14 +552,12 @@ class DatalogTransformer(Transformer):
         if isinstance(body_or_cond, Conjunction) and any(
             isinstance(f, EventStatistic) for f in body_or_cond.formulas
         ):
-            return self._ans_main_rule_as_query(
-                head, Implication(head, body_or_cond)
-            )
+            return self._ans_main_rule_as_query(head, rule)
 
         if is_query_head(head):
             return Query(ast[0], body_or_cond)
         else:
-            return Implication(ast[0], body_or_cond)
+            return rule
 
     @staticmethod
     def _ans_main_rule_as_query(head, result):
@@ -590,62 +604,99 @@ class DatalogTransformer(Transformer):
             formulas[-1] = Query(main.consequent, main.antecedent)
         return Union(tuple(formulas))
 
-    def _build_aggregate_rule(self, head, group_vars, conjunction, agg_fn_call, result_var):
-        fresh_pred_sym = Symbol.fresh()
+    def _aggregates_as_rules(self, rule, *head_terms):
+        """
+        Return *rule* with each AGGREGATE of its body an atom of a rule of
+        its own, in a Union after those rules: ``P(g) :- r(g),
+        AGGREGATE[g](a(g, x) @ sum(x)) = n`` is ``F(g, sum(x)) :- a(g, x)``
+        and ``P(g) :- r(g), F(g, n)``. *head_terms* are those of a head
+        that is not an atom.
+        """
+        head, body = rule.unapply()
+        aggregates, others = [], []
+        for f in body.formulas if isinstance(body, Conjunction) else (body,):
+            (aggregates if isinstance(f, Aggregate) else others).append(f)
+        self._refuse_misplaced_aggregate(
+            *others, *(a.event for a in aggregates)
+        )
+        if not aggregates:
+            return rule
+        head_variables = extract_logic_free_variables(
+            Conjunction(head_terms or (head,))
+        )
+        rules, atoms = [], []
+        for aggregate in aggregates:
+            self._refuse_in_aggregate(aggregate)
+            groups, event, function, result = aggregate.unapply()
+            outside = extract_logic_free_variables(Conjunction((*others, *(
+                a.groups.functor(*a.groups.args, a.result)
+                for a in aggregates if a is not aggregate
+            ))))
+            self._refuse_ambiguous_variables(
+                aggregate, outside | (head_variables - {result})
+            )
+            rules.append(Implication(
+                groups.functor(*groups.args, function), event
+            ))
+            atoms.append(groups.functor(*groups.args, result))
+        rules.append(Implication(head, Conjunction((*others, *atoms))))
+        return Union(tuple(rules))
 
-        fresh_rules = []
-        if isinstance(conjunction, Conjunction):
-            regular = conjunction.formulas
-            if any(isinstance(f, Expectation) for f in regular):
-                raise NeuroLangFrontendException(
-                    "EXPECT cannot be inside an AGGREGATE: compute it in a "
-                    "rule of its own, m(g, e) :- EXPECT[x // a(g, x)] = e, "
-                    "and aggregate that rule: "
-                    "AGGREGATE[g](m(g, e) @ sum(e)) = n."
-                )
-            if any(
-                isinstance(f, (ProbabilityOfCount, RelativeRisk))
-                for f in regular
-            ):
-                raise NeuroLangFrontendException(
-                    "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
-                    "AGGREGATE: aggregate the values of a rule that holds it"
-                )
-
-        if not isinstance(result_var, (Symbol, Constant)):
-            raise NeuroLangFrontendException(
-                "the result of AGGREGATE is a variable or a constant: "
-                "name it, m(g, c) :- AGGREGATE[g](body @ f(x)) = c, and "
-                "compute with c in another rule: "
-                "ans(g, n) :- m(g, c), (n == c + 1)"
+    @staticmethod
+    def _refuse_misplaced_aggregate(*formulas):
+        if any(
+            isinstance(expression, Aggregate)
+            for _, expression in expression_iterator(formulas)
+        ):
+            raise ForbiddenExpressionError(
+                "AGGREGATE must be a conjunct of a rule body: it cannot be "
+                "under a negation, a disjunction, an exists or //, nor in a "
+                "constraint, in the brackets of PROB or in another "
+                "AGGREGATE. Compute it in a rule of its own, m(g, n) :- "
+                "AGGREGATE[g](a(g, x) @ count(x)) = n, and use m in the "
+                "other rule."
             )
 
-        head_args = list(head.args) if hasattr(head, 'args') and head.args else []
+    @staticmethod
+    def _refuse_ambiguous_variables(aggregate, outside):
+        """Refuse the variables of *aggregate* that are not of its groups
+        but occur *outside* of it."""
+        shared = ", ".join(sorted(v.name for v in (
+            extract_logic_free_variables(aggregate.event) & outside
+        ) - extract_logic_free_variables(aggregate.groups)))
+        if shared:
+            raise ForbiddenExpressionError(
+                f"{shared} is used inside the parentheses of AGGREGATE and "
+                "elsewhere in the rule, but is not in its brackets: add it to "
+                "the brackets, for a result for each of its values or if it "
+                "is a constant of the session, or rename it inside AGGREGATE "
+                "if it is another variable"
+            )
 
-        if group_vars and result_var not in group_vars and (
-            extract_logic_free_variables(head) == {*group_vars, result_var}
+    @staticmethod
+    def _refuse_in_aggregate(aggregate):
+        regular = getattr(aggregate.event, "formulas", ())
+        if any(isinstance(f, Expectation) for f in regular):
+            raise NeuroLangFrontendException(
+                "EXPECT cannot be inside an AGGREGATE: compute it in a "
+                "rule of its own, m(g, e) :- EXPECT[x // a(g, x)] = e, "
+                "and aggregate that rule: "
+                "AGGREGATE[g](m(g, e) @ sum(e)) = n."
+            )
+        if any(
+            isinstance(f, (ProbabilityOfCount, RelativeRisk))
+            for f in regular
         ):
-            aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
-            new_args = []
-            for arg in head_args:
-                if (isinstance(arg, Symbol)
-                        and result_var is not None
-                        and isinstance(result_var, Symbol)
-                        and arg.name == result_var.name):
-                    new_args.append(aggregation)
-                else:
-                    new_args.append(arg)
-            new_head = head.functor(*new_args)
-            return Implication(new_head, conjunction)
-        else:
-            fresh_head = fresh_pred_sym(*group_vars, agg_fn_call)
-            fresh_rules.append(Implication(fresh_head, conjunction))
-
-            fresh_query_atom = fresh_pred_sym(*group_vars, result_var)
-            main_body = Conjunction((fresh_query_atom,))
-            main_rule = Implication(head, main_body)
-
-            return Union(tuple(fresh_rules + [main_rule]))
+            raise NeuroLangFrontendException(
+                "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
+                "AGGREGATE: aggregate the values of a rule that holds it"
+            )
+        if not isinstance(aggregate.result, (Symbol, Constant)):
+            raise NeuroLangFrontendException(
+                "the result of AGGREGATE is a variable or a constant: "
+                "name it, AGGREGATE[g](body @ f(x)) = c, and compute with c "
+                "in the same rule: (n == c + 1)"
+            )
 
     @staticmethod
     def _refuse_expectation_in_prob(*events):
@@ -797,6 +848,7 @@ class DatalogTransformer(Transformer):
         return Condition(conditioned, condition)
 
     def constraint(self, ast):
+        self._refuse_misplaced_aggregate(ast[0])
         return RightImplication(ast[0], ast[2])
 
     def conjunction(self, ast):
@@ -959,10 +1011,10 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return Implication(
+        return self._aggregates_as_rules(Implication(
             ProbabilisticChoice(probability, head),
             body,
-        )
+        ), probability, head)
 
     def command(self, ast):
         if ast[1] is None:
@@ -1293,8 +1345,7 @@ class _DocumentedHead(PatternWalker):
 
     @add_match(Union)
     def union(self, union):
-        heads = (self.walk(formula) for formula in union.formulas)
-        return next((head for head in heads if head is not None), None)
+        return self.walk(union.formulas[-1])
 
     @add_match(Implication(ProbabilisticFact(..., FunctionApplication), ...))
     def probabilistic_fact(self, implication):

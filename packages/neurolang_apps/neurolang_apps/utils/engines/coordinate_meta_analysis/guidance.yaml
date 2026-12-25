@@ -14,7 +14,8 @@ assistant_guidance: >
   answers, each named as such.
   A question asking how many (combien) gets a count, not a
   probability: AGGREGATE[](mentions(s, 'pain') @ count(s)) = n over
-  the stored relations, AGGREGATE[x] for each x, or over the rows of
+  the stored relations, AGGREGATE[x] for each x (compared directly for
+  those with more than k: AGGREGATE[x](...) > k), or over the rows of
   a PROB rule when it counts those with a given probability
   (PROB[active(l, s)] > 0.1 in its body).  A
   question asking for a list (which studies, list the parcels of a

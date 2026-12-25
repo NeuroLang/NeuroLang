@@ -1300,6 +1300,24 @@ Global aggregation (no group-by) uses empty brackets:
     total_studies(cnt) :-
         AGGREGATE[](study(s) @ count(s)) = cnt.
 
+``AGGREGATE`` is a conjunct of the body as any other, once or several times,
+and is compared directly as ``PROB`` is (5.2):
+
+.. code-block:: neurolang
+
+    often(r, cnt) :-
+        cortical(r), AGGREGATE[r](activates(s, r) @ count(s)) = cnt, cnt > 100.
+    more_than_the_mean(r) :-
+        AGGREGATE[r](activates(s, r) @ count(s))
+        > AGGREGATE[](study_count(q, n) @ mean(n)).
+
+A variable inside the parentheses that is not in the brackets, as ``s``, is
+of that ``AGGREGATE`` only: used elsewhere in the rule, it is refused, to be
+added to the brackets, as a constant of the session is, or renamed.
+``AGGREGATE`` cannot be under ``~``, ``|`` or ``exists``, nor inside another
+bracket. A group without rows has no result: ``AGGREGATE[r](...) < 5`` leaves
+out the regions of no study.
+
 An aggregation can also be written directly in the head of a rule, the
 variables of the head being the group-by variables.  This form accepts
 aggregation functions with constant parameters, such as
@@ -1319,7 +1337,7 @@ Arithmetic in the head of a rule, ``ans(x, n / 2) :- r(x, n)``, is not an
 aggregation, and is refused: a value computed from each row is computed in
 the body, and named in the head,
 ``ans(x, v) :- r(x, n), (v == n / 2)``; a value computed from an
-aggregation, by a rule of its own over the aggregation's rule.
+aggregation of the head, by a rule of its own over the aggregation's rule.
 
 10.2 Existential Predicates
 ----------------------------
