@@ -3,6 +3,7 @@ import functools
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
+from ...datalog.range_restriction import binds_its_variables, bound_variables
 from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expression_walker import (
@@ -57,7 +58,6 @@ from .helpers import (
     _is_existential_conjunct,
     _is_negation,
     _union_has_the_same_columns,
-    positive_conjuncts_bind_all,
 )
 from .query_checks import (
     _verify_that_the_query_has_one_quantifier,
@@ -439,13 +439,8 @@ def bind_negations(formula, asserted, symbol_table):
     with the deterministic relation `D` of their values in an atom, or a
     disjunction of atoms, `A` of `asserted`: `A ∧ ¬N ≡ A ∧ D ∧ ¬N`."""
     conjuncts = extract_conjuncts(_existential_variables_and_body(formula)[1])
-    negations = tuple(f for f in conjuncts if isinstance(f, Negation))
     free_variables = extract_logic_free_variables(formula)
-    unbound = free_variables & extract_logic_free_variables(
-        Conjunction(negations)
-    ) - extract_logic_free_variables(
-        Conjunction(tuple(f for f in conjuncts if f not in negations))
-    )
+    unbound = free_variables - bound_variables(Conjunction(conjuncts), {})
     domains = ()
     for binder in extract_conjuncts(
         _existential_variables_and_body(asserted, True)[1]
@@ -529,7 +524,7 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
     )
     outside = tuple(f for f in conjuncts if f not in inside)
     # The conjuncts outside are planned apart from those inside.
-    if not positive_conjuncts_bind_all(outside):
+    if not binds_its_variables(Conjunction(outside)):
         return None
     deterministic_symbols = _deterministic_symbols(body, symbol_table)
     if (

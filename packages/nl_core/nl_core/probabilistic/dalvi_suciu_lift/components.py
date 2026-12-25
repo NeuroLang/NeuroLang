@@ -5,6 +5,7 @@ import numpy as np
 
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
+from ...datalog.range_restriction import binds_its_variables
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -45,7 +46,6 @@ from .dependent_negations import (
 )
 from .helpers import (
     RTO,
-    positive_conjuncts_bind_all,
     _existential_variables_and_body,
     _union_has_the_same_columns,
 )
@@ -235,7 +235,7 @@ def components_plan(
     positive = tuple(c for c in components if not isinstance(c, Negation))
     # A difference keeps the columns of its left side: it cannot subtract a
     # negation with a variable that only the rest of the query binds.
-    if positive and not positive_conjuncts_bind_all(components):
+    if positive and not binds_its_variables(Conjunction(components)):
         return NonLiftable(Conjunction(components))
 
     positive_formulas = []
