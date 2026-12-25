@@ -20,6 +20,8 @@ HIGHLIGHTED = [
     "ans(s, p) :- PROB[a(s)] = p, (p > 0.5), ~b(s, 'x')",
     "% the studies (all) of 'pain'",
     "a(s, '50%') % note",
+    "`a%b`(s), <http://a.org/b%20c>(s, <http://a.org/d%20e>), (s < 3) % note",
+    "a(s), `b % c",
     "q(x) \u2190 r(x) \u2227 \u00acs(x)",
     "naïve(é) :- x == 1.5e-3, 'open",
     "p(x) :- AGGREGATE[x](q(x, y) @ count(y)) = n // r(n)",
