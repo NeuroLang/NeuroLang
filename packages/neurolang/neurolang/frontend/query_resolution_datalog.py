@@ -16,6 +16,7 @@ from nl_core.datalog.range_restriction import (
 )
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
+    ForbiddenExpressionError,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -34,6 +35,7 @@ from uuid import uuid1
 
 import pandas as pd
 
+from nl_expr import expression_walker as ew
 from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from nl_core import datalog
@@ -81,6 +83,35 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
+
+
+class NamesOfRules(ew.ExpressionWalker):
+    """
+    Collect the names that the rule walked uses for predicates, those of
+    its atoms, and for variables, its other symbols.
+    """
+
+    def __init__(self):
+        self.predicates = set()
+        self.variables = set()
+        self._in_term = False
+
+    @ew.add_match(ir.FunctionApplication)
+    def application(self, expression):
+        in_term, self._in_term = self._in_term, True
+        if not isinstance(expression.functor, ir.Symbol):
+            self.walk(expression.functor)
+        elif not in_term:
+            self.predicates.add(expression.functor.name)
+        for argument in expression.args:
+            self.walk(argument)
+        self._in_term = in_term
+        return expression
+
+    @ew.add_match(ir.Symbol)
+    def symbol(self, expression):
+        self.variables.add(expression.name)
+        return expression
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -380,6 +411,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
         )
+        self._check_variable_names(intermediate_representation.formulas)
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -422,6 +454,26 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
+
+    @staticmethod
+    def _check_variable_names(formulas):
+        """
+        Refuse a rule or query of *formulas* that uses one name for both a
+        predicate and a variable.
+        """
+        for formula in formulas:
+            if not isinstance(
+                formula, (logic.Implication, ir.Query, RightImplication)
+            ):
+                continue
+            names = NamesOfRules()
+            names.walk(formula)
+            clashes = sorted(names.variables & names.predicates)
+            if clashes:
+                raise ForbiddenExpressionError(
+                    "A rule cannot use a name for both a predicate and a "
+                    f"variable: rename the variable {', '.join(clashes)}."
+                )
 
     def _execute_named_queries(
         self, intermediate_representation, queries, show_rewritten=False,

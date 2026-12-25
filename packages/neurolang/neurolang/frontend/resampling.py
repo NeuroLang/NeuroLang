@@ -39,7 +39,7 @@ from nl_core.datalog.expressions import AggregationApplication
 from nl_core.probabilistic.expressions import PROB, ProbabilisticQuery
 from nl_expr import expressions as ir
 from nl_expr.exceptions import ForbiddenExpressionError
-from nl_expr.expression_walker import ReplaceVariables
+from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.logic import Conjunction, Implication, Negation
 
 RESAMPLE_MARKER = ir.Symbol("__RESAMPLE__")
@@ -366,7 +366,7 @@ class ResampledProgram:
                             "is not supported by RESAMPLE"
                         )
                     replacements[arg] = out
-        walker = ReplaceVariables(replacements)
+        walker = ReplaceExpressionWalker(replacements)
         formulas = [walker.walk(f) for f in formulas]
         rewritten = []
         for formula in formulas:
