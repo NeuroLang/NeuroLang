@@ -136,6 +136,9 @@ Unreleased
   ``(z == g(x))``, raises an error that names it, also if it is a relation. It
   was a ``TypeError`` or another internal error, and the comparison was
   ignored when nothing used ``z``.
+- A syntax error shows what the program has at that place and what may stand
+  there, *a name*, *a number*, ``')'``, not the terminals of the grammar
+  (``Token('SUCC_INNER', 'st) ')``, ``CMD_IDENTIFIER``).
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
