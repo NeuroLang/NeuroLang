@@ -1484,6 +1484,19 @@ def test_percent_comment_stripping():
     assert res == expected
 
 
+@pytest.mark.parametrize("comment", [
+    "", " % a comment", " % an unbalanced ` backtick", "% `c%d`(2)",
+])
+def test_percent_in_a_name_in_backticks_is_not_a_comment(comment):
+    res = parser("`a%b`(1)" + comment)
+    assert res == Union((Fact(Symbol("a%b")(Constant(1))),))
+
+
+def test_backtick_in_a_string_does_not_quote_a_percent():
+    res = parser("a('`', 1) % the ` is of no name")
+    assert res == Union((Fact(Symbol("a")(Constant("`"), Constant(1))),))
+
+
 def test_percent_comment_full_line():
     """Full-line % comments are stripped."""
     ans = Symbol("ans")
