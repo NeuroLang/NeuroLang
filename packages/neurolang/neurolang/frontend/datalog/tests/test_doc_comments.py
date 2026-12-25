@@ -43,6 +43,12 @@ def test_description_without_signature():
     ]
 
 
+def test_description_of_a_name_in_backticks_with_a_percent():
+    assert docs("%% The numbers.\n`a%b`(x) :- q(x)") == [
+        ("a%b", "The numbers.", ())
+    ]
+
+
 def test_signature_without_sorts_or_description():
     assert docs("%% p(x, y: number)\np(x, y) :- q(x, y)") == [
         ("p", "", (("x", ""), ("y", "number")))

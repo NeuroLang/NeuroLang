@@ -19,6 +19,7 @@ from lark.exceptions import (
 )
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     NeuroLangException,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
@@ -140,10 +141,16 @@ _HINTS = {
          "    instead of 'SELECT x FROM predicate'."),
         (re.compile(r"\bwhere\b", re.IGNORECASE),
          "In Datalog, conditions go in the rule body separated by commas, "
-         "not\n    with WHERE. Example: ans(x) :- R(x), (x > 0)"),
+         "not\n    with WHERE. Example: ans(x) :- R(x), x > 0"),
         (re.compile(r"\bnot\b", re.IGNORECASE),
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
+        (re.compile(
+            r"(?:~|(?<!:)//)[^()\[\]]*(?:==|!=|<|>)"
+            r"|(?:==|!=|<|>)[^()\[\]]*(?<!:)//"
+        ),
+         "A comparison after '~', or on a side of the '//' of a rule, goes "
+         "in\n    parentheses. Correct: ans(x) :- R(x), ~(x > 0)"),
     ),
 }
 
@@ -195,7 +202,12 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
     grammar = _GRAMMARS.get(ctx.language, _datalog_grammar)()
     # Quoted keywords first: they are the most readable alternatives.
     shown = sorted(
-        {_describe_terminal(grammar, n) for n in names},
+        # TUPLE_LPAR is written by the parser, never by the user
+        {
+            _describe_terminal(grammar, n)
+            for n in names
+            if n != "TUPLE_LPAR"
+        },
         key=lambda e: (not _QUOTED_WORD.fullmatch(e), e),
     )
     if len(shown) > _MAX_EXPECTED:
@@ -206,7 +218,9 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
-        return "unexpected token", repr(str(exc.token)), exc.expected
+        # TUPLE_LPAR stands for the "(" of the program
+        found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        return "unexpected token", repr(found), exc.expected
     if isinstance(exc, UnexpectedCharacters):
         return "unexpected character", repr(exc.char), exc.allowed
     return "unexpected end of input", None, getattr(exc, "expected", None)
@@ -291,6 +305,10 @@ def _format_unexpected_error(exc: BaseException, ctx: _Context) -> str:
 #: of the exception wins.
 _FORMATTERS = {
     SymbolNotFoundError: _format_symbol_not_found,
+    LostPredicateError: partial(
+        _format_neurolang_error,
+        title="Internal error — NeuroLang lost a predicate",
+    ),
     WrongArgumentsInPredicateError: partial(
         _format_neurolang_error,
         title="Arity mismatch — wrong number of arguments",

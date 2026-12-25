@@ -350,7 +350,9 @@ class ChaseAggregationMixin:
                 isinstance(resolved_functor, Constant)
                 and callable(resolved_functor.value)
             ):
-                raise SymbolNotFoundError(f"Symbol not found {arg.functor}")
+                raise SymbolNotFoundError(
+                    f"Symbol not found {arg.functor.name}"
+                )
             fun = resolved_functor.value
             aggregation_args = arg.args[0].name
         else:
