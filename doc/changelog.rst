@@ -56,7 +56,7 @@ Unreleased
 - ``PROB`` of a rule with ``contains`` failed.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
-  is solved.
+  is solved, and also with ``PROB``, that gave an answer.
 - A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of

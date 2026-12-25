@@ -1307,7 +1307,7 @@ def _const_relation_type_is_known(const_relation):
 
     """
     type_args = type_system.get_args(const_relation.type)
-    if len(type_args) != 1:
+    if len(type_args) != 1 or type_args[0] is Unknown:
         return False
     tuple_type_args = type_system.get_args(type_args[0])
     return len(tuple_type_args) > 0

@@ -142,18 +142,10 @@ def is_linear_rule(rule):
         True if the rule is linear
 
     """
-    predicates = extract_logic_predicates(rule.antecedent)
-    return (
-        sum(
-            int(
-                (predicate.formula.functor == rule.consequent.functor)
-                if isinstance(predicate, Negation)
-                else predicate.functor == rule.consequent.functor
-            )
-            for predicate in predicates
-        )
-        < 2
-    )
+    return sum(
+        atom.functor == rule.consequent.functor
+        for atom in extract_logic_atoms(rule.antecedent)
+    ) < 2
 
 
 def all_body_preds_in_set(implication, predicate_set):

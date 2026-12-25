@@ -59,6 +59,7 @@ from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import DistributionDoesNotSumToOneError
 from .expressions import (
     PROB,
+    Condition,
     ProbabilisticChoice,
     ProbabilisticPredicate,
     ProbabilisticFact,
@@ -362,6 +363,15 @@ def within_language_succ_query_to_intensional_rule(rule):
         )
     )
     return Implication(csqt_without_prob, rule.antecedent)
+
+
+def joint_event_rule(rule):
+    """*rule*, the event and its condition as one body, if it has one."""
+    if not isinstance(rule.antecedent, Condition):
+        return rule
+    return Implication(
+        rule.consequent, Conjunction(rule.antecedent.unapply())
+    )
 
 
 def construct_within_language_succ_result(provset, rule):

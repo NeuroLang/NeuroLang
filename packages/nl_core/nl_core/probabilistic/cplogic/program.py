@@ -6,6 +6,7 @@ from ...datalog.basic_representation import (
     check_head_is_a_predicate,
 )
 from ...datalog.negation import DatalogProgramNegationMixin
+from ...datalog.range_restriction import check_range_restriction
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
     ForbiddenExpressionError,
@@ -27,6 +28,7 @@ from ..expression_processing import (
     group_probabilistic_facts_by_pred_symb,
     is_probabilistic_choice_fact,
     is_within_language_prob_query,
+    joint_event_rule,
     probabilistic_fact_tuples,
     union_contains_probabilistic_choice_facts,
     union_contains_probabilistic_facts,
@@ -341,6 +343,7 @@ class CPLogicMixin(PatternWalker):
     @add_match(Implication(..., Condition), is_within_language_prob_query)
     def within_language_marg_query(self, implication):
         self._validate_within_language_marg_query(implication)
+        self._check_event_range_restriction(implication)
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -373,6 +376,7 @@ class CPLogicMixin(PatternWalker):
             ),
         )
         self._validate_within_language_succ_query(implication)
+        self._check_event_range_restriction(implication)
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -402,6 +406,17 @@ class CPLogicMixin(PatternWalker):
             )
         self.symbol_table[pred_symb] = Union((implication,))
         return implication
+
+    def _check_event_range_restriction(self, implication):
+        # the head is PROB(...): that of the rule can be a generated one,
+        # which is not checked
+        check_range_restriction(
+            joint_event_rule(Implication(
+                get_within_language_prob_query_prob_term(implication),
+                implication.antecedent
+            )),
+            self.symbol_table
+        )
 
     @staticmethod
     def _validate_within_language_succ_query(implication):

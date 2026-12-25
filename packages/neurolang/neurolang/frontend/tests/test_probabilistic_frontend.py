@@ -4228,6 +4228,18 @@ def test_negated_condition_within_the_tolerance_gives_no_row(program):
         # disjunctions, by De Morgan
         ("ans(x) :- i(x), ~(~i(x), ~bad(x))", {(0,), (1,)}),
         ("ans(x) :- ~(~bad(x), ~(x == 1))", {(0,), (1,)}),
+        # groups that need no other atom: subtracted as they are
+        (
+            "ans(x, y) :- i(x), i(y), ~(bad(y), (x > y))",
+            {(0, 0), (0, 1), (1, 1)},
+        ),
+        ("ans(x) :- i(x), ~(i(x), ~bad(x))", {(0,)}),
+        ("ans(x) :- i(x), ~bad(1), ~bad(x)", {(1,)}),
+        (
+            "r(x) :- bad(x)\nr(y) :- r(x), i(y), ~(bad(y), i(y))\n"
+            "ans(x) :- r(x)",
+            {(0,), (1,)},
+        ),
     ],
 )
 def test_negation_and_equalities(program, expected):
@@ -4274,3 +4286,46 @@ def test_negation_from_values_true_in_every_world(program, expected):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(PROB) :- i(x), ~pe(x, y)",
+        "ans(x, p) :- PROB[i(x), ~pe(x, y)] = p",
+        "ans(x, p) :- PROB[i(x) // i(x), ~pe(x, y)] = p",
+        "m(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(x, PROB) :- i(y), ~pe(x, y)",
+    ],
+)
+def test_probability_of_an_unsafe_negation_is_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0, 1)], name="pe")
+
+    with pytest.raises(NegativeFormulaNotSafeRangeException):
+        nl.execute_datalog_program(program)
+
+
+def test_head_variable_of_a_probability_bound_by_its_caller():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "m(x, p) :- PROB[~pi(x)] = p\nans(p) :- m(0, p)"
+    )
+
+    assert {tuple(row) for row in res} == {(0.5,)}
+
+
+def test_negated_group_beside_a_probability():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0), (0.25, 1)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- i(x), ~(pi(x), ~(x == 1))"
+    )
+
+    assert {tuple(row) for row in res} == {(0, 0.5), (1, 1.0)}

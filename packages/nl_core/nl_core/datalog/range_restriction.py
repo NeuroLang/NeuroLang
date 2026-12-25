@@ -220,12 +220,20 @@ def _error(literals, unbound, rule, query):
 
 
 def is_negated_disjunction(formula):
-    """Whether *formula* negates a conjunction that holds negations: it is
-    a disjunction, by De Morgan."""
-    return (
+    """Whether *formula* negates a conjunction that does not bind its
+    variables: it is computed as a disjunction, by De Morgan."""
+    if not (
         isinstance(formula, Negation)
         and isinstance(formula.formula, Conjunction)
-        and any(isinstance(f, Negation) for f in formula.formula.formulas)
+    ):
+        return False
+    literals = tuple(
+        (literal, _classify(literal, {}))
+        for literal in _literals(formula.formula)
+    )
+    return not (
+        extract_logic_free_variables(formula.formula)
+        <= _bound_variables(literals, {}, ())
     )
 
 
