@@ -127,7 +127,7 @@ class NegationOfTruthValueMixin(PatternWalker):
 class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     """
     Simplify the truth values of a formula by the equivalences
-    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤ and ¬⊤ ≡ ⊥.
+    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and ∃x ⊥ ≡ ⊥.
     """
 
     @add_match(Conjunction, lambda conjunction: FALSE in conjunction.formulas)
@@ -151,6 +151,21 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     @add_match(Disjunction, lambda disjunction: TRUE in disjunction.formulas)
     def true_disjunct(self, disjunction):
         return TRUE
+
+    @add_match(ExistentialPredicate)
+    def existential(self, existential):
+        """∃x ⊥ ≡ ⊥, and ∃x ψ ≡ ψ when x is not free in ψ, as when the
+        only disjunct with x is simplified to ⊥: such a quantifier is not
+        built by `LogicExpressionWalker`, which rebuilds that of a
+        simplified body, so that the body is simplified here."""
+        body = self.walk(existential.body)
+        if body == FALSE:
+            return FALSE
+        if body is existential.body:
+            return existential
+        if existential.head not in extract_logic_free_variables(body):
+            return body
+        return self.walk(existential.apply(existential.head, body))
 
 
 def nary_op_has_duplicated_formulas(nary_op: NaryLogicOperator) -> bool:
