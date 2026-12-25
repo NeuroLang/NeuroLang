@@ -7,7 +7,6 @@ from ... import relational_algebra_provenance as rap
 from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionWalker,
-    ReplaceSymbolWalker,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -136,19 +135,18 @@ def _materialised_atom(formula, columns, symbol_table):
     return functor(*columns)
 
 
-def _tuples_of(functor, symbol_table):
+def _tuples_of(relation, symbol_table):
     """The set of the tuples of a relation, without their probabilities, or
     None if it is not known as a set."""
-    entry = symbol_table[functor]
+    entry = relation
+    if isinstance(relation, Symbol):
+        entry = symbol_table[relation]
     if isinstance(entry, (Projection, Selection)):
         # Shattering and ranking select rows and columns of another relation.
-        base = entry
-        while isinstance(base, (Projection, Selection)):
-            base = base.relation
-        tuples = _tuples_of(base, symbol_table)
-        if tuples is None:
-            return None
-        return ReplaceSymbolWalker({base: tuples}).walk(entry)
+        tuples = _tuples_of(entry.relation, symbol_table)
+        return None if tuples is None else entry.apply(
+            tuples, entry.unapply()[1]
+        )
     relation = entry.relation
     if isinstance(relation, Symbol):
         relation = symbol_table[relation]
