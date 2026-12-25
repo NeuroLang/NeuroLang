@@ -1767,6 +1767,23 @@ def test_naturaljoin_on_a_unique_string_key(small_first):
     assert set(joined.to_unnamed()) == expected
 
 
+def test_naturaljoin_on_a_unique_key_keeps_nan_apart_from_na():
+    import numpy as np
+    import pandas as pd
+
+    # A NaN that is a value, not a missing one, then a missing one
+    p = pd.arrays.FloatingArray(
+        np.array([np.nan, 1.0, 2.0]), np.array([False, True, False])
+    )
+    small = pd.DataFrame({"s": [0, 1, 2], "p": p})
+    large = pd.DataFrame({"s": [0, 1, 2, 0], "n": range(4)})
+    joined = pandas.NamedRelationalAlgebraFrozenSet(("s", "n"), large) \
+        .naturaljoin(pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), small))
+    result = joined.as_pandas_dataframe()["p"]
+    expected = large.merge(small)["p"]
+    assert list(map(str, result)) == list(map(str, expected))
+
+
 def test_aggregate_sum_of_floats_is_python_sum(ra_module):
     import math
 
