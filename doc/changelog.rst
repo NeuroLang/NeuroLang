@@ -89,6 +89,8 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 
