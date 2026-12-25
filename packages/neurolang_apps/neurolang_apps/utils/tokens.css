@@ -1,5 +1,6 @@
-/* The colours of the REPL's pages (index.html, credits.html) and of the pages
-   of the MCP server's answers (mcp_server.py): those of the logo kit
+/* The colours of the REPL's pages (index.html, credits.html), of the brain
+   viewer (tui/brain_viewer.py) and of the pages of the MCP server's answers
+   (mcp_server.py): those of the logo kit
    (doc/_static/logo/README.md), as the documentation's (neurolang.css): ink,
    the blue of rule heads, the red of the answer, the teal of the docs. Dark
    first, as the head script of each page sets. It is here, in the package, to
