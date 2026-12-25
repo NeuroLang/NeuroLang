@@ -24,13 +24,14 @@ per line; the query is the rule whose head is `ans(...)`.
   rows: `ans[parcels](parcel) :- ...` and
   `ans[concepts](concept, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
+- In a rule, a variable cannot have the name of one of its predicates:
+  `ans(s) :- study(s)`, not `ans(study) :- study(study)`.
 - {strings}.
-- The body is a conjunction separated by `,`: `ans(study) :-
-  study(study), mentions(study, 'pain')`. Disjunction with `|`, looser
-  than `,`: `ans(study) :- (mentions(study, 'pain') |
-  mentions(study, 'ache')), study(study)`. Inside `PROB[...]`,
-  `EXPECT[...]` or `REL_RISK[...]` it goes in parentheses:
-  `PROB[(a(x) | b(x))] = p`.
+- The body is a conjunction separated by `,`: `ans(s) :-
+  study(s), mentions(s, 'pain')`. Disjunction with `|`, looser than
+  `,`: `ans(s) :- (mentions(s, 'pain') | mentions(s, 'ache')),
+  study(s)`. Inside `PROB[...]`, `EXPECT[...]` or `REL_RISK[...]` it
+  goes in parentheses: `PROB[(a(x) | b(x))] = p`.
 - Negation: `~mentions(s, 'pain')`; its variables must be bound by a
   positive atom of the body.
 - Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
@@ -62,8 +63,7 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans(term, probability) :-
   PROB[mentioned_term(term)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
-  `ans(term, bayes_factor) :- bayes_factor(term, bayes_factor),
-  (bayes_factor > 3.16)`.
+  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
 - PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK are written alike, with
   `//` as their only separator: `PROB[a // b]`, `MARG[a // b]`,
   `PROB[COUNT(x) >= k // a // b]`, `EXPECT[f // a // b]`,
