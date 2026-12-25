@@ -1402,10 +1402,18 @@ def test_body_conditional_in_parentheses(operator):
     "MARG[h(x) // q(x)]",
     "MARG[(h(x), g(x)) // (q(x), r(x))]",
     "PROB[h(x) // q(x)]",
+    "PROB[h(x), g(x) // q(x)]",
     "SUCC[h(x)]",
+    "PROB[h(x), g(x)]",
+    "PROB[(h(x) | g(x))]",
+    "PROB[~h(x)]",
+    "PROB[exists(y; h(y))]",
+    "PROB[x > 1]",
+    "PROB[True]",
+    "PROB[PROB[h(x)] = u]",
 ])
 @pytest.mark.parametrize("body", ["p(x)", "p(x) // q(x)"])
-def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
+def test_only_the_prob_of_an_atom_is_accepted_in_a_head(head, body):
     """The error says what to write, at the // of the head or its :-."""
     rule = f"{head} :- {body}"
     with pytest.raises(ParserError) as error:
@@ -1419,6 +1427,10 @@ def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
 def test_several_atoms_in_a_head_are_refused_with_one_rule_each():
     with pytest.raises(ParserError, match="one rule for each atom"):
         parser("MARG[h(x), g(x)] :- p(x)")
+
+
+def test_the_atom_of_a_prob_head_may_be_in_parentheses():
+    assert parser("PROB[(h(x))] :- p(x)") == parser("PROB[h(x)] :- p(x)")
 
 
 # ── Negation and Existential inside PROB body ─────────────────────────────────
