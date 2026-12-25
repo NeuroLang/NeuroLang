@@ -21,7 +21,7 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceVariables,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
@@ -139,8 +139,8 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
                 getattr(self.symbol_table.get(variable), "value", None)
             )
         }
-        antecedent = self.walk(ReplaceVariables(kept).walk(antecedent))
-        return ReplaceVariables(
+        antecedent = self.walk(ReplaceExpressionWalker(kept).walk(antecedent))
+        return ReplaceExpressionWalker(
             {fresh: variable for variable, fresh in kept.items()}
         ).walk(antecedent)
 

@@ -15,7 +15,7 @@ from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Symbol,
 )
 from nl_expr.expression_walker import (
-    ExpressionWalker, ReplaceSymbolWalker, ReplaceVariables, add_match,
+    ExpressionWalker, ReplaceSymbolWalker, add_match,
 )
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
@@ -409,7 +409,7 @@ class ChaseNamedRelationalAlgebraMixin:
                     new_antecedent = Conjunction(new_antecedent_preds)
                     rule = Implication(rule.consequent, new_antecedent)
                     if equality.args[0] != equality.args[1]:
-                        rule = ReplaceVariables(
+                        rule = ReplaceSymbolWalker(
                             {equality.args[0]: equality.args[1]}
                         ).walk(rule)
                     # the positions left are those of the previous rule
