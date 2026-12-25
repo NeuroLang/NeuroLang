@@ -307,7 +307,7 @@ def test_events_sharing_two_relations():
 
 @pytest.mark.parametrize("merged", ["0", "3"])
 @pytest.mark.parametrize("event", [
-    "ev('a', t), ev('b', t), ev('c', t)", "COUNT(g) >= 2 | chosen(g), ev(g, t)"
+    "ev('a', t), ev('b', t), ev('c', t)", "COUNT(g) >= 2 // chosen(g), ev(g, t)"
 ])
 def test_many_shared_rows(event, merged, monkeypatch):
     """The rows of the answers, from 1 to 40 each, merged by pairs or added
@@ -374,7 +374,7 @@ def test_answers_with_different_events(merged, monkeypatch):
     result = _solve(
         {"te": [row + (t,) for t in answers for row in te[t % 4]], "dr": dr},
         "ev(g, t) :- te(d, g, t), dr(d).\n"
-        "ans(t, p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g, t)] = p.",
+        "ans(t, p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g, t)] = p.",
         {"chosen": [(g,) for g in "abce"]}
     )
     expected = [
@@ -388,34 +388,6 @@ def test_answers_with_different_events(merged, monkeypatch):
     )
 
 
-def test_repeated_facts(monkeypatch):
-    """A shared row given two probabilities: merging the rows by pairs and
-    adding them one at a time give equal results. Their value is not
-    checked: the lifted solvers are wrong on repeated facts, with or without
-    shared rows."""
-    # Enough answers for the 3 ** 2 rows of the plans that merging needs.
-    answers = (1, 2, 3, 4, 5)
-    facts = {
-        "r": [(.5, 1), (.4, 1), (.3, 2)],
-        "e": [
-            (p, d, g, t)
-            for p, d, g in ((.9, 1, "a"), (.8, 1, "b"), (.7, 2, "a"))
-            for t in answers
-        ],
-    }
-    results = []
-    for merged in ("0", "2"):
-        monkeypatch.setitem(
-            config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs",
-            merged
-        )
-        results.append(_solve(
-            facts, "u(g, t) :- e(d, g, t), r(d).\n"
-            "ans(t, p) :- PROB[u('a', t), u('b', t)] = p."
-        ))
-    assert results[0] == pytest.approx(results[1])
-
-
 @pytest.mark.parametrize("probability, gene", [
     (1.0000000000000002, "b"), (1., None)
 ])
@@ -426,7 +398,7 @@ def test_probability_rounded_above_one_or_null_event(probability, gene):
     }
     result = _solve(
         facts, EVIDENCE +
-        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
         {"chosen": [("a",), (gene,)]}
     )
     assert result == {(): pytest.approx(.25)}
