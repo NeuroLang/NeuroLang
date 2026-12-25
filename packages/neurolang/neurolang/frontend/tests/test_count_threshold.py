@@ -441,6 +441,14 @@ def _product(probabilities, on):
      r"write COUNT\("),
     ("ans(p) :- PROB[COUNT(x) >= 2 // seen(g, x) // seen(g, x), "
      "count(x) > 1] = p", r"write COUNT\("),
+    ("ans(p) :- PROB[(COUNT(x) >= 2) // seen(g, x)] = p",
+     "without parentheses"),
+    ("ans(p) :- PROB[(2 <= COUNT(x)) // seen(g, x)] = p",
+     "without parentheses"),
+    ("ans(p) :- PROB[seen(g, x), COUNT(x) >= 2 // flag(g)] = p",
+     "before the event"),
+    ("ans(p) :- PROB[flag(g) // seen(g, x), COUNT(x) >= 2] = p",
+     "before the event"),
     (
         "ans(n) :- AGGREGATE[](PROB[COUNT(x) >= 2 // seen('g1', x)] = m "
         "@ sum(m)) = n", "AGGREGATE"
