@@ -39,7 +39,7 @@ from ...relational_algebra_provenance import (
     IndependentProjection
 )
 from ...utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
-from .. import dalvi_suciu_lift, transforms
+from .. import dalvi_suciu_lift, ranking, shattering, transforms
 from ..cplogic import testing
 from ..cplogic.program import CPLogicProgram
 from ..probabilistic_ra_utils import (
@@ -1381,6 +1381,52 @@ def test_normal_form_beyond_the_bound_is_declined():
         dalvi_suciu_lift.convert_ucq_to_ccq(atoms, transformation="CNF")
         .formulas
     ) == 100
+
+
+@pytest.mark.parametrize("negated", (False, True))
+def test_dnf_beyond_the_bound_is_declined(negated):
+    """The ranking of the atoms declines a query with a disjunctive
+    normal form of 128 conjunctions: a conjunction of 7 disjunctions of 2
+    atoms, or the negation of a disjunction of 7 conjunctions of 2 atoms,
+    whose negations move to the atoms."""
+    x = Symbol("x")
+    outer, inner = Conjunction, Disjunction
+    if negated:
+        outer, inner = inner, outer
+    query = outer(tuple(
+        inner((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(7)
+    ))
+    if negated:
+        query = Negation(query)
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        ranking.rank_query(query, symbol_table={})
+
+
+def test_checks_do_not_distribute_the_matrix():
+    """The shattering and the check of the ranking need no normal form of
+    the matrix: they do not decline a large one."""
+    x = Symbol("x")
+    query = Negation(Disjunction(tuple(
+        Conjunction((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(12)
+    )))
+    assert shattering.sets_per_symbol(query) == {}
+    assert ranking.verify_that_the_query_is_ranked(query)
+
+
+def test_negation_of_a_projected_union_beyond_the_bound_is_declined():
+    """¬∃y of a union of 7 conjunctions of 2 atoms: the negation moves
+    through the quantifier to the atoms, giving 128 conjunctions."""
+    x, y = Symbol("x"), Symbol("y")
+    union = Disjunction(tuple(
+        Conjunction((Symbol(f"R{i}")(x, y), Symbol(f"S{i}")(x, y)))
+        for i in range(7)
+    ))
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        dalvi_suciu_lift.dalvi_suciu_lift(
+            Negation(ExistentialPredicate(y, union)), {}
+        )
 
 
 @pytest.mark.parametrize("unate", ("on", "off"))
