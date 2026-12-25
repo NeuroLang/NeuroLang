@@ -4,7 +4,8 @@ Set of syntactic sugar processors at the intermediate level.
 
 import operator as op
 import typing
-from collections import Counter
+import warnings
+from collections import Counter, defaultdict
 from itertools import chain, combinations, product
 from operator import eq, ge, gt, le, lt, mul, ne, sub, truediv
 from typing import AbstractSet, Any, Callable, DefaultDict
@@ -534,6 +535,29 @@ def has_conjunct(node_class):
     )
 
 
+class AnonymousVariables(ew.ExpressionWalker):
+    """Name the anonymous variables of an expression alike."""
+
+    @ew.add_match(Symbol, lambda symbol: symbol.is_fresh)
+    def anonymous(self, symbol):
+        return Symbol("_")
+
+
+def shared_projections(formulas, outside):
+    """
+    The variables, none of *outside*, that several statistics of *formulas*
+    project or sum, each its own, but those that statistics of one event
+    share: a mean and a variance, or an event with and without a condition.
+    Events are compared with their anonymous variables made equal.
+    """
+    events = defaultdict(set)
+    for f in formulas:
+        if isinstance(f, EventStatistic):
+            for variable in extract_logic_free_variables(f) - outside:
+                events[variable].add(AnonymousVariables().walk(f.event))
+    return {v for v, shared_by in events.items() if len(shared_by) > 1}
+
+
 def translate_body_nodes(walker, implication, node_class, rules_of):
     """
     The rules of *implication* whose body has conjuncts of *node_class*
@@ -553,6 +577,22 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         for f in formulas
         if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
     }
+    # those left in *others* are warned of when these are translated
+    shared = ", ".join(sorted(v.name for v in (
+        shared_projections(formulas, outside)
+        - shared_projections(others, outside)
+    )))
+    if shared:
+        rule = (
+            "one rule" if head.functor.is_fresh
+            else f"the rule for {head.functor.name}"
+        )
+        warnings.warn(
+            f"Several PROB, MARG, EXPECT or REL_RISK of {rule} project "
+            f"{shared}, each its own: the rule has {shared} nowhere else. "
+            f"Rename {shared} in one of them, or use {shared} in the head "
+            "or in another atom to join them."
+        )
     rules, atoms = [], []
     for node in formulas:
         if isinstance(node, node_class):

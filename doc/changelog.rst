@@ -165,6 +165,10 @@ Unreleased
 
 **New features:**
 
+- A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
+  rule project, each its own, and that the rule has nowhere else, is warned
+  of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
+  is the same. Statistics of one event, as those of a variance, are not.
 - ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
   of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
