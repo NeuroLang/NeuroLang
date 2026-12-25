@@ -7,7 +7,7 @@ from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
 from ...datalog.range_restriction import binds_its_variables
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
-from nl_expr.expression_walker import ReplaceExpressionWalker
+from nl_expr.expression_walker import ReplaceExpressionWalker, ReplaceVariables
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation
 from nl_expr.logic.expression_processing import (
@@ -136,7 +136,7 @@ def _partition_plan(query, functor, i, blocks, bound, symbol_table):
     and, when it is in the block of `x`, the atoms with `y` have it at a
     position where those with `x` for `y` have `x`."""
     representatives = [block[0] for block in blocks]
-    same = ReplaceExpressionWalker({
+    same = ReplaceVariables({
         v: block[0] for block in blocks for v in block[1:]
     }).walk(query)
     if any(
