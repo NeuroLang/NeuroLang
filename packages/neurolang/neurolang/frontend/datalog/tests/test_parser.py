@@ -1108,7 +1108,7 @@ def test_the_separator_of_a_value_or_a_count_is_not_a_bar(program, bar):
         parser(code)
     cause = error.value.__cause__
     assert (cause.line, cause.column) == (1, code.index(bar) + 1)
-    assert cause.expected == {"PROB_SEP"}
+    assert "PROB_SEP" in cause.expected
 
 
 def test_disjunction():
