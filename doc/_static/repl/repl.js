@@ -821,7 +821,7 @@ const workerMessages = {
     agentLog.apply(data);
     showAgent();
     if (data.event === "ask") {
-      live.open = !conversing(); // the steps are seen while they come; in a conversation its reply counts them
+      live.open = true; // the steps are seen while they come; closed by the user, they stay closed
       showNoAnswer(null);
       // the question with those the assistant was given before it, a line each
       asking = { question: [...(data.earlier ?? []), data.question ?? ""].join("\n"), language: data.language ?? "datalog" };

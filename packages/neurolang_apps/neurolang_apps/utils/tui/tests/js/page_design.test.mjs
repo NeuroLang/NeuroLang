@@ -67,7 +67,7 @@ test("the controls are 44px high on a touch screen", () => {
 });
 
 test("the shortcuts that change with the system are marked for the script", () => {
-  assert.equal([...page.matchAll(/<kbd class="mod">Ctrl<\/kbd>/g)].length, 2);
+  assert.equal([...page.matchAll(/<kbd class="mod">Ctrl<\/kbd>/g)].length, 1); // Run's: Enter alone asks
 });
 
 test("the third theme is the computer's", () => {
