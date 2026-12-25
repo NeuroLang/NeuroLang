@@ -1970,6 +1970,31 @@ def test_operations_pandas_does_not_evaluate(program, expected):
     assert {tuple(row) for row in res} == expected
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(y) :- n(x), (y == (-2) ** x)", {(4,), (-8,)}),
+    ("ans(y) :- n(x), (y == (-0.5) ** x)", {(.25,), (-.125,)}),
+    ("ans(x) :- n(x), ((-2) ** x > 0)", {(2,)}),
+])
+def test_power_of_a_negative_number(program, expected):
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+def test_power_of_a_negated_variable():
+    nl = frontend.NeurolangDL()
+    nl.add_tuple_set([(2,), (3,)], name="n")
+
+    with nl.scope as e:
+        e.q[e.y] = e.n[e.x] & (e.y == (-e.x) ** 2)
+        res = nl.query((e.y,), e.q(e.y))
+
+    assert {tuple(row) for row in res} == {(4,), (9,)}
+
+
 def test_a_function_defining_a_shared_variable_sees_the_rows_left():
     """It is not computed for the rows that another atom on its argument
     drops, nor are the relations it relates multiplied."""
