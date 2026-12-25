@@ -304,8 +304,8 @@ def test_aggregations_have_no_fresh_names(nl):
         nl, "q(r, n) :- AGGREGATE[r](activated(r, s) @ count(s)) = n\n"
         "ans(r, n) :- q(r, n)",
     )
-    assert _kinds(graph) == {"q": "rule", "activated": "data", "ans": "answer"}
     assert not any("fresh" in n.label for n in graph.nodes)
+    assert "…(r, count(s))" in {n.label for n in graph.nodes}
 
 
 class _Outline(HTMLParser):

@@ -1934,7 +1934,7 @@ def test_aggregate_in_ans_query(frontend_class, query, expected):
 
 @pytest.mark.parametrize("query, variable", [
     ("ans(n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
-    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "t"),
     ("ans(t, s, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n", "s"),
 ])
 def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
@@ -1943,7 +1943,8 @@ def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
     nl = frontend.NeurolangPDL()
     nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
     with pytest.raises(
-        exceptions.UnboundVariablesError, match=f"variable {variable} "
+        exceptions.ForbiddenExpressionError,
+        match=f"{variable} (of the head|is used inside)",
     ):
         nl.execute_datalog_program(query)
 
@@ -1960,6 +1961,195 @@ def test_aggregate_refuses_a_computed_result(result):
         nl.execute_datalog_program(
             f"ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
         )
+
+
+def _weighed(frontend_class=frontend.NeurolangPDL):
+    nl = frontend_class()
+    nl.add_tuple_set(
+        [("a", 1), ("a", 2), ("b", 1), ("b", 3), ("c", 7)], name="w"
+    )
+    nl.add_tuple_set([("a",), ("b",)], name="r")
+    nl.add_tuple_set([(1,), (2,), (3,), (4,)], name="d")
+    return nl
+
+
+SUMS = {"a": 3, "b": 4, "c": 7}
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("body, holds", [
+    ("AGGREGATE[g](w(g, x) @ sum(x)) = n, n > 3", lambda g, n: n > 3),
+    ("r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n", lambda g, n: g in "ab"),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, n > 3, r(g)",
+        lambda g, n: n > 3 and g in "ab",
+    ),
+    ("AGGREGATE[g](w(g, x) @ sum(x)) = n, ~r(g)", lambda g, n: g == "c"),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, (r(g) | n == 7)",
+        lambda g, n: g in "ab" or n == 7,
+    ),
+    # several, whose variables inside are each its own
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, "
+        "AGGREGATE[g](w(g, x) @ count(x)) = 2",
+        lambda g, n: g in "ab",
+    ),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, AGGREGATE[](d(x) @ max(x)) = m, "
+        "(m == n)",
+        lambda g, n: n == 4,
+    ),
+    # a group bound by the rest of the body, a variable renamed apart
+    (
+        "w(g, y), AGGREGATE[g](w(g, x) @ sum(x)) = n, (n == 2 * y + 1)",
+        lambda g, n: g == "a",
+    ),
+])
+def test_aggregate_is_a_conjunct(frontend_class, body, holds):
+    """AGGREGATE is joined with the other conjuncts of a body, in a query
+    and in a rule."""
+    expected = {(g, n) for g, n in SUMS.items() if holds(g, n)}
+    for program in (
+        f"ans(g, n) :- {body}", f"q(g, n) :- {body}\nans(g, n) :- q(g, n)"
+    ):
+        result = _weighed(frontend_class).execute_datalog_program(program)
+        assert set(result.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize("comparison, holds", [
+    ("AGGREGATE[g](w(g, x) @ sum(x)) > 3", lambda n: n > 3),
+    ("AGGREGATE[g](w(g, x) @ sum(x)) == 3", lambda n: n == 3),
+    ("4 >= AGGREGATE[g](w(g, x) @ sum(x))", lambda n: n <= 4),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) != AGGREGATE[](d(x) @ count(x))",
+        lambda n: n != 4,
+    ),
+    # another relation compared with
+    ("d(y), AGGREGATE[g](w(g, x) @ sum(x)) == y", lambda n: n <= 4),
+])
+def test_aggregate_is_compared_directly(comparison, holds):
+    result = _weighed().execute_datalog_program(f"ans(g) :- {comparison}")
+    assert set(result.to_unnamed()) == {
+        (g,) for g, n in SUMS.items() if holds(n)
+    }
+
+
+@pytest.mark.parametrize("bound, expected", [(1, True), (2, False)])
+def test_aggregate_in_a_yes_or_no_question(bound, expected):
+    assert _weighed().execute_datalog_program(
+        f"ans() :- d(1), AGGREGATE[](r(g) @ count(g)) > {bound}"
+    ) is expected
+
+
+@pytest.mark.parametrize("query, variable", [
+    ("ans(g, n) :- w(g, x), AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
+    ("ans(x) :- d(x), AGGREGATE[](d(x) @ max(x)) > x", "x"),
+    # the result of an AGGREGATE read inside another one
+    (
+        "ans(n) :- AGGREGATE[](d(x) @ count(x)) = n, "
+        "AGGREGATE[](d(n) @ sum(n)) = m", "n",
+    ),
+    # the result has the name of a variable inside, and is read elsewhere
+    ("ans(g, x) :- AGGREGATE[g](w(g, x) @ count(x)) = x, d(x)", "x"),
+    ("h(g) :: x / 10 :- AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
+    ("ans(n, p) :- AGGREGATE[](d(x) @ sum(x)) = n, PROB[d(x)] = p", "x"),
+])
+def test_aggregate_refuses_a_variable_used_inside_and_outside(query, variable):
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match=f"{variable} is used inside .* brackets.* rename it",
+    ):
+        _weighed().execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("query", [
+    "ans(g) :- r(g), ~(AGGREGATE[g](w(g, x) @ sum(x)) > 3)",
+    "ans(g) :- (r(g) | AGGREGATE[g](w(g, x) @ sum(x)) > 3)",
+    "ans(g) :- r(g), exists(n; AGGREGATE[g](w(g, x) @ sum(x)) = n)",
+    "ans(g) :- (r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n) // r(g)",
+    "ans(p) :- PROB[r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3] = p",
+    "ans(m) :- AGGREGATE[](AGGREGATE[g](w(g, x) @ sum(x)) = n @ max(n)) = m",
+    "(r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3) -: h(g)",
+])
+def test_aggregate_out_of_a_conjunct_is_refused(query):
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match="AGGREGATE must be a conjunct",
+    ):
+        _weighed().execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("program, expected", [
+    # beside a probabilistic atom, and a PROB
+    (
+        "ans(g, PROB) :- p(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3",
+        {("b", .4)},
+    ),
+    (
+        "ans(g, u) :- PROB[p(g)] = u, AGGREGATE[g](w(g, x) @ sum(x)) = 3",
+        {("a", .5)},
+    ),
+    ("ans(g, n, PROB) :- p(g), AGGREGATE[g](w(g, x) @ count(x)) = n",
+     {("a", 2, .5), ("b", 2, .4)}),
+    # in a rule with a probabilistic head: the probability is the result
+    (
+        "h(g) :: n / 10 :- AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g)",
+        {("a", .3), ("b", .4), ("c", .7)},
+    ),
+    (
+        "h(g) :: n / 10 :- r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g)",
+        {("a", .3), ("b", .4)},
+    ),
+    (
+        "h(g) ^ n / 14 :- AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g), r(g)",
+        {("a", 3 / 14), ("b", 4 / 14)},
+    ),
+    (
+        "PROB[h(g, n)] :- p(g), AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, n, u) :- h(g, n, u)",
+        {("a", 3, .5), ("b", 4, .4)},
+    ),
+])
+def test_aggregate_in_a_probabilistic_rule(program, expected):
+    nl = _weighed()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="p")
+    result = nl.execute_datalog_program(program)
+    assert {
+        tuple(round(v, 9) if isinstance(v, float) else v for v in row)
+        for row in result.to_unnamed()
+    } == {
+        tuple(round(v, 9) if isinstance(v, float) else v for v in row)
+        for row in expected
+    }
+
+
+@pytest.mark.parametrize("head, result", [
+    ("q(g, 3)", "3"), ("q(g, three)", "three")
+])
+def test_a_constant_result_of_aggregate_selects(head, result):
+    """Also if the head has it, and if it is a constant of the session."""
+    nl = _weighed()
+    nl.add_symbol(3, name="three")
+    rows = nl.execute_datalog_program(
+        f"{head} :- AGGREGATE[g](w(g, x) @ sum(x)) = {result}\n"
+        "ans(g, n) :- q(g, n)"
+    )
+    assert set(rows.to_unnamed()) == {("a", 3)}
+
+
+def test_aggregate_beside_an_aggregate_of_the_head():
+    """The head aggregates the results: they were not grouped by."""
+    result = _weighed().execute_datalog_program(
+        "q(n, count(g)) :- AGGREGATE[g](w(g, x) @ count(x)) = n\n"
+        "ans(n, m) :- q(n, m)"
+    )
+    assert set(result.to_unnamed()) == {(2, 2), (1, 1)}
 
 
 @pytest.mark.parametrize("frontend_class", [
