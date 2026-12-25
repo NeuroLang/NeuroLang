@@ -779,6 +779,7 @@ class DatalogTransformer(Transformer):
         # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
         # known None without the second "//"
         counted, _, known, result = ast
+        self._refuse_aggregate_count_in_prob(counted.conditioning, known)
         return ProbabilityOfCount(
             *counted.unapply(), TRUE if known is None else known, result
         )

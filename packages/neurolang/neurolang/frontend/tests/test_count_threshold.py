@@ -437,6 +437,10 @@ def _product(probabilities, on):
     ("ans(p) :- PROB[COUNT(x) >= 30 // seen('g1', x)] = p", "conjuncts"),
     ("ans(p) :- PROB[count(x) >= 2 // seen(g, x)] = p", r"write COUNT\("),
     ("ans(p) :- PROB[2 <= count(x) // seen(g, x)] = p", r"write COUNT\("),
+    ("ans(p) :- PROB[COUNT(x) >= 2 // seen(g, x), count(x) > 1] = p",
+     r"write COUNT\("),
+    ("ans(p) :- PROB[COUNT(x) >= 2 // seen(g, x) // seen(g, x), "
+     "count(x) > 1] = p", r"write COUNT\("),
     (
         "ans(n) :- AGGREGATE[](PROB[COUNT(x) >= 2 // seen('g1', x)] = m "
         "@ sum(m)) = n", "AGGREGATE"
