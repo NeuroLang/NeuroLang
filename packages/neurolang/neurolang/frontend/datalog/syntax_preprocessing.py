@@ -55,11 +55,18 @@ class ProbFol2DatalogMixin(PatternWalker):
         condition = imp.antecedent
         results = []
         new_args = []
-        for arg in (condition.conditioned, condition.conditioning):
+        head = extract_logic_free_variables(imp.consequent)
+        for arg, other in (
+            (condition.conditioned, condition.conditioning),
+            (condition.conditioning, condition.conditioned),
+        ):
             if is_conjunctive_negation(arg):
                 new_args.append(arg)
             else:
-                fv = extract_logic_free_variables(arg)
+                # the variables of arg alone are projected
+                fv = extract_logic_free_variables(arg) & (
+                    head | extract_logic_free_variables(other)
+                )
                 fresh_head = Symbol.fresh()(*tuple(fv))
                 aux = fol_query_to_datalog_program(
                     fresh_head, arg, self.symbol_table

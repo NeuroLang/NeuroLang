@@ -17,12 +17,22 @@ import operator
 from functools import reduce
 from typing import Callable
 
+from ..probabilistic.expressions import PROB
 from .expression_processing import is_finite_set
 from .expressions import Fact
 from .negation import is_conjunctive_negation
-from .range_restriction import datalog_renderer, resolve_function
+from .range_restriction import (
+    datalog_renderer,
+    resolve_function,
+    unbound_variables_error,
+)
 from nl_expr.exceptions import NeuroLangException
-from nl_expr.expression_walker import ChainedWalker, PatternWalker, add_match
+from nl_expr.expression_walker import (
+    ChainedWalker,
+    PatternWalker,
+    add_match,
+    expression_iterator,
+)
 from nl_expr.expressions import ExpressionBlock
 from nl_expr.type_system import Unknown, is_leq_informative
 from nl_expr.logic import (
@@ -40,7 +50,10 @@ from nl_expr.logic import (
     Symbol,
     Union,
 )
-from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.expression_processing import (
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 from nl_expr.logic.transformations import (
     DesambiguateQuantifiedVariables,
     EliminateImplications,
@@ -506,10 +519,65 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     """
     # a quantified variable is not the session symbol of its name
     exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
+    # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
+    # into the disjuncts, and y need be bound only in those that have it.
+    # An aggregate reads a value once per y, so there y is not quantified.
+    local_variables = set()
+    if not any(
+        isinstance(arg, FunctionApplication) and arg.functor != PROB
+        for arg in head.args
+    ):
+        local_variables = (
+            extract_logic_free_variables(exp)
+            - extract_logic_free_variables(head)
+        )
+        for variable in local_variables:
+            exp = ExistentialPredicate(variable, exp)
     exp = convert_to_srnf(exp)
+    _check_local_variables(exp, local_variables, symbol_table or {})
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)
     return program
+
+
+def _check_local_variables(expression, local_variables, symbol_table):
+    """
+    Raise an error for a variable of *local_variables* that the disjunct it
+    was quantified in does not bind, as `v` in `r(w) ∨ y > v`. In a
+    disjunction without free variables, a variable that not all disjuncts
+    have, as `y` in `r(w) ∨ y = 'a'`, is bound only by a predicate.
+    """
+    for _, node in expression_iterator(expression):
+        if isinstance(node, ExistentialPredicate):
+            if node.head in local_variables and unbound_variables_error(
+                node.body, symbol_table,
+                exempt=extract_logic_free_variables(node.body) - {node.head},
+            ) is not None:
+                _refuse_local_variable(node.head)
+        elif (
+            isinstance(node, Disjunction)
+            and not extract_logic_free_variables(node)
+        ):
+            quantified = {getattr(f, "head", None) for f in node.formulas}
+            for disjunct in node.formulas:
+                if (
+                    isinstance(disjunct, ExistentialPredicate)
+                    and disjunct.head in local_variables
+                    and len(quantified) > 1
+                    and all(
+                        resolve_function(atom.functor, symbol_table)
+                        is not None
+                        for atom in extract_logic_atoms(disjunct)
+                    )
+                ):
+                    _refuse_local_variable(disjunct.head)
+
+
+def _refuse_local_variable(variable):
+    raise NeuroLangTranslateToHornClauseException(
+        f"Expression is not safe range: the variable {variable.name} of a "
+        "disjunct must occur in a positive atom of that disjunct"
+    )
 
 
 class Fol2DatalogTranslationException(NeuroLangException):
