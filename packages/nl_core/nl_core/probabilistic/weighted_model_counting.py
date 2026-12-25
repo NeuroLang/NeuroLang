@@ -30,7 +30,7 @@ from nl_expr.exceptions import NeuroLangException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceVariables,
+    ReplaceExpressionWalker,
     add_match,
 )
 from nl_expr.expressions import (
@@ -907,7 +907,7 @@ def recursive_step(predicate, rules):
                 "aggregation in its head is not supported."
             )
         variables = dict(zip(rule.consequent.args, head.args))
-        bodies.append(ReplaceVariables(variables).walk(rule.antecedent))
+        bodies.append(ReplaceExpressionWalker(variables).walk(rule.antecedent))
     return Implication(head, maybe_disjunct(bodies))
 
 
