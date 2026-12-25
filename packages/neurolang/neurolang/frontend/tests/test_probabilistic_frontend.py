@@ -4747,6 +4747,79 @@ def test_probability_falling_with_the_square_of_a_distance():
     assert_almost_equal(res, {("v", np.exp(-.5))})
 
 
+def _possible_and_impossible_facts(*solvers):
+    """An engine, with only `solvers` if any are given, whose probabilistic
+    relations have a row of probability 0, that of the value 0."""
+    nl = NeurolangPDL(**(dict(
+        probabilistic_solvers=tuple(s.solve_succ_query for s in solvers),
+        probabilistic_marg_solvers=tuple(s.solve_marg_query for s in solvers),
+    ) if solvers else {}))
+    nl.add_tuple_set([(0,), (1,)], name="d")
+    for name, rows in dict(
+        p=[(0., 0), (.5, 1)],
+        q=[(1., 0), (.4, 1)],
+        s=[(0., 0, 0), (.5, 1, 1)],
+        tiny=[(1e-300, 0)],
+    ).items():
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    nl.add_probabilistic_choice_from_tuples(
+        [(0., 0), (.4, 1), (.6, 2)], name="h"
+    )
+    return nl
+
+
+def _assert_same_rows(result, expected):
+    """The rows are the expected ones: none is missing or added, however
+    small its probability."""
+    assert sorted(map(tuple, result)) == [
+        pytest.approx(row, rel=1e-9, abs=0.) for row in sorted(expected)
+    ]
+
+
+@pytest.mark.parametrize("solvers", [
+    (), (dalvi_suciu_lift,), (weighted_model_counting,)
+])
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, PROB) :- p(x)", {(1, .5)}),
+    ("ans(x, PROB) :- h(x)", {(1, .4), (2, .6)}),
+    ("ans(PROB) :- p(0)", set()),
+    ("ans(PROB) :- ~d(0)", set()),
+    ("ans(x, PROB) :- d(x), ~q(x)", {(1, .6)}),
+    ("ans(x, PROB) :- p(x) // q(x)", {(1, .5)}),
+    ("ans(x, PROB) :- q(x) // p(x)", {(1, .4)}),
+    ("ans(x, u) :- d(x), PROB[p(x)] = u", {(1, .5)}),
+    ("ans(x) :- d(x), MARG[p(x)] = u, (u < 1)", {(1,)}),
+    ("ans(x, u) :- d(x), PROB[COUNT(y) < 1 // s(x, y)] = u", {(1, .5)}),
+    ("ans(x, r) :- d(x), REL_RISK[q(x) // p(x)] = r", {(1, 1.)}),
+    ("ans(x, m) :- d(x), EXPECT[1 // p(x)] = m", {(1, .5)}),
+    ("ans(m) :- EXPECT[x // q(x)] = m", {(.4,)}),
+    ("r(x, PROB) :- p(x)\nans(count(x)) :- r(x, u)", {(1,)}),
+    # neither a small probability nor an expected value of 0 is left out
+    ("ans(x, PROB) :- tiny(x)", {(0, 1e-300)}),
+    ("ans(m) :- EXPECT[x * 0 // q(x)] = m", {(0.,)}),
+])
+def test_no_row_of_probability_0(solvers, program, expected):
+    """What has probability 0 is not in the answer, whichever solver
+    answers, nor in what is computed from it."""
+    result = _possible_and_impossible_facts(*solvers).execute_datalog_program(
+        program
+    )
+    _assert_same_rows(result, expected)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(PROB) :- ~q(0)", set()),
+    (
+        "t(x) :- p(x)\nt(x) :- t(y), s(x, y)\nans(x, PROB) :- t(x)",
+        {(1, .5)}
+    ),
+])
+def test_no_row_of_probability_0_of_model_counting(program, expected):
+    """Queries that the default solvers leave to model counting."""
+    result = _possible_and_impossible_facts().execute_datalog_program(program)
+    _assert_same_rows(result, expected)
+
+
 def test_count_over_a_disjunction_guarded_by_another_variable():
     """The rule of the disjunction has a variable, ``u``, that its head
     does not have, renamed apart in each copy that COUNT makes."""
