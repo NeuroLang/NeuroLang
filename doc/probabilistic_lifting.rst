@@ -248,6 +248,17 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   conjunction their sum (dually for the disjunctive normal form). A formula
   that the conversion does not multiply, as a conjunction of 250 atoms, is
   never declined;
+* the shattering of constants and the checks of the ranking, of unateness
+  and of quantifiers only move the negations to the atoms and the quantifiers
+  to the front (:func:`~neurolang.logic.transformations.convert_to_pnf`):
+  they do not multiply the formula, and decline none for its size;
+* the conversions to disjunctive normal form of the ranking of the atoms and
+  of the rule being planned are bounded in the same way as the expansions,
+  counted once the negations are moved to the atoms, as the conversion moves
+  them
+  (:func:`~neurolang.probabilistic.transforms.convert_to_bounded_pnf_with_dnf_matrix`):
+  the negation of a union of :math:`k` conjunctions of two atoms has
+  :math:`2^k` conjunctions;
 * inclusion–exclusion is not applied to a conjunction of :math:`n` clauses
   with :math:`2^n - 1` terms more than the bound, :math:`n \geq 7` with 64,
   and the rules after it are tried;
@@ -1458,7 +1469,12 @@ Independent negation
       P[Q_1 \land \lnot Q_2] = P[Q_1]\,(1 - P[Q_2]),
 
    computed with ``Difference``: the query is liftable when its positive
-   and negated parts are (see `Correctness of the plans`_). Fink and
+   and negated parts are (see `Correctness of the plans`_). ``Difference``
+   keeping the columns of its left side, a variable of :math:`Q_2` that
+   :math:`Q_1` does not have, and that another atom :math:`A(x)` of the
+   query has, is first bound by the deterministic relation
+   :math:`D = \{x : A(x)\}` (``bind_negations``); the plan is declined
+   when no atom has it. Fink and
    Olteanu study the converse, for queries with negation without repeated
    relations [Fink2014]_ [Fink2016]_.
 
@@ -1671,7 +1687,7 @@ Answer variables as constants
    The rule applies when, in every branch, every renamed atom is a
    different tuple from the other atoms of :math:`R`, having its
    representative where they have another
-   (``_are_different_tuples_when_different``). A variable at that position
+   (``are_different_tuples_when_different``). A variable at that position
    in an atom of :math:`R` that is not free, as :math:`z` in :math:`A(x, s)
    \land A(y, s) \land A(z, s)`, prevents it. The number of branches is the
    Bell number of :math:`k`, 2, 5, 15 and 52 for 2, 3, 4 and 5
@@ -1698,7 +1714,7 @@ Answer variables as constants
    variable of the branch :math:`\{x\}, \{y\}` once renamed
    (``_is_separator_variable``), and every atom of :math:`Q` has :math:`y`
    at a position where the atoms of the branch :math:`\{x, y\}`, of the
-   same relation, have :math:`x` (``_are_different_tuples_when_different``).
+   same relation, have :math:`x` (``are_different_tuples_when_different``).
    The chain :math:`\exists y, z\, R(x, y) \land R(y, z)` fails the
    latter, :math:`R(x, y)` and :math:`R(x, z)` possibly being the same
    tuple.
@@ -2268,7 +2284,7 @@ The probabilistic model
    variables but the rule "answer variables as constants" of `Extensions
    of the Dalvi–Suciu algorithm`_, for two variables: the rules whose
    proofs reason on the term at a position of an atom
-   (``_are_different_tuples_when_different``, ``_separates``,
+   (``are_different_tuples_when_different``, ``_separates``,
    ``find_separator_variables``) require the same variable at that
    position in the atoms they compare, and do not take two different free
    variables to be different values.
@@ -2424,11 +2440,29 @@ Independent negation
    relation with :math:`A` and its free variables are among those of
    :math:`A`, which the range restriction of the rules, checked when they
    are declared (:func:`~neurolang.datalog.range_restriction.check_range_restriction`),
-   ensures, Lemma 1 gives, for every :math:`\theta`,
+   ensures for a rule but not for the parts of it planned apart, Lemma 1
+   gives, for every :math:`\theta`,
    :math:`P[(A \land \lnot N)\theta] = P[A\theta]\,(1 - P[N\theta])`, which
    ``Difference`` computes, a tuple of :math:`A` absent from the plan of
    :math:`N` having :math:`P[N\theta] = 0`. The query is thus liftable when
    :math:`A` and :math:`N` are.
+
+Variables bound outside of a negation
+   A part :math:`Q \land \lnot N` of a query :math:`A \land Q \land \lnot N`
+   planned apart from the conjunction :math:`A`, by a separator projection
+   or within a negated component, can have a variable :math:`x` of
+   :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
+   (K(u) \land \lnot N(x, u))`. Let :math:`D` have the values of :math:`x`
+   in the tuples of the relation of an atom of :math:`A`, or of the atoms of
+   a disjunction of :math:`A`, a relation whose constants were shattered
+   being replaced by the relation they select rows of. In every possible
+   world :math:`A` implies :math:`D(x)`, :math:`D` being the same in all of
+   them, so that :math:`A \land \lnot N \equiv A \land D \land \lnot N`,
+   and :math:`D \land Q` binds :math:`x`: the subtraction is then that of
+   *Independent negation* or *Negation by subtraction*. :math:`D` being
+   deterministic, it shares no probabilistic relation with the other parts
+   and does not change their independence. A part with a variable that no such atom has is declined
+   (``components_plan``), ``Difference`` having no column for it.
 
 Negation by subtraction
    :math:`A\theta` is the disjoint union of :math:`(A \land N)\theta` and
@@ -2468,7 +2502,7 @@ Free-variable shattering
    * for :math:`t \neq x`, each probabilistic atom of :math:`\psi(t)` has
      :math:`t` at a position where each atom of the same relation in
      :math:`A` and :math:`\psi(x)` has :math:`x`
-     (``_are_different_tuples_when_different``): the tuples of
+     (``are_different_tuples_when_different``): the tuples of
      :math:`E\theta`, those of :math:`\psi(a)\theta` for the values
      :math:`a \neq x\theta`, the comparison :math:`t \neq x` excluding
      :math:`a = x\theta`, are not tuples of :math:`L\theta`, and by Lemma 1
@@ -3036,7 +3070,7 @@ Answer variables as constants
    :math:`R(\bar u)` renamed for :math:`r_j` has :math:`a_j` at a position
    :math:`i` where every other atom :math:`R(\bar v)` of :math:`Q[\Pi]`,
    renamed for another representative or not, has another :math:`a_l`
-   (``_are_different_tuples_when_different``, given the other
+   (``are_different_tuples_when_different``, given the other
    representatives), so their tuples differ, for all values of the
    quantified variables. An alias naming the relation :math:`R`,
    :math:`Q[\Pi][\rho] \equiv Q[\Pi]`; the atoms of different aliases,
