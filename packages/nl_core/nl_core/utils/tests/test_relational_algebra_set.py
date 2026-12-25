@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
-    IncompatibleJoinColumnsError, RelationalAlgebraError,
+    IncompatibleJoinColumnsError, IncompatibleUnionColumnsError,
+    RelationalAlgebraError,
 )
 
 from ..relational_algebra_set import (
@@ -119,6 +120,15 @@ def test_as_numpy_array(ra_module):
     assert ras_array.shape == (5, 3)
     assert ras_array.dtype == int
     assert set(tuple(r) for r in ras_array) == a
+
+
+def test_contains_takes_elements_as_values():
+    functions = pandas.RelationalAlgebraFrozenSet([(len,), (max,)])
+    letters = pandas.RelationalAlgebraFrozenSet([("a",), ("b",)])
+
+    assert (len,) in functions
+    assert (min,) not in functions
+    assert (("a", "b"),) not in letters
 
 
 def test_relational_algebra_ra_projection(ra_module):
@@ -451,7 +461,7 @@ def test_union_of_text_and_numbers_is_an_error():
     )
     numbers = pandas.RelationalAlgebraFrozenSet([(1,)])
     for first, second in ((text, numbers), (numbers, text)):
-        with pytest.raises(IncompatibleJoinColumnsError):
+        with pytest.raises(IncompatibleUnionColumnsError, match="unite"):
             first | second
 
 

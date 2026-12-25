@@ -1,5 +1,7 @@
+import operator
 import weakref
 from collections import OrderedDict
+from functools import partial
 from operator import itemgetter
 from typing import Iterable, Callable, Dict, Union
 from uuid import uuid1
@@ -7,7 +9,10 @@ from uuid import uuid1
 import numpy as np
 import pandas as pd
 from nl_expr.config import config
-from nl_expr.exceptions import IncompatibleJoinColumnsError
+from nl_expr.exceptions import (
+    IncompatibleJoinColumnsError,
+    IncompatibleUnionColumnsError
+)
 
 from . import abstract as abc
 from .abstract import count_distinct, row_type
@@ -223,10 +228,11 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         elif self.is_empty() or len(element) != self.arity:
             res = False
         else:
-            col = True
-            for e, c in zip(element, self._container.items()):
-                col = col & (c[1] == e)
-            res = col.any()
+            # a callable element is a value here, not a predicate
+            res = self._selection_dict({
+                col: partial(operator.eq, value) if callable(value) else value
+                for col, value in zip(self._container, element)
+            }).any()
         return res
 
     @staticmethod
@@ -402,19 +408,16 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         Performs element-wise logical AND on the selection vector returned
         for each item in the select_criteria
         """
-        it = iter(select_criteria.items())
-        col, value = next(it)
-        if callable(value):
-            selector = self._container[col].apply(value)
-        else:
-            selector = self._container[col] == value
-        ix = selector
-        for col, value in it:
+        ix = True
+        for col, value in select_criteria.items():
+            if isinstance(value, tuple):
+                # == would compare its elements with the rows
+                value = partial(operator.eq, value)
             if callable(value):
                 selector = self._container[col].apply(value)
             else:
                 selector = self._container[col] == value
-            ix &= selector
+            ix = ix & selector
         return ix
 
     def selection_columns(self, select_criteria: Dict[int, int]):
@@ -507,10 +510,10 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
         )
         return output
 
-    def _check_joinable(self, other, on):
+    def _check_joinable(self, other, on, error=IncompatibleJoinColumnsError):
         """
-        Raise if a column of *on* is text in one set, numbers in the other:
-        pandas' merge does not compare the types when a set is empty.
+        Raise *error* if a column of *on* is text in one set, numbers in the
+        other: pandas' merge does not compare the types when a set is empty.
         """
         if self.is_empty() or other.is_empty():
             return
@@ -521,7 +524,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
                 _is_text(s_dtype) and pd.api.types.is_numeric_dtype(o_dtype)
                 or _is_text(o_dtype) and pd.api.types.is_numeric_dtype(s_dtype)
             ):
-                raise IncompatibleJoinColumnsError(col, s_dtype, o_dtype)
+                raise error(col, s_dtype, o_dtype)
 
     def _extract_unified_column_types(self, other):
         col_types = dict()
@@ -577,6 +580,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             columns.intersection(other._container.columns).difference(
                 null_types
             ),
+            IncompatibleUnionColumnsError,
         )
         col_types = self._extract_unified_column_types(other)
         col_types.update(null_types)

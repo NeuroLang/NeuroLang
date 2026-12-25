@@ -21,6 +21,7 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.transformations import GuaranteeConjunction
 from ..relational_algebra import (
     ColumnInt,
     ColumnStr,
@@ -40,7 +41,10 @@ from ..relational_algebra.optimisers import join_in_chunks
 from ..relational_algebra.relational_algebra import str2columnstr_constant
 from nl_expr.type_system import is_leq_informative
 from ..utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
-from .range_restriction import unbound_variables_error
+from .range_restriction import (
+    unbound_variables_error,
+    unsafe_negation_error,
+)
 
 EQ = Constant(eq)
 CONTAINS = Constant(contains)
@@ -162,7 +166,7 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         FunctionApplication(Builtin_pattern, ...),
         lambda exp: all(
             isinstance(arg, Constant)
-            and not issubclass(arg.type, (ColumnInt, ColumnStr))
+            and not isinstance(arg.value, (ColumnInt, ColumnStr))
             for arg in exp.args
         ),
     )
@@ -261,11 +265,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @add_match(Disjunction)
     def translate_disjunction(self, expression):
-        # A negation alone is subtracted as that of a conjunction.
+        # as conjunctions: a lone comparison is not translated to a relation
         ra_formulas = self.walk(tuple(
-            Conjunction((formula,))
-            if isinstance(formula, Negation) else formula
-            for formula in expression.formulas
+            map(GuaranteeConjunction().walk, expression.formulas)
         ))
         ra_formulas = list(ra_formulas)
         formula = ra_formulas.pop()
@@ -281,10 +283,12 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
         output = self.process_positive_formulas(classified_formulas)
 
+        # early, for the equalities not to compute on the rows they drop
         output = self.process_negative_formulas(classified_formulas, output)
 
         while (
-            len(classified_formulas["destroy_formulas"])
+            len(classified_formulas["neg_formulas"])
+            + len(classified_formulas["destroy_formulas"])
             + len(classified_formulas["selection_formulas"])
             + len(classified_formulas["eq_formulas"])
             + len(classified_formulas["ext_proj_formulas"])
@@ -298,6 +302,11 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             )
 
             new_output = self.process_extended_projection_formulas(
+                classified_formulas, new_output,
+                self.definitions_to_negate(classified_formulas)
+            )
+
+            new_output = self.process_negative_formulas(
                 classified_formulas, new_output
             )
 
@@ -306,26 +315,39 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
             )
 
             if new_output is output:
+                new_output = self.process_extended_projection_formulas(
+                    classified_formulas, new_output,
+                    classified_formulas["ext_proj_formulas"]
+                )
+
+            if new_output is output:
                 new_output = self.process_equality_formulas_as_extended_projections(
                     classified_formulas, new_output
                 )
 
             if new_output is output:
-                raise self._untranslatable_conjunction_error(expression)
+                raise self._untranslatable_conjunction_error(
+                    expression, classified_formulas["neg_formulas"]
+                )
             output = new_output
 
         return output
 
     @staticmethod
-    def _untranslatable_conjunction_error(expression):
+    def _untranslatable_conjunction_error(expression, neg_formulas):
         """
         Return the error for the conjunction *expression*, that cannot be
-        translated: its unbound variables, if it has any.
+        translated: its unbound variables, if it has any, *neg_formulas*
+        being the negated formulas left.
         """
-        error = unbound_variables_error(expression)
-        if error is None:
-            error = CouldNotTranslateConjunctionException(expression)
-        return error
+        return (
+            unbound_variables_error(expression)
+            or unsafe_negation_error(expression)
+            or (
+                NegativeFormulaNotSafeRangeException if neg_formulas
+                else CouldNotTranslateConjunctionException
+            )(expression)
+        )
 
     @add_match(ExistentialPredicate)
     def translate_existential_predicate(self, expression):
@@ -411,16 +433,53 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         )
 
     def process_positive_formulas(self, classified_formulas):
-        pos_formulas = classified_formulas["pos_formulas"]
+        pos_formulas = self.compute_shared_columns(classified_formulas)
         if len(pos_formulas) == 0:
             # An empty conjunction is TRUE
             return Constant[AbstractSet](NamedRelationalAlgebraFrozenSet.dee())
+        classified_formulas["pos_formulas"] = pos_formulas
         sources, targets, new_columns = (
             TranslateToNamedRA.split_computed_join_columns(classified_formulas)
         )
         if len(new_columns) == 0:
             return self.natural_join(pos_formulas)
         return self.join_on_computed_columns(sources, targets, new_columns)
+
+    def compute_shared_columns(self, classified_formulas):
+        """
+        The positive formulas, extended with the columns to join them on.
+
+        A column `x` that several formulas `x == expr` define is computed
+        in the join of the positive formulas that bind the columns of each
+        `expr`: else `x` would be compared in the product of them all. So
+        `expr` is computed for the rows of these formulas, which others
+        may restrict further. The formulas used are removed from the
+        extended projection formulas.
+        """
+        pos_formulas = classified_formulas["pos_formulas"]
+        formulas = classified_formulas["ext_proj_formulas"]
+        definitions = collections.Counter(f.args[0] for f in formulas)
+        to_keep = []
+        for formula in formulas:
+            column, expression = formula.args
+            others, related = self.split_formulas_by_columns(
+                pos_formulas, get_expression_columns(expression)
+            )
+            columns = self.formulas_columns(related)
+            if (
+                related
+                and definitions[column] > 1
+                and column not in columns
+                and get_expression_columns(expression) <= columns
+            ):
+                pos_formulas = [self.extend_with_columns(
+                    self.natural_join(related), columns, {column: expression}
+                )] + others
+                classified_formulas["named_columns"].add(column)
+            else:
+                to_keep.append(formula)
+        classified_formulas["ext_proj_formulas"] = to_keep
+        return pos_formulas
 
     def natural_join(self, formulas):
         return join_in_chunks(formulas, nary=self.nary_joins)
@@ -433,19 +492,26 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         expression computing it from the columns of ``sources``, so the
         natural join is on the computed columns.
         """
-        extended_projections = tuple(
+        return NaturalJoin(
+            self.extend_with_columns(
+                self.natural_join(sources),
+                self.formulas_columns(sources),
+                new_columns,
+            ),
+            self.natural_join(targets),
+        )
+
+    @staticmethod
+    def extend_with_columns(relation, columns, new_columns):
+        """``relation``, of ``columns``, with those that ``new_columns``
+        maps to the expression computing them."""
+        return ExtendedProjection(relation, tuple(
             FunctionApplicationListMember(fun_exp, dst_column)
             for dst_column, fun_exp in new_columns.items()
         ) + tuple(
             FunctionApplicationListMember(column, column)
-            for column in TranslateToNamedRA.formulas_columns(sources)
-        )
-        return NaturalJoin(
-            ExtendedProjection(
-                self.natural_join(sources), extended_projections
-            ),
-            self.natural_join(targets),
-        )
+            for column in columns
+        ))
 
     @staticmethod
     def split_computed_join_columns(classified_formulas):
@@ -555,13 +621,16 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         # doubling with each (the previous difference was in both operands)
         positive = output
         named_columns = classified_formulas["named_columns"]
+        to_keep = []
         for neg_formula in classified_formulas["neg_formulas"]:
             neg_cols = TranslateToNamedRA.obtain_negative_columns(neg_formula)
+            if not neg_cols <= named_columns:
+                to_keep.append(neg_formula)
+                continue
             if named_columns > neg_cols:
                 neg_formula = NaturalJoin(positive, neg_formula)
-            elif named_columns != neg_cols:
-                raise NegativeFormulaNotSafeRangeException(neg_formula)
             output = Difference(output, neg_formula)
+        classified_formulas["neg_formulas"] = to_keep
         return output
 
     @staticmethod
@@ -725,10 +794,28 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         )
 
     @staticmethod
-    def process_extended_projection_formulas(classified_formulas, output):
+    def definitions_to_negate(classified_formulas):
+        """
+        The `x == expr` formulas whose `x` is in a negated formula left,
+        all of them if there are none: the others are not to be computed
+        on the rows a negation drops.
+        """
+        columns = set().union(*map(
+            TranslateToNamedRA.obtain_negative_columns,
+            classified_formulas["neg_formulas"]
+        ))
+        return [
+            formula for formula in classified_formulas["ext_proj_formulas"]
+            if not columns or formula.args[0] in columns
+        ]
+
+    @staticmethod
+    def process_extended_projection_formulas(
+        classified_formulas, output, formulas
+    ):
         named_columns = classified_formulas["named_columns"]
         new_columns = TranslateToNamedRA.split_extended_projection_formulas(
-            classified_formulas
+            classified_formulas, formulas
         )
         if len(new_columns) > 0:
             extended_projections = [
@@ -745,9 +832,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         return output
 
     @staticmethod
-    def split_extended_projection_formulas(classified_formulas):
+    def split_extended_projection_formulas(classified_formulas, formulas):
         """
-        Split the `x == expr` formulas into new columns and filters.
+        Split the `x == expr` *formulas* into new columns and filters.
 
         If `x` is already bound, or is defined by a previous formula of
         this batch, the equality constrains `x` and is moved to the
@@ -760,7 +847,9 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
         to_keep = []
         for ext_proj in classified_formulas["ext_proj_formulas"]:
             dst_column, fun_exp = ext_proj.args
-            if dst_column in named_columns.union(new_columns):
+            if ext_proj not in formulas:
+                to_keep.append(ext_proj)
+            elif dst_column in named_columns.union(new_columns):
                 classified_formulas["selection_formulas"].append(ext_proj)
             elif get_expression_columns(fun_exp).issubset(named_columns):
                 new_columns[dst_column] = fun_exp
