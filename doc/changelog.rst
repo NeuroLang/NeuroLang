@@ -19,6 +19,13 @@ Unreleased
 
 **Breaking changes:**
 
+- A rule or query cannot use one name for both a predicate and a variable, as
+  ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
+  a Datalog program with such a rule is refused, naming the variable to rename.
+  Such a program could fail with *Symbol not found*, or return no rows or wrong
+  ones.
+  The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
+  its rules, ``wmql_x``...
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
