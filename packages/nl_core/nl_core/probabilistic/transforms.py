@@ -29,15 +29,14 @@ from nl_expr.logic.transformations import (
     CollapseDisjunctions,
     DistributeConjunctions,
     DistributeDisjunctions,
-    EliminateImplications,
     GuaranteeConjunction,
     GuaranteeDisjunction,
-    MoveNegationsToAtoms,
     MoveNegationsToAtomsInFONegE,
     PushExistentialsDown,
     RemoveDuplicatedConjunctsDisjuncts,
     RemoveTrivialOperations,
     RemoveUniversalPredicates,
+    convert_to_pnf,
     convert_to_pnf_with_dnf_matrix,
 )
 from nl_expr.logic.unification import most_general_unifier
@@ -269,13 +268,10 @@ def verify_the_expansion_is_bounded(formula, size):
 
 def convert_to_bounded_pnf_with_dnf_matrix(query):
     """`convert_to_pnf_with_dnf_matrix` of a `query` whose disjunctive normal
-    form is not too large (`verify_the_expansion_is_bounded`), its size
-    counted with the negations moved to the atoms, as the conversion does.
-    """
-    negations_at_atoms = ChainedWalker(
-        EliminateImplications, MoveNegationsToAtoms
-    ).walk(query)
-    verify_the_expansion_is_bounded(negations_at_atoms, DNF_SIZE)
+    form is not too large, see `verify_the_expansion_is_bounded`: counted
+    once the negations are at the atoms, as the matrix multiplies them."""
+    query = convert_to_pnf(query)
+    verify_the_expansion_is_bounded(query, DNF_SIZE)
     return convert_to_pnf_with_dnf_matrix(query)
 
 

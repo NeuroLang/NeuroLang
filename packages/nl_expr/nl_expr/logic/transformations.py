@@ -918,20 +918,6 @@ def standardise_apart(formula):
     return StandardiseApart().walk(formula)
 
 
-def convert_to_pnf_with_cnf_matrix(expression):
-    walker = ChainedWalker(
-        EliminateImplications,
-        MoveNegationsToAtoms,
-        DesambiguateQuantifiedVariables,
-        MoveQuantifiersUp,
-        RemoveTrivialOperations,
-        DistributeDisjunctions,
-        CollapseDisjunctions,
-        CollapseConjunctions,
-    )
-    return walker.walk(expression)
-
-
 def convert_to_pnf(expression):
     """Prenex normal form with the negations at the atoms, the matrix not
     being distributed: its size is that of `expression`."""
@@ -947,18 +933,22 @@ def convert_to_pnf(expression):
     return walker.walk(expression)
 
 
+def convert_to_pnf_with_cnf_matrix(expression):
+    walker = ChainedWalker(
+        DistributeDisjunctions,
+        CollapseDisjunctions,
+        CollapseConjunctions,
+    )
+    return walker.walk(convert_to_pnf(expression))
+
+
 def convert_to_pnf_with_dnf_matrix(expression):
     walker = ChainedWalker(
-        EliminateImplications,
-        MoveNegationsToAtoms,
-        DesambiguateQuantifiedVariables,
-        MoveQuantifiersUp,
-        RemoveTrivialOperations,
         DistributeConjunctions,
         CollapseDisjunctions,
         CollapseConjunctions,
     )
-    return walker.walk(expression)
+    return walker.walk(convert_to_pnf(expression))
 
 
 class ExtractFOLFreeVariables(ExtractFreeVariablesWalker):

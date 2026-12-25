@@ -16,13 +16,13 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
     UnsupportedQueryError,
     WrongArgumentsInPredicateError,
 )
 from nl_expr import type_system
-from nl_expr.exceptions import NonLiftableException
 from nl_expr.expression_walker import add_match
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, Disjunction, Union
