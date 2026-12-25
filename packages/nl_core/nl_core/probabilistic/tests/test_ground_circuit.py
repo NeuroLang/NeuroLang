@@ -12,7 +12,9 @@ from nl_expr.logic import (
     Conjunction, Disjunction, Implication, Negation, Union
 )
 
-from ..ground_circuit import Evaluate, Fact, is_monus, solve_components
+from ..ground_circuit import (
+    Evaluate, Fact, References, is_monus, solve_components
+)
 
 FACTS = 5
 WORLDS = frozenset(range(2 ** FACTS))
@@ -63,6 +65,27 @@ class WorldSemiring(Evaluate):
         values = [self.walk(formula) for formula in disjunction.formulas]
         kept = [value for value in values if value is not None]
         return frozenset().union(*kept) if kept else None
+
+
+class RecordedValues(dict):
+    """The values of the atoms, with the evaluations that set them: an atom
+    and the values of the atoms its formula refers to at the time."""
+
+    def __init__(self, formulas):
+        super().__init__()
+        self.formulas, self.evaluations = formulas, []
+
+    def __setitem__(self, key, value):
+        refs = References().walk(self.formulas[key])
+        self.evaluations.append((key, tuple(self.get(ref) for ref in refs)))
+        super().__setitem__(key, value)
+
+
+def recorded(semiring, formulas, atoms):
+    """The evaluations of the atoms, in order, and the values of the roots."""
+    semiring.values = RecordedValues(formulas)
+    values = solve_components(PROGRAM(formulas), atoms, semiring)
+    return semiring.values.evaluations, values
 
 
 def ATOM(name):
@@ -183,6 +206,38 @@ def test_solution_is_the_least_model_in_each_world(seed):
     assert solve(formulas, list(formulas)) == [
         expected[key] for key in formulas
     ]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_atom_is_evaluated_again_only_if_a_reference_changed(seed):
+    formulas = random_formulas(random.Random(seed), atoms=6)
+    evaluations, _ = recorded(WorldSemiring(), formulas, list(formulas))
+    last = {}
+    for key, references in evaluations:
+        assert last.get(key) != references
+        last[key] = references
+
+
+def test_atoms_of_a_cycle_are_updated_after_those_they_refer_to():
+    """``a`` refers to ``b`` and ``c``, ``b`` to ``c`` and ``c`` to ``a``:
+    the first round updates ``c``, then ``b`` and ``a``, but not ``b`` first
+    as the order of the references does."""
+    f0, f1, f2 = facts(0, 1, 2)
+    a, b, c = ATOM("a"), ATOM("b"), ATOM("c")
+    formulas = {a: OR(f0, b, c), b: OR(f1, c), c: OR(f2, a)}
+    evaluations, _ = recorded(WorldSemiring(), formulas, [a])
+    assert [key for key, _ in evaluations[:3]] == [c, b, a]
+
+
+def test_atoms_that_did_not_change_are_not_evaluated_again():
+    """After ``b`` and ``a`` gave their values in the first round and ``b``
+    its second, ``a`` does not change and ``b`` is not evaluated again."""
+    f0, f1 = facts(0, 1)
+    a, b = ATOM("a"), ATOM("b")
+    formulas = {a: OR(f0, b), b: OR(f1, a)}
+    evaluations, (value,) = recorded(WorldSemiring(), formulas, [a])
+    assert [key for key, _ in evaluations] == [b, a, b, a]
+    assert value == FACT_WORLDS[0] | FACT_WORLDS[1]
 
 
 def test_equal_instances_of_an_atom_are_the_same_atom():

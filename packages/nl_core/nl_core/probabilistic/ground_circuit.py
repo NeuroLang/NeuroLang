@@ -174,10 +174,13 @@ def solve_components(program, roots, semiring):
     Evaluate the rules of some ground atoms, a strongly connected
     component of the atoms that refer to each other at a time, in the order
     of their dependencies. The atoms of a recursive component start False and
-    are updated in turn until none changes: the least fixpoint, which is the
-    value of their derivations without a cycle. The references and the
-    argument are in the section "Recursive predicates" of
-    ``doc/probabilistic_lifting.rst``.
+    are updated in turn, each after the atoms its formula refers to (in the
+    post-order of a depth first search from the roots, which also fixes the
+    order in which a semiring meets the facts), until none changes; an atom
+    none of whose references changed is not evaluated again. The result is
+    the least fixpoint, which is the value of their derivations without a
+    cycle. The references and the argument are in the section "Recursive
+    predicates" of ``doc/probabilistic_lifting.rst``.
 
     Parameters
     ----------
@@ -209,27 +212,47 @@ def solve_components(program, roots, semiring):
     """
     formulas = {rule.consequent: rule.antecedent for rule in program.formulas}
     references = References()
-    depends_on = {}
-    stack = [key for root in roots for key in references.walk(root)]
+    depends_on, dependencies_first = {}, []
+    # depth first, in the order of the formulas
+    stack = [
+        (key, False) for root in reversed(roots)
+        for key in reversed(references.walk(root))
+    ]
     while stack:
-        key = stack.pop()
-        if key in formulas and key not in depends_on:
+        key, below = stack.pop()
+        if below:
+            dependencies_first.append(key)
+        elif key in formulas and key not in depends_on:
             depends_on[key] = dict.fromkeys(references.walk(formulas[key]))
-            stack.extend(depends_on[key])
+            stack.append((key, True))
+            stack.extend((ref, False) for ref in reversed(depends_on[key]))
     component = strongly_connected_components(depends_on)
     components = defaultdict(list)
-    for key in reversed(depends_on):  # the atoms below first
+    for key in dependencies_first:  # the atoms below first
         components[component[key]].append(key)
+    used_by = defaultdict(list)
+    for key, used in depends_on.items():
+        for ref in used:
+            used_by[ref].append(key)
 
     values = semiring.values
+    stale = set(depends_on)  # not evaluated, or a reference changed since
 
     def update(key):
-        """Evaluate the atom again; whether its value changed."""
+        """Evaluate the atom again if it is stale; whether its value
+        changed."""
+        if key not in stale:
+            return False
+        stale.discard(key)
         old = values.get(key)
         values[key] = new = semiring.walk(formulas[key])
         if old is None or new is None:
-            return old is not new
-        return old != new
+            different = old is not new
+        else:
+            different = old != new
+        if different:
+            stale.update(used_by[key])
+        return different
 
     negated_references = NegatedReferences()
     for index in sorted(components):

@@ -1007,6 +1007,18 @@ Unreleased
   (x == f(a)), (x == g(b))``, are joined on it, where their product was made
   first and could exhaust the memory.
 
+- Recursive probabilistic queries solved by weighted model counting update
+  the atoms of a recursive component after the atoms they refer to, and
+  evaluate an atom again only if an atom it refers to changed. The order
+  fixes the variable order of the SDDs, which is where the speed comes from
+  more than from the evaluations avoided (at most half of them), and it
+  depends on the graph: on random graphs the paths between all pairs of 30
+  nodes take 9 s instead of 61 s, and between two of 50 nodes 2 s instead
+  of 71 s, with the same probabilities, but the paths of a hub of 20 nodes,
+  of the complete graph of 7 nodes and of a bidirectional grid of 4 by 4
+  take the time they took (within 7%), and those of a chain of 100 nodes as
+  long, with more SDD nodes (see :ref:`recursive-predicates`).
+
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,

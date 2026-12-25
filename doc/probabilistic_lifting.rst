@@ -309,8 +309,12 @@ program are taken to their fixpoint as in the Tp-compilation of
    ``strongly_connected_components``, which the stratification of the rules
    uses on predicates) and solved dependencies first
    (:func:`~neurolang.probabilistic.ground_circuit.solve_components`). A
-   recursive component starts False and its formulas are evaluated in turn
-   until no value changes. These rounds are not those of the chase, which
+   recursive component starts False and its atoms are updated in turn,
+   each after the atoms its formula refers to (in the post-order of a depth
+   first search from the queried atoms, which no order can do for all the
+   atoms of a cycle), until no value changes: an atom none of whose
+   references changed since its update is not evaluated again (see below).
+   These rounds are not those of the chase, which
    derives sets of tuples with relational algebra: each round gives a value
    in the semiring to each ground atom, one ground atom (its ground rule) at
    a time. The values are SDDs of one manager (equal if they are the same
@@ -355,6 +359,28 @@ SDDs); a semiring with a ``monus`` must satisfy ``monus(l, r) = monus(l, r[a
 not. The form ``monus(l, times(l, r)) = monus(l, r)``, where ``r``
 contains ``l``, holds for Boolean values as the condition does; it is not an
 identity of every semiring.
+
+*The order of the updates, and what is not evaluated again.* The value of
+an atom is a function of the values of the atoms that its formula refers to,
+so an atom none of whose references changed since its last evaluation
+evaluates to the same value, in every semiring, and is skipped. The order of
+the updates does not change the result either: each update gives a value
+between the one before and the least model (the formulas are monotone, and
+an update that uses values that are at most the least model gives at most
+the least model), and the rounds go on until nothing changes, so the values
+reached are the least fixpoint, whatever the order. The order changes the
+work, and, for the SDDs, the diagram: they number the variables in the order
+in which the facts are first evaluated (see below), so the order of the
+updates is the order of the variables, which here follows the derivations
+from the queried atoms instead of the order of the program. The effect is
+graph-dependent, and it is that of the variable order more than that of the
+evaluations avoided, which drop by a factor of two at most. On random graphs
+the paths between all pairs of 30 nodes take 9 s instead of 61 s, and
+between two of 50 nodes 2 s instead of 71 s. There is no gain on all
+graphs: the paths of a hub of 20 nodes between all pairs, of the complete
+graph of 7 nodes and of a bidirectional grid of 4 by 4 take the time they
+took before, within 7%, and those of a chain of 100 nodes as long, with more
+SDD nodes (16.1k instead of 9.7k).
 
 A semiring is a pattern walker, a subclass of
 :class:`~neurolang.probabilistic.ground_circuit.Evaluate` with a rule for each
