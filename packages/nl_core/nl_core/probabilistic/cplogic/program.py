@@ -14,7 +14,7 @@ from nl_expr.exceptions import (
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import ExpressionWalker, PatternWalker
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import TRUE, Implication, Union
+from nl_expr.logic import TRUE, Conjunction, Implication, Union
 from ..exceptions import (
     ForbiddenConditionalQueryNoProb,
     MalformedProbabilisticTupleError,
@@ -28,7 +28,6 @@ from ..expression_processing import (
     group_probabilistic_facts_by_pred_symb,
     is_probabilistic_choice_fact,
     is_within_language_prob_query,
-    joint_event_rule,
     probabilistic_fact_tuples,
     union_contains_probabilistic_choice_facts,
     union_contains_probabilistic_facts,
@@ -343,7 +342,9 @@ class CPLogicMixin(PatternWalker):
     @add_match(Implication(..., Condition), is_within_language_prob_query)
     def within_language_marg_query(self, implication):
         self._validate_within_language_marg_query(implication)
-        self._check_event_range_restriction(implication)
+        self._check_event_range_restriction(
+            implication, *implication.antecedent.unapply()
+        )
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -376,7 +377,9 @@ class CPLogicMixin(PatternWalker):
             ),
         )
         self._validate_within_language_succ_query(implication)
-        self._check_event_range_restriction(implication)
+        self._check_event_range_restriction(
+            implication, implication.antecedent
+        )
         check_head_is_a_predicate(
             implication.consequent, implication.consequent, self.symbol_table
         )
@@ -407,15 +410,12 @@ class CPLogicMixin(PatternWalker):
         self.symbol_table[pred_symb] = Union((implication,))
         return implication
 
-    def _check_event_range_restriction(self, implication):
+    def _check_event_range_restriction(self, implication, *event):
         # the head is PROB(...): that of the rule can be a generated one,
         # which is not checked
+        prob_term = get_within_language_prob_query_prob_term(implication)
         check_range_restriction(
-            joint_event_rule(Implication(
-                get_within_language_prob_query_prob_term(implication),
-                implication.antecedent
-            )),
-            self.symbol_table
+            Implication(prob_term, Conjunction(event)), self.symbol_table
         )
 
     @staticmethod

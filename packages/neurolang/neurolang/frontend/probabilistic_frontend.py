@@ -41,7 +41,6 @@ from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
     CheckPredicateArities,
     check_predicate_arity,
-    check_range_restriction,
 )
 from nl_core.datalog.constraints_representation import (
     DatalogConstraintsProgram,
@@ -122,7 +121,6 @@ from .resampling import (
 from nl_core.probabilistic.expression_processing import (
     is_probabilistic_predicate_symbol,
     is_within_language_prob_query,
-    joint_event_rule,
 )
 from nl_core.probabilistic.magic_sets_processing import (
     probabilistic_postprocess_magic_rules,
@@ -1316,10 +1314,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             rule_symbol = self.new_symbol()
             self._declare_implication(rule_symbol(*head), predicate)
-            table = self.program_ir.symbol_table
-            rule = table[rule_symbol.expression].formulas[0]
-            # no other rule binds the variables of its head
-            check_range_restriction(joint_event_rule(rule), table, query=True)
             solution, _ = self._execute_query(
                 variables, rule_symbol(*variables), **options
             )

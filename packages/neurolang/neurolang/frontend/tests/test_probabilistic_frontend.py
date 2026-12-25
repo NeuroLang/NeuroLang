@@ -4236,6 +4236,24 @@ def test_negated_condition_within_the_tolerance_gives_no_row(program):
         ("ans(x) :- i(x), ~(i(x), ~bad(x))", {(0,)}),
         ("ans(x) :- i(x), ~bad(1), ~bad(x)", {(1,)}),
         (
+            "ans(x) :- i(x), i(y), ~(bad(x), ~bad(1)), ~(e(x, y), ~e(x, 0))",
+            {(1,)},
+        ),
+        # inv(0) is not computed: no negation needs z
+        (
+            "ans(x, z) :- i(x), ~bad(x), (z == inv(x)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # y, of a disjunct, is bound by an equality out of it
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~(y == 1))",
+            {(0, 1), (1, 2)},
+        ),
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~bad(y))",
+            {(1, 2)},
+        ),
+        (
             "r(x) :- bad(x)\nr(y) :- r(x), i(y), ~(bad(y), i(y))\n"
             "ans(x) :- r(x)",
             {(0,), (1,)},
@@ -4246,6 +4264,7 @@ def test_negation_and_equalities(program, expected):
     nl = NeurolangPDL()
     nl.add_tuple_set([(0,), (1,)], name="i")
     nl.add_tuple_set([(0,)], name="bad")
+    nl.add_tuple_set([(0, 1)], name="e")
     nl.add_symbol(lambda x: 1 / x, name="inv")
     nl.add_symbol(lambda x: [x], name="lst")
 
@@ -4269,6 +4288,10 @@ def test_negation_and_equalities(program, expected):
             {(0, 0.5), (1, 1.0)},
         ),
         ("ans(y, PROB) :- s(z), contains(z, y), pi(y)", {(0, 0.5)}),
+        (
+            "ans(x, y, PROB) :- pi(x), (y == 0 + x), ~(e(x, y), i(y))",
+            {(0, 0, 0.5)},
+        ),
         (
             "w(x) :- pi(x)\nw(y) :- w(x), e(x, y)\n"
             "ans(x, PROB) :- ~w(x), (x == 1)",
@@ -4297,6 +4320,9 @@ def test_negation_from_values_true_in_every_world(program, expected):
         "ans(x, p) :- PROB[i(x) // i(x), ~pe(x, y)] = p",
         "m(x, PROB) :- i(x), ~pe(x, y)",
         "ans(x, PROB) :- i(y), ~pe(x, y)",
+        "ans(x, p) :- PROB[~pe(x, x)] = p",
+        # a variable can have the name of a predicate
+        "ans(x, PROB) :- i(x), ~pe(x, i)",
     ],
 )
 def test_probability_of_an_unsafe_negation_is_refused(program):
@@ -4304,7 +4330,7 @@ def test_probability_of_an_unsafe_negation_is_refused(program):
     nl.add_tuple_set([(0,), (1,)], name="i")
     nl.add_probabilistic_facts_from_tuples([(0.5, 0, 1)], name="pe")
 
-    with pytest.raises(NegativeFormulaNotSafeRangeException):
+    with pytest.raises(NegativeFormulaNotSafeRangeException, match="¬.pe"):
         nl.execute_datalog_program(program)
 
 
