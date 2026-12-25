@@ -19,16 +19,43 @@ Unreleased
 
 **Breaking changes:**
 
+- A rule or query cannot use one name for both a predicate and a variable, as
+  ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
+  a Datalog program with such a rule is refused, naming the variable to rename.
+  Such a program could fail with *Symbol not found*, or return no rows or wrong
+  ones.
+  The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
+  its rules, ``wmql_x``...
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
   merge. A program that reads the result must list it in the head. An aggregate
   in a head no longer also groups by the result. With the Python builder,
   a result read by another event is now grouped on.
+- A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
+  ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
+  parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
+  could be read as a condition, is refused; a condition is written
+  ``PROB[a(x) // b(x)]``.
+- ``//`` is the only separator inside the brackets of the probabilistic
+  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
+  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
+  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
+  ``COUNT(x) >= k`` is refused.
 
 **Bug fixes:**
 
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
+- Rules printed back as Datalog keep the parentheses of their arithmetic
+  (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
+  tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
+  it wrote their internal representation.
+- ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
@@ -36,7 +63,7 @@ Unreleased
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.
-- ``PROB[COUNT(y) >= k | ...]`` over a disjunction guarded by an atom with
+- ``PROB[COUNT(y) >= k // ...]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
@@ -49,15 +76,28 @@ Unreleased
 - A query that simplifies away the variable of a quantifier in an
   inequality or a ``forall`` could fail with *Symbol should be a free
   variable on the predicate*.
+- Error messages name what was written: an unknown aggregate by its name, an
+  unsafe formula as Datalog text, and a predicate lost by a rewriting of the
+  engine is reported as an internal error (``LostPredicateError``), not as an
+  undefined symbol of the program.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
+- A program may give a predicate both facts and rules, as
+  ``under('c1'). under(c) :- sub(c, p), under(p).``, which failed with *has
+  been previously defined as Fact*.  Facts and rules in separate programs are
+  still refused; this error and the ones of different numbers of arguments
+  now name the predicate and say what to write.
 
 - A probabilistic query on a recursive program fails at once with a
   ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
   recursive predicates, instead of after walking the rules down to the
   recursion limit.
 
+- A rule was refused as *not safe range* when a variable not in its head was
+  in one disjunct only, as ``y`` in ``r(x) | e(x, y)``; it is existentially
+  quantified in that disjunct.  A rule with an aggregate in its head is still
+  refused.
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
@@ -105,13 +145,17 @@ Unreleased
 
 **New features:**
 
+- ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
+  of a count knowing a comparison of the count of the same event.
+- A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
+  They are still needed after ``~`` and on a side of the ``//`` of a rule.
 - Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
   ``y`` and ``z`` the elements of the pairs; other values do not match. With
   its variables bound, a tuple is built, also in the head of a rule. In a
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
-- ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
+- ``PROB[COUNT(x) >= k // ...]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
@@ -525,7 +569,7 @@ Unreleased
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
-  (``_exclusive_disjuncts_plan``): ``PROB[c('F') | c('T')]`` and the marginal
+  (``_exclusive_disjuncts_plan``): ``PROB[(c('F') | c('T'))]`` and the marginal
   of a node of a Bayesian network written with one choice per row of each
   probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
   \mathrm{node}]`, were declined. On the 900 questions of the BLInD
@@ -1028,7 +1072,7 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
   genes. All of the events are still planned by inclusion–exclusion where it
   lifts them (at most 6 events), which is faster on many answers. For at most

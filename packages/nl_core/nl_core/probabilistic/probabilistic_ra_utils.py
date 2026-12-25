@@ -5,6 +5,7 @@ from ..datalog.wrapped_collections import (
     WrappedNamedRelationalAlgebraFrozenSet
 )
 from nl_expr.expression_walker import PatternWalker, add_match
+from nl_expr.logic.expression_processing import extract_logic_atoms
 from nl_expr.expressions import Constant, Expression, Symbol
 from nl_expr.logic.expression_processing import extract_logic_atoms
 from ..relational_algebra import (
@@ -98,8 +99,11 @@ def generate_probabilistic_symbol_table_for_query(
 def classify_and_wrap_symbols(
     ra_set_dict, query_predicate, symbol_table, wrapper
 ):
+    predicates = {
+        atom.functor for atom in extract_logic_atoms(query_predicate)
+    }
     for predicate_symbol, facts in ra_set_dict.items():
-        if predicate_symbol not in query_predicate._symbols:
+        if predicate_symbol not in predicates:
             continue
 
         fresh_symbol = Symbol.fresh()
