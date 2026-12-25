@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" href="../logo/favicon/apple-touch-icon.png">
 <link rel="stylesheet" href="tokens.css">
 <style>
+  :root { --under-bar: 4.5rem; } /* what is scrolled to clears the top bar */
   :root { --tk-comment: #8d9cb6; --tk-keyword: #c9a2ff; --tk-operator: #7cc4ff; --tk-predicate: #5aa3f6; --tk-string: #7ee0a0; --tk-number: #4cc3de; }
   :root[data-theme=light] { --tk-comment: #5f6d86; --tk-keyword: #7c3aed; --tk-operator: #0b4f9c; --tk-predicate: #1a63c2; --tk-string: #17723c; --tk-number: #0e7490; }
   /* On the terminal's dark ground, whatever the theme. */
@@ -111,7 +112,7 @@
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
   .card-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
   .card-head h2 { margin: 0 auto 0 0; font-size: 1.1875rem; font-weight: 650; letter-spacing: -.015em; }
-  #result-title { scroll-margin-top: 4.5rem; }
+  #result-title { scroll-margin-top: var(--under-bar); }
   .card-head h2 .note { font-weight: 400; margin-left: .35rem; }
 
   /* Asking in English. */
@@ -164,7 +165,7 @@
   body[data-busy] .asked-actions button { pointer-events: none; opacity: .4; }
   #summary-question:empty { display: none; }
   /* The assistant found no query: said where the question is, with what to try. */
-  #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: 4.5rem; }
+  #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: var(--under-bar); }
   #no-answer-title { margin: 0; display: flex; gap: .5rem; align-items: flex-start; font-weight: 650; }
   #no-answer-title .icon { margin-top: .15rem; color: var(--warn); }
   #no-answer-title q { font-weight: 500; }
@@ -344,6 +345,7 @@
   #fatal button { justify-self: start; }
   #out { overflow-x: auto; background: var(--term); border-radius: var(--radius); color: #e8eef9; }
   #out:empty { display: none; }
+  #out > div:has(> .repl-output:only-child code:empty) { display: none; } /* the empty output of a statement that shows a page */
   #out > div { padding: .6rem .8rem; }
   #out pre { margin: 0; font-size: 12.5px; }
   #out.failed pre { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -863,3 +863,13 @@ class TestEuclideanJoinProfile:
             console=_console(),
         )
         assert not SETTINGS.stencil_count_first
+
+
+def test_a_librarys_deprecation_is_not_a_note(engine):
+    app = _app(engine)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        warnings.warn("library internals change", FutureWarning)
+        warnings.warn("check the query", UserWarning)
+    app._print_notes(caught)
+    assert app.last_notes == ["note: check the query"]
