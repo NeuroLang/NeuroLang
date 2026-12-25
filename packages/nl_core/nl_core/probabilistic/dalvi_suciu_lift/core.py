@@ -475,10 +475,7 @@ def _conjunction_plan(conjunction, symbol_table):
     """Plan of a conjunction of clauses conditioning on the rows its clauses
     share, or else by inclusion-exclusion, which grows exponentially with
     the clauses, or None."""
-    try:
-        plan = conjunction_sharing_rows_plan(conjunction, symbol_table)
-    except NonLiftableException:
-        plan = None
+    plan = conjunction_sharing_rows_plan(conjunction, symbol_table)
     if (
         plan is None and
         2 ** len(conjunction.formulas) - 1 <= config.getint(

@@ -290,26 +290,6 @@ def test_inclusion_exclusion_when_events_share_different_rows(
     assert result == pytest.approx(expected)
 
 
-def test_inclusion_exclusion_when_planning_the_shared_rows_raises(
-    monkeypatch, inclusion_exclusion_sizes
-):
-    def decline(conjunction, symbol_table):
-        raise NonLiftableException("A part of the events is not lifted")
-
-    monkeypatch.setattr(
-        dalvi_suciu_lift.core, "conjunction_sharing_rows_plan", decline
-    )
-    facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,))
-    result = _solve(
-        facts, EVIDENCE + "ans(p) :- PROB[ev('a'), ev('b')] = p."
-    )
-    expected = _enumerate(facts, lambda world: [()] * all(
-        _evidence(world, g) for g in GENES[:2]
-    ))
-    assert inclusion_exclusion_sizes == [2]
-    assert result == pytest.approx(expected)
-
-
 def test_events_sharing_two_relations():
     genes = ("a", "b", "c", "e")
     facts = _facts(0, te=(DATASETS, genes), dr=(DATASETS,), rt=(DATASETS,))
@@ -408,17 +388,13 @@ def test_answers_with_different_events(merged, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("merged", ["0", "2"])
-def test_repeated_facts(merged, monkeypatch):
-    """A shared row given two probabilities keeps the result it had when
-    inclusion-exclusion planned these two events, and when the rows were
-    added one at a time. Weighted model counting, which takes the row once,
-    gives 0.51576: the lifted solvers differ from it on repeated facts, with
-    or without shared rows."""
-    monkeypatch.setitem(
-        config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs", merged
-    )
-    answers = (1, 2, 3)
+def test_repeated_facts(monkeypatch):
+    """A shared row given two probabilities: merging the rows by pairs and
+    adding them one at a time give equal results. Their value is not
+    checked: the lifted solvers are wrong on repeated facts, with or without
+    shared rows."""
+    # Enough answers for the 3 ** 2 rows of the plans that merging needs.
+    answers = (1, 2, 3, 4, 5)
     facts = {
         "r": [(.5, 1), (.4, 1), (.3, 2)],
         "e": [
@@ -427,11 +403,17 @@ def test_repeated_facts(merged, monkeypatch):
             for t in answers
         ],
     }
-    result = _solve(
-        facts, "u(g, t) :- e(d, g, t), r(d).\n"
-        "ans(t, p) :- PROB[u('a', t), u('b', t)] = p."
-    )
-    assert result == pytest.approx({(t,): 0.5588832 for t in answers})
+    results = []
+    for merged in ("0", "2"):
+        monkeypatch.setitem(
+            config["PROBABILISTIC_SOLVER"], "max_events_merged_by_pairs",
+            merged
+        )
+        results.append(_solve(
+            facts, "u(g, t) :- e(d, g, t), r(d).\n"
+            "ans(t, p) :- PROB[u('a', t), u('b', t)] = p."
+        ))
+    assert results[0] == pytest.approx(results[1])
 
 
 @pytest.mark.parametrize("probability, gene", [

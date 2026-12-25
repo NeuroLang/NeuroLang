@@ -90,7 +90,7 @@ The main sections are:
         up on lifting earlier; the default stack is then no slower than
         model counting.  See :doc:`probabilistic_lifting`.
 
-    ``max_events_merged_by_pairs``
+    ``max_events_merged_by_pairs`` (6)
         Not a limit, but the choice of an algorithm: up to this number of
         events sharing uncertain rows, many such rows are merged by array
         operations, and otherwise added one at a time.  The probabilities
