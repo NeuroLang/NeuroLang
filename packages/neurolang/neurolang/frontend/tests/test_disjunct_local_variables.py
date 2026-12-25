@@ -72,6 +72,10 @@ def _holds(group, pr):
      lambda x: x in R or (x, "C") in E),
     ("ans(x) :- r(x), exists(y; e(x, y), (y == 'B')), (e(x, y) | gr(x)).",
      lambda x: (x, "B") in E and x in R),
+    ("ans(x) :- r(x), exists(y; e(x, y), y == 'B' | gr(y), y == 'Z').",
+     lambda x: (x, "B") in E and x in R),
+    ("ans(x) :- r(x), ~exists(y; e(x, y), y == 'B' | gr(x)).",
+     lambda x: (x, "B") not in E and x in R),
 ])
 def test_deterministic_disjunct_local_variable(engine, program, holds):
     assert _solve(program, engine) == {(x,) for x in VALUES if holds(x)}
@@ -84,6 +88,8 @@ def test_deterministic_disjunct_local_variable(engine, program, holds):
      lambda pr, q: bool(pr) or bool(q), None),
     ("ans(PROB) :- pr(x) | q(y).",
      lambda pr, q: bool(pr) or bool(q), None),
+    ("ans(PROB) :- exists(x; pr(x), r(x) | q(x)).",
+     lambda pr, q: bool(pr & R) or bool(q), None),
     ("ans(p) :- PROB[COUNT(g) >= 2 // ((g == 'A', e(d1, g), pr(d1)) | "
      "(g == 'B', e(d2, g), pr(d2)) | (g == 'C', e(d3, g), pr(d3)))] = p.",
      lambda pr, q: sum(_holds(g, pr) for g in GROUPS) >= 2, None),
