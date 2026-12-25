@@ -403,8 +403,8 @@ last that ran, if one ran after the assistant's last answer (the answer, or the
 visitor's correction of it); otherwise it is the assistant's last attempt, even
 one that failed. Without either, the command says that there is nothing to
 refine. In the browser the questions and their queries are shown as a chat:
-after an answer, *Enter* sends a reply that refines it (*Shift+Enter* for a new
-line), and *New question* starts over. Before that, the *Refine* button next to
+*Enter* sends (*Shift+Enter* for a new line), a reply after an answer refines
+it, and *New question* starts over. Before that, the *Refine* button next to
 *Ask* refines the last query that ran.
 
 The technique keeps the earlier questions and queries and edits the previous

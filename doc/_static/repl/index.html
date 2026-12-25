@@ -165,12 +165,15 @@
   #summary-question:empty { display: none; }
   .asked-question { white-space: pre-line; } /* a line for each turn of the conversation */
   /* The conversation with the assistant: the visitor's questions at the right, its queries at the left. */
-  .thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 26rem; overflow: auto; }
+  .thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 65vh; overflow: auto; }
   .thread li { max-width: 92%; min-width: 0; overflow-wrap: anywhere; }
   .turn-question { align-self: flex-end; white-space: pre-wrap; padding: .5rem .75rem; background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg); }
   .turn-reply { align-self: flex-start; width: 92%; display: grid; gap: .3rem; padding: .5rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px; }
   .turn-reply p { margin: 0; font-size: .8125rem; }
-  #ask.conversing #refine-run, #ask:not(.conversing) .sends, #ask.conversing .asks { display: none; }
+  .turn-reply .turn-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .turn-reply .asked-query { overflow-wrap: break-word; }
+  .turn-foot { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
+  #ask.conversing #refine-run, #ask.fresh #refine-run { display: none; } /* a reply refines; a new question is not yet one */
   /* The assistant found no query: said where the question is, with what to try. */
   #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: 4.5rem; }
   #no-answer-title { margin: 0; display: flex; gap: .5rem; align-items: flex-start; font-weight: 650; }
@@ -583,7 +586,7 @@
           <button id="key" type="button" class="ghost" title="Your API key">API key</button>
           <button id="refine-run" type="button" class="ghost" hidden title="Change the last query for this question, keeping what the assistant and the engine said about it">Refine</button>
           <button id="new-chat" type="button" class="ghost" hidden title="Start a new conversation">New question</button>
-          <span id="ask-help" class="note"><span class="asks"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> asks</span><span class="sends"><kbd>Enter</kbd> sends</span></span>
+          <span id="ask-help" class="note"><kbd>Enter</kbd> asks, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line</span>
         </div>
       </form>
       <section id="no-answer" role="alert" hidden aria-labelledby="no-answer-title">

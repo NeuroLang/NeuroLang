@@ -34,7 +34,7 @@ const [statusBox, out, input, question, history_] = ["status", "out", "input", "
 const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
-const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("new-chat"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
+const busyControls = [input, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("new-chat"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
 // The viewer shown is of an earlier result once a query gives a new one, or
 // there is none yet: selecting its tab then views the last result (.view).
 let viewerStale = false;
@@ -175,6 +175,9 @@ const html = (markup) => Object.assign(document.createElement("div"), { innerHTM
 const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
+  // In a conversation the box keeps the focus, and a phone its keyboard: read-only, not disabled.
+  question.disabled = busy && !conversing();
+  question.readOnly = busy;
   showBrainControls();
   if (!busy) {
     $("stop").hidden = true;
@@ -290,6 +293,7 @@ balloon.addEventListener("mouseleave", () => {
 // Both boxes get an example: the question in English, and its query,
 // when the bank of the assistant has one.
 function pickQuestion(text) {
+  newConversation();
   question.value = text;
   const query = queryOf(guide.questionQueries, text);
   if (query) {
@@ -464,7 +468,7 @@ function showAsked() {
     actions.append(
       Object.assign(document.createElement("button"), {
         type: "button", className: "quiet", textContent: "Ask again", title: "Put this question in the box of the assistant",
-        onclick: () => { question.value = entry.question; question.focus(); },
+        onclick: () => { newConversation(); question.value = entry.question; question.focus(); },
       }),
       Object.assign(document.createElement("time"), { dateTime: new Date(entry.at).toISOString(), textContent: when(entry.at) }),
     );
@@ -481,19 +485,43 @@ function queryBlock(query) {
   return block;
 }
 
+// An element *tag* of class *className* saying *text*.
+const saying = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent });
+
+// The reply to a *turn*: what the assistant said of its query, the query, how
+// many rows it gave and, for the last one, a way to them.
+function replyOf(turn, last) {
+  const reply = saying("li", "turn-reply", "");
+  if (turn.query === undefined) {
+    const steps = turn.steps ? ` (${turn.steps} ${turn.steps === 1 ? "step" : "steps"} so far)` : "";
+    reply.append(saying("p", "note", `Writing the query…${steps}`));
+    return reply;
+  }
+  if (turn.text) reply.append(saying("p", "turn-text", turn.text));
+  reply.append(queryBlock(turn.query));
+  if (turn.warning) reply.append(saying("p", "agent-bad", turn.warning));
+  if (turn.rows !== undefined) {
+    const foot = saying("div", "turn-foot", "");
+    foot.append(saying("p", "note", `${turn.rows} ${turn.rows === 1 ? "row" : "rows"}`));
+    if (last) {
+      foot.append(Object.assign(saying("button", "quiet", "Show results"), {
+        type: "button",
+        onclick: () => { selectTab("table"); $("result-title").scrollIntoView({ behavior: "smooth", block: "start" }); },
+      }));
+    }
+    reply.append(foot);
+  }
+  return reply;
+}
+
 // The conversation so far, above the box of the assistant, the newest last.
 function showThread() {
   const thread = $("thread");
   thread.hidden = !turns.length;
-  thread.replaceChildren(...turns.flatMap((turn) => {
-    const said = Object.assign(document.createElement("li"), { className: "turn-question" });
-    said.append(Object.assign(document.createElement("span"), { className: "sr-only", textContent: "You: " }), turn.question);
-    const reply = Object.assign(document.createElement("li"), { className: "turn-reply" });
-    reply.append(turn.query === undefined
-      ? Object.assign(document.createElement("p"), { className: "note", textContent: "Writing the query…" })
-      : queryBlock(turn.query));
-    if (turn.warning) reply.append(Object.assign(document.createElement("p"), { className: "agent-bad", textContent: turn.warning }));
-    return [said, reply];
+  thread.replaceChildren(...turns.flatMap((turn, index) => {
+    const said = saying("li", "turn-question", "");
+    said.append(saying("span", "sr-only", "You: "), turn.question);
+    return [said, replyOf(turn, index === turns.length - 1)];
   }));
   thread.scrollTop = thread.scrollHeight;
   const on = conversing();
@@ -501,6 +529,15 @@ function showThread() {
   $("new-chat").hidden = !turns.length;
   $("ask-run").textContent = on ? "Send" : "Ask";
   placeAsk();
+}
+
+// Leaves the conversation, if any: the next question starts afresh.
+function newConversation() {
+  if (!turns.length) return;
+  turns = [];
+  $("ask").classList.add("fresh");
+  question.value = "";
+  showThread();
 }
 
 // The query of a past question back in the box, with its summary.
@@ -784,7 +821,7 @@ const workerMessages = {
     agentLog.apply(data);
     showAgent();
     if (data.event === "ask") {
-      live.open = true; // the steps are seen while they come; closed by the user, they stay closed
+      live.open = !conversing(); // the steps are seen while they come; in a conversation its reply counts them
       showNoAnswer(null);
       // the question with those the assistant was given before it, a line each
       asking = { question: [...(data.earlier ?? []), data.question ?? ""].join("\n"), language: data.language ?? "datalog" };
@@ -795,13 +832,20 @@ const workerMessages = {
       question.value = ""; // it is in the conversation now
       showThread();
     }
+    if (data.event === "step" && turns.length) {
+      turns.at(-1).steps = (turns.at(-1).steps ?? 0) + 1;
+      showThread();
+    }
     if (data.event === "done") {
       showNoAnswer(noAnswer(data), asking?.question);
       showSummary(data); // the question is in the conversation above
       const turn = turns.at(-1);
       if (turn) {
         turn.query = data.valid ? data.query ?? "" : "";
-        turn.warning = data.verified === false ? "The check found that it may not answer the question." : "";
+        // Out of steps, the explanation says so: the query is no final answer.
+        turn.text = !data.valid ? data.error : data.out_of_steps ? "" : data.back_translation || data.explanation;
+        turn.warning = data.out_of_steps ? data.explanation
+          : data.verified === false ? "The check found that it may not answer the question." : "";
         if (!data.valid) question.value = turn.question; // to edit and send again
         showThread();
       }
@@ -857,7 +901,15 @@ const workerMessages = {
     applyReply(data);
     // A failure without a table hides the last result, not to be taken for its own.
     if (data.failed && !data.tables?.length) results.classList.remove("has");
-    if (data.tables?.length) showTables(data);
+    const chatting = conversing() && /^\.(ask|llm)\b/.test(lastRun);
+    if (data.tables?.length) {
+      showTables(data);
+      // The rows of an answer go under its query in the conversation; those of another statement are not its.
+      if (turns.length) {
+        turns.at(-1).rows = chatting ? data.tables[0].total : undefined;
+        showThread();
+      }
+    }
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
     else if (data.tables?.length) {
@@ -869,6 +921,8 @@ const workerMessages = {
     if (!data.failed && !data.viewers?.length && data.tables?.length && wantsBrain(data.tables)) viewInBrain();
     if (data.failed) pointAtError(log.textContent);
     // On a narrow screen the result is under the query: it is brought into view.
+    // In a conversation the page stays at it: its reply has the way to the result.
+    if (chatting) return replied(data);
     if (stacked.matches && !$("no-answer").hidden) $("no-answer").scrollIntoView({ behavior: "smooth", block: "start" });
     else if (stacked.matches && (data.tables?.length || data.graph || data.failed)) $("result-title").scrollIntoView({ behavior: "smooth", block: "start" });
     replied(data);
@@ -1254,6 +1308,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false, endpoint
     history.add(text);
     showHistory();
   }
+  $("ask").classList.remove("fresh");
   setBusy(true);
   $("stop").hidden = false;
   $("failed").hidden = true;
@@ -1322,7 +1377,7 @@ input.addEventListener("keydown", (event) => {
 // A dot-command is a line: the lines of the question are joined.
 const ask = (options = "") => {
   const text = question.value.trim().replace(/\s*\n\s*/g, " ");
-  if (!text) return;
+  if (!text || document.body.hasAttribute("data-busy")) return;
   if (!assistantReady && !$("key").hidden) return openKey(); // without an assistant, Ask goes to the key
   run(`.ask ${options}${text}`);
 };
@@ -1335,9 +1390,7 @@ $("ask").addEventListener("submit", (event) => {
   send();
 });
 $("new-chat").addEventListener("click", () => {
-  turns = [];
-  showThread();
-  question.value = "";
+  newConversation();
   question.focus();
 });
 // The example question is selected when the box is entered: typing
@@ -1345,10 +1398,10 @@ $("new-chat").addEventListener("click", () => {
 question.addEventListener("focus", () => {
   if (suggested && question.value === suggested) question.select();
 });
-// Ctrl+Enter asks; in a conversation Enter sends, Shift+Enter is a new line.
+// Enter asks, as in a chat; Shift+Enter is a new line.
 question.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.isComposing) return;
-  if (event.ctrlKey || event.metaKey || (conversing() && !event.shiftKey)) {
+  if (!event.shiftKey) {
     event.preventDefault();
     send();
   }
