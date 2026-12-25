@@ -650,9 +650,19 @@ class DatalogTransformer(Transformer):
                     "AGGREGATE: aggregate the values of a rule that holds it"
                 )
 
+        if not isinstance(result_var, (Symbol, Constant)):
+            raise NeuroLangFrontendException(
+                "the result of AGGREGATE is a variable or a constant: "
+                "name it, m(g, c) :- AGGREGATE[g](body @ f(x)) = c, and "
+                "compute with c in another rule: "
+                "ans(g, n) :- m(g, c), (n == c + 1)"
+            )
+
         head_args = list(head.args) if hasattr(head, 'args') and head.args else []
 
-        if group_vars:
+        if group_vars and result_var not in group_vars and (
+            extract_logic_free_variables(head) == {*group_vars, result_var}
+        ):
             aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
             new_args = []
             for arg in head_args:
@@ -666,22 +676,12 @@ class DatalogTransformer(Transformer):
             new_head = head.functor(*new_args)
             return Implication(new_head, conjunction)
         else:
-            fresh_head = fresh_pred_sym(agg_fn_call)
+            fresh_head = fresh_pred_sym(*group_vars, agg_fn_call)
             fresh_rules.append(Implication(fresh_head, conjunction))
 
-            main_args = []
-            for arg in head_args:
-                if (isinstance(arg, Symbol)
-                        and result_var is not None
-                        and isinstance(result_var, Symbol)
-                        and arg.name == result_var.name):
-                    continue
-                main_args.append(arg)
-
-            fresh_query_atom = fresh_pred_sym(result_var)
+            fresh_query_atom = fresh_pred_sym(*group_vars, result_var)
             main_body = Conjunction((fresh_query_atom,))
-            main_head = head.functor(*main_args, result_var)
-            main_rule = Implication(main_head, main_body)
+            main_rule = Implication(head, main_body)
 
             return Union(tuple(fresh_rules + [main_rule]))
 

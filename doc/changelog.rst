@@ -56,6 +56,12 @@ Unreleased
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
+- ``AGGREGATE[g](body @ f(x)) = n`` groups by ``g`` also when the head does
+  not have it, and a constant result, as ``= 3``, selects the groups; both
+  were ignored. A variable of the brackets that the body does not bind is
+  refused, as is one of the head that is neither in the brackets nor the
+  result, which was added to the groups, and a computed result, as
+  ``= n + 1``.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A tuple of constants was compared element by element with the rows of a
