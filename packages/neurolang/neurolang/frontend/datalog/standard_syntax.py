@@ -40,11 +40,11 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
-from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
 from .sugar import TranslateProbability
+from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
 
@@ -1118,7 +1118,8 @@ class DatalogTransformer(Transformer):
         args = ast[0].args
         if not all(isinstance(a, (Constant, ExternalSymbol)) for a in args):
             written = ", ".join(
-                a.name if isinstance(a, Symbol) else repr(a.value)
+                a.name if isinstance(a, Symbol)
+                else repr(getattr(a, "value", a))
                 for a in args
             )
             raise NeuroLangFrontendException(
@@ -1162,17 +1163,7 @@ class DatalogTransformer(Transformer):
         # Filter out Lark terminal tokens (commas, parens) which are str/Token
         # instances. Actual values are already transformed to Constant/Symbol
         # by other grammar rules, so no string value slips through here.
-        values = tuple(a for a in ast if not isinstance(a, str))
-        # Explicitly mark each element's type as Unknown since at parse time
-        # we cannot determine the concrete types of tuple elements.
-        value_types = tuple(Unknown for _ in values)
-        result = Constant[Tuple[value_types]](
-            values, auto_infer_type=False, verify_type=False
-        )
-        for v in values:
-            if isinstance(v, Symbol):
-                result._symbols.add(v)
-        return result
+        return tuple_term([a for a in ast if not isinstance(a, str)])
 
     def pos_int(self, ast):
         return Constant(int((ast[0]).value))

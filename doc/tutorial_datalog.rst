@@ -500,9 +500,12 @@ three answers are 0.666, 0.306 and 0.334; for ``v``, :math:`P(0, 1, 2) =
 **What it counts.** The count includes the worlds where no value holds:
 ``COUNT(x) < k`` is :math:`1 - P[N_g \ge k]`, :math:`N_g = 0` included
 (for ``k`` greater than 0). This differs from SQL's ``HAVING``, whose
-groups are those with at least one row. A group has a row when ``a`` has an answer of
-positive probability for it; groups without one have none, as for
-``PROB``, whatever the comparison. A row of a comparison that is a
+groups are those with at least one row. A group has a row when ``a`` has an
+answer of positive probability for it, knowing the condition where there is
+one; groups without one have none, as for
+``PROB``, whatever the comparison. Without a group variable there is one
+group, which always exists: an event with no possible row has the count 0
+with probability 1. A row of a comparison that is a
 complement (``<``, ``<=``, ``==``, ``!=``) may have the probability 0,
 or a value off by the rounding of floating-point numbers, where ``PROB``
 leaves out the rows of probability 0.
@@ -551,8 +554,11 @@ model counting on the default engine (the right probability, in a time
 exponential in ``k``), are an event in which ``x`` is not a separator,
 such as :math:`\exists y\, (R(x) \land S(x, y) \land T(y))`, whose events
 share ``T``, a disjunction (``k`` is then at most 4), and a conditioning
-that shares a relation with the event; with the lifted solvers only they
-are an error. For a probabilistic choice alone, a world has at most one
+that shares a relation with the event. With the lifted solvers only they
+are an error. A disjunction of values of one
+variable, as ``(g == 'a' | g == 'b')``, is a relation and has no such
+bound, and nor do one rule per value, as ``v('a') :- ...`` and ``v('b') :-
+...``, which are lifted as one rule. For a probabilistic choice alone, a world has at most one
 tuple: the count is 0 or 1, and its probability of at least 2 is 0.
 The number ``k`` is at most about 19: the query has
 :math:`k` copies and :math:`k (k - 1) / 2` comparisons, and the lifting
