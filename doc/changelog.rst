@@ -74,6 +74,8 @@ Unreleased
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
+  failed with an ``AttributeError``.
 - A probabilistic query with a negated subquery of many disjuncts could
   never finish in the lifted solvers, which now decline it, so that model
   counting answers it.
