@@ -21,6 +21,7 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.transformations import GuaranteeConjunction
 from ..relational_algebra import (
     ColumnInt,
     ColumnStr,
@@ -264,7 +265,10 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @add_match(Disjunction)
     def translate_disjunction(self, expression):
-        ra_formulas = self.walk(expression.formulas)
+        # as conjunctions: a lone comparison is not translated to a relation
+        ra_formulas = self.walk(tuple(
+            map(GuaranteeConjunction().walk, expression.formulas)
+        ))
         ra_formulas = list(ra_formulas)
         formula = ra_formulas.pop()
         while len(ra_formulas) > 0:
