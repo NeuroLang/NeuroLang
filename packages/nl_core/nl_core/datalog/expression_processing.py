@@ -42,6 +42,7 @@ from nl_expr.logic import (
     Conjunction,
     Disjunction,
     Implication,
+    NaryLogicOperator,
     Negation,
     Quantifier,
     Union,
@@ -803,7 +804,7 @@ def maybe_deconjunct_single_pred(expression):
     already is a single predicate.
 
     """
-    if isinstance(expression, FunctionApplication):
+    if not isinstance(expression, NaryLogicOperator):
         return expression
     if len(expression.formulas) == 1:
         return expression.formulas[0]
