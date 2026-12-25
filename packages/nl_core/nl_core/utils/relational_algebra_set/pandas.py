@@ -1058,22 +1058,33 @@ class NamedRelationalAlgebraFrozenSet(
         for start in chunks:
             stop = start + _CHUNK_ROWS
             found[start:stop] = index.get_indexer(keys[start:stop]) >= 0
-        parts = {name: [] for name in taken}
+        # Columns of types that are not NumPy's, such as pandas' strings,
+        # are gathered as objects and given back their type at the end.
+        dtypes = {name: small._container[name].dtype for name in taken}
+        values = {
+            name: np.empty(
+                int(found.sum()),
+                dtype if isinstance(dtype, np.dtype) else object
+            )
+            for name, dtype in dtypes.items()
+        }
+        filled = 0
         for start in chunks:
             stop = start + _CHUNK_ROWS
             position = index.get_indexer(keys[start:stop][found[start:stop]])
             for name in taken:
-                column = small._container[name]
-                parts[name].append(pd.Series(
-                    column.array.take(position), dtype=column.dtype, copy=False
-                ))
+                values[name][filled:filled + len(position)] = (
+                    small._container[name]
+                    .to_numpy(values[name].dtype)[position]
+                )
+            filled += len(position)
         rows = large._container
         if not found.all():
             rows = rows[found]
         rows = rows.reset_index(drop=True)
         columns = {
             name: rows[name] if name in large.columns
-            else pd.concat(parts.pop(name), ignore_index=True)
+            else pd.Series(values.pop(name), dtype=dtypes[name], copy=False)
             for name in new_columns
         }
         return self._light_init_same_structure(

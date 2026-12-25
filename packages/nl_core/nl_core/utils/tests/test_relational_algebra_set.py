@@ -1878,20 +1878,25 @@ def _peak(function):
         tracemalloc.stop()
 
 
+@pytest.mark.parametrize("dtype", ["float64", "str"])
 def test_a_look_up_join_holds_little_more_than_the_column_it_adds(
-    monkeypatch
+    monkeypatch, dtype
 ):
     """The rows are looked up a chunk at a time: the index of the rows
     matched, as long as the relation, is never whole."""
     monkeypatch.setattr(pandas, "_CHUNK_ROWS", 100_000)
     frame, choice = _left_and_choice(1_000_000)
+    choice = choice.astype({"p": dtype})
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "k", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), choice)
     len(left), len(right)
     joined, peak = _peak(lambda: left.naturaljoin(right))
     added = 8 * len(frame)  # the float64 column of p
-    assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
-    assert set(joined.as_pandas_dataframe().itertuples(index=False)) == set(
+    if dtype == "float64":
+        assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
+    result = joined.as_pandas_dataframe()
+    assert result["p"].dtype == choice["p"].dtype
+    assert set(result.itertuples(index=False)) == set(
         frame.merge(choice).itertuples(index=False)
     )
 
