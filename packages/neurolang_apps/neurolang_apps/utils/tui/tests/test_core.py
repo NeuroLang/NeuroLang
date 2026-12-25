@@ -503,6 +503,19 @@ def test_engine_examples_default_to_the_first_relation():
     ]
 
 
+def test_engine_examples_rename_a_column_named_like_its_relation(monkeypatch):
+    from neurolang_apps.utils.tui import commands
+
+    monkeypatch.setattr(
+        commands.engine_registry, "get_predicates",
+        lambda engine_name: {"study": {"columns": ["study", "year"]}},
+    )
+
+    assert commands._relation_examples("neurosynth") == {
+        "datalog": ["ans(study_, year) :- study(study_, year)"]
+    }
+
+
 def test_help_examples_match_engine_columns(small_app):
     small_app.settings.engine_name = "neurosynth"
     small_app._handle_dot_command(".help")

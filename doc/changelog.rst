@@ -24,6 +24,8 @@ Unreleased
   a Datalog program with such a rule is refused, naming the variable to rename.
   Such a program could fail with *Symbol not found*, or return no rows or wrong
   ones.
+  The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
+  its rules, ``wmql_x``...
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
@@ -43,6 +45,7 @@ Unreleased
 
 **Bug fixes:**
 
+- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
@@ -69,9 +72,14 @@ Unreleased
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
+- A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
+  ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
   as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
   *Symbol should be a free variable on the predicate*.
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
 - Error messages name what was written: an unknown aggregate by its name, an
   unsafe formula as Datalog text, and a predicate lost by a rewriting of the
   engine is reported as an internal error (``LostPredicateError``), not as an
@@ -104,10 +112,14 @@ Unreleased
   was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
+  wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
 - ``PROB`` of a rule with ``contains`` failed.
+- Lifted inference could give wrong probabilities for a negation with a
+  variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
 - A variable that only occurs in negated formulas, as ``y`` in
   ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
   is solved, and also with ``PROB``, that gave an answer.
@@ -117,6 +129,9 @@ Unreleased
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
 
@@ -125,6 +140,8 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 
