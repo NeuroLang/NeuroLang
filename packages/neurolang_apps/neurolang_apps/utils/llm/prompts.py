@@ -102,9 +102,9 @@ per line; the query is the rule whose head is `ans(...)`.
 - The probability of a count of uncertain tuples (probabilistic facts,
   not those of a probabilistic choice, one of which holds):
   `ans(city, p) :- PROB[COUNT(d) >= 3 // rainy_day(city, d)] = p` is the
-  probability that at least 3 days are rainy in a city; the comparison is any of >=, >, ==, !=, <, <=,
-  the number an integer (at most about 19), and the counted variable
-  occurs nowhere else in the rule.
+  probability that at least 3 days are rainy in a city; the comparison is
+  any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
+  and the counted variable occurs nowhere else in the rule.
 - How much more likely a is given b than given not b:
   `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
   per `r`; use it instead of dividing two PROB results or writing
