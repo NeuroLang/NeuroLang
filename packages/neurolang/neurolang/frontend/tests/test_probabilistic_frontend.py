@@ -4412,6 +4412,43 @@ def test_session_constant_in_a_query_of_one_atom():
     assert set(res) == {("a",)}
 
 
+@pytest.mark.parametrize("define", ["statement", "symbol"])
+@pytest.mark.parametrize(
+    "facts, expected",
+    [
+        ("w::r('a')", {("a", 0.3)}),
+        ("w::r('a')\nw::r('b')", {("a", 0.3), ("b", 0.3)}),
+        ("(w * 2)::r('a')\n(1 - w)::r('b')", {("a", 0.6), ("b", 0.7)}),
+        ("w ^ r('a')\n(1 - w) ^ r('b')", {("a", 0.3), ("b", 0.7)}),
+    ],
+)
+def test_session_constant_as_the_probability_of_a_fact(
+    facts, expected, define
+):
+    nl = NeurolangPDL()
+    if define == "symbol":
+        nl.add_symbol(0.3, name="w")
+    else:
+        facts = f"w := 0.3\n{facts}"
+
+    res = nl.execute_datalog_program(f"{facts}\nans(x, PROB) :- r(x)")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_a_statement_in_the_probability_of_a_body():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
+
+    res = nl.execute_datalog_program(
+        "w := 2\nans(u) :- PROB[COUNT(x) >= w // pr(x)] = u"
+    )
+
+    assert_almost_equal(res, {(0.15,)})
+    assert len(res) == 1
+
+
 @pytest.mark.parametrize("as_rule", [False, True])
 @pytest.mark.parametrize(
     "body, expected",

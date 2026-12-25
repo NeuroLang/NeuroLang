@@ -537,6 +537,11 @@ def test_documenting_a_predicate_says_so(app):
     assert "defined singer" in out and "documented" not in out
 
 
+def test_naming_a_value_says_so(app):
+    out = _submit(app, "w := 3\nnext(x) := x + 1")
+    assert "defined w" in out and "defined next" in out
+
+
 def test_failed_query_without_definitions_says_nothing_more(app):
     out = _submit(app, "ans(x) :- person(x, y)")
     assert app.failed

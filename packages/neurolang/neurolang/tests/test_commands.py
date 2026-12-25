@@ -341,6 +341,37 @@ def test_import_runs_the_module_where_it_is_imported(tmp_path):
     assert {"big", "both", "pair"} <= set(nl.symbol_table)
 
 
+def test_import_a_module_with_a_statement(tmp_path):
+    """The values a module names are those of its facts, and of the program
+    that imports it."""
+    module = _write(
+        tmp_path / "module.dl", "w := 0.25\nw::p('a')\nw::p('b')\n"
+    )
+    nl = NeurolangPDL()
+    result = nl.execute_datalog_program(
+        f'.import("{module}")\nans(x, u) :- PROB[p(x)] = u, (u == w)'
+    )
+    assert _rows(result) == {("a", 0.25), ("b", 0.25)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    # in the first order logic of the query, and in a rule above the import
+    ('.import("{module}")\nans(x) :- d(x), ~exists(y; d(y), (y > x + w))',
+     {(2,), (3,)}),
+    ('h(x) :- d(x), (x == w)\n.import("{module}")\nans(x) :- h(x)', {(1,)}),
+    # the program that imports the module has the last word
+    ('.import("{module}")\nw := 3\nans(x) :- d(x), (x == w)', {(3,)}),
+])
+def test_the_values_of_a_module_hold_in_the_whole_program(
+    tmp_path, program, expected
+):
+    module = _write(tmp_path / "module.dl", "w := 1\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(program.replace("{module}", str(module)))
+    assert _rows(result) == expected
+
+
 def test_import_paths_are_relative_to_the_importing_file(tmp_path):
     """A module imports the modules beside it, and the program read from a
     file the modules beside the file; without a file, they are relative
