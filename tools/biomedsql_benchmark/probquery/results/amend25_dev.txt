@@ -1,0 +1,5 @@
+# Amendment 25, written by amend25_dev.py: 24 development questions, one run, not a result
+SQL: 18 of 24 right; wrong one-n9, both-n9, three-n8, three-n9, twoconcepts-n8, twoconcepts-n9; no answer none
+SQL with the advice: 20 of 24 right; wrong one-n9, expected-n8, given-n9, twoconcepts-n9; no answer none
+NeuroLang, old: 12 of 24 right; wrong one-n8, one-n9, any-n9, both-n8, both-n9, twoplus-n9, expected-n8, reverse-n8, reverse-n9, three-n9, twoconcepts-n8; no answer onlyfirst-n9
+NeuroLang, new guidance and warnings: 21 of 24 right; wrong twoplus-n9, expected-n8, three-n9; no answer none
