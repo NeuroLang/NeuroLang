@@ -8,10 +8,12 @@ from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
     UnboundVariablesError,
+    UnexpectedTokenError,
 )
 
 from ....deterministic_frontend import NeurolangDL
 from ....probabilistic_frontend import NeurolangPDL
+from ...standard_syntax import parser
 from .. import tuples
 from ..tuples import element, has_length
 
@@ -629,3 +631,93 @@ def test_tuples_are_compared_by_their_elements(program, expected, monkeypatch):
     res = nl.execute_datalog_program(program)
 
     assert {tuple(row) for row in res} == expected
+
+
+# The values of t(x), and of v(y) and v(z)
+T = (("z", "b"), ("w", "c"))
+V = ("z", "w")
+OTHER = {"z": "w", "w": "z"}
+
+# Comparisons with a tuple on the left, and what each one says
+LEFT_TUPLES = [
+    ("((y, 'b') == x)", lambda x, y, z: (y, "b") == x),
+    ("((y, 'b') != x)", lambda x, y, z: (y, "b") != x),
+    ("((y, z) == x)", lambda x, y, z: (y, z) == x),
+    ("((y, 'b') == ('z', 'b'))", lambda x, y, z: y == "z"),
+    ("((y, 'b') != (k, 'b'))", lambda x, y, z: y != "w"),
+    ("((y, 'b') == (z, 'b'))", lambda x, y, z: y == z),
+    ("((other(y), 'b') == x)", lambda x, y, z: (OTHER[y], "b") == x),
+    ("(((y, 'b'), z) == (x, y))", lambda x, y, z: (y, "b") == x and z == y),
+    (
+        "((y, 'b') == x | (y, 'c') == x)",
+        lambda x, y, z: x in ((y, "b"), (y, "c")),
+    ),
+    (
+        "(y == z, (y,\n 'b') != x)  % (y, ')') == x",
+        lambda x, y, z: y == z and (y, "b") != x,
+    ),
+]
+
+
+def engine_for_left_tuples():
+    nl = engine_with_tuples()
+    nl.add_symbol(OTHER.get, name="other")
+    nl.add_symbol("w", name="k")
+    return nl
+
+
+def rows_where(holds):
+    return {(x, y, z) for x in T for y in V for z in V if holds(x, y, z)}
+
+
+@pytest.mark.parametrize("comparison, holds", LEFT_TUPLES)
+def test_tuple_on_the_left_of_a_comparison(comparison, holds):
+    nl = engine_for_left_tuples()
+
+    res = nl.execute_datalog_program(
+        f"ans(x, y, z) :- t(x), v(y), v(z), {comparison}"
+    )
+
+    assert {tuple(row) for row in res} == rows_where(holds)
+
+
+@pytest.mark.parametrize("comparison, holds", LEFT_TUPLES)
+def test_probabilistic_tuple_on_the_left_of_a_comparison(comparison, holds):
+    nl = engine_for_left_tuples()
+
+    res = nl.execute_datalog_program(
+        f"ans(x, y, z, PROB) :- t(x), pv(y), v(z), {comparison}"
+    )
+
+    probability = {"z": 0.5, "w": 0.25}
+    assert_almost_equal(
+        res, {(*row, probability[row[1]]) for row in rows_where(holds)}
+    )
+
+
+def test_tuple_on_the_left_of_a_comparison_after_such_that():
+    """``st (`` opens a tuple, not the arguments of a call."""
+    nl = engine_for_left_tuples()
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- t(x), exists(y st (y, 'b') == x, v(y))"
+    )
+
+    assert {tuple(row) for row in res} == {(T[0],)}
+
+
+@pytest.mark.parametrize(
+    "comparison",
+    ["((y & 'b') == x)", "((y, 'b') < x)", "((y, y < 'b') == x)"],
+)
+def test_only_a_tuple_is_read_on_the_left_of_a_comparison(comparison):
+    nl = engine_for_left_tuples()
+
+    with pytest.raises(UnexpectedTokenError):
+        nl.execute_datalog_program(f"ans(x) :- t(x), v(y), {comparison}")
+
+
+def test_completion_after_a_tuple_on_the_left_of_a_comparison():
+    options = parser("ans(x) :- ((y, 'b') == ", interactive=True)
+
+    assert options["Signs"]["values"] == {"(", "...", "@"}
