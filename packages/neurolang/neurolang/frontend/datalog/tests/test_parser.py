@@ -1132,6 +1132,30 @@ def test_the_separator_of_a_value_or_a_count_is_not_a_bar(program, bar):
     assert "PROB_SEP" in cause.expected
 
 
+@pytest.mark.parametrize("rule", [
+    "ans(PROB * 2) :- p(x)",
+    "ans(x, 1 - PROB) :- p(x) // q(x)",
+    "ans(x, PROB, PROB) :- p(x)",
+    "h(x, PROB * 2) :- p(x) | q(x)",
+    "ans(max(PROB)) :- p(x)",
+    "ans(x, PROB * u) :- PROB[p(x)] = u",
+])
+def test_a_value_computed_from_the_prob_of_a_head_is_refused(rule):
+    """The error says to compute it in the body, not that PROB is unbound."""
+    with pytest.raises(ParserError, match=r"PROB\[p\(x\)\] = u") as error:
+        parser(f"a(x) :- b(x)\n{rule}")
+    assert (error.value.line, error.value.column) == (2, rule.index(":-") + 1)
+
+
+def test_a_variable_named_prob_may_be_computed_with():
+    PROB_ = Symbol("PROB")
+    h, d, x = Symbol("h"), Symbol("d"), Symbol("x")
+    assert parser("h(x, max(PROB)) :- d(x, PROB)") == Union((Implication(
+        h(x, AggregationApplication(Symbol("max"), (PROB_,))),
+        Conjunction((d(x, PROB_),)),
+    ),))
+
+
 def test_disjunction():
     A = Symbol('A')
     B = Symbol('B')
