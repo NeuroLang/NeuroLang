@@ -54,11 +54,9 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from ..relational_algebra import (
     ColumnInt,
     ColumnStr,
-    ConcatenateConstantColumn,
     ExtendedProjection,
     FunctionApplicationListMember,
     NameColumns,
-    NaturalJoin,
     NumberColumns,
     Projection,
     PushInSelections,
@@ -67,7 +65,6 @@ from ..relational_algebra import (
     int2columnint_constant,
     str2columnstr_constant
 )
-from ..relational_algebra import Union as RAUnion
 from ..relational_algebra.optimisers import (
     DegenerateNaturalJoinToProduct,
     GreedyJoinOrdering,
@@ -468,42 +465,6 @@ class SDDWMCSemiRingSolver(
 
     def solve(self, plan):
         return self.walk(TagCertainRelations(self.one).walk(plan))
-
-    @add_match(RAUnion(Constant[AbstractSet], ProvenanceAlgebraSet))
-    def union_of_constant(self, union):
-        return self.walk(RAUnion(union.relation_right, union.relation_left))
-
-    @add_match(RAUnion(ProvenanceAlgebraSet, Constant[AbstractSet]))
-    def union_with_constant(self, union):
-        return self.walk(RAUnion(
-            union.relation_left,
-            self.certain_provenance_set(union.relation_right)
-        ))
-
-    @add_match(NaturalJoin(Constant[AbstractSet], ProvenanceAlgebraSet))
-    def join_of_constant(self, join):
-        return self.walk(
-            NaturalJoin(join.relation_right, join.relation_left)
-        )
-
-    @add_match(NaturalJoin(ProvenanceAlgebraSet, Constant[AbstractSet]))
-    def join_with_constant(self, join):
-        return self.walk(NaturalJoin(
-            join.relation_left,
-            self.certain_provenance_set(join.relation_right)
-        ))
-
-    def certain_provenance_set(self, relation):
-        """The relation of a formula without atoms, as `x == 'a'`, holds
-        its tuples in every world."""
-        column = str2columnstr_constant(Symbol.fresh().name)
-        return ProvenanceAlgebraSet(
-            ConcatenateConstantColumn(
-                relation, column,
-                FunctionApplication(Constant(self.one), tuple())
-            ),
-            column
-        )
 
     def one(self):
         return self.manager.true()

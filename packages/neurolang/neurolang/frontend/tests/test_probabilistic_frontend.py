@@ -4409,37 +4409,3 @@ def test_count_over_a_disjunction_guarded_by_another_variable():
     )
 
     assert_almost_equal(res, {(.6,)})
-
-
-def test_join_with_a_disjunction_left_with_constants_only():
-    """The disjunct of the two choices is always false: the disjunction is
-    then the relation of ``x == 'a'``, joined with the other atoms."""
-    r = {"a": .5, "b": .6, "c": .7}
-    s = {("a", "u"): .5, ("b", "v"): .6, ("c", "u"): .7}
-    t = {"u": .8, "v": .9}
-    nl = NeurolangPDL()
-    nl.add_probabilistic_choice_from_tuples(
-        [(.5, "a"), (.3, "b"), (.2, "c")], name="c"
-    )
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, k) for k, p in r.items()], name="r"
-    )
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, *k) for k, p in s.items()], name="s"
-    )
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, k) for k, p in t.items()], name="t"
-    )
-
-    res = nl.execute_datalog_program(
-        "ans(x, p) :- PROB[c(x), (c('a'), c('b') | x == 'a'), "
-        "r(z), s(z, v), t(v)] = p."
-    )
-
-    # c picks 'a', and some chain r(z), s(z, v), t(v) holds: each value of
-    # v has its own facts of r and s
-    no_chain_u = 1 - t["u"] * (
-        1 - (1 - r["a"] * s["a", "u"]) * (1 - r["c"] * s["c", "u"])
-    )
-    no_chain_v = 1 - t["v"] * r["b"] * s["b", "v"]
-    assert_almost_equal(res, {("a", .5 * (1 - no_chain_u * no_chain_v))})
