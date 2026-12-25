@@ -29,8 +29,12 @@ Unreleased
   ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
   parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
   could be read as a condition, is refused; a condition is written
-  ``PROB[a(x) // b(x)]``. The ``|`` after ``COUNT(x) >= k`` and after the
-  value of an ``EXPECT`` stays.
+  ``PROB[a(x) // b(x)]``.
+- ``//`` is the only separator inside the brackets of the probabilistic
+  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
+  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
+  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
+  ``COUNT(x) >= k`` is refused.
 
 **Bug fixes:**
 
@@ -985,7 +989,7 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k | chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
   genes. All of the events are still planned by inclusion–exclusion where it
   lifts them (at most 6 events), which is faster on many answers. For at most

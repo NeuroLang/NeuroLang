@@ -114,7 +114,7 @@ def test_at_least_k_of_the_events(k, seed):
     ))
     result = _solve(
         facts,
-        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} | chosen(g), ev(g)] = p.",
+        EVIDENCE + f"ans(p) :- PROB[COUNT(g) >= {k} // chosen(g), ev(g)] = p.",
         CHOSEN
     )
     assert result.get((), 0) == pytest.approx(expected.get((), 0))
@@ -127,7 +127,7 @@ def test_at_least_k_of_the_events(k, seed):
         lambda world, t: _tagged(world, "a", t) and _tagged(world, "b", t)
     ),
     (
-        "COUNT(g) >= 2 | chosen(g), ev(g, t)",
+        "COUNT(g) >= 2 // chosen(g), ev(g, t)",
         lambda world, t: sum(_tagged(world, g, t) for g in GENES[:2]) >= 2
     ),
 ])
@@ -191,13 +191,13 @@ def test_events_of_different_relations_with_other_variables(
 @pytest.mark.parametrize("program", [
     # another conjunct shares the rows
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g), dr(e)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g), dr(e)] = p.",
     # no variable is in every uncertain atom
     "ev(g) :- te(d, g), dr(d), sc(g).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
     # nothing bounds the number of events
     "ev(g) :- te(d, g), dr(d).\n"
-    "ans(p) :- PROB[COUNT(g) >= 2 | ev(g)] = p.",
+    "ans(p) :- PROB[COUNT(g) >= 2 // ev(g)] = p.",
 ])
 def test_declined(program):
     facts = _facts(0, te=(DATASETS, GENES), dr=(DATASETS,), sc=(GENES,))
@@ -234,7 +234,7 @@ def test_events_with_negation_or_disjunction(body, datasets, holds):
     result = _solve(
         facts,
         f"ev(g) :- {body}.\n"
-        "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.",
+        "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.",
         {
             "chosen": [("a",), ("b",)], "kk": [("2",)],
             "bl": [("d1", "a")], "topic": [("t",), ("u",)],
@@ -296,13 +296,13 @@ def test_declined_above_the_configured_number_of_events(monkeypatch):
     with pytest.raises(NonLiftableException):
         _solve(
             facts, EVIDENCE +
-            "ans(p) :- PROB[COUNT(g) >= 2 | chosen(g), ev(g)] = p.", CHOSEN
+            "ans(p) :- PROB[COUNT(g) >= 2 // chosen(g), ev(g)] = p.", CHOSEN
         )
 
 
 @pytest.mark.parametrize("event", [
     ", ".join(f"ev('g{i}')" for i in range(12)),
-    "COUNT(g) >= 12 | chosen(g), ev(g)"
+    "COUNT(g) >= 12 // chosen(g), ev(g)"
 ])
 def test_many_events(event):
     """Twelve events in two datasets: P[all] is the sum on the sets of

@@ -38,7 +38,7 @@ def _solve(program):
     PROBABILISTIC + "ans(x, PROB) :- r(x), ~exists({v}; b({v})).",
     DETERMINISTIC + "ans(count({v})) :- b({v}).",
     PROBABILISTIC + "s() :- b({v}).\nans(x, PROB) :- q(x) // s().",
-    PROBABILISTIC + "ans(n) :- PROB[COUNT({v}) >= 2 | b({v})] = n.",
+    PROBABILISTIC + "ans(n) :- PROB[COUNT({v}) >= 2 // b({v})] = n.",
     DETERMINISTIC + "ans(x) :- e(x, z), exists({v}; b({v}), ({v} == z)).",
 ])
 def test_a_variable_named_like_a_predicate(program):

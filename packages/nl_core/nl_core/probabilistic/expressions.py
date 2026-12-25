@@ -42,7 +42,7 @@ class ProbabilityNode(EventStatistic):
 
 class Expectation(EventStatistic):
     """
-    ``EXPECT[function | event // known] = result`` in the body of a rule:
+    ``EXPECT[function // event // known] = result`` in the body of a rule:
     the expected value of *function* summed over the answers of *event*,
     knowing *known* (``TRUE`` for none); *normalised*, a boolean constant,
     for ``EXPECT_NORM``.
@@ -98,7 +98,7 @@ class Probability(ProbabilityNode):
 
 class ProbabilityOfCount(ProbabilityNode):
     """
-    ``PROB[COUNT(x) θ k | event // known] = result`` in the body of a rule:
+    ``PROB[COUNT(x) θ k // event // known] = result`` in the body of a rule:
     the probability that the number of values of x for which *event* holds,
     knowing *known*, compares to k; *count* is the comparison
     ``θ(COUNT(x), k)``.

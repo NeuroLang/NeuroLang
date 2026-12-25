@@ -265,7 +265,7 @@ def test_a_relative_risk_that_the_negation_form_does_not_lift():
         "AGGREGATE",
     ),
     (
-        "ans(r) :- REL_RISK[EXPECT[1 | solo(x)] = e // flag('g1')] = r",
+        "ans(r) :- REL_RISK[EXPECT[1 // solo(x)] = e // flag('g1')] = r",
         "EXPECT",
     ),
     ("ans(r) :- REL_RISK[flag('g1')] = r", None),

@@ -183,7 +183,7 @@ class DatalogPrettyPrinter(PatternWalker):
         event = self._walk_operand(expr.event)
         if expr.known != TRUE:
             event += f" // {self._walk_operand(expr.known)}"
-        return "EXPECT{}[{} | {}] = {}".format(
+        return "EXPECT{}[{} // {}] = {}".format(
             "_NORM" if expr.normalised.value else "", self.walk(expr.function),
             event, self.walk(expr.result),
         )
