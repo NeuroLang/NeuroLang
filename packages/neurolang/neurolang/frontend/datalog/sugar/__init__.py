@@ -1097,6 +1097,13 @@ class TranslateExpectationMixin(ew.PatternWalker):
         return rules, ex(*group, result)
 
 
+def distinct_variables(terms):
+    """The *terms* of a head that are not constants, each once."""
+    return tuple(dict.fromkeys(
+        term for term in terms if not isinstance(term, Constant)
+    ))
+
+
 class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
     @ew.add_match(
@@ -1223,24 +1230,23 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     @ew.add_match(
         Implication(FunctionApplication, ...),
         lambda implication: is_within_language_prob_query(implication)
-        and any(
-            isinstance(arg, Constant) for arg in implication.consequent.args
-        ),
+        and distinct_variables(implication.consequent.args)
+        != implication.consequent.args,
     )
     def probability_beside_a_constant(self, implication):
         """
-        Translate ``P('a', x, PROB(x)) :- Q(x)``, whose constant is no
-        variable of the event, to the equivalent
+        Translate ``P('a', x, x, PROB(x)) :- Q(x)``, whose constant is no
+        variable of the event and whose ``x`` is a single one, to the
+        equivalent
 
             F(x, PROB(x)) :- Q(x)
-            P('a', x, p) :- F(x, p)
+            P('a', x, x, p) :- F(x, p)
         """
         head = implication.consequent
         variables = Symbol.fresh()(*(
-            ProbabilisticQuery(PROB, tuple(
-                v for v in arg.args if not isinstance(v, Constant)
-            )) if isinstance(arg, ProbabilisticQuery) else arg
-            for arg in head.args if not isinstance(arg, Constant)
+            ProbabilisticQuery(PROB, distinct_variables(arg.args))
+            if isinstance(arg, ProbabilisticQuery) else arg
+            for arg in distinct_variables(head.args)
         ))
         p = Symbol.fresh()
         return (

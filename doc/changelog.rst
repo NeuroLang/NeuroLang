@@ -228,6 +228,9 @@ Unreleased
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
   ``ans('a', PROB) :- p('a')``, was refused.
+- A variable repeated in a head beside ``PROB`` or an aggregate, as
+  ``ans(x, x, PROB) :- p(x)``, or in a query over a rule, failed with a
+  ``ValueError``.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 

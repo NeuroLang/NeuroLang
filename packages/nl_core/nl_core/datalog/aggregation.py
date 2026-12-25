@@ -312,10 +312,10 @@ class ChaseAggregationMixin:
             for arg in rule.consequent.args
         ):
             return None
-        groupby = tuple(
+        groupby = tuple(dict.fromkeys(
             str2columnstr_constant(arg.name) for arg in rule.consequent.args
             if isinstance(arg, Symbol)
-        )
+        ))
         members = tuple(
             FunctionApplicationListMember(
                 FunctionApplication(
@@ -346,7 +346,7 @@ class ChaseAggregationMixin:
                     fun
                 )
             )
-        return group_vars, output_args
+        return list(dict.fromkeys(group_vars)), output_args
 
     def _obtain_aggregations(self, arg):
         if (
