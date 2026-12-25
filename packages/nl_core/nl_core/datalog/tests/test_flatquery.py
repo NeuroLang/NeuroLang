@@ -415,3 +415,14 @@ def test_flatten_evaluates_ground_deterministic_atoms():
     assert flatten_query(Conjunction((P(b), R(x))), program) == FALSE
     assert flatten_query(Conjunction((P(x), R(x))), program) \
         == Conjunction((P(x), R(x)))
+
+
+def test_each_use_of_a_rule_of_fresh_variables_has_its_own():
+    """A rule that the frontend adds may have only fresh variables: two
+    uses of it must not share the variable that its head does not have."""
+    u, v = Symbol.fresh(), Symbol.fresh()
+    program = TestDatalogProgram()
+    program.walk(Implication(R(u), P(u, v)))
+    flat = flatten_query(Conjunction((R(a), R(b))), program)
+    first, second = flat.formulas
+    assert first.args[1] != second.args[1]

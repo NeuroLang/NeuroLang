@@ -40,11 +40,11 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
-from nl_expr.type_system import Unknown
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
 from .sugar import TranslateProbability
+from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
 
@@ -272,7 +272,11 @@ constant_predicate : identifier "(" (literal | ext_identifier) ("," (literal | e
 
 ?literal : number | text | iri | tuple_literal | logical_constant
 
-tuple_literal : "(" argument ("," argument)+ ")"
+// After "((y" the parser reads a parenthesised formula and cannot turn back at
+// a "==" following the ")": `_mark_left_tuples` writes TUPLE_LPAR for the "("
+// of a tuple on the left of "==" or "!=".
+tuple_literal : ("(" | TUPLE_LPAR) argument ("," argument)+ ")"
+TUPLE_LPAR : "\u2985"
 
 ext_identifier : "@" identifier
 identifier : cmd_identifier | identifier_regexp
@@ -1127,7 +1131,8 @@ class DatalogTransformer(Transformer):
         args = ast[0].args
         if not all(isinstance(a, (Constant, ExternalSymbol)) for a in args):
             written = ", ".join(
-                a.name if isinstance(a, Symbol) else repr(a.value)
+                a.name if isinstance(a, Symbol)
+                else repr(getattr(a, "value", a))
                 for a in args
             )
             raise NeuroLangFrontendException(
@@ -1171,17 +1176,7 @@ class DatalogTransformer(Transformer):
         # Filter out Lark terminal tokens (commas, parens) which are str/Token
         # instances. Actual values are already transformed to Constant/Symbol
         # by other grammar rules, so no string value slips through here.
-        values = tuple(a for a in ast if not isinstance(a, str))
-        # Explicitly mark each element's type as Unknown since at parse time
-        # we cannot determine the concrete types of tuple elements.
-        value_types = tuple(Unknown for _ in values)
-        result = Constant[Tuple[value_types]](
-            values, auto_infer_type=False, verify_type=False
-        )
-        for v in values:
-            if isinstance(v, Symbol):
-                result._symbols.add(v)
-        return result
+        return tuple_term([a for a in ast if not isinstance(a, str)])
 
     def pos_int(self, ast):
         return Constant(int((ast[0]).value))
@@ -1419,6 +1414,40 @@ def _transform(tree, docs):
     return transformer.expressions(formulas)
 
 
+# Strings and quoted names are read whole, their brackets are not of the code
+_BRACKETS = re.compile(
+    r"""'[^'\n]*'|"[^"\n]*"|`[^`\n]*`|[(\[,\])]|""" + _IRI.pattern
+)
+_EQUALITY = re.compile(r"\s*[=!]=")
+# What precedes the "(" of the arguments of a call rather than of a tuple
+# "st", the "such that" of an existential, is not the name of a call
+_CALLED = re.compile(r"(?:(?!\bst\b)\b\w+|[`>)\]])\s*$")
+
+
+def _mark_left_tuples(code):
+    """
+    Return *code* with the ``TUPLE_LPAR`` terminal of the grammar in place of
+    the ``(`` of each tuple on the left of ``==`` or ``!=``.
+    """
+    mark = compiled_grammar().get_terminal("TUPLE_LPAR").pattern.value
+    marked = list(code)
+    opened = []  # the position of each open bracket and whether it has a ","
+    for token in _BRACKETS.finditer(code):
+        if token[0] in ("(", "["):
+            opened.append([token.start(), False])
+        elif token[0] == "," and opened:
+            opened[-1][1] = True
+        elif token[0] in (")", "]") and opened:
+            start, comma = opened.pop()
+            if (
+                comma
+                and _EQUALITY.match(code, token.end())
+                and not _CALLED.search(code, 0, start)
+            ):
+                marked[start] = mark
+    return "".join(marked)
+
+
 def parser(code, locals=None, globals=None, interactive=False):
     """
     Return the expressions of the Datalog program *code*.
@@ -1430,11 +1459,11 @@ def parser(code, locals=None, globals=None, interactive=False):
     with lark_errors_as_neurolang():
         if (interactive):
             completer = LarkCompleter(compiled_grammar())
-            res = completer.complete(code.strip())
+            res = completer.complete(_mark_left_tuples(code.strip()))
             return res.token_options
         else:
             docs = _doc_blocks(code)
-            code = _preprocess(code)
+            code = _mark_left_tuples(_preprocess(code))
             # Keep leading blank lines so error positions match the input.
             jp = compiled_grammar().parse(code.rstrip())
             return _transform(jp, docs)
