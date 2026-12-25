@@ -1,7 +1,7 @@
 """
-``EXPECT[COUNT(x) | a(g, x, Y)] = n``, the expected number of distinct values
+``EXPECT[COUNT(x) // a(g, x, Y)] = n``, the expected number of distinct values
 of ``x`` per group ``g``, the other variables ``Y`` of the event projected,
-is ``EXPECT[1 | exists(Y; a(g, x, Y))] = n``. The values are those of the
+is ``EXPECT[1 // exists(Y; a(g, x, Y))] = n``. The values are those of the
 enumeration of the possible worlds, on the lifted solvers alone and on the
 default ones.
 """
@@ -89,7 +89,7 @@ def _assert_close(found, expected):
 
 @ENGINES
 def test_the_other_variables_of_the_event_are_projected(lifted_only):
-    found = _solve("q(g, n) :- EXPECT[COUNT(x) | a(g, x, y)] = n", lifted_only)
+    found = _solve("q(g, n) :- EXPECT[COUNT(x) // a(g, x, y)] = n", lifted_only)
     _assert_close(found, _expected_count(lambda c, w: _a(w)))
     # g1 holds x = 1 once, however many y: 1 - 0.5 * 0.6 = 0.7, and x = 2
     assert found[("g1",)] == pytest.approx(0.7 + 0.3)
@@ -99,10 +99,10 @@ def test_the_other_variables_of_the_event_are_projected(lifted_only):
 @pytest.mark.parametrize(
     "program, position",
     [
-        ("q(g, n) :- EXPECT[COUNT(x) | a(g, x, y)] = n", 1),
-        ("q(g, n) :- EXPECT[COUNT(x) | a(g, y, x)] = n", 2),
-        ("q(g, n) :- EXPECT[COUNT(y) | a(g, x, y)] = n", 2),
-        ("q(g, n) :- EXPECT[COUNT(x) | a(g, x, _)] = n", 1),
+        ("q(g, n) :- EXPECT[COUNT(x) // a(g, x, y)] = n", 1),
+        ("q(g, n) :- EXPECT[COUNT(x) // a(g, y, x)] = n", 2),
+        ("q(g, n) :- EXPECT[COUNT(y) // a(g, x, y)] = n", 2),
+        ("q(g, n) :- EXPECT[COUNT(x) // a(g, x, _)] = n", 1),
     ],
 )
 def test_the_counted_variable_before_or_after_the_projected_one(
@@ -117,7 +117,7 @@ def test_the_counted_variable_before_or_after_the_projected_one(
 
 @ENGINES
 def test_no_group_counts_all_the_values(lifted_only):
-    found = _solve("q(n) :- EXPECT[COUNT(x) | a(g, x, y)] = n", lifted_only)
+    found = _solve("q(n) :- EXPECT[COUNT(x) // a(g, x, y)] = n", lifted_only)
     assert found.keys() == {()}
     # the pairs (g, x), the groups g being projected
     facts = [(n, t) for n, ts in FACTS.items() for t in ts]
@@ -134,7 +134,7 @@ def test_no_group_counts_all_the_values(lifted_only):
 @ENGINES
 def test_a_deterministic_atom_in_the_event(lifted_only):
     found = _solve(
-        "q(g, n) :- EXPECT[COUNT(x) | a(g, x, y), ok(x)] = n", lifted_only
+        "q(g, n) :- EXPECT[COUNT(x) // a(g, x, y), ok(x)] = n", lifted_only
     )
     ok = {x for (x,) in OK}
     _assert_close(
@@ -146,7 +146,7 @@ def test_a_deterministic_atom_in_the_event(lifted_only):
 @ENGINES
 def test_a_choice_in_the_event(lifted_only):
     found = _solve(
-        "q(g, n) :- EXPECT[COUNT(x) | c(x), a(g, x, y)] = n", lifted_only
+        "q(g, n) :- EXPECT[COUNT(x) // c(x), a(g, x, y)] = n", lifted_only
     )
     _assert_close(
         found,
@@ -159,7 +159,7 @@ def test_a_choice_in_the_event(lifted_only):
 @ENGINES
 def test_conditioning_is_that_of_expect(lifted_only):
     found = _solve(
-        "q(g, n) :- EXPECT[COUNT(x) | a(g, x, y) // kn(t)] = n", lifted_only
+        "q(g, n) :- EXPECT[COUNT(x) // a(g, x, y) // kn(t)] = n", lifted_only
     )
     _assert_close(
         found,
@@ -175,7 +175,7 @@ def test_a_group_bound_outside_the_event(lifted_only):
     nl = _engine(lifted_only)
     nl.add_tuple_set([("g2",)], name="groups")
     nl.execute_datalog_program(
-        "q(g, n) :- groups(g), EXPECT[COUNT(x) | a(g, x, y)] = n"
+        "q(g, n) :- groups(g), EXPECT[COUNT(x) // a(g, x, y)] = n"
     )
     df = nl.solve_all()["q"].as_pandas_dataframe()
     expected = _expected_count(lambda c, w: _a(w))
@@ -188,18 +188,18 @@ def test_a_group_bound_outside_the_event(lifted_only):
 @pytest.mark.parametrize(
     "count, exists",
     [
-        ("EXPECT[COUNT(x) | a(g, x, y)]", "EXPECT[1 | exists(y; a(g, x, y))]"),
+        ("EXPECT[COUNT(x) // a(g, x, y)]", "EXPECT[1 // exists(y; a(g, x, y))]"),
         (
-            "EXPECT[COUNT(x) | a(g, x, y), ok(x)]",
-            "EXPECT[1 | exists(y; a(g, x, y), ok(x))]",
+            "EXPECT[COUNT(x) // a(g, x, y), ok(x)]",
+            "EXPECT[1 // exists(y; a(g, x, y), ok(x))]",
         ),
         (
-            "EXPECT[COUNT(x) | c(x), a(g, x, y)]",
-            "EXPECT[1 | exists(y; c(x), a(g, x, y))]",
+            "EXPECT[COUNT(x) // c(x), a(g, x, y)]",
+            "EXPECT[1 // exists(y; c(x), a(g, x, y))]",
         ),
         (
-            "EXPECT[COUNT(x) | a(g, x, y) // kn(t)]",
-            "EXPECT[1 | exists(y; a(g, x, y)) // kn(t)]",
+            "EXPECT[COUNT(x) // a(g, x, y) // kn(t)]",
+            "EXPECT[1 // exists(y; a(g, x, y)) // kn(t)]",
         ),
     ],
 )
@@ -213,8 +213,8 @@ def test_it_is_the_expectation_of_one_over_the_projected_event(
 
 
 def test_the_pairs_differ_from_the_distinct_values():
-    pairs = _solve("q(g, n) :- EXPECT[1 | a(g, x, y)] = n", True)
-    distinct = _solve("q(g, n) :- EXPECT[COUNT(x) | a(g, x, y)] = n", True)
+    pairs = _solve("q(g, n) :- EXPECT[1 // a(g, x, y)] = n", True)
+    distinct = _solve("q(g, n) :- EXPECT[COUNT(x) // a(g, x, y)] = n", True)
     assert pairs[("g1",)] == pytest.approx(0.5 + 0.4 + 0.3)
     assert distinct[("g1",)] == pytest.approx(0.7 + 0.3)
 
@@ -223,23 +223,23 @@ def test_the_pairs_differ_from_the_distinct_values():
     "program, message",
     [
         (
-            "q(x, n) :- EXPECT[COUNT(x) | a(g, x, y)] = n",
+            "q(x, n) :- EXPECT[COUNT(x) // a(g, x, y)] = n",
             "does not occur elsewhere in the rule",
         ),
         (
-            "q(g, n) :- EXPECT[COUNT(z) | a(g, x, y)] = n",
+            "q(g, n) :- EXPECT[COUNT(z) // a(g, x, y)] = n",
             "does not occur elsewhere in the rule",
         ),
         (
-            "q(g, n) :- EXPECT[COUNT(x) | a(g, x, y) // kn(y)] = n",
+            "q(g, n) :- EXPECT[COUNT(x) // a(g, x, y) // kn(y)] = n",
             "are projected or counted by the event",
         ),
         (
-            "q(g, n) :- EXPECT_NORM[COUNT(x) | a(g, x, y)] = n",
+            "q(g, n) :- EXPECT_NORM[COUNT(x) // a(g, x, y)] = n",
             "EXPECT_NORM\\[COUNT",
         ),
         (
-            "q(g, n) :- EXPECT[COUNT(x, y) | a(g, x, y)] = n",
+            "q(g, n) :- EXPECT[COUNT(x, y) // a(g, x, y)] = n",
             "a single variable",
         ),
     ],
@@ -258,7 +258,7 @@ def test_the_tutorial_example_counts_studies_not_pairs():
         pytest.skip("needs the documentation")
     # the block of the example: the pairs, then the distinct studies
     programs = re.findall(
-        r"^    (ans\(n\) :- EXPECT\[1 \|.*)\n"
+        r"^    (ans\(n\) :- EXPECT\[1 //.*)\n"
         r"    (ans\(n\) :- EXPECT\[COUNT\(s\).*)$",
         text.read_text(), re.M,
     )

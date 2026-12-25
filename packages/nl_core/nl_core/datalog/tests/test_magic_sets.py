@@ -915,7 +915,7 @@ def test_complex_negations_raise_errors():
             Imp_(q(x), anc2(a, x)),
             Imp_(anc(x, y), par(x, y)),
             Imp_(anc(x, y), anc(x, z) & par(z, y)),
-            Imp_(anc2(x, y), anc(x, y) & ~(par(y, z) & anc(x, z))),
+            Imp_(anc2(x, y), anc(x, y) & ~(par(y, x) & anc(x, y))),
         ]
     )
 

@@ -26,6 +26,7 @@ from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
+from .datalog.sugar.tuples import DesugarTuplesMixin
 from .type_resolution import TypeResolutionMixin
 from ..commands import CommandsMixin
 from .frontend_extensions import NumpyFunctionsMixin
@@ -79,6 +80,7 @@ class NeurolangDL(QueryBuilderDatalog):
 
 class RegionFrontendDatalogSolver(
     RefuseExpectationMixin,
+    DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
     TranslateSSugarToSelectByColumn,
     TranslateSelectByFirstColumn,

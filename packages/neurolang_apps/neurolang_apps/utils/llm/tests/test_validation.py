@@ -328,6 +328,21 @@ def test_search_a_rule_whose_columns_have_the_same_name(nl, monkeypatch):
     )
 
 
+def test_search_keeps_the_same_facts_whatever_the_order_of_the_rows(
+    nl, monkeypatch
+):
+    monkeypatch.setattr(
+        "neurolang_apps.utils.llm.context.MAX_FACTS_PER_COLUMN", 2
+    )
+    nl.add_tuple_set(
+        [(f"http://x.org/item{i}",) for i in (3, 1, 4, 2)], name="item"
+    )
+    found = EngineContext(nl).search_values("x.org/item", "item")
+    assert found.splitlines()[1:] == [
+        "item(<http://x.org/item1>)", "item(<http://x.org/item2>)"
+    ]
+
+
 def test_rows_of_a_rule(nl):
     nl.execute_datalog_program("pain_study(s) :- mentions(s, 'pain')")
     context = EngineContext(nl)

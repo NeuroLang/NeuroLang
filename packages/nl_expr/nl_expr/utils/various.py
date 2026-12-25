@@ -50,6 +50,20 @@ def log_performance(
     logger.log(level, end_message, *end_args)
 
 
+def as_tuple(*elements):
+    """The tuple of *elements*, built for each row."""
+    return elements
+
+
+def tuple_literal(*elements):
+    """The tuple of *elements*, as it is written in a rule."""
+    return elements
+
+
+# The functions whose application is written "(a, b)" in a rule.
+TUPLE_BUILDERS = (tuple_literal, as_tuple)
+
+
 def powerset(iterable):
     s = list(iterable)
     return chain.from_iterable(combinations(s, r) for r in range(len(s)+1))
