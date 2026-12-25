@@ -262,6 +262,45 @@ def test_variables_beside_a_probability_and_a_constant(head):
         )
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, x, PROB) :- p(x)", {("a", "a", 0.5), ("b", "b", 0.25)}),
+    ("ans(x, PROB(x), x, 1) :- p(x)",
+     {("a", 0.5, "a", 1), ("b", 0.25, "b", 1)}),
+    ("ans(x, x, PROB) :- p(x), d(x, 2)", {("a", "a", 0.5)}),
+    ("k('a')\nans(x, x, PROB) :- p(x) // k(x)", {("a", "a", 0.5)}),
+    ("r(x, x, PROB) :- p(x)\nans(x, w) :- r(x, y, w)",
+     {("a", 0.5), ("b", 0.25)}),
+    ("ans(x, x, w) :- PROB[p(x)] = w", {("a", "a", 0.5), ("b", "b", 0.25)}),
+    ("ans(x, w, w) :- PROB[p(x)] = w", {("a", 0.5, 0.5), ("b", 0.25, 0.25)}),
+    ("ans(x, x, w) :- EXPECT[y // p(x), d(x, y)] = w",
+     {("a", "a", 1.5), ("b", "b", 0.25)}),
+])
+def test_repeated_variable_beside_a_probability_in_a_head(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + DATA + program
+    )
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, columns, expected", [
+    ("h(x) :- d(x, y)\nans(x, x) :- h(x)", ("x", "x_1"),
+     {("a", "a"), ("b", "b")}),
+    ("ans(x, x) :- d(x, 1) | d(x, 2)", ("x", "x_1"),
+     {("a", "a"), ("b", "b")}),
+    ("ans(x, x, sum(y)) :- d(x, y)", ("x", "x_1", "sum"),
+     {("a", "a", 3), ("b", "b", 1)}),
+    ("ans(x, x, percentile(y, 100)) :- d(x, y)", ("x", "x_1", "percentile"),
+     {("a", "a", 2), ("b", "b", 1)}),
+    ("h(x, x, sum(y)) :- d(x, y)\nans(x, y, z) :- h(x, y, z)",
+     ("x", "y", "z"), {("a", "a", 3), ("b", "b", 1)}),
+])
+def test_repeated_variable_in_a_head(frontend, program, columns, expected):
+    answer = frontend().execute_datalog_program(DATA + program)
+    assert answer.columns == columns
+    assert set(answer) == expected
+
+
 @pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
 def test_constant_in_the_head_of_named_queries(frontend):
     answers = frontend().execute_datalog_program(
