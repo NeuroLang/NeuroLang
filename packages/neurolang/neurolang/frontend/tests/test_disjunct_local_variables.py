@@ -162,3 +162,23 @@ def test_aggregate_over_disjuncts_sharing_variables(
 def test_aggregate_refuses_a_variable_missing_from_a_disjunct(program):
     with pytest.raises(NeuroLangException):
         _solve(program)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(PROB) :- p('b') // d('a').", {(0.6,)}),
+    ("ans(PROB) :- p('b') // exists(z; d(z)).", {(0.6,)}),
+    ("ans(PROB) :- p('b') // (d(w), exists(z; d(z), e(w, z))).", {(0.6,)}),
+    ("ans(p) :- PROB[d('a')] = p.", {(1.0,)}),
+    ("ans(PROB) :- p('b') // d('c').", set()),
+    ("ans(x, PROB) :- p(x) // exists(z; d(z)).", {("a", 0.3), ("b", 0.6)}),
+])
+def test_a_condition_that_always_holds(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="d")
+    nl.add_tuple_set([("a", "b"), ("b", "a")], name="e")
+    nl.add_probabilistic_facts_from_tuples([(0.3, "a"), (0.6, "b")], name="p")
+
+    res = nl.execute_datalog_program(program)
+
+    assert set(res) == expected
+
