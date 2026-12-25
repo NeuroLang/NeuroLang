@@ -97,7 +97,7 @@ from .dependent_negations import (
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
-from .helpers import AACN, PQD, RTO
+from .helpers import AACN, FNOD, PQD, RTO
 from .query_checks import (
     _clauses_are_range_restricted,
     _fails_the_checks,
@@ -396,7 +396,7 @@ def dalvi_suciu_lift(rule, symbol_table):
             return plan
 
     deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
-    rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
+    rule_cnf = FNOD.walk(convert_ucq_to_ccq(rule, transformation='CNF'))
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
     if cnf_is_usable and (

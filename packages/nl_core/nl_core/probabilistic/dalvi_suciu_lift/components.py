@@ -245,7 +245,11 @@ def components_plan(
             ), symbol_table)
             negative_formulas.append(formula)
         else:
-
+            if negative_operation is not None:
+                # The components of a conjunction, not of a union.
+                component = bind_negations(component, Conjunction(tuple(
+                    c for c in positive if c is not component
+                )), symbol_table)
             formula = _package.dalvi_suciu_lift(component, symbol_table)
             positive_formulas.append(formula)
 

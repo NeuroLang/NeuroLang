@@ -211,6 +211,22 @@ class MoveNegationsIntoConjunctionsMixin(PatternWalker):
         return self.walk(Disjunction(tuple(formulas)))
 
 
+class FactorNegationsOfDisjunctionsMixin(PatternWalker):
+    """¬A ∨ ¬B ≡ ¬(A ∧ B)"""
+    @add_match(Disjunction, lambda disjunction: all(
+        isinstance(formula, Negation) for formula in disjunction.formulas
+    ))
+    def disjunction_of_negations(self, disjunction):
+        formulas = tuple(self.walk(f.formula) for f in disjunction.formulas)
+        return Negation(self.walk(Conjunction(formulas)))
+
+
+class FactorNegationsOfDisjunctions(
+    FactorNegationsOfDisjunctionsMixin, LogicExpressionWalker
+):
+    pass
+
+
 class MoveNegationsIntoDisjunctionsMixin(PatternWalker):
     """¬(A ∨ B) ≡ ¬A ∧ ¬B"""
     @add_match(Negation(Disjunction(...)))
