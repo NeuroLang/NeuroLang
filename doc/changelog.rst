@@ -40,6 +40,10 @@ Unreleased
   ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
   ``|`` that 0.1a25 and earlier wrote after ``f`` and after
   ``COUNT(x) >= k`` is refused.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
 **Bug fixes:**
 
